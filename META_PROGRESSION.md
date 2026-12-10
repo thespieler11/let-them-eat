@@ -37,7 +37,8 @@ Starter catalyst item slot (Common), reroll tokens, banish tokens. Sold at a "Ma
 - Stations: **Storefront model/diorama (the Rentals "mall map" table showing each shop's deluxe level)**, **Codex board/terminal**, **Shift Checklist clipboard**, **Character locker** (survivor select), **Start Run door/gate** ("PATROL"), co-op **player slots** (see below).
 - The storefront upgrade table is a physical miniature of the mall: shops light up and get fancier as levels rise.
 
-## Couch co-op (recommended: yes, design for it now, build after bones & map)
+## Couch co-op — **CORE PILLAR (user-confirmed: local couch co-op is a must-have; Steam Remote Play Together is a bonus)**
+Design for it now, build after bones & map (but do the `Players[]` refactor during bones & map).
 - **Local couch co-op for 2–4 players**, one shared screen, each player with their own controller (Auto Aim mode makes it friendly; mixed Auto/Manual per player). Add Steam **Remote Play Together** for online-with-friends cheaply; true online netcode is out of scope for now.
 - Shared dynamic camera (zooms out to frame everyone; leash players that stray too far, or teleport-regroup).
 - Each player has their own 2 weapons / 4 items / small pickups and level-up drafts. XP is shared (team level) or individual — start with **individual XP, shared Mall Bucks**.
