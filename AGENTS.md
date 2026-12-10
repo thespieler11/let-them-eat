@@ -85,6 +85,13 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
   - **`Nitro Cart Wheels`:** `+35%` Airborne Damage, `+20%` Slide Boost, `-30%` Fall Damage.
   - **`Turbo Heelys`:** Blazing speed (`+25%` Move Speed), `-50%` Fall Damage, `+35%` Airborne Damage, and `+1` short mid-air hop.
 
+### Zombie Low-Wall Stumble & 2F Railing Splat (`HordeManager.cs`, `MallGenerator.cs`, `MallNavGrid.cs`, `AudioSynth.cs`)
+- **Clumsy Low-Wall Hobble & Stumble (Floor 1):** Low Floor 1 obstacles — the **Grand Court Fountain border (`0.85u`)** and **concourse planters (`0.78u`)** — are flagged `WallBox.IsLowObstacle = true` (`w.isLowObstacle` in WebGL2) and skipped in Floor 1 flow-field baking (`MallNavGrid` / `buildNavGrid`) so regular zombies steer straight up to them instead of dead-ending around them. On contact (when `StumbleCooldown <= 0`), regular zombies trigger a clumsy hobble-stumble (`StumbleTimer = 0.52s`, `StumbleCooldown = 1.1s`, `VerticalVel = 5.4`, `0.55x` horizontal slowdown, forward-pitch clamber wobble, ignoring low obstacles while stumbling) — so hopping low walls buys breathing room rather than permanently cheesing AI. Full-height store walls, outer walls, intact glass doors, and intact shutters are never low obstacles.
+- **2nd-Floor Railing Divers & Floor 1 SPLAT Deaths:** 2F inner glass balcony railings (`0.92u`) are flagged `WallBox.IsRailing = true` (`w.isRailing` in WebGL2). Roughly **~1/3 (`34%`) of regular zombies** spawn with `RailingDiver = true` (`railingDiver`). When the player hops off a 2F balcony railing down to Floor 1 (`y < 2.2`), `RailingDiver` zombies on 2F (`y >= 3.8`) pushing against a railing dumbly stumble over the edge (`FallingFrom2F = true`, `StumbleTimer = 0.9s`, `VerticalVel = 3.2`, outward tumble impulse, ignoring railings while falling), spin head-over-heels in mid-air under gravity (`26`), and **SPLAT flat on impact with Floor 1** (`floorY < 1.5`) — instant death, counts as a kill, drops XP, plays `AudioSynth.PlayBigSplat()` / `SFX.bigSplat()`, and leaves a flat fading olive-green cartoon splat decal (~7s, pooled GPU-instanced `SplatDecal` array `MaxSplats = 48` in Unity; `splatDecals` + particle burst + floating `SPLAT!` text in WebGL2). The remaining **~2/3 of regular zombies** and **all Minibosses** stay blocked by 2F railings and route down the 4 escalators.
+- **Unity 6 & WebGL2 Symbols:**
+  - **Unity 6:** `WallBox.IsLowObstacle`, `WallBox.IsRailing`, `MallGenerator.ResolveWallsXZ(...)` overload (`ignoreLowObstacles`/`ignoreRailings`/`hitLowObstacle`/`hitRailing`), `ZombieUnit.StumbleTimer` / `StumbleCooldown` / `VerticalVel` / `FallingFrom2F` / `RailingDiver`, pooled `SplatDecal` (`MaxSplats = 48`), and `AudioSynth.PlayBigSplat()`.
+  - **WebGL2 (`WebPrototype/index.html`):** `w.isLowObstacle`, `w.isRailing`, `railingDiver`, `fallingFrom2F`, `stumbleTimer`, `stumbleCooldown`, `splatDecals`, and `SFX.bigSplat()`.
+
 ### Loadout Caps, Cheeky Rarities, Dual-Wielding & HackJob Evolutions (`GameData.cs`, `GameDatabase.cs`, `RunStats.cs`, `GameManager.cs`, `PlayerController.cs`, `WeaponSystem.cs`, `IconGenerator.cs`)
 - **Strict Permanent Loadout Caps:** Survivors equip at most **2 Weapons** (`MaxWeaponSlots = 2` in Unity / `MAX_WEAPONS = 2` in WebGL2) and **4 Items** (`MaxItemSlots = 4` / `MAX_ITEMS = 4`), displayed on HUD as `WEAPONS X/2` and `ITEMS X/4`. Picked weapons and items are **permanent unless HackJob'd**.
 - **Dual-Wielding 3D Hands:** Weapon Slot 1 (`weapons[0]`) is visibly held in the survivor's **Right Hand** and Weapon Slot 2 (`weapons[1]`) in the **Left Hand** with distinct per-weapon 3D silhouettes (plus glowing HackJob accents when evolved). Each weapon fires projectiles and muzzle flashes from its **own hand's 3D barrel position**.
@@ -120,7 +127,8 @@ LetThemEat/
 │       ├── 005-loadout-caps-hackjob-slots-rarities.md # 2/2 & 4/4 caps, HackJob consumption & cheeky rarities
 │       ├── 006-dual-wield-trikimbo-guns-goro.md      # Dual-wielding hands, Guns Trikimbo & 4-arm Guns Goro
 │       ├── 007-food-courts-finite-healing.md         # No-loot Food Courts (1F/2F), finite food & zero passive regen
-│       └── 008-mild-hop-fountain-fall-damage.md      # Mild hop, hoppable fountain/planters/2F railings & 2F fall damage
+│       ├── 008-mild-hop-fountain-fall-damage.md      # Mild hop, hoppable fountain/planters/2F railings & 2F fall damage
+│       └── 009-zombie-stumble-and-2f-splat.md        # Clumsy zombie low-wall stumble & 2F railing splat deaths
 ├── .github/
 │   ├── ISSUE_TEMPLATE/agent-task.md    # Structured agent task issue template
 │   └── PULL_REQUEST_TEMPLATE.md        # PR template with agent routing & verification
@@ -134,17 +142,17 @@ LetThemEat/
 │       │   ├── GameBootstrap.cs        # Zero-setup runtime scene builder
 │       │   ├── GameManager.cs          # Run loop, upgrades, HackJobs, Risk Shrines
 │       │   ├── RunStats.cs             # Player stats, inventory, synergies, FallDamageResist
-│       │   └── AudioSynth.cs           # Procedural PCM sound effects (incl. PlayChomp, PlayLandThud)
+│       │   └── AudioSynth.cs           # Procedural PCM sound effects (incl. PlayChomp, PlayLandThud, PlayBigSplat)
 │       ├── Data/
 │       │   ├── GameData.cs             # Enums & ScriptableObject data definitions
 │       │   └── GameDatabase.cs         # 4 Characters, 8 Weapons/HackJobs, Items, Tomes
 │       ├── Mall/
-│       │   ├── MallGenerator.cs        # 2-story procedural mall, fountain/planters/2F railings, anchors, Food Courts, Backrooms door
-│       │   └── MallNavGrid.cs          # Floor 1 BFS flow-field pathfinding
+│       │   ├── MallGenerator.cs        # 2-story procedural mall, IsLowObstacle/IsRailing walls, anchors, Food Courts, Backrooms door
+│       │   └── MallNavGrid.cs          # Floor 1 BFS flow-field pathfinding (traverses low obstacles)
 │       ├── Player/
 │       │   └── PlayerController.cs     # Twin-stick aim, camera, mild hop, 2F fall damage, slide
 │       ├── Horde/
-│       │   └── HordeManager.cs         # GPU-instanced 1,000+ zombies, 2F chase, ambushes
+│       │   └── HordeManager.cs         # GPU-instanced 1,000+ zombies, low-wall stumble, 2F railing splat & decals, ambushes
 │       ├── Combat/
 │       │   ├── WeaponSystem.cs         # Grounded + HackJob firing, puddles, orbits
 │       │   └── LootManager.cs          # Instanced XP gems, chests, crates, Risk Shrines, finite FoodPickups

@@ -8,6 +8,8 @@ namespace LetThemEat.Mall
         public float MinX, MaxX, MinZ, MaxZ;
         public float MinY, MaxY;
         public bool IsStoreWall;
+        public bool IsLowObstacle;
+        public bool IsRailing;
 
         public bool ContainsXZ(float x, float z, float radius)
         {
@@ -1454,6 +1456,22 @@ namespace LetThemEat.Mall
 
         public Vector2 ResolveWallsXZ(float x, float z, float radius, float currentY = 0f)
         {
+            return ResolveWallsXZ(x, z, radius, currentY, false, false, out _, out _);
+        }
+
+        public Vector2 ResolveWallsXZ(
+            float x,
+            float z,
+            float radius,
+            float currentY,
+            bool ignoreLowObstacles,
+            bool ignoreRailings,
+            out bool hitLowObstacle,
+            out bool hitRailing)
+        {
+            hitLowObstacle = false;
+            hitRailing = false;
+
             float clamped = HalfExtent - 1.6f - radius;
             x = Mathf.Clamp(x, -clamped, clamped);
             z = Mathf.Clamp(z, -clamped, clamped);
@@ -1471,6 +1489,17 @@ namespace LetThemEat.Mall
                 float distSq = dx * dx + dz * dz;
                 if (distSq < radius * radius)
                 {
+                    if (w.IsLowObstacle)
+                    {
+                        hitLowObstacle = true;
+                        if (ignoreLowObstacles) continue;
+                    }
+                    if (w.IsRailing)
+                    {
+                        hitRailing = true;
+                        if (ignoreRailings) continue;
+                    }
+
                     if (distSq > 0.00001f)
                     {
                         float d = Mathf.Sqrt(distSq);
@@ -1757,13 +1786,13 @@ namespace LetThemEat.Mall
             Color aquaGlow = new Color(0.24f, 0.84f, 1.00f);
 
             // 4 Hoppable stone rim WallBoxes (walk around OR mild-hop straight over!)
-            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = innerHalf, MaxZ = half, MinY = 0f, MaxY = rimH, IsStoreWall = false });
-            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = -half, MaxZ = -innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false });
-            Walls.Add(new WallBox { MinX = innerHalf, MaxX = half, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false });
-            Walls.Add(new WallBox { MinX = -half, MaxX = -innerHalf, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false });
+            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = innerHalf, MaxZ = half, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = -half, MaxZ = -innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = innerHalf, MaxX = half, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -half, MaxX = -innerHalf, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
 
             // Center stone jet pedestal (also low enough at 0.85f to hop straight over if vaulting across!)
-            Walls.Add(new WallBox { MinX = -0.42f, MaxX = 0.42f, MinZ = -0.42f, MaxZ = 0.42f, MinY = 0f, MaxY = rimH, IsStoreWall = false });
+            Walls.Add(new WallBox { MinX = -0.42f, MaxX = 0.42f, MinZ = -0.42f, MaxZ = 0.42f, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
 
             // Visual stone rim segments + polished overhanging coping lips
             float rimMid = half - rimT * 0.5f;
@@ -1838,7 +1867,8 @@ namespace LetThemEat.Mall
                 MaxZ = center.z + sizeZ * 0.5f,
                 MinY = 0f,
                 MaxY = maxY,
-                IsStoreWall = false
+                IsStoreWall = false,
+                IsLowObstacle = true
             });
 
             Color curbStone = new Color(0.80f, 0.77f, 0.71f);
@@ -1914,7 +1944,8 @@ namespace LetThemEat.Mall
                 MaxZ = maxZ,
                 MinY = baseY,
                 MaxY = baseY + railH,
-                IsStoreWall = false
+                IsStoreWall = false,
+                IsRailing = true
             });
 
             float cx = (minX + maxX) * 0.5f;

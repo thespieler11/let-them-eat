@@ -35,6 +35,11 @@ namespace LetThemEat.Horde
         public float HitFlash;
         public float WobblePhase;
         public float AbilityTimer;
+        public float VerticalVel;
+        public float StumbleTimer;
+        public float StumbleCooldown;
+        public bool FallingFrom2F;
+        public bool RailingDiver;
         public Color BodyColor;
         public string DisplayName;
     }
@@ -57,7 +62,19 @@ namespace LetThemEat.Horde
             public ZombieKind Kind;
         }
 
+        private struct SplatDecal
+        {
+            public bool Active;
+            public Vector3 Position;
+            public float Scale;
+            public float Age;
+            public float Lifetime;
+            public float Yaw;
+            public Color Color;
+        }
+
         public const int MaxZombies = 1000;
+        public const int MaxSplats = 48;
         public readonly ZombieUnit[] Zombies = new ZombieUnit[MaxZombies];
         public int AliveCount { get; private set; }
         public int ActiveBossIndex { get; private set; } = -1;
@@ -75,6 +92,7 @@ namespace LetThemEat.Horde
 
         // GPU Instancing buffers (1023 max per batch in Unity)
         private Mesh _cubeMesh;
+        private Mesh _splatMesh;
         private Material _instancedMat;
         private readonly Matrix4x4[] _bodyMatrices = new Matrix4x4[1023];
         private readonly Matrix4x4[] _headMatrices = new Matrix4x4[1023];
@@ -82,6 +100,13 @@ namespace LetThemEat.Horde
         private readonly Vector4[] _headColors = new Vector4[1023];
         private MaterialPropertyBlock _bodyMpb;
         private MaterialPropertyBlock _headMpb;
+
+        // Pooled 2F splat pancake puddles rendered via Graphics.RenderMeshInstanced
+        private readonly SplatDecal[] _splats = new SplatDecal[MaxSplats];
+        private readonly Matrix4x4[] _splatMatrices = new Matrix4x4[MaxSplats];
+        private readonly Vector4[] _splatColors = new Vector4[MaxSplats];
+        private MaterialPropertyBlock _splatMpb;
+        private int _splatWriteCursor;
 
         // Spatial Hash Grid for O(1) neighbor separation & projectile hit queries
         private const float CellSize = 3.0f;
@@ -106,6 +131,8 @@ namespace LetThemEat.Horde
             _navGrid.RebuildFlowField(player.transform.position);
 
             for (int i = 0; i < MaxZombies; i++) Zombies[i].Alive = false;
+            for (int i = 0; i < MaxSplats; i++) _splats[i].Active = false;
+            _splatWriteCursor = 0;
             AliveCount = 0;
             ActiveBossIndex = -1;
             DoorsBreached = 0;
@@ -171,11 +198,16 @@ namespace LetThemEat.Horde
             _cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
 
+            var tmpCyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            _splatMesh = tmpCyl.GetComponent<MeshFilter>().sharedMesh;
+            Destroy(tmpCyl);
+
             var shader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _instancedMat = new Material(shader);
             _instancedMat.enableInstancing = true;
             _bodyMpb = new MaterialPropertyBlock();
             _headMpb = new MaterialPropertyBlock();
+            _splatMpb = new MaterialPropertyBlock();
         }
 
         public void Tick(float dt)
@@ -239,6 +271,7 @@ namespace LetThemEat.Horde
 
             RebuildSpatialHash();
             UpdateZombies(dt);
+            UpdateSplats(dt);
             RenderInstancedHorde();
         }
 
@@ -380,6 +413,7 @@ namespace LetThemEat.Horde
                 WobblePhase = UnityEngine.Random.value * 6.28f,
                 BodyColor = cloth
             };
+            z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
 
             switch (kind)
             {
@@ -445,6 +479,7 @@ namespace LetThemEat.Horde
                 Position = spawnPos,
                 WobblePhase = UnityEngine.Random.value * 6.28f
             };
+            z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
 
             switch (kind)
             {
@@ -556,6 +591,7 @@ namespace LetThemEat.Horde
                     Position = new Vector3(resolved.x, floorY, resolved.y),
                     WobblePhase = UnityEngine.Random.value * 6.28f
                 };
+                z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
 
                 switch (kind)
                 {
@@ -647,9 +683,31 @@ namespace LetThemEat.Horde
             return ((long)cx << 32) ^ (uint)cz;
         }
 
+        private static Vector2 ComputeAtriumDiveDir(Vector3 pos, Vector2 moveDir)
+        {
+            Vector2 inward;
+            float ax = Mathf.Abs(pos.x);
+            float az = Mathf.Abs(pos.z);
+            if (ax >= 15.2f && az < 15.8f)
+                inward = new Vector2(-Mathf.Sign(pos.x), 0f);
+            else if (az >= 15.2f && ax < 15.8f)
+                inward = new Vector2(0f, -Mathf.Sign(pos.z));
+            else
+            {
+                inward = new Vector2(-pos.x, -pos.z);
+                if (inward.sqrMagnitude > 0.001f) inward.Normalize();
+                else inward = Vector2.down;
+            }
+
+            Vector2 blended = inward * 0.75f + moveDir * 0.25f;
+            return blended.sqrMagnitude > 0.001f ? blended.normalized : inward;
+        }
+
         private void UpdateZombies(float dt)
         {
+            const float zombieGravity = 26f;
             Vector3 pPos = _player.transform.position;
+            bool playerOnFloor1 = pPos.y < 2.2f;
 
             for (int i = 0; i < MaxZombies; i++)
             {
@@ -657,7 +715,9 @@ namespace LetThemEat.Horde
                 ref var z = ref Zombies[i];
 
                 if (z.HitFlash > 0f) z.HitFlash = Mathf.Max(0f, z.HitFlash - dt * 5.5f);
-                z.WobblePhase += dt * (z.Speed * 2.2f);
+                if (z.StumbleTimer > 0f) z.StumbleTimer = Mathf.Max(0f, z.StumbleTimer - dt);
+                if (z.StumbleCooldown > 0f) z.StumbleCooldown = Mathf.Max(0f, z.StumbleCooldown - dt);
+                z.WobblePhase += dt * (z.Speed * (z.FallingFrom2F ? 4.8f : 2.2f));
 
                 // Flow-field steering around mall walls & into store doors + direct pursuit when close
                 Vector3 toPlayer = pPos - z.Position;
@@ -688,23 +748,101 @@ namespace LetThemEat.Horde
                         z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 14f;
                     }
                 }
+                else if (z.FallingFrom2F)
+                {
+                    speedMult = 0.25f;
+                }
+                else if (z.StumbleTimer > 0f)
+                {
+                    // Clumsy slowdown while hobbling over a low Floor 1 obstacle
+                    speedMult = 0.55f;
+                }
 
-                // Lightweight neighbor separation via spatial hash (keeps 500+ zombies looking like a real teeming crowd!)
-                Vector2 sep = ComputeSeparation(i, z.Position.x, z.Position.z, z.Radius);
+                // Lightweight neighbor separation via spatial hash (skip while diving through mid-air!)
+                Vector2 sep = z.FallingFrom2F ? Vector2.zero : ComputeSeparation(i, z.Position.x, z.Position.z, z.Radius);
 
                 z.Position.x += (moveDir.x * z.Speed * speedMult + sep.x + z.KnockVel.x) * dt;
                 z.Position.z += (moveDir.y * z.Speed * speedMult + sep.y + z.KnockVel.z) * dt;
-                z.KnockVel = Vector3.Lerp(z.KnockVel, Vector3.zero, Mathf.Clamp01(9f * dt));
+                float knockDrag = z.FallingFrom2F ? 1.6f : 9f;
+                z.KnockVel = Vector3.Lerp(z.KnockVel, Vector3.zero, Mathf.Clamp01(knockDrag * dt));
 
-                Vector2 resolved = _mall.ResolveWallsXZ(z.Position.x, z.Position.z, z.Radius, z.Position.y);
+                bool ignoreLowObstacles = !z.IsBoss && z.StumbleTimer > 0f;
+                bool ignoreRailings = !z.IsBoss && z.FallingFrom2F;
+                Vector2 resolved = _mall.ResolveWallsXZ(
+                    z.Position.x,
+                    z.Position.z,
+                    z.Radius,
+                    z.Position.y,
+                    ignoreLowObstacles,
+                    ignoreRailings,
+                    out bool hitLowObstacle,
+                    out bool hitRailing);
                 z.Position.x = resolved.x;
                 z.Position.z = resolved.y;
-                z.Position.y = _mall.SampleFloorHeight(z.Position.x, z.Position.z, out _, z.Position.y);
 
-                // Player contact damage (skip if player jumped cleanly OVER the zombie's head or is on a different floor!)
+                // Regular zombies clumsily stumble-clamber over low Floor 1 obstacles (fountain rim & planters)
+                if (hitLowObstacle && !z.IsBoss && !z.FallingFrom2F && z.StumbleCooldown <= 0f && z.Position.y < 1.5f)
+                {
+                    z.StumbleTimer = 0.52f;
+                    z.StumbleCooldown = 1.1f;
+                    z.VerticalVel = 5.4f;
+                }
+
+                // ~1/3 RailingDiver regular zombies dumbly tumble straight over 2F railings after jumping players!
+                if (hitRailing && !z.IsBoss && z.RailingDiver && !z.FallingFrom2F && z.Position.y >= 3.8f && playerOnFloor1)
+                {
+                    z.FallingFrom2F = true;
+                    z.StumbleTimer = 0.9f;
+                    z.VerticalVel = 3.2f;
+                    Vector2 diveDir = ComputeAtriumDiveDir(z.Position, moveDir);
+                    z.KnockVel = new Vector3(diveDir.x * 6.8f, 0f, diveDir.y * 6.8f);
+                }
+
+                float floorY = _mall.SampleFloorHeight(z.Position.x, z.Position.z, out _, z.Position.y);
+
+                if (z.FallingFrom2F || z.VerticalVel != 0f || z.Position.y > floorY + 0.45f)
+                {
+                    z.VerticalVel -= zombieGravity * dt;
+                    z.Position.y += z.VerticalVel * dt;
+
+                    if (z.Position.y <= floorY)
+                    {
+                        if (z.FallingFrom2F && floorY < 1.5f)
+                        {
+                            // Instant cartoon pancake SPLAT death on Floor 1 impact!
+                            Vector3 splatPos = new Vector3(z.Position.x, floorY, z.Position.z);
+                            int xp = z.Kind == ZombieKind.MallCop ? 10 : 4;
+                            float splatScale = z.Scale;
+
+                            z.Alive = false;
+                            z.FallingFrom2F = false;
+                            z.VerticalVel = 0f;
+                            AliveCount = Mathf.Max(0, AliveCount - 1);
+                            _stats.Kills++;
+                            AudioSynth.Instance?.PlayBigSplat();
+                            SpawnSplatDecal(splatPos, splatScale);
+                            OnZombieKilled?.Invoke(splatPos, xp, false);
+                            continue;
+                        }
+
+                        z.Position.y = floorY;
+                        z.VerticalVel = 0f;
+                        if (z.FallingFrom2F && z.StumbleTimer <= 0f)
+                        {
+                            z.FallingFrom2F = false;
+                        }
+                    }
+                }
+                else
+                {
+                    z.Position.y = floorY;
+                    z.VerticalVel = 0f;
+                }
+
+                // Player contact damage (skip if tumbling in mid-air or if player jumped cleanly over / is on another floor!)
                 float contactDist = z.Radius + 0.58f;
                 float dy = pPos.y - z.Position.y;
-                if (distToPlayer < contactDist && dy > -1.8f && dy < z.Scale * 1.45f)
+                if (!z.FallingFrom2F && distToPlayer < contactDist && dy > -1.8f && dy < z.Scale * 1.45f)
                 {
                     Vector3 pushDir = new Vector3(pPos.x - z.Position.x, 0f, pPos.z - z.Position.z);
                     if (_player.TryTakeDamage(z.Damage, pushDir, out float thorns))
@@ -850,6 +988,39 @@ namespace LetThemEat.Horde
             return false;
         }
 
+        private void SpawnSplatDecal(Vector3 pos, float zombieScale)
+        {
+            float tint = UnityEngine.Random.Range(-0.04f, 0.05f);
+            _splats[_splatWriteCursor] = new SplatDecal
+            {
+                Active = true,
+                Position = new Vector3(pos.x, pos.y + 0.03f, pos.z),
+                Scale = Mathf.Max(0.95f, zombieScale * 1.48f),
+                Age = 0f,
+                Lifetime = 7.0f,
+                Yaw = UnityEngine.Random.Range(0f, 360f),
+                Color = new Color(
+                    Mathf.Clamp01(0.36f + tint),
+                    Mathf.Clamp01(0.58f + tint * 0.6f),
+                    0.22f,
+                    1f)
+            };
+            _splatWriteCursor = (_splatWriteCursor + 1) % MaxSplats;
+        }
+
+        private void UpdateSplats(float dt)
+        {
+            for (int i = 0; i < MaxSplats; i++)
+            {
+                if (!_splats[i].Active) continue;
+                _splats[i].Age += dt;
+                if (_splats[i].Age >= _splats[i].Lifetime)
+                {
+                    _splats[i].Active = false;
+                }
+            }
+        }
+
         private void RenderInstancedHorde()
         {
             int batch = 0;
@@ -866,15 +1037,43 @@ namespace LetThemEat.Horde
                 float hop = Mathf.Abs(Mathf.Sin(z.WobblePhase)) * 0.16f * z.Scale;
                 Vector3 look = pPos - z.Position;
                 float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
-                Quaternion rot = Quaternion.Euler(0f, yaw, wobble);
+
+                Quaternion rot;
+                Vector3 bodyPos;
+                Vector3 headPos;
+                if (z.FallingFrom2F)
+                {
+                    // Wild head-over-heels cartoon tumble while plummeting off a 2F balcony railing!
+                    float tumblePitch = z.WobblePhase * 125f;
+                    float tumbleRoll = Mathf.Sin(z.WobblePhase * 1.35f) * 38f;
+                    rot = Quaternion.Euler(tumblePitch, yaw, tumbleRoll);
+                    Vector3 pivot = z.Position + new Vector3(0f, 0.85f * z.Scale, 0f);
+                    bodyPos = pivot + rot * new Vector3(0f, -0.20f * z.Scale, 0f);
+                    headPos = pivot + rot * new Vector3(0f, 0.53f * z.Scale, 0f);
+                }
+                else if (z.StumbleTimer > 0f)
+                {
+                    // Clumsy forward-pitch wobble while hobbling over low Floor 1 walls
+                    float stumbleFrac = Mathf.Clamp01(z.StumbleTimer / 0.52f);
+                    float pitch = 28f * Mathf.Sin(stumbleFrac * Mathf.PI) + 12f * stumbleFrac;
+                    float stumbleRoll = Mathf.Sin(z.WobblePhase * 2.1f) * 24f;
+                    rot = Quaternion.Euler(pitch, yaw, stumbleRoll);
+                    Vector3 feetPos = z.Position + new Vector3(0f, hop * 0.5f, 0f);
+                    bodyPos = feetPos + rot * new Vector3(0f, 0.65f * z.Scale, 0f);
+                    headPos = feetPos + rot * new Vector3(0f, 1.38f * z.Scale, 0f);
+                }
+                else
+                {
+                    rot = Quaternion.Euler(0f, yaw, wobble);
+                    bodyPos = z.Position + new Vector3(0f, 0.65f * z.Scale + hop, 0f);
+                    headPos = z.Position + new Vector3(0f, 1.38f * z.Scale + hop, 0f);
+                }
 
                 // Torso matrix
-                Vector3 bodyPos = z.Position + new Vector3(0f, 0.65f * z.Scale + hop, 0f);
                 Vector3 bodyScale = new Vector3(0.72f, 0.92f, 0.48f) * z.Scale;
                 _bodyMatrices[batch] = Matrix4x4.TRS(bodyPos, rot, bodyScale);
 
                 // Head matrix (Zombieville 3D sage-olive blocky zombie head)
-                Vector3 headPos = z.Position + new Vector3(0f, 1.38f * z.Scale + hop, 0f);
                 Vector3 headScale = new Vector3(0.62f, 0.62f, 0.62f) * z.Scale;
                 _headMatrices[batch] = Matrix4x4.TRS(headPos, rot, headScale);
 
@@ -931,6 +1130,36 @@ namespace LetThemEat.Horde
                 var rpHead = new RenderParams(_instancedMat) { matProps = _headMpb };
                 _headMpb.SetVectorArray("_BaseColor", _headColors);
                 Graphics.RenderMeshInstanced(rpHead, _cubeMesh, 0, _headMatrices, batch);
+            }
+
+            // Render pooled Floor 1 olive-green cartoon splat decals (~7s fade)
+            int splatBatch = 0;
+            for (int i = 0; i < MaxSplats; i++)
+            {
+                if (!_splats[i].Active) continue;
+                ref var s = ref _splats[i];
+
+                float lifeFrac = Mathf.Clamp01(s.Age / Mathf.Max(0.01f, s.Lifetime));
+                float pop = Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(s.Age / 0.12f));
+                float fade = lifeFrac < 0.72f ? 1f : Mathf.Clamp01(1f - (lifeFrac - 0.72f) / 0.28f);
+                float radiusScale = s.Scale * pop * Mathf.Lerp(0.15f, 1f, fade);
+
+                _splatMatrices[splatBatch] = Matrix4x4.TRS(
+                    s.Position,
+                    Quaternion.Euler(0f, s.Yaw, 0f),
+                    new Vector3(radiusScale, 0.024f, radiusScale * 0.86f));
+
+                Color fadeCol = Color.Lerp(new Color(0.24f, 0.34f, 0.18f, fade), s.Color, fade);
+                fadeCol.a = fade;
+                _splatColors[splatBatch] = fadeCol;
+                splatBatch++;
+            }
+
+            if (splatBatch > 0 && _splatMesh != null)
+            {
+                var rpSplat = new RenderParams(_instancedMat) { matProps = _splatMpb };
+                _splatMpb.SetVectorArray("_BaseColor", _splatColors);
+                Graphics.RenderMeshInstanced(rpSplat, _splatMesh, 0, _splatMatrices, splatBatch);
             }
         }
     }

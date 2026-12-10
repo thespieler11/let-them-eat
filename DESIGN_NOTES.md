@@ -53,8 +53,8 @@ Our visual identity hinges on a deliberate **Realistic Environment × Stylized C
 ## 2. 2-Story Procedural Megamall (Woodfield Mall / Mall of America Vibe)
 Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebPrototype/index.html`):
 - **Floor 1 (`Y = 0`):**
-  - **Grand Court Atrium & Center Fountain:** Central skylight hub anchored by 4 two-story support columns and a centerpiece **`5.6 × 5.6` Grand Court Center Fountain** (stone border rim **`0.85u`**, shimmering translucent blue water basin, and center jet pillar). The rim blocks normal walking and routes zombies around it, while players can **mild-hop straight over it** with `Space`! Survivors spawn cleanly outside the fountain rim.
-  - **4 Randomized Concourse Wings (N/S/E/W):** Variable-length hallways lined with **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.) and **4–6 low decorative concourse planters/benches (`0.78u`)** that block grounded walking (and kite zombies around) while letting survivors hop right over them.
+  - **Grand Court Atrium & Center Fountain:** Central skylight hub anchored by 4 two-story support columns and a centerpiece **`5.6 × 5.6` Grand Court Center Fountain** (stone border rim **`0.85u`**, shimmering translucent blue water basin, and center jet pillar). The rim blocks normal walking — players can **mild-hop straight over it** with `Space` to buy breathing room, while regular zombies clumsily **hobble and stumble over the rim** at reduced speed rather than getting cheesed! Survivors spawn cleanly outside the fountain rim.
+  - **4 Randomized Concourse Wings (N/S/E/W):** Variable-length hallways lined with **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.) and **4–6 low decorative concourse planters/benches (`0.78u`)** that players can cleanly mild-hop over while regular zombies awkwardly stumble and clamber across them behind you.
   - **Doorway Funnel Risk/Reward:** Every inline store holds a glowing cyan **Store Chest** tucked in the back. Ducking inside funnels the chasing horde straight through the storefront doorway — blast through, hop over concourse planters or the fountain rim, or slide out!
 - **Floor 2 (`Y = 4.6`):**
   - **Wrap-Around Mezzanine Balcony Ring & Glass Railings (`0.92u`):** Overlooks the entire Grand Court, housing **2F North & South Overlook Kiosk** chests. Inner atrium edges are lined with **`0.92u` glass balcony railings** (with clean gaps at the 4 escalator landings) so players cannot accidentally walk off Floor 2 — bailing straight down to Floor 1 requires a deliberate `Space` hop over the railing.
@@ -219,6 +219,22 @@ To give every brawl, Anchor Risk Shrine ambush, breached glass entrance, and shu
 - **Unity 6 & WebGL2 Implementation Symbols:**
   - **Unity 6:** `MallGenerator.FoodCourts` (`List<FoodCourtZone>`), `FoodCourtZone`, `LootManager.FoodPickups` (`List<FoodPickup>`), `FoodPickup`, and `AudioSynth.PlayChomp()`.
   - **WebGL2 (`WebPrototype/index.html`):** `mall.foodCourts`, `mall.foodPickups`, and `SFX.chomp()`.
+
+---
+
+## Zombie Low-Wall Stumble & 2F Railing Splat
+To keep low-obstacle kiting fair while rewarding daring 2nd-floor balcony escapes with slapstick arcade chaos, the chasing horde reacts dynamically to low Floor 1 walls and 2nd-floor glass railings:
+- **Clumsy Low-Wall Hobble & Stumble (Floor 1):**
+  - Regular (non-boss) zombies no longer get permanently cheesed behind low Floor 1 walls (**Grand Court Fountain border `0.85u`** and **concourse planters `0.78u`**). Floor 1 flow-field baking (`MallNavGrid` / `buildNavGrid`) skips low obstacles so zombies steer directly up to them.
+  - On contact (when `StumbleCooldown <= 0`), regular zombies trigger a clumsy **hobble & stumble clamber** (`StumbleTimer = 0.52s`, `StumbleCooldown = 1.1s`, `VerticalVel = 5.4`, brief **`0.55x` horizontal slowdown**, exaggerated forward-pitch wobble animation) — so hopping low walls buys crisp breathing room rather than breaking zombie AI. Full-height store walls, outer mall walls, intact Double Glass Doors, and intact Security Shutters always block zombies cleanly.
+- **2nd-Floor Balcony Railing Divers & Floor 1 SPLAT Deaths:**
+  - Roughly **~1/3 (`34%`) of regular zombies** spawn flagged as **`RailingDiver`** (`railingDiver`).
+  - When the player hops over a **2nd-floor balcony railing (`0.92u`)** down to Floor 1 (`y < 2.2`), `RailingDiver` zombies chasing on Floor 2 (`y >= 3.8`) dumbly **stumble straight over the railing** after you (`FallingFrom2F = true`, `StumbleTimer = 0.9s`, `VerticalVel = 3.2`, outward tumble impulse into the atrium) and **spin head-over-heels in mid-air**.
+  - On impact with Floor 1 (`floorY < 1.5`), tumbling zombies **SPLAT flat** — **instant death** that **counts as a kill and drops XP**, fires a juicy cartoon pancake-splat crunch (`AudioSynth.PlayBigSplat()` / `SFX.bigSplat()`), and leaves a flat olive-green **cartoon splat decal** fading over ~7 seconds (plus splat particles & floating **`SPLAT!`** text in WebGL2).
+  - The remaining **~2/3 of regular zombies** and **all Minibosses** stay blocked by 2F railings and route safely down the 4 escalators to hunt you down.
+- **Unity 6 & WebGL2 Implementation Symbols:**
+  - **Unity 6:** `WallBox.IsLowObstacle`, `WallBox.IsRailing`, `MallGenerator.ResolveWallsXZ(...)` overload (`ignoreLowObstacles`/`ignoreRailings`/`hitLowObstacle`/`hitRailing`), `ZombieUnit.StumbleTimer` / `StumbleCooldown` / `VerticalVel` / `FallingFrom2F` / `RailingDiver`, pooled GPU-instanced `SplatDecal` (`MaxSplats = 48`), and `AudioSynth.PlayBigSplat()`.
+  - **WebGL2 (`WebPrototype/index.html`):** `w.isLowObstacle`, `w.isRailing`, `railingDiver`, `fallingFrom2F`, `stumbleTimer`, `stumbleCooldown`, `splatDecals`, and `SFX.bigSplat()`.
 
 ---
 

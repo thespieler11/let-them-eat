@@ -493,7 +493,7 @@
   // 3. PROCEDURAL WEB AUDIO RETRO SFX SYNTH
   // =========================================================================
   const SFX = {
-    ctx: null, muted: false, lastSplat: 0, lastXp: 0, lastShot: 0, lastClang: 0,
+    ctx: null, muted: false, lastSplat: 0, lastBigSplat: 0, lastXp: 0, lastShot: 0, lastClang: 0,
     unlock() {
       if (!this.ctx) {
         const AC = window.AudioContext || window.webkitAudioContext;
@@ -527,6 +527,17 @@
       if (now - this.lastSplat < 42) return;
       this.lastSplat = now;
       this.tone(240 + Math.random() * 90, 80, 0.06, 'triangle', 0.048);
+    },
+    bigSplat() {
+      if (this.muted || !this.ctx) return;
+      const now = performance.now();
+      if (now - this.lastBigSplat < 55) return;
+      this.lastBigSplat = now;
+      // Juicy wet cartoon pancake-splat crunch!
+      this.tone(320, 46, 0.24, 'sawtooth', 0.14);
+      this.tone(175, 34, 0.28, 'triangle', 0.15);
+      setTimeout(() => this.tone(480, 95, 0.12, 'square', 0.085), 22);
+      setTimeout(() => this.tone(140, 42, 0.16, 'sawtooth', 0.095), 55);
     },
     xp() {
       const now = performance.now();
@@ -776,7 +787,7 @@
         if (sx < 0.2 || sz < 0.2) return;
         const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
         // Exact collision footprint (minY = 4.6, maxY = 5.52, height 0.92 on Floor 2 — blocks walking, cleanly hopped!)
-        this.walls.push({ minX, maxX, minZ, maxZ, minY: FLOOR2_Y, maxY: FLOOR2_Y + 0.92, col: BRUSHED_STEEL, floor: 2, isLowObstacle: true, isRailing2F: true });
+        this.walls.push({ minX, maxX, minZ, maxZ, minY: FLOOR2_Y, maxY: FLOOR2_Y + 0.92, col: BRUSHED_STEEL, floor: 2, isLowObstacle: true, isRailing2F: true, isRailing: true });
         const alongX = sx >= sz;
         const span = alongX ? sx : sz;
         // Brushed stainless base shoe & sleek top handrail bar
@@ -1526,7 +1537,7 @@
           let hit = 0;
           for (let i = 0; i < this.walls.length; i++) {
             const w = this.walls[i];
-            if (w.minY > 1.5 || w.disabled) continue; // Ignore Floor 2, breached glass doors & broken shutters!
+            if (w.minY > 1.5 || w.disabled || w.isLowObstacle || w.maxY <= 0.95) continue; // Ignore Floor 2, low 1F obstacles (fountain/planters), breached glass doors & broken shutters!
             const padX = (w.isShutter && (w.maxX - w.minX) < 1.2) ? 0.95 : 0.35;
             const padZ = (w.isShutter && (w.maxZ - w.minZ) < 1.2) ? 0.95 : 0.35;
             if (wx + padX > w.minX && wx - padX < w.maxX && wz + padZ > w.minZ && wz - padZ < w.maxZ) {
@@ -1558,14 +1569,6 @@
         for (const eb of this.escalatorBases) enqueueWorld(eb.x, eb.z);
       } else {
         enqueueWorld(px, pz);
-        // If player hopped inside the Grand Court fountain basin (surrounded by 1F rim walls),
-        // also seed the 4 outside edges so zombies flow cleanly around the mall right up to the fountain!
-        if (Math.abs(px) < 3.2 && Math.abs(pz) < 3.2) {
-          enqueueWorld(0, 4.2);
-          enqueueWorld(0, -4.2);
-          enqueueWorld(4.2, 0);
-          enqueueWorld(-4.2, 0);
-        }
       }
 
       while (head < tail) {
@@ -1606,6 +1609,21 @@
       return [this.flowX[idx], this.flowZ[idx]];
     }
 
+    findContactWall(x, z, y, r, predicate) {
+      const walls = this.walls;
+      for (let i = 0; i < walls.length; i++) {
+        const w = walls[i];
+        if (w.disabled || !predicate(w)) continue;
+        if (y + 1.8 <= w.minY || y + 0.07 >= w.maxY) continue;
+        if (x + r <= w.minX || x - r >= w.maxX || z + r <= w.minZ || z - r >= w.maxZ) continue;
+        const nx = Math.max(w.minX, Math.min(x, w.maxX));
+        const nz = Math.max(w.minZ, Math.min(z, w.maxZ));
+        const dx = x - nx, dz = z - nz;
+        if (dx * dx + dz * dz < r * r) return w;
+      }
+      return null;
+    }
+
     resolveWalls(x, z, y, r, ignoreWall = null, ignoreLow = false) {
       const lim = this.halfExtent - 1.5 - r;
       if (x < -lim) x = -lim; else if (x > lim) x = lim;
@@ -1613,7 +1631,10 @@
       const walls = this.walls;
       for (let i = 0; i < walls.length; i++) {
         const w = walls[i];
-        if (w.disabled || w === ignoreWall || (ignoreLow && w.isLowObstacle)) continue;
+        if (w.disabled || w === ignoreWall) continue;
+        if (ignoreLow === true && w.isLowObstacle) continue;
+        if (ignoreLow === 'low1f' && w.isLowObstacle && w.minY < 0.2 && w.maxY <= 0.95) continue;
+        if (ignoreLow === 'railing2f' && w.isRailing && w.minY >= 4.0 && w.maxY <= 5.8) continue;
         // Vertical overlap check — walks cleanly under Floor 2, blocks grounded walking on low obstacles
         // (2F railings < 5.45, fountain rims < 0.78, planters < 0.71), and lets mild hops vault right over!
         if (y + 1.8 <= w.minY || y + 0.07 >= w.maxY) continue;
@@ -2233,23 +2254,39 @@
   gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 80, 64);
   gl.vertexAttribDivisor(6, 1);
 
-  function pushBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0) {
+  function pushBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
     if (instCount >= MAX_INSTANCES) return;
     const o = instCount * FLOATS_PER_INST;
     const cy = Math.cos(ry), syr = Math.sin(ry);
     const cz = Math.cos(rz), szr = Math.sin(rz);
-    instData[o + 0] = (cy * cz) * sx;
-    instData[o + 1] = (szr) * sx;
-    instData[o + 2] = (-syr * cz) * sx;
-    instData[o + 3] = 0;
-    instData[o + 4] = (-cy * szr) * sy;
-    instData[o + 5] = (cz) * sy;
-    instData[o + 6] = (syr * szr) * sy;
-    instData[o + 7] = 0;
-    instData[o + 8] = (syr) * sz;
-    instData[o + 9] = 0;
-    instData[o + 10] = (cy) * sz;
-    instData[o + 11] = 0;
+    if (rx === 0) {
+      instData[o + 0] = (cy * cz) * sx;
+      instData[o + 1] = (szr) * sx;
+      instData[o + 2] = (-syr * cz) * sx;
+      instData[o + 3] = 0;
+      instData[o + 4] = (-cy * szr) * sy;
+      instData[o + 5] = (cz) * sy;
+      instData[o + 6] = (syr * szr) * sy;
+      instData[o + 7] = 0;
+      instData[o + 8] = (syr) * sz;
+      instData[o + 9] = 0;
+      instData[o + 10] = (cy) * sz;
+      instData[o + 11] = 0;
+    } else {
+      const cx = Math.cos(rx), sxr = Math.sin(rx);
+      instData[o + 0] = (cy * cz) * sx;
+      instData[o + 1] = (szr) * sx;
+      instData[o + 2] = (-syr * cz) * sx;
+      instData[o + 3] = 0;
+      instData[o + 4] = (-cy * szr * cx + syr * sxr) * sy;
+      instData[o + 5] = (cz * cx) * sy;
+      instData[o + 6] = (syr * szr * cx + cy * sxr) * sy;
+      instData[o + 7] = 0;
+      instData[o + 8] = (cy * szr * sxr + syr * cx) * sz;
+      instData[o + 9] = (-cz * sxr) * sz;
+      instData[o + 10] = (-syr * szr * sxr + cy * cx) * sz;
+      instData[o + 11] = 0;
+    }
     instData[o + 12] = x;
     instData[o + 13] = y;
     instData[o + 14] = z;
@@ -2377,6 +2414,7 @@
   let xpGems = [];
   let crates = [];
   let particles = [];
+  let splatDecals = [];
   let floatTexts = [];
   let activeChoices = [];
   let activeBoss = null;
@@ -2447,6 +2485,7 @@
     xpGems = [];
     crates = [];
     particles = [];
+    splatDecals = [];
     floatTexts = [];
     activeBoss = null;
 
@@ -2541,8 +2580,10 @@
     }
     const hpScale = 1 + mins * 0.45;
     const zObj = {
-      x, y: 0, z, kx: 0, kz: 0, kind, isBoss: false, isShrineBoss: false,
-      flash: 0, phase: Math.random() * 6.28, ability: 0, name: ''
+      x, y: 0, z, vy: 0, kx: 0, kz: 0, kind, isBoss: false, isShrineBoss: false,
+      flash: 0, phase: Math.random() * 6.28, ability: 0, name: '',
+      stumbleTimer: 0, stumbleCooldown: 0, fallingFrom2F: false, tumbleAngle: 0,
+      railingDiver: Math.random() < 0.34
     };
     if (kind === 'shambler') {
       const shopperOutfits = [
@@ -2642,11 +2683,13 @@
     ];
     const s = specs[pick];
     const boss = {
-      x, y: 0, z, kx: 0, kz: 0, kind: 'boss', isBoss: true, isShrineBoss,
+      x, y: 0, z, vy: 0, kx: 0, kz: 0, kind: 'boss', isBoss: true, isShrineBoss,
       hp: s.hp * hpScale, maxHp: s.hp * hpScale, spd: s.spd, rad: s.rad,
       dmg: s.dmg, scale: s.scale, col: isShrineBoss ? [0.78, 0.14, 0.22] : s.col,
       name: isShrineBoss ? `ANCHOR OVERLORD: ${s.name}` : s.name,
-      flash: 0, phase: 0, ability: 3.0
+      flash: 0, phase: 0, ability: 3.0,
+      stumbleTimer: 0, stumbleCooldown: 0, fallingFrom2F: false, tumbleAngle: 0,
+      railingDiver: false
     };
     zombies.push(boss);
     activeBoss = boss;
@@ -2678,9 +2721,34 @@
     }
   }
 
-  function addFloatText(x, y, z, text, color = '#ffffff', big = false) {
+  function addFloatText(x, y, z, text, color = '#ffffff', big = false, dur = 0.65) {
     if (floatTexts.length > 60) floatTexts.shift();
-    floatTexts.push({ x, y, z, text, color, big, life: 0.65, maxLife: 0.65 });
+    floatTexts.push({ x, y, z, text, color, big, life: dur, maxLife: dur });
+  }
+
+  function splatZombieOnFloor1(z, floorY) {
+    if (!z || z.hp <= 0) return;
+    z.y = floorY;
+    z.vy = 0;
+    z.hp = 0;
+    z.fallingFrom2F = false;
+    run.kills++;
+    SFX.bigSplat();
+    xpGems.push({ x: z.x, y: floorY + 0.45, z: z.z, val: z.kind === 'cop' ? 12 : 4, mag: false });
+    if (splatDecals.length >= 48) splatDecals.shift();
+    splatDecals.push({
+      x: z.x, y: floorY, z: z.z,
+      rad: (0.95 + Math.random() * 0.35) * z.scale,
+      rot: Math.random() * Math.PI * 2,
+      life: 7.0, maxLife: 7.0,
+      col: [0.34, 0.56, 0.24]
+    });
+    spawnParticles(z.x, floorY + 0.25, z.z, [0.42, 0.68, 0.28], 14, 9.5);
+    spawnParticles(z.x, floorY + 0.20, z.z, [0.64, 0.90, 0.30], 7, 7.0);
+    addFloatText(z.x, floorY + 1.35, z.z, 'SPLAT!', '#a3e635', true, 1.15);
+    if (Math.hypot(z.x - run.x, z.z - run.z) < 18) {
+      run.shake = Math.min(1.2, Math.max(run.shake, 0.24));
+    }
   }
 
   function damageZombie(z, baseDmg, kbx, kbz, canProc = true) {
@@ -3905,17 +3973,43 @@
 
     const playerOn2F = run.y >= 3.2;
 
-    // Update Zombies (2-Story aware: climbs criss-cross escalators to Floor 2 and descends back to Floor 1!)
+    // Update Zombies (2-Story aware: climbs criss-cross escalators, stumbles over low 1F walls, ~34% railing divers plunge off 2F & SPLAT!)
     for (let i = zombies.length - 1; i >= 0; i--) {
       const z = zombies[i];
       if (z.hp <= 0) { zombies.splice(i, 1); continue; }
       if (z.flash > 0) z.flash = Math.max(0, z.flash - dt * 6);
-      z.phase += dt * z.spd * 2.2;
+      if (z.stumbleTimer > 0) z.stumbleTimer = Math.max(0, z.stumbleTimer - dt);
+      if (z.stumbleCooldown > 0) z.stumbleCooldown = Math.max(0, z.stumbleCooldown - dt);
+      z.phase += dt * z.spd * (z.stumbleTimer > 0 ? 3.1 : 2.2);
+
+      // Airborne 2F Balcony Railing Plunge -> Head-over-heels gravity tumble -> Instant Floor 1 SPLAT!
+      if (z.fallingFrom2F) {
+        z.vy -= 26 * dt;
+        z.tumbleAngle = (z.tumbleAngle || 0) + dt * 11.5;
+        const nextX = z.x + z.kx * dt;
+        const nextZ = z.z + z.kz * dt;
+        z.kx *= Math.max(0, 1 - 1.2 * dt);
+        z.kz *= Math.max(0, 1 - 1.2 * dt);
+        [z.x, z.z] = mall.resolveWalls(nextX, nextZ, z.y, z.rad, null, 'railing2f');
+        z.y += z.vy * dt;
+        const floorY = mall.sampleFloor(z.x, z.z, z.y)[0];
+        if (z.y <= floorY) {
+          if (floorY < 1.5) {
+            splatZombieOnFloor1(z, floorY);
+            zombies.splice(i, 1);
+            continue;
+          }
+          z.y = floorY;
+          z.vy = 0;
+          if (z.stumbleTimer <= 0) z.fallingFrom2F = false;
+        }
+        continue;
+      }
 
       const dx = run.x - z.x, dz = run.z - z.z;
       const dist = Math.hypot(dx, dz);
       const zOn2F = z.y >= 3.2;
-      const zOnEscalator = z.y > 0.25 && z.y < 4.35;
+      const zOnEscalator = z.stumbleTimer <= 0 && z.y > 0.95 && z.y < 4.35;
       let mx = 0, mz = 0;
 
       if (playerOn2F && !zOn2F) {
@@ -3935,16 +4029,23 @@
           else { const tx = bestE.x - z.x, tz = bestE.z - z.z, tl = Math.hypot(tx, tz) || 1; mx = tx / tl; mz = tz / tl; }
         }
       } else if (!playerOn2F && zOn2F) {
-        // Descend nearest escalator back down to Floor 1!
-        let bestT = mall.escalatorTops[0], bestD = 1e9;
-        for (const et of mall.escalatorTops) {
-          const d = Math.hypot(et.x - z.x, et.z - z.z);
-          if (d < bestD) { bestD = d; bestT = et; }
+        // RailingDiver regular zombies (~34%) dumbly charge straight across the 2F balcony railing toward a Floor 1 player in/toward the atrium!
+        const playerAtriumSide = (dx * (-z.x) + dz * (-z.z)) > 0;
+        if (!z.isBoss && z.railingDiver && run.y < 2.2 && z.y >= 3.8 && playerAtriumSide) {
+          mx = dist > 0.01 ? dx / dist : 0;
+          mz = dist > 0.01 ? dz / dist : 0;
+        } else {
+          // Non-divers (~66%) and ALL Minibosses stay blocked by railings & descend nearest escalator back to Floor 1!
+          let bestT = mall.escalatorTops[0], bestD = 1e9;
+          for (const et of mall.escalatorTops) {
+            const d = Math.hypot(et.x - z.x, et.z - z.z);
+            if (d < bestD) { bestD = d; bestT = et; }
+          }
+          const tx = (bestD < 3.6 ? bestT.bx : bestT.x) - z.x;
+          const tz = (bestD < 3.6 ? bestT.bz : bestT.z) - z.z;
+          const tl = Math.hypot(tx, tz) || 1;
+          mx = tx / tl; mz = tz / tl;
         }
-        const tx = (bestD < 3.6 ? bestT.bx : bestT.x) - z.x;
-        const tz = (bestD < 3.6 ? bestT.bz : bestT.z) - z.z;
-        const tl = Math.hypot(tx, tz) || 1;
-        mx = tx / tl; mz = tz / tl;
       } else if (playerOn2F && zOn2F) {
         // Both on Floor 2 Mezzanine: chase player around the balcony ring!
         // If opposite side of atrium well, steer tangentially around well corners
@@ -4003,12 +4104,69 @@
         }
       }
 
-      z.x += (mx * z.spd + sx + z.kx) * dt;
-      z.z += (mz * z.spd + sz + z.kz) * dt;
+      const spdMult = (z.stumbleTimer > 0) ? 0.55 : 1.0;
+      const nextX = z.x + (mx * z.spd * spdMult + sx + z.kx) * dt;
+      const nextZ = z.z + (mz * z.spd * spdMult + sz + z.kz) * dt;
       z.kx *= Math.max(0, 1 - 9 * dt);
       z.kz *= Math.max(0, 1 - 9 * dt);
-      [z.x, z.z] = mall.resolveWalls(z.x, z.z, z.y, z.rad);
-      z.y = mall.sampleFloor(z.x, z.z, z.y)[0];
+
+      // 2F Balcony Railing Dive: ONLY regular railingDiver zombies on 2F when player is on Floor 1!
+      if (!z.isBoss && z.railingDiver && run.y < 2.2 && z.y >= 3.8) {
+        const railHit = mall.findContactWall(
+          nextX, nextZ, z.y, z.rad + 0.08,
+          w => w.isRailing && w.minY >= 4.0 && w.maxY <= 5.8
+        );
+        if (railHit) {
+          z.fallingFrom2F = true;
+          z.stumbleTimer = 0.9;
+          z.vy = 3.2;
+          z.tumbleAngle = 0.35;
+          const alongX = (railHit.maxX - railHit.minX) >= (railHit.maxZ - railHit.minZ);
+          let outX = 0, outZ = 0;
+          if (alongX) {
+            outZ = (railHit.minZ + railHit.maxZ) * 0.5 > 0 ? -1 : 1;
+            outX = mx * 0.35;
+          } else {
+            outX = (railHit.minX + railHit.maxX) * 0.5 > 0 ? -1 : 1;
+            outZ = mz * 0.35;
+          }
+          const ol = Math.hypot(outX, outZ) || 1;
+          z.kx = (outX / ol) * 7.2;
+          z.kz = (outZ / ol) * 7.2;
+          [z.x, z.z] = mall.resolveWalls(nextX, nextZ, z.y, z.rad, null, 'railing2f');
+          z.y += z.vy * dt;
+          continue;
+        }
+      }
+
+      // Floor 1 Low-Wall Clumsy Stumble-Hobble (fountain rim 0.85u & planters 0.78u only — never full walls/doors/shutters!)
+      if (!z.isBoss && z.y < 1.5 && z.stumbleTimer <= 0 && z.stumbleCooldown <= 0) {
+        const lowHit = mall.findContactWall(
+          nextX, nextZ, z.y, z.rad + 0.04,
+          w => w.isLowObstacle && !w.isRailing && w.minY < 0.2 && w.maxY <= 0.95
+        );
+        if (lowHit) {
+          z.stumbleTimer = 0.52;
+          z.stumbleCooldown = 1.1;
+          z.vy = 5.4;
+        }
+      }
+
+      const ignoreLowMode = (!z.isBoss && z.stumbleTimer > 0 && z.y < 1.8) ? 'low1f' : false;
+      [z.x, z.z] = mall.resolveWalls(nextX, nextZ, z.y, z.rad, null, ignoreLowMode);
+
+      const floorY = mall.sampleFloor(z.x, z.z, z.y)[0];
+      if (z.vy > 0 || z.y > floorY + 0.35) {
+        z.vy -= 26 * dt;
+        z.y += z.vy * dt;
+        if (z.y <= floorY) {
+          z.y = floorY;
+          z.vy = 0;
+        }
+      } else {
+        z.y = floorY;
+        z.vy = 0;
+      }
 
       // Contact damage (vertical check allows jumping over heads & standing safely on Floor 2!)
       if (dist < z.rad + 0.56 && Math.abs(run.y - z.y) < z.scale * 1.45 && (run.y - z.y) < z.scale * 1.35 && run.invuln <= 0) {
@@ -4332,6 +4490,10 @@
       const ft = floatTexts[i];
       ft.life -= dt; ft.y += 2.2 * dt;
       if (ft.life <= 0) floatTexts.splice(i, 1);
+    }
+    for (let i = splatDecals.length - 1; i >= 0; i--) {
+      splatDecals[i].life -= dt;
+      if (splatDecals[i].life <= 0) splatDecals.splice(i, 1);
     }
 
     // Check Death
@@ -4765,13 +4927,22 @@
         }
       }
 
-      // 3) GPU-Instanced Zombies (Zombieville 3D sage-olive skin, comic eye sockets & contact shadows)
+      // 3) GPU-Instanced Zombies (Zombieville 3D sage-olive skin, comic eye sockets, stumble pitch & 2F head-over-heels tumble!)
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
         const s = z.scale;
-        const wob = Math.sin(z.phase) * 0.18;
-        const hop = Math.abs(Math.sin(z.phase)) * 0.16 * s;
-        const yaw = Math.atan2(run.x - z.x, run.z - z.z);
+        const isFalling = !!z.fallingFrom2F;
+        const isStumbling = !isFalling && z.stumbleTimer > 0;
+        const wob = isFalling
+          ? Math.sin((z.tumbleAngle || 0) * 1.3) * 0.65
+          : (isStumbling ? Math.sin(z.phase * 1.4) * 0.42 : Math.sin(z.phase) * 0.18);
+        const hop = isFalling ? 0 : Math.abs(Math.sin(z.phase)) * (isStumbling ? 0.22 : 0.16) * s;
+        const pitchX = isFalling
+          ? (z.tumbleAngle || 0)
+          : (isStumbling ? (0.44 + Math.sin(z.phase * 1.2) * 0.22) : 0);
+        const yaw = (isFalling && (z.kx * z.kx + z.kz * z.kz) > 0.2)
+          ? Math.atan2(z.kx, z.kz)
+          : Math.atan2(run.x - z.x, run.z - z.z);
         const f = z.flash;
         const br = z.col[0] + (1 - z.col[0]) * f;
         const bg = z.col[1] + (1 - z.col[1]) * f;
@@ -4780,33 +4951,54 @@
         const hr = 0.42 + 0.58 * f, hg = 0.62 + 0.38 * f, hb = 0.38 + 0.62 * f;
         const distManh = Math.abs(z.x - run.x) + Math.abs(z.z - run.z);
 
-        // Subtle dark contact shadow disc under nearby zombies & bosses
-        if (z.isBoss || distManh < 36) {
-          pushBox(z.x, z.y + 0.055, z.z, 1.05 * s, 0.024, 1.05 * s, 0.785, 0, 0.05, 0.07, 0.12, -0.44);
+        // Subtle dark contact shadow disc under nearby zombies & bosses (projects onto floor below while airborne!)
+        if (z.isBoss || isFalling || distManh < 36) {
+          const shFloor = isFalling ? mall.sampleFloor(z.x, z.z, Math.min(1.4, z.y))[0] : z.y;
+          const shScale = isFalling ? Math.max(0.45, 1.0 - Math.max(0, z.y - shFloor) * 0.11) : 1.0;
+          pushBox(z.x, shFloor + 0.055, z.z, 1.05 * s * shScale, 0.024, 1.05 * s * shScale, 0.785, 0, 0.05, 0.07, 0.12, -0.44);
         }
 
-        pushBox(z.x, z.y + 0.62 * s + hop, z.z, 0.70 * s, 0.90 * s, 0.46 * s, yaw, wob, br, bg, bb, 1);
-        pushBox(z.x, z.y + 1.36 * s + hop, z.z, 0.62 * s, 0.60 * s, 0.62 * s, yaw, wob * 0.7, hr, hg, hb, 1);
-        if (z.isBoss || distManh < 28) {
-          const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-          const ax = sinY * 0.42 * s, az = cosY * 0.42 * s;
-          pushBox(z.x + ax, z.y + 0.90 * s + hop, z.z + az, 0.88 * s, 0.22 * s, 0.58 * s, yaw, wob, hr, hg, hb, 1);
-          // Dark comic eye sockets (with intense glowing amber-red glint on bosses)
-          const efX = sinY * 0.315 * s, efZ = cosY * 0.315 * s;
-          const esX = cosY * 0.145 * s, esZ = -sinY * 0.145 * s;
-          const eyeY = z.y + 1.40 * s + hop;
-          const eyeSz = (z.isBoss ? 0.145 : 0.13) * s;
-          const er = z.isBoss ? 0.18 : 0.06, eg = 0.07, eb = 0.10;
-          pushBox(z.x + efX + esX, eyeY, z.z + efZ + esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.7, er, eg, eb, -1);
-          pushBox(z.x + efX - esX, eyeY, z.z + efZ - esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.7, er, eg, eb, -1);
-          if (z.isBoss) {
-            const pfX = sinY * 0.35 * s, pfZ = cosY * 0.35 * s;
-            pushBox(z.x + pfX + esX, eyeY, z.z + pfZ + esZ, 0.06 * s, 0.06 * s, 0.04 * s, yaw, 0, 1.0, 0.32, 0.16, -1);
-            pushBox(z.x + pfX - esX, eyeY, z.z + pfZ - esZ, 0.06 * s, 0.06 * s, 0.04 * s, yaw, 0, 1.0, 0.32, 0.16, -1);
+        if (pitchX === 0) {
+          pushBox(z.x, z.y + 0.62 * s + hop, z.z, 0.70 * s, 0.90 * s, 0.46 * s, yaw, wob, br, bg, bb, 1);
+          pushBox(z.x, z.y + 1.36 * s + hop, z.z, 0.62 * s, 0.60 * s, 0.62 * s, yaw, wob * 0.7, hr, hg, hb, 1);
+          if (z.isBoss || distManh < 28) {
+            const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+            const ax = sinY * 0.42 * s, az = cosY * 0.42 * s;
+            pushBox(z.x + ax, z.y + 0.90 * s + hop, z.z + az, 0.88 * s, 0.22 * s, 0.58 * s, yaw, wob, hr, hg, hb, 1);
+            // Dark comic eye sockets (with intense glowing amber-red glint on bosses)
+            const efX = sinY * 0.315 * s, efZ = cosY * 0.315 * s;
+            const esX = cosY * 0.145 * s, esZ = -sinY * 0.145 * s;
+            const eyeY = z.y + 1.40 * s + hop;
+            const eyeSz = (z.isBoss ? 0.145 : 0.13) * s;
+            const er = z.isBoss ? 0.18 : 0.06, eg = 0.07, eb = 0.10;
+            pushBox(z.x + efX + esX, eyeY, z.z + efZ + esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.7, er, eg, eb, -1);
+            pushBox(z.x + efX - esX, eyeY, z.z + efZ - esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.7, er, eg, eb, -1);
+            if (z.isBoss) {
+              const pfX = sinY * 0.35 * s, pfZ = cosY * 0.35 * s;
+              pushBox(z.x + pfX + esX, eyeY, z.z + pfZ + esZ, 0.06 * s, 0.06 * s, 0.04 * s, yaw, 0, 1.0, 0.32, 0.16, -1);
+              pushBox(z.x + pfX - esX, eyeY, z.z + pfZ - esZ, 0.06 * s, 0.06 * s, 0.04 * s, yaw, 0, 1.0, 0.32, 0.16, -1);
+            }
           }
-        }
-        if (z.isBoss) {
-          pushBox(z.x, z.y + 1.84 * s + hop, z.z, 0.80 * s, 0.38 * s, 0.80 * s, yaw, 0, 1.0, 0.84, 0.16, -1);
+          if (z.isBoss) {
+            pushBox(z.x, z.y + 1.84 * s + hop, z.z, 0.80 * s, 0.38 * s, 0.80 * s, yaw, 0, 1.0, 0.84, 0.16, -1);
+          }
+        } else {
+          // Clumsy forward-pitch stumble or wild head-over-heels 2F plunge rotated cohesively around center of mass!
+          const pivotY = z.y + 0.85 * s + hop;
+          const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+          const cP = Math.cos(pitchX), sP = Math.sin(pitchX);
+          const pushPart = (lx, dy, dz, sx, sy, sz, rz, r, g, b, a) => {
+            const ly = dy * cP - dz * sP;
+            const lz = dy * sP + dz * cP;
+            pushBox(z.x + sinY * lz + cosY * lx, pivotY + ly, z.z + cosY * lz - sinY * lx, sx, sy, sz, yaw, rz, r, g, b, a, pitchX);
+          };
+          pushPart(0, -0.23 * s, 0, 0.70 * s, 0.90 * s, 0.46 * s, wob, br, bg, bb, 1);
+          pushPart(0,  0.51 * s, 0, 0.62 * s, 0.60 * s, 0.62 * s, wob * 0.7, hr, hg, hb, 1);
+          if (isFalling || distManh < 28) {
+            pushPart(0, 0.05 * s, 0.42 * s, 0.88 * s, 0.22 * s, 0.58 * s, wob, hr, hg, hb, 1);
+            pushPart( 0.145 * s, 0.55 * s, 0.315 * s, 0.13 * s, 0.13 * s, 0.06 * s, wob * 0.7, 0.06, 0.07, 0.10, -1);
+            pushPart(-0.145 * s, 0.55 * s, 0.315 * s, 0.13 * s, 0.13 * s, 0.06 * s, wob * 0.7, 0.06, 0.07, 0.10, -1);
+          }
         }
       }
 
@@ -4831,7 +5023,7 @@
           big ? 1.0 : 0.22, big ? 0.82 : 0.98, big ? 0.18 : 0.68, -1);
       }
 
-      // 6) Projectiles, Tesla Riot Pole Orbiting Arc Coils, Fire/Napalm Pools, Shock Ring
+      // 6) Projectiles, Tesla Riot Pole Orbiting Arc Coils, Fire/Napalm Pools, Floor 1 Splat Decals, Shock Ring
       for (let i = 0; i < projectiles.length; i++) {
         const p = projectiles[i];
         const sz = p.rad * 1.75;
@@ -4850,6 +5042,18 @@
       for (const fp of firePools) {
         const col = fp.blue ? [0.16, 0.78, 1.0] : [1.0, 0.40, 0.08];
         pushBox(fp.x, fp.y + 0.12, fp.z, fp.rad * 1.75, 0.14, fp.rad * 1.75, nowSec * 2.2, 0, col[0], col[1], col[2], -0.78);
+      }
+      // 6b) Flat Olive-Green Cartoon Floor 1 Splat Decals (~7s fade)
+      for (let i = 0; i < splatDecals.length; i++) {
+        const sp = splatDecals[i];
+        const alpha = Math.min(1, sp.life / 1.8) * 0.88;
+        const r = sp.rad;
+        const y = sp.y + 0.048;
+        const c = sp.col;
+        pushBox(sp.x, y, sp.z, r * 1.95, 0.032, r * 1.75, sp.rot, 0, c[0], c[1], c[2], -alpha);
+        pushBox(sp.x + Math.cos(sp.rot) * r * 0.65, y + 0.004, sp.z + Math.sin(sp.rot) * r * 0.65, r * 1.05, 0.028, r * 0.92, sp.rot + 0.6, 0, c[0] * 0.88, c[1] * 0.94, c[2] * 0.88, -alpha * 0.92);
+        pushBox(sp.x - Math.cos(sp.rot + 0.9) * r * 0.72, y + 0.004, sp.z - Math.sin(sp.rot + 0.9) * r * 0.72, r * 0.78, 0.026, r * 0.74, sp.rot + 1.4, 0, c[0] * 1.12, c[1] * 1.15, c[2] * 0.92, -alpha * 0.88);
+        pushBox(sp.x, y + 0.010, sp.z, r * 0.85, 0.022, r * 0.75, sp.rot + 0.35, 0, 0.56, 0.84, 0.28, -alpha * 0.72);
       }
       if (run.auraFlash > 0.02) {
         const aw = run.weapons.find(w => w.data.isAura);
@@ -5680,13 +5884,18 @@
   }
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
+    gl,
     mall,
     getRun: () => run,
     getCrates: () => crates,
     getZombies: () => zombies,
     getFloatTexts: () => floatTexts,
+    getSplatDecals: () => splatDecals,
+    getXpGems: () => xpGems,
     getGameState: () => gameState,
     startRun,
+    spawnZombie,
+    spawnMiniboss,
     tickGame,
     triggerHop,
     applyItemStats,

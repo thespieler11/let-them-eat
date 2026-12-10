@@ -25,9 +25,11 @@ namespace LetThemEat.Core
         private AudioClip _shutterBreakClip;
         private AudioClip _chompClip;
         private AudioClip _landThudClip;
+        private AudioClip _bigSplatClip;
         private float _lastXpTime;
         private float _lastSplatTime;
         private float _lastClangTime;
+        private float _lastBigSplatTime;
 
         private void Awake()
         {
@@ -49,6 +51,7 @@ namespace LetThemEat.Core
             _shutterBreakClip = MakeShutterCrash(0.42f, 0.88f);
             _chompClip = MakeChomp(0.26f, 0.72f);
             _landThudClip = MakeLandThud(0.24f, 0.90f);
+            _bigSplatClip = MakeBigSplat(0.34f, 0.92f);
         }
 
         public void PlayShot(bool heavy = false)
@@ -63,6 +66,14 @@ namespace LetThemEat.Core
             _lastSplatTime = Time.unscaledTime;
             _source.pitch = UnityEngine.Random.Range(0.85f, 1.25f);
             _source.PlayOneShot(_splatClip, 0.28f);
+        }
+
+        public void PlayBigSplat()
+        {
+            if (Time.unscaledTime - _lastBigSplatTime < 0.06f) return;
+            _lastBigSplatTime = Time.unscaledTime;
+            _source.pitch = UnityEngine.Random.Range(0.80f, 1.14f);
+            _source.PlayOneShot(_bigSplatClip, 0.72f);
         }
 
         public void PlayXp()
@@ -307,6 +318,59 @@ namespace LetThemEat.Core
             }
 
             var clip = AudioClip.Create("land_thud", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeBigSplat(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pThud = 0f;
+            float pSquish = 0f;
+            float pCrunch = 0f;
+            float lpNoise = 0f;
+            float prevRaw = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float attack = Mathf.Clamp01(t / 0.008f);
+
+                // Heavy cartoon pancake belly-flop impact drop (168Hz -> 36Hz)
+                float thudFreq = Mathf.Lerp(168f, 36f, Mathf.Pow(t, 0.45f));
+                pThud += 2f * Mathf.PI * thudFreq / sr;
+                float thudEnv = Mathf.Pow(1f - t, 1.85f) * attack;
+                float thud = Mathf.Sin(pThud) * 0.68f + Mathf.Sin(pThud * 2f) * 0.16f;
+
+                // Wet cartoon squelch / bubbly splat wobble sweeping down with wobble bursts
+                float squishMod = Mathf.Sin(t * 36f * Mathf.PI) * 95f * (1f - t);
+                float squishFreq = Mathf.Max(65f, Mathf.Lerp(460f, 92f, Mathf.Pow(t, 0.7f)) + squishMod);
+                pSquish += 2f * Mathf.PI * squishFreq / sr;
+                float squishEnv = Mathf.Pow(1f - t, 1.35f) * attack * (0.65f + 0.35f * Mathf.Abs(Mathf.Sin(t * 18f * Mathf.PI)));
+                float squish = (Mathf.Sin(pSquish) * 0.52f + Mathf.Sign(Mathf.Sin(pSquish)) * 0.18f) * squishEnv;
+
+                // Crispy pancake slap + bone-crunch burst on touchdown
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lpNoise += 0.22f * (raw - lpNoise);
+                float crispNoise = raw - prevRaw * 0.62f;
+                prevRaw = raw;
+
+                float slapEnv = t < 0.24f ? Mathf.Pow(1f - t / 0.24f, 1.35f) * attack : 0f;
+                float crunchFreq = Mathf.Lerp(280f, 82f, Mathf.Clamp01(t / 0.24f));
+                pCrunch += 2f * Mathf.PI * crunchFreq / sr;
+                float slap = (crispNoise * 0.58f + Mathf.Sign(Mathf.Sin(pCrunch)) * 0.28f) * slapEnv;
+
+                // Wet splatter tail noise
+                float wetEnv = Mathf.Pow(1f - t, 2.2f) * attack;
+                float wet = lpNoise * 0.42f * wetEnv;
+
+                float sig = thud * thudEnv + squish * 0.56f + slap * 0.62f + wet;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("big_splat", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

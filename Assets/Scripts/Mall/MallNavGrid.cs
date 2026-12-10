@@ -43,6 +43,7 @@ namespace LetThemEat.Mall
                     bool isWall = false;
                     for (int i = 0; i < mall.Walls.Count; i++)
                     {
+                        if (mall.Walls[i].IsLowObstacle) continue;
                         if (mall.Walls[i].BlocksAtHeight(0.5f) && mall.Walls[i].ContainsXZ(wx, wz, 0.35f))
                         {
                             isWall = true;
