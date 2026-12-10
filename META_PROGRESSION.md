@@ -1,0 +1,52 @@
+# META-PROGRESSION & SECURITY ROOM HUB — Design Draft (user-approved direction, NOT yet scheduled)
+
+Status: **idea parking lot.** Priority #1 remains game bones & map (see TASKS.md). Captured 2026-12-10.
+
+## Currency
+Zombies/crates/minibosses drop **Mall Bucks** (cartoony coupon money). Persisted per account (web: localStorage; Unity: save file; Steam Cloud later). Kept after death; bonus for deeper runs.
+
+## 1. Storefront Rentals (main permanent upgrade tree)
+Each shop is a tree node you "reopen" with Mall Bucks. **Levels 1–5; the storefront visibly gets nicer each level** (dusty/boarded → cleaned → neon sign → deluxe marble/gold → "flagship" with animated displays/mascot).
+| Store | Permanent perk (small, capped ~+10–15% total) |
+|---|---|
+| Shoe shop | +move speed |
+| Vitamin shop | +max HP (no free heal) |
+| Gym | +damage |
+| Pharmacy | Food Courts hold +1 healing item per level (cap +2) |
+| Arcade | +XP gain |
+| Pawn shop | +luck (better rarity rolls) |
+Guardrails: cost scales per level, tiny increments, start-of-run bonuses small, unlocks add variety more than power, **earned in-game only (no pay-to-win)**.
+
+## 2. Codex (unlocks) — physical station in the lobby
+- **HackJob Codex:** forge each HackJob once to unlock it as a possible chest find (so Guns Goro etc. stay hard-to-get but become discoverable).
+- **Weapon Codex:** reach Orange ("Oh wow.") once → cosmetic.
+- **Zombie Codex:** kill milestones per zombie type.
+Physical object: a **Lost & Found / evidence board** wall in the security room with photos + red string, and a clunky CRT "CODEX" terminal.
+
+## 3. Survivor unlocks
+New characters with a starting weapon + quirk (e.g. Mall Cop starts on a Segway; Janitor boosts food healing).
+
+## 4. Challenge-gated unlocks
+Examples: win a run without a Segway; park 5 Segways in one run; splat 50 zombies off 2F railings. Shown as a "Shift Checklist" clipboard in the security room.
+
+## 5. Loadout & luck perks
+Starter catalyst item slot (Common), reroll tokens, banish tokens. Sold at a "Mall Office" window / vending machine in the lobby.
+
+## THE SECURITY ROOM = HUB / LOBBY
+- Replaces the generic hub. A cramped mall security office: wall of CCTV monitors showing live zombies roaming the mall (render-to-texture of preview cameras or animated placeholders), desk, coffee, a donut box, Segway charging dock (cosmetic; Segways in-run are NOT recharged).
+- Stations: **Storefront model/diorama (the Rentals "mall map" table showing each shop's deluxe level)**, **Codex board/terminal**, **Shift Checklist clipboard**, **Character locker** (survivor select), **Start Run door/gate** ("PATROL"), co-op **player slots** (see below).
+- The storefront upgrade table is a physical miniature of the mall: shops light up and get fancier as levels rise.
+
+## Couch co-op (recommended: yes, design for it now, build after bones & map)
+- **Local couch co-op for 2–4 players**, one shared screen, each player with their own controller (Auto Aim mode makes it friendly; mixed Auto/Manual per player). Add Steam **Remote Play Together** for online-with-friends cheaply; true online netcode is out of scope for now.
+- Shared dynamic camera (zooms out to frame everyone; leash players that stray too far, or teleport-regroup).
+- Each player has their own 2 weapons / 4 items / small pickups and level-up drafts. XP is shared (team level) or individual — start with **individual XP, shared Mall Bucks**.
+- **No health regen** means we need a **revive**: a downed ally can be revived by standing near them for ~3s; if everyone is down the run ends. Food Courts heal each player separately (finite food unchanged).
+- Zombie spawn count/health scales with player count. Segways: one rider each.
+- Security room lobby shows 1–4 chairs/slots; each player picks a survivor at the locker.
+- Engineering implication: refactor "the player" into a `Players[]` list early (camera, HUD split-in-corners, drafts, nav targeting nearest player). **Do this refactor during the bones & map work, even before co-op ships**, so we don't have to rewrite later.
+
+## Open questions for the user
+1. Co-op count: 2 or up to 4? Local only at first?
+2. Shared vs per-player XP/level-ups?
+3. Do downed players revive via ally, or via a "Security Room respawn" at the next cleared room?

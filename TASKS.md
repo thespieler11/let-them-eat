@@ -91,3 +91,4 @@
    - Mall Cop Segways — spec `HANDOFFS/012`; implemented, awaiting verification/push.
    - Secret Backrooms "EMPLOYEES ONLY" area (parked).
    - HackJob balance pass (T-001, future handoff `011-hackjob-balance.md`).
+   - Meta-progression + Security Room hub + couch co-op — design draft in `META_PROGRESSION.md` (Mall Bucks, Storefront Rentals that get deluxe per level, Codex station, survivor unlocks, challenges, couch co-op; needs `Players[]` refactor during bones & map work).
