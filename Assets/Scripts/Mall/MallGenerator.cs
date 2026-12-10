@@ -64,12 +64,30 @@ namespace LetThemEat.Mall
         public int FloorLevel;
     }
 
+    public class GlassDoorInfo
+    {
+        public string DoorName;
+        public Vector3 DoorCenter;
+        public Vector3 InwardNormal;
+        public Vector3 VestibuleCenter;
+        public Vector3 InsideDropPos;
+        public float DoorWidth = 6.2f;
+        public bool IsOpen;
+        public int BlockingWallIndex;
+        public Transform LeftLeafPivot;
+        public Transform RightLeafPivot;
+        public Transform FrameRoot;
+        public Vector3 FrameBasePos;
+        public MeshRenderer StatusBeaconRenderer;
+    }
+
     /// <summary>
     /// Procedurally generates a 2-STORY American Megamall inspired by Mall of America & Woodfield Mall:
-    /// - Floor 1: Sunlit Grand Court Atrium, 4 concourse wings, enterable inline stores w/ chests
+    /// - Floor 1: Dusk-lit Grand Court Atrium, 4 concourse wings, enterable inline stores w/ chests
     /// - Floor 2 (Y = 4.6): Wrap-around upper mezzanine balcony walkways overlooking the Grand Court,
     ///   connected by 4 criss-cross sloped escalators (amazing for Megabonk slide boosts & tactical drops!)
     /// - Large Anchor Department Stores (SEARS-style) at wing ends containing High-Risk Ambush Shrines!
+    /// - 4 Dead-End Double Glass Mall Doors with exterior vestibules & banging hordes (openable with [F]!).
     /// - Pinned hook: locked yellow "EMPLOYEES ONLY" maintenance door reserved for the future Backrooms area.
     /// </summary>
     public class MallGenerator : MonoBehaviour
@@ -82,8 +100,20 @@ namespace LetThemEat.Mall
         public readonly List<WallBox> Walls = new List<WallBox>();
         public readonly List<RampVolume> Ramps = new List<RampVolume>();
         public readonly List<StoreRoomInfo> Stores = new List<StoreRoomInfo>();
+        public readonly List<GlassDoorInfo> GlassDoors = new List<GlassDoorInfo>();
         public readonly List<Vector3> ZombieSpawnPoints = new List<Vector3>();
         public Vector3 BackroomsDoorPosition { get; private set; }
+
+        public int BreachedDoorCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < GlassDoors.Count; i++)
+                    if (GlassDoors[i].IsOpen) count++;
+                return count;
+            }
+        }
 
         private GameObject _mallRoot;
         private Shader _litShader;
@@ -120,33 +150,34 @@ namespace LetThemEat.Mall
             Walls.Clear();
             Ramps.Clear();
             Stores.Clear();
+            GlassDoors.Clear();
             ZombieSpawnPoints.Clear();
 
-            _litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            _litShader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             var rng = new System.Random(seed);
 
             HalfExtent = 74f;
             float atr = 18f;
 
-            // 1. Floor 1 Ground Slab (Bright retro terrazzo)
-            CreateBox("MallGroundFloor", new Vector3(0f, -0.5f, 0f), new Vector3(HalfExtent * 2f + 12f, 1f, HalfExtent * 2f + 12f), new Color(0.84f, 0.82f, 0.77f));
-            // Grand Court Atrium Center Tile
-            CreateBox("GrandCourtTile", new Vector3(0f, 0.02f, 0f), new Vector3(28f, 0.05f, 28f), new Color(0.95f, 0.87f, 0.72f));
-            CreateBox("GrandCourtFountainPad", new Vector3(0f, 0.04f, 0f), new Vector3(11f, 0.05f, 11f), new Color(0.24f, 0.78f, 0.84f));
+            // 1. Floor 1 Ground Slab (Grounded slate-stone terrazzo)
+            CreateBox("MallGroundFloor", new Vector3(0f, -0.5f, 0f), new Vector3(HalfExtent * 2f + 12f, 1f, HalfExtent * 2f + 12f), new Color(0.36f, 0.39f, 0.46f));
+            // Grand Court Atrium Center Tile (Warm dusk sandstone + muted slate-teal centerpiece)
+            CreateBox("GrandCourtTile", new Vector3(0f, 0.02f, 0f), new Vector3(28f, 0.05f, 28f), new Color(0.48f, 0.44f, 0.40f));
+            CreateBox("GrandCourtFountainPad", new Vector3(0f, 0.04f, 0f), new Vector3(11f, 0.05f, 11f), new Color(0.22f, 0.40f, 0.46f));
 
             // 4 Grand Court Support Columns spanning both stories!
             for (int i = 0; i < 4; i++)
             {
                 float sx = (i % 2 == 0 ? -1f : 1f) * 14f;
                 float sz = (i < 2 ? -1f : 1f) * 14f;
-                AddWallBox(sx - 1.0f, sx + 1.0f, sz - 1.0f, sz + 1.0f, 0f, 10.5f, new Color(0.90f, 0.89f, 0.86f), false);
+                AddWallBox(sx - 1.0f, sx + 1.0f, sz - 1.0f, sz + 1.0f, 0f, 10.5f, new Color(0.52f, 0.54f, 0.60f), false);
             }
 
             // 2. FULL 2ND-STORY MEZZANINE RING OVERLOOKING THE GRAND COURT (Woodfield / MOA style!)
-            BuildUpperDeck(-24f, 24f, 16f, 23f, new Color(0.76f, 0.80f, 0.88f));   // North Balcony
-            BuildUpperDeck(-24f, 24f, -23f, -16f, new Color(0.76f, 0.80f, 0.88f)); // South Balcony
-            BuildUpperDeck(16f, 23f, -16f, 16f, new Color(0.76f, 0.80f, 0.88f));   // East Balcony
-            BuildUpperDeck(-23f, -16f, -16f, 16f, new Color(0.76f, 0.80f, 0.88f)); // West Balcony
+            BuildUpperDeck(-24f, 24f, 16f, 23f, new Color(0.42f, 0.46f, 0.54f));   // North Balcony
+            BuildUpperDeck(-24f, 24f, -23f, -16f, new Color(0.42f, 0.46f, 0.54f)); // South Balcony
+            BuildUpperDeck(16f, 23f, -16f, 16f, new Color(0.42f, 0.46f, 0.54f));   // East Balcony
+            BuildUpperDeck(-23f, -16f, -16f, 16f, new Color(0.42f, 0.46f, 0.54f)); // West Balcony
 
             // Upper floor chests perched on the 2nd-story balconies!
             Stores.Add(new StoreRoomInfo
@@ -168,11 +199,11 @@ namespace LetThemEat.Mall
                 FloorLevel = 2
             });
 
-            // 4 Wide Sloped Escalators connecting Floor 1 <-> Floor 2!
-            BuildEscalator(5.5f, 16f, -15f, -3f, 2, new Color(0.24f, 0.82f, 0.96f));   // Ascends +Z to North Balcony
-            BuildEscalator(-16f, -5.5f, 3f, 15f, 3, new Color(1.00f, 0.44f, 0.58f));   // Ascends -Z to South Balcony
-            BuildEscalator(3f, 15f, 5.5f, 16f, 0, new Color(0.32f, 0.90f, 0.62f));     // Ascends +X to East Balcony
-            BuildEscalator(-15f, -3f, -16f, -5.5f, 1, new Color(1.00f, 0.78f, 0.20f)); // Ascends -X to West Balcony
+            // 4 Wide Sloped Brushed-Steel Escalators with muted safety rails connecting Floor 1 <-> Floor 2!
+            BuildEscalator(5.5f, 16f, -15f, -3f, 2, new Color(0.68f, 0.54f, 0.28f));   // Ascends +Z to North Balcony
+            BuildEscalator(-16f, -5.5f, 3f, 15f, 3, new Color(0.68f, 0.54f, 0.28f));   // Ascends -Z to South Balcony
+            BuildEscalator(3f, 15f, 5.5f, 16f, 0, new Color(0.68f, 0.54f, 0.28f));     // Ascends +X to East Balcony
+            BuildEscalator(-15f, -3f, -16f, -5.5f, 1, new Color(0.68f, 0.54f, 0.28f)); // Ascends -X to West Balcony
 
             // 3. Four Randomized Concourse Wings (Floor 1)
             float wingHalfW = 7.6f;
@@ -181,10 +212,10 @@ namespace LetThemEat.Mall
             float eastLen  = 38f + rng.Next(0, 10);
             float westLen  = 38f + rng.Next(0, 10);
 
-            CreateBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(5.8f, 0.04f, northLen - atr), new Color(0.96f, 0.50f, 0.36f));
-            CreateBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(5.8f, 0.04f, southLen - atr), new Color(0.96f, 0.50f, 0.36f));
-            CreateBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 5.8f), new Color(0.30f, 0.80f, 0.68f));
-            CreateBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 5.8f), new Color(0.30f, 0.80f, 0.68f));
+            CreateBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(5.8f, 0.04f, northLen - atr), new Color(0.44f, 0.34f, 0.35f));
+            CreateBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(5.8f, 0.04f, southLen - atr), new Color(0.44f, 0.34f, 0.35f));
+            CreateBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 5.8f), new Color(0.28f, 0.38f, 0.43f));
+            CreateBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 5.8f), new Color(0.28f, 0.38f, 0.43f));
 
             // 4. Enterable Inline Stores along Concourses
             int idx = 0;
@@ -197,24 +228,36 @@ namespace LetThemEat.Mall
             BuildWingStoresX(-(westLen - 2f), -(atr + 5f),   wingHalfW, +1, rng, ref idx);
             BuildWingStoresX(-(westLen - 2f), -(atr + 5f),  -wingHalfW, -1, rng, ref idx);
 
-            // 5. TWO MASSIVE ANCHOR DEPARTMENT STORES (SEARS-Style!) at North & South Wing Ends with RISK SHRINES!
-            BuildAnchorDepartmentStore(-14f, 14f, northLen, northLen + 20f, doorSide: 2, AnchorStoreNames[rng.Next(0, 2)], new Color(0.20f, 0.52f, 0.96f));
-            BuildAnchorDepartmentStore(-14f, 14f, -(southLen + 20f), -southLen, doorSide: 3, AnchorStoreNames[2 + rng.Next(0, 2)], new Color(0.95f, 0.28f, 0.36f));
+            // 5. TWO MASSIVE ANCHOR DEPARTMENT STORES (SEARS-Style!) at North & South Wing Ends with RISK SHRINES + Side Double Glass Exits!
+            BuildAnchorDepartmentStore(-14f, 14f, northLen, northLen + 20f, doorSide: 2, AnchorStoreNames[rng.Next(0, 2)], new Color(0.20f, 0.58f, 0.98f), glassExitSide: +1, glassExitName: "NORTH ANCHOR EXIT");
+            BuildAnchorDepartmentStore(-14f, 14f, -(southLen + 20f), -southLen, doorSide: 3, AnchorStoreNames[2 + rng.Next(0, 2)], new Color(0.96f, 0.28f, 0.36f), glassExitSide: -1, glassExitName: "SOUTH ANCHOR EXIT");
 
-            // End walls for East & West wings + Pinned Secret Backrooms Maintenance Door!
-            AddWallBox(eastLen, eastLen + 1.5f, -wingHalfW - 10f, wingHalfW + 10f, 0f, 9f, new Color(0.66f, 0.70f, 0.76f), false);
-            AddWallBox(-westLen - 1.5f, -westLen, -wingHalfW - 10f, wingHalfW + 10f, 0f, 9f, new Color(0.66f, 0.70f, 0.76f), false);
+            // 6. East & West Wing Dead-End Walls with Double Glass Mall Entrance Doors + Exterior Vestibules!
+            Color endWallCol = new Color(0.45f, 0.48f, 0.55f);
+            float glassHalfW = 3.1f;
 
-            // TODO(Backrooms): Pinned secret "EMPLOYEES ONLY" buzzing yellow maintenance door on West Wing end-cap
-            BackroomsDoorPosition = new Vector3(-westLen + 0.15f, 0f, 0f);
-            CreateBox("PinnedBackroomsDoor", new Vector3(-westLen + 0.15f, 1.8f, 0f), new Vector3(0.4f, 3.6f, 2.4f), new Color(0.96f, 0.88f, 0.38f));
+            // East Wing Dead-End Double Glass Entrance
+            AddWallBox(eastLen, eastLen + 1.5f, -wingHalfW - 10f, -glassHalfW, 0f, 9f, endWallCol, false);
+            AddWallBox(eastLen, eastLen + 1.5f, glassHalfW, wingHalfW + 10f, 0f, 9f, endWallCol, false);
+            CreateBox("EastExitTransom", new Vector3(eastLen + 0.75f, 6.5f, 0f), new Vector3(1.5f, 5.0f, glassHalfW * 2f), endWallCol);
+            BuildGlassEntranceDoor("EAST PARKING EXIT", new Vector3(eastLen + 0.65f, 0f, 0f), Vector3.left, glassHalfW * 2f);
+
+            // West Wing Dead-End Double Glass Entrance
+            AddWallBox(-westLen - 1.5f, -westLen, -wingHalfW - 10f, -glassHalfW, 0f, 9f, endWallCol, false);
+            AddWallBox(-westLen - 1.5f, -westLen, glassHalfW, wingHalfW + 10f, 0f, 9f, endWallCol, false);
+            CreateBox("WestExitTransom", new Vector3(-westLen - 0.75f, 6.5f, 0f), new Vector3(1.5f, 5.0f, glassHalfW * 2f), endWallCol);
+            BuildGlassEntranceDoor("WEST PARKING EXIT", new Vector3(-westLen - 0.65f, 0f, 0f), Vector3.right, glassHalfW * 2f);
+
+            // TODO(Backrooms): Pinned secret "EMPLOYEES ONLY" buzzing yellow maintenance door tucked on the solid West Wing side wall (clear of glass exit)
+            BackroomsDoorPosition = new Vector3(-westLen + 0.15f, 0f, -5.8f);
+            CreateBox("PinnedBackroomsDoor", new Vector3(-westLen + 0.15f, 1.8f, -5.8f), new Vector3(0.4f, 3.6f, 2.4f), new Color(0.92f, 0.78f, 0.24f), 0.35f);
 
             // Outer Containment Perimeter
             float b = HalfExtent;
-            AddWallBox(-b, b, b - 1.2f, b + 1.2f, 0f, 10f, new Color(0.58f, 0.62f, 0.70f), false);
-            AddWallBox(-b, b, -b - 1.2f, -b + 1.2f, 0f, 10f, new Color(0.58f, 0.62f, 0.70f), false);
-            AddWallBox(b - 1.2f, b + 1.2f, -b, b, 0f, 10f, new Color(0.58f, 0.62f, 0.70f), false);
-            AddWallBox(-b - 1.2f, -b + 1.2f, -b, b, 0f, 10f, new Color(0.58f, 0.62f, 0.70f), false);
+            AddWallBox(-b, b, b - 1.2f, b + 1.2f, 0f, 10f, new Color(0.38f, 0.41f, 0.49f), false);
+            AddWallBox(-b, b, -b - 1.2f, -b + 1.2f, 0f, 10f, new Color(0.38f, 0.41f, 0.49f), false);
+            AddWallBox(b - 1.2f, b + 1.2f, -b, b, 0f, 10f, new Color(0.38f, 0.41f, 0.49f), false);
+            AddWallBox(-b - 1.2f, -b + 1.2f, -b, b, 0f, 10f, new Color(0.38f, 0.41f, 0.49f), false);
 
             ZombieSpawnPoints.Add(new Vector3(0f, 0f, northLen - 4f));
             ZombieSpawnPoints.Add(new Vector3(0f, 0f, -(southLen - 4f)));
@@ -230,7 +273,7 @@ namespace LetThemEat.Mall
                 new Vector3(maxX - minX, 0.5f, maxZ - minZ), color);
         }
 
-        private void BuildEscalator(float minX, float maxX, float minZ, float maxZ, int dir, Color accent)
+        private void BuildEscalator(float minX, float maxX, float minZ, float maxZ, int dir, Color railAccent)
         {
             Ramps.Add(new RampVolume { MinX = minX, MaxX = maxX, MinZ = minZ, MaxZ = maxZ, LowY = 0f, HighY = SecondFloorY, AscendDir = dir });
             float cx = (minX + maxX) * 0.5f, cz = (minZ + maxZ) * 0.5f;
@@ -240,21 +283,42 @@ namespace LetThemEat.Mall
             float hyp = Mathf.Sqrt(run * run + SecondFloorY * SecondFloorY);
             float ang = Mathf.Atan2(SecondFloorY, run) * Mathf.Rad2Deg;
 
+            Quaternion slopeRot;
+            if (dir == 0) slopeRot = Quaternion.Euler(0f, 0f, ang);
+            else if (dir == 1) slopeRot = Quaternion.Euler(0f, 0f, -ang);
+            else if (dir == 2) slopeRot = Quaternion.Euler(-ang, 0f, 0f);
+            else slopeRot = Quaternion.Euler(ang, 0f, 0f);
+
+            // Brushed-steel escalator deck
+            Color brushedSteel = new Color(0.24f, 0.27f, 0.34f);
             var go = CreateBox("MallEscalator", new Vector3(cx, SecondFloorY * 0.5f - 0.1f, cz),
-                alongX ? new Vector3(hyp, 0.32f, dz) : new Vector3(dx, 0.32f, hyp), accent);
-            if (dir == 0) go.transform.rotation = Quaternion.Euler(0f, 0f, ang);
-            else if (dir == 1) go.transform.rotation = Quaternion.Euler(0f, 0f, -ang);
-            else if (dir == 2) go.transform.rotation = Quaternion.Euler(-ang, 0f, 0f);
-            else go.transform.rotation = Quaternion.Euler(ang, 0f, 0f);
+                alongX ? new Vector3(hyp, 0.32f, dz) : new Vector3(dx, 0.32f, hyp), brushedSteel);
+            go.transform.rotation = slopeRot;
+
+            // Muted side safety rails (visual only — zero collision changes)
+            float railOffset = (alongX ? dz : dx) * 0.5f - 0.18f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 railPos = alongX
+                    ? new Vector3(cx, SecondFloorY * 0.5f + 0.45f, cz + side * railOffset)
+                    : new Vector3(cx + side * railOffset, SecondFloorY * 0.5f + 0.45f, cz);
+                Vector3 railScale = alongX
+                    ? new Vector3(hyp, 0.22f, 0.24f)
+                    : new Vector3(0.24f, 0.22f, hyp);
+                var rail = CreateBox("EscalatorSafetyRail", railPos, railScale, railAccent);
+                rail.transform.rotation = slopeRot;
+            }
         }
 
-        private void BuildAnchorDepartmentStore(float minX, float maxX, float minZ, float maxZ, int doorSide, string storeName, Color theme)
+        private void BuildAnchorDepartmentStore(float minX, float maxX, float minZ, float maxZ, int doorSide, string storeName, Color theme, int glassExitSide, string glassExitName)
         {
-            float t = 0.85f, h = 9.0f, doorW = 8.5f;
+            float t = 0.85f, h = 9.0f, doorW = 8.5f, glassHalfW = 3.1f;
             float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
-            Color wallCol = new Color(0.86f, 0.87f, 0.90f);
+            Color wallCol = new Color(0.48f, 0.51f, 0.58f);
 
-            CreateBox("AnchorFloor", new Vector3(midX, 0.03f, midZ), new Vector3(maxX - minX - 1f, 0.05f, maxZ - minZ - 1f), Color.Lerp(theme, Color.white, 0.74f));
+            // Muted dark-slate interior floor tinted subtly by store theme so chests & Risk Shrines pop
+            Color anchorFloor = Color.Lerp(new Color(0.26f, 0.29f, 0.36f), theme, 0.16f);
+            CreateBox("AnchorFloor", new Vector3(midX, 0.03f, midZ), new Vector3(maxX - minX - 1f, 0.05f, maxZ - minZ - 1f), anchorFloor);
 
             // Department Store interior display pillars
             AddWallBox(midX - 6.5f, midX - 5.0f, midZ - 1.5f, midZ + 1.5f, 0f, 8.8f, wallCol, true);
@@ -265,18 +329,32 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, midX - doorW * 0.5f, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(midX + doorW * 0.5f, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
-                AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
-                AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
-                CreateBox("AnchorNeonSign", new Vector3(midX, h + 0.6f, minZ - 0.1f), new Vector3(14f, 1.3f, 0.5f), theme);
+                CreateBox("AnchorNeonSign", new Vector3(midX, h + 0.6f, minZ - 0.1f), new Vector3(14f, 1.3f, 0.5f), theme, 0.85f);
             }
             else
             {
                 AddWallBox(minX, midX - doorW * 0.5f, maxZ - t, maxZ, 0f, h, wallCol, true);
                 AddWallBox(midX + doorW * 0.5f, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
+                CreateBox("AnchorNeonSign", new Vector3(midX, h + 0.6f, maxZ + 0.1f), new Vector3(14f, 1.3f, 0.5f), theme, 0.85f);
+            }
+
+            // Side walls: place exterior Double Glass Vestibule on glassExitSide (+1 = East, -1 = West)
+            if (glassExitSide > 0)
+            {
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
+                AddWallBox(maxX - t, maxX, minZ, midZ - glassHalfW, 0f, h, wallCol, true);
+                AddWallBox(maxX - t, maxX, midZ + glassHalfW, maxZ, 0f, h, wallCol, true);
+                CreateBox("AnchorExitTransom", new Vector3(maxX - t * 0.5f, 6.5f, midZ), new Vector3(t, 5.0f, glassHalfW * 2f), wallCol);
+                BuildGlassEntranceDoor(glassExitName, new Vector3(maxX - t * 0.5f, 0f, midZ), Vector3.left, glassHalfW * 2f);
+            }
+            else
+            {
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
-                CreateBox("AnchorNeonSign", new Vector3(midX, h + 0.6f, maxZ + 0.1f), new Vector3(14f, 1.3f, 0.5f), theme);
+                AddWallBox(minX, minX + t, minZ, midZ - glassHalfW, 0f, h, wallCol, true);
+                AddWallBox(minX, minX + t, midZ + glassHalfW, maxZ, 0f, h, wallCol, true);
+                CreateBox("AnchorExitTransom", new Vector3(minX + t * 0.5f, 6.5f, midZ), new Vector3(t, 5.0f, glassHalfW * 2f), wallCol);
+                BuildGlassEntranceDoor(glassExitName, new Vector3(minX + t * 0.5f, 0f, midZ), Vector3.right, glassHalfW * 2f);
             }
 
             Vector3 chestPos = new Vector3(midX - 8f, 0f, midZ);
@@ -294,6 +372,212 @@ namespace LetThemEat.Mall
                 RiskShrinePosition = shrinePos,
                 FloorLevel = 1
             });
+        }
+
+        private void BuildGlassEntranceDoor(string doorName, Vector3 doorCenter, Vector3 inwardNormal, float doorWidth)
+        {
+            inwardNormal.y = 0f;
+            inwardNormal.Normalize();
+            Vector3 outward = -inwardNormal;
+            Vector3 tangent = new Vector3(-inwardNormal.z, 0f, inwardNormal.x);
+
+            float halfW = doorWidth * 0.5f;
+            float vestDepth = 7.4f;
+            float wallT = 0.85f;
+            float vestHalfW = halfW + 1.15f;
+
+            // Exterior vestibule dark concrete floor + backlit dusk parking-lot ceiling glow
+            Vector3 vestCenter = doorCenter + outward * (vestDepth * 0.5f + 0.4f);
+            bool alongX = Mathf.Abs(inwardNormal.x) > 0.5f;
+            Vector3 vestFloorScale = alongX
+                ? new Vector3(vestDepth + 0.8f, 0.06f, vestHalfW * 2f + 0.6f)
+                : new Vector3(vestHalfW * 2f + 0.6f, 0.06f, vestDepth + 0.8f);
+            CreateBox($"{doorName}_VestibuleFloor", new Vector3(vestCenter.x, 0.02f, vestCenter.z), vestFloorScale, new Color(0.20f, 0.23f, 0.28f));
+
+            Vector3 lampScale = alongX ? new Vector3(2.2f, 0.16f, doorWidth * 0.72f) : new Vector3(doorWidth * 0.72f, 0.16f, 2.2f);
+            CreateBox($"{doorName}_ParkingLight", new Vector3(vestCenter.x, 4.9f, vestCenter.z), lampScale, new Color(0.55f, 0.78f, 0.96f), 0.75f);
+
+            // Exterior vestibule containment walls (3-sided alcove behind the glass)
+            Color vestWallCol = new Color(0.32f, 0.35f, 0.42f);
+            AddOrientedWallBox(doorCenter + outward * (vestDepth + wallT * 0.5f),
+                alongX ? wallT : vestHalfW * 2f + wallT,
+                alongX ? vestHalfW * 2f + wallT : wallT,
+                0f, 5.4f, vestWallCol, false);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 sideCenter = doorCenter + outward * (vestDepth * 0.5f + 0.35f) + tangent * (side * (vestHalfW + wallT * 0.5f));
+                AddOrientedWallBox(sideCenter,
+                    alongX ? vestDepth + 0.7f : wallT,
+                    alongX ? wallT : vestDepth + 0.7f,
+                    0f, 5.4f, vestWallCol, false);
+            }
+
+            // Blocking WallBox across the closed glass threshold (disabled on OpenGlassDoor without shifting indices)
+            int blockingIdx = Walls.Count;
+            float blockSX = alongX ? 0.95f : doorWidth;
+            float blockSZ = alongX ? doorWidth : 0.95f;
+            Walls.Add(new WallBox
+            {
+                MinX = doorCenter.x - blockSX * 0.5f,
+                MaxX = doorCenter.x + blockSX * 0.5f,
+                MinZ = doorCenter.z - blockSZ * 0.5f,
+                MaxZ = doorCenter.z + blockSZ * 0.5f,
+                MinY = 0f,
+                MaxY = 4.0f,
+                IsStoreWall = false
+            });
+
+            // Double glass door visual frame & hinged panels (local +Z = inward into mall)
+            var frameRoot = new GameObject($"{doorName}_DoubleGlassFrame").transform;
+            frameRoot.SetParent(_mallRoot.transform, false);
+            frameRoot.position = doorCenter;
+            frameRoot.rotation = Quaternion.LookRotation(inwardNormal, Vector3.up);
+
+            Color aluminum = new Color(0.60f, 0.65f, 0.72f);
+            Color darkTrim = new Color(0.24f, 0.27f, 0.33f);
+            Material glassMat = CreateGlassMaterial(new Color(0.55f, 0.82f, 0.96f, 0.34f));
+
+            // Outer door jambs & transom header
+            CreateLocalBox("LeftJamb", frameRoot, new Vector3(-halfW - 0.12f, 2.0f, 0f), new Vector3(0.24f, 4.0f, 0.42f), darkTrim);
+            CreateLocalBox("RightJamb", frameRoot, new Vector3(halfW + 0.12f, 2.0f, 0f), new Vector3(0.24f, 4.0f, 0.42f), darkTrim);
+            CreateLocalBox("TopHeader", frameRoot, new Vector3(0f, 3.88f, 0f), new Vector3(doorWidth + 0.48f, 0.28f, 0.44f), darkTrim);
+
+            // Overhead status beacon bar (sky-blue when closed -> pulsing crimson when breached!)
+            var beaconGo = CreateLocalBox("DoorStatusBeacon", frameRoot, new Vector3(0f, 4.24f, 0.12f), new Vector3(doorWidth * 0.76f, 0.30f, 0.24f), new Color(0.32f, 0.86f, 1.0f), 0.95f);
+
+            // Left & Right hinged double glass door leaves
+            float leafW = halfW - 0.08f;
+            Transform leftPivot = BuildGlassDoorLeaf("LeftGlassLeaf", frameRoot, new Vector3(-halfW, 0f, 0f), +1f, leafW, aluminum, glassMat);
+            Transform rightPivot = BuildGlassDoorLeaf("RightGlassLeaf", frameRoot, new Vector3(halfW, 0f, 0f), -1f, leafW, aluminum, glassMat);
+
+            GlassDoors.Add(new GlassDoorInfo
+            {
+                DoorName = doorName,
+                DoorCenter = doorCenter,
+                InwardNormal = inwardNormal,
+                VestibuleCenter = doorCenter + outward * 3.2f,
+                InsideDropPos = doorCenter + inwardNormal * 3.4f,
+                DoorWidth = doorWidth,
+                IsOpen = false,
+                BlockingWallIndex = blockingIdx,
+                LeftLeafPivot = leftPivot,
+                RightLeafPivot = rightPivot,
+                FrameRoot = frameRoot,
+                FrameBasePos = doorCenter,
+                StatusBeaconRenderer = beaconGo.GetComponent<MeshRenderer>()
+            });
+        }
+
+        private Transform BuildGlassDoorLeaf(string leafName, Transform parent, Vector3 hingeLocalPos, float dirSign, float leafW, Color aluminum, Material glassMat)
+        {
+            var pivot = new GameObject(leafName).transform;
+            pivot.SetParent(parent, false);
+            pivot.localPosition = hingeLocalPos;
+            pivot.localRotation = Quaternion.identity;
+
+            float cx = dirSign * (leafW * 0.5f);
+
+            // Translucent tinted glass pane
+            var pane = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pane.name = "GlassPane";
+            pane.transform.SetParent(pivot, false);
+            pane.transform.localPosition = new Vector3(cx, 1.88f, 0f);
+            pane.transform.localScale = new Vector3(leafW - 0.18f, 3.30f, 0.08f);
+            var col = pane.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            pane.GetComponent<MeshRenderer>().sharedMaterial = glassMat;
+
+            // Metallic aluminum frame rails & stiles
+            CreateLocalBox("TopRail", pivot, new Vector3(cx, 3.58f, 0f), new Vector3(leafW, 0.22f, 0.15f), aluminum);
+            CreateLocalBox("KickPlate", pivot, new Vector3(cx, 0.24f, 0f), new Vector3(leafW, 0.42f, 0.16f), aluminum);
+            CreateLocalBox("HingeStile", pivot, new Vector3(dirSign * 0.08f, 1.88f, 0f), new Vector3(0.16f, 3.68f, 0.15f), aluminum);
+            CreateLocalBox("MeetingStile", pivot, new Vector3(dirSign * (leafW - 0.08f), 1.88f, 0f), new Vector3(0.16f, 3.68f, 0.15f), aluminum);
+
+            // Horizontal aluminum push-bar across waist height
+            CreateLocalBox("AluminumPushBar", pivot, new Vector3(cx, 1.44f, 0f), new Vector3(leafW * 0.80f, 0.13f, 0.28f), new Color(0.78f, 0.82f, 0.88f));
+            return pivot;
+        }
+
+        public bool OpenGlassDoor(int index)
+        {
+            if (index < 0 || index >= GlassDoors.Count) return false;
+            var door = GlassDoors[index];
+            if (door.IsOpen) return false;
+
+            door.IsOpen = true;
+            if (door.BlockingWallIndex >= 0 && door.BlockingWallIndex < Walls.Count)
+            {
+                var w = Walls[door.BlockingWallIndex];
+                w.MinY = -999f;
+                w.MaxY = -999f;
+                Walls[door.BlockingWallIndex] = w;
+            }
+
+            if (door.FrameRoot != null) door.FrameRoot.position = door.FrameBasePos;
+            if (door.LeftLeafPivot != null) door.LeftLeafPivot.localRotation = Quaternion.Euler(0f, -108f, 0f);
+            if (door.RightLeafPivot != null) door.RightLeafPivot.localRotation = Quaternion.Euler(0f, 108f, 0f);
+
+            if (door.StatusBeaconRenderer != null && door.StatusBeaconRenderer.sharedMaterial != null)
+            {
+                Color crimson = new Color(1.00f, 0.16f, 0.22f);
+                var mat = door.StatusBeaconRenderer.sharedMaterial;
+                mat.color = crimson;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", crimson);
+                if (mat.HasProperty("_EmissiveStrength")) mat.SetFloat("_EmissiveStrength", 1.15f);
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", crimson * 1.4f);
+            }
+
+            ZombieSpawnPoints.Add(door.VestibuleCenter);
+            return true;
+        }
+
+        private void AddOrientedWallBox(Vector3 center, float sizeX, float sizeZ, float minY, float maxY, Color color, bool isStore)
+        {
+            AddWallBox(center.x - sizeX * 0.5f, center.x + sizeX * 0.5f, center.z - sizeZ * 0.5f, center.z + sizeZ * 0.5f, minY, maxY, color, isStore);
+        }
+
+        private Material CreateGlassMaterial(Color tint)
+        {
+            Shader glassShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = new Material(glassShader);
+            mat.color = tint;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+            if (mat.HasProperty("_Surface")) mat.SetFloat("_Surface", 1f); // URP Transparent
+            if (mat.HasProperty("_Blend")) mat.SetFloat("_Blend", 0f);
+            if (mat.HasProperty("_Mode")) mat.SetFloat("_Mode", 3f);       // Built-in Standard Transparent
+            if (mat.HasProperty("_SrcBlend")) mat.SetInt("_SrcBlend", (int)UnityEngine.Rendering.BlendMode.SrcAlpha);
+            if (mat.HasProperty("_DstBlend")) mat.SetInt("_DstBlend", (int)UnityEngine.Rendering.BlendMode.OneMinusSrcAlpha);
+            if (mat.HasProperty("_ZWrite")) mat.SetInt("_ZWrite", 0);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.88f);
+            mat.EnableKeyword("_SURFACE_TYPE_TRANSPARENT");
+            mat.EnableKeyword("_ALPHABLEND_ON");
+            mat.renderQueue = 3000;
+            return mat;
+        }
+
+        private GameObject CreateLocalBox(string name, Transform parent, Vector3 localPos, Vector3 localScale, Color color, float emissiveStrength = 0f)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = localScale;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            var mat = new Material(_litShader);
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (emissiveStrength > 0f)
+            {
+                if (mat.HasProperty("_EmissiveStrength")) mat.SetFloat("_EmissiveStrength", emissiveStrength);
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", color * (1.2f * emissiveStrength));
+                }
+            }
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            return go;
         }
 
         private void BuildWingStoresZ(float zStart, float zEnd, float wallX, int dirX, System.Random rng, ref int idx)
@@ -329,10 +613,12 @@ namespace LetThemEat.Mall
             idx++;
 
             float t = 0.7f, h = 4.5f, doorW = 4.2f;
-            Color wallCol = new Color(0.90f, 0.89f, 0.85f);
+            Color wallCol = new Color(0.48f, 0.51f, 0.58f);
             float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
 
-            CreateBox("StoreFloor", new Vector3(midX, 0.03f, midZ), new Vector3(maxX - minX - 0.5f, 0.04f, maxZ - minZ - 0.5f), Color.Lerp(theme, Color.white, 0.68f));
+            // Muted dark-slate interior floor tinted subtly by store theme so neon signs & Store Chests pop
+            Color storeFloor = Color.Lerp(new Color(0.28f, 0.31f, 0.38f), theme, 0.18f);
+            CreateBox("StoreFloor", new Vector3(midX, 0.03f, midZ), new Vector3(maxX - minX - 0.5f, 0.04f, maxZ - minZ - 0.5f), storeFloor);
 
             Vector3 doorPos, chestPos;
             if (doorSide == 0)
@@ -342,7 +628,7 @@ namespace LetThemEat.Mall
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
-                CreateBox("NeonSign", new Vector3(minX - 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme);
+                CreateBox("NeonSign", new Vector3(minX - 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme, 0.85f);
                 doorPos = new Vector3(minX, 0f, midZ); chestPos = new Vector3(maxX - 2.5f, 0f, midZ);
             }
             else if (doorSide == 1)
@@ -352,7 +638,7 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
-                CreateBox("NeonSign", new Vector3(maxX + 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme);
+                CreateBox("NeonSign", new Vector3(maxX + 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme, 0.85f);
                 doorPos = new Vector3(maxX, 0f, midZ); chestPos = new Vector3(minX + 2.5f, 0f, midZ);
             }
             else if (doorSide == 2)
@@ -362,7 +648,7 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
-                CreateBox("NeonSign", new Vector3(midX, h + 0.45f, minZ - 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme);
+                CreateBox("NeonSign", new Vector3(midX, h + 0.45f, minZ - 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme, 0.85f);
                 doorPos = new Vector3(midX, 0f, minZ); chestPos = new Vector3(midX, 0f, maxZ - 2.5f);
             }
             else
@@ -372,7 +658,7 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
-                CreateBox("NeonSign", new Vector3(midX, h + 0.45f, maxZ + 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme);
+                CreateBox("NeonSign", new Vector3(midX, h + 0.45f, maxZ + 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme, 0.85f);
                 doorPos = new Vector3(midX, 0f, maxZ); chestPos = new Vector3(midX, 0f, minZ + 2.5f);
             }
 
@@ -391,7 +677,7 @@ namespace LetThemEat.Mall
                 new Vector3(maxX - minX, maxY - minY, maxZ - minZ), color);
         }
 
-        private GameObject CreateBox(string name, Vector3 pos, Vector3 scale, Color color)
+        private GameObject CreateBox(string name, Vector3 pos, Vector3 scale, Color color, float emissiveStrength = 0f)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -402,6 +688,16 @@ namespace LetThemEat.Mall
             if (col != null) Destroy(col);
             var mat = new Material(_litShader);
             mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (emissiveStrength > 0f)
+            {
+                if (mat.HasProperty("_EmissiveStrength")) mat.SetFloat("_EmissiveStrength", emissiveStrength);
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", color * (1.2f * emissiveStrength));
+                }
+            }
             go.GetComponent<MeshRenderer>().sharedMaterial = mat;
             return go;
         }

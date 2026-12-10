@@ -29,24 +29,28 @@ namespace LetThemEat.Core
                 camGo.AddComponent<AudioListener>();
             }
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.55f, 0.80f, 0.96f); // Sunny retro mall skylight sky!
+            cam.backgroundColor = new Color(0.16f, 0.20f, 0.30f); // Twilight dusk slate sky
             cam.fieldOfView = 62f;
             cam.farClipPlane = 220f;
 
-            // Sunny Mall Skylight Directional Light
-            if (FindFirstObjectByType<Light>() == null)
+            // Warm Late-Evening Mall Skylight Directional Light
+            Light sun = FindFirstObjectByType<Light>();
+            if (sun == null)
             {
                 var lightGo = new GameObject("MallSkylightSun");
-                var sun = lightGo.AddComponent<Light>();
-                sun.type = LightType.Directional;
-                sun.color = new Color(1.00f, 0.96f, 0.88f);
-                sun.intensity = 1.25f;
-                lightGo.transform.rotation = Quaternion.Euler(52f, 34f, 0f);
+                sun = lightGo.AddComponent<Light>();
             }
-            RenderSettings.ambientLight = new Color(0.52f, 0.56f, 0.64f);
+            sun.type = LightType.Directional;
+            sun.color = new Color(1.00f, 0.90f, 0.76f);
+            sun.intensity = 1.08f;
+            sun.transform.rotation = Quaternion.Euler(54f, 36f, 0f);
+
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = new Color(0.30f, 0.35f, 0.46f); // Cool twilight bounce
             RenderSettings.fog = true;
-            RenderSettings.fogColor = new Color(0.68f, 0.84f, 0.95f);
-            RenderSettings.fogDensity = 0.0055f;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = new Color(0.18f, 0.22f, 0.32f); // Dusk haze
+            RenderSettings.fogDensity = 0.0052f;
 
             // Core Systems
             gameObject.AddComponent<AudioSynth>();

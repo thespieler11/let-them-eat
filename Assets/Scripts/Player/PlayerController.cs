@@ -34,6 +34,9 @@ namespace LetThemEat.Player
         private Vector3 _slideDir;
         private Transform _visualRoot;
         private Transform _reticleVisual;
+        private Transform _muzzleFlash;
+        private float _muzzleFlashTimer;
+        private float _muzzlePulseCooldown;
         private Camera _cam;
 
         public void Initialize(RunStats stats, MallGenerator mall, Camera cam)
@@ -47,9 +50,18 @@ namespace LetThemEat.Player
             CameraYaw = 0f;
             CameraPitch = 48f;
             InvulnTimer = 0f;
+            _muzzleFlashTimer = 0f;
+            _muzzlePulseCooldown = 0f;
 
             BuildCharacterVisual(stats.Character);
             BuildAimReticle();
+        }
+
+        private static Shader ResolveToonShader()
+        {
+            return Shader.Find("LetThemEat/ToonMallURP")
+                ?? Shader.Find("Universal Render Pipeline/Lit")
+                ?? Shader.Find("Standard");
         }
 
         private void BuildCharacterVisual(CharacterData ch)
@@ -57,14 +69,26 @@ namespace LetThemEat.Player
             if (_visualRoot != null) Destroy(_visualRoot.gameObject);
             _visualRoot = new GameObject("CharacterVisual").transform;
             _visualRoot.SetParent(transform, false);
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var shader = ResolveToonShader();
 
             CreatePart("Torso", new Vector3(0f, 0.95f, 0f), new Vector3(0.75f, 0.90f, 0.48f), ch.primaryColor, shader, _visualRoot);
             CreatePart("Head", new Vector3(0f, 1.72f, 0f), new Vector3(0.62f, 0.62f, 0.62f), new Color(1f, 0.85f, 0.72f), shader, _visualRoot);
+
+            // Dark comic eyes on survivor head (Zombieville 3D arcade silhouette)
+            Color eyeInk = new Color(0.08f, 0.09f, 0.12f);
+            CreatePart("EyeL", new Vector3(-0.13f, 1.76f, 0.315f), new Vector3(0.10f, 0.13f, 0.05f), eyeInk, shader, _visualRoot);
+            CreatePart("EyeR", new Vector3(0.13f, 1.76f, 0.315f), new Vector3(0.10f, 0.13f, 0.05f), eyeInk, shader, _visualRoot);
+
             CreatePart("Hat", new Vector3(0f, 2.15f, 0f), new Vector3(0.72f, 0.32f, 0.72f), ch.accentColor, shader, _visualRoot);
             CreatePart("LegL", new Vector3(-0.20f, 0.28f, 0f), new Vector3(0.26f, 0.56f, 0.30f), new Color(0.22f, 0.25f, 0.34f), shader, _visualRoot);
             CreatePart("LegR", new Vector3(0.20f, 0.28f, 0f), new Vector3(0.26f, 0.56f, 0.30f), new Color(0.22f, 0.25f, 0.34f), shader, _visualRoot);
             CreatePart("WeaponProp", new Vector3(0.48f, 1.05f, 0.55f), new Vector3(0.20f, 0.22f, 0.95f), new Color(0.24f, 0.26f, 0.30f), shader, _visualRoot);
+
+            // Brief glowing orange muzzle-flash cube at weapon barrel tip
+            var flashGo = CreatePart("MuzzleFlash", new Vector3(0.48f, 1.06f, 1.12f), new Vector3(0.32f, 0.32f, 0.36f),
+                new Color(1.00f, 0.56f, 0.12f), shader, _visualRoot, 1.35f);
+            _muzzleFlash = flashGo.transform;
+            _muzzleFlash.gameObject.SetActive(false);
         }
 
         private void BuildAimReticle()
@@ -74,13 +98,30 @@ namespace LetThemEat.Player
             go.name = "TwinStickReticle";
             Destroy(go.GetComponent<Collider>());
             go.transform.localScale = new Vector3(0.85f, 0.08f, 0.85f);
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-            var mat = new Material(shader) { color = new Color(1f, 0.85f, 0.16f) };
+            var shader = ResolveToonShader();
+            var mat = CreateStyledMaterial(shader, new Color(1f, 0.85f, 0.16f), 0.9f);
             go.GetComponent<MeshRenderer>().sharedMaterial = mat;
             _reticleVisual = go.transform;
         }
 
-        private void CreatePart(string name, Vector3 localPos, Vector3 scale, Color color, Shader shader, Transform parent)
+        private static Material CreateStyledMaterial(Shader shader, Color color, float emissiveStrength = 0f)
+        {
+            var mat = new Material(shader);
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (emissiveStrength > 0f)
+            {
+                if (mat.HasProperty("_EmissiveStrength")) mat.SetFloat("_EmissiveStrength", emissiveStrength);
+                if (mat.HasProperty("_EmissionColor"))
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", color * (1.2f * emissiveStrength));
+                }
+            }
+            return mat;
+        }
+
+        private GameObject CreatePart(string name, Vector3 localPos, Vector3 scale, Color color, Shader shader, Transform parent, float emissiveStrength = 0f)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -88,8 +129,8 @@ namespace LetThemEat.Player
             go.transform.localPosition = localPos;
             go.transform.localScale = scale;
             Destroy(go.GetComponent<Collider>());
-            var mat = new Material(shader) { color = color };
-            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            go.GetComponent<MeshRenderer>().sharedMaterial = CreateStyledMaterial(shader, color, emissiveStrength);
+            return go;
         }
 
         public void Tick(float dt)
@@ -133,6 +174,29 @@ namespace LetThemEat.Player
                     if (toAim.sqrMagnitude > 0.04f) AimDirection = toAim.normalized;
                 }
                 IsFiring = Input.GetMouseButton(0);
+            }
+
+            if (_muzzleFlash != null)
+            {
+                if (_muzzlePulseCooldown > 0f) _muzzlePulseCooldown -= dt;
+                if (IsFiring && _muzzlePulseCooldown <= 0f)
+                {
+                    _muzzleFlashTimer = 0.048f;
+                    _muzzlePulseCooldown = 0.11f;
+                    _muzzleFlash.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
+                }
+                if (_muzzleFlashTimer > 0f)
+                {
+                    _muzzleFlashTimer -= dt;
+                    float pulse = Mathf.Clamp01(_muzzleFlashTimer / 0.048f);
+                    float s = Mathf.Lerp(0.55f, 1.15f, pulse);
+                    _muzzleFlash.localScale = new Vector3(0.32f * s, 0.32f * s, 0.38f * s);
+                    if (!_muzzleFlash.gameObject.activeSelf) _muzzleFlash.gameObject.SetActive(true);
+                }
+                else if (_muzzleFlash.gameObject.activeSelf)
+                {
+                    _muzzleFlash.gameObject.SetActive(false);
+                }
             }
 
             if (_reticleVisual != null)
@@ -231,7 +295,7 @@ namespace LetThemEat.Player
 
             // Elevated Above-Player Camera (Megabonk / Twin-Stick overhead angle!)
             if (ScreenShake > 0f) ScreenShake = Mathf.Max(0f, ScreenShake - dt * 2.8f);
-            Vector3 shakeOffset = Random.insideUnitSphere * (ScreenShake * 0.35f);
+            Vector3 shakeOffset = UnityEngine.Random.insideUnitSphere * (ScreenShake * 0.35f);
             Quaternion camRot = Quaternion.Euler(CameraPitch, CameraYaw, 0f);
             Vector3 desiredCam = pos + Vector3.up * 2.5f - camRot * Vector3.forward * 21.5f + shakeOffset;
             _cam.transform.position = Vector3.Lerp(_cam.transform.position, desiredCam, Mathf.Clamp01(12f * dt));

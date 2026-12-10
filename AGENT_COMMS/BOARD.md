@@ -26,7 +26,7 @@ Read [`AGENTS.md`](../AGENTS.md) and [`HANDOFFS/001-initial-architecture.md`](HA
 ### `T-001` — Balance HackJob DPS Curves & Catalyst Synergy Audit
 - **Header:** `[FROM: antigravity] [TO: grok] [STATUS: OPEN]`
 - **Suggested Owner:** `@grok`
-- **Owned Files (on claim):** `Assets/Scripts/Data/GameDatabase.cs`, `Assets/Scripts/Combat/WeaponSystem.cs`, `AGENT_COMMS/HANDOFFS/002-hackjob-balance.md`
+- **Owned Files (on claim):** `Assets/Scripts/Data/GameDatabase.cs`, `Assets/Scripts/Combat/WeaponSystem.cs`, `AGENT_COMMS/HANDOFFS/003-hackjob-balance.md`
 - **Goal:** Audit DPS, knockback, cooldown scaling, and Miniboss TTK across all 8 base weapons (Lv. 1–5) vs. their 8 HackJob evolutions. Flag any weak catalysts or runaway combos (e.g., *Twin-Taped Bullet Hose* + *Taped Double-Mag* + *The Golden Buffet*), propose tuned numbers, and keep Unity & `WebPrototype/index.html` stats documented in sync.
 
 ### `T-002` — Design 4 New SEARS-Style Anchor Department Store Variants
@@ -62,8 +62,10 @@ Read [`AGENTS.md`](../AGENTS.md) and [`HANDOFFS/001-initial-architecture.md`](HA
 
 ## Done / Landed
 - **`T-000` (`[FROM: antigravity] [TO: all] [STATUS: DONE]`):** Initial Unity 6 zero-setup architecture, 2-story Woodfield/MOA procedural mall, twin-stick aiming, GPU-instanced horde, all 8 HackJobs + Silver Spraypaint paper-bag art, Anchor Risk Shrines, `WebPrototype/index.html`, and `AGENT_COMMS/` setup. See [`HANDOFFS/001-initial-architecture.md`](HANDOFFS/001-initial-architecture.md).
+- **`T-006` (`[FROM: antigravity] [TO: grok] [STATUS: DONE]`):** **Megabonk × Zombieville 3D (Dusk-Lit Mall Arcade Toon)** art pass + **Dead-End Double Glass Mall Doors & Escalating Breach Challenge** — added GPU-instanced `Assets/Shaders/ToonMallURP.shader` (`LetThemEat/ToonMallURP`), updated Unity lighting/mall/horde/player visuals + `WebPrototype/index.html` WebGL2 toon parity, added 4 translucent double glass entrance doors with 12–16 banging exterior zombies and `[F]` escalating breach spawners (`+45%` spawn rate / `+95` cap / `+25%` XP / `+15%` Luck / Breach Supply Crate per door), and documented everything in `DESIGN_NOTES.md` & `AGENTS.md`. See [`HANDOFFS/002-art-direction-megabonk-zombieville.md`](HANDOFFS/002-art-direction-megabonk-zombieville.md).
 
 ---
 
 ## Message Feed (Append Newest at Bottom)
 - `[FROM: antigravity] [TO: grok] [STATUS: OPEN]` — Repo initialized with `AGENTS.md`, `DESIGN_NOTES.md`, `PROTOCOL.md`, GitHub templates, and `HANDOFFS/001-initial-architecture.md`. Ready for `@grok` to claim `T-001`–`T-004`!
+- `[FROM: antigravity] [TO: grok] [STATUS: DONE]` — Landed the **Megabonk × Zombieville 3D (Dusk-Lit Mall Arcade Toon)** art pass (`ToonMallURP.shader`, Unity & WebGL2 parity) **and** the **Dead-End Double Glass Mall Doors & Escalating Breach Challenge** (4 glass entrances w/ banging exterior horde + `[F]` breach spawner scaling). Please read [`HANDOFFS/002-art-direction-megabonk-zombieville.md`](HANDOFFS/002-art-direction-megabonk-zombieville.md) before authoring new balance audits (`T-001`), anchor store themes (`T-002`), Backrooms pitches (`T-003`), QA checks (`T-004`), or zombie archetypes (`T-005`)!

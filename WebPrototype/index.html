@@ -84,12 +84,13 @@
       </div>
     </div>
 
-    <!-- Top Center: Timer, Mall Seed, Auto-Fire Toggle, SFX, Boss Bar -->
-    <div class="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[540px] max-w-[94vw]">
+    <!-- Top Center: Timer, Mall Seed, Doors Breached, Auto-Fire Toggle, SFX, Boss Bar -->
+    <div class="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[680px] max-w-[94vw]">
       <div class="flex flex-wrap items-center justify-center gap-2 bg-[#121726]/95 border-2 border-[#2a3452] rounded-full px-4 py-1.5 shadow-xl pointer-events-auto">
         <span id="hudTimer" class="font-black text-base sm:text-lg tracking-wider tabular-nums text-amber-300">00:00</span>
         <span class="text-slate-500">•</span>
         <span id="hudSeedLabel" class="text-xs font-bold text-slate-300">MALL #1998</span>
+        <span id="hudDoorsBreached" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 tabular-nums" title="Open Dead-End Double Glass Mall Doors with [F] for escalating horde challenge + bonus XP, Luck & Breach Crates!">DOORS BREACHED: 0/4</span>
         <button id="btnAutoFire" class="text-[11px] font-black px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer" title="Toggle hands-free Auto-Fire toward aim reticle">AUTO-FIRE: OFF</button>
         <button id="btnMute" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer">SFX ON</button>
         <button id="btnCallBoss" class="text-[11px] font-black px-2.5 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white cursor-pointer" title="Summon a Miniboss immediately for a Golden Supply Crate!">BOSS NOW</button>
@@ -110,6 +111,13 @@
       <div id="bannerBox" class="hidden px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs tracking-wide uppercase shadow-xl border-2 border-slate-950 text-center"></div>
     </div>
 
+    <!-- Bottom Center: Clickable [F] Double Glass Door Breach Prompt -->
+    <div id="breachPromptWrap" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btnBreachDoor" class="toon-btn cursor-pointer px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-300 text-slate-950 font-black text-xs sm:text-sm tracking-wide uppercase shadow-2xl">
+        [F] BREACH GLASS DOORS — UNLEASH HORDE (+25% XP, +15% LUCK &amp; BREACH CRATE!)
+      </button>
+    </div>
+
     <!-- Top Right: 2-Story Procedural Mall Radar -->
     <div class="absolute top-3 right-3 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl p-2 shadow-xl">
       <div class="flex items-center justify-between gap-2 text-[10px] font-black text-slate-300 px-0.5 mb-1">
@@ -122,8 +130,9 @@
       <canvas id="minimapCanvas" width="180" height="180" class="rounded-lg bg-[#0a0d16] block"></canvas>
       <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9px] text-slate-400 mt-1 px-0.5">
         <span><span class="inline-block w-2 h-2 rounded-sm bg-cyan-400 mr-1"></span>Chest (1F/2F)</span>
-        <span><span class="inline-block w-2 h-2 rounded-sm bg-amber-400 mr-1"></span>Boss Crate</span>
+        <span><span class="inline-block w-2 h-2 rounded-sm bg-amber-400 mr-1"></span>Boss/Breach</span>
         <span><span class="inline-block w-2 h-2 rounded-sm bg-rose-500 mr-1"></span>Risk Shrine</span>
+        <span><span class="inline-block w-2 h-2 rounded-sm bg-sky-200 mr-1"></span>Glass Doors</span>
         <span><span class="inline-block w-2 h-2 rounded-full bg-yellow-300 mr-1"></span>Backrooms</span>
       </div>
     </div>
@@ -135,10 +144,10 @@
     </div>
 
     <!-- Bottom Right: Twin-Stick Controls Hint -->
-    <div class="absolute bottom-3 right-3 bg-[#121726]/90 border border-[#2a3452] rounded-xl px-3 py-2 text-[11px] text-slate-300 hidden sm:block">
+    <div class="absolute bottom-3 right-3 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl px-3 py-2 text-[11px] text-slate-300 shadow-xl hidden sm:block">
       <div><span class="font-black text-amber-300">WASD</span> Move • <span class="font-black text-cyan-300">MOUSE + LMB</span> Aim &amp; Shoot (or <span class="font-black text-cyan-300">ARROWS</span>)</div>
-      <div><span class="font-black text-amber-300">SPACE</span> Multi-Jump (<span id="hudJumps">2</span>x) • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-amber-300">Q/E / R-DRAG</span> Cam</div>
-      <div class="text-rose-300 font-semibold mt-0.5">Raid 2F Kiosks &amp; Anchor Risk Shrines — forge Lv.3+ HACKJOBS!</div>
+      <div><span class="font-black text-amber-300">SPACE</span> Multi-Jump (<span id="hudJumps">2</span>x) • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-sky-300">F</span> Breach Glass Doors • <span class="font-black text-amber-300">Q/E</span> Cam</div>
+      <div class="text-rose-300 font-semibold mt-0.5">Raid 2F Kiosks, Risk Shrines &amp; Glass Doors — forge Lv.3+ HACKJOBS!</div>
     </div>
   </div>
 
@@ -152,7 +161,7 @@
         LET. THEM. EAT.
       </h1>
       <p class="text-sm sm:text-base font-bold text-slate-100 text-center max-w-2xl mb-5 drop-shadow">
-        They want brains. Serve 'em lead. Fight across a sunlit 2-story Woodfield-style shopping mall, ride criss-cross escalators, trigger SEARS-style Anchor Risk Shrines, and duct-tape Lv.3+ weapons into explosive HACKJOB evolutions!
+        They want brains. Serve 'em lead. Fight across a dusk-lit 2-story Woodfield-style shopping mall, ride criss-cross escalators, trigger SEARS-style Anchor Risk Shrines, and duct-tape Lv.3+ weapons into explosive HACKJOB evolutions!
       </p>
 
       <!-- Character Grid -->
@@ -497,6 +506,13 @@
     shrine() {
       [190, 145, 110, 82].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.72, 0.22, 'sawtooth', 0.11), i * 85));
     },
+    breach() {
+      [1850, 1420, 2180, 1120, 960].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.42, 0.085, 'sawtooth', 0.095), i * 24));
+      [440, 310, 440, 310].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.96, 0.16, 'square', 0.085), 110 + i * 130));
+    },
+    thump() {
+      this.tone(94, 42, 0.09, 'triangle', 0.052);
+    },
     boss() { this.tone(130, 48, 0.42, 'sawtooth', 0.13); }
   };
 
@@ -544,6 +560,7 @@
       this.stores = [];      // { name, minX, maxX, minZ, maxZ, chestX, chestY, chestZ, doorX, doorZ, col, isAnchor, floor }
       this.kiosks2F = [];    // { name, x, y, z, col }
       this.shrines = [];     // { id, name, x, y, z, triggered }
+      this.glassDoors = [];  // 4 Dead-End Double Glass Mall Doors + banging horde + breach spawners
       this.backroomsDoor = null; // { x, y, z }
       this.escalatorBases = [];
       this.escalatorTops = [];
@@ -567,6 +584,7 @@
       this.stores = [];
       this.kiosks2F = [];
       this.shrines = [];
+      this.glassDoors = [];
       this.backroomsDoor = null;
       this.escalatorBases = [];
       this.escalatorTops = [];
@@ -577,24 +595,24 @@
       const mezOuter = 20.5;   // 2nd-story mezzanine outer edge
       const wingHalfW = 7.6;
 
-      // 1) Main Floor 1 Sunlit Terrazzo Slab
-      this.visuals.push({ x: 0, y: -0.5, z: 0, sx: ext * 2 + 8, sy: 1, sz: ext * 2 + 8, ry: 0, rz: 0, col: [0.83, 0.81, 0.76], unlit: false });
-      // Grand Court Atrium sunny tiles & central fountain medallion
-      this.visuals.push({ x: 0, y: 0.02, z: 0, sx: mezOuter * 2, sy: 0.05, sz: mezOuter * 2, ry: 0, rz: 0, col: [0.95, 0.88, 0.72], unlit: false });
-      this.visuals.push({ x: 0, y: 0.04, z: 0, sx: 15, sy: 0.05, sz: 15, ry: 0, rz: 0, col: [0.26, 0.78, 0.86], unlit: false });
-      this.visuals.push({ x: 0, y: 0.06, z: 0, sx: 5.2, sy: 0.05, sz: 5.2, ry: 0.785, rz: 0, col: [0.98, 0.80, 0.24], unlit: false });
+      // 1) Main Floor 1 Dusk-Lit Terrazzo Slab (warm slate-stone)
+      this.visuals.push({ x: 0, y: -0.5, z: 0, sx: ext * 2 + 8, sy: 1, sz: ext * 2 + 8, ry: 0, rz: 0, col: [0.34, 0.37, 0.44], unlit: false });
+      // Grand Court Atrium muted warm sandstone tiles, slate-teal center & muted ochre diamond
+      this.visuals.push({ x: 0, y: 0.012, z: 0, sx: mezOuter * 2, sy: 0.024, sz: mezOuter * 2, ry: 0, rz: 0, col: [0.45, 0.42, 0.38], unlit: false });
+      this.visuals.push({ x: 0, y: 0.022, z: 0, sx: 15, sy: 0.024, sz: 15, ry: 0, rz: 0, col: [0.22, 0.40, 0.46], unlit: false });
+      this.visuals.push({ x: 0, y: 0.032, z: 0, sx: 5.2, sy: 0.024, sz: 5.2, ry: 0.785, rz: 0, col: [0.66, 0.50, 0.22], unlit: false });
 
-      // 4 Tall Sunlit Grand Court Atrium Columns supporting the 2F Mezzanine
+      // 4 Tall Dusk-Lit Grand Court Atrium Columns supporting the 2F Mezzanine (with warm golden skylight caps)
       for (const sx of [-wellHalf, wellHalf]) {
         for (const sz of [-wellHalf, wellHalf]) {
-          this.addWall(sx - 0.9, sx + 0.9, sz - 0.9, sz + 0.9, 0, 10.6, [0.93, 0.91, 0.88], 0);
-          this.visuals.push({ x: sx, y: 10.8, z: sz, sx: 2.4, sy: 0.5, sz: 2.4, ry: 0, rz: 0, col: [1.0, 0.82, 0.22], unlit: true });
+          this.addWall(sx - 0.9, sx + 0.9, sz - 0.9, sz + 0.9, 0, 10.6, [0.46, 0.49, 0.56], 0);
+          this.visuals.push({ x: sx, y: 10.8, z: sz, sx: 2.4, sy: 0.5, sz: 2.4, ry: 0, rz: 0, col: [1.0, 0.78, 0.28], unlit: true });
         }
       }
 
       // 2) FLOOR 2 WRAP-AROUND MEZZANINE BALCONY (Y = 4.6) OVERLOOKING GRAND COURT ATRIUM!
-      const mezCol = [0.88, 0.90, 0.95];
-      const trimCol = [0.16, 0.84, 0.96];
+      const mezCol = [0.38, 0.42, 0.50];
+      const trimCol = [0.96, 0.66, 0.20]; // Thin warm-amber architectural accent strip
       const addMezDeck = (minX, maxX, minZ, maxZ) => {
         this.ramps.push({ minX, maxX, minZ, maxZ, lowY: FLOOR2_Y, highY: FLOOR2_Y, dir: 'flat' });
         this.visuals.push({
@@ -608,22 +626,22 @@
       addMezDeck( wellHalf, mezOuter, -wellHalf,  wellHalf);  // East 2F Balcony
       addMezDeck(-mezOuter, -wellHalf,-wellHalf,  wellHalf);  // West 2F Balcony
 
-      // Neon under-trim strips around the inner 2F atrium overlook edge
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.42, z:  wellHalf, sx: wellHalf * 2, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: trimCol, unlit: true });
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.42, z: -wellHalf, sx: wellHalf * 2, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: trimCol, unlit: true });
-      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.42, z: 0, sx: 0.26, sy: 0.22, sz: wellHalf * 2, ry: 0, rz: 0, col: trimCol, unlit: true });
-      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.42, z: 0, sx: 0.26, sy: 0.22, sz: wellHalf * 2, ry: 0, rz: 0, col: trimCol, unlit: true });
+      // Thin warm-amber architectural under-trim strips around the inner 2F atrium overlook edge
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.44, z:  wellHalf, sx: wellHalf * 2, sy: 0.14, sz: 0.18, ry: 0, rz: 0, col: trimCol, unlit: true });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.44, z: -wellHalf, sx: wellHalf * 2, sy: 0.14, sz: 0.18, ry: 0, rz: 0, col: trimCol, unlit: true });
+      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.44, z: 0, sx: 0.18, sy: 0.14, sz: wellHalf * 2, ry: 0, rz: 0, col: trimCol, unlit: true });
+      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.44, z: 0, sx: 0.18, sy: 0.14, sz: wellHalf * 2, ry: 0, rz: 0, col: trimCol, unlit: true });
 
       // 2F Outer Guard Walls (high enough to keep players on the mezzanine, ONLY collide on Floor 2!)
-      const outCol = [0.76, 0.80, 0.88];
+      const outCol = [0.46, 0.49, 0.56];
       this.addWall(-mezOuter - 0.4, mezOuter + 0.4, mezOuter - 0.5, mezOuter + 0.4, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
       this.addWall(-mezOuter - 0.4, mezOuter + 0.4, -mezOuter - 0.4, -mezOuter + 0.5, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
       this.addWall(mezOuter - 0.5, mezOuter + 0.4, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
       this.addWall(-mezOuter - 0.4, -mezOuter + 0.5, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
 
-      // 2F Inner Overlook Railings (height 0.92 so players can easily JUMP/VAULT right off Floor 2 down to Floor 1!)
+      // 2F Inner Overlook Railings (dark steel railing trim, height 0.92 so players can easily JUMP/VAULT right off Floor 2 down to Floor 1!)
       // Leave clean 4.2-wide landing openings for all 4 criss-cross escalators!
-      const railCol = [0.32, 0.84, 0.96];
+      const railCol = [0.24, 0.36, 0.46];
       const addRail = (minX, maxX, minZ, maxZ) => {
         if (maxX - minX < 0.2 || maxZ - minZ < 0.2) return;
         this.addWall(minX, maxX, minZ, maxZ, FLOOR2_Y, FLOOR2_Y + 0.92, railCol, 2);
@@ -641,11 +659,11 @@
       addRail(-wellHalf - 0.25, -wellHalf + 0.25, -wellHalf, 3.1);
       addRail(-wellHalf - 0.25, -wellHalf + 0.25, 7.5, wellHalf);
 
-      // 3) 4 WIDE CRISS-CROSS SLOPED ESCALATORS (ascending +Z, -Z, +X, -X)
-      this.addEscalator( 3.2,  7.4,  1.0,  wellHalf, 'z+', [0.18, 0.82, 0.96]); // Ascending +Z
-      this.addEscalator(-7.4, -3.2, -wellHalf, -1.0, 'z-', [1.00, 0.42, 0.60]); // Ascending -Z
-      this.addEscalator( 1.0,  wellHalf, -7.4, -3.2, 'x+', [0.26, 0.92, 0.56]); // Ascending +X
-      this.addEscalator(-wellHalf, -1.0,  3.2,  7.4, 'x-', [1.00, 0.74, 0.16]); // Ascending -X
+      // 3) 4 WIDE CRISS-CROSS SLOPED ESCALATORS (brushed steel + muted architectural safety rails)
+      this.addEscalator( 3.2,  7.4,  1.0,  wellHalf, 'z+', [0.22, 0.62, 0.68]); // Ascending +Z (muted teal)
+      this.addEscalator(-7.4, -3.2, -wellHalf, -1.0, 'z-', [0.76, 0.26, 0.30]); // Ascending -Z (muted crimson)
+      this.addEscalator( 1.0,  wellHalf, -7.4, -3.2, 'x+', [0.86, 0.58, 0.18]); // Ascending +X (muted amber)
+      this.addEscalator(-wellHalf, -1.0,  3.2,  7.4, 'x-', [0.80, 0.54, 0.20]); // Ascending -X (muted warm-gold)
 
       // 4) 2F OVERLOOK KIOSKS & CHESTS (4 corners of 2nd-story mezzanine!)
       const kioskPos = [
@@ -656,8 +674,8 @@
       ];
       kioskPos.forEach((kp, idx) => {
         const kName = KIOSK_NAMES[idx % KIOSK_NAMES.length];
-        // Cute little kiosk counter base + neon topper behind the chest
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.55, z: kp.z, sx: 3.4, sy: 1.0, sz: 3.4, ry: 0.785, rz: 0, col: [0.24, 0.28, 0.40], unlit: false });
+        // Kiosk counter base + glowing neon topper behind the chest
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.55, z: kp.z, sx: 3.4, sy: 1.0, sz: 3.4, ry: 0.785, rz: 0, col: [0.24, 0.27, 0.34], unlit: false });
         this.visuals.push({ x: kp.x, y: FLOOR2_Y + 2.55, z: kp.z, sx: 3.8, sy: 0.42, sz: 3.8, ry: 0.785, rz: 0, col: kp.col, unlit: true });
         // Place kiosk chest slightly toward the atrium walkway so players easily grab it
         const cx = kp.x - Math.sign(kp.x) * 2.3;
@@ -672,17 +690,29 @@
       const eastLen  = 40 + Math.floor(rng() * 10);
       const westLen  = 40 + Math.floor(rng() * 10);
 
-      // Concourse carpet runners
-      this.visuals.push({ x: 0, y: 0.02, z: (mezOuter + northLen) * 0.5, sx: 5.6, sy: 0.05, sz: northLen - mezOuter, ry: 0, rz: 0, col: [0.95, 0.48, 0.36], unlit: false });
-      this.visuals.push({ x: 0, y: 0.02, z: -(mezOuter + southLen) * 0.5, sx: 5.6, sy: 0.05, sz: southLen - mezOuter, ry: 0, rz: 0, col: [0.95, 0.48, 0.36], unlit: false });
-      this.visuals.push({ x: (mezOuter + eastLen) * 0.5, y: 0.02, z: 0, sx: eastLen - mezOuter, sy: 0.05, sz: 5.6, ry: 0, rz: 0, col: [0.30, 0.80, 0.68], unlit: false });
-      this.visuals.push({ x: -(mezOuter + westLen) * 0.5, y: 0.02, z: 0, sx: westLen - mezOuter, sy: 0.05, sz: 5.6, ry: 0, rz: 0, col: [0.30, 0.80, 0.68], unlit: false });
+      // Muted concourse carpet runners (terracotta-burgundy N/S, slate-teal E/W)
+      this.visuals.push({ x: 0, y: 0.012, z: (mezOuter + northLen) * 0.5, sx: 5.6, sy: 0.024, sz: northLen - mezOuter, ry: 0, rz: 0, col: [0.44, 0.24, 0.25], unlit: false });
+      this.visuals.push({ x: 0, y: 0.012, z: -(mezOuter + southLen) * 0.5, sx: 5.6, sy: 0.024, sz: southLen - mezOuter, ry: 0, rz: 0, col: [0.44, 0.24, 0.25], unlit: false });
+      this.visuals.push({ x: (mezOuter + eastLen) * 0.5, y: 0.012, z: 0, sx: eastLen - mezOuter, sy: 0.024, sz: 5.6, ry: 0, rz: 0, col: [0.22, 0.36, 0.40], unlit: false });
+      this.visuals.push({ x: -(mezOuter + westLen) * 0.5, y: 0.012, z: 0, sx: westLen - mezOuter, sy: 0.024, sz: 5.6, ry: 0, rz: 0, col: [0.22, 0.36, 0.40], unlit: false });
 
-      // East wing end-cap wall (solid mall skylight glass/concrete)
-      this.addWall(eastLen, eastLen + 1.8, -(wingHalfW + 13), wingHalfW + 13, 0, 6.4, [0.64, 0.68, 0.76], 1);
-      // West wing end-cap wall + PINNED SECRET BACKROOMS DOOR ("EMPLOYEES ONLY")!
-      this.addWall(-(westLen + 1.8), -westLen, -(wingHalfW + 13), wingHalfW + 13, 0, 6.4, [0.64, 0.68, 0.76], 1);
-      this.addBackroomsDoor(-westLen, 0);
+      // East wing dead-end Double Glass Entrance (split end-cap wall around 6.0-wide glass doorway!)
+      this.addWall(eastLen, eastLen + 1.2, -(wingHalfW + 13), -3.1, 0, 6.4, [0.46, 0.49, 0.56], 1);
+      this.addWall(eastLen, eastLen + 1.2,  3.1, wingHalfW + 13,    0, 6.4, [0.46, 0.49, 0.56], 1);
+      this.addGlassEntrance('door_east', 'EAST MAIN EXIT', eastLen + 0.5, 0, +1, rng, null);
+
+      // West wing dead-end Double Glass Entrance + Backrooms door tucked cleanly on West wing North side wall!
+      this.addWall(-(westLen + 1.2), -westLen, -(wingHalfW + 13), -3.1, 0, 6.4, [0.46, 0.49, 0.56], 1);
+      this.addWall(-(westLen + 1.2), -westLen,  3.1, wingHalfW + 13,    0, 6.4, [0.46, 0.49, 0.56], 1);
+      this.addGlassEntrance('door_west', 'WEST MAIN EXIT', -(westLen + 0.5), 0, -1, rng, null);
+      this.addWall(-westLen, -(westLen - 7.4), wingHalfW, wingHalfW + 0.85, 0, 5.4, [0.46, 0.49, 0.56], 1);
+      this.addBackroomsDoor(-(westLen - 3.7), wingHalfW);
+
+      // Two Exterior Side Mall Vestibules with Double Glass Doors (North-East & South-West concourses!)
+      const neZ = northLen - 5.6;
+      const swZ = -(southLen - 5.6);
+      this.addGlassEntrance('door_ne', 'NORTH-EAST VESTIBULE',  wingHalfW + 4.4, neZ, +1, rng,  wingHalfW);
+      this.addGlassEntrance('door_sw', 'SOUTH-WEST VESTIBULE', -(wingHalfW + 4.4), swZ, -1, rng, -wingHalfW);
 
       // 6) TWO LARGE SEARS-STYLE ANCHOR DEPARTMENT STORES (North & South Wing Ends!)
       const anchorPair = ANCHOR_PAIRS[Math.floor(rng() * ANCHOR_PAIRS.length)];
@@ -698,9 +728,9 @@
       let storeIdx = 0;
       const buildAlongZ = (z0, z1, wallX, dirX) => {
         let cur = z0;
-        while (cur + 9.2 < z1) {
+        while (cur + 7.4 < z1) {
           let len = 9.5 + Math.floor(rng() * 3.5);
-          if (cur + len > z1) len = z1 - cur;
+          if (cur + len > z1 || z1 - (cur + len) < 7.4) len = z1 - cur;
           const depth = 9 + Math.floor(rng() * 3.5);
           const xA = wallX, xB = wallX + dirX * depth;
           this.addStore(Math.min(xA, xB), Math.max(xA, xB), cur + 0.35, cur + len - 0.35, dirX > 0 ? 0 : 1, rng, storeIdx++);
@@ -709,9 +739,9 @@
       };
       const buildAlongX = (x0, x1, wallZ, dirZ) => {
         let cur = x0;
-        while (cur + 9.2 < x1) {
+        while (cur + 7.4 < x1) {
           let len = 9.5 + Math.floor(rng() * 3.5);
-          if (cur + len > x1) len = x1 - cur;
+          if (cur + len > x1 || x1 - (cur + len) < 7.4) len = x1 - cur;
           const depth = 9 + Math.floor(rng() * 3.5);
           const zA = wallZ, zB = wallZ + dirZ * depth;
           this.addStore(cur + 0.35, cur + len - 0.35, Math.min(zA, zB), Math.max(zA, zB), dirZ > 0 ? 2 : 3, rng, storeIdx++);
@@ -719,20 +749,20 @@
         }
       };
 
-      buildAlongZ(atrStart, northLen - 1.2,  wingHalfW, +1);
-      buildAlongZ(atrStart, northLen - 1.2, -wingHalfW, -1);
-      buildAlongZ(-(southLen - 1.2), -atrStart,  wingHalfW, +1);
-      buildAlongZ(-(southLen - 1.2), -atrStart, -wingHalfW, -1);
+      buildAlongZ(atrStart, northLen - 10.6,  wingHalfW, +1);
+      buildAlongZ(atrStart, northLen - 1.2,  -wingHalfW, -1);
+      buildAlongZ(-(southLen - 1.2),  -atrStart,  wingHalfW, +1);
+      buildAlongZ(-(southLen - 10.6), -atrStart, -wingHalfW, -1);
       buildAlongX(atrStart, eastLen - 1.2,   wingHalfW, +1);
       buildAlongX(atrStart, eastLen - 1.2,  -wingHalfW, -1);
-      buildAlongX(-(westLen - 1.2), -atrStart,   wingHalfW, +1);
-      buildAlongX(-(westLen - 1.2), -atrStart,  -wingHalfW, -1);
+      buildAlongX(-(westLen - 7.6), -atrStart,  wingHalfW, +1);
+      buildAlongX(-(westLen - 1.2), -atrStart, -wingHalfW, -1);
 
       // Outer Mall Containment Walls
-      this.addWall(-ext, ext, ext - 1.2, ext + 1.2, 0, 8.0, [0.56, 0.62, 0.72], 0);
-      this.addWall(-ext, ext, -ext - 1.2, -ext + 1.2, 0, 8.0, [0.56, 0.62, 0.72], 0);
-      this.addWall(ext - 1.2, ext + 1.2, -ext, ext, 0, 8.0, [0.56, 0.62, 0.72], 0);
-      this.addWall(-ext - 1.2, -ext + 1.2, -ext, ext, 0, 8.0, [0.56, 0.62, 0.72], 0);
+      this.addWall(-ext, ext, ext - 1.2, ext + 1.2, 0, 8.0, [0.36, 0.40, 0.48], 0);
+      this.addWall(-ext, ext, -ext - 1.2, -ext + 1.2, 0, 8.0, [0.36, 0.40, 0.48], 0);
+      this.addWall(ext - 1.2, ext + 1.2, -ext, ext, 0, 8.0, [0.36, 0.40, 0.48], 0);
+      this.addWall(-ext - 1.2, -ext + 1.2, -ext, ext, 0, 8.0, [0.36, 0.40, 0.48], 0);
 
       this.buildNavGrid();
     }
@@ -754,16 +784,20 @@
       else if (dir === 'z+') { ry = -Math.PI * 0.5; rz = ang; }
       else if (dir === 'z-') { ry =  Math.PI * 0.5; rz = ang; }
 
-      // Main sloped metallic ramp deck
-      this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 - 0.16, z: cz, sx: hyp + 0.3, sy: 0.34, sz: width, ry, rz, col: [0.34, 0.38, 0.46], unlit: false });
-      // Neon glowing escalator handrails on both sides
+      // Main sloped brushed dark steel escalator treads
+      this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 - 0.16, z: cz, sx: hyp + 0.3, sy: 0.34, sz: width, ry, rz, col: [0.22, 0.25, 0.32], unlit: false });
+      // Dark brushed steel balustrades + muted architectural safety rail strips
       const sideOff = width * 0.5 - 0.18;
       if (dir === 'x+' || dir === 'x-') {
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.55, z: cz - sideOff, sx: hyp, sy: 0.24, sz: 0.22, ry, rz, col: accent, unlit: true });
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.55, z: cz + sideOff, sx: hyp, sy: 0.24, sz: 0.22, ry, rz, col: accent, unlit: true });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.32, z: cz - sideOff, sx: hyp, sy: 0.48, sz: 0.18, ry, rz, col: [0.24, 0.28, 0.36], unlit: false });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.32, z: cz + sideOff, sx: hyp, sy: 0.48, sz: 0.18, ry, rz, col: [0.24, 0.28, 0.36], unlit: false });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.62, z: cz - sideOff, sx: hyp, sy: 0.14, sz: 0.20, ry, rz, col: accent, unlit: true });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.62, z: cz + sideOff, sx: hyp, sy: 0.14, sz: 0.20, ry, rz, col: accent, unlit: true });
       } else {
-        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.55, z: cz, sx: hyp, sy: 0.24, sz: 0.22, ry, rz, col: accent, unlit: true });
-        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.55, z: cz, sx: hyp, sy: 0.24, sz: 0.22, ry, rz, col: accent, unlit: true });
+        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.32, z: cz, sx: hyp, sy: 0.48, sz: 0.18, ry, rz, col: [0.24, 0.28, 0.36], unlit: false });
+        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.32, z: cz, sx: hyp, sy: 0.48, sz: 0.18, ry, rz, col: [0.24, 0.28, 0.36], unlit: false });
+        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.62, z: cz, sx: hyp, sy: 0.14, sz: 0.20, ry, rz, col: accent, unlit: true });
+        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.62, z: cz, sx: hyp, sy: 0.14, sz: 0.20, ry, rz, col: accent, unlit: true });
       }
 
       // Record base & top anchor waypoints for smart 2-story zombie pathing!
@@ -788,7 +822,7 @@
       const doorHalf = 5.6; // Wide SEARS-style department store entrance!
       const h = 6.8;
       const t = 1.0;
-      const wallCol = [0.88, 0.86, 0.82];
+      const wallCol = [0.46, 0.49, 0.56];
       const isNorth = side === 'north';
       const minZ = isNorth ? wingEnd : -(wingEnd + depth);
       const maxZ = isNorth ? (wingEnd + depth) : -wingEnd;
@@ -796,16 +830,16 @@
       const backZ = isNorth ? maxZ : minZ;
       const centerZ = (minZ + maxZ) * 0.5;
 
-      // Department Store polished retail floor + crimson shrine plaza carpet
+      // Department Store muted retail slate floor + deep crimson shrine plaza carpet
       this.visuals.push({
-        x: 0, y: 0.03, z: centerZ,
-        sx: halfW * 2 - 1, sy: 0.05, sz: depth - 1, ry: 0, rz: 0,
-        col: [0.89, 0.88, 0.92], unlit: false
+        x: 0, y: 0.015, z: centerZ,
+        sx: halfW * 2 - 1, sy: 0.03, sz: depth - 1, ry: 0, rz: 0,
+        col: [0.35, 0.38, 0.45], unlit: false
       });
       this.visuals.push({
-        x: 0, y: 0.05, z: centerZ,
-        sx: 9.0, sy: 0.05, sz: 9.0, ry: 0.785, rz: 0,
-        col: [0.48, 0.08, 0.14], unlit: false
+        x: 0, y: 0.028, z: centerZ,
+        sx: 9.0, sy: 0.03, sz: 9.0, ry: 0.785, rz: 0,
+        col: [0.38, 0.10, 0.16], unlit: false
       });
 
       // Front wall with wide department-store entrance + huge overhead neon fascia
@@ -819,13 +853,13 @@
       // Massive glowing SEARS-style Neon Anchor Marquee Banner!
       const signZ = isNorth ? frontZ - 0.55 : frontZ + 0.55;
       this.visuals.push({ x: 0, y: h + 0.7, z: signZ, sx: 22.0, sy: 1.5, sz: 0.55, ry: 0, rz: 0, col: neonCol, unlit: true });
-      this.visuals.push({ x: 0, y: h - 0.1, z: frontZ, sx: doorHalf * 2 + 1.2, sy: 0.65, sz: 1.2, ry: 0, rz: 0, col: [0.16, 0.18, 0.26], unlit: false });
+      this.visuals.push({ x: 0, y: h - 0.1, z: frontZ, sx: doorHalf * 2 + 1.2, sy: 0.65, sz: 1.2, ry: 0, rz: 0, col: [0.18, 0.21, 0.28], unlit: false });
 
       // 4 Interior Department Store Display Pillars
       for (const px of [-8.8, 8.8]) {
         for (const pzOff of [-4.6, 4.6]) {
           const pz = centerZ + pzOff;
-          this.addWall(px - 1.1, px + 1.1, pz - 1.1, pz + 1.1, 0, h - 0.4, [0.94, 0.92, 0.88], 1);
+          this.addWall(px - 1.1, px + 1.1, pz - 1.1, pz + 1.1, 0, h - 0.4, [0.44, 0.47, 0.54], 1);
           this.visuals.push({ x: px, y: 2.3, z: pz, sx: 2.45, sy: 0.4, sz: 2.45, ry: 0, rz: 0, col: neonCol, unlit: true });
         }
       }
@@ -841,37 +875,138 @@
       });
     }
 
-    addBackroomsDoor(wallX, z) {
-      // Moody fluorescent yellow-lit locked "EMPLOYEES ONLY" maintenance door at the West wing end!
-      const dx = wallX + 0.25;
-      this.visuals.push({ x: dx, y: 2.1, z, sx: 0.45, sy: 4.2, sz: 3.4, ry: 0, rz: 0, col: [0.92, 0.84, 0.34], unlit: false });
-      this.visuals.push({ x: dx + 0.18, y: 1.9, z, sx: 0.22, sy: 3.6, sz: 2.3, ry: 0, rz: 0, col: [0.68, 0.62, 0.38], unlit: false });
+    addBackroomsDoor(x, wallZ) {
+      // Moody fluorescent yellow-lit locked "EMPLOYEES ONLY" maintenance door tucked cleanly on the West wing North side wall!
+      const dz = wallZ - 0.22;
+      this.visuals.push({ x, y: 2.1, z: dz, sx: 3.4, sy: 4.2, sz: 0.45, ry: 0, rz: 0, col: [0.64, 0.58, 0.28], unlit: false });
+      this.visuals.push({ x, y: 1.9, z: dz - 0.18, sx: 2.3, sy: 3.6, sz: 0.22, ry: 0, rz: 0, col: [0.46, 0.42, 0.26], unlit: false });
       // Buzzing yellow fluorescent strip above door + yellow spill mat on floor
-      this.visuals.push({ x: dx + 0.35, y: 4.35, z, sx: 0.4, sy: 0.32, sz: 3.8, ry: 0, rz: 0, col: [1.0, 0.94, 0.28], unlit: true });
-      this.visuals.push({ x: dx + 1.8, y: 0.05, z, sx: 3.2, sy: 0.04, sz: 4.0, ry: 0, rz: 0, col: [0.98, 0.88, 0.26], unlit: true });
-      this.backroomsDoor = { x: dx + 0.6, y: 0, z };
+      this.visuals.push({ x, y: 4.35, z: dz - 0.35, sx: 3.8, sy: 0.32, sz: 0.40, ry: 0, rz: 0, col: [1.0, 0.94, 0.28], unlit: true });
+      this.visuals.push({ x, y: 0.03, z: dz - 1.8, sx: 4.0, sy: 0.03, sz: 3.2, ry: 0, rz: 0, col: [0.96, 0.84, 0.24], unlit: true });
+      this.backroomsDoor = { x, y: 0, z: dz - 0.65 };
+    }
+
+    addGlassEntrance(id, name, doorX, doorZ, dirX, rng, foyerFromX = null) {
+      const doorW = 6.0;
+      const halfDoor = doorW * 0.5;
+      const vestDepth = 7.6;
+      const vestHalfZ = 4.6;
+      const wallCol = [0.46, 0.49, 0.56];
+      const extWallCol = [0.34, 0.38, 0.46];
+      const h = 5.4;
+
+      // Optional interior side-vestibule foyer hallway connecting concourse to the glass doors
+      if (foyerFromX !== null) {
+        const minFX = Math.min(foyerFromX, doorX);
+        const maxFX = Math.max(foyerFromX, doorX);
+        this.addWall(minFX, maxFX, doorZ - halfDoor - 0.9, doorZ - halfDoor - 0.1, 0, h, wallCol, 1);
+        this.addWall(minFX, maxFX, doorZ + halfDoor + 0.1, doorZ + halfDoor + 0.9, 0, h, wallCol, 1);
+        // Subtle terrazzo entry runner leading into the side vestibule
+        this.visuals.push({
+          x: (minFX + maxFX) * 0.5, y: 0.015, z: doorZ,
+          sx: maxFX - minFX, sy: 0.03, sz: doorW - 0.4, ry: 0, rz: 0,
+          col: [0.24, 0.34, 0.42], unlit: false
+        });
+      }
+
+      // Overhead brushed dark aluminum transom header & side jamb columns framing the Double Glass Doors
+      this.visuals.push({ x: doorX, y: 4.55, z: doorZ, sx: 0.85, sy: 0.95, sz: doorW + 0.8, ry: 0, rz: 0, col: [0.26, 0.30, 0.38], unlit: false });
+      this.visuals.push({ x: doorX, y: 2.2, z: doorZ - halfDoor - 0.14, sx: 0.55, sy: 4.4, sz: 0.28, ry: 0, rz: 0, col: [0.36, 0.42, 0.50], unlit: false });
+      this.visuals.push({ x: doorX, y: 2.2, z: doorZ + halfDoor + 0.14, sx: 0.55, sy: 4.4, sz: 0.28, ry: 0, rz: 0, col: [0.36, 0.42, 0.50], unlit: false });
+
+      // Exterior vestibule pocket directly behind the glass (dark dusk asphalt + enclosing side/back walls)
+      const vestMinX = dirX > 0 ? doorX : doorX - vestDepth;
+      const vestMaxX = dirX > 0 ? doorX + vestDepth : doorX;
+      const vestMidX = (vestMinX + vestMaxX) * 0.5;
+      this.visuals.push({
+        x: vestMidX, y: 0.012, z: doorZ,
+        sx: vestDepth, sy: 0.024, sz: vestHalfZ * 2, ry: 0, rz: 0,
+        col: [0.20, 0.23, 0.30], unlit: false
+      });
+      // Vestibule side walls & back containment wall
+      this.addWall(vestMinX, vestMaxX, doorZ - vestHalfZ - 0.8, doorZ - vestHalfZ, 0, h, extWallCol, 1);
+      this.addWall(vestMinX, vestMaxX, doorZ + vestHalfZ, doorZ + vestHalfZ + 0.8, 0, h, extWallCol, 1);
+      if (dirX > 0) {
+        this.addWall(vestMaxX, vestMaxX + 0.9, doorZ - vestHalfZ - 0.8, doorZ + vestHalfZ + 0.8, 0, h, extWallCol, 1);
+      } else {
+        this.addWall(vestMinX - 0.9, vestMinX, doorZ - vestHalfZ - 0.8, doorZ + vestHalfZ + 0.8, 0, h, extWallCol, 1);
+      }
+      // Short return jambs sealing doorway sides to vestibule side walls
+      this.addWall(doorX - 0.35, doorX + 0.35, doorZ - vestHalfZ, doorZ - halfDoor - 0.1, 0, h, wallCol, 1);
+      this.addWall(doorX - 0.35, doorX + 0.35, doorZ + halfDoor + 0.1, doorZ + vestHalfZ, 0, h, wallCol, 1);
+
+      // Invisible blocking collision wall across the glass doorway (disabled immediately when breached!)
+      const wallRef = {
+        minX: doorX - 0.35, maxX: doorX + 0.35,
+        minZ: doorZ - halfDoor, maxZ: doorZ + halfDoor,
+        minY: 0, maxY: 4.4, col: wallCol, floor: 1, disabled: false
+      };
+      this.walls.push(wallRef);
+
+      // Pack 14 banging zombies visibly pressed right up against the outside of the glass!
+      const outfits = [
+        [0.52, 0.18, 0.24], [0.26, 0.38, 0.54], [0.24, 0.26, 0.31],
+        [0.68, 0.52, 0.18], [0.32, 0.40, 0.28], [0.58, 0.16, 0.28]
+      ];
+      const bangers = [];
+      for (let i = 0; i < 14; i++) {
+        const row = i < 7 ? 0 : 1;
+        const slot = i % 7;
+        const offZ = -2.45 + (slot / 6) * 4.9 + (rng() - 0.5) * 0.36;
+        const offX = (row === 0 ? 1.05 : 2.15) + rng() * 0.45;
+        let kind = 'shambler', scale = 0.96 + rng() * 0.10, col = outfits[Math.floor(rng() * outfits.length)];
+        if (i === 2 || i === 10) { kind = 'cop'; scale = 1.28; col = [0.16, 0.24, 0.44]; }
+        else if (i === 4 || i === 8 || i === 12) { kind = 'jogger'; scale = 0.92; col = [0.58, 0.16, 0.28]; }
+        bangers.push({
+          offX, offZ, kind, scale, col,
+          phase: rng() * Math.PI * 2,
+          spd: 5.2 + rng() * 2.8
+        });
+      }
+
+      this.glassDoors.push({
+        id, name, x: doorX, z: doorZ, dirX, dirZ: 0,
+        doorW, doorH: 4.4, wallRef,
+        breached: false, openAnim: 0, rattle: 0, rattleTimer: 0.4 + rng() * 0.6,
+        vestibuleCenterX: doorX + dirX * 3.8,
+        vestibuleCenterZ: doorZ,
+        insideDropX: doorX - dirX * 2.8,
+        insideDropZ: doorZ,
+        bangers
+      });
     }
 
     addWall(minX, maxX, minZ, maxZ, minY, maxY, col, floor = 1) {
       if (maxX - minX < 0.15 || maxZ - minZ < 0.15) return;
       const h = maxY - minY;
+      const sx = maxX - minX, sz = maxZ - minZ;
       this.walls.push({ minX, maxX, minZ, maxZ, minY, maxY, col, floor });
       this.visuals.push({
         x: (minX + maxX) * 0.5, y: minY + h * 0.5, z: (minZ + maxZ) * 0.5,
-        sx: maxX - minX, sy: h, sz: maxZ - minZ, ry: 0, rz: 0, col, unlit: false
+        sx, sy: h, sz, ry: 0, rz: 0, col, unlit: false
       });
+      // Subtle dark architectural base trim on ground-level walls & columns
+      if (minY === 0 && maxY >= 4.0) {
+        const tx = sx <= sz ? sx + 0.08 : sx;
+        const tz = sz <= sx ? sz + 0.08 : sz;
+        this.visuals.push({
+          x: (minX + maxX) * 0.5, y: 0.24, z: (minZ + maxZ) * 0.5,
+          sx: tx, sy: 0.48, sz: tz, ry: 0, rz: 0, col: [0.24, 0.27, 0.34], unlit: false
+        });
+      }
     }
 
     addStore(minX, maxX, minZ, maxZ, doorSide, rng, idx) {
       const theme = NEON_PALETTE[idx % NEON_PALETTE.length];
       const name = STORE_NAMES[(idx + Math.floor(rng() * STORE_NAMES.length)) % STORE_NAMES.length];
       const t = 0.72, h = 4.5, doorW = 4.2;
-      const wallCol = [0.91, 0.90, 0.86];
+      const wallCol = [0.46, 0.49, 0.56];
 
+      // Muted darker-tinted store interior flooring so chests & zombies pop crisply
       this.visuals.push({
-        x: (minX + maxX) * 0.5, y: 0.03, z: (minZ + maxZ) * 0.5,
-        sx: maxX - minX - 0.5, sy: 0.05, sz: maxZ - minZ - 0.5, ry: 0, rz: 0,
-        col: [theme[0] * 0.35 + 0.65, theme[1] * 0.35 + 0.65, theme[2] * 0.35 + 0.65], unlit: false
+        x: (minX + maxX) * 0.5, y: 0.015, z: (minZ + maxZ) * 0.5,
+        sx: maxX - minX - 0.5, sy: 0.03, sz: maxZ - minZ - 0.5, ry: 0, rz: 0,
+        col: [theme[0] * 0.24 + 0.26, theme[1] * 0.24 + 0.26, theme[2] * 0.24 + 0.26], unlit: false
       });
 
       let doorX = 0, doorZ = 0, chestX = (minX + maxX) * 0.5, chestZ = (minZ + maxZ) * 0.5;
@@ -931,7 +1066,7 @@
           let hit = 0;
           for (let i = 0; i < this.walls.length; i++) {
             const w = this.walls[i];
-            if (w.minY > 1.5) continue; // Ignore Floor 2 walls for Floor 1 nav grid!
+            if (w.minY > 1.5 || w.disabled) continue; // Ignore Floor 2 & breached glass door walls!
             if (wx + 0.35 > w.minX && wx - 0.35 < w.maxX && wz + 0.35 > w.minZ && wz - 0.35 < w.maxZ) {
               hit = 1; break;
             }
@@ -1008,6 +1143,7 @@
       const walls = this.walls;
       for (let i = 0; i < walls.length; i++) {
         const w = walls[i];
+        if (w.disabled) continue;
         // Vertical overlap check — allows walking cleanly under Floor 2 AND vaulting OVER 2F railings!
         if (y + 1.8 <= w.minY || y + 0.14 >= w.maxY) continue;
         if (x + r <= w.minX || x - r >= w.maxX || z + r <= w.minZ || z - r >= w.maxZ) continue;
@@ -1125,23 +1261,60 @@
     in vec3 vWorldPos;
     in vec4 vColor;
     uniform vec3 uCamPos;
+    uniform vec4 uFlashLight;
     out vec4 outColor;
 
     void main() {
       vec3 col = vColor.rgb;
       float alpha = abs(vColor.a);
+      float dist = length(vWorldPos - uCamPos);
+
       if (vColor.a > 0.0) {
         vec3 n = normalize(vNorm);
-        vec3 lightDir = normalize(vec3(0.45, 0.85, 0.35));
+        vec3 viewDir = normalize(uCamPos - vWorldPos + vec3(0.0, 0.0001, 0.0));
+
+        // Procedural Mall Floor Tile Grid on 1F & 2F horizontal terrazzo floors
+        if (n.y > 0.9 && (vWorldPos.y < 0.08 || abs(vWorldPos.y - 4.6) < 0.15)) {
+          vec2 tileUV = fract(vWorldPos.xz * 0.5);
+          vec2 tileId = floor(vWorldPos.xz * 0.5);
+          float grout = max(step(tileUV.x, 0.032), step(tileUV.y, 0.032));
+          float checker = mod(tileId.x + tileId.y, 2.0);
+          float tileFade = 1.0 - smoothstep(26.0, 74.0, dist);
+          col *= (1.0 - checker * 0.045 * tileFade);
+          col *= mix(1.0, 0.78, grout * tileFade);
+        }
+
+        // Stylized 3-step Zombieville cel/toon lighting (warm dusk overhead + cool twilight shadow bounce)
+        vec3 lightDir = normalize(vec3(0.42, 0.86, 0.34));
         float ndl = dot(n, lightDir);
-        float band = ndl > 0.22 ? 1.0 : (ndl > -0.15 ? 0.80 : 0.62);
-        float hemi = 0.86 + 0.14 * n.y;
-        col = col * band * hemi;
+        vec3 keyCol = vec3(1.0, 0.92, 0.80);
+        vec3 shadowCol = vec3(0.42, 0.48, 0.64);
+        vec3 midCol = mix(shadowCol, keyCol, 0.56);
+        vec3 lightTint = ndl > 0.24 ? (keyCol * 1.04) : (ndl > -0.14 ? midCol : (shadowCol * 0.96));
+        float hemi = 0.88 + 0.12 * n.y;
+        col = col * lightTint * hemi;
+
+        // Subtle comic silhouette rim-darkening on lit solids (Zombieville 3D graphic-novel pop)
+        float ndv = max(0.0, dot(n, viewDir));
+        float rimStrength = n.y > 0.9 ? 0.08 : 0.28;
+        float rimDark = mix(1.0 - rimStrength, 1.0, smoothstep(0.08, 0.36, ndv));
+        col *= rimDark;
+
+        // Dynamic Muzzle / Fire Light Glow (warm orange Zombieville 3D arcade punch)
+        if (uFlashLight.w > 0.001) {
+          vec3 toLight = uFlashLight.xyz - vWorldPos;
+          float dLight = length(toLight);
+          vec3 lDir = toLight / max(dLight, 0.001);
+          float atten = 1.0 / (1.0 + 0.085 * dLight * dLight);
+          float fNdl = max(0.30, dot(n, lDir));
+          col += vColor.rgb * vec3(1.0, 0.58, 0.18) * atten * fNdl * uFlashLight.w * 1.55;
+        }
       }
-      float dist = length(vWorldPos - uCamPos);
-      float fog = smoothstep(64.0, 165.0, dist);
-      vec3 fogCol = vec3(0.62, 0.82, 0.96);
-      outColor = vec4(mix(col, fogCol, fog * 0.78), alpha);
+
+      // Dusk-twilight atmospheric fog starting farther out for crisp readability
+      float fog = smoothstep(58.0, 155.0, dist);
+      vec3 fogCol = vec3(0.16, 0.21, 0.31);
+      outColor = vec4(mix(col, fogCol, fog * 0.80), alpha);
     }
   `;
 
@@ -1158,6 +1331,7 @@
   gl.linkProgram(prog);
   const uViewProjLoc = gl.getUniformLocation(prog, 'uViewProj');
   const uCamPosLoc = gl.getUniformLocation(prog, 'uCamPos');
+  const uFlashLightLoc = gl.getUniformLocation(prog, 'uFlashLight');
 
   const CUBE_VERTS = new Float32Array([
     -0.5,-0.5, 0.5, 0,0,1,  0.5,-0.5, 0.5, 0,0,1,  0.5, 0.5, 0.5, 0,0,1,
@@ -1361,8 +1535,10 @@
       facingYaw: 0, aimYaw: 0, aimX: 0, aimY: 0.8, aimZ: -8,
       camYaw: 0, camPitch: 0.84, // ~48° elevated above-player twin-stick camera!
       grounded: true, jumpsUsed: 0, sliding: false, slideTimer: 0,
-      invuln: 0, shake: 0, auraFlash: 0, orbitAngle: 0, backroomsCooldown: 0,
+      invuln: 0, shake: 0, auraFlash: 0, muzzleFlash: 0, muzzleBurst: 0, muzzleScale: 1.0, muzzlePos: [0, 1.05, 0],
+      orbitAngle: 0, backroomsCooldown: 0,
       elapsed: 0, level: 1, xp: 0, xpNext: 22, kills: 0, bossKills: 0, cratesOpened: 0,
+      doorsBreached: 0, breachSurgeTimer: 14, nearbyDoor: null,
       hp: charObj.hp, maxHp: charObj.hp,
       speed: charObj.speed, skaterBonus: 0,
       armor: charObj.armor, thorns: 0,
@@ -1425,17 +1601,20 @@
     document.getElementById('menuOverlay').classList.add('hidden');
     document.getElementById('gameOverOverlay').classList.add('hidden');
     document.getElementById('draftOverlay').classList.add('hidden');
+    const bp = document.getElementById('breachPromptWrap');
+    if (bp) bp.classList.add('hidden');
     document.getElementById('hudLayer').classList.remove('hidden');
     document.getElementById('hudSeedLabel').textContent = `MALL #${mallSeed}`;
     document.getElementById('hudCharName').textContent = charObj.name.toUpperCase();
     document.getElementById('hudCharBadge').style.background = charObj.accentHex;
     refreshHudInventory();
-    showBanner('HOLD LEFT-CLICK (OR ARROW KEYS) TO AIM & SHOOT! Raid 2F Kiosks & Anchor Risk Shrines!', 5.0);
+    showBanner('HOLD LEFT-CLICK (OR ARROWS) TO SHOOT! Breach Dead-End Glass Doors [F] for +25% XP, +15% Luck & Bonus Crates!', 5.2);
   }
 
   function spawnHordeBurst(count, fastBias, nearPos = null) {
     const mins = run ? run.elapsed / 60 : 0;
-    for (let i = 0; i < count && zombies.length < 520; i++) spawnZombie(mins, fastBias, nearPos);
+    const hardCap = 520 + (run ? run.doorsBreached * 95 : 0);
+    for (let i = 0; i < count && zombies.length < hardCap; i++) spawnZombie(mins, fastBias, nearPos);
   }
 
   function pickSpawnPos(nearPos = null) {
@@ -1457,15 +1636,18 @@
     return [sp.x, sp.z];
   }
 
-  function spawnZombie(mins, fastBias = false, nearPos = null, forcedKind = null) {
-    const [x, z] = pickSpawnPos(nearPos);
+  function spawnZombie(mins, fastBias = false, nearPos = null, forcedKind = null, exactPos = null, customCol = null) {
+    const [x, z] = exactPos ? exactPos : pickSpawnPos(nearPos);
     const r = Math.random();
+    const breachCnt = run ? run.doorsBreached : 0;
     let kind = forcedKind || 'shambler';
     if (!forcedKind) {
-      if (fastBias && r < 0.45) kind = 'jogger';
-      else if (r < 0.22) kind = 'jogger';
-      else if (r < 0.35 && mins > 0.25) kind = 'cop';
-      else if (r < 0.50) kind = 'biter';
+      const joggerOdds = (fastBias ? 0.45 : 0.22) + breachCnt * 0.065;
+      const copOdds = joggerOdds + ((mins > 0.25 || breachCnt > 0) ? (0.13 + breachCnt * 0.04) : 0);
+      const biterOdds = copOdds + 0.14;
+      if (r < joggerOdds) kind = 'jogger';
+      else if (r < copOdds) kind = 'cop';
+      else if (r < biterOdds) kind = 'biter';
     }
     const hpScale = 1 + mins * 0.45;
     const zObj = {
@@ -1473,16 +1655,86 @@
       flash: 0, phase: Math.random() * 6.28, ability: 0, name: ''
     };
     if (kind === 'shambler') {
+      const shopperOutfits = [
+        [0.52, 0.18, 0.24], // muted burgundy hoodie
+        [0.26, 0.38, 0.54], // faded denim
+        [0.24, 0.26, 0.31], // charcoal jacket
+        [0.68, 0.52, 0.18], // mustard sweater
+        [0.32, 0.40, 0.28]  // muted olive parka
+      ];
       Object.assign(zObj, { hp: 24 * hpScale, maxHp: 24 * hpScale, spd: 4.8, rad: 0.52, dmg: 9, scale: 1.0,
-        col: [0.25 + Math.random() * 0.25, 0.62 + Math.random() * 0.2, 0.35 + Math.random() * 0.3] });
+        col: customCol || shopperOutfits[Math.floor(Math.random() * shopperOutfits.length)] });
     } else if (kind === 'jogger') {
-      Object.assign(zObj, { hp: 18 * hpScale, maxHp: 18 * hpScale, spd: 7.5, rad: 0.46, dmg: 8, scale: 0.92, col: [0.96, 0.24, 0.62] });
+      Object.assign(zObj, { hp: 18 * hpScale, maxHp: 18 * hpScale, spd: 7.5, rad: 0.46, dmg: 8, scale: 0.92, col: customCol || [0.58, 0.16, 0.28] }); // maroon tracksuit
     } else if (kind === 'cop') {
-      Object.assign(zObj, { hp: 76 * hpScale, maxHp: 76 * hpScale, spd: 4.0, rad: 0.72, dmg: 15, scale: 1.32, col: [0.20, 0.42, 0.88] });
+      Object.assign(zObj, { hp: 76 * hpScale, maxHp: 76 * hpScale, spd: 4.0, rad: 0.72, dmg: 15, scale: 1.32, col: customCol || [0.16, 0.24, 0.44] }); // navy mall-cop uniform
     } else {
-      Object.assign(zObj, { hp: 14 * hpScale, maxHp: 14 * hpScale, spd: 7.0, rad: 0.38, dmg: 7, scale: 0.68, col: [0.62, 0.96, 0.24] });
+      Object.assign(zObj, { hp: 14 * hpScale, maxHp: 14 * hpScale, spd: 7.0, rad: 0.38, dmg: 7, scale: 0.68, col: customCol || [0.54, 0.42, 0.22] }); // mustard/tan hoodie
     }
     zombies.push(zObj);
+    return zObj;
+  }
+
+  function breachGlassDoor(door) {
+    if (!run || !door || door.breached) return;
+    door.breached = true;
+    door.rattle = 0;
+    if (door.wallRef) door.wallRef.disabled = true;
+    run.doorsBreached++;
+    run.nearbyDoor = null;
+
+    // Reward player: +25% XP Gain, +15% Luck, and immediate Breach Supply Crate right inside the entrance!
+    run.xpMult += 0.25;
+    run.luck += 0.15;
+    crates.push({
+      x: door.insideDropX, y: 0, z: door.insideDropZ,
+      isBoss: true, isBreach: true, is2F: false, opened: false,
+      label: `${door.name} BREACH`
+    });
+
+    // Rebuild nav grid so unleashed & future vestibule hordes flow straight through the open doors!
+    mall.buildNavGrid();
+    mall.rebuildFlow(run.x, run.y, run.z);
+
+    // Shatter SFX, camera punch & glittering glass shard burst!
+    SFX.breach();
+    run.shake = 1.15;
+    spawnParticles(door.x, 2.2, door.z, [0.68, 0.90, 1.0], 30, 14);
+    spawnParticles(door.x, 1.6, door.z, [0.92, 0.98, 1.0], 14, 11);
+
+    // Immediately convert all trapped banging zombies behind the glass into live rushing zombies!
+    const mins = run.elapsed / 60;
+    for (const b of door.bangers) {
+      const zx = door.x + door.dirX * b.offX;
+      const zz = door.z + b.offZ;
+      const zObj = spawnZombie(mins, true, null, b.kind, [zx, zz], b.col);
+      // Burst inward velocity through the shattered glass!
+      zObj.kx = -door.dirX * (6.5 + Math.random() * 5.0);
+    }
+    // Escalating bonus breach wave (heavier with every door opened!)
+    const extraJoggers = 2 + run.doorsBreached * 2;
+    const extraCops = run.doorsBreached;
+    for (let i = 0; i < extraJoggers; i++) {
+      spawnZombie(mins, true, null, 'jogger', [
+        door.vestibuleCenterX + (Math.random() - 0.5) * 2.2,
+        door.vestibuleCenterZ + (Math.random() - 0.5) * 4.2
+      ]);
+    }
+    for (let i = 0; i < extraCops; i++) {
+      spawnZombie(mins, false, null, 'cop', [
+        door.vestibuleCenterX + (Math.random() - 0.5) * 2.2,
+        door.vestibuleCenterZ + (Math.random() - 0.5) * 4.2
+      ]);
+    }
+    run.breachSurgeTimer = Math.min(run.breachSurgeTimer, 10.0);
+    showBanner(`BREACH ${run.doorsBreached}/4: ${door.name} OPENED! +25% XP, +15% LUCK, BREACH CRATE & PERMANENT SPAWNER!`, 5.4);
+  }
+
+  function tryBreachNearbyDoor() {
+    if (!run || gameState !== 'playing') return;
+    if (run.nearbyDoor && !run.nearbyDoor.breached) {
+      breachGlassDoor(run.nearbyDoor);
+    }
   }
 
   function spawnMiniboss(nearPos = null, isShrineBoss = false) {
@@ -1494,15 +1746,15 @@
     const pick = run.bossCycle % 3;
     run.bossCycle++;
     const specs = [
-      { name: 'BIG CHOMP — Food Court Glutton', hp: 540, spd: 4.9, rad: 1.4, dmg: 22, scale: 2.35, col: [0.98, 0.44, 0.14] },
-      { name: 'MANAGER KAREN — Mega-Screamer',  hp: 470, spd: 6.4, rad: 1.25, dmg: 19, scale: 2.15, col: [0.94, 0.18, 0.78] },
-      { name: 'JANITOR JUGGERNAUT — Floor Buffer', hp: 700, spd: 4.3, rad: 1.5, dmg: 25, scale: 2.55, col: [0.18, 0.84, 0.78] }
+      { name: 'BIG CHOMP — Food Court Glutton', hp: 540, spd: 4.9, rad: 1.4, dmg: 22, scale: 2.35, col: [0.76, 0.32, 0.14] },
+      { name: 'MANAGER KAREN — Mega-Screamer',  hp: 470, spd: 6.4, rad: 1.25, dmg: 19, scale: 2.15, col: [0.64, 0.18, 0.46] },
+      { name: 'JANITOR JUGGERNAUT — Floor Buffer', hp: 700, spd: 4.3, rad: 1.5, dmg: 25, scale: 2.55, col: [0.16, 0.48, 0.50] }
     ];
     const s = specs[pick];
     const boss = {
       x, y: 0, z, kx: 0, kz: 0, kind: 'boss', isBoss: true, isShrineBoss,
       hp: s.hp * hpScale, maxHp: s.hp * hpScale, spd: s.spd, rad: s.rad,
-      dmg: s.dmg, scale: s.scale, col: isShrineBoss ? [0.96, 0.16, 0.26] : s.col,
+      dmg: s.dmg, scale: s.scale, col: isShrineBoss ? [0.78, 0.14, 0.22] : s.col,
       name: isShrineBoss ? `ANCHOR OVERLORD: ${s.name}` : s.name,
       flash: 0, phase: 0, ability: 3.0
     };
@@ -1565,7 +1817,7 @@
     if (z.hp <= 0) {
       run.kills++;
       SFX.splat();
-      spawnParticles(z.x, z.y + 0.9, z.z, [0.42, 0.92, 0.30], z.isBoss ? 26 : 5, z.isBoss ? 13 : 6.5);
+      spawnParticles(z.x, z.y + 0.9, z.z, [0.42, 0.64, 0.36], z.isBoss ? 26 : 5, z.isBoss ? 13 : 6.5);
       xpGems.push({ x: z.x, y: z.y + 0.45, z: z.z, val: z.isBoss ? 60 : (z.kind === 'cop' ? 12 : 4), mag: false });
 
       if (run.vampHeal > 0) {
@@ -1666,7 +1918,26 @@
       SFX.zap();
       damageInRadius(run.x, run.y, run.z, d.range * size, dmg, d.kb);
       run.auraFlash = 1.0;
+      run.muzzlePos[0] = run.x;
+      run.muzzlePos[1] = run.y + 1.1;
+      run.muzzlePos[2] = run.z;
+      run.muzzleFlash = Math.max(run.muzzleFlash, 0.72);
       return;
+    }
+
+    const bid = w.baseId;
+    const sinA = Math.sin(baseAng), cosA = Math.cos(baseAng);
+    run.muzzlePos[0] = run.x + sinA * 1.12 + cosA * 0.35;
+    run.muzzlePos[1] = run.y + 1.05;
+    run.muzzlePos[2] = run.z + cosA * 1.12 - sinA * 0.35;
+    const isGun = bid === 'shotgun' || bid === 'revolver' || bid === 'smg' || bid === 'rifle' || bid === 'nailgun';
+    const isHeavy = bid === 'shotgun' || bid === 'rifle' || w.evolved;
+    if (isGun) {
+      run.muzzleFlash = Math.max(run.muzzleFlash, isHeavy ? 1.0 : 0.78);
+      run.muzzleBurst = 1.0;
+      run.muzzleScale = isHeavy ? 1.32 : 0.96;
+    } else if (bid === 'molotov') {
+      run.muzzleFlash = Math.max(run.muzzleFlash, 0.65);
     }
 
     const spawnP = (ang, life, extra = {}) => {
@@ -1685,7 +1956,6 @@
       });
     };
 
-    const bid = w.baseId;
     if (bid === 'shotgun') {
       SFX.shot(true);
       const spread = w.evolved ? 0.72 : 0.60;
@@ -1808,6 +2078,8 @@
     mouseLeftDown = false;
     draggingCam = false;
     glCanvas.classList.remove('playing-cursor');
+    const bp = document.getElementById('breachPromptWrap');
+    if (bp) bp.classList.add('hidden');
     activeChoices = [];
     const allWeapons = Object.values(WEAPONS);
     const readyHacks = getReadyHackJobs();
@@ -1831,7 +2103,7 @@
       }
 
       if (mode === 'crate') {
-        const isBoss = headerBadge.includes('MINIBOSS') || headerBadge.includes('ANCHOR');
+        const isBoss = headerBadge.includes('MINIBOSS') || headerBadge.includes('ANCHOR') || headerBadge.includes('BREACH');
         const luckAdd = isBoss ? 0.65 : 0.32;
         const unowned = allWeapons.filter(w => !run.weapons.some(ew => ew.baseId === w.id));
         if (i === 0 && run.weapons.length < 4 && unowned.length > 0 && Math.random() < (isBoss ? 0.72 : 0.45)) {
@@ -2041,6 +2313,8 @@
     if (run.invuln > 0) run.invuln -= dt;
     if (run.shake > 0) run.shake = Math.max(0, run.shake - dt * 2.8);
     if (run.auraFlash > 0) run.auraFlash = Math.max(0, run.auraFlash - dt * 3.2);
+    if (run.muzzleFlash > 0) run.muzzleFlash = Math.max(0, run.muzzleFlash - dt * 11.5);
+    if (run.muzzleBurst > 0) run.muzzleBurst = Math.max(0, run.muzzleBurst - dt * 15.0);
     if (run.backroomsCooldown > 0) run.backroomsCooldown -= dt;
     run.orbitAngle += dt * 4.4;
 
@@ -2153,6 +2427,30 @@
         triggerRiskShrine(sh);
       }
     }
+    // Check Dead-End Double Glass Mall Doors (rattle, swing animation & proximity breach prompt!)
+    let closestDoor = null, closestDoorDist = 7.6;
+    const breachedDoors = [];
+    for (const d of mall.glassDoors) {
+      if (d.breached) {
+        breachedDoors.push(d);
+        if (d.openAnim < 1.0) d.openAnim = Math.min(1.0, d.openAnim + dt * 2.8);
+      } else {
+        d.rattle = Math.max(0, d.rattle - dt * 3.4);
+        d.rattleTimer -= dt;
+        const distD = Math.hypot(run.x - d.x, run.z - d.z);
+        if (d.rattleTimer <= 0) {
+          d.rattleTimer = 0.45 + Math.random() * 0.75;
+          d.rattle = 1.0;
+          if (distD < 15.0) SFX.thump();
+        }
+        if (run.y < 2.2 && distD < closestDoorDist) {
+          closestDoorDist = distD;
+          closestDoor = d;
+        }
+      }
+    }
+    run.nearbyDoor = closestDoor;
+
     // Check Pinned Secret Backrooms Door Easter Egg!
     if (mall.backroomsDoor && run.y < 2.0 && run.backroomsCooldown <= 0) {
       if (Math.hypot(run.x - mall.backroomsDoor.x, run.z - mall.backroomsDoor.z) < 3.6) {
@@ -2169,15 +2467,40 @@
       mall.rebuildFlow(run.x, run.y, run.z);
     }
 
-    // Escalating Horde Spawner
+    // Escalating Horde Spawner (ramped +45% rate & +95 max active cap per breached Double Glass Door!)
     const mins = run.elapsed / 60;
-    const cap = Math.min(480, Math.round(58 + mins * 115));
-    const rate = 6.5 + mins * 11;
+    const breachCnt = run.doorsBreached;
+    const cap = Math.min(860, Math.round(58 + mins * 115 + breachCnt * 95));
+    const rate = (6.5 + mins * 11) * (1 + breachCnt * 0.45);
     if (zombies.length < cap) {
       run.spawnAccum += rate * dt;
       while (run.spawnAccum >= 1 && zombies.length < cap) {
         run.spawnAccum -= 1;
-        spawnZombie(mins);
+        if (breachedDoors.length > 0 && Math.random() < Math.min(0.75, 0.45 + breachCnt * 0.08)) {
+          const bd = breachedDoors[Math.floor(Math.random() * breachedDoors.length)];
+          const sx = bd.vestibuleCenterX + (Math.random() - 0.5) * 2.4;
+          const sz = bd.vestibuleCenterZ + (Math.random() - 0.5) * 4.4;
+          spawnZombie(mins, breachCnt >= 2, null, null, [sx, sz]);
+        } else {
+          spawnZombie(mins, breachCnt >= 3);
+        }
+      }
+    }
+
+    // Periodic Breach Surges pouring out of EVERY open Double Glass Entrance!
+    if (breachedDoors.length > 0) {
+      run.breachSurgeTimer -= dt;
+      if (run.breachSurgeTimer <= 0) {
+        run.breachSurgeTimer = Math.max(9.0, 16.0 - breachCnt * 1.6);
+        const perDoor = 4 + breachCnt * 2;
+        for (const bd of breachedDoors) {
+          for (let k = 0; k < perDoor && zombies.length < cap; k++) {
+            const sx = bd.vestibuleCenterX + (Math.random() - 0.5) * 2.6;
+            const sz = bd.vestibuleCenterZ + (Math.random() - 0.5) * 4.4;
+            spawnZombie(mins, true, null, null, [sx, sz]);
+          }
+        }
+        showBanner(`BREACH SURGE (${breachCnt}/4 DOORS OPEN)! HORDE POURING THROUGH THE ENTRANCES!`, 3.4);
       }
     }
 
@@ -2185,7 +2508,7 @@
     run.swarmTimer -= dt;
     if (run.swarmTimer <= 0) {
       run.swarmTimer = 48;
-      spawnHordeBurst(Math.min(75, 36 + Math.round(mins * 20)), true);
+      spawnHordeBurst(Math.min(95, 36 + Math.round(mins * 20) + breachCnt * 12), true);
       showBanner('BLACK FRIDAY RUSH! MASSIVE ZOMBIE SWARM INCOMING!', 4.2);
     }
 
@@ -2508,8 +2831,8 @@
         SFX.crate();
         spawnParticles(c.x, c.y + 1.0, c.z, c.isBoss ? [1, 0.82, 0.16] : [0.22, 0.92, 1], 18, 10);
         openDraft('crate',
-          c.isBoss ? 'MINIBOSS SUPPLY CRATE!' : `${c.label} CHEST!`,
-          c.isBoss ? 'MINIBOSS REWARD — PICK 1 OF 3' : (c.is2F ? '2F MEZZANINE RAID — PICK 1 OF 3' : 'STORE RAID SUCCESS — PICK 1 OF 3')
+          c.isBreach ? 'BREACH SUPPLY CRATE!' : (c.isBoss ? 'MINIBOSS SUPPLY CRATE!' : `${c.label} CHEST!`),
+          c.isBreach ? 'BREACH REWARD — PICK 1 OF 3' : (c.isBoss ? 'MINIBOSS REWARD — PICK 1 OF 3' : (c.is2F ? '2F MEZZANINE RAID — PICK 1 OF 3' : 'STORE RAID SUCCESS — PICK 1 OF 3'))
         );
         return;
       }
@@ -2534,6 +2857,8 @@
       gameState = 'gameover';
       mouseLeftDown = false;
       glCanvas.classList.remove('playing-cursor');
+      const bp = document.getElementById('breachPromptWrap');
+      if (bp) bp.classList.add('hidden');
       const minsS = String(Math.floor(run.elapsed / 60)).padStart(2, '0');
       const secsS = String(Math.floor(run.elapsed % 60)).padStart(2, '0');
       const hacksForged = run.weapons.filter(w => w.evolved).length;
@@ -2541,7 +2866,7 @@
         <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">SURVIVOR</div><div class="text-sm font-black">${run.char.name}</div></div>
         <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">TIME SURVIVED</div><div class="text-sm font-black text-amber-300">${minsS}:${secsS}</div></div>
         <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">ZOMBIES FED LEAD</div><div class="text-lg font-black text-emerald-300">${run.kills}</div></div>
-        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">HACKJOBS / CRATES</div><div class="text-lg font-black text-cyan-300">${hacksForged} / ${run.cratesOpened}</div></div>
+        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">DOORS / CRATES</div><div class="text-lg font-black text-cyan-300">${run.doorsBreached}/4 • ${run.cratesOpened}</div></div>
       `;
       document.getElementById('gameOverOverlay').classList.remove('hidden');
     }
@@ -2559,7 +2884,7 @@
     }
 
     gl.viewport(0, 0, w, h);
-    gl.clearColor(0.56, 0.80, 0.96, 1.0);
+    gl.clearColor(0.15, 0.19, 0.29, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -2608,24 +2933,109 @@
       }
     }
 
+    // 1b) Dead-End Double Glass Mall Doors (Opaque metallic frames, aluminum push-bars, EXIT beacon) + Banging Horde behind closed glass!
+    for (const d of mall.glassDoors) {
+      const pw = d.doorW * 0.5 - 0.06;
+      const hpw = pw * 0.5;
+      const ang = d.openAnim * 1.68;
+      const rattleOff = d.breached ? 0 : Math.sin(nowSec * 36 + d.z) * d.rattle * 0.085;
+      // Overhead glowing EXIT / BREACH indicator strip above transom
+      const alarmPulse = d.breached ? (0.5 + 0.5 * Math.sin(nowSec * 12.0)) : 1.0;
+      pushBox(d.x - d.dirX * 0.28, 4.72, d.z, 0.28, 0.42, 2.35, 0, 0,
+        d.breached ? 1.0 : 0.92,
+        d.breached ? (0.12 + 0.14 * alarmPulse) : 0.28,
+        d.breached ? 0.18 : 0.24, -1.0);
+
+      // Hinged double aluminum door frames & horizontal push-bars
+      for (const side of [-1, 1]) {
+        const hx = d.x + rattleOff;
+        const hz = d.z + side * (d.doorW * 0.5);
+        const dirPx = -d.dirX * Math.sin(ang);
+        const dirPz = -side * Math.cos(ang);
+        const cx = hx + dirPx * hpw;
+        const cz = hz + dirPz * hpw;
+        const ry = Math.atan2(dirPx, dirPz);
+        // Top aluminum rail & bottom kick-plate
+        pushBox(cx, 3.98, cz, 0.18, 0.22, pw, ry, 0, 0.54, 0.60, 0.68, 1.0);
+        pushBox(cx, 0.24, cz, 0.18, 0.48, pw, ry, 0, 0.44, 0.50, 0.58, 1.0);
+        // Outer hinge stile & inner meeting stile
+        pushBox(cx - dirPx * (hpw - 0.10), 2.10, cz - dirPz * (hpw - 0.10), 0.18, 4.10, 0.20, ry, 0, 0.52, 0.58, 0.66, 1.0);
+        pushBox(cx + dirPx * (hpw - 0.10), 2.10, cz + dirPz * (hpw - 0.10), 0.18, 4.10, 0.20, ry, 0, 0.52, 0.58, 0.66, 1.0);
+        // Horizontal brushed aluminum crash push-bar
+        pushBox(cx, 1.48, cz, 0.28, 0.15, pw - 0.42, ry, 0, 0.80, 0.85, 0.92, 1.0);
+      }
+
+      // Visible Banging Horde packed right behind the closed glass doors!
+      if (!d.breached) {
+        const yawIn = Math.atan2(-d.dirX, 0); // Facing straight into the mall through the glass!
+        const sinY = Math.sin(yawIn), cosY = Math.cos(yawIn);
+        for (let bi = 0; bi < d.bangers.length; bi++) {
+          const b = d.bangers[bi];
+          const s = b.scale;
+          const lunge = Math.pow(Math.max(0, Math.sin(nowSec * b.spd + b.phase)), 3);
+          const wob = Math.sin(nowSec * (b.spd * 0.8) + b.phase) * 0.20;
+          const hop = lunge * 0.14 * s;
+          const bx = d.x + d.dirX * (b.offX - lunge * 0.46);
+          const bz = d.z + b.offZ + Math.sin(nowSec * 2.4 + b.phase) * 0.12;
+          // Grounded dark contact shadow
+          pushBox(bx, 0.055, bz, 1.0 * s, 0.024, 1.0 * s, 0.785, 0, 0.05, 0.07, 0.12, -0.44);
+          // Body (grounded mall-shopper clothes) & sage-olive Zombieville head
+          pushBox(bx, 0.62 * s + hop, bz, 0.70 * s, 0.90 * s, 0.46 * s, yawIn, wob, b.col[0], b.col[1], b.col[2], 1);
+          pushBox(bx, 1.36 * s + hop, bz, 0.62 * s, 0.60 * s, 0.62 * s, yawIn, wob * 0.6, 0.42, 0.62, 0.38, 1);
+          // Raised arms slamming forward against the glass!
+          const armFwd = (0.44 + lunge * 0.22) * s;
+          pushBox(bx + sinY * armFwd, (1.02 + lunge * 0.28) * s + hop, bz + cosY * armFwd, 0.88 * s, 0.22 * s, 0.62 * s, yawIn, wob, 0.42, 0.62, 0.38, 1);
+          // Dark comic eye sockets staring straight through the glass
+          const efX = sinY * 0.315 * s, efZ = cosY * 0.315 * s;
+          const esX = cosY * 0.145 * s, esZ = -sinY * 0.145 * s;
+          const eyeY = 1.40 * s + hop;
+          pushBox(bx + efX + esX, eyeY, bz + efZ + esZ, 0.13 * s, 0.13 * s, 0.06 * s, yawIn, 0, 0.06, 0.07, 0.10, -1);
+          pushBox(bx + efX - esX, eyeY, bz + efZ - esZ, 0.13 * s, 0.13 * s, 0.06 * s, yawIn, 0, 0.06, 0.07, 0.10, -1);
+        }
+      }
+    }
+
     if (run) {
       // 2) Player Survivor Character (Faces aim direction!)
       const bob = run.grounded && Math.hypot(run.vx, run.vz) > 1 ? Math.abs(Math.sin(nowSec * 15)) * 0.14 : 0;
       const sy = run.sliding ? 0.62 : 1.0;
       const py = run.y + bob;
       const fy = run.facingYaw;
+      const sinFy = Math.sin(fy), cosFy = Math.cos(fy);
       const pc = run.char.primary, ac = run.char.accent;
       const flash = run.invuln > 0 && Math.floor(nowSec * 20) % 2 === 0;
       const r0 = flash ? 1 : pc[0], g0 = flash ? 0.4 : pc[1], b0 = flash ? 0.4 : pc[2];
 
-      const shadowY = mall.sampleFloor(run.x, run.z, run.y)[0] + 0.06;
-      pushBox(run.x, shadowY, run.z, 1.25, 0.03, 1.25, 0, 0, 0.08, 0.10, 0.16, -0.45);
+      const shadowY = mall.sampleFloor(run.x, run.z, run.y)[0] + 0.055;
+      pushBox(run.x, shadowY, run.z, 1.28, 0.025, 1.28, 0.785, 0, 0.05, 0.07, 0.12, -0.48);
       pushBox(run.x, py + 0.30 * sy, run.z, 0.60, 0.56 * sy, 0.36, fy, 0, 0.18, 0.22, 0.34, 1);
       pushBox(run.x, py + 0.92 * sy, run.z, 0.78, 0.85 * sy, 0.50, fy, 0, r0, g0, b0, 1);
-      pushBox(run.x, py + 1.66 * sy, run.z, 0.62, 0.60 * sy, 0.62, fy, 0, 1.0, 0.84, 0.70, 1);
+      pushBox(run.x, py + 1.66 * sy, run.z, 0.62, 0.60 * sy, 0.62, fy, 0, 0.96, 0.80, 0.66, 1);
+      // Dark Zombieville comic eyes on survivor head
+      const pEyeFwdX = sinFy * 0.315, pEyeFwdZ = cosFy * 0.315;
+      const pEyeSideX = cosFy * 0.14, pEyeSideZ = -sinFy * 0.14;
+      pushBox(run.x + pEyeFwdX + pEyeSideX, py + 1.68 * sy, run.z + pEyeFwdZ + pEyeSideZ, 0.11, 0.12 * sy, 0.05, fy, 0, 0.07, 0.09, 0.13, -1);
+      pushBox(run.x + pEyeFwdX - pEyeSideX, py + 1.68 * sy, run.z + pEyeFwdZ - pEyeSideZ, 0.11, 0.12 * sy, 0.05, fy, 0, 0.07, 0.09, 0.13, -1);
       pushBox(run.x, py + 2.08 * sy, run.z, 0.74, 0.34 * sy, 0.74, fy, 0, ac[0], ac[1], ac[2], 1);
-      pushBox(run.x + Math.sin(fy) * 0.55 + Math.cos(fy) * 0.35, py + 1.02 * sy, run.z + Math.cos(fy) * 0.55 - Math.sin(fy) * 0.35,
+      pushBox(run.x + sinFy * 0.55 + cosFy * 0.35, py + 1.02 * sy, run.z + cosFy * 0.55 - sinFy * 0.35,
         0.24, 0.24, 0.92, fy, 0, ac[0], ac[1], ac[2], 1);
+
+      // Punchy brief Zombieville 3D muzzle flash burst boxes at weapon barrel!
+      if (run.muzzleBurst > 0.04) {
+        const tipX = run.x + sinFy * 1.12 + cosFy * 0.35;
+        const tipY = py + 1.02 * sy;
+        const tipZ = run.z + cosFy * 1.12 - sinFy * 0.35;
+        run.muzzlePos[0] = tipX;
+        run.muzzlePos[1] = tipY;
+        run.muzzlePos[2] = tipZ;
+        const mb = run.muzzleBurst;
+        const ms = run.muzzleScale;
+        const outerSz = (0.44 + 0.36 * mb) * ms;
+        const coreSz = (0.26 + 0.22 * mb) * ms;
+        pushBox(tipX, tipY, tipZ, outerSz, outerSz, outerSz, fy + nowSec * 32, 0.65, 1.0, 0.52, 0.12, -0.94);
+        pushBox(tipX + sinFy * 0.26 * ms, tipY, tipZ + cosFy * 0.26 * ms, 0.24 * ms, 0.24 * ms, 0.88 * ms * mb, fy, 0, 1.0, 0.74, 0.22, -0.92);
+        pushBox(tipX, tipY, tipZ, coreSz, coreSz, coreSz, -nowSec * 24, 0.4, 1.0, 0.96, 0.74, -1.0);
+      }
 
       // 2b) CRISP 3D AIM RETICLE ON HORIZONTAL AIM PLANE + SUBTLE 3D AIM LASER!
       if (gameState === 'playing') {
@@ -2648,7 +3058,7 @@
         }
       }
 
-      // 3) GPU-Instanced Zombies
+      // 3) GPU-Instanced Zombies (Zombieville 3D sage-olive skin, comic eye sockets & contact shadows)
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
         const s = z.scale;
@@ -2659,13 +3069,34 @@
         const br = z.col[0] + (1 - z.col[0]) * f;
         const bg = z.col[1] + (1 - z.col[1]) * f;
         const bb = z.col[2] + (1 - z.col[2]) * f;
-        const hr = 0.45 + 0.55 * f, hg = 0.88 + 0.12 * f, hb = 0.30 + 0.70 * f;
+        // Grounded undead sage-olive [0.42, 0.62, 0.38] flashing white on hit
+        const hr = 0.42 + 0.58 * f, hg = 0.62 + 0.38 * f, hb = 0.38 + 0.62 * f;
+        const distManh = Math.abs(z.x - run.x) + Math.abs(z.z - run.z);
+
+        // Subtle dark contact shadow disc under nearby zombies & bosses
+        if (z.isBoss || distManh < 36) {
+          pushBox(z.x, z.y + 0.055, z.z, 1.05 * s, 0.024, 1.05 * s, 0.785, 0, 0.05, 0.07, 0.12, -0.44);
+        }
 
         pushBox(z.x, z.y + 0.62 * s + hop, z.z, 0.70 * s, 0.90 * s, 0.46 * s, yaw, wob, br, bg, bb, 1);
         pushBox(z.x, z.y + 1.36 * s + hop, z.z, 0.62 * s, 0.60 * s, 0.62 * s, yaw, wob * 0.7, hr, hg, hb, 1);
-        if (z.isBoss || Math.abs(z.x - run.x) + Math.abs(z.z - run.z) < 28) {
-          const ax = Math.sin(yaw) * 0.42 * s, az = Math.cos(yaw) * 0.42 * s;
+        if (z.isBoss || distManh < 28) {
+          const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+          const ax = sinY * 0.42 * s, az = cosY * 0.42 * s;
           pushBox(z.x + ax, z.y + 0.90 * s + hop, z.z + az, 0.88 * s, 0.22 * s, 0.58 * s, yaw, wob, hr, hg, hb, 1);
+          // Dark comic eye sockets (with intense glowing amber-red glint on bosses)
+          const efX = sinY * 0.315 * s, efZ = cosY * 0.315 * s;
+          const esX = cosY * 0.145 * s, esZ = -sinY * 0.145 * s;
+          const eyeY = z.y + 1.40 * s + hop;
+          const eyeSz = (z.isBoss ? 0.145 : 0.13) * s;
+          const er = z.isBoss ? 0.18 : 0.06, eg = 0.07, eb = 0.10;
+          pushBox(z.x + efX + esX, eyeY, z.z + efZ + esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.7, er, eg, eb, -1);
+          pushBox(z.x + efX - esX, eyeY, z.z + efZ - esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.7, er, eg, eb, -1);
+          if (z.isBoss) {
+            const pfX = sinY * 0.35 * s, pfZ = cosY * 0.35 * s;
+            pushBox(z.x + pfX + esX, eyeY, z.z + pfZ + esZ, 0.06 * s, 0.06 * s, 0.04 * s, yaw, 0, 1.0, 0.32, 0.16, -1);
+            pushBox(z.x + pfX - esX, eyeY, z.z + pfZ - esZ, 0.06 * s, 0.06 * s, 0.04 * s, yaw, 0, 1.0, 0.32, 0.16, -1);
+          }
         }
         if (z.isBoss) {
           pushBox(z.x, z.y + 1.84 * s + hop, z.z, 0.80 * s, 0.38 * s, 0.80 * s, yaw, 0, 1.0, 0.84, 0.16, -1);
@@ -2678,6 +3109,8 @@
         const col = c.isBoss ? [1.0, 0.82, 0.14] : (c.is2F ? [0.74, 0.44, 1.0] : [0.22, 0.90, 1.0]);
         const sc = c.isBoss ? 1.4 : 1.1;
         const hover = Math.sin(nowSec * 3.5 + c.x) * 0.14;
+        // Grounded dark contact shadow disc under crate
+        pushBox(c.x, c.y + 0.055, c.z, sc * 1.18, 0.024, sc * 1.18, 0.785, 0, 0.05, 0.07, 0.12, -0.46);
         pushBox(c.x, c.y + 0.65 + hover, c.z, sc, sc * 0.85, sc, nowSec * 1.4, 0, col[0], col[1], col[2], 1);
         pushBox(c.x, c.y + 5.5, c.z, c.isBoss ? 0.52 : 0.24, 11.0, c.isBoss ? 0.52 : 0.24, nowSec * 0.8, 0, col[0], col[1], col[2], -0.45);
       }
@@ -2725,16 +3158,42 @@
       }
     }
 
+    // 8) Translucent Tinted Double Glass Mall Door Panes (drawn LAST so banging zombies behind the glass stay crisp & visible!)
+    for (const d of mall.glassDoors) {
+      const pw = d.doorW * 0.5 - 0.06;
+      const hpw = pw * 0.5;
+      const ang = d.openAnim * 1.68;
+      const rattleOff = d.breached ? 0 : Math.sin(nowSec * 36 + d.z) * d.rattle * 0.085;
+      for (const side of [-1, 1]) {
+        const hx = d.x + rattleOff;
+        const hz = d.z + side * (d.doorW * 0.5);
+        const dirPx = -d.dirX * Math.sin(ang);
+        const dirPz = -side * Math.cos(ang);
+        const cx = hx + dirPx * hpw;
+        const cz = hz + dirPz * hpw;
+        const ry = Math.atan2(dirPx, dirPz);
+        // Translucent tinted mall glass pane
+        pushBox(cx, 2.18, cz, 0.07, 3.48, pw - 0.34, ry, 0, 0.44, 0.76, 0.92, -0.34);
+        // Crisp glass sheen highlight strip
+        pushBox(cx + dirPx * 0.35, 2.25, cz + dirPz * 0.35, 0.09, 3.10, 0.24, ry, 0, 0.84, 0.96, 1.0, -0.20);
+      }
+    }
+
     // Single GPU Instanced Draw Call!
     gl.useProgram(prog);
     gl.uniformMatrix4fv(uViewProjLoc, false, viewProj);
     gl.uniform3fv(uCamPosLoc, camPos);
+    if (run && run.muzzleFlash > 0.005) {
+      gl.uniform4f(uFlashLightLoc, run.muzzlePos[0], run.muzzlePos[1], run.muzzlePos[2], run.muzzleFlash);
+    } else {
+      gl.uniform4f(uFlashLightLoc, 0.0, -100.0, 0.0, 0.0);
+    }
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, instCount * FLOATS_PER_INST));
     gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, instCount);
 
-    // 2D Overlay: Chain Lightning, Marquee Signs, Risk Shrine & Backrooms Labels, Aim Ring, Damage Numbers
+    // 2D Overlay: Chain Lightning, Marquee Signs, Risk Shrine, Glass Doors & Backrooms Labels, Aim Ring, Damage Numbers
     fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
     if (run && gameState === 'playing') {
       // Chain Lightning Bolt FX
@@ -2799,6 +3258,28 @@
         fxCtx.lineWidth = 1.5;
         fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
         fxCtx.fillStyle = '#fda4af';
+        fxCtx.fillText(label, pt[0], pt[1] + 1);
+      }
+
+      // Dead-End Double Glass Mall Door Floating Labels
+      fxCtx.font = '900 12px system-ui, sans-serif';
+      for (const d of mall.glassDoors) {
+        const distD = Math.hypot(d.x - run.x, d.z - run.z);
+        if (distD > 34) continue;
+        const pt = projectToScreen(d.x, 5.2, d.z);
+        if (!pt) continue;
+        const label = d.breached
+          ? `⚠ ${d.name} BREACHED — ACTIVE HORDE SPAWNER!`
+          : (distD < 8.5
+            ? `[F] BREACH ${d.name} — +25% XP, +15% LUCK & BONUS CRATE!`
+            : `${d.name} (GLASS DOORS — HORDE OUTSIDE)`);
+        const tw = fxCtx.measureText(label).width + 16;
+        fxCtx.fillStyle = d.breached ? 'rgba(62,10,20,0.92)' : 'rgba(12,24,42,0.92)';
+        fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
+        fxCtx.strokeStyle = d.breached ? '#f43f5e' : '#38bdf8';
+        fxCtx.lineWidth = 1.6;
+        fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
+        fxCtx.fillStyle = d.breached ? '#fda4af' : '#bae6fd';
         fxCtx.fillText(label, pt[0], pt[1] + 1);
       }
 
@@ -2878,6 +3359,26 @@
     const secs = String(Math.floor(run.elapsed % 60)).padStart(2, '0');
     document.getElementById('hudTimer').textContent = `${mins}:${secs}`;
 
+    const totalDoors = mall.glassDoors.length || 4;
+    const breachBadge = document.getElementById('hudDoorsBreached');
+    if (breachBadge) {
+      breachBadge.textContent = `DOORS BREACHED: ${run.doorsBreached}/${totalDoors}`;
+      breachBadge.className = run.doorsBreached > 0
+        ? 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-rose-600/30 border border-rose-400 text-rose-200 tabular-nums'
+        : 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 tabular-nums';
+    }
+
+    const promptWrap = document.getElementById('breachPromptWrap');
+    const promptBtn = document.getElementById('btnBreachDoor');
+    if (promptWrap && promptBtn) {
+      if (run.nearbyDoor && !run.nearbyDoor.breached && gameState === 'playing') {
+        promptWrap.classList.remove('hidden');
+        promptBtn.textContent = `[F] BREACH ${run.nearbyDoor.name} — UNLEASH HORDE (+25% XP, +15% LUCK & BREACH CRATE!)`;
+      } else {
+        promptWrap.classList.add('hidden');
+      }
+    }
+
     const loc = mall.getLocationInfo(run.x, run.y, run.z);
     const floorBadge = document.getElementById('hudFloorBadge');
     floorBadge.textContent = loc.floor;
@@ -2923,7 +3424,7 @@
     // Mall Walls (1F)
     mapCtx.fillStyle = '#5c6985';
     for (const w of mall.walls) {
-      if (w.minY > 1.5) continue;
+      if (w.minY > 1.5 || w.disabled) continue;
       const x0 = toX(w.minX), y0 = toY(w.minZ);
       mapCtx.fillRect(x0, y0, Math.max(1.4, toX(w.maxX) - x0), Math.max(1.4, toY(w.maxZ) - y0));
     }
@@ -2938,15 +3439,42 @@
       mapCtx.stroke();
     }
 
+    // Double Glass Entrance Doors (translucent sky-blue/white when closed, pulsing crimson when breached!)
+    const radarNow = performance.now() * 0.001;
+    for (const d of mall.glassDoors) {
+      const dx = toX(d.x), dy = toY(d.z);
+      const halfSpan = Math.max(4.0, (d.doorW * 0.5 / (ext * 2)) * mh);
+      if (d.breached) {
+        const pulse = 0.55 + 0.45 * Math.sin(radarNow * 7.5);
+        mapCtx.fillStyle = `rgba(244, 63, 94, ${0.35 + 0.55 * pulse})`;
+        mapCtx.beginPath();
+        mapCtx.arc(dx, dy, 4.4 + pulse * 2.2, 0, Math.PI * 2);
+        mapCtx.fill();
+        mapCtx.fillStyle = '#fb7185';
+        mapCtx.beginPath();
+        mapCtx.arc(dx, dy, 2.6, 0, Math.PI * 2);
+        mapCtx.fill();
+      } else {
+        mapCtx.fillStyle = 'rgba(125, 211, 252, 0.45)';
+        mapCtx.fillRect(dx - 3.0, dy - halfSpan - 1.5, 6.0, halfSpan * 2 + 3.0);
+        mapCtx.strokeStyle = '#e0f2fe';
+        mapCtx.lineWidth = 2.2;
+        mapCtx.beginPath();
+        mapCtx.moveTo(dx, dy - halfSpan);
+        mapCtx.lineTo(dx, dy + halfSpan);
+        mapCtx.stroke();
+      }
+    }
+
     // Zombies swarm dots
-    mapCtx.fillStyle = 'rgba(74, 222, 128, 0.72)';
+    mapCtx.fillStyle = 'rgba(107, 178, 97, 0.78)';
     for (let i = 0; i < zombies.length; i += 2) {
       const z = zombies[i];
       if (z.isBoss) continue;
       mapCtx.fillRect(toX(z.x) - 1, toY(z.z) - 1, 2, 2);
     }
 
-    // Unopened Chests (1F cyan, 2F violet-cyan, Boss gold)
+    // Unopened Chests (1F cyan, 2F violet-cyan, Boss/Breach gold)
     for (const c of crates) {
       if (c.opened) continue;
       mapCtx.fillStyle = c.isBoss ? '#ffd038' : (c.is2F ? '#c084fc' : '#22d3ee');
@@ -3073,6 +3601,9 @@
   document.getElementById('btnCallBoss').onclick = () => {
     if (gameState === 'playing' && !activeBoss) spawnMiniboss();
   };
+  document.getElementById('btnBreachDoor').onclick = () => {
+    if (gameState === 'playing') tryBreachNearbyDoor();
+  };
 
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
@@ -3086,6 +3617,9 @@
         run.grounded = false;
         SFX.jump();
       }
+    }
+    if (gameState === 'playing' && e.code === 'KeyF') {
+      tryBreachNearbyDoor();
     }
     if (gameState === 'draft') {
       if (e.code === 'Digit1') selectDraft(0);

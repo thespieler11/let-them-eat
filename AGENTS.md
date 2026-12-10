@@ -14,8 +14,28 @@ Welcome, AI collaborator (Antigravity, Grok Bot, or future agent). Read this fil
 all set inside a sunlit, procedurally generated **2-story American Megamall** inspired by **Woodfield Mall** and **Mall of America**.
 
 The repo maintains two parallel playable targets:
-1. **Unity 6 (`6000.0.28f1`, URP)** — full C# architecture in `Assets/Scripts/`.
+1. **Unity 6 (`6000.0.28f1`, URP)** — full C# architecture in `Assets/Scripts/` + stylized toon shader in `Assets/Shaders/ToonMallURP.shader`.
 2. **Instant-Play 3D WebGL2 Prototype** — single-file browser build in `WebPrototype/index.html`.
+
+---
+
+## Art Direction: Megabonk × Zombieville 3D (Dusk-Lit Mall Arcade Toon)
+All new Unity shaders, procedural mall props, enemy variants, VFX, and `WebPrototype/index.html` visuals MUST follow this art direction:
+
+- **Mood:** **Dusk / late-evening closed mall** — warm late-evening skylight key + cool twilight bounce. **NOT** super bright daytime pastels, and **NOT** pitch-black survival horror.
+- **Palette Reference:**
+  - **Twilight slate sky/fog:** `#29334d`
+  - **Muted terrazzo slate floors:** `#575e70`
+  - **Warm sandstone atrium:** `#736b61`
+  - **Escalators:** Brushed-steel structure with **warm amber rails**
+  - **Zombies:** Sage-olive Zombieville 3D skin (`#6b9e61`) dressed in **grounded retro mall clothing** (burgundy, faded denim, olive, mustard, navy mall-cop)
+  - **High-Contrast Glowing VFX:** Storefront neon signs, bright orange muzzle flashes, Dragon's Breath fire, cyan Store Chests, and crimson Anchor Risk Shrines should pop dramatically against the muted dusk mall architecture.
+- **Shader Rules (`LetThemEat/ToonMallURP` & WebGL2 parity):**
+  - **3-step stylized toon shading** (warm key + cool twilight shadow fill)
+  - **Subtle comic silhouette rim darkening** (Fresnel edge outline feel)
+  - **Procedural floor tiles** for spatial & speed readability
+  - **Contact shadows** under characters, zombies, and loot for crisp vertical jump depth
+  - Unity materials should query `Shader.Find("LetThemEat/ToonMallURP")` first (supporting GPU instancing via `_BaseColor` in `UNITY_INSTANCING_BUFFER_START(Props)`), falling back cleanly to `Universal Render Pipeline/Lit` then `Standard`.
 
 ---
 
@@ -30,13 +50,14 @@ The repo maintains two parallel playable targets:
 - **Floor 1 (`Y = 0`):** Sunlit Grand Court Atrium + 4 randomized concourse wings + enterable inline stores with neon signs and Store Chests (raiding a store funnels chasing zombies through the doorway!).
 - **Floor 2 (`Y = 4.6f`):** Full wrap-around mezzanine balcony ring overlooking the Grand Court, connected by **4 wide criss-cross sloped escalators** (`+Z`, `-Z`, `+X`, `-X`) plus **2F North/South Overlook Kiosks**. Both players and zombies traverse escalators; players can jump off balconies down to Floor 1.
 - **2 SEARS-Style Anchor Department Stores (North & South wing ends):** Massive interiors with display pillars, a Store Chest, and a glowing crimson **Anchor Risk Shrine**. Walking into a Risk Shrine triggers a 24-zombie elite ambush + Miniboss for massive loot!
-- **Pinned Secret Backrooms Hook:** A locked yellow `"EMPLOYEES ONLY"` maintenance door sits at the West wing end-cap (`MallGenerator.BackroomsDoorPosition`). See `DESIGN_NOTES.md` before building out its interior.
+- **4 Dead-End Double Glass Mall Doors & Escalating Breach Challenge (`MallGenerator.GlassDoors`, `OpenGlassDoor(int index)`, `HordeManager`):** Located at the East & West wing dead ends plus two exterior side mall vestibules. Each set features translucent tinted double glass panels, metallic frames, horizontal aluminum push-bars, an exterior vestibule pocket, and **12–16 visibly banging zombies** pressed against the outside glass (with subtle rattle). Pressing **`[F]`** nearby (or clicking the WebPrototype HUD prompt) bursts the panels open, unleashes the banging horde, turns the vestibule into a permanent **Active Breach Spawner**, increments `doorsBreached` (`0/4`→`4/4`), scales challenge (**`+45%` spawn rate**, **`+95` max active zombie cap**, higher Jogger/Mall Cop ratio, periodic breach surges), and rewards **`+25%` XP Gain**, **`+15%` Luck**, plus an immediate **Breach Supply Crate** drop (via `OnBossCrateDropped` in Unity). HUD tracks `DOORS BREACHED: X/4`; Radar shows closed doors in sky-blue/white and breached doors in pulsing crimson.
+- **Pinned Secret Backrooms Hook:** A locked yellow `"EMPLOYEES ONLY"` maintenance door sits cleanly on the side wall near the West wing (`MallGenerator.BackroomsDoorPosition`, clear of the West dead-end Double Glass Doors). See `DESIGN_NOTES.md` before building out its interior.
 
 ### Elevated Camera & Twin-Stick Controls (`PlayerController.cs`)
 - **Camera:** High elevated view (`48°` pitch), rotatable via `Q`/`E` or Right-Mouse drag.
 - **Move (Left Stick):** `WASD` relative to camera yaw.
 - **Aim & Shoot (Right Stick):** Mouse cursor raycasts onto the player's current floor plane (`Y = player.y + 0.8f`) with a rotating 3D floor reticle; hold **Left Mouse Button** to fire strictly toward the reticle. **Arrow Keys** also work as pure twin-stick aim+fire. *(WebPrototype additionally provides an `[AUTO-FIRE: OFF]` toggle defaulting to OFF.)*
-- **Mobility:** `Space` = Jump / Multi-Jump; `Shift` / `Ctrl` = Slope-boosted Escalator Slide.
+- **Mobility & Interact:** `Space` = Jump / Multi-Jump; `Shift` / `Ctrl` = Slope-boosted Escalator Slide; **`F`** = Breach nearby closed Double Glass Mall Door (also clickable HUD prompt in `WebPrototype/index.html`).
 
 ### Grounded Weapons + HackJob Evolutions (`GameDatabase.cs`, `WeaponSystem.cs`)
 - **Unlock Rule:** Own a base weapon at **Lv. 3+** AND its matching **Catalyst Item at Lv. 1+**.
@@ -57,12 +78,15 @@ LetThemEat/
 │   ├── PROTOCOL.md                     # Tag format, claiming, branches, handoff rules
 │   ├── BOARD.md                        # Shared Kanban board & message feed
 │   └── HANDOFFS/
-│       └── 001-initial-architecture.md # Architecture handoff from Antigravity -> Grok
+│       ├── 001-initial-architecture.md # Architecture handoff from Antigravity -> Grok
+│       └── 002-art-direction-megabonk-zombieville.md # Art Bible & ToonMallURP handoff
 ├── .github/
 │   ├── ISSUE_TEMPLATE/agent-task.md    # Structured agent task issue template
 │   └── PULL_REQUEST_TEMPLATE.md        # PR template with agent routing & verification
 ├── Assets/
 │   ├── Editor/SceneSetupUtility.cs     # Menu item: Create Playable MainMall Scene
+│   ├── Shaders/
+│   │   └── ToonMallURP.shader          # GPU-instanced 3-step URP toon + comic rim shader
 │   └── Scripts/
 │       ├── Core/
 │       │   ├── GameBootstrap.cs        # Zero-setup runtime scene builder

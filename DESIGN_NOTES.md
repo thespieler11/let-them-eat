@@ -6,10 +6,32 @@
 ---
 
 ## 1. Pillars & Tone
-- **Sunlit 90s Megamall Chaos:** Bright terrazzo tiles, skylight sunbeams, neon storefronts, and chunky low-poly visuals — deliberately contrasting gloomy dark zombie games.
+- **Sunlit 90s Megamall Chaos (Evolved → Dusk-Lit Arcade Mall):** Grounded 90s megamall terrazzo, late-evening skylight ambience, glowing neon storefronts, and chunky low-poly arcade toon visuals — high-readability action contrasting both blinding daytime pastels and pitch-black horror.
 - **Kinetic 3D Movement (Megabonk DNA):** Multi-jumping over doorway swarms, slope-boosted escalator slides, and tactical balcony drops from Floor 2 down to Floor 1.
 - **Skillful Twin-Stick Gunplay:** Manual 360° aiming and firing from an elevated overhead perspective so positioning, kiting, and doorway choke-points feel crisp and deliberate.
 - **Jury-Rigged "HackJob" Escalation (Survivor.io DNA):** Start with grounded hardware/mall-armory weapons; duct-tape mall catalysts onto them to evolve absurd, screen-melting contraptions.
+
+---
+
+## Art Direction: Megabonk × Zombieville 3D (Dusk-Lit Mall Arcade Toon)
+> **Canonical Visual Guide** (supersedes early bright-pastel prototype values across both Unity 6 URP and `WebPrototype/index.html`).
+
+- **Mood & Lighting:** **Dusk / late-evening closed mall** — moody twilight ambience with warm skylight key lighting and cool slate bounce fill. **NOT** super bright daytime pastels, and **NOT** pitch-black survival horror. Every silhouette, doorway, escalator slope, and enemy pack must read instantly at 48° overhead camera height.
+- **Canonical Palette Reference:**
+  | Surface / Element | Hex / Color Reference | Role & Readability Rule |
+  |---|---|---|
+  | **Twilight Slate Sky / Fog** | `#29334d` | Dusk skybox/camera backdrop and subtle atmospheric distance haze (`#2e3852`). |
+  | **Muted Terrazzo Slate Floors** | `#575e70` | Concourse & mall floor base — dark enough for glowing combat VFX and loot to pop cleanly. |
+  | **Warm Sandstone Atrium** | `#736b61` | Central Grand Court hub flooring, anchored by muted slate-teal fountain accents and mid-gray architectural walls. |
+  | **Brushed-Steel Escalators** | Steel `#3d4557` + **Warm Amber Rails** | Clear verticality landmarks connecting 1F ↔ 2F without glaring white bloom. |
+  | **Zombieville 3D Zombie Skin** | `#6b9e61` *(Sage-Olive)* | Distinct chunky cartoon undead paired with **grounded retro mall clothing** (burgundy, faded denim, olive, mustard, navy mall-cop) — avoid neon highlighter shirts. |
+  | **High-Contrast Glowing VFX** | Neon cyan, blazing orange, crimson | Storefront neon signage, orange muzzle flashes, Dragon's Breath fire puddles, cyan **Store Chests**, and crimson **Anchor Risk Shrines** carry the scene's highest saturation and emissive punch. |
+- **Shader & Rendering Rules (`Assets/Shaders/ToonMallURP.shader` & WebGL2 parity):**
+  1. **3-Step Stylized Toon Shading:** Crisp cel-lit key band (warm late-evening skylight), mid-tone step, and cool twilight shadow fill — no muddy realistic PBR specular washout.
+  2. **Subtle Comic Silhouette Rim Darkening:** Fresnel/view-angle edge darkening gives characters, props, and zombies a clean Zombieville 3D comic outline feel without heavy post-process line boil.
+  3. **Procedural Floor Tiles:** Subtle geometric terrazzo/grid tiling on mall floors so movement speed, jump distance, and escalator alignment stay readable.
+  4. **Contact Shadows:** Grounded drop/contact shadows beneath survivors, zombies, and pickups so multi-jumping and 2F balcony drops always read clearly in 3D space.
+  5. **GPU Instancing Contract:** Unity materials must use `Shader "LetThemEat/ToonMallURP"` (with `Universal Render Pipeline/Lit` fallback) supporting `#pragma multi_compile_instancing` and per-instance `_BaseColor` via `MaterialPropertyBlock` for 1,000+ horde rendering.
 
 ---
 
@@ -22,7 +44,7 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebProt
 - **Floor 2 (`Y = 4.6`):**
   - **Wrap-Around Mezzanine Balcony Ring:** Overlooks the entire Grand Court, housing **2F North & South Overlook Kiosk** chests.
   - **4 Criss-Cross Sloped Escalators:** Connect Floor 1 ↔ Floor 2 along `+Z`, `-Z`, `+X`, and `-X`. Players can slide down escalators for massive Megabonk speed boosts or leap off upper railings to break pursuit; zombies also climb escalators to corner campers.
-- **Mall Radar (HUD):** Displays `1F` / `2F` floor badge, inline Store Chests (cyan), Anchor Risk Shrines (crimson), and the locked West-wing Backrooms door (yellow).
+- **Mall Radar (HUD):** Displays `1F` / `2F` floor badge, `DOORS BREACHED: X/4` tracker, inline Store Chests (cyan), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), and the locked West-wing Backrooms door (yellow).
 
 ---
 
@@ -35,6 +57,7 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebProt
   - **`[AUTO-FIRE: OFF]` Toggle** *(WebPrototype HUD)* — Defaults to **OFF** for pure manual twin-stick play; optional toggle for relaxed one-handed playtesting.
   - **`Space`** — Jump / Mid-Air Multi-Jump.
   - **`Shift` / `Ctrl`** — Slope-boosted Escalator Slide.
+  - **`F`** *(or clickable HUD prompt in WebPrototype)* — Breach nearby closed **Double Glass Mall Door** to unleash the banging exterior horde and trigger escalating Breach Spawner rewards.
 
 ---
 
@@ -77,10 +100,22 @@ Inspired by sprawling anchor stores like **SEARS** and **JCPenney** anchoring No
 
 ---
 
+## Dead-End Double Glass Mall Doors & Escalating Breach Challenge
+At every dead-end concourse exit of the mall (**East & West wing dead ends**, plus **two exterior side mall vestibules** — **4 Double Glass Entrance Door sets total**), real-mall glass entrance doors hold back an impatient exterior horde:
+- **Real-Mall Double Glass Doors:** Translucent tinted double glass panels set in metallic frames with horizontal aluminum push-bars and an exterior vestibule pocket directly behind the glass.
+- **Visible Banging Horde Behind the Glass:** While a door remains closed, a packed crowd of **12–16 zombies** presses directly against the exterior glass — visibly lunging, rocking, and banging on the panels with subtle periodic door rattle. They cannot enter until the player opens the door.
+- **Breach Interaction (`[F]` Key / Clickable WebPrototype Prompt):** Approaching a closed Double Glass Door and pressing **`[F]`** (or clicking the breach prompt in `WebPrototype/index.html`) swings/bursts both glass panels open with a loud shatter/alarm cue, unleashes the trapped banging horde directly into the mall, and permanently converts that vestibule into an **Active Breach Spawner**.
+- **Escalating Risk/Reward Scaling (`doorsBreached`: `0/4` → `1/4` → `2/4` → `3/4` → `4/4`):**
+  - **Escalating Challenge (per breached door):** `+45%` spawn rate, `+95` max active zombie cap, higher Jogger/Mall Cop ratio, and periodic breach surges pouring out of every open door.
+  - **Escalating Reward (per breached door):** `+25%` XP Gain, `+15%` Luck, and an immediate bonus **Breach Supply Crate** dropped right inside the entrance.
+- **HUD & Mall Radar:** Displays a subtle `DOORS BREACHED: X/4` badge; the Mall Radar marks closed Double Glass Doors in **translucent sky-blue/white** and breached doors in **pulsing crimson**.
+
+---
+
 ## 7. Pinned Ideas — Secret Backrooms Area
 > **STATUS: PINNED / TEASER HOOK LIVE — DESIGN OPEN FOR `@human`, `@grok`, AND `@antigravity`**
 
-At the far end of the **West Concourse Wing**, `MallGenerator.cs` (`BackroomsDoorPosition`) and `WebPrototype/index.html` already place a mysterious, humming yellow maintenance door labeled **`EMPLOYEES ONLY [LOCKED]`** (marked as a yellow dot on the Mall Radar).
+Tucked cleanly on the side wall near the **West Concourse Wing** (clear of the West dead-end Double Glass Mall Doors), `MallGenerator.cs` (`BackroomsDoorPosition`) and `WebPrototype/index.html` already place a mysterious, humming yellow maintenance door labeled **`EMPLOYEES ONLY [LOCKED]`** (marked as a yellow dot on the Mall Radar).
 
 We intentionally pinned the full implementation so the team can riff on it and nail the contrast between the **sunlit 90s megamall** and the **eerie fluorescent mall service corridors / Backrooms**.
 

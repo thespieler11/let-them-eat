@@ -46,10 +46,23 @@ namespace LetThemEat.Horde
     /// </summary>
     public class HordeManager : MonoBehaviour
     {
+        private struct BangingZombie
+        {
+            public int DoorIndex;
+            public Vector3 BasePos;
+            public float Scale;
+            public float Phase;
+            public float Speed;
+            public Color BodyColor;
+            public ZombieKind Kind;
+        }
+
         public const int MaxZombies = 1000;
         public readonly ZombieUnit[] Zombies = new ZombieUnit[MaxZombies];
         public int AliveCount { get; private set; }
         public int ActiveBossIndex { get; private set; } = -1;
+        public int DoorsBreached { get; private set; }
+        public int NearestClosedDoorIndex { get; private set; } = -1;
 
         public event Action<Vector3, int, bool> OnZombieKilled; // pos, xpValue, isBoss
         public event Action<Vector3, string> OnBossCrateDropped;
@@ -74,11 +87,14 @@ namespace LetThemEat.Horde
         private const float CellSize = 3.0f;
         private readonly Dictionary<long, List<int>> _spatialGrid = new Dictionary<long, List<int>>(512);
         private readonly Stack<List<int>> _listPool = new Stack<List<int>>(512);
+        private readonly List<BangingZombie> _bangingHorde = new List<BangingZombie>(64);
 
         private float _spawnAccum;
         private float _flowRefreshTimer;
         private float _bossTimer = 45f;
         private float _swarmTimer = 60f;
+        private float _breachSurgeTimer = 18f;
+        private float _doorHintCooldown;
         private int _bossCycle;
 
         public void Initialize(MallGenerator mall, PlayerController player, RunStats stats)
@@ -92,15 +108,60 @@ namespace LetThemEat.Horde
             for (int i = 0; i < MaxZombies; i++) Zombies[i].Alive = false;
             AliveCount = 0;
             ActiveBossIndex = -1;
+            DoorsBreached = 0;
+            NearestClosedDoorIndex = -1;
             _spawnAccum = 0f;
             _bossTimer = 42f;
             _swarmTimer = 55f;
+            _breachSurgeTimer = 18f;
+            _doorHintCooldown = 0f;
             _bossCycle = 0;
 
             EnsureRenderResources();
+            PopulateBangingGlassHordes();
 
             // Immediate starter pack so action starts within 1 second!
             SpawnWaveBurst(28, false);
+        }
+
+        private void PopulateBangingGlassHordes()
+        {
+            _bangingHorde.Clear();
+            if (_mall == null || _mall.GlassDoors == null) return;
+
+            const int perDoor = 14;
+            for (int d = 0; d < _mall.GlassDoors.Count; d++)
+            {
+                var door = _mall.GlassDoors[d];
+                Vector3 outward = -door.InwardNormal;
+                Vector3 tangent = new Vector3(-door.InwardNormal.z, 0f, door.InwardNormal.x);
+
+                for (int k = 0; k < perDoor; k++)
+                {
+                    int row = k / 5; // 3 packed rows pressed up against the exterior glass
+                    float lateral = ((k % 5) - 2f) * (door.DoorWidth * 0.19f) + UnityEngine.Random.Range(-0.28f, 0.28f);
+                    lateral = Mathf.Clamp(lateral, -door.DoorWidth * 0.44f, door.DoorWidth * 0.44f);
+                    float distOut = 1.05f + row * 1.15f + UnityEngine.Random.Range(-0.18f, 0.22f);
+
+                    float r = UnityEngine.Random.value;
+                    ZombieKind kind = r < 0.22f ? ZombieKind.MallCop : (r < 0.56f ? ZombieKind.Jogger : ZombieKind.Shambler);
+                    Color cloth = kind == ZombieKind.MallCop
+                        ? new Color(0.18f, 0.26f, 0.44f)
+                        : (kind == ZombieKind.Jogger ? new Color(0.56f, 0.22f, 0.28f) : PickRetroMallCloth());
+                    float scale = kind == ZombieKind.MallCop ? 1.28f : (kind == ZombieKind.Jogger ? 0.94f : 1.0f);
+
+                    _bangingHorde.Add(new BangingZombie
+                    {
+                        DoorIndex = d,
+                        BasePos = door.DoorCenter + outward * distOut + tangent * lateral,
+                        Scale = scale,
+                        Phase = UnityEngine.Random.Range(0f, Mathf.PI * 2f),
+                        Speed = UnityEngine.Random.Range(3.2f, 5.2f),
+                        BodyColor = cloth,
+                        Kind = kind
+                    });
+                }
+            }
         }
 
         private void EnsureRenderResources()
@@ -110,7 +171,7 @@ namespace LetThemEat.Horde
             _cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
 
-            var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var shader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _instancedMat = new Material(shader);
             _instancedMat.enableInstancing = true;
             _bodyMpb = new MaterialPropertyBlock();
@@ -121,6 +182,8 @@ namespace LetThemEat.Horde
         {
             if (_player == null || _stats == null) return;
 
+            UpdateGlassDoorsAndBreaches(dt);
+
             // Refresh BFS Flow-Field ~5 times per second so zombies pour around corners & into store doors!
             _flowRefreshTimer -= dt;
             if (_flowRefreshTimer <= 0f)
@@ -129,10 +192,12 @@ namespace LetThemEat.Horde
                 _navGrid.RebuildFlowField(_player.transform.position);
             }
 
-            // Escalating Horde Spawner (ramps from ~35 zombies up to 500+!)
+            // Escalating Horde Spawner (ramps with time AND breached glass doors!)
             float mins = _stats.ElapsedTime / 60f;
-            int targetCap = Mathf.Min(MaxZombies - 20, Mathf.RoundToInt(48 + mins * 85f));
-            float spawnRate = 5.5f + mins * 7.5f;
+            float breachRateMult = 1f + DoorsBreached * 0.45f;
+            int breachCapBonus = DoorsBreached * 95;
+            int targetCap = Mathf.Min(MaxZombies - 20, Mathf.RoundToInt(48 + mins * 85f) + breachCapBonus);
+            float spawnRate = (5.5f + mins * 7.5f) * breachRateMult;
             if (AliveCount < targetCap)
             {
                 _spawnAccum += spawnRate * dt;
@@ -143,12 +208,23 @@ namespace LetThemEat.Horde
                 }
             }
 
+            // Periodic Breach Surges pouring out of every open Double Glass Entrance!
+            if (DoorsBreached > 0)
+            {
+                _breachSurgeTimer -= dt;
+                if (_breachSurgeTimer <= 0f)
+                {
+                    _breachSurgeTimer = Mathf.Max(10f, 22f - DoorsBreached * 2.5f);
+                    SpawnBreachSurges(mins);
+                }
+            }
+
             // Periodic "BLACK FRIDAY RUSH!" Swarm Waves
             _swarmTimer -= dt;
             if (_swarmTimer <= 0f)
             {
                 _swarmTimer = 55f;
-                int burst = Mathf.Min(90, 35 + Mathf.RoundToInt(mins * 18f));
+                int burst = Mathf.Min(90, 35 + Mathf.RoundToInt(mins * 18f) + DoorsBreached * 12);
                 SpawnWaveBurst(burst, true);
                 OnAnnouncement?.Invoke("BLACK FRIDAY RUSH! MASSIVE HORDE INCOMING!");
             }
@@ -166,6 +242,162 @@ namespace LetThemEat.Horde
             RenderInstancedHorde();
         }
 
+        private void UpdateGlassDoorsAndBreaches(float dt)
+        {
+            if (_mall == null || _mall.GlassDoors == null || _mall.GlassDoors.Count == 0) return;
+
+            if (_doorHintCooldown > 0f) _doorHintCooldown -= dt;
+            Vector3 pPos = _player.transform.position;
+            float bestDistSq = 7.5f * 7.5f;
+            NearestClosedDoorIndex = -1;
+
+            float t = Time.time;
+            for (int d = 0; d < _mall.GlassDoors.Count; d++)
+            {
+                var door = _mall.GlassDoors[d];
+                if (!door.IsOpen)
+                {
+                    // Subtle periodic door rattle as the packed horde bangs against the glass!
+                    if (door.FrameRoot != null)
+                    {
+                        float bangWave = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 4.4f + d * 1.7f)), 6f);
+                        float rattle = bangWave * 0.08f * Mathf.Sin(t * 42f + d * 3.1f);
+                        door.FrameRoot.position = door.FrameBasePos + door.InwardNormal * rattle;
+                    }
+
+                    float dx = pPos.x - door.DoorCenter.x;
+                    float dz = pPos.z - door.DoorCenter.z;
+                    float dSq = dx * dx + dz * dz;
+                    if (dSq < bestDistSq && Mathf.Abs(pPos.y) < 2.2f)
+                    {
+                        bestDistSq = dSq;
+                        NearestClosedDoorIndex = d;
+                    }
+                }
+                else if (door.StatusBeaconRenderer != null && door.StatusBeaconRenderer.sharedMaterial != null)
+                {
+                    // Pulsing crimson breach beacon on open mall entrances
+                    float pulse = 0.70f + 0.30f * Mathf.Sin(t * 6.5f + d);
+                    Color crimson = new Color(1.00f * pulse, 0.14f * pulse, 0.20f * pulse);
+                    var mat = door.StatusBeaconRenderer.sharedMaterial;
+                    mat.color = crimson;
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", crimson);
+                }
+            }
+
+            if (NearestClosedDoorIndex >= 0)
+            {
+                if (_doorHintCooldown <= 0f)
+                {
+                    _doorHintCooldown = 8.0f;
+                    var nearDoor = _mall.GlassDoors[NearestClosedDoorIndex];
+                    OnAnnouncement?.Invoke($"[F] OPEN {nearDoor.DoorName} — UNLEASH HORDE (+25% XP, +15% LUCK, CRATE!)");
+                }
+
+                if (Input.GetKeyDown(KeyCode.F))
+                {
+                    BreachGlassDoor(NearestClosedDoorIndex);
+                }
+            }
+        }
+
+        public bool BreachGlassDoor(int doorIndex)
+        {
+            if (_mall == null || _stats == null || !_mall.OpenGlassDoor(doorIndex)) return false;
+
+            var door = _mall.GlassDoors[doorIndex];
+            DoorsBreached++;
+            _doorHintCooldown = 2.0f;
+
+            // Rebuild flow-field immediately so zombies path cleanly out of the open vestibule
+            _navGrid = new MallNavGrid(_mall, 2.0f);
+            _navGrid.RebuildFlowField(_player.transform.position);
+
+            // Loud shatter/alarm audio + punchy screen shake
+            AudioSynth.Instance?.PlayExplosion();
+            AudioSynth.Instance?.PlayBossSpawn();
+            _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.55f);
+
+            // Unleash the trapped banging horde straight into the mall!
+            float mins = _stats.ElapsedTime / 60f;
+            float hpScale = 1f + mins * 0.46f + DoorsBreached * 0.10f;
+            for (int i = 0; i < _bangingHorde.Count && AliveCount < MaxZombies - 2; i++)
+            {
+                if (_bangingHorde[i].DoorIndex != doorIndex) continue;
+                var b = _bangingHorde[i];
+                SpawnBreachZombie(b.BasePos, door.InwardNormal * 8.5f, b.Kind, b.BodyColor, hpScale);
+            }
+
+            // Escalating Risk/Reward bonuses + immediate Breach Supply Crate drop right inside the entrance
+            _stats.XpGainMult += 0.25f;
+            _stats.Luck += 0.15f;
+            OnBossCrateDropped?.Invoke(door.InsideDropPos, $"{door.DoorName} BREACH CRATE");
+            OnAnnouncement?.Invoke(
+                $"DOORS BREACHED {DoorsBreached}/{_mall.GlassDoors.Count}: {door.DoorName}! +25% XP, +15% LUCK & SUPPLY CRATE!");
+            return true;
+        }
+
+        private void SpawnBreachSurges(float mins)
+        {
+            if (_mall == null || _mall.GlassDoors == null) return;
+            float hpScale = 1f + mins * 0.44f + DoorsBreached * 0.08f;
+            int perOpenDoor = 4 + DoorsBreached * 2;
+
+            for (int d = 0; d < _mall.GlassDoors.Count; d++)
+            {
+                var door = _mall.GlassDoors[d];
+                if (!door.IsOpen) continue;
+                Vector3 tangent = new Vector3(-door.InwardNormal.z, 0f, door.InwardNormal.x);
+
+                for (int k = 0; k < perOpenDoor && AliveCount < MaxZombies - 4; k++)
+                {
+                    float lat = UnityEngine.Random.Range(-door.DoorWidth * 0.40f, door.DoorWidth * 0.40f);
+                    Vector3 pos = door.VestibuleCenter + tangent * lat;
+                    float r = UnityEngine.Random.value;
+                    ZombieKind kind = r < (0.20f + DoorsBreached * 0.06f)
+                        ? ZombieKind.MallCop
+                        : (r < (0.58f + DoorsBreached * 0.06f) ? ZombieKind.Jogger : ZombieKind.Shambler);
+                    Color cloth = kind == ZombieKind.MallCop
+                        ? new Color(0.18f, 0.26f, 0.44f)
+                        : (kind == ZombieKind.Jogger ? new Color(0.56f, 0.22f, 0.28f) : PickRetroMallCloth());
+                    SpawnBreachZombie(pos, door.InwardNormal * 6.5f, kind, cloth, hpScale);
+                }
+            }
+        }
+
+        private void SpawnBreachZombie(Vector3 pos, Vector3 burstVel, ZombieKind kind, Color cloth, float hpScale)
+        {
+            int slot = FindFreeSlot();
+            if (slot < 0) return;
+
+            var z = new ZombieUnit
+            {
+                Alive = true,
+                Kind = kind,
+                IsBoss = false,
+                Position = new Vector3(pos.x, 0f, pos.z),
+                KnockVel = burstVel,
+                WobblePhase = UnityEngine.Random.value * 6.28f,
+                BodyColor = cloth
+            };
+
+            switch (kind)
+            {
+                case ZombieKind.MallCop:
+                    z.MaxHp = 78f * hpScale; z.Speed = 4.1f; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
+                    break;
+                case ZombieKind.Jogger:
+                    z.MaxHp = 18f * hpScale; z.Speed = 7.8f; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
+                    break;
+                default:
+                    z.MaxHp = 26f * hpScale; z.Speed = 4.8f; z.Radius = 0.52f; z.Damage = 10f; z.Scale = 1.0f;
+                    break;
+            }
+            z.Hp = z.MaxHp;
+            Zombies[slot] = z;
+            AliveCount++;
+        }
+
         private void SpawnWaveBurst(int count, bool fastBias)
         {
             float mins = _stats.ElapsedTime / 60f;
@@ -175,6 +407,19 @@ namespace LetThemEat.Horde
             }
         }
 
+        private static readonly Color[] RetroMallClothes =
+        {
+            new Color(0.52f, 0.20f, 0.24f), // Burgundy sweater
+            new Color(0.26f, 0.36f, 0.50f), // Faded denim jacket
+            new Color(0.34f, 0.42f, 0.28f), // Olive utility jacket
+            new Color(0.66f, 0.52f, 0.22f)  // Retro mustard tee
+        };
+
+        private static Color PickRetroMallCloth()
+        {
+            return RetroMallClothes[UnityEngine.Random.Range(0, RetroMallClothes.Length)];
+        }
+
         private void SpawnSingleRegular(float mins, bool fastBias = false)
         {
             int slot = FindFreeSlot();
@@ -182,13 +427,16 @@ namespace LetThemEat.Horde
 
             Vector3 spawnPos = PickSpawnPosition();
             float r = UnityEngine.Random.value;
-            ZombieKind kind = ZombieKind.Shambler;
-            if (fastBias && r < 0.45f) kind = ZombieKind.Jogger;
-            else if (r < 0.20f) kind = ZombieKind.Jogger;
-            else if (r < 0.34f && mins > 0.4f) kind = ZombieKind.MallCop;
-            else if (r < 0.48f) kind = ZombieKind.AnkleBiter;
+            float joggerChance = (fastBias ? 0.45f : 0.20f) + DoorsBreached * 0.05f;
+            float copChance = joggerChance + 0.14f + DoorsBreached * 0.05f;
+            float biterChance = copChance + 0.14f;
 
-            float hpScale = 1f + mins * 0.42f;
+            ZombieKind kind = ZombieKind.Shambler;
+            if (r < joggerChance) kind = ZombieKind.Jogger;
+            else if (r < copChance && (mins > 0.4f || DoorsBreached > 0)) kind = ZombieKind.MallCop;
+            else if (r < biterChance) kind = ZombieKind.AnkleBiter;
+
+            float hpScale = 1f + mins * 0.42f + DoorsBreached * 0.08f;
             var z = new ZombieUnit
             {
                 Alive = true,
@@ -202,19 +450,19 @@ namespace LetThemEat.Horde
             {
                 case ZombieKind.Shambler:
                     z.MaxHp = 26f * hpScale; z.Speed = 4.5f; z.Radius = 0.52f; z.Damage = 10f; z.Scale = 1.0f;
-                    z.BodyColor = new Color(0.28f, 0.72f, 0.34f);
+                    z.BodyColor = PickRetroMallCloth();
                     break;
                 case ZombieKind.Jogger:
                     z.MaxHp = 18f * hpScale; z.Speed = 7.4f; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
-                    z.BodyColor = new Color(0.95f, 0.26f, 0.62f); // neon 90s tracksuit!
+                    z.BodyColor = new Color(0.56f, 0.22f, 0.28f); // Grounded burgundy retro windbreaker
                     break;
                 case ZombieKind.MallCop:
                     z.MaxHp = 78f * hpScale; z.Speed = 3.8f; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
-                    z.BodyColor = new Color(0.22f, 0.42f, 0.85f);
+                    z.BodyColor = new Color(0.18f, 0.26f, 0.44f); // Navy mall cop uniform
                     break;
                 case ZombieKind.AnkleBiter:
                     z.MaxHp = 14f * hpScale; z.Speed = 6.8f; z.Radius = 0.38f; z.Damage = 7f; z.Scale = 0.68f;
-                    z.BodyColor = new Color(0.62f, 0.95f, 0.24f);
+                    z.BodyColor = new Color(0.62f, 0.48f, 0.22f); // Faded mustard mall hoodie
                     break;
             }
             z.Hp = z.MaxHp;
@@ -245,21 +493,21 @@ namespace LetThemEat.Horde
                 z.Kind = ZombieKind.BossBigChomp;
                 z.DisplayName = "BIG CHOMP — Food Court Glutton";
                 z.MaxHp = 620f * hpScale; z.Speed = 4.6f; z.Radius = 1.45f; z.Damage = 24f; z.Scale = 2.45f;
-                z.BodyColor = new Color(0.96f, 0.42f, 0.16f);
+                z.BodyColor = new Color(0.72f, 0.34f, 0.18f); // Burnt food-court apron orange
             }
             else if (pick == 1)
             {
                 z.Kind = ZombieKind.BossManagerKaren;
                 z.DisplayName = "MANAGER KAREN — Mega-Screamer";
                 z.MaxHp = 520f * hpScale; z.Speed = 6.2f; z.Radius = 1.25f; z.Damage = 20f; z.Scale = 2.20f;
-                z.BodyColor = new Color(0.92f, 0.18f, 0.78f);
+                z.BodyColor = new Color(0.58f, 0.20f, 0.38f); // Deep plum manager blazer
             }
             else
             {
                 z.Kind = ZombieKind.BossJanitorJuggernaut;
                 z.DisplayName = "JANITOR JUGGERNAUT — Floor Buffer";
                 z.MaxHp = 840f * hpScale; z.Speed = 4.1f; z.Radius = 1.55f; z.Damage = 28f; z.Scale = 2.60f;
-                z.BodyColor = new Color(0.20f, 0.80f, 0.76f);
+                z.BodyColor = new Color(0.22f, 0.42f, 0.44f); // Industrial slate-teal coveralls
             }
 
             z.Hp = z.MaxHp;
@@ -313,15 +561,15 @@ namespace LetThemEat.Horde
                 {
                     case ZombieKind.MallCop:
                         z.MaxHp = 78f * hpScale; z.Speed = 4.3f; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
-                        z.BodyColor = new Color(0.22f, 0.42f, 0.85f);
+                        z.BodyColor = new Color(0.18f, 0.26f, 0.44f); // Navy mall cop uniform
                         break;
                     case ZombieKind.Jogger:
                         z.MaxHp = 18f * hpScale; z.Speed = 8.1f; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
-                        z.BodyColor = new Color(0.95f, 0.26f, 0.62f);
+                        z.BodyColor = new Color(0.56f, 0.22f, 0.28f); // Burgundy retro tracksuit
                         break;
                     default:
                         z.MaxHp = 14f * hpScale; z.Speed = 7.4f; z.Radius = 0.38f; z.Damage = 7f; z.Scale = 0.68f;
-                        z.BodyColor = new Color(0.62f, 0.95f, 0.24f);
+                        z.BodyColor = new Color(0.62f, 0.48f, 0.22f); // Faded mustard mall hoodie
                         break;
                 }
 
@@ -615,10 +863,10 @@ namespace LetThemEat.Horde
 
         private void RenderInstancedHorde()
         {
-            if (AliveCount <= 0) return;
-
             int batch = 0;
             Vector3 pPos = _player.transform.position;
+            Color regularSkin = new Color(0.42f, 0.62f, 0.38f); // Zombieville 3D sage-olive skin
+            Color bossSkin = new Color(0.38f, 0.58f, 0.34f);
 
             for (int i = 0; i < MaxZombies; i++)
             {
@@ -636,18 +884,53 @@ namespace LetThemEat.Horde
                 Vector3 bodyScale = new Vector3(0.72f, 0.92f, 0.48f) * z.Scale;
                 _bodyMatrices[batch] = Matrix4x4.TRS(bodyPos, rot, bodyScale);
 
-                // Head matrix (classic goofy blocky green zombie head!)
+                // Head matrix (Zombieville 3D sage-olive blocky zombie head)
                 Vector3 headPos = z.Position + new Vector3(0f, 1.38f * z.Scale + hop, 0f);
                 Vector3 headScale = new Vector3(0.62f, 0.62f, 0.62f) * z.Scale;
                 _headMatrices[batch] = Matrix4x4.TRS(headPos, rot, headScale);
 
                 Color bodyCol = Color.Lerp(z.BodyColor, Color.white, z.HitFlash);
-                Color headCol = Color.Lerp(z.IsBoss ? new Color(0.50f, 0.92f, 0.28f) : new Color(0.46f, 0.86f, 0.34f), Color.white, z.HitFlash);
+                Color headCol = Color.Lerp(z.IsBoss ? bossSkin : regularSkin, Color.white, z.HitFlash);
                 _bodyColors[batch] = bodyCol;
                 _headColors[batch] = headCol;
 
                 batch++;
                 if (batch >= 1023) break;
+            }
+
+            // Render packed banging hordes visibly pressing & slamming against closed Double Glass Doors
+            if (_mall != null && _mall.GlassDoors != null && _bangingHorde.Count > 0)
+            {
+                float t = Time.time;
+                for (int i = 0; i < _bangingHorde.Count && batch < 1023; i++)
+                {
+                    var b = _bangingHorde[i];
+                    if (b.DoorIndex < 0 || b.DoorIndex >= _mall.GlassDoors.Count) continue;
+                    var door = _mall.GlassDoors[b.DoorIndex];
+                    if (door.IsOpen) continue;
+
+                    float wave = Mathf.Sin(t * b.Speed + b.Phase);
+                    float slam = Mathf.Pow(Mathf.Max(0f, wave), 4f);
+                    float lunge = slam * 0.44f;
+                    float hop = Mathf.Abs(wave) * 0.12f * b.Scale;
+                    float yaw = Mathf.Atan2(door.InwardNormal.x, door.InwardNormal.z) * Mathf.Rad2Deg;
+                    float pitchLean = 6f + slam * 22f;
+                    float rollWobble = Mathf.Sin(t * (b.Speed * 1.3f) + b.Phase) * 10f;
+                    Quaternion rot = Quaternion.Euler(pitchLean, yaw, rollWobble);
+
+                    Vector3 pos = b.BasePos + door.InwardNormal * lunge;
+                    Vector3 bodyPos = pos + new Vector3(0f, 0.65f * b.Scale + hop, 0f);
+                    Vector3 bodyScale = new Vector3(0.72f, 0.92f, 0.48f) * b.Scale;
+                    _bodyMatrices[batch] = Matrix4x4.TRS(bodyPos, rot, bodyScale);
+
+                    Vector3 headPos = pos + new Vector3(0f, 1.38f * b.Scale + hop, 0f) + door.InwardNormal * (slam * 0.14f);
+                    Vector3 headScale = new Vector3(0.62f, 0.62f, 0.62f) * b.Scale;
+                    _headMatrices[batch] = Matrix4x4.TRS(headPos, rot, headScale);
+
+                    _bodyColors[batch] = b.BodyColor;
+                    _headColors[batch] = regularSkin;
+                    batch++;
+                }
             }
 
             if (batch > 0)
