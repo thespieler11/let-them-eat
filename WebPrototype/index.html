@@ -1,0 +1,3151 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>LET. THEM. EAT. — 3D 2-Story Mall Zombie Roguelite</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141926'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23ffd038' stroke='%230c0f18' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23e11d48' stroke-width='4'/%3E%3Cline x1='32' y1='6' x2='32' y2='58' stroke='%23e11d48' stroke-width='4'/%3E%3Cline x1='6' y1='32' x2='58' y2='32' stroke='%23e11d48' stroke-width='4'/%3E%3C/svg%3E" />
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+  <style>
+    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #141926; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    #glCanvas, #fxCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
+    #glCanvas.playing-cursor { cursor: crosshair; }
+    #fxCanvas { pointer-events: none; }
+    .toon-card {
+      border: 3px solid #121520;
+      box-shadow: 0 6px 0 #0c0f18, 0 12px 24px rgba(0,0,0,0.45);
+      transition: transform 0.12s ease, box-shadow 0.12s ease;
+    }
+    .toon-card:hover {
+      transform: translateY(-3px);
+      box-shadow: 0 9px 0 #0c0f18, 0 16px 28px rgba(0,0,0,0.55);
+    }
+    .hackjob-card {
+      border: 3px solid #ffd038 !important;
+      box-shadow: 0 0 24px rgba(255, 168, 30, 0.55), 0 6px 0 #451a03, 0 14px 28px rgba(0,0,0,0.6);
+      animation: hackPulse 1.4s ease-in-out infinite alternate;
+    }
+    @keyframes hackPulse {
+      from { box-shadow: 0 0 18px rgba(255, 190, 36, 0.5), 0 6px 0 #451a03; }
+      to   { box-shadow: 0 0 34px rgba(255, 110, 20, 0.85), 0 6px 0 #451a03; }
+    }
+    .toon-btn {
+      border: 3px solid #121520;
+      box-shadow: 0 4px 0 #0c0f18;
+      transition: transform 0.08s ease, box-shadow 0.08s ease;
+    }
+    .toon-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #0c0f18; }
+    .toon-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #0c0f18; }
+    .title-outline {
+      text-shadow: 0 4px 0 #121520, -2px -2px 0 #121520, 2px -2px 0 #121520, -2px 2px 0 #121520, 2px 2px 0 #121520;
+    }
+    .icon-svg svg { width: 100%; height: 100%; display: block; }
+  </style>
+</head>
+<body class="bg-[#141926] text-white">
+  <canvas id="glCanvas"></canvas>
+  <canvas id="fxCanvas"></canvas>
+
+  <!-- GAMEPLAY HUD -->
+  <div id="hudLayer" class="fixed inset-0 pointer-events-none hidden z-10">
+    <!-- Top Left: Survivor, HP, XP, Kills -->
+    <div class="absolute top-3 left-3 w-72 bg-[#121726]/92 border-2 border-[#2a3452] rounded-xl p-3 shadow-xl pointer-events-auto">
+      <div class="flex items-center justify-between mb-1.5">
+        <div class="flex items-center gap-2">
+          <span id="hudCharBadge" class="w-3.5 h-3.5 rounded-full inline-block border border-white/60"></span>
+          <span id="hudCharName" class="font-black text-sm tracking-wide">CHEF BUCK</span>
+        </div>
+        <span id="hudLevel" class="text-xs font-black px-2 py-0.5 rounded-md bg-amber-400 text-slate-950">LV 1</span>
+      </div>
+      <!-- HP Bar -->
+      <div class="relative h-5 bg-slate-900 rounded-md overflow-hidden border border-slate-700 mb-1.5">
+        <div id="hudHpFill" class="h-full bg-gradient-to-r from-rose-500 to-red-400 transition-all duration-100" style="width:100%"></div>
+        <div id="hudHpText" class="absolute inset-0 flex items-center justify-center text-[11px] font-black drop-shadow">125 / 125 HP</div>
+      </div>
+      <!-- XP Bar -->
+      <div class="relative h-3.5 bg-slate-900 rounded-md overflow-hidden border border-slate-700 mb-2">
+        <div id="hudXpFill" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-100" style="width:0%"></div>
+        <div id="hudXpText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow">0 / 22 XP</div>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5 text-center">
+        <div class="bg-slate-900/80 rounded-lg py-1 px-1">
+          <div class="text-[10px] text-slate-400 font-bold">FED LEAD</div>
+          <div id="hudKills" class="text-sm font-black text-amber-300 tabular-nums">0</div>
+        </div>
+        <div class="bg-slate-900/80 rounded-lg py-1 px-1">
+          <div class="text-[10px] text-slate-400 font-bold">ON SCREEN</div>
+          <div id="hudAlive" class="text-sm font-black text-emerald-300 tabular-nums">0</div>
+        </div>
+        <div class="bg-slate-900/80 rounded-lg py-1 px-1">
+          <div class="text-[10px] text-slate-400 font-bold">CRATES</div>
+          <div id="hudCrates" class="text-sm font-black text-cyan-300 tabular-nums">0</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Top Center: Timer, Mall Seed, Auto-Fire Toggle, SFX, Boss Bar -->
+    <div class="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[540px] max-w-[94vw]">
+      <div class="flex flex-wrap items-center justify-center gap-2 bg-[#121726]/92 border-2 border-[#2a3452] rounded-full px-4 py-1.5 shadow-xl pointer-events-auto">
+        <span id="hudTimer" class="font-black text-base sm:text-lg tracking-wider tabular-nums text-amber-300">00:00</span>
+        <span class="text-slate-500">•</span>
+        <span id="hudSeedLabel" class="text-xs font-bold text-slate-300">MALL #1998</span>
+        <button id="btnAutoFire" class="text-[11px] font-black px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer" title="Toggle hands-free Auto-Fire toward aim reticle">AUTO-FIRE: OFF</button>
+        <button id="btnMute" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer">SFX ON</button>
+        <button id="btnCallBoss" class="text-[11px] font-black px-2.5 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white cursor-pointer" title="Summon a Miniboss immediately for a Golden Supply Crate!">BOSS NOW</button>
+      </div>
+
+      <!-- Miniboss HP Bar -->
+      <div id="bossBarWrap" class="hidden w-full max-w-[440px] bg-[#240a14]/95 border-2 border-rose-500 rounded-xl px-3 py-2 shadow-2xl">
+        <div class="flex justify-between items-center mb-1">
+          <span id="bossName" class="text-xs font-black tracking-wider text-rose-200 uppercase">BIG CHOMP</span>
+          <span id="bossHpText" class="text-xs font-bold text-amber-300 tabular-nums">500 HP</span>
+        </div>
+        <div class="h-3.5 bg-slate-950 rounded-full overflow-hidden border border-rose-700">
+          <div id="bossHpFill" class="h-full bg-gradient-to-r from-orange-500 via-rose-500 to-amber-400 transition-all duration-75" style="width:100%"></div>
+        </div>
+      </div>
+
+      <!-- Event Banner -->
+      <div id="bannerBox" class="hidden px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs tracking-wide uppercase shadow-xl border-2 border-slate-950 text-center"></div>
+    </div>
+
+    <!-- Top Right: 2-Story Procedural Mall Radar -->
+    <div class="absolute top-3 right-3 bg-[#121726]/92 border-2 border-[#2a3452] rounded-xl p-2 shadow-xl">
+      <div class="flex items-center justify-between gap-2 text-[10px] font-black text-slate-300 px-0.5 mb-1">
+        <span class="flex items-center gap-1.5">
+          <span>MALL RADAR</span>
+          <span id="hudFloorBadge" class="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-300 text-[9px] font-black">1F</span>
+        </span>
+        <span id="hudStoreAlert" class="text-cyan-300 truncate max-w-[105px]">ATRIUM</span>
+      </div>
+      <canvas id="minimapCanvas" width="180" height="180" class="rounded-lg bg-[#0a0d16] block"></canvas>
+      <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9px] text-slate-400 mt-1 px-0.5">
+        <span><span class="inline-block w-2 h-2 rounded-sm bg-cyan-400 mr-1"></span>Chest (1F/2F)</span>
+        <span><span class="inline-block w-2 h-2 rounded-sm bg-amber-400 mr-1"></span>Boss Crate</span>
+        <span><span class="inline-block w-2 h-2 rounded-sm bg-rose-500 mr-1"></span>Risk Shrine</span>
+        <span><span class="inline-block w-2 h-2 rounded-full bg-yellow-300 mr-1"></span>Backrooms</span>
+      </div>
+    </div>
+
+    <!-- Bottom Left: Equipped Weapons & Passive Items with Cartoon SVG Icons -->
+    <div class="absolute bottom-3 left-3 flex flex-col gap-1.5 max-w-[74vw]">
+      <div id="hudWeapons" class="flex flex-wrap gap-1.5"></div>
+      <div id="hudItems" class="flex flex-wrap gap-1"></div>
+    </div>
+
+    <!-- Bottom Right: Twin-Stick Controls Hint -->
+    <div class="absolute bottom-3 right-3 bg-[#121726]/88 border border-[#2a3452] rounded-xl px-3 py-2 text-[11px] text-slate-300 hidden sm:block">
+      <div><span class="font-black text-amber-300">WASD</span> Move • <span class="font-black text-cyan-300">MOUSE + LMB</span> Aim &amp; Shoot (or <span class="font-black text-cyan-300">ARROWS</span>)</div>
+      <div><span class="font-black text-amber-300">SPACE</span> Multi-Jump (<span id="hudJumps">2</span>x) • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-amber-300">Q/E / R-DRAG</span> Cam</div>
+      <div class="text-rose-300 font-semibold mt-0.5">Raid 2F Kiosks &amp; Anchor Risk Shrines — forge Lv.3+ HACKJOBS!</div>
+    </div>
+  </div>
+
+  <!-- CHARACTER SELECT / TITLE SCREEN -->
+  <div id="menuOverlay" class="fixed inset-0 z-20 flex flex-col items-center justify-center p-4 bg-slate-950/65 backdrop-blur-[2px] overflow-y-auto">
+    <div class="max-w-5xl w-full flex flex-col items-center">
+      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs tracking-widest uppercase border-2 border-slate-950 mb-2">
+        2-Story Procedural Mall • Twin-Stick 3D Roguelite • 8 HackJob Evolutions
+      </div>
+      <h1 class="text-5xl sm:text-6xl font-black tracking-tight text-amber-300 title-outline text-center mb-1">
+        LET. THEM. EAT.
+      </h1>
+      <p class="text-sm sm:text-base font-bold text-slate-100 text-center max-w-2xl mb-5 drop-shadow">
+        They want brains. Serve 'em lead. Fight across a sunlit 2-story Woodfield-style shopping mall, ride criss-cross escalators, trigger SEARS-style Anchor Risk Shrines, and duct-tape Lv.3+ weapons into explosive HACKJOB evolutions!
+      </p>
+
+      <!-- Character Grid -->
+      <div id="charGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full mb-5"></div>
+
+      <!-- Action Row -->
+      <div class="flex flex-wrap items-center justify-center gap-3">
+        <button id="btnRerollMall" class="toon-btn cursor-pointer px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-black text-sm tracking-wide">
+          REROLL MALL #<span id="menuSeed">1998</span>
+        </button>
+        <button id="btnStartRun" class="toon-btn cursor-pointer px-8 py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-base tracking-wide">
+          ENTER THE MALL &amp; SERVE LEAD!
+        </button>
+      </div>
+      <p class="text-xs text-slate-300 mt-3 text-center">
+        WASD Move • Mouse Aim + Hold Left-Click (or Arrow Keys) to Shoot • Space Jump / Vault 2F Railings • Shift Slide • Right-Drag / Q,E Camera
+      </p>
+    </div>
+  </div>
+
+  <!-- 3-CHOICE DRAFT MODAL (Level-Up, Store Chests, HackJobs & Boss Crates) -->
+  <div id="draftOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-4 bg-slate-950/78 backdrop-blur-sm">
+    <div class="max-w-5xl w-full flex flex-col items-center">
+      <div id="draftBadge" class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs tracking-widest uppercase border-2 border-slate-950 mb-2">
+        ORDER UP!
+      </div>
+      <h2 id="draftTitle" class="text-3xl sm:text-4xl font-black text-white title-outline text-center mb-1">PICK YOUR UPGRADE</h2>
+      <p id="draftSubtitle" class="text-xs sm:text-sm text-slate-300 mb-5 text-center">Press 1, 2, or 3 — or click a card</p>
+      <div id="draftCards" class="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full"></div>
+    </div>
+  </div>
+
+  <!-- GAME OVER MODAL -->
+  <div id="gameOverOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-4 bg-rose-950/80 backdrop-blur-sm">
+    <div class="toon-card bg-[#141a2b] rounded-2xl p-6 max-w-md w-full text-center">
+      <div class="text-xs font-black tracking-widest text-rose-400 uppercase mb-1">OVERRUN AT THE GRAND COURT</div>
+      <h2 class="text-4xl font-black text-amber-300 title-outline mb-4">BUFFET CLOSED!</h2>
+      <div id="gameOverStats" class="grid grid-cols-2 gap-2.5 text-left mb-5"></div>
+      <div class="flex gap-3 justify-center">
+        <button id="btnPlayAgain" class="toon-btn cursor-pointer flex-1 py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-sm">NEW MALL RUN</button>
+        <button id="btnBackMenu" class="toon-btn cursor-pointer flex-1 py-3 rounded-xl bg-slate-700 text-white font-black text-sm">CHARACTERS</button>
+      </div>
+    </div>
+  </div>
+
+<script>
+(() => {
+  'use strict';
+
+  // =========================================================================
+  // 1. CUSTOM CARTOON SVG ICONS (THICK COMIC OUTLINES!)
+  // =========================================================================
+  const S = 'stroke="#121520" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"';
+  const ICONS = {
+    // --- 8 GROUNDED WEAPONS ---
+    shotgun: `<svg viewBox="0 0 64 64"><rect x="6" y="34" width="16" height="12" rx="3" transform="rotate(-18 14 40)" fill="#b45309" ${S}/><rect x="18" y="24" width="38" height="9" rx="2" transform="rotate(-18 37 28)" fill="#64748b" ${S}/><rect x="26" y="32" width="16" height="7" rx="2" transform="rotate(-18 34 35)" fill="#d97706" ${S}/><circle cx="55" cy="18" r="4" fill="#fb923c" ${S}/><path d="M56 12l5-4M59 19l5 1M55 24l4 4" stroke="#fde047" stroke-width="3" stroke-linecap="round"/></svg>`,
+    revolver: `<svg viewBox="0 0 64 64"><path d="M12 48l6-16 9 2-4 15z" fill="#92400e" ${S}/><rect x="20" y="20" width="36" height="9" rx="2" fill="#94a3b8" ${S}/><circle cx="29" cy="31" r="8" fill="#cbd5e1" ${S}/><circle cx="29" cy="31" r="2.5" fill="#1e293b"/><path d="M22 36q5 8 11 1" fill="none" ${S}/><path d="M56 24h5" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+    baton: `<svg viewBox="0 0 64 64"><rect x="12" y="38" width="18" height="9" rx="3" transform="rotate(-42 21 42)" fill="#1e293b" ${S}/><rect x="24" y="18" width="28" height="10" rx="3" transform="rotate(-42 38 23)" fill="#475569" ${S}/><path d="M44 10l6-4-2 8 7-2-8 10" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="14" r="4" fill="#7dd3fc" ${S}/></svg>`,
+    hatchet: `<svg viewBox="0 0 64 64"><rect x="18" y="24" width="10" height="34" rx="4" transform="rotate(28 23 41)" fill="#b45309" ${S}/><path d="M28 12c14-4 24 4 26 16-8 4-16 4-24-2z" fill="#cbd5e1" ${S}/><path d="M46 14c4 4 6 9 7 14" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+    smg: `<svg viewBox="0 0 64 64"><rect x="14" y="20" width="34" height="13" rx="3" fill="#334155" ${S}/><rect x="46" y="23" width="12" height="6" rx="1.5" fill="#64748b" ${S}/><rect x="26" y="32" width="8" height="20" rx="2" fill="#475569" ${S}/><path d="M16 33l-5 15h8l4-15z" fill="#1e293b" ${S}/><rect x="20" y="15" width="12" height="5" rx="1" fill="#94a3b8" ${S}/></svg>`,
+    rifle: `<svg viewBox="0 0 64 64"><path d="M6 42l16-8 4 6-14 10z" fill="#9a3412" ${S}/><rect x="18" y="26" width="40" height="7" rx="2" transform="rotate(-20 38 29)" fill="#475569" ${S}/><rect x="24" y="15" width="18" height="6" rx="3" transform="rotate(-20 33 18)" fill="#0f172a" ${S}/><circle cx="25" cy="21" r="2.2" fill="#38bdf8"/></svg>`,
+    nailgun: `<svg viewBox="0 0 64 64"><rect x="12" y="16" width="34" height="16" rx="4" fill="#facc15" ${S}/><rect x="44" y="20" width="12" height="7" rx="1.5" fill="#64748b" ${S}/><path d="M18 32l-4 18h10l3-18z" fill="#1e293b" ${S}/><path d="M27 32l12 18h7L35 32z" fill="#94a3b8" ${S}/><line x1="56" y1="23" x2="62" y2="23" stroke="#e2e8f0" stroke-width="3.5"/></svg>`,
+    molotov: `<svg viewBox="0 0 64 64"><path d="M24 26h16l5 26c0 4-3 6-7 6H26c-4 0-7-2-7-6z" fill="#16a34a" ${S}/><rect x="27" y="16" width="10" height="11" rx="2" fill="#22c55e" ${S}/><path d="M32 16c0-7 7-8 9-12 3 5 2 10-3 13" fill="#f97316" ${S}/><path d="M33 14c1-4 4-5 5-7 1 3 1 6-2 7" fill="#fde047"/><rect x="22" y="38" width="20" height="10" rx="2" fill="#fb923c" ${S}/></svg>`,
+
+    // --- 8 HACKJOB EVOLUTIONS ---
+    dragons_breath: `<svg viewBox="0 0 64 64"><path d="M40 8c9 3 18 11 18 22 0 12-9 18-16 14 4-4 4-9 0-12 4-5 3-13-2-24z" fill="#f97316" ${S}/><path d="M44 16c5 3 8 8 8 14 0 5-3 9-7 9 2-3 2-7 0-10z" fill="#fde047"/><rect x="6" y="36" width="15" height="11" rx="3" transform="rotate(-18 13 41)" fill="#9a3412" ${S}/><rect x="17" y="25" width="32" height="10" rx="2" transform="rotate(-18 33 30)" fill="#cbd5e1" ${S}/><rect x="24" y="33" width="14" height="7" rx="2" transform="rotate(-18 31 36)" fill="#ef4444" ${S}/></svg>`,
+    volt_fanner: `<svg viewBox="0 0 64 64"><path d="M10 12l12 8-6 10 16-4-8 14" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 49l6-15 8 2-4 14z" fill="#0ea5e9" ${S}/><rect x="19" y="20" width="38" height="10" rx="2" fill="#38bdf8" ${S}/><circle cx="29" cy="32" r="8" fill="#fde047" ${S}/><path d="M42 12l6 8h-5l7 10" fill="none" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+    tesla_pole: `<svg viewBox="0 0 64 64"><line x1="12" y1="54" x2="46" y2="20" stroke="#121520" stroke-width="11" stroke-linecap="round"/><line x1="12" y1="54" x2="46" y2="20" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="18" r="10" fill="#38bdf8" ${S}/><circle cx="48" cy="18" r="4" fill="#fef08a"/><path d="M24 14l8 4-5 7M50 36l6 4-4 8M16 32l-7-3 5-7" fill="none" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/></svg>`,
+    chainsaw_boom: `<svg viewBox="0 0 64 64"><path d="M10 22c14-14 34-14 44 0-6 5-12 6-18 4-6 6-14 14-16 28-14-8-18-20-10-32z" fill="#ef4444" ${S}/><path d="M22 24c8-6 20-6 26 2-5 4-11 4-16 2-4 4-8 10-10 17-6-6-6-15 0-21z" fill="#e2e8f0" ${S}/><circle cx="28" cy="24" r="4" fill="#facc15" ${S}/></svg>`,
+    bullet_hose: `<svg viewBox="0 0 64 64"><rect x="10" y="14" width="34" height="11" rx="2" fill="#334155" ${S}/><rect x="10" y="26" width="34" height="11" rx="2" fill="#475569" ${S}/><rect x="20" y="12" width="10" height="27" rx="1" fill="#eab308" ${S}/><rect x="24" y="36" width="12" height="18" rx="2" fill="#64748b" ${S}/><path d="M46 19h14M46 31h14" stroke="#fde047" stroke-width="4.5" stroke-linecap="round"/></svg>`,
+    mall_cannon: `<svg viewBox="0 0 64 64"><rect x="6" y="25" width="46" height="13" rx="3" transform="rotate(-14 29 31)" fill="#334155" ${S}/><rect x="46" y="16" width="12" height="14" rx="2" transform="rotate(-14 52 23)" fill="#ef4444" ${S}/><rect x="22" y="13" width="18" height="7" rx="3" transform="rotate(-14 31 16)" fill="#0ea5e9" ${S}/><path d="M10 42l8-6 6 12-10 4z" fill="#1e293b" ${S}/></svg>`,
+    rebar_gatling: `<svg viewBox="0 0 64 64"><rect x="8" y="18" width="24" height="24" rx="5" fill="#f59e0b" ${S}/><rect x="30" y="19" width="24" height="6" rx="2" fill="#94a3b8" ${S}/><rect x="30" y="27" width="24" height="6" rx="2" fill="#cbd5e1" ${S}/><rect x="30" y="35" width="24" height="6" rx="2" fill="#94a3b8" ${S}/><path d="M55 22l6-4M55 30h7M55 38l6 4" stroke="#fb7185" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+    napalm_soaker: `<svg viewBox="0 0 64 64"><rect x="12" y="18" width="32" height="15" rx="6" fill="#06b6d4" ${S}/><rect x="18" y="9" width="18" height="11" rx="4" fill="#f97316" ${S}/><path d="M16 33l-5 17h9l4-17z" fill="#0f172a" ${S}/><path d="M45 25c5-6 11-5 14-1-3 7-8 10-14 5z" fill="#38bdf8" ${S}/><circle cx="52" cy="24" r="3" fill="#fef08a"/></svg>`,
+
+    // --- 8 CATALYST ITEMS (Silver Spraypaint + Crinkled Brown Paper Bag!) ---
+    spraypaint: `<svg viewBox="0 0 64 64"><defs><linearGradient id="spGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#94a3b8"/><stop offset="45%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><!-- Crinkled brown paper bag tucked right behind the silver spraypaint can! --><path d="M27 12l4 5 5-6 5 6 5-5 4 7 4 38c0 2-2 4-4 4H28c-2 0-4-2-4-4z" fill="#b47844" ${S}/><path d="M33 24l4 8-3 9M45 22l-3 10 4 11" fill="none" stroke="#7c4a1d" stroke-width="2.4" stroke-linecap="round"/><!-- Metallic silver spraypaint can in front --><rect x="10" y="24" width="24" height="33" rx="4" fill="url(#spGrad)" ${S}/><path d="M12 24c2-6 18-6 20 0z" fill="#cbd5e1" ${S}/><rect x="18" y="14" width="8" height="6" rx="1.5" fill="#e2e8f0" ${S}/><circle cx="22" cy="17" r="1.4" fill="#121520"/><rect x="13" y="34" width="18" height="12" rx="2" fill="#38bdf8" stroke="#121520" stroke-width="2.2"/><!-- Silver mist puff! --><circle cx="9" cy="14" r="4" fill="#e2e8f0" opacity="0.95" stroke="#121520" stroke-width="2"/><circle cx="5" cy="19" r="2.8" fill="#cbd5e1" opacity="0.9"/><circle cx="13" cy="10" r="2.5" fill="#f8fafc"/></svg>`,
+    battery: `<svg viewBox="0 0 64 64"><rect x="10" y="20" width="44" height="34" rx="4" fill="#1e293b" ${S}/><rect x="15" y="12" width="10" height="8" rx="2" fill="#ef4444" ${S}/><rect x="39" y="12" width="10" height="8" rx="2" fill="#38bdf8" ${S}/><path d="M34 25l-9 13h7l-3 11 11-14h-7z" fill="#facc15" ${S}/></svg>`,
+    ducttape: `<svg viewBox="0 0 64 64"><circle cx="30" cy="34" r="20" fill="#94a3b8" ${S}/><circle cx="30" cy="34" r="9" fill="#cbd5e1" ${S}/><path d="M44 44l14 4-4 10-16-6z" fill="#e2e8f0" ${S}/></svg>`,
+    sneakers: `<svg viewBox="0 0 64 64"><path d="M10 38c0-10 8-18 14-18l10 12 18 4c5 1 6 6 5 11H10z" fill="#ef4444" ${S}/><rect x="8" y="45" width="50" height="8" rx="3" fill="#f8fafc" ${S}/><path d="M22 28h7M25 33h7" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/></svg>`,
+    doublemag: `<svg viewBox="0 0 64 64"><path d="M14 14h14l4 38H18z" fill="#475569" ${S}/><path d="M34 12h14l4 38H38z" fill="#64748b" ${S}/><rect x="13" y="26" width="38" height="12" rx="2" fill="#facc15" ${S}/></svg>`,
+    binoculars: `<svg viewBox="0 0 64 64"><rect x="10" y="18" width="18" height="30" rx="6" fill="#334155" ${S}/><rect x="36" y="18" width="18" height="30" rx="6" fill="#334155" ${S}/><rect x="26" y="26" width="12" height="10" fill="#64748b" ${S}/><circle cx="19" cy="40" r="6" fill="#38bdf8" ${S}/><circle cx="45" cy="40" r="6" fill="#38bdf8" ${S}/><path d="M16 37l6 6M43 38l4 4" stroke="#ffffff" stroke-width="2"/></svg>`,
+    prybar: `<svg viewBox="0 0 64 64"><path d="M16 54L42 18c4-6 12-4 14 2l-6 4c-1-3-4-3-6 0L22 54z" fill="#c2410c" ${S}/><path d="M12 52l12 4-4-8z" fill="#94a3b8" ${S}/></svg>`,
+    lighterfluid: `<svg viewBox="0 0 64 64"><rect x="16" y="20" width="32" height="36" rx="5" fill="#eab308" ${S}/><path d="M28 20l4-12 4 12z" fill="#ef4444" ${S}/><path d="M32 29c5 5 8 9 8 14a8 8 0 0 1-16 0c0-5 3-9 8-14z" fill="#ef4444" ${S}/><path d="M32 36c3 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1-4 4-7z" fill="#fef08a"/></svg>`,
+
+    // --- BONUS MALL ITEMS ---
+    slushie: `<svg viewBox="0 0 64 64"><path d="M18 24h28l-5 32H23z" fill="#06b6d4" ${S}/><path d="M16 24c0-9 32-9 32 0z" fill="#ec4899" ${S}/><path d="M36 10l6 2-6 16" fill="none" stroke="#fde047" stroke-width="4" stroke-linecap="round"/></svg>`,
+    coupons: `<svg viewBox="0 0 64 64"><rect x="10" y="18" width="44" height="28" rx="4" fill="#fbbf24" ${S}/><path d="M22 18v28" stroke="#121520" stroke-width="3" stroke-dasharray="4 4"/><text x="38" y="38" text-anchor="middle" font-size="18" font-weight="900" fill="#121520">%</text></svg>`,
+    magnet: `<svg viewBox="0 0 64 64"><path d="M16 14v22a16 16 0 0 0 32 0V14h-10v22a6 6 0 0 1-12 0V14z" fill="#ef4444" ${S}/><rect x="16" y="14" width="10" height="9" fill="#e2e8f0" ${S}/><rect x="38" y="14" width="10" height="9" fill="#e2e8f0" ${S}/></svg>`,
+    fryer: `<svg viewBox="0 0 64 64"><rect x="12" y="24" width="40" height="28" rx="5" fill="#f97316" ${S}/><rect x="18" y="16" width="28" height="10" rx="3" fill="#facc15" ${S}/><circle cx="26" cy="38" r="4" fill="#fef08a"/><circle cx="38" cy="35" r="3" fill="#fef08a"/></svg>`,
+    smoothie: `<svg viewBox="0 0 64 64"><path d="M20 22h24l-4 34H24z" fill="#e11d48" ${S}/><circle cx="32" cy="20" r="10" fill="#fb7185" ${S}/><line x1="36" y1="8" x2="32" y2="22" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/></svg>`,
+    buffet: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="46" rx="24" ry="8" fill="#fbbf24" ${S}/><path d="M12 44c0-16 40-16 40 0z" fill="#fde047" ${S}/><circle cx="32" cy="24" r="5" fill="#f59e0b" ${S}/></svg>`,
+    microwave: `<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="4" fill="#cbd5e1" ${S}/><rect x="13" y="22" width="26" height="20" rx="2" fill="#0ea5e9" ${S}/><path d="M24 25l-4 7h5l-3 7 8-9h-5z" fill="#fde047"/><circle cx="48" cy="28" r="3" fill="#ef4444"/><circle cx="48" cy="37" r="3" fill="#22c55e"/></svg>`,
+    vip: `<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="6" fill="#a855f7" ${S}/><polygon points="32,20 35,29 45,29 37,35 40,44 32,38 24,44 27,35 19,29 29,29" fill="#fde047" ${S}/></svg>`,
+
+    // --- STAT TOMES ---
+    tome: `<svg viewBox="0 0 64 64"><path d="M14 12h34a4 4 0 0 1 4 4v34a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="#3b82f6" ${S}/><path d="M18 12v42" stroke="#121520" stroke-width="3.2"/><rect x="24" y="22" width="20" height="10" rx="2" fill="#fde047" ${S}/></svg>`
+  };
+  function iconHtml(id, sizeCls = 'w-10 h-10') {
+    return `<span class="icon-svg inline-block shrink-0 ${sizeCls}">${ICONS[id] || ICONS.tome}</span>`;
+  }
+
+  // =========================================================================
+  // 2. GROUNDED ARSENAL + 8 SURVIVOR.IO-STYLE HACKJOB EVOLUTIONS + ITEMS
+  // =========================================================================
+  const RARITY = {
+    common:    { name: 'COMMON',    mult: 1.0,  hex: '#7cd967', bg: 'from-emerald-950/95 to-slate-900', border: '#55c75a' },
+    uncommon:  { name: 'UNCOMMON',  mult: 1.35, hex: '#48b8ff', bg: 'from-sky-950/95 to-slate-900',     border: '#38a7ff' },
+    rare:      { name: 'RARE',      mult: 1.75, hex: '#b56bff', bg: 'from-purple-950/95 to-slate-900',  border: '#a55bff' },
+    epic:      { name: 'EPIC',      mult: 2.25, hex: '#ff528c', bg: 'from-rose-950/95 to-slate-900',    border: '#ff4282' },
+    legendary: { name: 'LEGENDARY', mult: 3.0,  hex: '#ffd038', bg: 'from-amber-950/95 to-slate-900',   border: '#ffc928' },
+    hackjob:   { name: 'HACKJOB!',  mult: 3.5,  hex: '#ffae2b', bg: 'from-orange-900/95 via-amber-950/95 to-slate-950', border: '#ffd038' },
+  };
+
+  const WEAPONS = {
+    shotgun: {
+      id: 'shotgun', icon: 'shotgun', name: 'Pump Shotgun', tag: 'SHOTGUN',
+      desc: 'Heavy 12-gauge spread that blasts store doorways wide open with punchy knockback.',
+      color: [1.0, 0.56, 0.16], hex: '#ff8f29',
+      dmg: 18, cd: 0.84, range: 16, speed: 38, size: 1.0, kb: 11.0, count: 5, bounces: 0, pierce: 0,
+      catalyst: 'spraypaint',
+      hackjob: {
+        id: 'dragons_breath', icon: 'dragons_breath', name: "Dragon's Breath Shotgun", tag: 'HACKJOB • INFERNO',
+        desc: 'Piercing flaming magnesium shells that torch whole hallways and leave sizzling ember puddles!',
+        color: [1.0, 0.34, 0.06], hex: '#ff5714',
+        dmg: 34, cd: 0.68, range: 21, speed: 42, size: 1.25, kb: 13.5, count: 7, bounces: 0, pierce: 5, leavesEmbers: true
+      }
+    },
+    revolver: {
+      id: 'revolver', icon: 'revolver', name: 'Six-Shooter Revolver', tag: 'RICOCHET',
+      desc: 'Crisp high-caliber revolver firing aimed lead slugs that ricochet between zombies.',
+      color: [0.22, 0.94, 1.0], hex: '#38f0ff',
+      dmg: 25, cd: 0.48, range: 26, speed: 48, size: 1.0, kb: 4.5, count: 1, bounces: 2, pierce: 0,
+      catalyst: 'battery',
+      hackjob: {
+        id: 'volt_fanner', icon: 'volt_fanner', name: 'Volt-Fanner Rail Revolver', tag: 'HACKJOB • RAILGUN',
+        desc: 'Overvolted 12V rail slugs with 5x ricochet and crackling chain-lightning arcs on every hit!',
+        color: [0.35, 0.96, 1.0], hex: '#38f8ff',
+        dmg: 46, cd: 0.32, range: 32, speed: 62, size: 1.2, kb: 6.5, count: 2, bounces: 5, pierce: 0, chainLightning: true
+      }
+    },
+    baton: {
+      id: 'baton', icon: 'baton', name: 'Shock Baton', tag: '360° SHOCK',
+      desc: 'Discharges a high-voltage mall security shock ring around you, frying and shoving mobs.',
+      color: [0.38, 0.78, 1.0], hex: '#61c7ff',
+      dmg: 18, cd: 0.56, range: 5.8, speed: 0, size: 1.0, kb: 7.5, count: 1, bounces: 0, pierce: 99, isAura: true,
+      catalyst: 'ducttape',
+      hackjob: {
+        id: 'tesla_pole', icon: 'tesla_pole', name: 'Tesla Riot Pole', tag: 'HACKJOB • TESLA',
+        desc: 'Massive crackling shock ring PLUS 4 permanent orbiting arc coils zapping everything nearby!',
+        color: [0.48, 0.92, 1.0], hex: '#6beeff',
+        dmg: 34, cd: 0.44, range: 8.6, speed: 0, size: 1.35, kb: 10.5, count: 4, bounces: 0, pierce: 99, isAura: true, hasArcCoils: true
+      }
+    },
+    hatchet: {
+      id: 'hatchet', icon: 'hatchet', name: 'Hardware Hatchet', tag: 'BOOMERANG',
+      desc: 'Hurls spinning hardware-store hatchets that cleave straight through lines and return!',
+      color: [0.98, 0.86, 0.26], hex: '#fae042',
+      dmg: 24, cd: 0.78, range: 19, speed: 27, size: 1.15, kb: 5.0, count: 2, bounces: 0, pierce: 99, isBoomerang: true,
+      catalyst: 'sneakers',
+      hackjob: {
+        id: 'chainsaw_boom', icon: 'chainsaw_boom', name: 'Chainsaw Boomerang', tag: 'HACKJOB • SHREDDER',
+        desc: 'Unleashes a wide storm of revving mini-chainsaws that saw back and forth through entire hordes!',
+        color: [1.0, 0.24, 0.30], hex: '#ff3b4a',
+        dmg: 44, cd: 0.58, range: 24, speed: 30, size: 1.65, kb: 7.5, count: 4, bounces: 0, pierce: 99, isBoomerang: true, isChainsaw: true
+      }
+    },
+    smg: {
+      id: 'smg', icon: 'smg', name: '9mm SMG', tag: 'RAPID FIRE',
+      desc: 'Fast-cycling compact 9mm submachine gun spraying piercing hallway bursts.',
+      color: [0.98, 0.80, 0.30], hex: '#fbcc4c',
+      dmg: 14, cd: 0.20, range: 22, speed: 46, size: 0.9, kb: 3.0, count: 1, bounces: 0, pierce: 2,
+      catalyst: 'doublemag',
+      hackjob: {
+        id: 'bullet_hose', icon: 'bullet_hose', name: 'Twin-Taped Bullet Hose', tag: 'HACKJOB • BULLET STORM',
+        desc: 'Relentless twin-barrel stream of hyper-velocity piercing lead that melts whole concourses!',
+        color: [1.0, 0.90, 0.28], hex: '#ffe647',
+        dmg: 22, cd: 0.11, range: 26, speed: 54, size: 1.05, kb: 4.5, count: 2, bounces: 0, pierce: 5, isTwinStream: true
+      }
+    },
+    rifle: {
+      id: 'rifle', icon: 'rifle', name: 'Hunting Rifle', tag: 'PIERCE SNIPER',
+      desc: 'High-impact bolt-action rifle punching straight through zombie columns with high crit power.',
+      color: [0.95, 0.95, 1.0], hex: '#e2e8f0',
+      dmg: 46, cd: 1.05, range: 34, speed: 66, size: 1.1, kb: 9.0, count: 1, bounces: 0, pierce: 6,
+      catalyst: 'binoculars',
+      hackjob: {
+        id: 'mall_cannon', icon: 'mall_cannon', name: 'Anti-Materiel Mall Cannon', tag: 'HACKJOB • .50 CAL',
+        desc: 'Corridor-piercing .50-cal rail rounds that detonate in explosive shockwaves on EVERY zombie hit!',
+        color: [1.0, 0.30, 0.42], hex: '#ff4d6a',
+        dmg: 82, cd: 0.82, range: 42, speed: 78, size: 1.4, kb: 14.0, count: 1, bounces: 0, pierce: 14, pierceExplode: true
+      }
+    },
+    nailgun: {
+      id: 'nailgun', icon: 'nailgun', name: 'Framing Nail Gun', tag: 'BURST SALVO',
+      desc: 'Pneumatic hardware nailer firing rapid fan bursts of hardened framing nails.',
+      color: [1.0, 0.78, 0.12], hex: '#facc15',
+      dmg: 15, cd: 0.42, range: 20, speed: 42, size: 0.92, kb: 4.2, count: 3, bounces: 0, pierce: 1,
+      catalyst: 'prybar',
+      hackjob: {
+        id: 'rebar_gatling', icon: 'rebar_gatling', name: 'Rebar Gatling Nailer', tag: 'HACKJOB • EXPLOSIVE',
+        desc: 'Spits relentless explosive rebar salvos that blast craters through crowds and minibosses!',
+        color: [1.0, 0.46, 0.14], hex: '#ff7524',
+        dmg: 32, cd: 0.28, range: 25, speed: 48, size: 1.25, kb: 9.5, count: 4, bounces: 0, pierce: 0, isExplosive: true, smallBlast: true
+      }
+    },
+    molotov: {
+      id: 'molotov', icon: 'molotov', name: 'Molotov Cocktail', tag: 'FIRE POOL',
+      desc: 'Lobs flaming bottles toward your reticle that shatter into sizzling burning floor puddles!',
+      color: [1.0, 0.38, 0.08], hex: '#ff6114',
+      dmg: 22, cd: 1.15, range: 19, speed: 22, size: 1.2, kb: 2.5, count: 1, bounces: 0, pierce: 0, isMolotov: true,
+      catalyst: 'lighterfluid',
+      hackjob: {
+        id: 'napalm_soaker', icon: 'napalm_soaker', name: 'Napalm Super-Soaker', tag: 'HACKJOB • BLUE NAPALM',
+        desc: 'Pressurized torrent that coats the mall floor in GIANT blue-flame napalm pools!',
+        color: [0.16, 0.78, 1.0], hex: '#29c7ff',
+        dmg: 36, cd: 0.56, range: 24, speed: 28, size: 1.65, kb: 4.0, count: 2, bounces: 0, pierce: 0, isMolotov: true, isBlueNapalm: true
+      }
+    }
+  };
+
+  const ITEMS = [
+    // 8 HACKJOB CATALYSTS (each clearly paired to a grounded weapon!)
+    { id: 'spraypaint',   icon: 'spraypaint',   name: 'Silver Spraypaint',    rarity: 'common',    catalystFor: 'shotgun',  desc: '+28 Max HP & heal 35 HP immediately. (Comes with a crinkled brown paper bag!)' },
+    { id: 'battery',      icon: 'battery',      name: '12V Car Battery',      rarity: 'uncommon',  catalystFor: 'revolver', desc: '+16% Attack Speed & +12% Crit Chance across all weapons.' },
+    { id: 'ducttape',     icon: 'ducttape',     name: 'Heavy-Duty Duct Tape', rarity: 'common',    catalystFor: 'baton',    desc: '+22% Weapon Size/Blast Radius & +20% Knockback.' },
+    { id: 'sneakers',     icon: 'sneakers',     name: 'Bouncy Mall Sneakers', rarity: 'common',    catalystFor: 'hatchet',  desc: '+1 Extra Mid-Air Jump & +8% Move Speed! Vault 2F railings!' },
+    { id: 'doublemag',    icon: 'doublemag',    name: 'Taped Double-Mag',     rarity: 'rare',      catalystFor: 'smg',      desc: '+1 Projectile Count to EVERY weapon & +10% Attack Speed!' },
+    { id: 'binoculars',   icon: 'binoculars',   name: 'Cracked Binoculars',   rarity: 'uncommon',  catalystFor: 'rifle',    desc: '+20% Crit Chance & +25% Crit Damage.' },
+    { id: 'prybar',       icon: 'prybar',       name: 'Rusty Prybar',         rarity: 'rare',      catalystFor: 'nailgun',  desc: '+35% Damage to Mall Cops & Minibosses, plus +15% Base Damage.' },
+    { id: 'lighterfluid', icon: 'lighterfluid', name: 'Lighter Fluid Can',    rarity: 'uncommon',  catalystFor: 'molotov',  desc: '+18% All Weapon Damage & +20% Fire/Explosion Radius.' },
+    // BONUS MALL ITEMS
+    { id: 'slushie',   icon: 'slushie',   name: 'Neon Energy Slushie',    rarity: 'common',    desc: '+12% Move Speed & stronger escalator slide momentum.' },
+    { id: 'coupons',   icon: 'coupons',   name: 'Mall Coupon Book',       rarity: 'common',    desc: '+24% XP Gain from every zombie fed lead.' },
+    { id: 'magnet',    icon: 'magnet',    name: 'Security Tag Magnet',    rarity: 'common',    desc: '+48% XP Vacuum Pickup Radius.' },
+    { id: 'fryer',     icon: 'fryer',     name: 'Deep Fryer Oil',         rarity: 'rare',      desc: '22% chance on hit to explode zombies in sizzling grease AoE!' },
+    { id: 'smoothie',  icon: 'smoothie',  name: 'Berry Vampire Smoothie', rarity: 'rare',      desc: 'Heal 2 HP every 8 zombies fed lead.' },
+    { id: 'buffet',    icon: 'buffet',    name: 'THE GOLDEN BUFFET',      rarity: 'legendary', desc: '+2 Projectiles, +28% Damage & +22% Attack Speed!' },
+    { id: 'microwave', icon: 'microwave', name: 'Overclocked Microwave',  rarity: 'legendary', desc: '28% chance on kill to zap nearby zombies with chain lightning!' },
+    { id: 'vip',       icon: 'vip',       name: 'VIP Mall Pass',          rarity: 'legendary', desc: '+2 Instant Levels, +35% Luck, +15% Damage & Move Speed!' }
+  ];
+
+  const TOMES = [
+    { id: 'lead',   name: 'Lead Seasoning Tome', desc: 'Boosts all weapon Damage.' },
+    { id: 'finger', name: 'Trigger Finger Tome', desc: 'Boosts all weapon Attack Speed.' },
+    { id: 'qty',    name: 'Second Helping Tome', desc: 'Adds +1 Projectile Count to every weapon!' },
+    { id: 'cardio', name: 'Mall Walker Tome',    desc: 'Boosts Move Speed & Escalator Slide Boost.' },
+    { id: 'thicc',  name: 'Buffet Plate Tome',   desc: 'Boosts Max HP, Armor & heals you.' },
+    { id: 'magnet', name: 'Hoover Tome',         desc: 'Boosts Pickup Radius & XP Gain.' },
+    { id: 'crit',   name: "Chef's Kiss Tome",    desc: 'Boosts Crit Chance & Crit Damage.' }
+  ];
+
+  const CHARACTERS = [
+    {
+      id: 'buck', name: 'Chef Buck', title: 'The Line Cook',
+      bio: "Fired from the Food Court for 'over-seasoning' the customers. Serves 12-gauge lead piping hot.",
+      weapon: 'shotgun', buffName: 'Order Up!',
+      buffDesc: '+2.5% Attack Speed & +2% Knockback per level.',
+      primary: [0.96, 0.94, 0.88], accent: [0.96, 0.28, 0.22], accentHex: '#f54738',
+      hp: 130, speed: 11.2, armor: 0.04, extraJumps: 1, crit: 0.08
+    },
+    {
+      id: 'slaw', name: 'Sgt. Slaw', title: 'Mall Cop Deluxe',
+      bio: 'His Segway broke, so now he patrols both floors on pure spite, donuts, and Kevlar.',
+      weapon: 'baton', buffName: 'Mall Security',
+      buffDesc: '+2.5% Armor & +4 Thorns/lv. Getting hit triggers a knockback shock blast!',
+      primary: [0.22, 0.45, 0.88], accent: [1.0, 0.82, 0.16], accentHex: '#ffd129',
+      hp: 170, speed: 10.2, armor: 0.14, extraJumps: 1, crit: 0.06
+    },
+    {
+      id: 'vex', name: "Vex 'Sixer'", title: 'Arcade Rat',
+      bio: 'Beat every light-gun cabinet on the 2F mezzanine without losing a single quarter.',
+      weapon: 'revolver', buffName: 'Crit Happens',
+      buffDesc: '+2.5% Crit Chance & +4% Crit Damage every level.',
+      primary: [0.72, 0.22, 0.92], accent: [0.18, 0.96, 0.88], accentHex: '#2ef5e0',
+      hp: 105, speed: 12.0, armor: 0.0, extraJumps: 1, crit: 0.18
+    },
+    {
+      id: 'tina', name: 'Skater Tina', title: 'Food Court Roller',
+      bio: 'Never takes off her skates. Jumps off 2F railings and slides down escalators at Mach 1.',
+      weapon: 'hatchet', buffName: 'Meals on Wheels',
+      buffDesc: 'Speed ramps up while moving/sliding & directly boosts Weapon Damage!',
+      primary: [1.0, 0.42, 0.66], accent: [0.98, 0.88, 0.24], accentHex: '#fae03d',
+      hp: 112, speed: 12.6, armor: 0.0, extraJumps: 2, crit: 0.10
+    }
+  ];
+
+  // =========================================================================
+  // 3. PROCEDURAL WEB AUDIO RETRO SFX SYNTH
+  // =========================================================================
+  const SFX = {
+    ctx: null, muted: false, lastSplat: 0, lastXp: 0, lastShot: 0,
+    unlock() {
+      if (!this.ctx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) this.ctx = new AC();
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    },
+    tone(freq0, freq1, dur, type = 'square', vol = 0.08) {
+      if (this.muted || !this.ctx) return;
+      const t = this.ctx.currentTime;
+      const osc = this.ctx.createOscillator();
+      const gain = this.ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq0, t);
+      osc.frequency.exponentialRampToValueAtTime(Math.max(30, freq1), t + dur);
+      gain.gain.setValueAtTime(vol, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+      osc.connect(gain);
+      gain.connect(this.ctx.destination);
+      osc.start(t);
+      osc.stop(t + dur);
+    },
+    shot(heavy) {
+      const now = performance.now();
+      if (now - this.lastShot < 32) return;
+      this.lastShot = now;
+      this.tone(heavy ? 185 : 640, heavy ? 52 : 165, heavy ? 0.11 : 0.055, heavy ? 'sawtooth' : 'square', heavy ? 0.08 : 0.05);
+    },
+    splat() {
+      const now = performance.now();
+      if (now - this.lastSplat < 42) return;
+      this.lastSplat = now;
+      this.tone(240 + Math.random() * 90, 80, 0.06, 'triangle', 0.048);
+    },
+    xp() {
+      const now = performance.now();
+      if (now - this.lastXp < 45) return;
+      this.lastXp = now;
+      this.tone(820 + Math.random() * 240, 1280, 0.055, 'sine', 0.042);
+    },
+    jump() { this.tone(240, 560, 0.10, 'sine', 0.07); },
+    hurt() { this.tone(165, 58, 0.18, 'sawtooth', 0.11); },
+    boom() { this.tone(135, 36, 0.24, 'sawtooth', 0.11); },
+    zap()  { this.tone(920, 260, 0.09, 'sawtooth', 0.06); },
+    crate() {
+      [523, 659, 784, 1046].forEach((n, i) => setTimeout(() => this.tone(n, n * 1.03, 0.11, 'triangle', 0.075), i * 60));
+    },
+    hackjob() {
+      [392, 523, 659, 784, 1046, 1318].forEach((n, i) => setTimeout(() => this.tone(n, n * 1.05, 0.14, 'sawtooth', 0.08), i * 55));
+    },
+    shrine() {
+      [190, 145, 110, 82].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.72, 0.22, 'sawtooth', 0.11), i * 85));
+    },
+    boss() { this.tone(130, 48, 0.42, 'sawtooth', 0.13); }
+  };
+
+  // =========================================================================
+  // 4. SEEDED PRNG + 2-STORY PROCEDURAL SHOPPING MALL (WOODFIELD / MOA STYLE)
+  // =========================================================================
+  const FLOOR2_Y = 4.6;
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return function() {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  const STORE_NAMES = [
+    'LEAD BUFFET', 'BRAIN-B-GONE', 'SNEAKER PALACE', 'HOT SHOTS ARCADE',
+    'MEGA HARDWARE', 'SPICY NOODLE', 'BONE APPETIT', 'BULLET BARN',
+    'MALL MART', 'CARB CAFE', 'ARMORY 99', 'SLUSHIE SHACK',
+    'KITCHEN CHAOS', 'TACTICAL TOYS', 'DONUT BUNKER', 'SKATE OR ATE'
+  ];
+  const KIOSK_NAMES = [
+    '2F PRETZEL KIOSK', '2F SUNGLASS HUT', '2F PHONE REPAIR', '2F ARCADE OVERLOOK'
+  ];
+  const ANCHOR_PAIRS = [
+    ['SEARS-ISH ANCHOR', 'MEGA-PENNEY'],
+    ['SEARS-ISH ANCHOR', "MACY'S MAYHEM"],
+    ['MEGA-PENNEY', 'MONTGOMERY WARZONE']
+  ];
+  const NEON_PALETTE = [
+    [1.00, 0.28, 0.48], [0.16, 0.88, 0.98], [1.00, 0.78, 0.16],
+    [0.64, 0.36, 1.00], [0.24, 0.96, 0.56], [1.00, 0.52, 0.14]
+  ];
+
+  class MallWorld {
+    constructor() {
+      this.seed = 1998;
+      this.halfExtent = 78;
+      this.walls = [];       // { minX, maxX, minZ, maxZ, minY, maxY, col, floor }
+      this.visuals = [];     // static decorative boxes { x,y,z, sx,sy,sz, ry, rz, col, unlit }
+      this.ramps = [];       // { minX, maxX, minZ, maxZ, lowY, highY, dir } dir: 'flat'|'x+'|'x-'|'z+'|'z-'
+      this.stores = [];      // { name, minX, maxX, minZ, maxZ, chestX, chestY, chestZ, doorX, doorZ, col, isAnchor, floor }
+      this.kiosks2F = [];    // { name, x, y, z, col }
+      this.shrines = [];     // { id, name, x, y, z, triggered }
+      this.backroomsDoor = null; // { x, y, z }
+      this.escalatorBases = [];
+      this.escalatorTops = [];
+      this.spawnPoints = [];
+      this.cellSize = 2.0;
+      this.gridW = 0;
+      this.gridH = 0;
+      this.blocked = null;
+      this.dist = null;
+      this.flowX = null;
+      this.flowZ = null;
+      this.bfsQueue = new Int32Array(12288);
+    }
+
+    generate(seed) {
+      this.seed = seed;
+      const rng = mulberry32(seed);
+      this.walls = [];
+      this.visuals = [];
+      this.ramps = [];
+      this.stores = [];
+      this.kiosks2F = [];
+      this.shrines = [];
+      this.backroomsDoor = null;
+      this.escalatorBases = [];
+      this.escalatorTops = [];
+      this.spawnPoints = [];
+
+      const ext = this.halfExtent;
+      const wellHalf = 11.5;   // Open central Grand Court Atrium well
+      const mezOuter = 20.5;   // 2nd-story mezzanine outer edge
+      const wingHalfW = 7.6;
+
+      // 1) Main Floor 1 Sunlit Terrazzo Slab
+      this.visuals.push({ x: 0, y: -0.5, z: 0, sx: ext * 2 + 8, sy: 1, sz: ext * 2 + 8, ry: 0, rz: 0, col: [0.83, 0.81, 0.76], unlit: false });
+      // Grand Court Atrium sunny tiles & central fountain medallion
+      this.visuals.push({ x: 0, y: 0.02, z: 0, sx: mezOuter * 2, sy: 0.05, sz: mezOuter * 2, ry: 0, rz: 0, col: [0.95, 0.88, 0.72], unlit: false });
+      this.visuals.push({ x: 0, y: 0.04, z: 0, sx: 15, sy: 0.05, sz: 15, ry: 0, rz: 0, col: [0.26, 0.78, 0.86], unlit: false });
+      this.visuals.push({ x: 0, y: 0.06, z: 0, sx: 5.2, sy: 0.05, sz: 5.2, ry: 0.785, rz: 0, col: [0.98, 0.80, 0.24], unlit: false });
+
+      // 4 Tall Sunlit Grand Court Atrium Columns supporting the 2F Mezzanine
+      for (const sx of [-wellHalf, wellHalf]) {
+        for (const sz of [-wellHalf, wellHalf]) {
+          this.addWall(sx - 0.9, sx + 0.9, sz - 0.9, sz + 0.9, 0, 10.6, [0.93, 0.91, 0.88], 0);
+          this.visuals.push({ x: sx, y: 10.8, z: sz, sx: 2.4, sy: 0.5, sz: 2.4, ry: 0, rz: 0, col: [1.0, 0.82, 0.22], unlit: true });
+        }
+      }
+
+      // 2) FLOOR 2 WRAP-AROUND MEZZANINE BALCONY (Y = 4.6) OVERLOOKING GRAND COURT ATRIUM!
+      const mezCol = [0.88, 0.90, 0.95];
+      const trimCol = [0.16, 0.84, 0.96];
+      const addMezDeck = (minX, maxX, minZ, maxZ) => {
+        this.ramps.push({ minX, maxX, minZ, maxZ, lowY: FLOOR2_Y, highY: FLOOR2_Y, dir: 'flat' });
+        this.visuals.push({
+          x: (minX + maxX) * 0.5, y: FLOOR2_Y - 0.28, z: (minZ + maxZ) * 0.5,
+          sx: maxX - minX, sy: 0.56, sz: maxZ - minZ, ry: 0, rz: 0, col: mezCol, unlit: false
+        });
+      };
+      // 4 connected slabs forming the full square mezzanine ring around [-11.5, 11.5]
+      addMezDeck(-mezOuter, mezOuter,  wellHalf, mezOuter);   // North 2F Balcony
+      addMezDeck(-mezOuter, mezOuter, -mezOuter, -wellHalf);  // South 2F Balcony
+      addMezDeck( wellHalf, mezOuter, -wellHalf,  wellHalf);  // East 2F Balcony
+      addMezDeck(-mezOuter, -wellHalf,-wellHalf,  wellHalf);  // West 2F Balcony
+
+      // Neon under-trim strips around the inner 2F atrium overlook edge
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.42, z:  wellHalf, sx: wellHalf * 2, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: trimCol, unlit: true });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.42, z: -wellHalf, sx: wellHalf * 2, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: trimCol, unlit: true });
+      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.42, z: 0, sx: 0.26, sy: 0.22, sz: wellHalf * 2, ry: 0, rz: 0, col: trimCol, unlit: true });
+      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.42, z: 0, sx: 0.26, sy: 0.22, sz: wellHalf * 2, ry: 0, rz: 0, col: trimCol, unlit: true });
+
+      // 2F Outer Guard Walls (high enough to keep players on the mezzanine, ONLY collide on Floor 2!)
+      const outCol = [0.76, 0.80, 0.88];
+      this.addWall(-mezOuter - 0.4, mezOuter + 0.4, mezOuter - 0.5, mezOuter + 0.4, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
+      this.addWall(-mezOuter - 0.4, mezOuter + 0.4, -mezOuter - 0.4, -mezOuter + 0.5, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
+      this.addWall(mezOuter - 0.5, mezOuter + 0.4, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
+      this.addWall(-mezOuter - 0.4, -mezOuter + 0.5, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
+
+      // 2F Inner Overlook Railings (height 0.92 so players can easily JUMP/VAULT right off Floor 2 down to Floor 1!)
+      // Leave clean 4.2-wide landing openings for all 4 criss-cross escalators!
+      const railCol = [0.32, 0.84, 0.96];
+      const addRail = (minX, maxX, minZ, maxZ) => {
+        if (maxX - minX < 0.2 || maxZ - minZ < 0.2) return;
+        this.addWall(minX, maxX, minZ, maxZ, FLOOR2_Y, FLOOR2_Y + 0.92, railCol, 2);
+      };
+      // North inner railing (gap x in [3.2, 7.4] for +Z escalator)
+      addRail(-wellHalf, 3.1, wellHalf - 0.25, wellHalf + 0.25);
+      addRail(7.5, wellHalf,  wellHalf - 0.25, wellHalf + 0.25);
+      // South inner railing (gap x in [-7.4, -3.2] for -Z escalator)
+      addRail(-wellHalf, -7.5, -wellHalf - 0.25, -wellHalf + 0.25);
+      addRail(-3.1, wellHalf,  -wellHalf - 0.25, -wellHalf + 0.25);
+      // East inner railing (gap z in [-7.4, -3.2] for +X escalator)
+      addRail(wellHalf - 0.25, wellHalf + 0.25, -wellHalf, -7.5);
+      addRail(wellHalf - 0.25, wellHalf + 0.25, -3.1, wellHalf);
+      // West inner railing (gap z in [3.2, 7.4] for -X escalator)
+      addRail(-wellHalf - 0.25, -wellHalf + 0.25, -wellHalf, 3.1);
+      addRail(-wellHalf - 0.25, -wellHalf + 0.25, 7.5, wellHalf);
+
+      // 3) 4 WIDE CRISS-CROSS SLOPED ESCALATORS (ascending +Z, -Z, +X, -X)
+      this.addEscalator( 3.2,  7.4,  1.0,  wellHalf, 'z+', [0.18, 0.82, 0.96]); // Ascending +Z
+      this.addEscalator(-7.4, -3.2, -wellHalf, -1.0, 'z-', [1.00, 0.42, 0.60]); // Ascending -Z
+      this.addEscalator( 1.0,  wellHalf, -7.4, -3.2, 'x+', [0.26, 0.92, 0.56]); // Ascending +X
+      this.addEscalator(-wellHalf, -1.0,  3.2,  7.4, 'x-', [1.00, 0.74, 0.16]); // Ascending -X
+
+      // 4) 2F OVERLOOK KIOSKS & CHESTS (4 corners of 2nd-story mezzanine!)
+      const kioskPos = [
+        { x:  16.2, z:  16.2, col: [0.22, 0.92, 1.00] },
+        { x: -16.2, z:  16.2, col: [1.00, 0.44, 0.76] },
+        { x:  16.2, z: -16.2, col: [1.00, 0.80, 0.18] },
+        { x: -16.2, z: -16.2, col: [0.56, 0.42, 1.00] }
+      ];
+      kioskPos.forEach((kp, idx) => {
+        const kName = KIOSK_NAMES[idx % KIOSK_NAMES.length];
+        // Cute little kiosk counter base + neon topper behind the chest
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.55, z: kp.z, sx: 3.4, sy: 1.0, sz: 3.4, ry: 0.785, rz: 0, col: [0.24, 0.28, 0.40], unlit: false });
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 2.55, z: kp.z, sx: 3.8, sy: 0.42, sz: 3.8, ry: 0.785, rz: 0, col: kp.col, unlit: true });
+        // Place kiosk chest slightly toward the atrium walkway so players easily grab it
+        const cx = kp.x - Math.sign(kp.x) * 2.3;
+        const cz = kp.z - Math.sign(kp.z) * 2.3;
+        this.kiosks2F.push({ name: kName, x: cx, y: FLOOR2_Y, z: cz, col: kp.col });
+      });
+
+      // 5) 4 RANDOMIZED CONCOURSE WINGS (Floor 1)
+      const atrStart = mezOuter + 1.0;
+      const northLen = 40 + Math.floor(rng() * 7);
+      const southLen = 40 + Math.floor(rng() * 7);
+      const eastLen  = 40 + Math.floor(rng() * 10);
+      const westLen  = 40 + Math.floor(rng() * 10);
+
+      // Concourse carpet runners
+      this.visuals.push({ x: 0, y: 0.02, z: (mezOuter + northLen) * 0.5, sx: 5.6, sy: 0.05, sz: northLen - mezOuter, ry: 0, rz: 0, col: [0.95, 0.48, 0.36], unlit: false });
+      this.visuals.push({ x: 0, y: 0.02, z: -(mezOuter + southLen) * 0.5, sx: 5.6, sy: 0.05, sz: southLen - mezOuter, ry: 0, rz: 0, col: [0.95, 0.48, 0.36], unlit: false });
+      this.visuals.push({ x: (mezOuter + eastLen) * 0.5, y: 0.02, z: 0, sx: eastLen - mezOuter, sy: 0.05, sz: 5.6, ry: 0, rz: 0, col: [0.30, 0.80, 0.68], unlit: false });
+      this.visuals.push({ x: -(mezOuter + westLen) * 0.5, y: 0.02, z: 0, sx: westLen - mezOuter, sy: 0.05, sz: 5.6, ry: 0, rz: 0, col: [0.30, 0.80, 0.68], unlit: false });
+
+      // East wing end-cap wall (solid mall skylight glass/concrete)
+      this.addWall(eastLen, eastLen + 1.8, -(wingHalfW + 13), wingHalfW + 13, 0, 6.4, [0.64, 0.68, 0.76], 1);
+      // West wing end-cap wall + PINNED SECRET BACKROOMS DOOR ("EMPLOYEES ONLY")!
+      this.addWall(-(westLen + 1.8), -westLen, -(wingHalfW + 13), wingHalfW + 13, 0, 6.4, [0.64, 0.68, 0.76], 1);
+      this.addBackroomsDoor(-westLen, 0);
+
+      // 6) TWO LARGE SEARS-STYLE ANCHOR DEPARTMENT STORES (North & South Wing Ends!)
+      const anchorPair = ANCHOR_PAIRS[Math.floor(rng() * ANCHOR_PAIRS.length)];
+      this.addAnchorStore('north', northLen, wingHalfW, anchorPair[0], [0.98, 0.24, 0.32]);
+      this.addAnchorStore('south', southLen, wingHalfW, anchorPair[1], [0.22, 0.62, 1.00]);
+
+      this.spawnPoints.push(
+        { x: 0, z: northLen - 4 }, { x: 0, z: -(southLen - 4) },
+        { x: eastLen - 4, z: 0 },  { x: -(westLen - 4), z: 0 }
+      );
+
+      // 7) ENTERABLE INLINE SIDE STORES lining every concourse wing!
+      let storeIdx = 0;
+      const buildAlongZ = (z0, z1, wallX, dirX) => {
+        let cur = z0;
+        while (cur + 9.2 < z1) {
+          let len = 9.5 + Math.floor(rng() * 3.5);
+          if (cur + len > z1) len = z1 - cur;
+          const depth = 9 + Math.floor(rng() * 3.5);
+          const xA = wallX, xB = wallX + dirX * depth;
+          this.addStore(Math.min(xA, xB), Math.max(xA, xB), cur + 0.35, cur + len - 0.35, dirX > 0 ? 0 : 1, rng, storeIdx++);
+          cur += len;
+        }
+      };
+      const buildAlongX = (x0, x1, wallZ, dirZ) => {
+        let cur = x0;
+        while (cur + 9.2 < x1) {
+          let len = 9.5 + Math.floor(rng() * 3.5);
+          if (cur + len > x1) len = x1 - cur;
+          const depth = 9 + Math.floor(rng() * 3.5);
+          const zA = wallZ, zB = wallZ + dirZ * depth;
+          this.addStore(cur + 0.35, cur + len - 0.35, Math.min(zA, zB), Math.max(zA, zB), dirZ > 0 ? 2 : 3, rng, storeIdx++);
+          cur += len;
+        }
+      };
+
+      buildAlongZ(atrStart, northLen - 1.2,  wingHalfW, +1);
+      buildAlongZ(atrStart, northLen - 1.2, -wingHalfW, -1);
+      buildAlongZ(-(southLen - 1.2), -atrStart,  wingHalfW, +1);
+      buildAlongZ(-(southLen - 1.2), -atrStart, -wingHalfW, -1);
+      buildAlongX(atrStart, eastLen - 1.2,   wingHalfW, +1);
+      buildAlongX(atrStart, eastLen - 1.2,  -wingHalfW, -1);
+      buildAlongX(-(westLen - 1.2), -atrStart,   wingHalfW, +1);
+      buildAlongX(-(westLen - 1.2), -atrStart,  -wingHalfW, -1);
+
+      // Outer Mall Containment Walls
+      this.addWall(-ext, ext, ext - 1.2, ext + 1.2, 0, 8.0, [0.56, 0.62, 0.72], 0);
+      this.addWall(-ext, ext, -ext - 1.2, -ext + 1.2, 0, 8.0, [0.56, 0.62, 0.72], 0);
+      this.addWall(ext - 1.2, ext + 1.2, -ext, ext, 0, 8.0, [0.56, 0.62, 0.72], 0);
+      this.addWall(-ext - 1.2, -ext + 1.2, -ext, ext, 0, 8.0, [0.56, 0.62, 0.72], 0);
+
+      this.buildNavGrid();
+    }
+
+    addEscalator(minX, maxX, minZ, maxZ, dir, accent) {
+      this.ramps.push({ minX, maxX, minZ, maxZ, lowY: 0, highY: FLOOR2_Y, dir });
+      const cx = (minX + maxX) * 0.5;
+      const cz = (minZ + maxZ) * 0.5;
+      const wX = maxX - minX, wZ = maxZ - minZ;
+      const runLen = (dir === 'x+' || dir === 'x-') ? wX : wZ;
+      const width  = (dir === 'x+' || dir === 'x-') ? wZ : wX;
+      const ang = Math.atan2(FLOOR2_Y, runLen);
+      const hyp = Math.hypot(runLen, FLOOR2_Y);
+
+      // Map dir -> (ry, rz) so local +X ascends along dir!
+      let ry = 0, rz = ang;
+      if (dir === 'x+')      { ry = 0; rz = ang; }
+      else if (dir === 'x-') { ry = 0; rz = -ang; }
+      else if (dir === 'z+') { ry = -Math.PI * 0.5; rz = ang; }
+      else if (dir === 'z-') { ry =  Math.PI * 0.5; rz = ang; }
+
+      // Main sloped metallic ramp deck
+      this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 - 0.16, z: cz, sx: hyp + 0.3, sy: 0.34, sz: width, ry, rz, col: [0.34, 0.38, 0.46], unlit: false });
+      // Neon glowing escalator handrails on both sides
+      const sideOff = width * 0.5 - 0.18;
+      if (dir === 'x+' || dir === 'x-') {
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.55, z: cz - sideOff, sx: hyp, sy: 0.24, sz: 0.22, ry, rz, col: accent, unlit: true });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.55, z: cz + sideOff, sx: hyp, sy: 0.24, sz: 0.22, ry, rz, col: accent, unlit: true });
+      } else {
+        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.55, z: cz, sx: hyp, sy: 0.24, sz: 0.22, ry, rz, col: accent, unlit: true });
+        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.55, z: cz, sx: hyp, sy: 0.24, sz: 0.22, ry, rz, col: accent, unlit: true });
+      }
+
+      // Record base & top anchor waypoints for smart 2-story zombie pathing!
+      if (dir === 'z+') {
+        this.escalatorBases.push({ x: cx, z: minZ - 0.8, tx: cx, tz: maxZ + 1.4 });
+        this.escalatorTops.push({ x: cx, z: maxZ + 1.4, bx: cx, bz: minZ - 0.8 });
+      } else if (dir === 'z-') {
+        this.escalatorBases.push({ x: cx, z: maxZ + 0.8, tx: cx, tz: minZ - 1.4 });
+        this.escalatorTops.push({ x: cx, z: minZ - 1.4, bx: cx, bz: maxZ + 0.8 });
+      } else if (dir === 'x+') {
+        this.escalatorBases.push({ x: minX - 0.8, z: cz, tx: maxX + 1.4, tz: cz });
+        this.escalatorTops.push({ x: maxX + 1.4, z: cz, bx: minX - 0.8, bz: cz });
+      } else if (dir === 'x-') {
+        this.escalatorBases.push({ x: maxX + 0.8, z: cz, tx: minX - 1.4, tz: cz });
+        this.escalatorTops.push({ x: minX - 1.4, z: cz, bx: maxX + 0.8, bz: cz });
+      }
+    }
+
+    addAnchorStore(side, wingEnd, wingHalfW, name, neonCol) {
+      const halfW = 16.5;
+      const depth = 21.0;
+      const doorHalf = 5.6; // Wide SEARS-style department store entrance!
+      const h = 6.8;
+      const t = 1.0;
+      const wallCol = [0.88, 0.86, 0.82];
+      const isNorth = side === 'north';
+      const minZ = isNorth ? wingEnd : -(wingEnd + depth);
+      const maxZ = isNorth ? (wingEnd + depth) : -wingEnd;
+      const frontZ = isNorth ? minZ : maxZ;
+      const backZ = isNorth ? maxZ : minZ;
+      const centerZ = (minZ + maxZ) * 0.5;
+
+      // Department Store polished retail floor + crimson shrine plaza carpet
+      this.visuals.push({
+        x: 0, y: 0.03, z: centerZ,
+        sx: halfW * 2 - 1, sy: 0.05, sz: depth - 1, ry: 0, rz: 0,
+        col: [0.89, 0.88, 0.92], unlit: false
+      });
+      this.visuals.push({
+        x: 0, y: 0.05, z: centerZ,
+        sx: 9.0, sy: 0.05, sz: 9.0, ry: 0.785, rz: 0,
+        col: [0.48, 0.08, 0.14], unlit: false
+      });
+
+      // Front wall with wide department-store entrance + huge overhead neon fascia
+      this.addWall(-halfW, -doorHalf, frontZ - t * 0.5, frontZ + t * 0.5, 0, h, wallCol, 1);
+      this.addWall( doorHalf,  halfW, frontZ - t * 0.5, frontZ + t * 0.5, 0, h, wallCol, 1);
+      // Back & side walls
+      this.addWall(-halfW, halfW, backZ - t * 0.5, backZ + t * 0.5, 0, h, wallCol, 1);
+      this.addWall(-halfW, -halfW + t, minZ, maxZ, 0, h, wallCol, 1);
+      this.addWall( halfW - t, halfW, minZ, maxZ, 0, h, wallCol, 1);
+
+      // Massive glowing SEARS-style Neon Anchor Marquee Banner!
+      const signZ = isNorth ? frontZ - 0.55 : frontZ + 0.55;
+      this.visuals.push({ x: 0, y: h + 0.7, z: signZ, sx: 22.0, sy: 1.5, sz: 0.55, ry: 0, rz: 0, col: neonCol, unlit: true });
+      this.visuals.push({ x: 0, y: h - 0.1, z: frontZ, sx: doorHalf * 2 + 1.2, sy: 0.65, sz: 1.2, ry: 0, rz: 0, col: [0.16, 0.18, 0.26], unlit: false });
+
+      // 4 Interior Department Store Display Pillars
+      for (const px of [-8.8, 8.8]) {
+        for (const pzOff of [-4.6, 4.6]) {
+          const pz = centerZ + pzOff;
+          this.addWall(px - 1.1, px + 1.1, pz - 1.1, pz + 1.1, 0, h - 0.4, [0.94, 0.92, 0.88], 1);
+          this.visuals.push({ x: px, y: 2.3, z: pz, sx: 2.45, sy: 0.4, sz: 2.45, ry: 0, rz: 0, col: neonCol, unlit: true });
+        }
+      }
+
+      // Register as an Anchor Store (no normal cyan chest — contains a glowing Crimson RISK SHRINE!)
+      this.stores.push({
+        name, minX: -halfW, maxX: halfW, minZ, maxZ,
+        chestX: 0, chestY: 0, chestZ: centerZ,
+        doorX: 0, doorZ: frontZ, col: neonCol, isAnchor: true, floor: 1
+      });
+      this.shrines.push({
+        id: `shrine_${side}`, name, x: 0, y: 0, z: centerZ, triggered: false
+      });
+    }
+
+    addBackroomsDoor(wallX, z) {
+      // Moody fluorescent yellow-lit locked "EMPLOYEES ONLY" maintenance door at the West wing end!
+      const dx = wallX + 0.25;
+      this.visuals.push({ x: dx, y: 2.1, z, sx: 0.45, sy: 4.2, sz: 3.4, ry: 0, rz: 0, col: [0.92, 0.84, 0.34], unlit: false });
+      this.visuals.push({ x: dx + 0.18, y: 1.9, z, sx: 0.22, sy: 3.6, sz: 2.3, ry: 0, rz: 0, col: [0.68, 0.62, 0.38], unlit: false });
+      // Buzzing yellow fluorescent strip above door + yellow spill mat on floor
+      this.visuals.push({ x: dx + 0.35, y: 4.35, z, sx: 0.4, sy: 0.32, sz: 3.8, ry: 0, rz: 0, col: [1.0, 0.94, 0.28], unlit: true });
+      this.visuals.push({ x: dx + 1.8, y: 0.05, z, sx: 3.2, sy: 0.04, sz: 4.0, ry: 0, rz: 0, col: [0.98, 0.88, 0.26], unlit: true });
+      this.backroomsDoor = { x: dx + 0.6, y: 0, z };
+    }
+
+    addWall(minX, maxX, minZ, maxZ, minY, maxY, col, floor = 1) {
+      if (maxX - minX < 0.15 || maxZ - minZ < 0.15) return;
+      const h = maxY - minY;
+      this.walls.push({ minX, maxX, minZ, maxZ, minY, maxY, col, floor });
+      this.visuals.push({
+        x: (minX + maxX) * 0.5, y: minY + h * 0.5, z: (minZ + maxZ) * 0.5,
+        sx: maxX - minX, sy: h, sz: maxZ - minZ, ry: 0, rz: 0, col, unlit: false
+      });
+    }
+
+    addStore(minX, maxX, minZ, maxZ, doorSide, rng, idx) {
+      const theme = NEON_PALETTE[idx % NEON_PALETTE.length];
+      const name = STORE_NAMES[(idx + Math.floor(rng() * STORE_NAMES.length)) % STORE_NAMES.length];
+      const t = 0.72, h = 4.5, doorW = 4.2;
+      const wallCol = [0.91, 0.90, 0.86];
+
+      this.visuals.push({
+        x: (minX + maxX) * 0.5, y: 0.03, z: (minZ + maxZ) * 0.5,
+        sx: maxX - minX - 0.5, sy: 0.05, sz: maxZ - minZ - 0.5, ry: 0, rz: 0,
+        col: [theme[0] * 0.35 + 0.65, theme[1] * 0.35 + 0.65, theme[2] * 0.35 + 0.65], unlit: false
+      });
+
+      let doorX = 0, doorZ = 0, chestX = (minX + maxX) * 0.5, chestZ = (minZ + maxZ) * 0.5;
+      const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
+
+      if (doorSide === 0) {
+        this.addWall(minX, minX + t, minZ, midZ - doorW * 0.5, 0, h, wallCol, 1);
+        this.addWall(minX, minX + t, midZ + doorW * 0.5, maxZ, 0, h, wallCol, 1);
+        this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
+        this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
+        this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
+        this.visuals.push({ x: minX - 0.08, y: h + 0.45, z: midZ, sx: 0.35, sy: 0.85, sz: maxZ - minZ - 0.4, ry: 0, rz: 0, col: theme, unlit: true });
+        doorX = minX; doorZ = midZ; chestX = maxX - 2.4; chestZ = midZ;
+      } else if (doorSide === 1) {
+        this.addWall(maxX - t, maxX, minZ, midZ - doorW * 0.5, 0, h, wallCol, 1);
+        this.addWall(maxX - t, maxX, midZ + doorW * 0.5, maxZ, 0, h, wallCol, 1);
+        this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
+        this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
+        this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
+        this.visuals.push({ x: maxX + 0.08, y: h + 0.45, z: midZ, sx: 0.35, sy: 0.85, sz: maxZ - minZ - 0.4, ry: 0, rz: 0, col: theme, unlit: true });
+        doorX = maxX; doorZ = midZ; chestX = minX + 2.4; chestZ = midZ;
+      } else if (doorSide === 2) {
+        this.addWall(minX, midX - doorW * 0.5, minZ, minZ + t, 0, h, wallCol, 1);
+        this.addWall(midX + doorW * 0.5, maxX, minZ, minZ + t, 0, h, wallCol, 1);
+        this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
+        this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
+        this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
+        this.visuals.push({ x: midX, y: h + 0.45, z: minZ - 0.08, sx: maxX - minX - 0.4, sy: 0.85, sz: 0.35, ry: 0, rz: 0, col: theme, unlit: true });
+        doorX = midX; doorZ = minZ; chestX = midX; chestZ = maxZ - 2.4;
+      } else {
+        this.addWall(minX, midX - doorW * 0.5, maxZ - t, maxZ, 0, h, wallCol, 1);
+        this.addWall(midX + doorW * 0.5, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
+        this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
+        this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
+        this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
+        this.visuals.push({ x: midX, y: h + 0.45, z: maxZ + 0.08, sx: maxX - minX - 0.4, sy: 0.85, sz: 0.35, ry: 0, rz: 0, col: theme, unlit: true });
+        doorX = midX; doorZ = maxZ; chestX = midX; chestZ = minZ + 2.4;
+      }
+
+      this.stores.push({ name, minX, maxX, minZ, maxZ, chestX, chestY: 0, chestZ, doorX, doorZ, col: theme, isAnchor: false, floor: 1 });
+    }
+
+    buildNavGrid() {
+      const span = this.halfExtent * 2;
+      this.gridW = Math.ceil(span / this.cellSize);
+      this.gridH = Math.ceil(span / this.cellSize);
+      const n = this.gridW * this.gridH;
+      this.blocked = new Uint8Array(n);
+      this.dist = new Int16Array(n);
+      this.flowX = new Float32Array(n);
+      this.flowZ = new Float32Array(n);
+
+      for (let gz = 0; gz < this.gridH; gz++) {
+        for (let gx = 0; gx < this.gridW; gx++) {
+          const wx = -this.halfExtent + (gx + 0.5) * this.cellSize;
+          const wz = -this.halfExtent + (gz + 0.5) * this.cellSize;
+          let hit = 0;
+          for (let i = 0; i < this.walls.length; i++) {
+            const w = this.walls[i];
+            if (w.minY > 1.5) continue; // Ignore Floor 2 walls for Floor 1 nav grid!
+            if (wx + 0.35 > w.minX && wx - 0.35 < w.maxX && wz + 0.35 > w.minZ && wz - 0.35 < w.maxZ) {
+              hit = 1; break;
+            }
+          }
+          this.blocked[gz * this.gridW + gx] = hit;
+        }
+      }
+    }
+
+    rebuildFlow(px, py, pz) {
+      const W = this.gridW, H = this.gridH;
+      this.dist.fill(30000);
+      let head = 0, tail = 0;
+
+      const enqueueWorld = (wx, wz) => {
+        const sx = Math.max(0, Math.min(W - 1, Math.floor((wx + this.halfExtent) / this.cellSize)));
+        const sz = Math.max(0, Math.min(H - 1, Math.floor((wz + this.halfExtent) / this.cellSize)));
+        const idx = sz * W + sx;
+        if (this.dist[idx] > 0) {
+          this.dist[idx] = 0;
+          this.bfsQueue[tail++] = idx;
+        }
+      };
+
+      // If player is on Floor 2, guide Floor 1 zombies directly to the 4 criss-cross escalator bases!
+      if (py >= 3.2) {
+        for (const eb of this.escalatorBases) enqueueWorld(eb.x, eb.z);
+      } else {
+        enqueueWorld(px, pz);
+      }
+
+      while (head < tail) {
+        const cur = this.bfsQueue[head++];
+        const cx = cur % W, cz = (cur / W) | 0;
+        const nd = this.dist[cur] + 1;
+        if (cx + 1 < W) { const ni = cur + 1; if (!this.blocked[ni] && this.dist[ni] > nd) { this.dist[ni] = nd; this.bfsQueue[tail++] = ni; } }
+        if (cx - 1 >= 0) { const ni = cur - 1; if (!this.blocked[ni] && this.dist[ni] > nd) { this.dist[ni] = nd; this.bfsQueue[tail++] = ni; } }
+        if (cz + 1 < H) { const ni = cur + W; if (!this.blocked[ni] && this.dist[ni] > nd) { this.dist[ni] = nd; this.bfsQueue[tail++] = ni; } }
+        if (cz - 1 >= 0) { const ni = cur - W; if (!this.blocked[ni] && this.dist[ni] > nd) { this.dist[ni] = nd; this.bfsQueue[tail++] = ni; } }
+      }
+
+      for (let gz = 0; gz < H; gz++) {
+        for (let gx = 0; gx < W; gx++) {
+          const idx = gz * W + gx;
+          if (this.blocked[idx]) { this.flowX[idx] = 0; this.flowZ[idx] = 0; continue; }
+          let best = this.dist[idx], bx = 0, bz = 0;
+          for (let dz = -1; dz <= 1; dz++) {
+            const nz = gz + dz; if (nz < 0 || nz >= H) continue;
+            for (let dx = -1; dx <= 1; dx++) {
+              if (!dx && !dz) continue;
+              const nx = gx + dx; if (nx < 0 || nx >= W) continue;
+              const ni = nz * W + nx;
+              if (!this.blocked[ni] && this.dist[ni] < best) { best = this.dist[ni]; bx = dx; bz = dz; }
+            }
+          }
+          const len = Math.hypot(bx, bz);
+          this.flowX[idx] = len > 0 ? bx / len : 0;
+          this.flowZ[idx] = len > 0 ? bz / len : 0;
+        }
+      }
+    }
+
+    sampleFlow(wx, wz) {
+      const gx = Math.max(0, Math.min(this.gridW - 1, Math.floor((wx + this.halfExtent) / this.cellSize)));
+      const gz = Math.max(0, Math.min(this.gridH - 1, Math.floor((wz + this.halfExtent) / this.cellSize)));
+      const idx = gz * this.gridW + gx;
+      return [this.flowX[idx], this.flowZ[idx]];
+    }
+
+    resolveWalls(x, z, y, r) {
+      const lim = this.halfExtent - 1.5 - r;
+      if (x < -lim) x = -lim; else if (x > lim) x = lim;
+      if (z < -lim) z = -lim; else if (z > lim) z = lim;
+      const walls = this.walls;
+      for (let i = 0; i < walls.length; i++) {
+        const w = walls[i];
+        // Vertical overlap check — allows walking cleanly under Floor 2 AND vaulting OVER 2F railings!
+        if (y + 1.8 <= w.minY || y + 0.14 >= w.maxY) continue;
+        if (x + r <= w.minX || x - r >= w.maxX || z + r <= w.minZ || z - r >= w.maxZ) continue;
+        const nx = Math.max(w.minX, Math.min(x, w.maxX));
+        const nz = Math.max(w.minZ, Math.min(z, w.maxZ));
+        const dx = x - nx, dz = z - nz;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < r * r) {
+          if (dSq > 1e-6) {
+            const d = Math.sqrt(dSq), push = r - d;
+            x += (dx / d) * push; z += (dz / d) * push;
+          } else {
+            const dl = Math.abs(x - w.minX), dr = Math.abs(w.maxX - x);
+            const db = Math.abs(z - w.minZ), dt = Math.abs(w.maxZ - z);
+            const m = Math.min(dl, dr, db, dt);
+            if (m === dl) x = w.minX - r; else if (m === dr) x = w.maxX + r;
+            else if (m === db) z = w.minZ - r; else z = w.maxZ + r;
+          }
+        }
+      }
+      return [x, z];
+    }
+
+    sampleFloor(x, z, curY = 0) {
+      let bestY = 0, slopeX = 0, slopeZ = 0;
+      const maxReach = curY + 1.45;
+      for (let i = 0; i < this.ramps.length; i++) {
+        const rp = this.ramps[i];
+        if (x >= rp.minX && x <= rp.maxX && z >= rp.minZ && z <= rp.maxZ) {
+          let y = rp.highY, sx = 0, sz = 0;
+          if (rp.dir === 'x+') {
+            const t = Math.max(0, Math.min(1, (x - rp.minX) / Math.max(0.01, rp.maxX - rp.minX)));
+            y = rp.lowY + (rp.highY - rp.lowY) * t;
+            sx = -1;
+          } else if (rp.dir === 'x-') {
+            const t = Math.max(0, Math.min(1, (rp.maxX - x) / Math.max(0.01, rp.maxX - rp.minX)));
+            y = rp.lowY + (rp.highY - rp.lowY) * t;
+            sx = 1;
+          } else if (rp.dir === 'z+') {
+            const t = Math.max(0, Math.min(1, (z - rp.minZ) / Math.max(0.01, rp.maxZ - rp.minZ)));
+            y = rp.lowY + (rp.highY - rp.lowY) * t;
+            sz = -1;
+          } else if (rp.dir === 'z-') {
+            const t = Math.max(0, Math.min(1, (rp.maxZ - z) / Math.max(0.01, rp.maxZ - rp.minZ)));
+            y = rp.lowY + (rp.highY - rp.lowY) * t;
+            sz = 1;
+          }
+          if (y <= maxReach && y > bestY) {
+            bestY = y; slopeX = sx; slopeZ = sz;
+          }
+        }
+      }
+      return [bestY, slopeX, slopeZ];
+    }
+
+    getLocationInfo(x, y, z) {
+      if (y >= 3.2) return { floor: '2F', label: 'MEZZANINE', isAnchor: false, inStore: false };
+      for (let i = 0; i < this.stores.length; i++) {
+        const s = this.stores[i];
+        if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
+          return { floor: '1F', label: s.name, isAnchor: s.isAnchor, inStore: true };
+        }
+      }
+      if (Math.abs(x) < 20.5 && Math.abs(z) < 20.5) {
+        return { floor: '1F', label: 'GRAND ATRIUM', isAnchor: false, inStore: false };
+      }
+      return { floor: '1F', label: 'CONCOURSE', isAnchor: false, inStore: false };
+    }
+  }
+
+  // =========================================================================
+  // 5. PURE WEBGL2 INSTANCED 3D TOON ENGINE (ZERO EXTERNAL DEPENDENCIES!)
+  // =========================================================================
+  const MAX_INSTANCES = 9500;
+  const glCanvas = document.getElementById('glCanvas');
+  const fxCanvas = document.getElementById('fxCanvas');
+  const fxCtx = fxCanvas.getContext('2d');
+  const mapCanvas = document.getElementById('minimapCanvas');
+  const mapCtx = mapCanvas.getContext('2d');
+  const gl = glCanvas.getContext('webgl2', { antialias: true, powerPreference: 'high-performance' });
+
+  if (!gl) {
+    document.body.innerHTML = '<div class="p-8 text-center text-white text-xl font-bold">WebGL2 is required to play the 3D browser prototype.</div>';
+    throw new Error('WebGL2 unavailable');
+  }
+
+  const VS_SRC = `#version 300 es
+    precision highp float;
+    layout(location=0) in vec3 aPos;
+    layout(location=1) in vec3 aNorm;
+    layout(location=2) in vec4 aM0;
+    layout(location=3) in vec4 aM1;
+    layout(location=4) in vec4 aM2;
+    layout(location=5) in vec4 aM3;
+    layout(location=6) in vec4 aColor;
+
+    uniform mat4 uViewProj;
+    out vec3 vNorm;
+    out vec3 vWorldPos;
+    out vec4 vColor;
+
+    void main() {
+      mat4 M = mat4(aM0, aM1, aM2, aM3);
+      vec4 wp = M * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNorm = normalize(mat3(M) * aNorm);
+      vColor = aColor;
+      gl_Position = uViewProj * wp;
+    }
+  `;
+
+  const FS_SRC = `#version 300 es
+    precision highp float;
+    in vec3 vNorm;
+    in vec3 vWorldPos;
+    in vec4 vColor;
+    uniform vec3 uCamPos;
+    out vec4 outColor;
+
+    void main() {
+      vec3 col = vColor.rgb;
+      float alpha = abs(vColor.a);
+      if (vColor.a > 0.0) {
+        vec3 n = normalize(vNorm);
+        vec3 lightDir = normalize(vec3(0.45, 0.85, 0.35));
+        float ndl = dot(n, lightDir);
+        float band = ndl > 0.22 ? 1.0 : (ndl > -0.15 ? 0.80 : 0.62);
+        float hemi = 0.86 + 0.14 * n.y;
+        col = col * band * hemi;
+      }
+      float dist = length(vWorldPos - uCamPos);
+      float fog = smoothstep(64.0, 165.0, dist);
+      vec3 fogCol = vec3(0.62, 0.82, 0.96);
+      outColor = vec4(mix(col, fogCol, fog * 0.78), alpha);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const s = gl.createShader(type);
+    gl.shaderSource(s, src);
+    gl.compileShader(s);
+    if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+    return s;
+  }
+  const prog = gl.createProgram();
+  gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
+  gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
+  gl.linkProgram(prog);
+  const uViewProjLoc = gl.getUniformLocation(prog, 'uViewProj');
+  const uCamPosLoc = gl.getUniformLocation(prog, 'uCamPos');
+
+  const CUBE_VERTS = new Float32Array([
+    -0.5,-0.5, 0.5, 0,0,1,  0.5,-0.5, 0.5, 0,0,1,  0.5, 0.5, 0.5, 0,0,1,
+    -0.5,-0.5, 0.5, 0,0,1,  0.5, 0.5, 0.5, 0,0,1, -0.5, 0.5, 0.5, 0,0,1,
+     0.5,-0.5,-0.5, 0,0,-1,-0.5,-0.5,-0.5, 0,0,-1,-0.5, 0.5,-0.5, 0,0,-1,
+     0.5,-0.5,-0.5, 0,0,-1,-0.5, 0.5,-0.5, 0,0,-1, 0.5, 0.5,-0.5, 0,0,-1,
+     0.5,-0.5, 0.5, 1,0,0,  0.5,-0.5,-0.5, 1,0,0,  0.5, 0.5,-0.5, 1,0,0,
+     0.5,-0.5, 0.5, 1,0,0,  0.5, 0.5,-0.5, 1,0,0,  0.5, 0.5, 0.5, 1,0,0,
+    -0.5,-0.5,-0.5,-1,0,0, -0.5,-0.5, 0.5,-1,0,0, -0.5, 0.5, 0.5,-1,0,0,
+    -0.5,-0.5,-0.5,-1,0,0, -0.5, 0.5, 0.5,-1,0,0, -0.5, 0.5,-0.5,-1,0,0,
+    -0.5, 0.5, 0.5, 0,1,0,  0.5, 0.5, 0.5, 0,1,0,  0.5, 0.5,-0.5, 0,1,0,
+    -0.5, 0.5, 0.5, 0,1,0,  0.5, 0.5,-0.5, 0,1,0, -0.5, 0.5,-0.5, 0,1,0,
+    -0.5,-0.5,-0.5, 0,-1,0, 0.5,-0.5,-0.5, 0,-1,0, 0.5,-0.5, 0.5, 0,-1,0,
+    -0.5,-0.5,-0.5, 0,-1,0, 0.5,-0.5, 0.5, 0,-1,0,-0.5,-0.5, 0.5, 0,-1,0,
+  ]);
+
+  const vao = gl.createVertexArray();
+  gl.bindVertexArray(vao);
+  const vbo = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, vbo);
+  gl.bufferData(gl.ARRAY_BUFFER, CUBE_VERTS, gl.STATIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 24, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 3, gl.FLOAT, false, 24, 12);
+
+  const FLOATS_PER_INST = 20;
+  const instData = new Float32Array(MAX_INSTANCES * FLOATS_PER_INST);
+  let instCount = 0;
+  const instBuf = gl.createBuffer();
+  gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+  gl.bufferData(gl.ARRAY_BUFFER, instData.byteLength, gl.DYNAMIC_DRAW);
+  for (let c = 0; c < 4; c++) {
+    gl.enableVertexAttribArray(2 + c);
+    gl.vertexAttribPointer(2 + c, 4, gl.FLOAT, false, 80, c * 16);
+    gl.vertexAttribDivisor(2 + c, 1);
+  }
+  gl.enableVertexAttribArray(6);
+  gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 80, 64);
+  gl.vertexAttribDivisor(6, 1);
+
+  function pushBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0) {
+    if (instCount >= MAX_INSTANCES) return;
+    const o = instCount * FLOATS_PER_INST;
+    const cy = Math.cos(ry), syr = Math.sin(ry);
+    const cz = Math.cos(rz), szr = Math.sin(rz);
+    instData[o + 0] = (cy * cz) * sx;
+    instData[o + 1] = (szr) * sx;
+    instData[o + 2] = (-syr * cz) * sx;
+    instData[o + 3] = 0;
+    instData[o + 4] = (-cy * szr) * sy;
+    instData[o + 5] = (cz) * sy;
+    instData[o + 6] = (syr * szr) * sy;
+    instData[o + 7] = 0;
+    instData[o + 8] = (syr) * sz;
+    instData[o + 9] = 0;
+    instData[o + 10] = (cy) * sz;
+    instData[o + 11] = 0;
+    instData[o + 12] = x;
+    instData[o + 13] = y;
+    instData[o + 14] = z;
+    instData[o + 15] = 1;
+    instData[o + 16] = r;
+    instData[o + 17] = g;
+    instData[o + 18] = b;
+    instData[o + 19] = a;
+    instCount++;
+  }
+
+  // Camera & Raycast Matrix Math
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1.0 / Math.tan(fovRad * 0.5);
+    const nf = 1 / (near - far);
+    return new Float32Array([
+      f / aspect, 0, 0, 0,
+      0, f, 0, 0,
+      0, 0, (far + near) * nf, -1,
+      0, 0, 2 * far * near * nf, 0
+    ]);
+  }
+  function mat4LookAt(ex, ey, ez, cx, cy, cz) {
+    let zx = ex - cx, zy = ey - cy, zz = ez - cz;
+    let zl = Math.hypot(zx, zy, zz) || 1; zx /= zl; zy /= zl; zz /= zl;
+    let xx = zz, xy = 0, xz = -zx;
+    let xl = Math.hypot(xx, xy, xz) || 1; xx /= xl; xy /= xl; xz /= xl;
+    const yx = zy * xz - zz * xy, yy = zz * xx - zx * xz, yz = zx * xy - zy * xx;
+    return new Float32Array([
+      xx, yx, zx, 0,
+      xy, yy, zy, 0,
+      xz, yz, zz, 0,
+      -(xx * ex + xy * ey + xz * ez),
+      -(yx * ex + yy * ey + yz * ez),
+      -(zx * ex + zy * ey + zz * ez),
+      1
+    ]);
+  }
+  function mat4Mul(a, b) {
+    const out = new Float32Array(16);
+    for (let col = 0; col < 4; col++) {
+      for (let row = 0; row < 4; row++) {
+        out[col * 4 + row] =
+          a[row] * b[col * 4] +
+          a[4 + row] * b[col * 4 + 1] +
+          a[8 + row] * b[col * 4 + 2] +
+          a[12 + row] * b[col * 4 + 3];
+      }
+    }
+    return out;
+  }
+  function mat4Invert(m) {
+    const inv = new Float32Array(16);
+    inv[0] = m[5]*m[10]*m[15] - m[5]*m[11]*m[14] - m[9]*m[6]*m[15] + m[9]*m[7]*m[14] + m[13]*m[6]*m[11] - m[13]*m[7]*m[10];
+    inv[4] = -m[4]*m[10]*m[15] + m[4]*m[11]*m[14] + m[8]*m[6]*m[15] - m[8]*m[7]*m[14] - m[12]*m[6]*m[11] + m[12]*m[7]*m[10];
+    inv[8] = m[4]*m[9]*m[15] - m[4]*m[11]*m[13] - m[8]*m[5]*m[15] + m[8]*m[7]*m[13] + m[12]*m[5]*m[11] - m[12]*m[7]*m[9];
+    inv[12] = -m[4]*m[9]*m[14] + m[4]*m[10]*m[13] + m[8]*m[5]*m[14] - m[8]*m[6]*m[13] - m[12]*m[5]*m[10] + m[12]*m[6]*m[9];
+    inv[1] = -m[1]*m[10]*m[15] + m[1]*m[11]*m[14] + m[9]*m[2]*m[15] - m[9]*m[3]*m[14] - m[13]*m[2]*m[11] + m[13]*m[3]*m[10];
+    inv[5] = m[0]*m[10]*m[15] - m[0]*m[11]*m[14] - m[8]*m[2]*m[15] + m[8]*m[3]*m[14] + m[12]*m[2]*m[11] - m[12]*m[3]*m[10];
+    inv[9] = -m[0]*m[9]*m[15] + m[0]*m[11]*m[13] + m[8]*m[1]*m[15] - m[8]*m[3]*m[13] - m[12]*m[1]*m[11] + m[12]*m[3]*m[9];
+    inv[13] = m[0]*m[9]*m[14] - m[0]*m[10]*m[13] - m[8]*m[1]*m[14] + m[8]*m[2]*m[13] + m[12]*m[1]*m[10] - m[12]*m[2]*m[9];
+    inv[2] = m[1]*m[6]*m[15] - m[1]*m[7]*m[14] - m[5]*m[2]*m[15] + m[5]*m[3]*m[14] + m[13]*m[2]*m[7] - m[13]*m[3]*m[6];
+    inv[6] = -m[0]*m[6]*m[15] + m[0]*m[7]*m[14] + m[4]*m[2]*m[15] - m[4]*m[3]*m[14] - m[12]*m[2]*m[7] + m[12]*m[3]*m[6];
+    inv[10] = m[0]*m[5]*m[15] - m[0]*m[7]*m[13] - m[4]*m[1]*m[15] + m[4]*m[3]*m[13] + m[12]*m[1]*m[7] - m[12]*m[3]*m[5];
+    inv[14] = -m[0]*m[5]*m[14] + m[0]*m[6]*m[13] + m[4]*m[1]*m[14] - m[4]*m[2]*m[13] - m[12]*m[1]*m[6] + m[12]*m[2]*m[5];
+    inv[3] = -m[1]*m[6]*m[11] + m[1]*m[7]*m[10] + m[5]*m[2]*m[11] - m[5]*m[3]*m[10] - m[9]*m[2]*m[7] + m[9]*m[3]*m[6];
+    inv[7] = m[0]*m[6]*m[11] - m[0]*m[7]*m[10] - m[4]*m[2]*m[11] + m[4]*m[3]*m[10] + m[8]*m[2]*m[7] - m[8]*m[3]*m[6];
+    inv[11] = -m[0]*m[5]*m[11] + m[0]*m[7]*m[9] + m[4]*m[1]*m[11] - m[4]*m[3]*m[9] - m[8]*m[1]*m[7] + m[8]*m[3]*m[5];
+    inv[15] = m[0]*m[5]*m[10] - m[0]*m[6]*m[9] - m[4]*m[1]*m[10] + m[4]*m[2]*m[9] + m[8]*m[1]*m[6] - m[8]*m[2]*m[5];
+    let det = m[0]*inv[0] + m[1]*inv[4] + m[2]*inv[8] + m[3]*inv[12];
+    if (Math.abs(det) < 1e-8) return null;
+    det = 1.0 / det;
+    for (let i = 0; i < 16; i++) inv[i] *= det;
+    return inv;
+  }
+
+  let viewProj = new Float32Array(16);
+  let invViewProj = null;
+  let camPos = [0, 22, 26];
+
+  function projectToScreen(wx, wy, wz) {
+    const m = viewProj;
+    const x = m[0] * wx + m[4] * wy + m[8] * wz + m[12];
+    const y = m[1] * wx + m[5] * wy + m[9] * wz + m[13];
+    const w = m[3] * wx + m[7] * wy + m[11] * wz + m[15];
+    if (w <= 0.1) return null;
+    return [
+      (x / w * 0.5 + 0.5) * fxCanvas.width,
+      (0.5 - y / w * 0.5) * fxCanvas.height
+    ];
+  }
+
+  function raycastMouseToPlane(clientX, clientY, planeY) {
+    if (!invViewProj) return null;
+    const nx = (clientX / Math.max(1, window.innerWidth)) * 2 - 1;
+    const ny = 1 - (clientY / Math.max(1, window.innerHeight)) * 2;
+    const unproj = (nz) => {
+      const m = invViewProj;
+      const x = m[0]*nx + m[4]*ny + m[8]*nz + m[12];
+      const y = m[1]*nx + m[5]*ny + m[9]*nz + m[13];
+      const z = m[2]*nx + m[6]*ny + m[10]*nz + m[14];
+      const w = m[3]*nx + m[7]*ny + m[11]*nz + m[15];
+      return w !== 0 ? [x / w, y / w, z / w] : [0, 0, 0];
+    };
+    const p0 = unproj(-1), p1 = unproj(1);
+    const dx = p1[0] - p0[0], dy = p1[1] - p0[1], dz = p1[2] - p0[2];
+    if (Math.abs(dy) < 1e-5) return null;
+    const t = (planeY - p0[1]) / dy;
+    if (t <= 0) return null;
+    return [p0[0] + dx * t, planeY, p0[2] + dz * t];
+  }
+
+  // =========================================================================
+  // 6. CORE GAMEPLAY STATE
+  // =========================================================================
+  const mall = new MallWorld();
+  let selectedCharId = 'buck';
+  let mallSeed = Math.floor(1000 + Math.random() * 8999);
+  let gameState = 'menu';
+  let run = null;
+  let zombies = [];
+  let projectiles = [];
+  let firePools = [];
+  let lightningArcs = [];
+  let xpGems = [];
+  let crates = [];
+  let particles = [];
+  let floatTexts = [];
+  let activeChoices = [];
+  let activeBoss = null;
+
+  const keys = {};
+  let autoFire = false;
+  let mouseLeftDown = false;
+  let draggingCam = false;
+  let mouseClientX = window.innerWidth * 0.5, mouseClientY = window.innerHeight * 0.45;
+  let lastDragX = 0, lastDragY = 0;
+
+  function makeNewRun(charObj) {
+    return {
+      char: charObj,
+      x: 0, y: 0.1, z: 0, vx: 0, vy: 0, vz: 0,
+      facingYaw: 0, aimYaw: 0, aimX: 0, aimY: 0.8, aimZ: -8,
+      camYaw: 0, camPitch: 0.84, // ~48° elevated above-player twin-stick camera!
+      grounded: true, jumpsUsed: 0, sliding: false, slideTimer: 0,
+      invuln: 0, shake: 0, auraFlash: 0, orbitAngle: 0, backroomsCooldown: 0,
+      elapsed: 0, level: 1, xp: 0, xpNext: 22, kills: 0, bossKills: 0, cratesOpened: 0,
+      hp: charObj.hp, maxHp: charObj.hp,
+      speed: charObj.speed, skaterBonus: 0,
+      armor: charObj.armor, thorns: 0,
+      dmgMult: 1, atkSpd: 1, sizeMult: 1, kbMult: 1,
+      critChance: charObj.crit, critDmg: 1.85,
+      pickupRad: 5.0, xpMult: 1, luck: 0,
+      eliteDmgMult: 1, airDmgBonus: 0, slideBoost: 1,
+      bonusProjs: 0, bonusBounces: 0, extraJumps: charObj.extraJumps,
+      fryerChance: 0, microwaveChance: 0, vampHeal: 0, vampCount: 0,
+      weapons: [{
+        baseId: charObj.weapon, data: WEAPONS[charObj.weapon], evolved: false,
+        level: 1, dmgBonus: 1, cdMult: 1, sizeBonus: 1,
+        bonusProj: 0, bonusBounce: 0, timer: 0.05, coilTimer: 0.15
+      }],
+      items: {},
+      spawnAccum: 0, flowTimer: 0, bossTimer: 34, swarmTimer: 48, bossCycle: 0,
+      bannerText: '', bannerTimer: 0, hasFiredOnce: false
+    };
+  }
+
+  function showBanner(msg, dur = 3.8) {
+    if (!run) return;
+    run.bannerText = msg;
+    run.bannerTimer = dur;
+    const el = document.getElementById('bannerBox');
+    el.textContent = msg;
+    el.classList.remove('hidden');
+  }
+
+  function startRun() {
+    SFX.unlock();
+    const charObj = CHARACTERS.find(c => c.id === selectedCharId) || CHARACTERS[0];
+    mall.generate(mallSeed);
+    run = makeNewRun(charObj);
+    zombies = [];
+    projectiles = [];
+    firePools = [];
+    lightningArcs = [];
+    xpGems = [];
+    crates = [];
+    particles = [];
+    floatTexts = [];
+    activeBoss = null;
+
+    // 1F Inline Store Chests
+    for (const s of mall.stores) {
+      if (s.isAnchor) continue;
+      crates.push({ x: s.chestX, y: 0, z: s.chestZ, isBoss: false, is2F: false, opened: false, label: s.name });
+    }
+    // 2F Mezzanine Overlook Kiosk Chests!
+    for (const k of mall.kiosks2F) {
+      crates.push({ x: k.x, y: k.y, z: k.z, isBoss: false, is2F: true, opened: false, label: k.name });
+    }
+
+    mall.rebuildFlow(0, 0, 0);
+    spawnHordeBurst(34, false);
+
+    gameState = 'playing';
+    glCanvas.classList.add('playing-cursor');
+    document.getElementById('menuOverlay').classList.add('hidden');
+    document.getElementById('gameOverOverlay').classList.add('hidden');
+    document.getElementById('draftOverlay').classList.add('hidden');
+    document.getElementById('hudLayer').classList.remove('hidden');
+    document.getElementById('hudSeedLabel').textContent = `MALL #${mallSeed}`;
+    document.getElementById('hudCharName').textContent = charObj.name.toUpperCase();
+    document.getElementById('hudCharBadge').style.background = charObj.accentHex;
+    refreshHudInventory();
+    showBanner('HOLD LEFT-CLICK (OR ARROW KEYS) TO AIM & SHOOT! Raid 2F Kiosks & Anchor Risk Shrines!', 5.0);
+  }
+
+  function spawnHordeBurst(count, fastBias, nearPos = null) {
+    const mins = run ? run.elapsed / 60 : 0;
+    for (let i = 0; i < count && zombies.length < 520; i++) spawnZombie(mins, fastBias, nearPos);
+  }
+
+  function pickSpawnPos(nearPos = null) {
+    if (nearPos) {
+      for (let t = 0; t < 8; t++) {
+        const a = Math.random() * Math.PI * 2;
+        const d = 6.5 + Math.random() * 8.5;
+        const [rx, rz] = mall.resolveWalls(nearPos.x + Math.cos(a) * d, nearPos.z + Math.sin(a) * d, 0, 0.8);
+        if (Math.hypot(rx - run.x, rz - run.z) > 5.0) return [rx, rz];
+      }
+    }
+    for (let t = 0; t < 8; t++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = 20 + Math.random() * 16;
+      const [rx, rz] = mall.resolveWalls(run.x + Math.cos(a) * d, run.z + Math.sin(a) * d, 0, 0.8);
+      if (Math.hypot(rx - run.x, rz - run.z) > 14.0) return [rx, rz];
+    }
+    const sp = mall.spawnPoints[Math.floor(Math.random() * mall.spawnPoints.length)];
+    return [sp.x, sp.z];
+  }
+
+  function spawnZombie(mins, fastBias = false, nearPos = null, forcedKind = null) {
+    const [x, z] = pickSpawnPos(nearPos);
+    const r = Math.random();
+    let kind = forcedKind || 'shambler';
+    if (!forcedKind) {
+      if (fastBias && r < 0.45) kind = 'jogger';
+      else if (r < 0.22) kind = 'jogger';
+      else if (r < 0.35 && mins > 0.25) kind = 'cop';
+      else if (r < 0.50) kind = 'biter';
+    }
+    const hpScale = 1 + mins * 0.45;
+    const zObj = {
+      x, y: 0, z, kx: 0, kz: 0, kind, isBoss: false, isShrineBoss: false,
+      flash: 0, phase: Math.random() * 6.28, ability: 0, name: ''
+    };
+    if (kind === 'shambler') {
+      Object.assign(zObj, { hp: 24 * hpScale, maxHp: 24 * hpScale, spd: 4.8, rad: 0.52, dmg: 9, scale: 1.0,
+        col: [0.25 + Math.random() * 0.25, 0.62 + Math.random() * 0.2, 0.35 + Math.random() * 0.3] });
+    } else if (kind === 'jogger') {
+      Object.assign(zObj, { hp: 18 * hpScale, maxHp: 18 * hpScale, spd: 7.5, rad: 0.46, dmg: 8, scale: 0.92, col: [0.96, 0.24, 0.62] });
+    } else if (kind === 'cop') {
+      Object.assign(zObj, { hp: 76 * hpScale, maxHp: 76 * hpScale, spd: 4.0, rad: 0.72, dmg: 15, scale: 1.32, col: [0.20, 0.42, 0.88] });
+    } else {
+      Object.assign(zObj, { hp: 14 * hpScale, maxHp: 14 * hpScale, spd: 7.0, rad: 0.38, dmg: 7, scale: 0.68, col: [0.62, 0.96, 0.24] });
+    }
+    zombies.push(zObj);
+  }
+
+  function spawnMiniboss(nearPos = null, isShrineBoss = false) {
+    if (!run) return;
+    if (activeBoss && !isShrineBoss) return;
+    const [x, z] = pickSpawnPos(nearPos);
+    const mins = run.elapsed / 60;
+    const hpScale = (1 + mins * 0.7) * (isShrineBoss ? 1.18 : 1.0);
+    const pick = run.bossCycle % 3;
+    run.bossCycle++;
+    const specs = [
+      { name: 'BIG CHOMP — Food Court Glutton', hp: 540, spd: 4.9, rad: 1.4, dmg: 22, scale: 2.35, col: [0.98, 0.44, 0.14] },
+      { name: 'MANAGER KAREN — Mega-Screamer',  hp: 470, spd: 6.4, rad: 1.25, dmg: 19, scale: 2.15, col: [0.94, 0.18, 0.78] },
+      { name: 'JANITOR JUGGERNAUT — Floor Buffer', hp: 700, spd: 4.3, rad: 1.5, dmg: 25, scale: 2.55, col: [0.18, 0.84, 0.78] }
+    ];
+    const s = specs[pick];
+    const boss = {
+      x, y: 0, z, kx: 0, kz: 0, kind: 'boss', isBoss: true, isShrineBoss,
+      hp: s.hp * hpScale, maxHp: s.hp * hpScale, spd: s.spd, rad: s.rad,
+      dmg: s.dmg, scale: s.scale, col: isShrineBoss ? [0.96, 0.16, 0.26] : s.col,
+      name: isShrineBoss ? `ANCHOR OVERLORD: ${s.name}` : s.name,
+      flash: 0, phase: 0, ability: 3.0
+    };
+    zombies.push(boss);
+    activeBoss = boss;
+    SFX.boss();
+    if (!isShrineBoss) showBanner(`MINIBOSS: ${boss.name}! Crush for a Golden Supply Crate!`, 4.5);
+  }
+
+  function triggerRiskShrine(shrine) {
+    shrine.triggered = true;
+    SFX.shrine();
+    run.shake = 1.2;
+    spawnParticles(shrine.x, 1.8, shrine.z, [1.0, 0.18, 0.26], 34, 15);
+    const mins = run.elapsed / 60;
+    for (let i = 0; i < 16 && zombies.length < 520; i++) spawnZombie(mins, true, shrine, 'jogger');
+    for (let i = 0; i < 6 && zombies.length < 520; i++) spawnZombie(mins, false, shrine, 'cop');
+    spawnMiniboss(shrine, true);
+    showBanner(`${shrine.name} RISK SHRINE ACTIVATED! ELITE AMBUSH + ANCHOR MINIBOSS FOR DOUBLE GOLDEN LOOT!`, 5.2);
+  }
+
+  function spawnParticles(x, y, z, col, count = 6, spd = 7) {
+    for (let i = 0; i < count && particles.length < 380; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const v = (0.4 + Math.random() * 0.8) * spd;
+      particles.push({
+        x, y, z,
+        vx: Math.cos(a) * v, vy: 3 + Math.random() * 6, vz: Math.sin(a) * v,
+        life: 0.35 + Math.random() * 0.25, maxLife: 0.6, size: 0.22 + Math.random() * 0.22, col
+      });
+    }
+  }
+
+  function addFloatText(x, y, z, text, color = '#ffffff', big = false) {
+    if (floatTexts.length > 60) floatTexts.shift();
+    floatTexts.push({ x, y, z, text, color, big, life: 0.65, maxLife: 0.65 });
+  }
+
+  function damageZombie(z, baseDmg, kbx, kbz, canProc = true) {
+    if (!z || z.hp <= 0) return;
+    const isCrit = Math.random() < run.critChance;
+    let mult = run.dmgMult;
+    if (run.char.id === 'tina') mult += run.skaterBonus * 0.055;
+    if (!run.grounded && run.airDmgBonus > 0) mult += run.airDmgBonus;
+    if (z.isBoss || z.kind === 'cop') mult *= run.eliteDmgMult;
+    const dmg = Math.round(baseDmg * mult * (isCrit ? run.critDmg : 1));
+
+    z.hp -= dmg;
+    z.flash = 1.0;
+    const kbRes = z.isBoss ? 0.14 : (z.kind === 'cop' ? 0.45 : 1.0);
+    z.kx += kbx * kbRes * run.kbMult;
+    z.kz += kbz * kbRes * run.kbMult;
+    addFloatText(z.x, z.y + z.scale * 1.6, z.z, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffd038' : '#ffffff', isCrit);
+
+    if (canProc && run.fryerChance > 0 && Math.random() < run.fryerChance) {
+      damageInRadius(z.x, z.y, z.z, 3.8, dmg * 0.65, 5, false);
+      spawnParticles(z.x, z.y + 0.8, z.z, [1.0, 0.55, 0.1], 8, 9);
+    }
+
+    if (z.hp <= 0) {
+      run.kills++;
+      SFX.splat();
+      spawnParticles(z.x, z.y + 0.9, z.z, [0.42, 0.92, 0.30], z.isBoss ? 26 : 5, z.isBoss ? 13 : 6.5);
+      xpGems.push({ x: z.x, y: z.y + 0.45, z: z.z, val: z.isBoss ? 60 : (z.kind === 'cop' ? 12 : 4), mag: false });
+
+      if (run.vampHeal > 0) {
+        run.vampCount++;
+        if (run.vampCount >= 8) {
+          run.vampCount = 0;
+          run.hp = Math.min(run.maxHp, run.hp + run.vampHeal);
+        }
+      }
+
+      if (canProc && run.microwaveChance > 0 && Math.random() < run.microwaveChance) {
+        triggerChainLightning(z, dmg * 1.15, 3);
+      }
+
+      if (z.isBoss) {
+        if (activeBoss === z) activeBoss = null;
+        run.bossKills++;
+        const gy = mall.sampleFloor(z.x, z.z, z.y)[0];
+        crates.push({ x: z.x, y: gy, z: z.z, isBoss: true, is2F: gy >= 3.0, opened: false, label: z.name });
+        if (z.isShrineBoss) {
+          // Huge Risk Shrine Payoff: Second Golden Supply Crate + XP Shower!
+          crates.push({ x: z.x + 2.4, y: gy, z: z.z + 1.4, isBoss: true, is2F: gy >= 3.0, opened: false, label: 'ANCHOR JACKPOT CRATE' });
+          for (let k = 0; k < 10; k++) {
+            const a = (k / 10) * Math.PI * 2;
+            xpGems.push({ x: z.x + Math.cos(a) * 2.2, y: gy + 0.5, z: z.z + Math.sin(a) * 2.2, val: 14, mag: false });
+          }
+          showBanner('ANCHOR OVERLORD CRUSHED! DOUBLE GOLDEN SUPPLY CRATES DROPPED!', 5.0);
+        } else {
+          showBanner('MINIBOSS CRUSHED! Grab the Golden Supply Crate!', 4.5);
+        }
+        SFX.crate();
+      }
+    }
+  }
+
+  function triggerChainLightning(originZ, dmg, hops = 3) {
+    let cur = originZ;
+    const hitSet = new Set([originZ]);
+    SFX.zap();
+    for (let h = 0; h < hops; h++) {
+      let best = null, bestSq = 9.5 * 9.5;
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (z.hp <= 0 || hitSet.has(z) || Math.abs(z.y - cur.y) > 3.2) continue;
+        const dx = z.x - cur.x, dz = z.z - cur.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq < bestSq) { bestSq = dSq; best = z; }
+      }
+      if (!best) break;
+      hitSet.add(best);
+      lightningArcs.push({
+        x0: cur.x, y0: cur.y + 1.1, z0: cur.z,
+        x1: best.x, y1: best.y + 1.1, z1: best.z,
+        life: 0.16, maxLife: 0.16
+      });
+      damageZombie(best, dmg, 0, 0, false);
+      cur = best;
+    }
+  }
+
+  function damageInRadius(cx, cy, cz, rad, baseDmg, kb, canProc = true) {
+    const rSq = rad * rad;
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
+      if (z.hp <= 0 || Math.abs(z.y - cy) > 3.0) continue;
+      const dx = z.x - cx, dz = z.z - cz;
+      const dSq = dx * dx + dz * dz;
+      if (dSq <= rSq) {
+        const d = Math.sqrt(dSq) || 1;
+        damageZombie(z, baseDmg, (dx / d) * kb, (dz / d) * kb, canProc);
+      }
+    }
+  }
+
+  function findNearestZombie(x, y, z, maxRange, exclude = null) {
+    let best = null, bestSq = maxRange * maxRange;
+    for (let i = 0; i < zombies.length; i++) {
+      const zObj = zombies[i];
+      if (zObj.hp <= 0 || zObj === exclude || Math.abs(zObj.y - y) > 2.8) continue;
+      const dx = zObj.x - x, dz = zObj.z - z;
+      const dSq = dx * dx + dz * dz;
+      if (dSq < bestSq) { bestSq = dSq; best = zObj; }
+    }
+    return best;
+  }
+
+  // =========================================================================
+  // 7. TWIN-STICK AIMED WEAPONS + HACKJOB EVOLUTION DRAFT SYSTEM
+  // =========================================================================
+  function fireWeapon(w) {
+    const d = w.data;
+    const dmg = d.dmg * w.dmgBonus;
+    const size = d.size * w.sizeBonus * run.sizeMult;
+    const count = Math.max(1, d.count + w.bonusProj + run.bonusProjs);
+    const baseAng = run.aimYaw; // STRICTLY aimed toward the 3D twin-stick reticle!
+
+    if (d.isAura) {
+      SFX.zap();
+      damageInRadius(run.x, run.y, run.z, d.range * size, dmg, d.kb);
+      run.auraFlash = 1.0;
+      return;
+    }
+
+    const spawnP = (ang, life, extra = {}) => {
+      const ox = extra.offsetX || 0, oz = extra.offsetZ || 0;
+      projectiles.push({
+        x: run.x + ox, y: run.y + 1.15, z: run.z + oz,
+        vx: Math.sin(ang) * d.speed, vz: Math.cos(ang) * d.speed,
+        dmg, kb: d.kb, rad: (extra.rad || 0.34) * size, life, maxLife: life,
+        bounces: extra.bounces || 0, pierce: extra.pierce || 0,
+        boom: !!d.isBoomerang, chainsaw: !!d.isChainsaw,
+        explosive: !!d.isExplosive, smallBlast: !!d.smallBlast,
+        pierceExplode: !!d.pierceExplode,
+        molotov: !!d.isMolotov, blueNapalm: !!d.isBlueNapalm,
+        leavesEmbers: !!d.leavesEmbers, chainLightning: !!d.chainLightning,
+        col: d.color, lastHit: null
+      });
+    };
+
+    const bid = w.baseId;
+    if (bid === 'shotgun') {
+      SFX.shot(true);
+      const spread = w.evolved ? 0.72 : 0.60;
+      for (let i = 0; i < count; i++) {
+        const t = count > 1 ? (i / (count - 1) - 0.5) : 0;
+        spawnP(baseAng + t * spread + (Math.random() - 0.5) * 0.06, w.evolved ? 0.52 : 0.42, {
+          rad: w.evolved ? 0.38 : 0.30, pierce: d.pierce
+        });
+      }
+    } else if (bid === 'revolver') {
+      SFX.shot(false);
+      for (let i = 0; i < count; i++) {
+        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.11, 0.85, {
+          rad: w.evolved ? 0.35 : 0.28, bounces: d.bounces + w.bonusBounce + run.bonusBounces
+        });
+      }
+    } else if (bid === 'hatchet') {
+      SFX.shot(false);
+      for (let i = 0; i < count; i++) {
+        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.34, w.evolved ? 1.50 : 1.25, {
+          rad: w.evolved ? 0.85 : 0.64, pierce: 99
+        });
+      }
+    } else if (bid === 'smg') {
+      SFX.shot(false);
+      const rx = Math.cos(baseAng), rz = -Math.sin(baseAng);
+      for (let i = 0; i < count; i++) {
+        const side = w.evolved ? ((i % 2 === 0 ? -1 : 1) * 0.38) : 0;
+        const jitter = (Math.random() - 0.5) * (w.evolved ? 0.09 : 0.12);
+        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.06 + jitter, 0.68, {
+          rad: 0.26, pierce: d.pierce, offsetX: rx * side, offsetZ: rz * side
+        });
+      }
+    } else if (bid === 'rifle') {
+      SFX.shot(true);
+      for (let i = 0; i < count; i++) {
+        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.08, 0.90, {
+          rad: w.evolved ? 0.44 : 0.32, pierce: d.pierce
+        });
+      }
+    } else if (bid === 'nailgun') {
+      SFX.shot(w.evolved);
+      for (let i = 0; i < count; i++) {
+        const t = count > 1 ? (i / (count - 1) - 0.5) : 0;
+        spawnP(baseAng + t * 0.28 + (Math.random() - 0.5) * 0.05, 0.64, {
+          rad: w.evolved ? 0.40 : 0.26, pierce: d.pierce
+        });
+      }
+    } else if (bid === 'molotov') {
+      SFX.shot(false);
+      // Aim distance scales life so bottles shatter right near your aim reticle!
+      const aimDist = Math.max(4, Math.min(d.range, Math.hypot(run.aimX - run.x, run.aimZ - run.z)));
+      const flightLife = aimDist / d.speed;
+      for (let i = 0; i < count; i++) {
+        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.30, flightLife, { rad: w.evolved ? 0.52 : 0.42 });
+      }
+    }
+  }
+
+  function getReadyHackJobs() {
+    if (!run) return [];
+    return run.weapons.filter(w => {
+      if (w.evolved || w.level < 3) return false;
+      const baseW = WEAPONS[w.baseId];
+      return baseW && baseW.catalyst && (run.items[baseW.catalyst] || 0) >= 1;
+    });
+  }
+
+  function rollRarity(luckBonus = 0) {
+    const r = Math.random() * 100;
+    const leg = Math.min(28, 4 + (run.luck + luckBonus) * 18);
+    const epi = Math.min(35, 13 + (run.luck + luckBonus) * 18);
+    const rar = Math.min(38, 24 + (run.luck + luckBonus) * 12);
+    const unc = 28;
+    if (r < leg) return 'legendary';
+    if (r < leg + epi) return 'epic';
+    if (r < leg + epi + rar) return 'rare';
+    if (r < leg + epi + rar + unc) return 'uncommon';
+    return 'common';
+  }
+
+  function buildRecipeBadge(choice) {
+    if (choice.kind === 'hackjob') {
+      const bw = WEAPONS[choice.baseId];
+      const cat = ITEMS.find(x => x.id === bw.catalyst);
+      return `<div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/70 text-[11px] font-black text-amber-200 flex items-center gap-1.5">
+        <span>RECIPE COMPLETE:</span> ${bw.name} Lv.3+ + ${cat.name}
+      </div>`;
+    }
+    if (choice.kind === 'newWeapon' || choice.kind === 'upgWeapon') {
+      const bw = WEAPONS[choice.weaponId];
+      const ew = run.weapons.find(w => w.baseId === choice.weaponId);
+      if (ew && ew.evolved) {
+        return `<div class="mt-2.5 px-2 py-1 rounded-lg bg-orange-500/20 border border-orange-400/60 text-[10px] font-black text-orange-200">EVOLVED HACKJOB • POWER BOOST</div>`;
+      }
+      const cat = ITEMS.find(x => x.id === bw.catalyst);
+      const hasCat = (run.items[bw.catalyst] || 0) > 0;
+      return `<div class="mt-2.5 px-2 py-1 rounded-lg ${hasCat ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200' : 'bg-slate-950/70 border-slate-700 text-slate-300'} border text-[10px] font-bold flex items-center gap-1.5">
+        ${iconHtml(cat.icon, 'w-5 h-5')}
+        <span>HACKJOB: + <b>${cat.name}</b> → <span class="text-amber-300">${bw.hackjob.name}</span>${hasCat ? ' (OWNED!)' : ''}</span>
+      </div>`;
+    }
+    if (choice.kind === 'item') {
+      const it = ITEMS.find(x => x.id === choice.itemId);
+      if (it && it.catalystFor) {
+        const bw = WEAPONS[it.catalystFor];
+        const ew = run.weapons.find(w => w.baseId === it.catalystFor);
+        const owned = !!ew;
+        return `<div class="mt-2.5 px-2 py-1 rounded-lg ${owned ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-950/70 border-slate-700 text-slate-300'} border text-[10px] font-bold flex items-center gap-1.5">
+          ${iconHtml(bw.icon, 'w-5 h-5')}
+          <span>HACKJOB CATALYST: <b>${bw.name}</b> → <span class="text-amber-300">${bw.hackjob.name}</span>${owned ? (ew.level >= 3 ? ' (EVOLVES NEXT!)' : ` (OWNED Lv.${ew.level})`) : ''}</span>
+        </div>`;
+      }
+    }
+    return '';
+  }
+
+  function openDraft(mode, headerTitle, headerBadge) {
+    gameState = 'draft';
+    mouseLeftDown = false;
+    draggingCam = false;
+    glCanvas.classList.remove('playing-cursor');
+    activeChoices = [];
+    const allWeapons = Object.values(WEAPONS);
+    const readyHacks = getReadyHackJobs();
+
+    // Helpful pool of catalyst items for currently-owned unevolved weapons!
+    const neededCatalysts = run.weapons
+      .filter(w => !w.evolved)
+      .map(w => ITEMS.find(it => it.id === WEAPONS[w.baseId].catalyst))
+      .filter(it => it && !(run.items[it.id] > 0));
+
+    for (let i = 0; i < 3; i++) {
+      // GUARANTEED HACKJOB EVOLUTION IN SLOT 1!
+      if (i === 0 && readyHacks.length > 0) {
+        const hw = readyHacks[0];
+        const hj = WEAPONS[hw.baseId].hackjob;
+        activeChoices.push({
+          kind: 'hackjob', baseId: hw.baseId, icon: hj.icon, rarity: 'hackjob',
+          title: hj.name, sub: 'HACKJOB EVOLUTION!', desc: hj.desc
+        });
+        continue;
+      }
+
+      if (mode === 'crate') {
+        const isBoss = headerBadge.includes('MINIBOSS') || headerBadge.includes('ANCHOR');
+        const luckAdd = isBoss ? 0.65 : 0.32;
+        const unowned = allWeapons.filter(w => !run.weapons.some(ew => ew.baseId === w.id));
+        if (i === 0 && run.weapons.length < 4 && unowned.length > 0 && Math.random() < (isBoss ? 0.72 : 0.45)) {
+          const w = unowned[Math.floor(Math.random() * unowned.length)];
+          activeChoices.push({
+            kind: 'newWeapon', weaponId: w.id, icon: w.icon, rarity: 'epic',
+            title: w.name, sub: `CRATE WEAPON • ${w.tag}`, desc: w.desc
+          });
+          continue;
+        }
+        // Smart Catalyst bias in slot 1 if player owns a weapon missing its catalyst!
+        if (i === 1 && neededCatalysts.length > 0 && Math.random() < 0.62) {
+          const cat = neededCatalysts[Math.floor(Math.random() * neededCatalysts.length)];
+          activeChoices.push({
+            kind: 'item', itemId: cat.id, icon: cat.icon, rarity: cat.rarity,
+            title: cat.name, sub: 'HACKJOB CATALYST ITEM', desc: cat.desc
+          });
+          continue;
+        }
+        const rar = rollRarity(luckAdd);
+        let pool = ITEMS.filter(it => it.rarity === rar || (rar === 'uncommon' && it.rarity === 'common'));
+        if (!pool.length) pool = ITEMS;
+        const item = pool[Math.floor(Math.random() * pool.length)];
+        activeChoices.push({
+          kind: 'item', itemId: item.id, icon: item.icon, rarity: item.rarity,
+          title: item.name, sub: `${RARITY[item.rarity].name} ITEM`, desc: item.desc
+        });
+      } else {
+        const rar = rollRarity(0);
+        const roll = Math.random();
+        const unowned = allWeapons.filter(w => !run.weapons.some(ew => ew.baseId === w.id));
+        // Offer a helpful Catalyst item occasionally on Level-Up too!
+        if (i === 2 && neededCatalysts.length > 0 && Math.random() < 0.34) {
+          const cat = neededCatalysts[Math.floor(Math.random() * neededCatalysts.length)];
+          activeChoices.push({
+            kind: 'item', itemId: cat.id, icon: cat.icon, rarity: cat.rarity,
+            title: cat.name, sub: 'HACKJOB CATALYST ITEM', desc: cat.desc
+          });
+        } else if (roll < 0.28 && run.weapons.length < 4 && unowned.length > 0) {
+          const w = unowned[Math.floor(Math.random() * unowned.length)];
+          activeChoices.push({
+            kind: 'newWeapon', weaponId: w.id, icon: w.icon, rarity: 'rare',
+            title: w.name, sub: `NEW WEAPON • ${w.tag}`, desc: w.desc
+          });
+        } else if (roll < 0.72) {
+          const ew = run.weapons[Math.floor(Math.random() * run.weapons.length)];
+          activeChoices.push({
+            kind: 'upgWeapon', weaponId: ew.baseId, icon: ew.data.icon, rarity: rar,
+            title: `${ew.data.name} Lv.${ew.level + 1}`,
+            sub: `${RARITY[rar].name} WEAPON UPGRADE`,
+            desc: `Boosts Damage, Fire Rate & Size (${RARITY[rar].mult}x rarity power)${rar === 'rare' || rar === 'epic' || rar === 'legendary' ? ' +1 Projectile!' : ''}`
+          });
+        } else {
+          const t = TOMES[Math.floor(Math.random() * TOMES.length)];
+          activeChoices.push({
+            kind: 'tome', tomeId: t.id, icon: 'tome', rarity: rar,
+            title: t.name, sub: `${RARITY[rar].name} STAT TOME`,
+            desc: `${t.desc} (${RARITY[rar].mult}x rarity scaling)`
+          });
+        }
+      }
+    }
+
+    document.getElementById('draftBadge').textContent = readyHacks.length > 0 ? '🔥 HACKJOB EVOLUTION READY!' : headerBadge;
+    document.getElementById('draftTitle').textContent = headerTitle;
+    const container = document.getElementById('draftCards');
+    container.innerHTML = '';
+    activeChoices.forEach((c, idx) => {
+      const rInfo = RARITY[c.rarity];
+      const isHack = c.kind === 'hackjob';
+      const btn = document.createElement('button');
+      btn.className = `toon-card ${isHack ? 'hackjob-card' : ''} cursor-pointer text-left rounded-2xl p-4 bg-gradient-to-b ${rInfo.bg} flex flex-col justify-between min-h-[250px]`;
+      btn.style.borderColor = rInfo.border;
+      btn.innerHTML = `
+        <div>
+          <div class="flex items-center justify-between mb-2">
+            <span class="text-[11px] font-black tracking-wider uppercase" style="color:${rInfo.hex}">${c.sub}</span>
+            <span class="text-xs font-black px-2 py-0.5 rounded bg-slate-950/80 text-white border border-slate-700">${idx + 1}</span>
+          </div>
+          <div class="flex items-center gap-3 mb-2.5">
+            <div class="w-14 h-14 rounded-xl bg-slate-950/75 border-2 p-1.5 flex items-center justify-center shrink-0" style="border-color:${rInfo.border}">
+              ${iconHtml(c.icon, 'w-11 h-11')}
+            </div>
+            <div class="text-lg sm:text-xl font-black text-white leading-tight">${c.title}</div>
+          </div>
+          <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${c.desc}</p>
+          ${buildRecipeBadge(c)}
+        </div>
+        <div class="mt-4 pt-2 border-t border-white/10 text-xs font-black tracking-wide uppercase" style="color:${rInfo.hex}">
+          ${isHack ? '⚡ FORGE HACKJOB EVOLUTION →' : 'SERVE IT UP →'}
+        </div>
+      `;
+      btn.onclick = () => selectDraft(idx);
+      container.appendChild(btn);
+    });
+    document.getElementById('draftOverlay').classList.remove('hidden');
+  }
+
+  function selectDraft(idx) {
+    const c = activeChoices[idx];
+    if (!c) return;
+    const m = RARITY[c.rarity].mult;
+    if (c.kind === 'hackjob') {
+      const ew = run.weapons.find(w => w.baseId === c.baseId);
+      if (ew) {
+        ew.evolved = true;
+        ew.data = WEAPONS[c.baseId].hackjob;
+        ew.level++;
+        ew.dmgBonus += 0.35;
+        SFX.hackjob();
+        run.shake = 0.8;
+        spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.78, 0.16], 28, 13);
+        showBanner(`HACKJOB FORGED: ${ew.data.name.toUpperCase()}!`, 4.8);
+      }
+    } else if (c.kind === 'newWeapon') {
+      run.weapons.push({
+        baseId: c.weaponId, data: WEAPONS[c.weaponId], evolved: false,
+        level: 1, dmgBonus: 1, cdMult: 1, sizeBonus: 1,
+        bonusProj: 0, bonusBounce: 0, timer: 0.08, coilTimer: 0.15
+      });
+    } else if (c.kind === 'upgWeapon') {
+      const ew = run.weapons.find(w => w.baseId === c.weaponId);
+      if (ew) {
+        ew.level++;
+        ew.dmgBonus += 0.20 * m;
+        ew.cdMult = Math.max(0.28, ew.cdMult * (1 - 0.06 * Math.min(m, 2.2)));
+        ew.sizeBonus += 0.08 * m;
+        if (m >= 1.75 || ew.level % 2 === 0) ew.bonusProj++;
+      }
+    } else if (c.kind === 'tome') {
+      if (c.tomeId === 'lead') run.dmgMult += 0.15 * m;
+      else if (c.tomeId === 'finger') run.atkSpd += 0.13 * m;
+      else if (c.tomeId === 'qty') run.bonusProjs += (m >= 2.25 ? 2 : 1);
+      else if (c.tomeId === 'cardio') { run.speed += 0.85 * m; run.slideBoost += 0.12 * m; }
+      else if (c.tomeId === 'thicc') { run.maxHp += 24 * m; run.hp = Math.min(run.maxHp, run.hp + 24 * m + 18); run.armor = Math.min(0.75, run.armor + 0.03 * m); }
+      else if (c.tomeId === 'magnet') { run.pickupRad += 1.8 * m; run.xpMult += 0.14 * m; }
+      else if (c.tomeId === 'crit') { run.critChance += 0.08 * m; run.critDmg += 0.20 * m; }
+    } else if (c.kind === 'item') {
+      run.items[c.itemId] = (run.items[c.itemId] || 0) + 1;
+      switch (c.itemId) {
+        case 'spraypaint':   run.maxHp += 28; run.hp = Math.min(run.maxHp, run.hp + 35); break;
+        case 'battery':      run.atkSpd += 0.16; run.critChance += 0.12; break;
+        case 'ducttape':     run.sizeMult += 0.22; run.kbMult += 0.20; break;
+        case 'sneakers':     run.extraJumps += 1; run.speed *= 1.08; break;
+        case 'doublemag':    run.bonusProjs += 1; run.atkSpd += 0.10; break;
+        case 'binoculars':   run.critChance += 0.20; run.critDmg += 0.25; break;
+        case 'prybar':       run.eliteDmgMult += 0.35; run.dmgMult += 0.15; break;
+        case 'lighterfluid': run.dmgMult += 0.18; run.sizeMult += 0.20; break;
+        case 'slushie':      run.speed *= 1.12; run.slideBoost += 0.22; break;
+        case 'coupons':      run.xpMult += 0.24; break;
+        case 'magnet':       run.pickupRad *= 1.48; break;
+        case 'fryer':        run.fryerChance = Math.min(0.85, run.fryerChance + 0.22); break;
+        case 'smoothie':     run.vampHeal += 2; break;
+        case 'buffet':       run.bonusProjs += 2; run.dmgMult += 0.28; run.atkSpd += 0.22; break;
+        case 'microwave':    run.microwaveChance = Math.min(0.85, run.microwaveChance + 0.28); break;
+        case 'vip':          run.level += 2; run.luck += 0.35; run.dmgMult += 0.15; run.speed *= 1.12; break;
+      }
+    }
+    document.getElementById('draftOverlay').classList.add('hidden');
+    refreshHudInventory();
+    glCanvas.classList.add('playing-cursor');
+    gameState = 'playing';
+  }
+
+  function refreshHudInventory() {
+    if (!run) return;
+    const wWrap = document.getElementById('hudWeapons');
+    wWrap.innerHTML = run.weapons.map(w => {
+      const hasCat = !w.evolved && (run.items[WEAPONS[w.baseId].catalyst] || 0) > 0;
+      const ready = hasCat && w.level >= 3;
+      const borderCol = w.evolved ? '#ffd038' : w.data.hex;
+      const bgCls = w.evolved ? 'bg-gradient-to-r from-amber-900/95 to-orange-950/95' : 'bg-[#121726]/92';
+      return `
+        <div class="px-2 py-1 rounded-xl ${bgCls} border-2 text-xs font-black flex items-center gap-1.5 shadow-lg" style="border-color:${borderCol}">
+          ${iconHtml(w.data.icon, 'w-6 h-6')}
+          <div class="leading-tight">
+            <div class="flex items-center gap-1">
+              <span class="${w.evolved ? 'text-amber-300' : 'text-white'}">${w.data.name}</span>
+              <span class="text-[10px] text-amber-300">Lv.${w.level}</span>
+            </div>
+            ${w.evolved ? '<div class="text-[9px] text-orange-300 tracking-wider">HACKJOB EVOLVED</div>' :
+              (ready ? '<div class="text-[9px] text-emerald-300">★ HACKJOB READY!</div>' :
+              (hasCat ? `<div class="text-[9px] text-cyan-300">Catalyst Ready (Need Lv.3)</div>` : ''))}
+          </div>
+        </div>
+      `;
+    }).join('');
+
+    const iWrap = document.getElementById('hudItems');
+    const entries = Object.entries(run.items);
+    iWrap.innerHTML = entries.map(([id, cnt]) => {
+      const it = ITEMS.find(x => x.id === id);
+      const col = RARITY[it.rarity].hex;
+      return `<span class="px-1.5 py-0.5 rounded-lg bg-slate-900/92 border text-[10px] font-bold flex items-center gap-1" style="border-color:${col};color:${col}">
+        ${iconHtml(it.icon, 'w-4 h-4')}
+        <span>${it.name}${cnt > 1 ? ' ×' + cnt : ''}</span>
+      </span>`;
+    }).join('');
+    document.getElementById('hudJumps').textContent = run.extraJumps + 1;
+  }
+
+  // =========================================================================
+  // 8. MAIN SIMULATION TICK (2-STORY PHYSICS + TWIN-STICK AIMING + HORDE AI)
+  // =========================================================================
+  function tickGame(dt) {
+    run.elapsed += dt;
+    if (run.invuln > 0) run.invuln -= dt;
+    if (run.shake > 0) run.shake = Math.max(0, run.shake - dt * 2.8);
+    if (run.auraFlash > 0) run.auraFlash = Math.max(0, run.auraFlash - dt * 3.2);
+    if (run.backroomsCooldown > 0) run.backroomsCooldown -= dt;
+    run.orbitAngle += dt * 4.4;
+
+    if (run.bannerTimer > 0) {
+      run.bannerTimer -= dt;
+      if (run.bannerTimer <= 0) document.getElementById('bannerBox').classList.add('hidden');
+    }
+
+    // Camera Q/E keyboard rotation
+    if (keys['KeyQ']) run.camYaw += 2.2 * dt;
+    if (keys['KeyE']) run.camYaw -= 2.2 * dt;
+
+    // Movement Input (WASD strictly — Arrow keys are reserved for twin-stick aiming & shooting!)
+    let inX = 0, inZ = 0;
+    if (keys['KeyW']) inZ -= 1;
+    if (keys['KeyS']) inZ += 1;
+    if (keys['KeyA']) inX -= 1;
+    if (keys['KeyD']) inX += 1;
+    const inLen = Math.hypot(inX, inZ);
+    if (inLen > 0) { inX /= inLen; inZ /= inLen; }
+
+    const sYaw = Math.sin(run.camYaw), cYaw = Math.cos(run.camYaw);
+    const fwdX = -sYaw, fwdZ = -cYaw;
+    const rightX = cYaw, rightZ = -sYaw;
+    const moveX = rightX * inX - fwdX * inZ;
+    const moveZ = rightZ * inX - fwdZ * inZ;
+
+    // Skater Tina momentum passive
+    if (run.char.id === 'tina') {
+      if (inLen > 0.1 || run.sliding) run.skaterBonus = Math.min(9.5, run.skaterBonus + dt * 1.6);
+      else run.skaterBonus = Math.max(0, run.skaterBonus - dt * 3.2);
+    }
+
+    // Escalator Slide (Shift / Ctrl)
+    const wantSlide = keys['ShiftLeft'] || keys['ShiftRight'] || keys['ControlLeft'] || keys['ControlRight'];
+    if (wantSlide && !run.sliding && inLen > 0.1 && run.slideTimer <= 0) {
+      run.sliding = true;
+      run.slideTimer = 0.52;
+      const burst = (run.speed + run.skaterBonus) * 1.68 * run.slideBoost;
+      run.vx = moveX * burst;
+      run.vz = moveZ * burst;
+    }
+    if (run.sliding) {
+      run.slideTimer -= dt;
+      if (!wantSlide || run.slideTimer <= 0) run.sliding = false;
+    } else {
+      if (run.slideTimer > -0.3) run.slideTimer -= dt;
+      const spd = run.speed + run.skaterBonus;
+      const acc = run.grounded ? 16 : 7.5;
+      run.vx += (moveX * spd - run.vx) * Math.min(1, acc * dt);
+      run.vz += (moveZ * spd - run.vz) * Math.min(1, acc * dt);
+    }
+
+    run.vy -= 29 * dt;
+    run.x += run.vx * dt;
+    run.z += run.vz * dt;
+    [run.x, run.z] = mall.resolveWalls(run.x, run.z, run.y, 0.55);
+
+    const [floorY, slopeX, slopeZ] = mall.sampleFloor(run.x, run.z, run.y);
+    run.y += run.vy * dt;
+    if (run.y <= floorY) {
+      run.y = floorY;
+      run.vy = 0;
+      run.grounded = true;
+      run.jumpsUsed = 0;
+      // Megabonk-style downhill escalator slide turbo boost!
+      if (run.sliding && (slopeX !== 0 || slopeZ !== 0)) {
+        run.vx += slopeX * 32 * dt;
+        run.vz += slopeZ * 32 * dt;
+      }
+    } else {
+      run.grounded = false;
+    }
+
+    // TWIN-STICK AIMING: Arrow keys OR Mouse Raycast onto player's horizontal plane (Y = run.y + 0.8)
+    let arrowX = 0, arrowZ = 0;
+    if (keys['ArrowUp'])    arrowZ -= 1;
+    if (keys['ArrowDown'])  arrowZ += 1;
+    if (keys['ArrowLeft'])  arrowX -= 1;
+    if (keys['ArrowRight']) arrowX += 1;
+    const arrowAiming = arrowX !== 0 || arrowZ !== 0;
+
+    if (arrowAiming) {
+      const al = Math.hypot(arrowX, arrowZ) || 1;
+      const ax = rightX * (arrowX / al) - fwdX * (arrowZ / al);
+      const az = rightZ * (arrowX / al) - fwdZ * (arrowZ / al);
+      run.aimYaw = Math.atan2(ax, az);
+      run.aimX = run.x + ax * 10.5;
+      run.aimY = run.y + 0.8;
+      run.aimZ = run.z + az * 10.5;
+    } else {
+      const hit = raycastMouseToPlane(mouseClientX, mouseClientY, run.y + 0.8);
+      if (hit) {
+        const dx = hit[0] - run.x, dz = hit[2] - run.z;
+        const d = Math.hypot(dx, dz);
+        if (d > 0.15) {
+          run.aimYaw = Math.atan2(dx, dz);
+          const clampD = Math.min(28, d);
+          run.aimX = run.x + (dx / d) * clampD;
+          run.aimY = run.y + 0.8;
+          run.aimZ = run.z + (dz / d) * clampD;
+        }
+      }
+    }
+    run.facingYaw = run.aimYaw;
+
+    // Check Anchor Risk Shrines!
+    for (const sh of mall.shrines) {
+      if (!sh.triggered && run.y < 2.0 && Math.hypot(run.x - sh.x, run.z - sh.z) < 3.4) {
+        triggerRiskShrine(sh);
+      }
+    }
+    // Check Pinned Secret Backrooms Door Easter Egg!
+    if (mall.backroomsDoor && run.y < 2.0 && run.backroomsCooldown <= 0) {
+      if (Math.hypot(run.x - mall.backroomsDoor.x, run.z - mall.backroomsDoor.z) < 3.6) {
+        run.backroomsCooldown = 8.0;
+        SFX.tone(118, 114, 0.25, 'sawtooth', 0.06);
+        showBanner('EMPLOYEES ONLY [LOCKED] — Strange yellow fluorescent humming behind the door... (Pinned Backrooms Teaser!)', 4.2);
+      }
+    }
+
+    // Refresh Flow Field ~4.5 Hz
+    run.flowTimer -= dt;
+    if (run.flowTimer <= 0) {
+      run.flowTimer = 0.22;
+      mall.rebuildFlow(run.x, run.y, run.z);
+    }
+
+    // Escalating Horde Spawner
+    const mins = run.elapsed / 60;
+    const cap = Math.min(480, Math.round(58 + mins * 115));
+    const rate = 6.5 + mins * 11;
+    if (zombies.length < cap) {
+      run.spawnAccum += rate * dt;
+      while (run.spawnAccum >= 1 && zombies.length < cap) {
+        run.spawnAccum -= 1;
+        spawnZombie(mins);
+      }
+    }
+
+    // Periodic BLACK FRIDAY RUSH swarm waves
+    run.swarmTimer -= dt;
+    if (run.swarmTimer <= 0) {
+      run.swarmTimer = 48;
+      spawnHordeBurst(Math.min(75, 36 + Math.round(mins * 20)), true);
+      showBanner('BLACK FRIDAY RUSH! MASSIVE ZOMBIE SWARM INCOMING!', 4.2);
+    }
+
+    // Periodic Miniboss Zombie spawns
+    run.bossTimer -= dt;
+    if (run.bossTimer <= 0 && !activeBoss) {
+      run.bossTimer = 48;
+      spawnMiniboss();
+    }
+
+    // Spatial Hash for O(1) zombie crowd separation
+    const cellSz = 2.8;
+    const grid = new Map();
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
+      const k = ((Math.floor(z.x / cellSz) + 500) << 12) | (Math.floor(z.z / cellSz) + 500);
+      let arr = grid.get(k);
+      if (!arr) { arr = []; grid.set(k, arr); }
+      arr.push(z);
+    }
+
+    const playerOn2F = run.y >= 3.2;
+
+    // Update Zombies (2-Story aware: climbs criss-cross escalators to Floor 2 and descends back to Floor 1!)
+    for (let i = zombies.length - 1; i >= 0; i--) {
+      const z = zombies[i];
+      if (z.hp <= 0) { zombies.splice(i, 1); continue; }
+      if (z.flash > 0) z.flash = Math.max(0, z.flash - dt * 6);
+      z.phase += dt * z.spd * 2.2;
+
+      const dx = run.x - z.x, dz = run.z - z.z;
+      const dist = Math.hypot(dx, dz);
+      const zOn2F = z.y >= 3.2;
+      const zOnEscalator = z.y > 0.25 && z.y < 4.35;
+      let mx = 0, mz = 0;
+
+      if (playerOn2F && !zOn2F) {
+        // Climb nearest escalator up to Floor 2!
+        let bestE = mall.escalatorBases[0], bestD = 1e9;
+        for (const eb of mall.escalatorBases) {
+          const d = Math.hypot(eb.x - z.x, eb.z - z.z);
+          if (d < bestD) { bestD = d; bestE = eb; }
+        }
+        if (zOnEscalator || bestD < 4.2) {
+          // March straight up the escalator toward its 2F top landing!
+          const tx = bestE.tx - z.x, tz = bestE.tz - z.z, tl = Math.hypot(tx, tz) || 1;
+          mx = tx / tl; mz = tz / tl;
+        } else {
+          const [fx, fz] = mall.sampleFlow(z.x, z.z);
+          if (fx || fz) { mx = fx; mz = fz; }
+          else { const tx = bestE.x - z.x, tz = bestE.z - z.z, tl = Math.hypot(tx, tz) || 1; mx = tx / tl; mz = tz / tl; }
+        }
+      } else if (!playerOn2F && zOn2F) {
+        // Descend nearest escalator back down to Floor 1!
+        let bestT = mall.escalatorTops[0], bestD = 1e9;
+        for (const et of mall.escalatorTops) {
+          const d = Math.hypot(et.x - z.x, et.z - z.z);
+          if (d < bestD) { bestD = d; bestT = et; }
+        }
+        const tx = (bestD < 3.6 ? bestT.bx : bestT.x) - z.x;
+        const tz = (bestD < 3.6 ? bestT.bz : bestT.z) - z.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        mx = tx / tl; mz = tz / tl;
+      } else if (playerOn2F && zOn2F) {
+        // Both on Floor 2 Mezzanine: chase player around the balcony ring!
+        // If opposite side of atrium well, steer tangentially around well corners
+        if (Math.sign(z.x) !== Math.sign(run.x) && Math.abs(z.z) < 12 && Math.abs(run.z) < 12) {
+          const sideZ = z.z >= 0 ? 15.8 : -15.8;
+          const tx = run.x - z.x, tz = sideZ - z.z, tl = Math.hypot(tx, tz) || 1;
+          mx = tx / tl; mz = tz / tl;
+        } else if (Math.sign(z.z) !== Math.sign(run.z) && Math.abs(z.x) < 12 && Math.abs(run.x) < 12) {
+          const sideX = z.x >= 0 ? 15.8 : -15.8;
+          const tx = sideX - z.x, tz = run.z - z.z, tl = Math.hypot(tx, tz) || 1;
+          mx = tx / tl; mz = tz / tl;
+        } else {
+          mx = dist > 0.01 ? dx / dist : 0;
+          mz = dist > 0.01 ? dz / dist : 0;
+        }
+      } else {
+        // Both on Floor 1
+        if (dist < 6.4) {
+          mx = dist > 0.01 ? dx / dist : 0;
+          mz = dist > 0.01 ? dz / dist : 0;
+        } else {
+          const [fx, fz] = mall.sampleFlow(z.x, z.z);
+          if (fx || fz) { mx = fx; mz = fz; }
+          else { mx = dist > 0.01 ? dx / dist : 0; mz = dist > 0.01 ? dz / dist : 0; }
+        }
+      }
+
+      if (z.isBoss) {
+        z.ability -= dt;
+        if (z.ability <= 0) {
+          z.ability = 3.8;
+          z.kx += mx * 15; z.kz += mz * 15;
+        }
+      }
+
+      // Crowd separation
+      let sx = 0, sz = 0, checks = 0;
+      const gx = Math.floor(z.x / cellSz) + 500, gz = Math.floor(z.z / cellSz) + 500;
+      for (let oz = -1; oz <= 1 && checks < 7; oz++) {
+        for (let ox = -1; ox <= 1 && checks < 7; ox++) {
+          const arr = grid.get(((gx + ox) << 12) | (gz + oz));
+          if (!arr) continue;
+          for (let j = 0; j < arr.length && checks < 7; j++) {
+            const o = arr[j];
+            if (o === z || Math.abs(o.y - z.y) > 2.2) continue;
+            checks++;
+            const rx = z.x - o.x, rz = z.z - o.z;
+            const md = z.rad + o.rad;
+            const dSq = rx * rx + rz * rz;
+            if (dSq > 1e-4 && dSq < md * md) {
+              const d = Math.sqrt(dSq);
+              const push = ((md - d) / md) * 6.0;
+              sx += (rx / d) * push; sz += (rz / d) * push;
+            }
+          }
+        }
+      }
+
+      z.x += (mx * z.spd + sx + z.kx) * dt;
+      z.z += (mz * z.spd + sz + z.kz) * dt;
+      z.kx *= Math.max(0, 1 - 9 * dt);
+      z.kz *= Math.max(0, 1 - 9 * dt);
+      [z.x, z.z] = mall.resolveWalls(z.x, z.z, z.y, z.rad);
+      z.y = mall.sampleFloor(z.x, z.z, z.y)[0];
+
+      // Contact damage (vertical check allows jumping over heads & standing safely on Floor 2!)
+      if (dist < z.rad + 0.56 && Math.abs(run.y - z.y) < z.scale * 1.45 && (run.y - z.y) < z.scale * 1.35 && run.invuln <= 0) {
+        const red = z.dmg * (1 - Math.min(0.75, run.armor));
+        run.hp = Math.max(0, run.hp - red);
+        run.invuln = 0.44;
+        run.shake = Math.min(1.2, run.shake + 0.65);
+        const pd = dist || 1;
+        run.vx += (dx / pd) * 7.5;
+        run.vz += (dz / pd) * 7.5;
+        SFX.hurt();
+        if (run.char.id === 'tina') run.skaterBonus *= 0.5;
+        if (run.thorns > 0) damageZombie(z, run.thorns, -(dx / pd) * 9, -(dz / pd) * 9, false);
+        if (run.char.id === 'slaw') {
+          damageInRadius(run.x, run.y, run.z, 5.8, 22 + run.thorns, 12, false);
+          run.auraFlash = 1.0;
+        }
+      }
+    }
+
+    // Weapons Tick (MANUAL TWIN-STICK FIRING: requires LMB, Arrow Keys, OR Auto-Fire toggle!)
+    const wantsFire = mouseLeftDown || arrowAiming || autoFire;
+    if (wantsFire) run.hasFiredOnce = true;
+
+    for (const w of run.weapons) {
+      // Tesla Riot Pole permanent 4 orbiting arc coils!
+      if (w.data.hasArcCoils) {
+        w.coilTimer -= dt;
+        if (w.coilTimer <= 0) {
+          w.coilTimer = 0.16;
+          const cnt = 4;
+          const rad = 4.6 * w.sizeBonus * run.sizeMult;
+          for (let c = 0; c < cnt; c++) {
+            const a = run.orbitAngle + c * (Math.PI * 2 / cnt);
+            damageInRadius(run.x + Math.cos(a) * rad, run.y, run.z + Math.sin(a) * rad, 1.75 * run.sizeMult, w.data.dmg * 0.72 * w.dmgBonus, 7.5);
+          }
+        }
+      }
+      w.timer -= dt;
+      if (w.timer <= 0 && wantsFire) {
+        w.timer = Math.max(0.08, (w.data.cd * w.cdMult) / Math.max(0.25, run.atkSpd));
+        fireWeapon(w);
+      }
+    }
+
+    // Projectiles Tick
+    for (let i = projectiles.length - 1; i >= 0; i--) {
+      const p = projectiles[i];
+      p.life -= dt;
+      if (p.life <= 0) {
+        const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
+        if (p.molotov) {
+          firePools.push({
+            x: p.x, y: fy, z: p.z,
+            rad: (p.blueNapalm ? 5.8 : 3.9) * run.sizeMult,
+            dmg: p.dmg * (p.blueNapalm ? 0.78 : 0.56),
+            life: p.blueNapalm ? 5.0 : 3.5, tick: 0.05, blue: p.blueNapalm
+          });
+        } else if (p.leavesEmbers) {
+          firePools.push({ x: p.x, y: fy, z: p.z, rad: 2.5 * run.sizeMult, dmg: p.dmg * 0.42, life: 2.6, tick: 0.08, blue: false });
+        }
+        projectiles.splice(i, 1);
+        continue;
+      }
+      if (p.boom && p.life < p.maxLife * 0.54) {
+        const bx = run.x - p.x, bz = run.z - p.z, bl = Math.hypot(bx, bz) || 1;
+        const retSpd = p.chainsaw ? 34 : 28;
+        p.vx += ((bx / bl) * retSpd - p.vx) * Math.min(1, 6.5 * dt);
+        p.vz += ((bz / bl) * retSpd - p.vz) * Math.min(1, 6.5 * dt);
+      }
+      p.x += p.vx * dt; p.z += p.vz * dt;
+      const [rx, rz] = mall.resolveWalls(p.x, p.z, p.y - 0.8, 0.14);
+      if (Math.abs(rx - p.x) > 0.04 || Math.abs(rz - p.z) > 0.04) {
+        const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
+        if (p.explosive || p.pierceExplode) {
+          SFX.boom(); run.shake = Math.min(1, run.shake + 0.25);
+          damageInRadius(p.x, fy, p.z, (p.smallBlast ? 3.4 : 5.0) * run.sizeMult, p.dmg, p.kb);
+          spawnParticles(p.x, p.y, p.z, [1.0, 0.45, 0.12], 12, 11);
+        }
+        if (p.molotov) {
+          firePools.push({
+            x: p.x, y: fy, z: p.z,
+            rad: (p.blueNapalm ? 5.8 : 3.9) * run.sizeMult,
+            dmg: p.dmg * (p.blueNapalm ? 0.78 : 0.56),
+            life: p.blueNapalm ? 5.0 : 3.5, tick: 0.05, blue: p.blueNapalm
+          });
+        }
+        projectiles.splice(i, 1);
+        continue;
+      }
+      const hit = findNearestZombie(p.x, p.y - 0.9, p.z, p.rad + 0.76, p.lastHit);
+      if (hit) {
+        p.lastHit = hit;
+        const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
+        if (p.explosive) {
+          SFX.boom(); run.shake = Math.min(1, run.shake + 0.28);
+          damageInRadius(p.x, fy, p.z, (p.smallBlast ? 3.5 : 5.1) * run.sizeMult, p.dmg, p.kb);
+          spawnParticles(p.x, p.y, p.z, [1.0, 0.45, 0.12], 12, 12);
+          projectiles.splice(i, 1);
+        } else if (p.molotov) {
+          SFX.boom();
+          firePools.push({
+            x: p.x, y: fy, z: p.z,
+            rad: (p.blueNapalm ? 6.0 : 4.1) * run.sizeMult,
+            dmg: p.dmg * (p.blueNapalm ? 0.80 : 0.58),
+            life: p.blueNapalm ? 5.0 : 3.5, tick: 0.05, blue: p.blueNapalm
+          });
+          projectiles.splice(i, 1);
+        } else {
+          const sp = Math.hypot(p.vx, p.vz) || 1;
+          damageZombie(hit, p.dmg, (p.vx / sp) * p.kb, (p.vz / sp) * p.kb);
+          if (p.chainLightning) triggerChainLightning(hit, p.dmg * 0.65, 3);
+          if (p.pierceExplode) {
+            SFX.boom();
+            damageInRadius(hit.x, hit.y, hit.z, 4.4 * run.sizeMult, p.dmg * 0.65, p.kb * 0.8, false);
+            spawnParticles(hit.x, hit.y + 1.0, hit.z, [1.0, 0.34, 0.44], 10, 12);
+          }
+          if (p.leavesEmbers && Math.random() < 0.45) {
+            firePools.push({ x: hit.x, y: hit.y, z: hit.z, rad: 2.3 * run.sizeMult, dmg: p.dmg * 0.38, life: 2.4, tick: 0.10, blue: false });
+          }
+          if (p.bounces > 0) {
+            p.bounces--;
+            const nxt = findNearestZombie(p.x, p.y - 0.9, p.z, 14, hit);
+            if (nxt) {
+              const ndx = nxt.x - p.x, ndz = nxt.z - p.z, nl = Math.hypot(ndx, ndz) || 1;
+              p.vx = (ndx / nl) * sp; p.vz = (ndz / nl) * sp;
+            }
+          } else if (p.pierce > 0) {
+            p.pierce--;
+          } else {
+            projectiles.splice(i, 1);
+          }
+        }
+      }
+    }
+
+    // Fire & Blue Napalm Pools Tick
+    for (let i = firePools.length - 1; i >= 0; i--) {
+      const fp = firePools[i];
+      fp.life -= dt;
+      if (fp.life <= 0) { firePools.splice(i, 1); continue; }
+      fp.tick -= dt;
+      if (fp.tick <= 0) {
+        fp.tick = 0.28;
+        damageInRadius(fp.x, fp.y, fp.z, fp.rad, fp.dmg, 1.5);
+      }
+    }
+
+    // Lightning Arcs Tick
+    for (let i = lightningArcs.length - 1; i >= 0; i--) {
+      lightningArcs[i].life -= dt;
+      if (lightningArcs[i].life <= 0) lightningArcs.splice(i, 1);
+    }
+
+    // XP Gems Tick
+    const magSq = run.pickupRad * run.pickupRad;
+    for (let i = xpGems.length - 1; i >= 0; i--) {
+      const g = xpGems[i];
+      const dx = run.x - g.x, dy = (run.y + 0.9) - g.y, dz = run.z - g.z;
+      const dSq = dx * dx + dy * dy + dz * dz;
+      if (dSq < magSq) g.mag = true;
+      if (g.mag) {
+        const d = Math.sqrt(dSq) || 1;
+        g.x += (dx / d) * 28 * dt;
+        g.y += (dy / d) * 28 * dt;
+        g.z += (dz / d) * 28 * dt;
+      }
+      if (dSq < 1.3 * 1.3) {
+        xpGems.splice(i, 1);
+        run.xp += g.val * run.xpMult;
+        SFX.xp();
+        if (run.xp >= run.xpNext) {
+          run.xp -= run.xpNext;
+          run.level++;
+          run.xpNext = Math.round(run.xpNext * 1.25 + 12);
+          if (run.char.id === 'buck') { run.atkSpd += 0.025; run.kbMult += 0.02; }
+          else if (run.char.id === 'slaw') { run.armor = Math.min(0.75, run.armor + 0.025); run.thorns += 4; }
+          else if (run.char.id === 'vex') { run.critChance += 0.025; run.critDmg += 0.04; }
+          else if (run.char.id === 'tina') { run.speed += 0.16; }
+          SFX.crate();
+          openDraft('levelup', `LEVEL ${run.level}! PICK YOUR UPGRADE`, `${run.char.name.toUpperCase()} PASSIVE UP!`);
+          return;
+        }
+      }
+    }
+
+    // Store Chests, 2F Overlook Kiosk Chests & Miniboss Supply Crates pickup!
+    for (const c of crates) {
+      if (c.opened) continue;
+      if (Math.abs(run.y - c.y) < 2.2 && Math.hypot(run.x - c.x, run.z - c.z) < 2.3) {
+        c.opened = true;
+        run.cratesOpened++;
+        SFX.crate();
+        spawnParticles(c.x, c.y + 1.0, c.z, c.isBoss ? [1, 0.82, 0.16] : [0.22, 0.92, 1], 18, 10);
+        openDraft('crate',
+          c.isBoss ? 'MINIBOSS SUPPLY CRATE!' : `${c.label} CHEST!`,
+          c.isBoss ? 'MINIBOSS REWARD — PICK 1 OF 3' : (c.is2F ? '2F MEZZANINE RAID — PICK 1 OF 3' : 'STORE RAID SUCCESS — PICK 1 OF 3')
+        );
+        return;
+      }
+    }
+
+    // Particles & Floating Numbers
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.vy -= 22 * dt;
+      p.x += p.vx * dt; p.y = Math.max(0.1, p.y + p.vy * dt); p.z += p.vz * dt;
+    }
+    for (let i = floatTexts.length - 1; i >= 0; i--) {
+      const ft = floatTexts[i];
+      ft.life -= dt; ft.y += 2.2 * dt;
+      if (ft.life <= 0) floatTexts.splice(i, 1);
+    }
+
+    // Check Death
+    if (run.hp <= 0) {
+      gameState = 'gameover';
+      mouseLeftDown = false;
+      glCanvas.classList.remove('playing-cursor');
+      const minsS = String(Math.floor(run.elapsed / 60)).padStart(2, '0');
+      const secsS = String(Math.floor(run.elapsed % 60)).padStart(2, '0');
+      const hacksForged = run.weapons.filter(w => w.evolved).length;
+      document.getElementById('gameOverStats').innerHTML = `
+        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">SURVIVOR</div><div class="text-sm font-black">${run.char.name}</div></div>
+        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">TIME SURVIVED</div><div class="text-sm font-black text-amber-300">${minsS}:${secsS}</div></div>
+        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">ZOMBIES FED LEAD</div><div class="text-lg font-black text-emerald-300">${run.kills}</div></div>
+        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">HACKJOBS / CRATES</div><div class="text-lg font-black text-cyan-300">${hacksForged} / ${run.cratesOpened}</div></div>
+      `;
+      document.getElementById('gameOverOverlay').classList.remove('hidden');
+    }
+  }
+
+  // =========================================================================
+  // 9. RENDERING (WebGL2 Single-Pass Instanced 3D + 3D Aim Reticle + 2D HUD)
+  // =========================================================================
+  function renderScene(nowSec) {
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.floor(window.innerWidth * dpr), h = Math.floor(window.innerHeight * dpr);
+    if (glCanvas.width !== w || glCanvas.height !== h) {
+      glCanvas.width = w; glCanvas.height = h;
+      fxCanvas.width = window.innerWidth; fxCanvas.height = window.innerHeight;
+    }
+
+    gl.viewport(0, 0, w, h);
+    gl.clearColor(0.56, 0.80, 0.96, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+
+    // Elevated Above-Player Twin-Stick Camera (~48 deg pitch, distance ~21.5)
+    let lookX = 0, lookY = 2.6, lookZ = 0;
+    if (gameState === 'menu' || !run) {
+      const a = nowSec * 0.22;
+      camPos = [Math.cos(a) * 38, 28, Math.sin(a) * 38];
+    } else {
+      const dist = 21.5;
+      const sx = (Math.random() - 0.5) * run.shake * 0.65;
+      const sy = (Math.random() - 0.5) * run.shake * 0.65;
+      const cp = Math.cos(run.camPitch), sp = Math.sin(run.camPitch);
+      camPos = [
+        run.x + Math.sin(run.camYaw) * dist * cp + sx,
+        Math.max(run.y + 4.0, run.y + 2.2 + sp * dist + sy),
+        run.z + Math.cos(run.camYaw) * dist * cp
+      ];
+      lookX = run.x; lookY = run.y + 1.1; lookZ = run.z;
+    }
+
+    const proj = mat4Perspective(56 * Math.PI / 180, w / Math.max(1, h), 0.3, 250);
+    const view = mat4LookAt(camPos[0], camPos[1], camPos[2], lookX, lookY, lookZ);
+    viewProj = mat4Mul(proj, view);
+    invViewProj = mat4Invert(viewProj);
+
+    instCount = 0;
+
+    // 1) 2-Story Procedural Shopping Mall Geometry
+    for (let i = 0; i < mall.visuals.length; i++) {
+      const v = mall.visuals[i];
+      pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], v.unlit ? -1.0 : 1.0);
+    }
+
+    // Anchor Store Crimson Risk Shrines (rotating crimson obelisk + pulsing floor ring + sky beam!)
+    for (const sh of mall.shrines) {
+      if (sh.triggered) {
+        pushBox(sh.x, 0.25, sh.z, 2.2, 0.5, 2.2, 0.785, 0, 0.35, 0.22, 0.26, 1.0);
+      } else {
+        const pulse = 1 + Math.sin(nowSec * 5.0) * 0.12;
+        pushBox(sh.x, 0.14, sh.z, 4.4 * pulse, 0.10, 4.4 * pulse, nowSec * 1.1, 0, 1.0, 0.14, 0.24, -0.78);
+        pushBox(sh.x, 1.7 + Math.sin(nowSec * 3.5) * 0.25, sh.z, 1.15, 2.2, 1.15, nowSec * 1.8, 0.35, 1.0, 0.18, 0.28, -1.0);
+        pushBox(sh.x, 7.5, sh.z, 0.55, 15.0, 0.55, nowSec * 0.9, 0, 1.0, 0.12, 0.22, -0.45);
+      }
+    }
+
+    if (run) {
+      // 2) Player Survivor Character (Faces aim direction!)
+      const bob = run.grounded && Math.hypot(run.vx, run.vz) > 1 ? Math.abs(Math.sin(nowSec * 15)) * 0.14 : 0;
+      const sy = run.sliding ? 0.62 : 1.0;
+      const py = run.y + bob;
+      const fy = run.facingYaw;
+      const pc = run.char.primary, ac = run.char.accent;
+      const flash = run.invuln > 0 && Math.floor(nowSec * 20) % 2 === 0;
+      const r0 = flash ? 1 : pc[0], g0 = flash ? 0.4 : pc[1], b0 = flash ? 0.4 : pc[2];
+
+      const shadowY = mall.sampleFloor(run.x, run.z, run.y)[0] + 0.06;
+      pushBox(run.x, shadowY, run.z, 1.25, 0.03, 1.25, 0, 0, 0.08, 0.10, 0.16, -0.45);
+      pushBox(run.x, py + 0.30 * sy, run.z, 0.60, 0.56 * sy, 0.36, fy, 0, 0.18, 0.22, 0.34, 1);
+      pushBox(run.x, py + 0.92 * sy, run.z, 0.78, 0.85 * sy, 0.50, fy, 0, r0, g0, b0, 1);
+      pushBox(run.x, py + 1.66 * sy, run.z, 0.62, 0.60 * sy, 0.62, fy, 0, 1.0, 0.84, 0.70, 1);
+      pushBox(run.x, py + 2.08 * sy, run.z, 0.74, 0.34 * sy, 0.74, fy, 0, ac[0], ac[1], ac[2], 1);
+      pushBox(run.x + Math.sin(fy) * 0.55 + Math.cos(fy) * 0.35, py + 1.02 * sy, run.z + Math.cos(fy) * 0.55 - Math.sin(fy) * 0.35,
+        0.24, 0.24, 0.92, fy, 0, ac[0], ac[1], ac[2], 1);
+
+      // 2b) CRISP 3D AIM RETICLE ON HORIZONTAL AIM PLANE + SUBTLE 3D AIM LASER!
+      if (gameState === 'playing') {
+        const ry = run.y + 0.22;
+        const firing = mouseLeftDown || keys['ArrowUp'] || keys['ArrowDown'] || keys['ArrowLeft'] || keys['ArrowRight'] || autoFire;
+        const rc = firing ? [1.0, 0.84, 0.18] : [0.20, 0.96, 1.0];
+        // Center dot + 4 crisp rotating reticle arms
+        pushBox(run.aimX, ry, run.aimZ, 0.34, 0.08, 0.34, nowSec * 4, 0, rc[0], rc[1], rc[2], -1.0);
+        const rOff = 0.85 + Math.sin(nowSec * 9) * 0.08;
+        for (let k = 0; k < 4; k++) {
+          const a = nowSec * 2.2 + k * Math.PI * 0.5;
+          pushBox(run.aimX + Math.cos(a) * rOff, ry, run.aimZ + Math.sin(a) * rOff, 0.52, 0.07, 0.16, -a, 0, rc[0], rc[1], rc[2], -0.95);
+        }
+        // Subtle aim laser line from player blaster to reticle
+        const ldx = run.aimX - run.x, ldz = run.aimZ - run.z;
+        const lDist = Math.hypot(ldx, ldz);
+        if (lDist > 1.2) {
+          const lYaw = Math.atan2(ldx, ldz);
+          pushBox(run.x + ldx * 0.5, run.y + 0.95, run.z + ldz * 0.5, 0.07, 0.05, lDist - 1.1, lYaw, 0, rc[0], rc[1], rc[2], firing ? -0.52 : -0.26);
+        }
+      }
+
+      // 3) GPU-Instanced Zombies
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        const s = z.scale;
+        const wob = Math.sin(z.phase) * 0.18;
+        const hop = Math.abs(Math.sin(z.phase)) * 0.16 * s;
+        const yaw = Math.atan2(run.x - z.x, run.z - z.z);
+        const f = z.flash;
+        const br = z.col[0] + (1 - z.col[0]) * f;
+        const bg = z.col[1] + (1 - z.col[1]) * f;
+        const bb = z.col[2] + (1 - z.col[2]) * f;
+        const hr = 0.45 + 0.55 * f, hg = 0.88 + 0.12 * f, hb = 0.30 + 0.70 * f;
+
+        pushBox(z.x, z.y + 0.62 * s + hop, z.z, 0.70 * s, 0.90 * s, 0.46 * s, yaw, wob, br, bg, bb, 1);
+        pushBox(z.x, z.y + 1.36 * s + hop, z.z, 0.62 * s, 0.60 * s, 0.62 * s, yaw, wob * 0.7, hr, hg, hb, 1);
+        if (z.isBoss || Math.abs(z.x - run.x) + Math.abs(z.z - run.z) < 28) {
+          const ax = Math.sin(yaw) * 0.42 * s, az = Math.cos(yaw) * 0.42 * s;
+          pushBox(z.x + ax, z.y + 0.90 * s + hop, z.z + az, 0.88 * s, 0.22 * s, 0.58 * s, yaw, wob, hr, hg, hb, 1);
+        }
+        if (z.isBoss) {
+          pushBox(z.x, z.y + 1.84 * s + hop, z.z, 0.80 * s, 0.38 * s, 0.80 * s, yaw, 0, 1.0, 0.84, 0.16, -1);
+        }
+      }
+
+      // 4) Store Chests (1F), 2F Overlook Kiosk Chests, and Golden Boss Crates!
+      for (const c of crates) {
+        if (c.opened) continue;
+        const col = c.isBoss ? [1.0, 0.82, 0.14] : (c.is2F ? [0.74, 0.44, 1.0] : [0.22, 0.90, 1.0]);
+        const sc = c.isBoss ? 1.4 : 1.1;
+        const hover = Math.sin(nowSec * 3.5 + c.x) * 0.14;
+        pushBox(c.x, c.y + 0.65 + hover, c.z, sc, sc * 0.85, sc, nowSec * 1.4, 0, col[0], col[1], col[2], 1);
+        pushBox(c.x, c.y + 5.5, c.z, c.isBoss ? 0.52 : 0.24, 11.0, c.isBoss ? 0.52 : 0.24, nowSec * 0.8, 0, col[0], col[1], col[2], -0.45);
+      }
+
+      // 5) XP Gems
+      for (let i = 0; i < xpGems.length; i++) {
+        const g = xpGems[i];
+        const big = g.val >= 10;
+        const sz = big ? 0.50 : 0.32;
+        pushBox(g.x, g.y + Math.sin(nowSec * 6 + i) * 0.1, g.z, sz, sz, sz, nowSec * 2.5 + i, 0.6,
+          big ? 1.0 : 0.22, big ? 0.82 : 0.98, big ? 0.18 : 0.68, -1);
+      }
+
+      // 6) Projectiles, Tesla Riot Pole Orbiting Arc Coils, Fire/Napalm Pools, Shock Ring
+      for (let i = 0; i < projectiles.length; i++) {
+        const p = projectiles[i];
+        const sz = p.rad * 1.75;
+        pushBox(p.x, p.y, p.z, p.chainsaw ? sz * 1.35 : sz, p.boom ? sz * 0.26 : sz, sz, nowSec * (p.chainsaw ? 18 : 10), 0, p.col[0], p.col[1], p.col[2], -1);
+      }
+      for (const w of run.weapons) {
+        if (!w.data.hasArcCoils) continue;
+        const rad = 4.6 * w.sizeBonus * run.sizeMult;
+        for (let c = 0; c < 4; c++) {
+          const a = run.orbitAngle + c * (Math.PI * 0.5);
+          const cx = run.x + Math.cos(a) * rad, cz = run.z + Math.sin(a) * rad;
+          pushBox(cx, run.y + 1.0, cz, 0.65, 1.25, 0.65, -a, 0, 0.42, 0.92, 1.0, -1);
+          pushBox(cx, run.y + 1.65, cz, 0.90, 0.25, 0.90, nowSec * 8, 0, 1.0, 0.92, 0.32, -1);
+        }
+      }
+      for (const fp of firePools) {
+        const col = fp.blue ? [0.16, 0.78, 1.0] : [1.0, 0.40, 0.08];
+        pushBox(fp.x, fp.y + 0.12, fp.z, fp.rad * 1.75, 0.14, fp.rad * 1.75, nowSec * 2.2, 0, col[0], col[1], col[2], -0.78);
+      }
+      if (run.auraFlash > 0.02) {
+        const aw = run.weapons.find(w => w.data.isAura);
+        const rad = aw ? aw.data.range * aw.sizeBonus * run.sizeMult : 5.8;
+        pushBox(run.x, run.y + 0.22, run.z, rad * 1.9, 0.14, rad * 1.9, nowSec * 4, 0, 0.32, 0.86, 1.0, -run.auraFlash * 0.65);
+      }
+
+      // 7) Particles
+      for (let i = 0; i < particles.length; i++) {
+        const p = particles[i];
+        const s = p.size * (p.life / p.maxLife);
+        pushBox(p.x, p.y, p.z, s, s, s, nowSec * 8 + i, i, p.col[0], p.col[1], p.col[2], -1);
+      }
+    }
+
+    // Single GPU Instanced Draw Call!
+    gl.useProgram(prog);
+    gl.uniformMatrix4fv(uViewProjLoc, false, viewProj);
+    gl.uniform3fv(uCamPosLoc, camPos);
+    gl.bindVertexArray(vao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, instCount * FLOATS_PER_INST));
+    gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, instCount);
+
+    // 2D Overlay: Chain Lightning, Marquee Signs, Risk Shrine & Backrooms Labels, Aim Ring, Damage Numbers
+    fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+    if (run && gameState === 'playing') {
+      // Chain Lightning Bolt FX
+      for (const arc of lightningArcs) {
+        const p0 = projectToScreen(arc.x0, arc.y0, arc.z0);
+        const p1 = projectToScreen(arc.x1, arc.y1, arc.z1);
+        if (!p0 || !p1) continue;
+        fxCtx.save();
+        fxCtx.strokeStyle = '#7dd3fc';
+        fxCtx.lineWidth = 3.5;
+        fxCtx.beginPath();
+        fxCtx.moveTo(p0[0], p0[1]);
+        const mx = (p0[0] + p1[0]) * 0.5 + (Math.random() - 0.5) * 18;
+        const my = (p0[1] + p1[1]) * 0.5 + (Math.random() - 0.5) * 18;
+        fxCtx.lineTo(mx, my);
+        fxCtx.lineTo(p1[0], p1[1]);
+        fxCtx.stroke();
+        fxCtx.restore();
+      }
+
+      // Store & Anchor Store Marquee Signs
+      fxCtx.textAlign = 'center';
+      for (const s of mall.stores) {
+        const maxD = s.isAnchor ? 48 : 28;
+        if (Math.hypot(s.doorX - run.x, s.doorZ - run.z) > maxD) continue;
+        const pt = projectToScreen(s.doorX, s.isAnchor ? 8.3 : 5.3, s.doorZ);
+        if (!pt) continue;
+        fxCtx.font = s.isAnchor ? '900 14px system-ui, sans-serif' : '900 11px system-ui, sans-serif';
+        const label = s.isAnchor ? `★ ${s.name} ★` : s.name;
+        const tw = fxCtx.measureText(label).width + 14;
+        const th = s.isAnchor ? 22 : 17;
+        fxCtx.fillStyle = 'rgba(12,16,28,0.86)';
+        fxCtx.fillRect(pt[0] - tw / 2, pt[1] - th + 4, tw, th);
+        fxCtx.fillStyle = `rgb(${Math.round(s.col[0]*255)},${Math.round(s.col[1]*255)},${Math.round(s.col[2]*255)})`;
+        fxCtx.fillText(label, pt[0], pt[1]);
+      }
+
+      // 2F Overlook Kiosk Labels
+      fxCtx.font = '900 10px system-ui, sans-serif';
+      for (const k of mall.kiosks2F) {
+        if (Math.hypot(k.x - run.x, k.z - run.z) > 26) continue;
+        const pt = projectToScreen(k.x, k.y + 3.2, k.z);
+        if (!pt) continue;
+        const tw = fxCtx.measureText(k.name).width + 10;
+        fxCtx.fillStyle = 'rgba(20,14,42,0.85)';
+        fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 10, tw, 15);
+        fxCtx.fillStyle = '#c4b5fd';
+        fxCtx.fillText(k.name, pt[0], pt[1] + 1);
+      }
+
+      // Crimson Anchor Risk Shrine Labels
+      fxCtx.font = '900 12px system-ui, sans-serif';
+      for (const sh of mall.shrines) {
+        if (sh.triggered || Math.hypot(sh.x - run.x, sh.z - run.z) > 36) continue;
+        const pt = projectToScreen(sh.x, 4.0, sh.z);
+        if (!pt) continue;
+        const label = '☠ ANCHOR RISK SHRINE — STEP IN FOR ELITE AMBUSH + 2x BOSS CRATES!';
+        const tw = fxCtx.measureText(label).width + 16;
+        fxCtx.fillStyle = 'rgba(60,8,18,0.90)';
+        fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
+        fxCtx.strokeStyle = '#f43f5e';
+        fxCtx.lineWidth = 1.5;
+        fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
+        fxCtx.fillStyle = '#fda4af';
+        fxCtx.fillText(label, pt[0], pt[1] + 1);
+      }
+
+      // Pinned Secret Backrooms Door Floating Label ("EMPLOYEES ONLY [LOCKED]")
+      if (mall.backroomsDoor && Math.hypot(mall.backroomsDoor.x - run.x, mall.backroomsDoor.z - run.z) < 34) {
+        const pt = projectToScreen(mall.backroomsDoor.x, 4.9, mall.backroomsDoor.z);
+        if (pt) {
+          fxCtx.font = '900 12px system-ui, sans-serif';
+          const label = 'EMPLOYEES ONLY [LOCKED]';
+          const tw = fxCtx.measureText(label).width + 16;
+          fxCtx.fillStyle = 'rgba(38,34,10,0.92)';
+          fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
+          fxCtx.strokeStyle = '#facc15';
+          fxCtx.lineWidth = 1.8;
+          fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
+          fxCtx.fillStyle = '#fef08a';
+          fxCtx.fillText(label, pt[0], pt[1] + 1);
+        }
+      }
+
+      // Crisp 2D Reticle Halo over the 3D Aim Point
+      const retPt = projectToScreen(run.aimX, run.y + 0.35, run.aimZ);
+      if (retPt) {
+        const firing = mouseLeftDown || keys['ArrowUp'] || keys['ArrowDown'] || keys['ArrowLeft'] || keys['ArrowRight'] || autoFire;
+        fxCtx.save();
+        fxCtx.strokeStyle = firing ? '#ffd038' : '#38f0ff';
+        fxCtx.lineWidth = 2.2;
+        fxCtx.beginPath();
+        fxCtx.arc(retPt[0], retPt[1], firing ? 13 : 10, 0, Math.PI * 2);
+        fxCtx.stroke();
+        fxCtx.restore();
+      }
+
+      // Subtle Manual Aim Cue if player hasn't fired yet
+      if (!run.hasFiredOnce && run.elapsed < 6.0) {
+        const pp = projectToScreen(run.x, run.y + 2.8, run.z);
+        if (pp) {
+          fxCtx.font = '900 12px system-ui, sans-serif';
+          const msg = 'HOLD LMB OR ARROW KEYS TO SHOOT!';
+          const tw = fxCtx.measureText(msg).width + 14;
+          fxCtx.fillStyle = 'rgba(12,16,28,0.85)';
+          fxCtx.fillRect(pp[0] - tw / 2, pp[1] - 12, tw, 18);
+          fxCtx.fillStyle = '#38f0ff';
+          fxCtx.fillText(msg, pp[0], pp[1] + 1);
+        }
+      }
+
+      // Floating Damage & CRIT Numbers
+      for (const ft of floatTexts) {
+        const pt = projectToScreen(ft.x, ft.y, ft.z);
+        if (!pt) continue;
+        fxCtx.globalAlpha = Math.max(0, ft.life / ft.maxLife);
+        fxCtx.font = ft.big ? '900 18px system-ui, sans-serif' : '800 13px system-ui, sans-serif';
+        fxCtx.lineWidth = 3;
+        fxCtx.strokeStyle = '#0c101b';
+        fxCtx.strokeText(ft.text, pt[0], pt[1]);
+        fxCtx.fillStyle = ft.color;
+        fxCtx.fillText(ft.text, pt[0], pt[1]);
+      }
+      fxCtx.globalAlpha = 1;
+
+      updateHudAndMinimap();
+    }
+  }
+
+  function updateHudAndMinimap() {
+    document.getElementById('hudLevel').textContent = `LV ${run.level}`;
+    document.getElementById('hudHpFill').style.width = `${Math.max(0, (run.hp / run.maxHp) * 100)}%`;
+    document.getElementById('hudHpText').textContent = `${Math.ceil(run.hp)} / ${Math.ceil(run.maxHp)} HP`;
+    document.getElementById('hudXpFill').style.width = `${Math.min(100, (run.xp / run.xpNext) * 100)}%`;
+    document.getElementById('hudXpText').textContent = `${Math.floor(run.xp)} / ${Math.floor(run.xpNext)} XP`;
+    document.getElementById('hudKills').textContent = run.kills;
+    document.getElementById('hudAlive').textContent = zombies.length;
+    document.getElementById('hudCrates').textContent = run.cratesOpened;
+
+    const mins = String(Math.floor(run.elapsed / 60)).padStart(2, '0');
+    const secs = String(Math.floor(run.elapsed % 60)).padStart(2, '0');
+    document.getElementById('hudTimer').textContent = `${mins}:${secs}`;
+
+    const loc = mall.getLocationInfo(run.x, run.y, run.z);
+    const floorBadge = document.getElementById('hudFloorBadge');
+    floorBadge.textContent = loc.floor;
+    floorBadge.className = loc.floor === '2F'
+      ? 'px-1.5 py-0.5 rounded bg-violet-500/30 border border-violet-400 text-violet-200 text-[9px] font-black'
+      : 'px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-300 text-[9px] font-black';
+
+    const alertEl = document.getElementById('hudStoreAlert');
+    alertEl.textContent = loc.label;
+    alertEl.className = loc.isAnchor ? 'text-rose-400 truncate max-w-[105px]' : (loc.inStore ? 'text-amber-300 truncate max-w-[105px]' : (loc.floor === '2F' ? 'text-violet-300 truncate max-w-[105px]' : 'text-cyan-300 truncate max-w-[105px]'));
+
+    const bossWrap = document.getElementById('bossBarWrap');
+    if (activeBoss && activeBoss.hp > 0) {
+      bossWrap.classList.remove('hidden');
+      document.getElementById('bossName').textContent = activeBoss.name;
+      document.getElementById('bossHpText').textContent = `${Math.ceil(activeBoss.hp)} HP`;
+      document.getElementById('bossHpFill').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+    } else {
+      bossWrap.classList.add('hidden');
+    }
+
+    // 2-Story Procedural Mall Radar Minimap
+    const mw = mapCanvas.width, mh = mapCanvas.height, ext = mall.halfExtent;
+    const toX = wx => ((wx + ext) / (ext * 2)) * mw;
+    const toY = wz => ((wz + ext) / (ext * 2)) * mh;
+
+    mapCtx.fillStyle = '#0b0f1b';
+    mapCtx.fillRect(0, 0, mw, mh);
+
+    // 2F Mezzanine Balcony Ring highlight
+    mapCtx.strokeStyle = loc.floor === '2F' ? 'rgba(167,139,250,0.75)' : 'rgba(148,163,184,0.32)';
+    mapCtx.lineWidth = 6;
+    const m0 = toX(-16), m1 = toX(16);
+    mapCtx.strokeRect(m0, toY(-16), m1 - m0, toY(16) - toY(-16));
+
+    // Store & Anchor Store interiors
+    for (const s of mall.stores) {
+      mapCtx.fillStyle = `rgba(${Math.round(s.col[0]*255)},${Math.round(s.col[1]*255)},${Math.round(s.col[2]*255)},${s.isAnchor ? 0.30 : 0.20})`;
+      const x0 = toX(s.minX), y0 = toY(s.minZ);
+      mapCtx.fillRect(x0, y0, toX(s.maxX) - x0, toY(s.maxZ) - y0);
+    }
+
+    // Mall Walls (1F)
+    mapCtx.fillStyle = '#5c6985';
+    for (const w of mall.walls) {
+      if (w.minY > 1.5) continue;
+      const x0 = toX(w.minX), y0 = toY(w.minZ);
+      mapCtx.fillRect(x0, y0, Math.max(1.4, toX(w.maxX) - x0), Math.max(1.4, toY(w.maxZ) - y0));
+    }
+
+    // 4 Criss-Cross Escalators (subtle cyan lines)
+    mapCtx.strokeStyle = 'rgba(56,189,248,0.65)';
+    mapCtx.lineWidth = 2;
+    for (const eb of mall.escalatorBases) {
+      mapCtx.beginPath();
+      mapCtx.moveTo(toX(eb.x), toY(eb.z));
+      mapCtx.lineTo(toX(eb.tx), toY(eb.tz));
+      mapCtx.stroke();
+    }
+
+    // Zombies swarm dots
+    mapCtx.fillStyle = 'rgba(74, 222, 128, 0.72)';
+    for (let i = 0; i < zombies.length; i += 2) {
+      const z = zombies[i];
+      if (z.isBoss) continue;
+      mapCtx.fillRect(toX(z.x) - 1, toY(z.z) - 1, 2, 2);
+    }
+
+    // Unopened Chests (1F cyan, 2F violet-cyan, Boss gold)
+    for (const c of crates) {
+      if (c.opened) continue;
+      mapCtx.fillStyle = c.isBoss ? '#ffd038' : (c.is2F ? '#c084fc' : '#22d3ee');
+      const sz = c.isBoss ? 6 : 4;
+      mapCtx.fillRect(toX(c.x) - sz / 2, toY(c.z) - sz / 2, sz, sz);
+    }
+
+    // Crimson Triangles for Anchor Risk Shrines!
+    for (const sh of mall.shrines) {
+      const sx = toX(sh.x), sy = toY(sh.z);
+      mapCtx.fillStyle = sh.triggered ? '#52525b' : '#f43f5e';
+      mapCtx.beginPath();
+      mapCtx.moveTo(sx, sy - 5.5);
+      mapCtx.lineTo(sx - 5, sy + 4.5);
+      mapCtx.lineTo(sx + 5, sy + 4.5);
+      mapCtx.closePath();
+      mapCtx.fill();
+    }
+
+    // Yellow Glowing Dot for Pinned Secret Backrooms Door ("EMPLOYEES ONLY")!
+    if (mall.backroomsDoor) {
+      mapCtx.fillStyle = '#facc15';
+      mapCtx.beginPath();
+      mapCtx.arc(toX(mall.backroomsDoor.x), toY(mall.backroomsDoor.z), 4.0, 0, Math.PI * 2);
+      mapCtx.fill();
+    }
+
+    // Active Miniboss
+    if (activeBoss && activeBoss.hp > 0) {
+      mapCtx.fillStyle = '#ff3b5c';
+      mapCtx.beginPath();
+      mapCtx.arc(toX(activeBoss.x), toY(activeBoss.z), 4.4, 0, Math.PI * 2);
+      mapCtx.fill();
+    }
+
+    // Player Dot + Aim Direction Line
+    const px = toX(run.x), py = toY(run.z);
+    mapCtx.strokeStyle = '#38f0ff';
+    mapCtx.lineWidth = 1.6;
+    mapCtx.beginPath();
+    mapCtx.moveTo(px, py);
+    mapCtx.lineTo(px + Math.sin(run.aimYaw) * 9, py + Math.cos(run.aimYaw) * 9);
+    mapCtx.stroke();
+
+    mapCtx.fillStyle = '#ffffff';
+    mapCtx.beginPath();
+    mapCtx.arc(px, py, 3.4, 0, Math.PI * 2);
+    mapCtx.fill();
+  }
+
+  // =========================================================================
+  // 10. MENU UI & TWIN-STICK INPUT BINDINGS
+  // =========================================================================
+  function buildCharacterMenu() {
+    document.getElementById('menuSeed').textContent = mallSeed;
+    const grid = document.getElementById('charGrid');
+    grid.innerHTML = '';
+    CHARACTERS.forEach(c => {
+      const selected = c.id === selectedCharId;
+      const w = WEAPONS[c.weapon];
+      const cat = ITEMS.find(it => it.id === w.catalyst);
+      const card = document.createElement('button');
+      card.className = `toon-card cursor-pointer text-left rounded-2xl p-4 flex flex-col justify-between ${
+        selected ? 'bg-[#1d2744] ring-4 ring-amber-400' : 'bg-[#121728]/95 opacity-90 hover:opacity-100'
+      }`;
+      card.innerHTML = `
+        <div>
+          <div class="h-2 rounded-full mb-3" style="background:${c.accentHex}"></div>
+          <div class="flex items-center justify-between mb-0.5">
+            <span class="text-lg font-black text-white">${c.name}</span>
+            ${selected ? '<span class="text-[10px] font-black px-2 py-0.5 rounded bg-amber-400 text-slate-950">READY</span>' : ''}
+          </div>
+          <div class="text-xs font-bold mb-2" style="color:${c.accentHex}">${c.title}</div>
+          <p class="text-xs text-slate-300 leading-snug mb-3">${c.bio}</p>
+        </div>
+        <div class="space-y-1.5 pt-2 border-t border-white/10">
+          <div class="flex items-center gap-2">
+            ${iconHtml(w.icon, 'w-7 h-7')}
+            <div class="text-xs leading-tight">
+              <div class="font-black text-white">${w.name}</div>
+              <div class="text-[10px] text-amber-300">+ ${cat.name} → ${w.hackjob.name}</div>
+            </div>
+          </div>
+          <div class="text-[11px] leading-snug"><span class="font-black text-amber-300">${c.buffName}:</span> <span class="text-slate-200">${c.buffDesc}</span></div>
+        </div>
+      `;
+      card.onclick = () => { selectedCharId = c.id; buildCharacterMenu(); };
+      grid.appendChild(card);
+    });
+  }
+
+  document.getElementById('btnRerollMall').onclick = () => {
+    mallSeed = Math.floor(1000 + Math.random() * 8999);
+    mall.generate(mallSeed);
+    document.getElementById('menuSeed').textContent = mallSeed;
+  };
+  document.getElementById('btnStartRun').onclick = startRun;
+  document.getElementById('btnPlayAgain').onclick = () => {
+    mallSeed = Math.floor(1000 + Math.random() * 8999);
+    startRun();
+  };
+  document.getElementById('btnBackMenu').onclick = () => {
+    gameState = 'menu';
+    glCanvas.classList.remove('playing-cursor');
+    document.getElementById('gameOverOverlay').classList.add('hidden');
+    document.getElementById('hudLayer').classList.add('hidden');
+    document.getElementById('menuOverlay').classList.remove('hidden');
+    buildCharacterMenu();
+  };
+  document.getElementById('btnAutoFire').onclick = () => {
+    autoFire = !autoFire;
+    const b = document.getElementById('btnAutoFire');
+    b.textContent = autoFire ? 'AUTO-FIRE: ON' : 'AUTO-FIRE: OFF';
+    b.className = autoFire
+      ? 'text-[11px] font-black px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-300 cursor-pointer'
+      : 'text-[11px] font-black px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer';
+  };
+  document.getElementById('btnMute').onclick = () => {
+    SFX.muted = !SFX.muted;
+    document.getElementById('btnMute').textContent = SFX.muted ? 'SFX OFF' : 'SFX ON';
+  };
+  document.getElementById('btnCallBoss').onclick = () => {
+    if (gameState === 'playing' && !activeBoss) spawnMiniboss();
+  };
+
+  window.addEventListener('keydown', e => {
+    keys[e.code] = true;
+    if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
+      if (gameState === 'playing') e.preventDefault();
+    }
+    if (gameState === 'playing' && e.code === 'Space') {
+      if (run.grounded || run.jumpsUsed < run.extraJumps) {
+        run.vy = 12.6;
+        if (!run.grounded) run.jumpsUsed++;
+        run.grounded = false;
+        SFX.jump();
+      }
+    }
+    if (gameState === 'draft') {
+      if (e.code === 'Digit1') selectDraft(0);
+      if (e.code === 'Digit2') selectDraft(1);
+      if (e.code === 'Digit3') selectDraft(2);
+    }
+    if (e.code === 'KeyM') {
+      SFX.muted = !SFX.muted;
+      document.getElementById('btnMute').textContent = SFX.muted ? 'SFX OFF' : 'SFX ON';
+    }
+  });
+  window.addEventListener('keyup', e => { keys[e.code] = false; });
+
+  glCanvas.addEventListener('mousedown', e => {
+    if (gameState !== 'playing') return;
+    SFX.unlock();
+    mouseClientX = e.clientX;
+    mouseClientY = e.clientY;
+    if (e.button === 0) {
+      mouseLeftDown = true;
+    } else if (e.button === 2 || e.button === 1) {
+      draggingCam = true;
+      lastDragX = e.clientX;
+      lastDragY = e.clientY;
+    }
+  });
+  window.addEventListener('mouseup', e => {
+    if (e.button === 0) mouseLeftDown = false;
+    if (e.button === 2 || e.button === 1) draggingCam = false;
+  });
+  window.addEventListener('blur', () => {
+    mouseLeftDown = false;
+    draggingCam = false;
+    for (const k in keys) keys[k] = false;
+  });
+  window.addEventListener('mousemove', e => {
+    mouseClientX = e.clientX;
+    mouseClientY = e.clientY;
+    if (gameState !== 'playing' || !run) return;
+    if (draggingCam) {
+      const dx = e.clientX - lastDragX, dy = e.clientY - lastDragY;
+      lastDragX = e.clientX; lastDragY = e.clientY;
+      run.camYaw -= dx * 0.0065;
+      run.camPitch = Math.max(0.45, Math.min(1.22, run.camPitch + dy * 0.0055));
+    }
+  });
+  glCanvas.addEventListener('contextmenu', e => e.preventDefault());
+
+  // Boot preview 2-story mall & main loop
+  mall.generate(mallSeed);
+  buildCharacterMenu();
+
+  let lastTime = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - lastTime) / 1000);
+    lastTime = now;
+    if (gameState === 'playing') tickGame(dt);
+    renderScene(now / 1000);
+    requestAnimationFrame(frame);
+  }
+  requestAnimationFrame(frame);
+})();
+</script>
+</body>
+</html>
