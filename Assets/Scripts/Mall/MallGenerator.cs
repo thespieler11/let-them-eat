@@ -109,6 +109,14 @@ namespace LetThemEat.Mall
         public MeshRenderer StatusBeaconRenderer;
     }
 
+    public struct FoodCourtZone
+    {
+        public string ZoneName;
+        public Rect BoundsXZ;
+        public float FloorY;
+        public List<Vector3> FoodPositions;
+    }
+
     /// <summary>
     /// Procedurally generates a 2-STORY American Megamall inspired by Mall of America & Woodfield Mall:
     /// - Floor 1: Brightly-lit glossy terrazzo Grand Court Atrium, 4 concourse wings, enterable inline stores
@@ -117,6 +125,7 @@ namespace LetThemEat.Mall
     ///   connected by 4 criss-cross brushed-steel escalators (amazing for Megabonk slide boosts & tactical drops!)
     /// - Large Anchor Department Stores (SEARS-style) at wing ends containing High-Risk Ambush Shrines!
     /// - Gated / Shuttered High-Value Gun Stores with destructible steel security shutters & 3x Supply Chests!
+    /// - 2 Dedicated No-Loot Food Court Healing Zones (1F warm dining alcove + 2F balcony terrace) with finite food!
     /// - 4 Dead-End Double Glass Mall Doors with exterior vestibules & banging hordes (openable with [F]!).
     /// - Pinned hook: locked yellow "EMPLOYEES ONLY" maintenance door reserved for the future Backrooms area.
     /// </summary>
@@ -133,6 +142,7 @@ namespace LetThemEat.Mall
         public readonly List<StoreRoomInfo> Stores = new List<StoreRoomInfo>();
         public readonly List<StoreShutterInfo> Shutters = new List<StoreShutterInfo>();
         public readonly List<GlassDoorInfo> GlassDoors = new List<GlassDoorInfo>();
+        public readonly List<FoodCourtZone> FoodCourts = new List<FoodCourtZone>();
         public readonly List<Vector3> ZombieSpawnPoints = new List<Vector3>();
         public Vector3 BackroomsDoorPosition { get; private set; }
 
@@ -168,7 +178,7 @@ namespace LetThemEat.Mall
         private static readonly string[] InlineStoreNames =
         {
             "HARDWARE DEPOT", "SPORTING GOODS", "SNEAKER PALACE", "ARCADE 99",
-            "PAINT & AUTO", "FOOD COURT GRILL", "OPTICAL OUTLET", "SURPLUS GEAR",
+            "PAINT & AUTO", "COFFEE ROASTERS", "OPTICAL OUTLET", "SURPLUS GEAR",
             "MALL PHARMACY", "CAMPING WORLD", "WORKBENCH PLUS", "SKATE SHOP"
         };
 
@@ -211,6 +221,7 @@ namespace LetThemEat.Mall
             Stores.Clear();
             Shutters.Clear();
             GlassDoors.Clear();
+            FoodCourts.Clear();
             ZombieSpawnPoints.Clear();
             LastHitShutter = null;
             LastHitShutterTimer = 0f;
@@ -312,11 +323,37 @@ namespace LetThemEat.Mall
             CollectWingStoresX(-(westLen - 2f), -(atr + 5f),   wingHalfW, +1, 3, rng, inlineSlots);
             CollectWingStoresX(-(westLen - 2f), -(atr + 5f),  -wingHalfW, -1, 3, rng, inlineSlots);
 
-            int gatedTarget = Mathf.Min(inlineSlots.Count, rng.Next(2, 4)); // Guaranteed 2 or 3 gated stores
+            int foodCourtSlotIndex = -1;
+            if (inlineSlots.Count > 0)
+            {
+                // Pick one spacious Floor 1 inline slot for the dedicated warm-lit Dining Court Alcove (ZERO chests/shutters/shrines!)
+                float bestArea = -1f;
+                for (int i = 0; i < inlineSlots.Count; i++)
+                {
+                    var s = inlineSlots[i];
+                    float area = (s.MaxX - s.MinX) * (s.MaxZ - s.MinZ);
+                    if (area > bestArea) bestArea = area;
+                }
+                var bigCandidates = new List<int>();
+                for (int i = 0; i < inlineSlots.Count; i++)
+                {
+                    var s = inlineSlots[i];
+                    float area = (s.MaxX - s.MinX) * (s.MaxZ - s.MinZ);
+                    if (area >= bestArea - 18f) bigCandidates.Add(i);
+                }
+                foodCourtSlotIndex = bigCandidates[rng.Next(0, bigCandidates.Count)];
+            }
+
+            int availableInlineCount = inlineSlots.Count - (foodCourtSlotIndex >= 0 ? 1 : 0);
+            int gatedTarget = Mathf.Min(availableInlineCount, rng.Next(2, 4)); // Guaranteed 2 or 3 gated stores
             var gatedIndices = new HashSet<int>();
             var usedWings = new HashSet<int>();
-            var candidateOrder = new List<int>(inlineSlots.Count);
-            for (int i = 0; i < inlineSlots.Count; i++) candidateOrder.Add(i);
+            var candidateOrder = new List<int>(availableInlineCount);
+            for (int i = 0; i < inlineSlots.Count; i++)
+            {
+                if (i == foodCourtSlotIndex) continue;
+                candidateOrder.Add(i);
+            }
             for (int i = candidateOrder.Count - 1; i > 0; i--)
             {
                 int j = rng.Next(0, i + 1);
@@ -352,10 +389,18 @@ namespace LetThemEat.Mall
             for (int i = 0; i < inlineSlots.Count; i++)
             {
                 var slot = inlineSlots[i];
+                if (i == foodCourtSlotIndex)
+                {
+                    BuildFloor1FoodCourtAlcove(slot, rng);
+                    continue;
+                }
                 bool isGated = gatedIndices.Contains(i);
                 string gatedName = isGated ? shuffledGatedNames[gatedBuilt++ % shuffledGatedNames.Count] : null;
                 BuildInlineStore(slot.MinX, slot.MaxX, slot.MinZ, slot.MaxZ, slot.DoorSide, rng, ref idx, isGated, gatedName);
             }
+
+            // Dedicated Floor 2 Upper Balcony Terrace Food Court (NO LOOT — finite healing food pickups only!)
+            BuildFloor2BalconyFoodCourt(rng);
 
             // 5. TWO MASSIVE ANCHOR DEPARTMENT STORES (SEARS-Style!) at North & South Wing Ends with RISK SHRINES + Side Double Glass Exits!
             BuildAnchorDepartmentStore(-14f, 14f, northLen, northLen + 20f, doorSide: 2, AnchorStoreNames[rng.Next(0, 2)], new Color(0.20f, 0.58f, 0.98f), glassExitSide: +1, glassExitName: "NORTH ANCHOR EXIT", lightStyle: StoreLightStyle.BrightWhite);
@@ -1434,6 +1479,243 @@ namespace LetThemEat.Mall
                 }
             }
             return bestY;
+        }
+
+        public bool IsPointInFoodCourt(Vector3 pos, float margin = 0f, float yTolerance = 1.8f)
+        {
+            for (int i = 0; i < FoodCourts.Count; i++)
+            {
+                var fc = FoodCourts[i];
+                if (Mathf.Abs(pos.y - fc.FloorY) > yTolerance) continue;
+                if (pos.x >= fc.BoundsXZ.xMin - margin && pos.x <= fc.BoundsXZ.xMax + margin &&
+                    pos.z >= fc.BoundsXZ.yMin - margin && pos.z <= fc.BoundsXZ.yMax + margin)
+                    return true;
+            }
+            return false;
+        }
+
+        public bool TryGetFoodCourtAt(Vector3 pos, out FoodCourtZone zone, float yTolerance = 1.8f)
+        {
+            for (int i = 0; i < FoodCourts.Count; i++)
+            {
+                var fc = FoodCourts[i];
+                if (Mathf.Abs(pos.y - fc.FloorY) > yTolerance) continue;
+                if (pos.x >= fc.BoundsXZ.xMin && pos.x <= fc.BoundsXZ.xMax &&
+                    pos.z >= fc.BoundsXZ.yMin && pos.z <= fc.BoundsXZ.yMax)
+                {
+                    zone = fc;
+                    return true;
+                }
+            }
+            zone = default;
+            return false;
+        }
+
+        private void BuildFloor1FoodCourtAlcove(InlineStoreSlot slot, System.Random rng)
+        {
+            float minX = slot.MinX, maxX = slot.MaxX, minZ = slot.MinZ, maxZ = slot.MaxZ;
+            int doorSide = slot.DoorSide;
+            float t = 0.7f, h = 4.5f;
+            float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
+            float spanX = maxX - minX, spanZ = maxZ - minZ;
+
+            Color wallCol = new Color(0.86f, 0.82f, 0.76f); // Warm dining-court plaster
+            Color diningFloorCol = new Color(0.84f, 0.72f, 0.54f); // Warm terracotta-cream glossy tile
+            Color diningGroutCol = new Color(0.50f, 0.40f, 0.29f);
+            Color foodSignGreen = new Color(0.24f, 0.92f, 0.46f);
+            Color foodSignAmber = new Color(1.00f, 0.76f, 0.26f);
+
+            // Warm glossy terracotta dining floor + 2900K cozy PointLight + warm ceiling strips
+            CreateFloorBox("FoodCourt1F_Floor",
+                new Vector3(midX, 0.035f, midZ),
+                new Vector3(spanX - 0.4f, 0.05f, spanZ - 0.4f),
+                diningFloorCol, WarmWhiteLightColor, smoothness: 0.87f, tileScale: 0.74f, ceilingStripIntensity: 0.80f, groutColor: diningGroutCol);
+
+            CreateStorePointLight("FoodCourt1F_WarmLight", new Vector3(midX, 3.8f, midZ), WarmWhiteLightColor, range: 19f, intensity: 2.35f);
+            BuildStoreCeilingLightStrips(minX + t + 0.25f, maxX - t - 0.25f, minZ + t + 0.25f, maxZ - t - 0.25f, h - 0.16f, WarmWhiteLightColor, isAnchor: false);
+
+            // Wide open archway on doorSide (no shutter, no loot chests, no risk shrines!)
+            bool doorAlongZ = (doorSide == 0 || doorSide == 1);
+            float frontSpan = doorAlongZ ? spanZ : spanX;
+            float archW = Mathf.Clamp(frontSpan - 2.2f, 5.0f, 7.6f);
+
+            if (doorSide == 0)
+            {
+                AddWallBox(minX, minX + t, minZ, midZ - archW * 0.5f, 0f, h, wallCol, true);
+                AddWallBox(minX, minX + t, midZ + archW * 0.5f, maxZ, 0f, h, wallCol, true);
+                AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
+                AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
+                AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
+                CreateBox("FoodCourtSign1F", new Vector3(minX - 0.12f, h + 0.52f, midZ), new Vector3(0.45f, 0.92f, spanZ - 0.5f), foodSignGreen, 1.05f);
+                CreateBox("FoodCourtTrim1F", new Vector3(minX - 0.14f, h + 0.02f, midZ), new Vector3(0.48f, 0.22f, spanZ - 0.3f), foodSignAmber, 0.85f);
+                BuildFoodCourtCounter(new Vector3(maxX - t - 0.55f, 0f, midZ), new Vector3(0.95f, 0.96f, spanZ - 2.6f), alongZ: true);
+            }
+            else if (doorSide == 1)
+            {
+                AddWallBox(maxX - t, maxX, minZ, midZ - archW * 0.5f, 0f, h, wallCol, true);
+                AddWallBox(maxX - t, maxX, midZ + archW * 0.5f, maxZ, 0f, h, wallCol, true);
+                AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
+                AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
+                AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
+                CreateBox("FoodCourtSign1F", new Vector3(maxX + 0.12f, h + 0.52f, midZ), new Vector3(0.45f, 0.92f, spanZ - 0.5f), foodSignGreen, 1.05f);
+                CreateBox("FoodCourtTrim1F", new Vector3(maxX + 0.14f, h + 0.02f, midZ), new Vector3(0.48f, 0.22f, spanZ - 0.3f), foodSignAmber, 0.85f);
+                BuildFoodCourtCounter(new Vector3(minX + t + 0.55f, 0f, midZ), new Vector3(0.95f, 0.96f, spanZ - 2.6f), alongZ: true);
+            }
+            else if (doorSide == 2)
+            {
+                AddWallBox(minX, midX - archW * 0.5f, minZ, minZ + t, 0f, h, wallCol, true);
+                AddWallBox(midX + archW * 0.5f, maxX, minZ, minZ + t, 0f, h, wallCol, true);
+                AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
+                AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
+                AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
+                CreateBox("FoodCourtSign1F", new Vector3(midX, h + 0.52f, minZ - 0.12f), new Vector3(spanX - 0.5f, 0.92f, 0.45f), foodSignGreen, 1.05f);
+                CreateBox("FoodCourtTrim1F", new Vector3(midX, h + 0.02f, minZ - 0.14f), new Vector3(spanX - 0.3f, 0.22f, 0.48f), foodSignAmber, 0.85f);
+                BuildFoodCourtCounter(new Vector3(midX, 0f, maxZ - t - 0.55f), new Vector3(spanX - 2.6f, 0.96f, 0.95f), alongZ: false);
+            }
+            else
+            {
+                AddWallBox(minX, midX - archW * 0.5f, maxZ - t, maxZ, 0f, h, wallCol, true);
+                AddWallBox(midX + archW * 0.5f, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
+                AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
+                AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
+                AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
+                CreateBox("FoodCourtSign1F", new Vector3(midX, h + 0.52f, maxZ + 0.12f), new Vector3(spanX - 0.5f, 0.92f, 0.45f), foodSignGreen, 1.05f);
+                CreateBox("FoodCourtTrim1F", new Vector3(midX, h + 0.02f, maxZ + 0.14f), new Vector3(spanX - 0.3f, 0.22f, 0.48f), foodSignAmber, 0.85f);
+                BuildFoodCourtCounter(new Vector3(midX, 0f, minZ + t + 0.55f), new Vector3(spanX - 2.6f, 0.96f, 0.95f), alongZ: false);
+            }
+
+            // Populate 4-5 finite FoodPositions on cafeteria tables inside the dining alcove
+            int foodCount = rng.Next(4, 6);
+            var foodPositions = new List<Vector3>(foodCount);
+
+            float innerW = (doorAlongZ ? spanZ : spanX) - 2f * t;
+            float frontEdge = doorSide == 0 ? (minX + t) : (doorSide == 1 ? (maxX - t) : (doorSide == 2 ? (minZ + t) : (maxZ - t)));
+            float backEdge  = doorSide == 0 ? (maxX - t) : (doorSide == 1 ? (minX + t) : (doorSide == 2 ? (maxZ - t) : (minZ + t)));
+
+            Vector2[] layout =
+            {
+                new Vector2(-0.26f, 0.28f),
+                new Vector2( 0.26f, 0.28f),
+                new Vector2(-0.26f, 0.58f),
+                new Vector2( 0.26f, 0.58f),
+                new Vector2( 0.00f, 0.78f)
+            };
+
+            for (int i = 0; i < foodCount; i++)
+            {
+                float lat = layout[i].x * innerW;
+                float depthCoord = Mathf.Lerp(frontEdge, backEdge, layout[i].y);
+                Vector3 pos = doorAlongZ
+                    ? new Vector3(depthCoord, 0f, midZ + lat)
+                    : new Vector3(midX + lat, 0f, depthCoord);
+                foodPositions.Add(pos);
+                BuildCafeteriaTable(pos, i == 4);
+            }
+
+            FoodCourts.Add(new FoodCourtZone
+            {
+                ZoneName = "1F DINING COURT",
+                BoundsXZ = new Rect(minX, minZ, spanX, spanZ),
+                FloorY = 0f,
+                FoodPositions = foodPositions
+            });
+        }
+
+        private void BuildFloor2BalconyFoodCourt(System.Random rng)
+        {
+            // Place on either East or West 2F upper mezzanine terrace, completely clear of escalators & 2F kiosks
+            bool eastTerrace = rng.Next(0, 2) == 0;
+            float minX = eastTerrace ? 16.4f : -22.6f;
+            float maxX = eastTerrace ? 22.6f : -16.4f;
+            float minZ = eastTerrace ? -11.5f : -3.5f;
+            float maxZ = eastTerrace ? 3.5f : 11.5f;
+            float midX = (minX + maxX) * 0.5f;
+            float midZ = (minZ + maxZ) * 0.5f;
+            float spanX = maxX - minX;
+            float spanZ = maxZ - minZ;
+
+            Color terraceFloorCol = new Color(0.83f, 0.71f, 0.53f);
+            Color terraceGroutCol = new Color(0.49f, 0.39f, 0.28f);
+            Color foodSignGreen = new Color(0.24f, 0.92f, 0.46f);
+            Color foodSignAmber = new Color(1.00f, 0.76f, 0.26f);
+
+            // Warm 2F terrace dining floor overlay + 2900K cozy PointLight + glowing terrace canopy bar
+            CreateFloorBox("FoodCourt2F_TerraceFloor",
+                new Vector3(midX, SecondFloorY + 0.03f, midZ),
+                new Vector3(spanX, 0.05f, spanZ),
+                terraceFloorCol, WarmWhiteLightColor, smoothness: 0.87f, tileScale: 0.76f, ceilingStripIntensity: 0.78f, groutColor: terraceGroutCol);
+
+            CreateStorePointLight("FoodCourt2F_WarmLight", new Vector3(midX, SecondFloorY + 3.8f, midZ), WarmWhiteLightColor, range: 18f, intensity: 2.25f);
+
+            float outerX = eastTerrace ? (maxX - 0.22f) : (minX + 0.22f);
+            CreateBox("FoodCourtSign2F", new Vector3(outerX, SecondFloorY + 3.7f, midZ), new Vector3(0.36f, 0.76f, spanZ - 1.2f), foodSignGreen, 1.05f);
+            CreateBox("FoodCourtTrim2F", new Vector3(outerX, SecondFloorY + 3.22f, midZ), new Vector3(0.38f, 0.18f, spanZ - 1.0f), foodSignAmber, 0.85f);
+            CreateBox("FoodCourtPergolaBar2F", new Vector3(midX, SecondFloorY + 4.15f, midZ), new Vector3(0.26f, 0.16f, spanZ - 1.4f), WarmWhiteLightColor, 1.35f);
+
+            // Visual terrace railing trim along the outer edge of the dining balcony
+            CreateBox("FoodCourtTerraceRail2F", new Vector3(outerX, SecondFloorY + 0.55f, midZ), new Vector3(0.22f, 1.10f, spanZ - 0.4f), new Color(0.55f, 0.44f, 0.32f), smoothness: 0.45f);
+
+            // Populate 4-5 finite FoodPositions on cozy bistro tables along the 2F balcony terrace
+            int foodCount = rng.Next(4, 6);
+            var foodPositions = new List<Vector3>(foodCount);
+            for (int i = 0; i < foodCount; i++)
+            {
+                float frac = foodCount > 1 ? i / (float)(foodCount - 1) : 0.5f;
+                float fz = Mathf.Lerp(minZ + 1.8f, maxZ - 1.8f, frac);
+                float fx = midX + ((i % 2 == 0) ? -0.85f : 0.85f);
+                Vector3 pos = new Vector3(fx, SecondFloorY, fz);
+                foodPositions.Add(pos);
+                BuildCafeteriaTable(pos, isSmallBistro: true);
+            }
+
+            FoodCourts.Add(new FoodCourtZone
+            {
+                ZoneName = eastTerrace ? "2F EAST TERRACE FOOD COURT" : "2F WEST TERRACE FOOD COURT",
+                BoundsXZ = new Rect(minX, minZ, spanX, spanZ),
+                FloorY = SecondFloorY,
+                FoodPositions = foodPositions
+            });
+        }
+
+        private void BuildFoodCourtCounter(Vector3 baseCenter, Vector3 size, bool alongZ)
+        {
+            // Visual-only warm food service counter + stainless top + glowing menu board
+            Color counterBase = new Color(0.62f, 0.36f, 0.22f);
+            Color stainlessTop = new Color(0.80f, 0.83f, 0.86f);
+            Color menuGlow = new Color(1.00f, 0.84f, 0.46f);
+
+            CreateBox("FoodCourtCounterBase", new Vector3(baseCenter.x, size.y * 0.5f, baseCenter.z), size, counterBase, smoothness: 0.35f);
+            CreateBox("FoodCourtCounterTop", new Vector3(baseCenter.x, size.y + 0.05f, baseCenter.z),
+                new Vector3(size.x + 0.14f, 0.10f, size.z + 0.14f), stainlessTop, smoothness: 0.72f, metallic: 0.65f);
+
+            Vector3 menuScale = alongZ
+                ? new Vector3(0.14f, 1.05f, Mathf.Max(2.2f, size.z * 0.75f))
+                : new Vector3(Mathf.Max(2.2f, size.x * 0.75f), 1.05f, 0.14f);
+            CreateBox("FoodCourtMenuBoard", new Vector3(baseCenter.x, 2.75f, baseCenter.z), menuScale, menuGlow, 0.75f);
+        }
+
+        private void BuildCafeteriaTable(Vector3 floorPos, bool isSmallBistro)
+        {
+            // Visual-only cafeteria dining table (zero WallBox collision so players smoothly scoop food while kiting!)
+            float topW = isSmallBistro ? 1.25f : 1.55f;
+            float topD = isSmallBistro ? 1.25f : 1.35f;
+            Color legCol = new Color(0.24f, 0.26f, 0.30f);
+            Color topCol = new Color(0.92f, 0.86f, 0.74f);
+            Color seatCol = new Color(0.84f, 0.34f, 0.24f);
+
+            // Pedestal base & center column
+            CreateBox("CafeteriaTableBase", floorPos + new Vector3(0f, 0.05f, 0f), new Vector3(0.65f, 0.10f, 0.65f), legCol, smoothness: 0.50f, metallic: 0.65f);
+            CreateBox("CafeteriaTableLeg", floorPos + new Vector3(0f, 0.38f, 0f), new Vector3(0.18f, 0.64f, 0.18f), legCol, smoothness: 0.55f, metallic: 0.72f);
+
+            // Warm tabletop at Y = floorPos.y + 0.72f (food trays sit neatly on top!)
+            CreateBox("CafeteriaTableTop", floorPos + new Vector3(0f, 0.72f, 0f), new Vector3(topW, 0.10f, topD), topCol, smoothness: 0.58f);
+
+            // Two colorful diner stools flanking the table
+            float stoolOff = topW * 0.5f + 0.26f;
+            CreateBox("CafeteriaStoolL", floorPos + new Vector3(-stoolOff, 0.44f, 0f), new Vector3(0.36f, 0.09f, 0.36f), seatCol, smoothness: 0.45f);
+            CreateBox("CafeteriaStoolPostL", floorPos + new Vector3(-stoolOff, 0.22f, 0f), new Vector3(0.09f, 0.40f, 0.09f), legCol, metallic: 0.6f);
+            CreateBox("CafeteriaStoolR", floorPos + new Vector3(stoolOff, 0.44f, 0f), new Vector3(0.36f, 0.09f, 0.36f), seatCol, smoothness: 0.45f);
+            CreateBox("CafeteriaStoolPostR", floorPos + new Vector3(stoolOff, 0.22f, 0f), new Vector3(0.09f, 0.40f, 0.09f), legCol, metallic: 0.6f);
         }
     }
 }

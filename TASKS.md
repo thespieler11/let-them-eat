@@ -1,0 +1,81 @@
+# TASKS.md — *Let. Them. Eat.* Steam Launch Roadmap
+
+> *"They want brains. Serve 'em lead."*
+> Tickable milestone tracker taking **Let. Them. Eat.** from playable prototype to a polished **Steam** release (Windows + Steam Deck).
+
+### How to Use This Roadmap
+1. **Pick one unchecked `[ ]` item** at a time (starting at **M1**).
+2. **Test it right away** in Unity 6 Play Mode (and `WebPrototype/index.html` when core gameplay changes).
+3. **Commit to Git** once verified, then tick `[x]`!
+4. **Protect scope:** Have a wild new idea not listed here? Park it in `DESIGN_NOTES.md` or `AGENT_COMMS/BOARD.md` first and check before expanding the active milestone.
+
+---
+
+## Completed — Foundation & Core Loop
+
+- [x] **2-Story Procedural Megamall (`MallGenerator.cs` + `MallNavGrid.cs`):** Seeded Woodfield/MOA-style layout with Floor 1 Grand Court, 4 concourse wings, enterable inline stores, Floor 2 wrap-around mezzanine balcony, 4 criss-cross sloped escalators, 2 SEARS-style Anchor Department Stores with Risk Shrines, and the pinned West-wing `"EMPLOYEES ONLY"` Backrooms teaser door.
+- [x] **Realistic Glossy Mall × Stylized Arcade Visuals:** Glossy porcelain/terrazzo floor shader (`RealisticMallFloorURP.shader`) with recessed grout seams & `6000K` ceiling-strip reflections, unique `WarmWhite` (`~2900K`) vs. `BrightWhite` (`~6000K`) per-store interior point lights spilling onto concourse tiles, evening twilight slate exterior (`#334057`), and **Megabonk × Zombieville 3D** stylized characters & hordes (`ToonMallURP.shader`) synced across Unity 6 URP and `WebPrototype/index.html`.
+- [x] **Elevated Camera & Twin-Stick Controls:** `48°` overhead camera (`Q`/`E` & Right-Mouse drag yaw), `WASD` movement, manual 360° mouse cursor & arrow-key twin-stick aiming/firing with 3D floor reticle, mid-air multi-jumping (`Space`), and slope-boosted escalator sliding (`Shift`/`Ctrl`).
+- [x] **GPU-Instanced Horde & Minibosses (`HordeManager.cs`):** 1,000+ GPU-instanced zombies with 1F flow-field pathfinding, 2F escalator pursuit, Anchor Risk Shrine 24-zombie elite ambushes, and 3 distinct minibosses dropping Golden Supply Crates.
+- [x] **4 Playable Survivors, 8 Grounded Weapons & All 13 HackJob Evolutions:**
+  - *Chef Buck*, *Sgt. Slaw*, *Vex 'Sixer'*, and *Skater Tina* with unique passives.
+  - 8 grounded weapons → **8 Weapon HackJobs** (*Dragon's Breath Shotgun*, *Volt-Fanner Rail Revolver*, *Tesla Riot Pole*, *Chainsaw Boomerang*, *Twin-Taped Bullet Hose*, *Anti-Materiel Mall Cannon*, *Rebar Gatling Nailer*, *Napalm Super-Soaker*) with catalyst consumption & `Lv. 1` reset.
+  - Visible dual-wielding Right/Left 3D hands + **5 Item+Item HackJobs** (*Chrome Inferno Inhaler*, *Overcharged Taser Rig*, *Turbo Heelys*, *Duct-Tape Aimbot Scope*, and 4-arm **`Guns Goro`** via `Guns Trikimbo Lv. 3+` + `Brass Knuckles Lv. 3+`) + canonical comedy icon art (Silver Spraypaint + brown paper bag, crude MW2 Xbox 360 box, 4-arm Goro torso).
+- [x] **Permanent `2/2` Weapon & `4/4` Item Caps + Cheeky Rarities:** Slot-aware chests & level-up drafts, levelable equipped items, HackJob slot-freeing loop, and cheeky 5-tier rarities (`Common`, `Decent`, `Good`, `Nice`, **`Oh wow.`**).
+- [x] **4 Double Glass Mall Doors & Escalating Breach Spawners:** Dead-end tinted double glass doors with 12–16 visibly banging exterior zombies, `[F]` breach interaction, permanent Active Breach Spawners (`0/4`→`4/4`), scaling horde intensity (`+45%` spawn rate / `+95` cap), and escalating rewards (`+25%` XP / `+15%` Luck + Breach Supply Crate).
+- [x] **Gated High-Value Gun Stores & Security Shutters:** 2–3 gated inline shops (`GUNS & AMMO`, `PAWN & FIREARMS`, `SURPLUS ARMORY`) sealed behind destructible `360 HP` steel shutters guarding **3× Supply Chest jackpots**, with twin-stick shooting breach, spark/clang VFX & SFX, live Shutter HP Bar, and amber Mall Radar indicators.
+- [x] **Dedicated No-Loot Food Courts & Finite Healing:** 2 dedicated Food Courts (`1F` & `2F`) with strictly **zero chests/shrines**, 4–5 finite one-time food pickups each (*Mall Pretzel* `+25`, *Pizza Slice* `+35`, *Combo Tray* `+40`, *Food Court Burger* `+50` — never wasted at full HP, gone permanently once eaten, green Mall Radar dots, chomp SFX), and **zero passive HP regen** / food-only healing across Unity 6 & `WebPrototype/index.html`.
+- [x] **Team & AI Workflow Setup:** Grok Bot GitHub collaboration (`AGENT_COMMS/PROTOCOL.md`, `BOARD.md`, handoff memos, GitHub issue/PR templates), **Context7 MCP** up-to-date docs workflow, `.agents/rules/let-them-eat-rules.md`, and this Steam roadmap.
+
+---
+
+## Next Milestones Toward Steam Release
+
+### M1: Local Unity 6 Editor First Playtest & Prefab/Scene Polish
+*Goal: Confirm a clean, silky-smooth playable build inside the real Unity 6 Editor with tuned URP lighting.*
+- [ ] Open the repo in **Unity `6000.0.28f1`** and verify zero compiler errors or console warnings (confirm `UnityEngine.Random` / URP 17 shader compilation).
+- [ ] Run **`Let Them Eat > Create Playable MainMall Scene`**, playtest from start to game-over, and save a clean **`Assets/Scenes/MainMall.unity`** (while keeping zero-setup `GameBootstrap.cs` working standalone).
+- [ ] Tune **URP Pipeline Asset & Lighting**: verify `Additional Lights` per-object limit (so per-store `WarmWhite`/`BrightWhite` point lights never flicker/pop), shadow cascades/distance, HDR + ACES tonemapping, and add **Reflection Probes** so glossy porcelain/terrazzo tiles catch rich atrium highlights.
+- [ ] Run a full mechanics smoke test in Unity 6 (1F↔2F escalators, twin-stick mouse & arrow aim, `[F]` Double Glass Door breaches, `360 HP` gun store shutters, Anchor Risk Shrines, Food Court finite meals, Weapon & Item HackJobs including `Guns Trikimbo` & `Guns Goro`) and log feel/balance tweaks.
+
+### M2: Full Gamepad / Controller Twin-Stick Support
+*Goal: Make the game feel native on Xbox, PlayStation, and Steam Deck controllers from boot to game-over.*
+- [ ] Configure **Unity Input System** (`com.unity.inputsystem`) Input Action Asset with unified `Move` (Left Stick / `WASD`), `Aim` (Right Stick / Mouse), `Fire` (Right Trigger / LMB / optional auto-fire toggle), `Jump` (`A`/LB/`Space`), `Slide` (`B`/L3/`Shift`), `Breach` (`X`/`F`), `CameraYaw` (`LB`/`RB` or `Q`/`E`), and `Pause` (`Start`/`Esc`).
+- [ ] Tune twin-stick right-stick deadzone, aim-reticle snap distance on active floor height (`1F`/`2F`), and optional subtle aim-assist toggle for gamepad players.
+- [ ] Make all menus, survivor select, and 3-card Chest / Level-Up / HackJob drafts 100% navigable via D-Pad/Left Stick + face buttons, with live dynamic **KBM ↔ Gamepad button prompts**.
+- [ ] Validate **Steam Deck (`1280×800`)** controller ergonomics, text legibility, and default Steam Input layout.
+
+### M3: Stylized 3D Asset & Animation Pass
+*Goal: Upgrade procedural primitives into charming, readable Megabonk × Zombieville 3D low-poly art inside a richly detailed 90s megamall.*
+- [ ] Replace capsule/cube survivor meshes with rigged low-poly **Megabonk × Zombieville 3D** models for all 4 survivors (*Chef Buck*, *Sgt. Slaw*, *Vex 'Sixer'*, *Skater Tina*), supporting Right-hand, Left-hand, 3rd gut-arm (`Guns Trikimbo`), and 4-arm (`Guns Goro`) weapon sockets + run/jump/slide animations.
+- [ ] Create stylized low-poly zombie models (Standard Shopper, Mall Jogger, Mall Cop, plus 3 Minibosses) using `ToonMallURP.shader` with GPU-instanced animation (VAT / baked frame instancing) so 1,000+ zombies stay locked at 60+ FPS.
+- [ ] Author distinct low-poly 3D weapon models for all **8 grounded weapons** and **8 Weapon HackJob evolutions** so dual-wielding & 4-arm Goro loadouts look hilarious and immediately readable.
+- [ ] Build the **90s Megamall Prop Kit**: concourse benches, atrium planters & Grand Court fountain centerpiece, inline store shelving, checkout counters & cash registers, Food Court tables/trays/food models, hanging neon storefront signs, and atrium skylight trusses.
+
+### M4: Juice, Audio & VFX Pass
+*Goal: Make every trigger pull, shutter breach, glass smash, and HackJob explosion feel irresistibly crunchy.*
+- [ ] Upgrade `AudioSynth.cs` with layered real/hybrid **SFX** (distinct punchy audio for all 8 weapons & 8 HackJobs, Double Glass Door shatter + mall alarm chime, `360 HP` steel shutter clang/ricochet/crash, zombie groans & hits, crunchy Food Court chomp, and `Oh wow.` / HackJob fanfare).
+- [ ] Add **Combat Juice & VFX**: micro-hitstop on crits & HackJob kills, directional camera kick/shake (with intensity slider), floating damage & cheeky crit popups, brass shell casings, muzzle flash point-light bursts, glass shards, shutter welding sparks, and scorch/slime floor decals.
+- [ ] Add an **Upbeat 90s Mall-Synth Combat Soundtrack**: adaptive layers that start breezy in the Grand Court and ramp up energy as `doorsBreached` climbs (`0/4`→`4/4`) or during Anchor Risk Shrine ambushes.
+
+### M5: Meta-Progression & Unlocks
+*Goal: Give players an addictive "one more run" loop between mall shifts.*
+- [ ] Add persistent **Mall Bucks** (run currency earned from Minibosses, Anchor Risk Shrines, Gated Stores, and Breached Doors) plus a lightweight between-runs **Mall Directory Meta-Shop** (rerolls, banishes, cosmetic flair, modest starter perks — preserving tight zero-regen run tension).
+- [ ] Add **Survivor Unlock Challenges** (start with *Chef Buck*; unlock *Sgt. Slaw*, *Vex 'Sixer'*, and *Skater Tina* via clear, fun in-run feats).
+- [ ] Build an in-game **HackJob Codex / Recipe Book** screen showing discovered Weapons, Catalysts, all **8 Weapon + 5 Item HackJob** silhouettes/recipes, and canonical comedy icons.
+- [ ] Build an expanded **Post-Run Summary** (damage breakdown per weapon/arm, HackJobs forged, doors breached, meals eaten, run seed share) and local/Steam **Leaderboards**.
+
+### M6: Stage Progression, Bosses & Secret Backrooms
+*Goal: Deliver a complete, escalating roguelite arc with a memorable finale and a viral secret zone.*
+- [ ] Design & implement **Multi-Stage Mall Progression**:
+  - **Stage 1 — Opening Shift:** Classic 2-story megamall run with 2 Anchor Stores and escalating glass-door breaches.
+  - **Stage 2 — Black Friday Escalation:** Expanded Anchor Store archetypes (see `AGENT_COMMS/BOARD.md` `T-002`: Lawn & Garden, Retro Electronics, Toy Kingdom, Sporting Goods Lodge) + new mall zombie variants (`T-005`: e.g., Segway Charger, Fryer Brute, Shopping Cart Stampede).
+  - **Final Mall Boss:** Multi-phase Grand Court showdown (*The Regional Manager / Black Friday Juggernaut*) with telegraphed attacks that leverage 1F/2F escalators & cover.
+- [ ] Build the pinned **Secret Backrooms Bonus Area** (`DESIGN_NOTES.md` §7 / `T-003`): unlock the locked West-wing `"EMPLOYEES ONLY"` yellow maintenance door, snap into buzzing 60Hz fluorescent damp-carpet service corridors with exclusive high-risk cursed loot (or a secret 9th Forbidden HackJob), and survive the escape back to the mall!
+
+### M7: Steam Integration & Launch Prep
+*Goal: Package, certify, and ship a rock-solid Steam Next Fest Demo and full Steam launch.*
+- [ ] Integrate **Steamworks.NET**: AppID setup, auto-pause on Steam Overlay, **Steam Achievements** (first HackJob, `Guns Goro` 4-arm mastery, `4/4` Doors Breached, clean-plate Food Court, Backrooms survivor, Final Boss clear), and **Steam Cloud** save sync.
+- [ ] Build a complete **Settings & Accessibility Menu**: resolution/windowed/VSync, URP graphics quality presets, Master/SFX/Music volume sliders, full KBM & Gamepad remapping, screen-shake slider, and colorblind-friendly rarity/radar options.
+- [ ] Replace prototype IMGUI HUD (`GameHUD.cs`) with crisp **Unity UI Toolkit / uGUI** scalable across `16:9`, `16:10` (Steam Deck), and ultrawide resolutions.
+- [ ] Ship & playtest a **Steam Next Fest Demo** build (Windows x64 + Linux/Proton smoke test), complete a **Steam Deck Verified** pass (locked 60 FPS, zero keyboard required, crisp 1280×800 UI), and finalize Steam Store page assets (capsules, screenshots, gameplay trailer).

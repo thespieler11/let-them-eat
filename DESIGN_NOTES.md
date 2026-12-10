@@ -54,12 +54,12 @@ Our visual identity hinges on a deliberate **Realistic Environment × Stylized C
 Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebPrototype/index.html`):
 - **Floor 1 (`Y = 0`):**
   - **Grand Court Atrium:** Central skylight hub with fountain pad and 4 two-story support columns — high visibility, wide kiting lanes.
-  - **4 Randomized Concourse Wings (N/S/E/W):** Variable-length hallways lined with **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `FOOD COURT GRILL`, etc.).
+  - **4 Randomized Concourse Wings (N/S/E/W):** Variable-length hallways lined with **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.).
   - **Doorway Funnel Risk/Reward:** Every inline store holds a glowing cyan **Store Chest** tucked in the back. Ducking inside funnels the chasing horde straight through the storefront doorway — blast through, multi-jump over heads, or slide out!
 - **Floor 2 (`Y = 4.6`):**
   - **Wrap-Around Mezzanine Balcony Ring:** Overlooks the entire Grand Court, housing **2F North & South Overlook Kiosk** chests.
   - **4 Criss-Cross Sloped Escalators:** Connect Floor 1 ↔ Floor 2 along `+Z`, `-Z`, `+X`, and `-X`. Players can slide down escalators for massive Megabonk speed boosts or leap off upper railings to break pursuit; zombies also climb escalators to corner campers.
-- **Mall Radar (HUD):** Displays `1F` / `2F` floor badge, `DOORS BREACHED: X/4` tracker, inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), and the locked West-wing Backrooms door (yellow).
+- **Mall Radar (HUD):** Displays `1F` / `2F` floor badge, `DOORS BREACHED: X/4` tracker, inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), dedicated Food Court zones with bright green finite food markers (vanishing permanently once eaten), and the locked West-wing Backrooms door (yellow).
 
 ---
 
@@ -115,7 +115,7 @@ Used for **all** weapon and item upgrades across chests and level-ups:
 
 | # | Grounded Weapon | Catalyst Item *(Consumed)* | **HACKJOB Weapon (Starts Lv. 1)** | Signature Effect |
 |---|---|---|---|---|
-| 1 | **Pump Shotgun** | **Silver Spraypaint** *(+28 Max HP & heal 35 HP)* | **Dragon's Breath Shotgun** | Duct-taped aerosol igniter firing piercing magnesium blasts + flaming ember puddles |
+| 1 | **Pump Shotgun** | **Silver Spraypaint** *(+28 Max HP; no instant heal)* | **Dragon's Breath Shotgun** | Duct-taped aerosol igniter firing piercing magnesium blasts + flaming ember puddles |
 | 2 | **Six-Shooter Revolver** | **12V Car Battery** *(+15% Attack Speed)* | **Volt-Fanner Rail Revolver** | Jumper-cabled .357 fanning 5× ricocheting slugs + chain lightning arcs |
 | 3 | **Shock Baton** | **Heavy-Duty Duct Tape** *(+22% Area & +18% Knockback)* | **Tesla Riot Pole** | Three batons taped to a broomstick — huge shock rings + 4 orbiting arc coils |
 | 4 | **Hardware Hatchet** | **Bouncy Mall Sneakers** *(+1 Extra Jump & +10% Speed)* | **Chainsaw Boomerang** | Wide shredding storm of zip-tied mini-chainsaws ripping through hallways |
@@ -129,7 +129,7 @@ Used for **all** weapon and item upgrades across chests and level-ups:
 
 | # | Base Item A | Base Item B | **HACKJOB Item (Starts Lv. 1)** | Lv. 1 Signature Effect |
 |---|---|---|---|---|
-| 1 | **Silver Spraypaint** *(Lv. 2+)* | **Lighter Fluid Can** *(Lv. 2+)* | **Chrome Inferno Inhaler** | `+60 Max HP`, full heal, fiery blast on kill & damage |
+| 1 | **Silver Spraypaint** *(Lv. 2+)* | **Lighter Fluid Can** *(Lv. 2+)* | **Chrome Inferno Inhaler** | `+60 Max HP` *(no instant heal)*, fiery blast on kill & damage |
 | 2 | **12V Car Battery** *(Lv. 2+)* | **Heavy-Duty Duct Tape** *(Lv. 2+)* | **Overcharged Taser Rig** | `+28% Atk Speed`, `+25% Size/Area`, chain-lightning arcs |
 | 3 | **Bouncy Mall Sneakers** *(Lv. 2+)* | **Neon Energy Slushie** *(Lv. 2+)* | **Turbo Heelys** | `+2 Extra Jumps`, `+25% Speed`, `+35% Airborne Damage` |
 | 4 | **Taped Double-Mag** *(Lv. 2+)* | **Cracked Binoculars** *(Lv. 2+)* | **Duct-Tape Aimbot Scope** | `+2 Projectiles`, `+22% Crit Chance`, `+45% Crit Damage` |
@@ -151,7 +151,7 @@ Used for **all** weapon and item upgrades across chests and level-ups:
 > - **Guns Trikimbo:** **Crudely drawn parody of the *Call of Duty: Modern Warfare 2* Xbox 360 game box** (bright lime-green Xbox 360 top banner, wonky white plastic box outline, crude blocky soldier in dusty tan, hand-scrawled `"MW2"` / `"360"` comic text).
 > - **Guns Goro:** Cheeky **4-armed Goro-style torso brandishing 4 smoking guns** (`IconGenerator.cs` & inline SVGs in `WebPrototype/index.html`).
 
-**Supporting Pool:** 8 Utility Mall Items (*Neon Energy Slushie*, *Mall Coupon Book*, *Berry Vampire Smoothie*, *Nitro Cart Wheels*, *THE GOLDEN BUFFET*, *VIP Mall Pass*, *Guns Trikimbo*, *Brass Knuckles*) + 7 Stat Tomes (*Lead Seasoning*, *Trigger Finger*, *Second Helping*, *Mall Walker*, *Buffet Plate*, *Hoover*, *Chef's Kiss*).
+**Supporting Pool:** 8 Utility Mall Items (*Neon Energy Slushie*, *Mall Coupon Book*, *Berry Blast Smoothie*, *Nitro Cart Wheels*, *THE GOLDEN BUFFET*, *VIP Mall Pass*, *Guns Trikimbo*, *Brass Knuckles*) + 7 Stat Tomes (*Lead Seasoning*, *Trigger Finger*, *Second Helping*, *Mall Walker*, *Buffet Plate*, *Hoover*, *Chef's Kiss*).
 
 ---
 
@@ -184,6 +184,33 @@ To create tense mid-run twin-stick decision-making inside the concourses, **2–
 - **Unity 6 & WebGL2 Implementation Symbols:**
   - **Unity 6:** `MallGenerator.Shutters`, `StoreShutterInfo`, `StoreRoomInfo.IsGatedStore` & `BonusChestPositions`, `MallGenerator.DamageShutterAt(...)`, and `AudioSynth.PlayClang()` / `AudioSynth.PlayShutterBreak()`.
   - **WebGL2 (`WebPrototype/index.html`):** `mall.shutters` and `SFX.clang()` / `SFX.shutterBreak()`.
+
+---
+
+## Health & Food Court Healing Rules (Zero Passive Regen & Finite Food Zones)
+To give every brawl, Anchor Risk Shrine ambush, breached glass entrance, and shutter siege lasting spatial tension, healing in *Let. Them. Eat.* is strictly tied to trekking back to the mall's dedicated **Food Courts**:
+- **No Passive Health Regeneration (For Now) & Strictly Food-Only Healing:**
+  - Survivors have **zero passive HP regeneration** over time, **zero lifesteal/kill-healing**, and **zero free instant heals** from items or tomes.
+  - Legacy `VampireSmoothie` (*Berry Vampire Smoothie*) is re-themed to **`Berry Blast Smoothie`** (`+14% Attack Speed & +10% Move Speed` per level — no kill-healing).
+  - Max HP upgrades (**Silver Spraypaint**, **Chrome Inferno Inhaler**, **Buffet Plate Tome** / `ThiccTome`) raise your **Max HP ceiling** without granting instant free HP healing, making every Food Court meal even more impactful.
+- **Dedicated Food Courts (1F & 2F) — Strictly NO LOOT:**
+  - Every procedural mall generates **2 dedicated Food Court zones** — **1 on Floor 1** (a warm `2900K`-lit dining court alcove with cafeteria tables & counters) and **1 on Floor 2** (an upper mezzanine balcony terrace).
+  - Strictly **ZERO Store Chests**, **ZERO Kiosks**, and **ZERO Anchor Risk Shrines** spawn inside any Food Court (and the old inline loot shop `FOOD COURT GRILL` is renamed to `COFFEE ROASTERS` so Food Court branding belongs exclusively to the no-loot healing zones).
+  - **Anti-Camping Loop:** Because there is zero loot inside Food Courts, players never camp there — dive into wings and stores for gear, trek back to a Food Court when battered, eat, and move right back out!
+- **Finite One-Time Food Pickups (`4–5` per Food Court, `8–10` Total Per Run):**
+  - Each Food Court is stocked with **4–5 colorful low-poly tray pickups** resting on tables/counters:
+    - **Mall Pretzel** *(Soft Pretzel)* — **`+25 HP`**
+    - **Pizza Slice** — **`+35 HP`**
+    - **Combo Tray** *(Mystery Combo Tray)* — **`+40 HP`**
+    - **Food Court Burger** — **`+50 HP`**
+  - **Never Wasted at Full Health:** Walking over a food item **only consumes it when `HP < MaxHP`** (at full health, it stays untouched so you never waste a heal while kiting through!).
+  - **Permanently Gone Once Eaten:** Consuming a food item plays a crunchy chomp SFX, restores `min(MaxHP, HP + healAmount)`, and **permanently removes** that meal for the rest of the run (never respawns).
+- **Mall Radar & HUD Visibility:**
+  - Food Court zones render softly tinted on the Mall Radar with **bright green food markers** for every uneaten pickup — each marker vanishes permanently as soon as that food is consumed.
+  - Standing inside a Food Court displays a `FOOD COURT` indicator on the HUD.
+- **Unity 6 & WebGL2 Implementation Symbols:**
+  - **Unity 6:** `MallGenerator.FoodCourts` (`List<FoodCourtZone>`), `FoodCourtZone`, `LootManager.FoodPickups` (`List<FoodPickup>`), `FoodPickup`, and `AudioSynth.PlayChomp()`.
+  - **WebGL2 (`WebPrototype/index.html`):** `mall.foodCourts`, `mall.foodPickups`, and `SFX.chomp()`.
 
 ---
 

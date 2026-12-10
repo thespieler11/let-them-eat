@@ -156,7 +156,7 @@ namespace LetThemEat.Data
 
             // --- 8 HACKJOB CATALYST ITEMS ---
             AddCatalyst(ItemId.SilverSpraypaint, "Silver Spraypaint",
-                "+28 Max HP & heal 35 HP right now. (Comes with a trusty brown paper bag. Witness me!)",
+                "+28 Max HP. (Comes with a trusty brown paper bag. Witness me!)",
                 Rarity.Common, new Color(0.82f, 0.86f, 0.92f), WeaponId.PumpShotgun);
 
             AddCatalyst(ItemId.CarBattery, "12V Car Battery",
@@ -190,7 +190,7 @@ namespace LetThemEat.Data
             // --- BONUS UTILITY MALL ITEMS ---
             AddItem(ItemId.EnergySlushie, "Neon Energy Slushie", "+12% Move Speed & stronger ramp slide boost.", Rarity.Common, new Color(0.20f, 0.95f, 0.78f));
             AddItem(ItemId.CouponBook, "Mall Coupon Book", "+22% XP & Gold Gain.", Rarity.Decent, new Color(0.98f, 0.82f, 0.24f));
-            AddItem(ItemId.VampireSmoothie, "Berry Vampire Smoothie", "Heal 2 HP every 8 zombies fed lead.", Rarity.Good, new Color(0.84f, 0.18f, 0.46f));
+            AddItem(ItemId.VampireSmoothie, "Berry Blast Smoothie", "+14% Attack Speed & +10% Move Speed per level. Pure sugar-rush octane!", Rarity.Good, new Color(0.84f, 0.18f, 0.46f));
             AddItem(ItemId.NitroCartWheels, "Nitro Cart Wheels", "+35% Damage while airborne & +1 Extra Jump.", Rarity.Nice, new Color(0.24f, 0.92f, 1.00f));
             AddItem(ItemId.GoldenBuffet, "THE GOLDEN BUFFET", "+2 Projectiles, +28% Damage & +22% Attack Speed!", Rarity.OhWow, new Color(1.00f, 0.84f, 0.16f));
             AddItem(ItemId.VipMallPass, "VIP Mall Pass", "+2 Instant Levels, +35% Luck, +15% Damage & Move Speed!", Rarity.OhWow, new Color(1.00f, 0.72f, 0.20f));
@@ -203,7 +203,7 @@ namespace LetThemEat.Data
 
             // --- 5 ITEM + ITEM HACKJOB EVOLVED ITEMS ---
             AddHackJobItem(ItemId.ChromeInfernoInhaler, "Chrome Inferno Inhaler",
-                "HACKJOB ITEM: +60 Max HP, full heal, +24% Damage & roaring fiery blasts on hit!",
+                "HACKJOB ITEM: +60 Max HP, +24% Damage & roaring fiery blasts on hit!",
                 new Color(1.00f, 0.45f, 0.14f));
             AddHackJobItem(ItemId.OverchargedTaserRig, "Overcharged Taser Rig",
                 "HACKJOB ITEM: +28% Atk Speed, +25% Size/Area & high-voltage chain-lightning arcs!",
@@ -230,7 +230,7 @@ namespace LetThemEat.Data
             Tomes.Add(new StatTomeData { id = StatTomeId.TriggerFingerTome, displayName = "Trigger Finger Tome", description = "Boosts all weapon Attack Speed.", color = new Color(1.0f, 0.82f, 0.22f) });
             Tomes.Add(new StatTomeData { id = StatTomeId.QuantityTome, displayName = "Second Helping Tome", description = "Adds +1 Projectile Count to every weapon.", color = new Color(0.32f, 0.88f, 1.0f) });
             Tomes.Add(new StatTomeData { id = StatTomeId.CardioTome, displayName = "Mall Walker Tome", description = "Boosts Move Speed & Slide Boost.", color = new Color(0.38f, 0.96f, 0.56f) });
-            Tomes.Add(new StatTomeData { id = StatTomeId.ThiccTome, displayName = "Buffet Plate Tome", description = "Boosts Max HP, Armor & heals you.", color = new Color(0.96f, 0.44f, 0.64f) });
+            Tomes.Add(new StatTomeData { id = StatTomeId.ThiccTome, displayName = "Buffet Plate Tome", description = "Boosts Max HP & Armor.", color = new Color(0.96f, 0.44f, 0.64f) });
             Tomes.Add(new StatTomeData { id = StatTomeId.MagnetTome, displayName = "Hoover Tome", description = "Boosts Pickup Radius & XP Gain.", color = new Color(0.74f, 0.48f, 1.0f) });
             Tomes.Add(new StatTomeData { id = StatTomeId.CritTome, displayName = "Chef's Kiss Tome", description = "Boosts Crit Chance & Crit Damage.", color = new Color(1.0f, 0.62f, 0.18f) });
         }

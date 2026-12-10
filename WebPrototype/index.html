@@ -135,6 +135,7 @@
         <span><span class="inline-block w-2 h-2 rounded-sm bg-sky-200 mr-1"></span>Glass Doors</span>
         <span><span class="inline-block w-2 h-2 rounded-full bg-yellow-300 mr-1"></span>Backrooms</span>
         <span><span class="inline-block w-2.5 h-1.5 rounded-sm bg-amber-500 border border-amber-200 mr-1 align-middle"></span>Gated 3× Store</span>
+        <span class="col-span-2 text-lime-300 font-semibold"><span class="inline-block font-black text-lime-400 mr-1 leading-none">+</span>Food (Heal — Food Courts Only)</span>
       </div>
     </div>
 
@@ -399,7 +400,7 @@
 
   const ITEMS = [
     // 8 HACKJOB CATALYSTS (each clearly paired to a grounded weapon!)
-    { id: 'spraypaint',   icon: 'spraypaint',   name: 'Silver Spraypaint',    rarity: 'common', catalystFor: 'shotgun',  desc: '+28 Max HP & heal 35 HP immediately. (Comes with a crinkled brown paper bag!)' },
+    { id: 'spraypaint',   icon: 'spraypaint',   name: 'Silver Spraypaint',    rarity: 'common', catalystFor: 'shotgun',  desc: '+28 Max HP. (Comes with a trusty brown paper bag. Witness me! Heal up at Food Courts.)' },
     { id: 'battery',      icon: 'battery',      name: '12V Car Battery',      rarity: 'decent', catalystFor: 'revolver', desc: '+14% Attack Speed & +8% Crit Chance across all weapons.' },
     { id: 'ducttape',     icon: 'ducttape',     name: 'Heavy-Duty Duct Tape', rarity: 'common', catalystFor: 'baton',    desc: '+18% Weapon Size/Blast Radius & +16% Knockback.' },
     { id: 'sneakers',     icon: 'sneakers',     name: 'Bouncy Mall Sneakers', rarity: 'common', catalystFor: 'hatchet',  desc: '+1 Extra Mid-Air Jump & +7% Move Speed! Vault 2F railings!' },
@@ -412,7 +413,7 @@
     { id: 'coupons',   icon: 'coupons',   name: 'Mall Coupon Book',       rarity: 'common', desc: '+22% XP Gain from every zombie fed lead.' },
     { id: 'magnet',    icon: 'magnet',    name: 'Security Tag Magnet',    rarity: 'common', desc: '+2.2 XP Vacuum Pickup Radius.' },
     { id: 'fryer',     icon: 'fryer',     name: 'Deep Fryer Oil',         rarity: 'good',   desc: '18% chance on hit to explode zombies in sizzling grease AoE!' },
-    { id: 'smoothie',  icon: 'smoothie',  name: 'Berry Vampire Smoothie', rarity: 'good',   desc: 'Heal +2 HP every 8 zombies fed lead.' },
+    { id: 'smoothie',  icon: 'smoothie',  name: 'Berry Blast Smoothie',   rarity: 'good',   desc: '+14% Attack Speed & +10% Move Speed per level! Pure sugar rush, zero HP healing.' },
     { id: 'buffet',    icon: 'buffet',    name: 'THE GOLDEN BUFFET',      rarity: 'ohwow',  desc: '+1–2 Projectiles, +22% Damage & +18% Attack Speed!' },
     { id: 'microwave', icon: 'microwave', name: 'Overclocked Microwave',  rarity: 'nice',   desc: '22% chance on kill to zap nearby zombies with chain lightning!' },
     { id: 'vip',       icon: 'vip',       name: 'VIP Mall Pass',          rarity: 'ohwow',  desc: '+25% Luck, +14% Damage, +6% Speed & +1 Bonus Level on equip!' },
@@ -425,7 +426,7 @@
     {
       id: 'chrome_inhaler', icon: 'chrome_inhaler', name: 'Chrome Inferno Inhaler',
       ingredients: ['spraypaint', 'lighterfluid'], reqLevels: [2, 2], isHackJob: true,
-      desc: 'Lv.1: +60 Max HP, full heal, +20% Damage & fiery explosion on kill! Levels up with rarity boosts.'
+      desc: 'Lv.1: +60 Max HP (heal up at Food Courts!), +20% Damage & fiery explosion on kill! Levels up with rarity boosts.'
     },
     {
       id: 'taser_rig', icon: 'taser_rig', name: 'Overcharged Taser Rig',
@@ -565,6 +566,11 @@
       [520, 340, 215, 130, 88].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.48, 0.16, 'sawtooth', 0.105), i * 36));
       [1960, 1480, 1120].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.62, 0.09, 'square', 0.06), i * 28));
     },
+    chomp() {
+      this.tone(420, 155, 0.065, 'sawtooth', 0.085);
+      setTimeout(() => this.tone(360, 125, 0.075, 'sawtooth', 0.09), 65);
+      setTimeout(() => this.tone(640, 960, 0.11, 'triangle', 0.065), 130);
+    },
     boss() { this.tone(130, 48, 0.42, 'sawtooth', 0.13); }
   };
 
@@ -595,7 +601,7 @@
 
   // Alternating Warm White (~2900K) and Bright White (~6000K) retail shops for vivid per-store lighting contrast
   const STORE_CATALOG = [
-    { name: 'FOOD COURT GRILL', lightProfile: 'warm_white' },
+    { name: 'COFFEE ROASTERS',  lightProfile: 'warm_white' },
     { name: 'MALL PHARMACY',    lightProfile: 'bright_white' },
     { name: 'SKATE SHOP',       lightProfile: 'warm_white' },
     { name: 'OPTICAL OUTLET',   lightProfile: 'bright_white' },
@@ -611,6 +617,12 @@
     { name: 'TECH & MOBILE',    lightProfile: 'bright_white' },
     { name: 'CARB CAFE',        lightProfile: 'warm_white' },
     { name: 'MALL MART',        lightProfile: 'bright_white' }
+  ];
+  const FOOD_CATALOG = [
+    { type: 'pretzel', name: 'Soft Pretzel',       shortName: 'PRETZEL',    heal: 25 },
+    { type: 'pizza',   name: 'Pizza Slice',        shortName: 'PIZZA',      heal: 35 },
+    { type: 'burger',  name: 'Food Court Burger',  shortName: 'BURGER',     heal: 50 },
+    { type: 'combo',   name: 'Mystery Combo Tray', shortName: 'COMBO TRAY', heal: 40 }
   ];
   const GATED_STORE_CATALOG = [
     { name: 'GUNS & AMMO',     lightProfile: 'bright_white', col: [1.00, 0.72, 0.10] },
@@ -646,6 +658,8 @@
       this.glassVisuals = [];// static translucent architectural glass boxes drawn in transparent pass
       this.ramps = [];       // { minX, maxX, minZ, maxZ, lowY, highY, dir } dir: 'flat'|'x+'|'x-'|'z+'|'z-'
       this.stores = [];      // { name, minX, maxX, minZ, maxZ, chestX, chestY, chestZ, chests, doorX, doorZ, col, isAnchor, isGated, floor, lightProfile, lightX, lightZ, lightRadius, lightWarmth }
+      this.foodCourts = [];  // 2 dedicated NO-LOOT Food Court healing zones (1F & 2F)
+      this.foodPickups = []; // Finite one-time food healing items inside Food Courts
       this.shutters = [];    // { store, minX, maxX, minZ, maxZ, cx, cz, axis, width, hp, maxHp, broken, flash, recentHitTimer, wallRef, doorSide }
       this.kiosks2F = [];    // { name, x, y, z, col }
       this.shrines = [];     // { id, name, x, y, z, triggered }
@@ -672,6 +686,8 @@
       this.glassVisuals = [];
       this.ramps = [];
       this.stores = [];
+      this.foodCourts = [];
+      this.foodPickups = [];
       this.shutters = [];
       this.kiosks2F = [];
       this.shrines = [];
@@ -890,7 +906,8 @@
       collectAlongZ(-(southLen - 1.2),  -atrStart,  wingHalfW, +1);
       collectAlongZ(-(southLen - 10.6), -atrStart, -wingHalfW, -1);
       collectAlongX(atrStart, eastLen - 1.2,   wingHalfW, +1);
-      collectAlongX(atrStart, eastLen - 1.2,  -wingHalfW, -1);
+      // Reserve [20.6, 31.0] x [-20.4, -7.6] for the dedicated 1F EAST/SOUTH FOOD COURT (NO LOOT!)
+      collectAlongX(31.2, eastLen - 1.2,      -wingHalfW, -1);
       collectAlongX(-(westLen - 7.6), -atrStart,  wingHalfW, +1);
       collectAlongX(-(westLen - 1.2), -atrStart, -wingHalfW, -1);
 
@@ -931,6 +948,9 @@
         const gatedSpec = gatedMap.get(i) || null;
         this.addStore(sp.minX, sp.maxX, sp.minZ, sp.maxZ, sp.doorSide, rng, storeIdx++, gatedSpec);
       });
+
+      // 8) TWO DEDICATED FOOD COURT FINITE HEALING ZONES (1F East/South & 2F Upper Mezzanine — STRICTLY NO LOOT!)
+      this.addFoodCourts(rng);
 
       // Outer Mall Containment Walls
       this.addWall(-ext, ext, ext - 1.2, ext + 1.2, 0, 8.0, [0.46, 0.50, 0.58], 0);
@@ -1504,18 +1524,204 @@
       return [bestY, slopeX, slopeZ];
     }
 
+    addFoodCourts(rng) {
+      const amberNeon = [1.00, 0.74, 0.18];
+      const warmWall = [0.87, 0.82, 0.74];
+      const tileLight = [0.92, 0.86, 0.72];
+      const tileDark = [0.74, 0.48, 0.30];
+      const counterBase = [0.30, 0.22, 0.18];
+      const stoolCol = [0.78, 0.26, 0.22];
+
+      const shuffleArr = (arr) => {
+        const out = arr.slice();
+        for (let i = out.length - 1; i > 0; i--) {
+          const j = Math.floor(rng() * (i + 1));
+          [out[i], out[j]] = [out[j], out[i]];
+        }
+        return out;
+      };
+
+      const addCheckeredDiningFloor = (minX, maxX, minZ, maxZ, floorY, cols, rows) => {
+        const w = maxX - minX, d = maxZ - minZ;
+        // Glossy warm cream base slab
+        this.visuals.push({
+          x: (minX + maxX) * 0.5, y: floorY + 0.016, z: (minZ + maxZ) * 0.5,
+          sx: w, sy: 0.032, sz: d, ry: 0, rz: 0, col: tileLight, mat: MAT_WARM_TILE
+        });
+        // Alternating warm diner checkerboard squares
+        const cw = w / cols, cd = d / rows;
+        for (let ix = 0; ix < cols; ix++) {
+          for (let iz = 0; iz < rows; iz++) {
+            if ((ix + iz) % 2 !== 0) continue;
+            this.visuals.push({
+              x: minX + (ix + 0.5) * cw, y: floorY + 0.028, z: minZ + (iz + 0.5) * cd,
+              sx: cw - 0.06, sy: 0.024, sz: cd - 0.06, ry: 0, rz: 0, col: tileDark, mat: MAT_WARM_TILE
+            });
+          }
+        }
+      };
+
+      const addCafeteriaTable = (tx, floorY, tz, stoolAxis = 'x') => {
+        // Pedestal base, brushed steel column & warm cream tabletop (visual props so players glide right up to grab food!)
+        this.visuals.push({ x: tx, y: floorY + 0.06, z: tz, sx: 0.72, sy: 0.10, sz: 0.72, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: tx, y: floorY + 0.42, z: tz, sx: 0.18, sy: 0.68, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.visuals.push({ x: tx, y: floorY + 0.78, z: tz, sx: 1.48, sy: 0.10, sz: 1.48, ry: 0, rz: 0, col: [0.94, 0.88, 0.76], mat: MAT_WARM_TILE });
+        // Pair of low diner stools flanking the table
+        const off = 1.02;
+        if (stoolAxis === 'x') {
+          this.visuals.push({ x: tx - off, y: floorY + 0.24, z: tz, sx: 0.36, sy: 0.44, sz: 0.36, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
+          this.visuals.push({ x: tx + off, y: floorY + 0.24, z: tz, sx: 0.36, sy: 0.44, sz: 0.36, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
+        } else {
+          this.visuals.push({ x: tx, y: floorY + 0.24, z: tz - off, sx: 0.36, sy: 0.44, sz: 0.36, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
+          this.visuals.push({ x: tx, y: floorY + 0.24, z: tz + off, sx: 0.36, sy: 0.44, sz: 0.36, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
+        }
+      };
+
+      // ---------------------------------------------------------------------
+      // FOOD COURT #1: 1F EAST/SOUTH FOOD COURT (Open Diner Alcove — NO LOOT!)
+      // ---------------------------------------------------------------------
+      const fc1 = {
+        id: 'fc_1f',
+        name: '1F EAST/SOUTH FOOD COURT',
+        floor: 1, y: 0,
+        minX: 20.6, maxX: 31.0, minZ: -20.4, maxZ: -7.6,
+        cx: 25.8, cz: -14.0,
+        signX: 25.8, signY: 5.45, signZ: -7.6,
+        lightX: 25.8, lightZ: -14.0, lightRadius: 16.5, lightWarmth: 1.25 // Cozy 2900K diner light pool!
+      };
+      this.foodCourts.push(fc1);
+
+      addCheckeredDiningFloor(fc1.minX, fc1.maxX, fc1.minZ, fc1.maxZ, 0, 5, 6);
+
+      // Back (South) & East enclosing stone walls + short open-plaza corner piers
+      const h1 = 4.5, t1 = 0.72;
+      this.addWall(fc1.minX, fc1.maxX, fc1.minZ, fc1.minZ + t1, 0, h1, warmWall, 1);
+      this.addWall(fc1.maxX - t1, fc1.maxX, fc1.minZ, fc1.maxZ, 0, h1, warmWall, 1);
+      this.addWall(fc1.minX, fc1.minX + 0.95, fc1.maxZ - 0.85, fc1.maxZ, 0, h1, warmWall, 1);
+      this.addWall(fc1.maxX - 1.15, fc1.maxX, fc1.maxZ - 0.85, fc1.maxZ, 0, h1, warmWall, 1);
+      this.addWall(fc1.minX, fc1.minX + 0.80, fc1.minZ, fc1.minZ + 1.65, 0, h1, warmWall, 1);
+
+      // Overhead dark granite fascia + glowing warm amber FOOD COURT neon headers facing East Concourse & Grand Atrium!
+      this.visuals.push({ x: fc1.cx, y: h1 + 0.44, z: fc1.maxZ + 0.04, sx: fc1.maxX - fc1.minX - 0.2, sy: 0.96, sz: 0.26, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      this.visuals.push({ x: fc1.cx, y: h1 + 0.45, z: fc1.maxZ + 0.16, sx: fc1.maxX - fc1.minX - 0.7, sy: 0.72, sz: 0.24, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
+      this.visuals.push({ x: fc1.cx, y: h1 - 0.14, z: fc1.maxZ + 0.10, sx: fc1.maxX - fc1.minX - 1.0, sy: 0.16, sz: 0.22, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
+      // West-facing warm amber marquee overlooking SE Grand Atrium
+      this.visuals.push({ x: fc1.minX - 0.06, y: h1 + 0.44, z: fc1.cz, sx: 0.26, sy: 0.96, sz: fc1.maxZ - fc1.minZ - 0.4, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      this.visuals.push({ x: fc1.minX - 0.16, y: h1 + 0.45, z: fc1.cz, sx: 0.22, sy: 0.70, sz: fc1.maxZ - fc1.minZ - 1.0, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
+      // Warm-white 2900K interior ceiling light tubes along South & East walls
+      this.visuals.push({ x: fc1.cx, y: h1 - 0.24, z: fc1.minZ + t1 + 0.16, sx: fc1.maxX - fc1.minX - 2.2, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: fc1.maxX - t1 - 0.16, y: h1 - 0.24, z: fc1.cz, sx: 0.24, sy: 0.20, sz: fc1.maxZ - fc1.minZ - 2.2, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
+
+      // Back Food Service Counter (low solid counter + brushed steel top + glowing warm menu boards!)
+      this.addWall(22.4, 29.2, -19.4, -18.2, 0, 1.02, counterBase, 1);
+      this.visuals.push({ x: 25.8, y: 1.06, z: -18.8, sx: 6.96, sy: 0.10, sz: 1.32, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      for (const mx of [23.8, 25.8, 27.8]) {
+        this.visuals.push({ x: mx, y: 2.95, z: fc1.minZ + t1 + 0.14, sx: 1.65, sy: 0.92, sz: 0.14, ry: 0, rz: 0, col: [1.0, 0.84, 0.42], mat: MAT_UNLIT });
+      }
+
+      // 4 Cafeteria Tables + 5 Finite Food Healing Pickups (4 on tables + 1 on counter lip!)
+      const fc1Spots = [
+        { x: 23.2, z: -10.8, trayY: 0.84, table: true, axis: 'x' },
+        { x: 27.8, z: -10.8, trayY: 0.84, table: true, axis: 'x' },
+        { x: 23.2, z: -14.8, trayY: 0.84, table: true, axis: 'x' },
+        { x: 27.8, z: -14.8, trayY: 0.84, table: true, axis: 'x' },
+        { x: 25.8, z: -18.0, trayY: 1.12, table: false }
+      ];
+      fc1Spots.forEach(sp => { if (sp.table) addCafeteriaTable(sp.x, 0, sp.z, sp.axis); });
+      const extra1F = FOOD_CATALOG[Math.floor(rng() * 3)]; // Pretzel, Pizza, or Burger/Combo variety
+      const fc1Menu = shuffleArr([...FOOD_CATALOG, extra1F]);
+      fc1Spots.forEach((sp, idx) => {
+        const item = fc1Menu[idx % fc1Menu.length];
+        this.foodPickups.push({
+          id: `food_1f_${idx}`,
+          courtId: fc1.id,
+          type: item.type,
+          name: item.name,
+          shortName: item.shortName,
+          heal: item.heal,
+          x: sp.x, y: 0, z: sp.z, trayY: sp.trayY,
+          eaten: false, fullHpHintCd: 0
+        });
+      });
+
+      // ---------------------------------------------------------------------
+      // FOOD COURT #2: 2F UPPER MEZZANINE FOOD COURT (East Balcony Overlook — NO LOOT!)
+      // ---------------------------------------------------------------------
+      const fc2 = {
+        id: 'fc_2f',
+        name: '2F UPPER MEZZANINE FOOD COURT',
+        floor: 2, y: FLOOR2_Y,
+        minX: 11.8, maxX: 19.9, minZ: -1.6, maxZ: 10.6,
+        cx: 15.85, cz: 4.5,
+        signX: 19.6, signY: FLOOR2_Y + 3.45, signZ: 4.5,
+        lightX: 15.85, lightZ: 4.5, lightRadius: 12.0, lightWarmth: 1.2
+      };
+      this.foodCourts.push(fc2);
+
+      addCheckeredDiningFloor(fc2.minX, fc2.maxX, fc2.minZ, fc2.maxZ, FLOOR2_Y, 4, 6);
+
+      // Warm amber FOOD COURT neon header + 2900K warm ceiling strip mounted on East 2F outer wall
+      this.visuals.push({ x: 19.86, y: FLOOR2_Y + 2.38, z: 4.5, sx: 0.24, sy: 0.78, sz: 10.8, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      this.visuals.push({ x: 19.74, y: FLOOR2_Y + 2.38, z: 4.5, sx: 0.20, sy: 0.56, sz: 10.2, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
+      this.visuals.push({ x: 19.74, y: FLOOR2_Y + 2.86, z: 4.5, sx: 0.22, sy: 0.18, sz: 11.4, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
+
+      // Low 2F Cafe Service Counter against East outer wall (leaves wide open walkway along glass atrium railing!)
+      this.addWall(18.7, 19.8, 0.5, 8.5, FLOOR2_Y, FLOOR2_Y + 1.0, counterBase, 2);
+      this.visuals.push({ x: 19.25, y: FLOOR2_Y + 1.04, z: 4.5, sx: 1.24, sy: 0.10, sz: 8.16, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      for (const mz of [2.1, 4.5, 6.9]) {
+        this.visuals.push({ x: 19.78, y: FLOOR2_Y + 1.62, z: mz, sx: 0.14, sy: 0.62, sz: 1.85, ry: 0, rz: 0, col: [1.0, 0.84, 0.42], mat: MAT_UNLIT });
+      }
+
+      // 3 Cafeteria Dining Tables + 1 Counter Lip Spot = 4 Finite Food Pickups on 2F (9 total across the mall!)
+      const fc2Spots = [
+        { x: 15.4, z: 0.4, trayY: 0.84, table: true, axis: 'z' },
+        { x: 15.4, z: 4.5, trayY: 0.84, table: true, axis: 'z' },
+        { x: 15.4, z: 8.6, trayY: 0.84, table: true, axis: 'z' },
+        { x: 18.4, z: 4.5, trayY: 1.10, table: false }
+      ];
+      fc2Spots.forEach(sp => { if (sp.table) addCafeteriaTable(sp.x, FLOOR2_Y, sp.z, sp.axis); });
+      const fc2Menu = shuffleArr(FOOD_CATALOG);
+      fc2Spots.forEach((sp, idx) => {
+        const item = fc2Menu[idx % fc2Menu.length];
+        this.foodPickups.push({
+          id: `food_2f_${idx}`,
+          courtId: fc2.id,
+          type: item.type,
+          name: item.name,
+          shortName: item.shortName,
+          heal: item.heal,
+          x: sp.x, y: FLOOR2_Y, z: sp.z, trayY: sp.trayY,
+          eaten: false, fullHpHintCd: 0
+        });
+      });
+    }
+
+    isInsideFoodCourt(x, y, z) {
+      for (let i = 0; i < this.foodCourts.length; i++) {
+        const fc = this.foodCourts[i];
+        if (Math.abs(y - fc.y) < 2.2 && x >= fc.minX && x <= fc.maxX && z >= fc.minZ && z <= fc.maxZ) {
+          return fc;
+        }
+      }
+      return null;
+    }
+
     getLocationInfo(x, y, z) {
-      if (y >= 3.2) return { floor: '2F', label: 'MEZZANINE', isAnchor: false, inStore: false };
+      const fc = this.isInsideFoodCourt(x, y, z);
+      if (fc) {
+        return { floor: fc.floor === 2 ? '2F' : '1F', label: 'FOOD COURT', isAnchor: false, inStore: false, inFoodCourt: true };
+      }
+      if (y >= 3.2) return { floor: '2F', label: 'MEZZANINE', isAnchor: false, inStore: false, inFoodCourt: false };
       for (let i = 0; i < this.stores.length; i++) {
         const s = this.stores[i];
         if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
-          return { floor: '1F', label: s.name, isAnchor: s.isAnchor, inStore: true };
+          return { floor: '1F', label: s.name, isAnchor: s.isAnchor, inStore: true, inFoodCourt: false };
         }
       }
       if (Math.abs(x) < 20.5 && Math.abs(z) < 20.5) {
-        return { floor: '1F', label: 'GRAND ATRIUM', isAnchor: false, inStore: false };
+        return { floor: '1F', label: 'GRAND ATRIUM', isAnchor: false, inStore: false, inFoodCourt: false };
       }
-      return { floor: '1F', label: 'CONCOURSE', isAnchor: false, inStore: false };
+      return { floor: '1F', label: 'CONCOURSE', isAnchor: false, inStore: false, inFoodCourt: false };
     }
   }
 
@@ -2061,7 +2267,7 @@
       pickupRad: 5.0, xpMult: 1, luck: 0,
       eliteDmgMult: 1, airDmgBonus: 0, slideBoost: 1,
       bonusProjs: 0, bonusBounces: 0, extraJumps: charObj.extraJumps,
-      fryerChance: 0, microwaveChance: 0, fireKillChance: 0, taserChance: 0, vampHeal: 0, vampCount: 0,
+      fryerChance: 0, microwaveChance: 0, fireKillChance: 0, taserChance: 0, foodEaten: 0,
       weapons: [{
         baseId: charObj.weapon, data: WEAPONS[charObj.weapon], evolved: false,
         level: 1, dmgBonus: 1, cdMult: 1, sizeBonus: 1,
@@ -2097,11 +2303,12 @@
     floatTexts = [];
     activeBoss = null;
 
-    // 1F Inline Store Chests (3× Supply Chests inside every Gated High-Value Gun/Armory Store!)
+    // 1F Inline Store Chests (3× Supply Chests inside every Gated High-Value Gun/Armory Store — NEVER inside Food Courts!)
     for (const s of mall.stores) {
       if (s.isAnchor) continue;
       if (s.isGated && s.chests && s.chests.length) {
         s.chests.forEach((ch, ci) => {
+          if (mall.isInsideFoodCourt(ch.x, ch.y, ch.z)) return;
           crates.push({
             x: ch.x, y: ch.y, z: ch.z,
             isBoss: false, is2F: false, isGatedLoot: true, opened: false,
@@ -2109,11 +2316,13 @@
           });
         });
       } else {
+        if (mall.isInsideFoodCourt(s.chestX, 0, s.chestZ)) continue;
         crates.push({ x: s.chestX, y: 0, z: s.chestZ, isBoss: false, is2F: false, opened: false, label: s.name });
       }
     }
-    // 2F Mezzanine Overlook Kiosk Chests!
+    // 2F Mezzanine Overlook Kiosk Chests (strictly outside 2F Food Court!)
     for (const k of mall.kiosks2F) {
+      if (mall.isInsideFoodCourt(k.x, k.y, k.z)) continue;
       crates.push({ x: k.x, y: k.y, z: k.z, isBoss: false, is2F: true, opened: false, label: k.name });
     }
 
@@ -2356,14 +2565,6 @@
       SFX.splat();
       spawnParticles(z.x, z.y + 0.9, z.z, [0.42, 0.64, 0.36], z.isBoss ? 26 : 5, z.isBoss ? 13 : 6.5);
       xpGems.push({ x: z.x, y: z.y + 0.45, z: z.z, val: z.isBoss ? 60 : (z.kind === 'cop' ? 12 : 4), mag: false });
-
-      if (run.vampHeal > 0) {
-        run.vampCount++;
-        if (run.vampCount >= 8) {
-          run.vampCount = 0;
-          run.hp = Math.min(run.maxHp, run.hp + run.vampHeal);
-        }
-      }
 
       if (canProc && run.fireKillChance > 0 && Math.random() < run.fireKillChance) {
         SFX.boom();
@@ -2742,7 +2943,6 @@
       case 'spraypaint': {
         const hpAdd = Math.round(28 * m);
         run.maxHp += hpAdd;
-        run.hp = Math.min(run.maxHp, run.hp + Math.round(35 * m));
         break;
       }
       case 'battery':      run.atkSpd += 0.14 * m; run.critChance += 0.08 * m; break;
@@ -2756,7 +2956,7 @@
       case 'coupons':      run.xpMult += 0.22 * m; break;
       case 'magnet':       run.pickupRad += 2.2 * m; break;
       case 'fryer':        run.fryerChance = Math.min(0.90, run.fryerChance + 0.18 * m); break;
-      case 'smoothie':     run.vampHeal += Math.max(1, Math.round(2 * m)); break;
+      case 'smoothie':     run.atkSpd += 0.14 * m; run.speed *= (1 + 0.10 * Math.min(m, 2.2)); break;
       case 'buffet':       run.bonusProjs += (m >= 1.75 ? 2 : 1); run.dmgMult += 0.22 * m; run.atkSpd += 0.18 * m; break;
       case 'microwave':    run.microwaveChance = Math.min(0.90, run.microwaveChance + 0.22 * m); break;
       case 'vip':
@@ -2774,11 +2974,11 @@
       // --- 5 ITEM + ITEM HACKJOBS ---
       case 'chrome_inhaler':
         if (isFirstEquip) {
-          run.maxHp += 60; run.hp = run.maxHp; run.dmgMult += 0.20;
+          run.maxHp += 60; run.dmgMult += 0.20;
           run.fireKillChance = Math.min(0.95, run.fireKillChance + 0.45);
         } else {
           const hpAdd = Math.round(32 * m);
-          run.maxHp += hpAdd; run.hp = Math.min(run.maxHp, run.hp + hpAdd + 25);
+          run.maxHp += hpAdd;
           run.dmgMult += 0.16 * m;
           run.fireKillChance = Math.min(0.95, run.fireKillChance + 0.16 * m);
         }
@@ -3915,6 +4115,28 @@
       }
     }
 
+    // Finite Food Court Healing Pickups (ONLY consumed when HP < MaxHP; permanently gone once eaten!)
+    for (const f of mall.foodPickups) {
+      if (f.eaten) continue;
+      if (f.fullHpHintCd > 0) f.fullHpHintCd -= dt;
+      if (Math.abs(run.y - f.y) < 1.8 && Math.hypot(run.x - f.x, run.z - f.z) < 1.9) {
+        if (run.hp < run.maxHp) {
+          f.eaten = true;
+          const prevHp = run.hp;
+          run.hp = Math.min(run.maxHp, run.hp + f.heal);
+          const gained = Math.max(1, Math.round(run.hp - prevHp));
+          run.foodEaten = (run.foodEaten || 0) + 1;
+          SFX.chomp();
+          addFloatText(f.x, f.y + f.trayY + 0.85, f.z, `+${gained} HP`, '#a3e635', true);
+          spawnParticles(f.x, f.y + f.trayY + 0.35, f.z, [0.92, 0.72, 0.32], 10, 7.5);
+          spawnParticles(f.x, f.y + f.trayY + 0.45, f.z, [0.48, 0.98, 0.42], 8, 8.5);
+        } else if (f.fullHpHintCd <= 0) {
+          f.fullHpHintCd = 1.4;
+          addFloatText(f.x, f.y + f.trayY + 0.85, f.z, 'FULL HP', '#cbd5e1', false);
+        }
+      }
+    }
+
     // Particles & Floating Numbers
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -4460,6 +4682,62 @@
       }
     }
 
+    // 7b) Finite Food Court Healing Pickups (cheeky low-poly 3D Pretzels, Pizza, Burgers & Combo Trays!)
+    for (let i = 0; i < mall.foodPickups.length; i++) {
+      const f = mall.foodPickups[i];
+      if (f.eaten) continue;
+      const pulse = 0.85 + 0.15 * Math.sin(nowSec * 4.5 + i * 1.3);
+      const bob = Math.sin(nowSec * 3.2 + i * 1.7) * 0.04;
+      const baseY = f.y + f.trayY;
+      const spin = nowSec * 0.9 + i * 0.8;
+
+      // Warm glowing cafeteria serving tray + soft lime-gold healing aura shimmer
+      pushBox(f.x, baseY, f.z, 1.08, 0.07, 0.80, 0.15, 0, 0.96, 0.78, 0.28, MAT_TOON);
+      pushBox(f.x, baseY + 0.045, f.z, 0.94, 0.03, 0.66, 0.15, 0, 0.98, 0.95, 0.84, MAT_TOON);
+      pushBox(f.x, baseY + 0.02, f.z, 1.24 * pulse, 0.03, 0.96 * pulse, 0.15, 0, 0.45, 0.98, 0.42, -0.34);
+      // Subtle vertical emerald-gold healing gleam above the tray
+      pushBox(f.x, baseY + 1.35, f.z, 0.16, 2.5, 0.16, nowSec * 1.2, 0, 0.56, 0.98, 0.38, -0.28);
+
+      const fy = baseY + 0.14 + bob;
+      if (f.type === 'pretzel') {
+        // Soft Pretzel (+25 HP): twisted golden-brown baked knot + bright salt flecks + mustard dip cup
+        pushBox(f.x - 0.14, fy + 0.08, f.z, 0.36, 0.14, 0.14, spin + 0.7, 0, 0.76, 0.46, 0.16, MAT_TOON);
+        pushBox(f.x + 0.14, fy + 0.08, f.z, 0.36, 0.14, 0.14, spin - 0.7, 0, 0.76, 0.46, 0.16, MAT_TOON);
+        pushBox(f.x, fy + 0.09, f.z + 0.12, 0.44, 0.13, 0.13, spin, 0, 0.72, 0.42, 0.14, MAT_TOON);
+        pushBox(f.x, fy + 0.17, f.z, 0.08, 0.05, 0.08, spin, 0, 0.98, 0.98, 0.96, MAT_UNLIT);
+        pushBox(f.x - 0.14, fy + 0.16, f.z + 0.08, 0.07, 0.05, 0.07, spin, 0, 0.98, 0.98, 0.96, MAT_UNLIT);
+        pushBox(f.x + 0.28, fy + 0.06, f.z - 0.14, 0.18, 0.14, 0.18, 0, 0, 1.0, 0.84, 0.14, MAT_TOON); // mustard cup
+      } else if (f.type === 'pizza') {
+        // Pizza Slice (+35 HP): golden crust + melty yellow cheese wedge + crimson pepperoni discs!
+        const cS = Math.cos(spin), sS = Math.sin(spin);
+        pushBox(f.x - sS * 0.24, fy + 0.07, f.z - cS * 0.24, 0.56, 0.13, 0.16, spin, 0, 0.84, 0.56, 0.24, MAT_TOON); // crust
+        pushBox(f.x - sS * 0.05, fy + 0.06, f.z - cS * 0.05, 0.46, 0.09, 0.26, spin, 0, 1.0, 0.84, 0.22, MAT_TOON); // cheese mid
+        pushBox(f.x + sS * 0.16, fy + 0.06, f.z + cS * 0.16, 0.24, 0.09, 0.24, spin, 0, 1.0, 0.80, 0.20, MAT_TOON); // cheese tip
+        pushBox(f.x - sS * 0.06 + cS * 0.10, fy + 0.12, f.z - cS * 0.06 - sS * 0.10, 0.13, 0.04, 0.13, spin, 0, 0.82, 0.14, 0.12, MAT_TOON); // pepperoni
+        pushBox(f.x - sS * 0.06 - cS * 0.10, fy + 0.12, f.z - cS * 0.06 + sS * 0.10, 0.13, 0.04, 0.13, spin, 0, 0.82, 0.14, 0.12, MAT_TOON);
+        pushBox(f.x + sS * 0.12, fy + 0.12, f.z + cS * 0.12, 0.12, 0.04, 0.12, spin, 0, 0.82, 0.14, 0.12, MAT_TOON);
+      } else if (f.type === 'burger') {
+        // Food Court Burger (+50 HP): stacked cartoon double cheeseburger with sesame bun, cheddar, lettuce & tomato!
+        pushBox(f.x, fy + 0.05, f.z, 0.50, 0.11, 0.50, spin, 0, 0.86, 0.58, 0.24, MAT_TOON); // bottom bun
+        pushBox(f.x, fy + 0.15, f.z, 0.54, 0.11, 0.54, spin, 0, 0.36, 0.18, 0.10, MAT_TOON); // beef patty
+        pushBox(f.x, fy + 0.22, f.z, 0.58, 0.05, 0.58, spin + 0.35, 0, 1.0, 0.80, 0.12, MAT_TOON); // melted cheddar
+        pushBox(f.x, fy + 0.27, f.z, 0.56, 0.06, 0.56, spin + 0.75, 0, 0.24, 0.84, 0.28, MAT_TOON); // crisp lettuce
+        pushBox(f.x, fy + 0.32, f.z, 0.46, 0.05, 0.46, spin, 0, 0.92, 0.20, 0.16, MAT_TOON); // tomato
+        pushBox(f.x, fy + 0.42, f.z, 0.50, 0.16, 0.50, spin, 0, 0.90, 0.62, 0.26, MAT_TOON); // top bun
+        pushBox(f.x + 0.08, fy + 0.51, f.z + 0.06, 0.06, 0.03, 0.06, spin, 0, 1.0, 0.98, 0.90, MAT_UNLIT); // sesame seeds
+        pushBox(f.x - 0.10, fy + 0.51, f.z - 0.05, 0.06, 0.03, 0.06, spin, 0, 1.0, 0.98, 0.90, MAT_UNLIT);
+      } else {
+        // Mystery Combo Tray (+40 HP): mini burger + crispy fry carton + tall neon-cyan fountain soda cup!
+        pushBox(f.x - 0.20, fy + 0.12, f.z + 0.06, 0.34, 0.24, 0.34, 0.2, 0, 0.88, 0.60, 0.24, MAT_TOON); // burger
+        pushBox(f.x - 0.20, fy + 0.12, f.z + 0.06, 0.37, 0.07, 0.37, 0.2, 0, 0.38, 0.18, 0.10, MAT_TOON); // patty stripe
+        pushBox(f.x + 0.06, fy + 0.14, f.z - 0.12, 0.22, 0.26, 0.18, -0.15, 0, 0.90, 0.18, 0.16, MAT_TOON); // fry box
+        pushBox(f.x + 0.06, fy + 0.30, f.z - 0.12, 0.18, 0.14, 0.14, -0.15, 0, 1.0, 0.88, 0.22, MAT_TOON); // golden fries
+        pushBox(f.x + 0.28, fy + 0.22, f.z + 0.10, 0.20, 0.42, 0.20, 0, 0, 0.16, 0.84, 0.96, MAT_TOON); // fountain soda
+        pushBox(f.x + 0.28, fy + 0.44, f.z + 0.10, 0.23, 0.05, 0.23, 0, 0, 0.96, 0.98, 1.0, MAT_TOON); // lid
+        pushBox(f.x + 0.28, fy + 0.56, f.z + 0.10, 0.04, 0.22, 0.04, 0, 0.22, 1.0, 0.34, 0.42, MAT_UNLIT); // straw
+      }
+    }
+
     // 8) Translucent Reflective Architectural Glass (2F Mezzanine Balcony Railings, Escalator Glass, Double Glass Mall Doors)
     for (let i = 0; i < mall.glassVisuals.length; i++) {
       const gv = mall.glassVisuals[i];
@@ -4485,20 +4763,18 @@
       }
     }
 
-    // Pack up to 12 nearest active per-store light pools (Warm White ~2900K vs Bright White ~6000K)
+    // Pack up to 12 nearest active per-store & 1F Food Court light pools (Warm White ~2900K vs Bright White ~6000K)
     let lightCount = 0;
-    const stores = mall.stores;
     const topDists = [1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9];
     const topStores = new Array(MAX_STORE_LIGHTS);
-    for (let i = 0; i < stores.length; i++) {
-      const s = stores[i];
+    const considerLight = (s) => {
       const dx = s.lightX - lookX, dz = s.lightZ - lookZ;
       const dSq = dx * dx + dz * dz;
       let ins = lightCount;
       if (ins < MAX_STORE_LIGHTS) {
         lightCount++;
       } else if (dSq >= topDists[MAX_STORE_LIGHTS - 1]) {
-        continue;
+        return;
       } else {
         ins = MAX_STORE_LIGHTS - 1;
       }
@@ -4509,6 +4785,10 @@
       }
       topDists[ins] = dSq;
       topStores[ins] = s;
+    };
+    for (let i = 0; i < mall.stores.length; i++) considerLight(mall.stores[i]);
+    for (let i = 0; i < mall.foodCourts.length; i++) {
+      if (mall.foodCourts[i].floor === 1) considerLight(mall.foodCourts[i]);
     }
     for (let i = 0; i < lightCount; i++) {
       const s = topStores[i];
@@ -4679,6 +4959,58 @@
         }
       }
 
+      // Dedicated Food Court Zone Floating Headers ("FOOD COURT — HEALING ONLY (X LEFT)")
+      fxCtx.font = '900 12px system-ui, sans-serif';
+      for (const fc of mall.foodCourts) {
+        if (Math.hypot(fc.cx - run.x, fc.cz - run.z) > 36) continue;
+        const pt = projectToScreen(fc.signX, fc.signY, fc.signZ);
+        if (!pt) continue;
+        let left = 0;
+        for (let fi = 0; fi < mall.foodPickups.length; fi++) {
+          const f = mall.foodPickups[fi];
+          if (f.courtId === fc.id && !f.eaten) left++;
+        }
+        const prefix = fc.floor === 2 ? '2F FOOD COURT' : 'FOOD COURT';
+        const label = `${prefix} — HEALING ONLY (${left} LEFT)`;
+        const tw = fxCtx.measureText(label).width + 18;
+        fxCtx.fillStyle = left > 0 ? 'rgba(26, 22, 8, 0.92)' : 'rgba(20, 22, 28, 0.88)';
+        fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
+        fxCtx.strokeStyle = left > 0 ? '#4ade80' : '#64748b';
+        fxCtx.lineWidth = 1.8;
+        fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 13, tw, 20);
+        fxCtx.fillStyle = left > 0 ? '#fde68a' : '#94a3b8';
+        fxCtx.fillText(label, pt[0], pt[1] + 1);
+      }
+
+      // Nearby Uneaten Food Pickup Labels ("PIZZA +35 HP", "BURGER +50 HP", plus subtle "FULL HP" when maxed!)
+      for (const f of mall.foodPickups) {
+        if (f.eaten) continue;
+        const distF = Math.hypot(f.x - run.x, f.z - run.z);
+        if (Math.abs(run.y - f.y) > 3.0 || distF > 16) continue;
+        const pt = projectToScreen(f.x, f.y + f.trayY + 0.95, f.z);
+        if (!pt) continue;
+        fxCtx.font = '900 10px system-ui, sans-serif';
+        const label = `${f.shortName} +${f.heal} HP`;
+        const tw = fxCtx.measureText(label).width + 12;
+        fxCtx.fillStyle = 'rgba(10, 28, 16, 0.90)';
+        fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 11, tw, 16);
+        fxCtx.strokeStyle = '#84cc16';
+        fxCtx.lineWidth = 1.4;
+        fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 11, tw, 16);
+        fxCtx.fillStyle = '#d9f99d';
+        fxCtx.fillText(label, pt[0], pt[1] + 1);
+
+        if (run.hp >= run.maxHp && distF < 3.4) {
+          fxCtx.font = '800 9px system-ui, sans-serif';
+          const fullLabel = 'FULL HP';
+          const ftw = fxCtx.measureText(fullLabel).width + 10;
+          fxCtx.fillStyle = 'rgba(15, 23, 42, 0.86)';
+          fxCtx.fillRect(pt[0] - ftw / 2, pt[1] + 7, ftw, 13);
+          fxCtx.fillStyle = '#cbd5e1';
+          fxCtx.fillText(fullLabel, pt[0], pt[1] + 16);
+        }
+      }
+
       // Crisp 2D Reticle Halo over the 3D Aim Point
       const retPt = projectToScreen(run.aimX, run.y + 0.35, run.aimZ);
       if (retPt) {
@@ -4767,7 +5099,9 @@
 
     const alertEl = document.getElementById('hudStoreAlert');
     alertEl.textContent = loc.label;
-    alertEl.className = loc.isAnchor ? 'text-rose-400 truncate max-w-[105px]' : (loc.inStore ? 'text-amber-300 truncate max-w-[105px]' : (loc.floor === '2F' ? 'text-violet-300 truncate max-w-[105px]' : 'text-cyan-300 truncate max-w-[105px]'));
+    alertEl.className = loc.inFoodCourt
+      ? 'text-lime-300 font-black truncate max-w-[105px]'
+      : (loc.isAnchor ? 'text-rose-400 truncate max-w-[105px]' : (loc.inStore ? 'text-amber-300 truncate max-w-[105px]' : (loc.floor === '2F' ? 'text-violet-300 truncate max-w-[105px]' : 'text-cyan-300 truncate max-w-[105px]')));
 
     const bossWrap = document.getElementById('bossBarWrap');
     if (activeBoss && activeBoss.hp > 0) {
@@ -4800,6 +5134,17 @@
         : `rgba(${Math.round(s.col[0]*255)},${Math.round(s.col[1]*255)},${Math.round(s.col[2]*255)},${s.isAnchor ? 0.30 : 0.20})`;
       const x0 = toX(s.minX), y0 = toY(s.minZ);
       mapCtx.fillRect(x0, y0, toX(s.maxX) - x0, toY(s.maxZ) - y0);
+    }
+
+    // Dedicated Food Court Zones (warm soft-emerald/amber tint — NO LOOT, HEALING ONLY!)
+    for (const fc of mall.foodCourts) {
+      const x0 = toX(fc.minX), y0 = toY(fc.minZ);
+      const rw = toX(fc.maxX) - x0, rh = toY(fc.maxZ) - y0;
+      mapCtx.fillStyle = 'rgba(74, 222, 128, 0.24)';
+      mapCtx.fillRect(x0, y0, rw, rh);
+      mapCtx.strokeStyle = 'rgba(251, 191, 36, 0.72)';
+      mapCtx.lineWidth = 1.4;
+      mapCtx.strokeRect(x0, y0, rw, rh);
     }
 
     // Mall Walls (1F)
@@ -4892,6 +5237,20 @@
       mapCtx.fillStyle = c.isBoss ? '#ffd038' : (c.is2F ? '#c084fc' : '#22d3ee');
       const sz = c.isBoss ? 6 : (c.isGatedLoot ? 3.2 : 4);
       mapCtx.fillRect(toX(c.x) - sz / 2, toY(c.z) - sz / 2, sz, sz);
+    }
+
+    // Bright Lime-Green '+' Cross Markers for Remaining Uneaten Food Pickups (disappear permanently once eaten!)
+    mapCtx.strokeStyle = '#a3e635';
+    mapCtx.lineWidth = 1.9;
+    for (const f of mall.foodPickups) {
+      if (f.eaten) continue;
+      const fx = toX(f.x), fy = toY(f.z);
+      mapCtx.beginPath();
+      mapCtx.moveTo(fx - 3.0, fy);
+      mapCtx.lineTo(fx + 3.0, fy);
+      mapCtx.moveTo(fx, fy - 3.0);
+      mapCtx.lineTo(fx, fy + 3.0);
+      mapCtx.stroke();
     }
 
     // Crimson Triangles for Anchor Risk Shrines!
@@ -5092,6 +5451,23 @@
     renderScene(now / 1000);
     requestAnimationFrame(frame);
   }
+  // Lightweight inspection hook for automated verification
+  window.__LTE_DEBUG__ = {
+    mall,
+    getRun: () => run,
+    getCrates: () => crates,
+    getZombies: () => zombies,
+    getFloatTexts: () => floatTexts,
+    getGameState: () => gameState,
+    startRun,
+    tickGame,
+    applyItemStats,
+    damageZombie,
+    SFX,
+    ITEMS,
+    ITEM_HACKJOBS
+  };
+
   requestAnimationFrame(frame);
 })();
 </script>

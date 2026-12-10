@@ -23,6 +23,7 @@ namespace LetThemEat.Core
         private AudioClip _explosionClip;
         private AudioClip _clangClip;
         private AudioClip _shutterBreakClip;
+        private AudioClip _chompClip;
         private float _lastXpTime;
         private float _lastSplatTime;
         private float _lastClangTime;
@@ -45,11 +46,12 @@ namespace LetThemEat.Core
             _explosionClip = MakeNoiseBurst(0.28f, 0.85f, 95f);
             _clangClip = MakeMetallicClang(0.14f, 0.58f);
             _shutterBreakClip = MakeShutterCrash(0.42f, 0.88f);
+            _chompClip = MakeChomp(0.26f, 0.72f);
         }
 
         public void PlayShot(bool heavy = false)
         {
-            _source.pitch = Random.Range(0.92f, 1.12f);
+            _source.pitch = UnityEngine.Random.Range(0.92f, 1.12f);
             _source.PlayOneShot(heavy ? _shotgunClip : _shotClip, heavy ? 0.52f : 0.35f);
         }
 
@@ -57,7 +59,7 @@ namespace LetThemEat.Core
         {
             if (Time.unscaledTime - _lastSplatTime < 0.035f) return;
             _lastSplatTime = Time.unscaledTime;
-            _source.pitch = Random.Range(0.85f, 1.25f);
+            _source.pitch = UnityEngine.Random.Range(0.85f, 1.25f);
             _source.PlayOneShot(_splatClip, 0.28f);
         }
 
@@ -65,7 +67,7 @@ namespace LetThemEat.Core
         {
             if (Time.unscaledTime - _lastXpTime < 0.04f) return;
             _lastXpTime = Time.unscaledTime;
-            _source.pitch = Random.Range(0.95f, 1.35f);
+            _source.pitch = UnityEngine.Random.Range(0.95f, 1.35f);
             _source.PlayOneShot(_xpClip, 0.22f);
         }
 
@@ -73,14 +75,20 @@ namespace LetThemEat.Core
         {
             if (Time.unscaledTime - _lastClangTime < 0.04f) return;
             _lastClangTime = Time.unscaledTime;
-            _source.pitch = Random.Range(0.90f, 1.24f);
+            _source.pitch = UnityEngine.Random.Range(0.90f, 1.24f);
             _source.PlayOneShot(_clangClip, 0.48f);
         }
 
         public void PlayShutterBreak()
         {
-            _source.pitch = Random.Range(0.92f, 1.06f);
+            _source.pitch = UnityEngine.Random.Range(0.92f, 1.06f);
             _source.PlayOneShot(_shutterBreakClip, 0.78f);
+        }
+
+        public void PlayChomp()
+        {
+            _source.pitch = UnityEngine.Random.Range(0.94f, 1.12f);
+            _source.PlayOneShot(_chompClip, 0.65f);
         }
 
         public void PlayJump() => _source.PlayOneShot(_jumpClip, 0.35f);
@@ -210,6 +218,47 @@ namespace LetThemEat.Core
                 data[i] = Mathf.Clamp((metal + noise) * env * amp, -1f, 1f);
             }
             var clip = AudioClip.Create("shutter_crash", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeChomp(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pPop = 0f;
+            float pChime = 0f;
+            float prevNoise = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+
+                // Two crisp crunchy bites: bite 1 (0.00..0.44), bite 2 (0.48..0.96)
+                float bite1 = t < 0.44f ? Mathf.Sin((t / 0.44f) * Mathf.PI) * Mathf.Pow(1f - t / 0.44f, 0.7f) : 0f;
+                float bite2 = (t >= 0.48f && t < 0.96f)
+                    ? Mathf.Sin(((t - 0.48f) / 0.48f) * Mathf.PI) * Mathf.Pow(1f - (t - 0.48f) / 0.48f, 0.75f)
+                    : 0f;
+                float crunchEnv = bite1 + bite2 * 1.05f;
+
+                // High-passed crunchy noise burst (sounds like crispy pretzel/burger bite)
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                float crisp = raw - prevNoise * 0.65f;
+                prevNoise = raw;
+
+                // Playful mouth pop + happy heal-blip chirp on the second chomp
+                float popFreq = t < 0.46f ? Mathf.Lerp(320f, 130f, t / 0.46f) : Mathf.Lerp(260f, 540f, (t - 0.46f) / 0.54f);
+                pPop += 2f * Mathf.PI * popFreq / sr;
+
+                float chimeEnv = t > 0.52f ? Mathf.Sin(((t - 0.52f) / 0.48f) * Mathf.PI) * 0.35f : 0f;
+                pChime += 2f * Mathf.PI * Mathf.Lerp(587.33f, 880f, Mathf.Clamp01((t - 0.52f) / 0.48f)) / sr;
+
+                float sig = (crisp * 0.62f + Mathf.Sin(pPop) * 0.42f) * crunchEnv + Mathf.Sin(pChime) * chimeEnv;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("chomp", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

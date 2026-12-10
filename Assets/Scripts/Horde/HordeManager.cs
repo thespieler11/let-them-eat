@@ -821,17 +821,6 @@ namespace LetThemEat.Horde
                 _stats.Kills++;
                 AudioSynth.Instance?.PlaySplat();
 
-                // Vampire Smoothie sustain
-                if (_stats.VampireHealPerKills > 0)
-                {
-                    _stats.VampireKillCounter++;
-                    if (_stats.VampireKillCounter >= 8)
-                    {
-                        _stats.VampireKillCounter = 0;
-                        _stats.CurrentHp = Mathf.Min(_stats.MaxHp, _stats.CurrentHp + _stats.VampireHealPerKills);
-                    }
-                }
-
                 // Overclocked Microwave chain-lightning proc on kill!
                 if (canProcItems && _stats.MicrowaveChainChance > 0f && UnityEngine.Random.value < _stats.MicrowaveChainChance)
                 {

@@ -75,8 +75,6 @@ namespace LetThemEat.Core
         public int ExtraJumps = 1;
         public float DeepFryerProcChance = 0f;
         public float MicrowaveChainChance = 0f;
-        public int VampireHealPerKills = 0;
-        public int VampireKillCounter = 0;
         public float SkaterMomentumSpeed = 0f;
         public float ExtraArmDamageBonus = 0f;
 
@@ -130,8 +128,6 @@ namespace LetThemEat.Core
             ExtraJumps = character.baseExtraJumps;
             DeepFryerProcChance = 0f;
             MicrowaveChainChance = 0f;
-            VampireHealPerKills = 0;
-            VampireKillCounter = 0;
             SkaterMomentumSpeed = 0f;
             ExtraArmDamageBonus = 0f;
 
@@ -349,7 +345,6 @@ namespace LetThemEat.Core
                 case StatTomeId.ThiccTome:
                     float hpAdd = 24f * m;
                     MaxHp += hpAdd;
-                    CurrentHp = Mathf.Min(MaxHp, CurrentHp + hpAdd + 15f);
                     Armor = Mathf.Min(0.75f, Armor + 0.03f * m);
                     break;
                 case StatTomeId.MagnetTome:        PickupRadius += 1.7f * m; XpGainMult += 0.14f * m; break;
@@ -387,7 +382,6 @@ namespace LetThemEat.Core
             {
                 case ItemId.SilverSpraypaint:
                     MaxHp += 28f * m;
-                    CurrentHp = Mathf.Min(MaxHp, CurrentHp + 35f * m);
                     break;
                 case ItemId.CarBattery:
                     AttackSpeedMult += 0.15f * m;
@@ -424,7 +418,8 @@ namespace LetThemEat.Core
                     GoldGainMult += 0.20f * m;
                     break;
                 case ItemId.VampireSmoothie:
-                    VampireHealPerKills += Mathf.Max(1, Mathf.RoundToInt(2f * m));
+                    AttackSpeedMult += 0.14f * m;
+                    MoveSpeed += (Character != null ? Character.baseMoveSpeed : 10f) * 0.10f * m;
                     break;
                 case ItemId.NitroCartWheels:
                     AirborneDamageBonus += 0.28f * m;
@@ -446,7 +441,6 @@ namespace LetThemEat.Core
                     if (isInitialForge)
                     {
                         MaxHp += 60f;
-                        CurrentHp = MaxHp;
                         DamageMult += 0.24f;
                         DeepFryerProcChance = Mathf.Min(0.92f, DeepFryerProcChance + 0.35f);
                     }
@@ -454,7 +448,6 @@ namespace LetThemEat.Core
                     {
                         float hpGain = 36f * m;
                         MaxHp += hpGain;
-                        CurrentHp = Mathf.Min(MaxHp, CurrentHp + hpGain + 30f);
                         DamageMult += 0.16f * m;
                         DeepFryerProcChance = Mathf.Min(0.95f, DeepFryerProcChance + 0.12f * m);
                     }

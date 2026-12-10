@@ -142,6 +142,48 @@ namespace LetThemEat.UI
             GUI.Label(new Rect(24, 92, 265, 22),
                 $"Kills: {s.Kills}  |  Horde: {_gm.Horde.AliveCount}  |  HackJobs: {s.HackJobsForged}", _smallStyle);
 
+            // Food Court Zone Indicator Badge & Food Heal Toast beneath Top-Left Stats Panel
+            float statusY = 138f;
+            bool inFoodCourt = _gm.Mall != null && _gm.Player != null &&
+                _gm.Mall.TryGetFoodCourtAt(_gm.Player.transform.position, out var activeFoodCourt);
+            if (inFoodCourt)
+            {
+                int remainingHere = 0;
+                int totalHere = 0;
+                if (_gm.Loot != null && _gm.Loot.FoodPickups != null)
+                {
+                    for (int i = 0; i < _gm.Loot.FoodPickups.Count; i++)
+                    {
+                        var f = _gm.Loot.FoodPickups[i];
+                        if (Mathf.Abs(f.Position.y - activeFoodCourt.FloorY) <= 1.8f &&
+                            activeFoodCourt.BoundsXZ.Contains(new Vector2(f.Position.x, f.Position.z)))
+                        {
+                            totalHere++;
+                            if (!f.Eaten) remainingHere++;
+                        }
+                    }
+                }
+                DrawRect(new Rect(14, statusY, 285, 28), new Color(0.06f, 0.22f, 0.12f, 0.92f));
+                DrawRect(new Rect(14, statusY, 5, 28), new Color(0.24f, 0.96f, 0.48f, 1f));
+                string fcLabel = remainingHere > 0
+                    ? $"FOOD COURT  •  {remainingHere}/{totalHere} FOOD LEFT"
+                    : "FOOD COURT  •  ALL FOOD EATEN";
+                Color prevCol = GUI.contentColor;
+                GUI.contentColor = new Color(0.42f, 1.00f, 0.56f);
+                GUI.Label(new Rect(26, statusY + 4, 265, 22), fcLabel, _boldStyle);
+                GUI.contentColor = prevCol;
+                statusY += 34f;
+            }
+
+            if (_gm.Loot != null && _gm.Loot.LastFoodEatenTimer > 0f)
+            {
+                DrawRect(new Rect(14, statusY, 285, 24), new Color(0.10f, 0.30f, 0.16f, 0.92f));
+                Color prevCol = GUI.contentColor;
+                GUI.contentColor = new Color(0.55f, 1.00f, 0.62f);
+                GUI.Label(new Rect(24, statusY + 3, 265, 20), _gm.Loot.LastFoodEatenMessage, _hintStyle);
+                GUI.contentColor = prevCol;
+            }
+
             // Top-Center Timer & Miniboss Bar
             int mins = Mathf.FloorToInt(s.ElapsedTime / 60f);
             int secs = Mathf.FloorToInt(s.ElapsedTime % 60f);
@@ -225,7 +267,7 @@ namespace LetThemEat.UI
                 _smallStyle);
 
             // Top-Right Procedural Mall Minimap
-            DrawMinimap(new Rect(w - 178, 14, 164, 164));
+            DrawMinimap(new Rect(w - 178, 14, 164, 164), inFoodCourt);
         }
 
         private void DrawActiveShutterBar(float screenW)
@@ -276,13 +318,26 @@ namespace LetThemEat.UI
                 $"{Mathf.CeilToInt(activeShutter.Hp)} / {Mathf.CeilToInt(activeShutter.MaxHp)} HP");
         }
 
-        private void DrawMinimap(Rect mapRect)
+        private void DrawMinimap(Rect mapRect, bool inFoodCourt)
         {
             DrawRect(mapRect, new Color(0.06f, 0.08f, 0.13f, 0.88f));
             float ext = _gm.Mall.HalfExtent;
 
             System.Func<float, float> toX = wx => mapRect.x + ((wx + ext) / (ext * 2f)) * mapRect.width;
             System.Func<float, float> toY = wz => mapRect.y + ((ext - wz) / (ext * 2f)) * mapRect.height;
+
+            // Softly tint dedicated Food Court healing zones on the Mall Radar
+            if (_gm.Mall.FoodCourts != null)
+            {
+                Color fcTint = new Color(0.22f, 0.82f, 0.42f, 0.30f);
+                for (int i = 0; i < _gm.Mall.FoodCourts.Count; i++)
+                {
+                    var fc = _gm.Mall.FoodCourts[i];
+                    float fx0 = toX(fc.BoundsXZ.xMin), fx1 = toX(fc.BoundsXZ.xMax);
+                    float fy0 = toY(fc.BoundsXZ.yMax), fy1 = toY(fc.BoundsXZ.yMin);
+                    DrawRect(new Rect(fx0, fy0, Mathf.Max(4f, fx1 - fx0), Mathf.Max(4f, fy1 - fy0)), fcTint);
+                }
+            }
 
             foreach (var wall in _gm.Mall.Walls)
             {
@@ -319,6 +374,20 @@ namespace LetThemEat.UI
                     c.IsBossCrate ? new Color(1f, 0.82f, 0.14f) : new Color(0.24f, 0.92f, 1f));
             }
 
+            // Uneaten finite Food Court healing pickups (bright green healing crosses — vanish once eaten!)
+            if (_gm.Loot.FoodPickups != null)
+            {
+                Color foodGreen = new Color(0.22f, 1.00f, 0.42f, 1f);
+                for (int i = 0; i < _gm.Loot.FoodPickups.Count; i++)
+                {
+                    var f = _gm.Loot.FoodPickups[i];
+                    if (f.Eaten) continue;
+                    float fx = toX(f.Position.x), fy = toY(f.Position.z);
+                    DrawRect(new Rect(fx - 3.5f, fy - 1.2f, 7f, 2.4f), foodGreen);
+                    DrawRect(new Rect(fx - 1.2f, fy - 3.5f, 2.4f, 7f), foodGreen);
+                }
+            }
+
             // Active Anchor Department Store Risk Shrines (red dots)
             foreach (var shrine in _gm.Loot.Shrines)
             {
@@ -340,16 +409,16 @@ namespace LetThemEat.UI
             var pp = _gm.Player.transform.position;
             DrawRect(new Rect(toX(pp.x) - 3.5f, toY(pp.z) - 3.5f, 7, 7), Color.white);
 
-            // Floor Indicator Badge (1F vs 2F)
+            // Floor Indicator Badge (1F vs 2F, or FOOD COURT highlight when inside one)
             bool onSecondFloor = pp.y >= 3.2f;
             string floorTag = onSecondFloor ? "2F" : "1F";
             Rect badgeRect = new Rect(mapRect.x, mapRect.yMax + 4f, mapRect.width, 22f);
-            DrawRect(badgeRect, new Color(0.06f, 0.08f, 0.13f, 0.88f));
+            DrawRect(badgeRect, inFoodCourt ? new Color(0.06f, 0.22f, 0.12f, 0.92f) : new Color(0.06f, 0.08f, 0.13f, 0.88f));
             DrawRect(new Rect(badgeRect.x + 6f, badgeRect.y + 3f, 28f, 16f),
-                onSecondFloor ? new Color(0.14f, 0.50f, 0.72f) : new Color(0.62f, 0.36f, 0.08f));
+                inFoodCourt ? new Color(0.18f, 0.68f, 0.34f) : (onSecondFloor ? new Color(0.14f, 0.50f, 0.72f) : new Color(0.62f, 0.36f, 0.08f)));
             GUI.Label(new Rect(badgeRect.x + 12f, badgeRect.y + 2f, 24f, 18f), floorTag, _smallStyle);
             GUI.Label(new Rect(badgeRect.x + 40f, badgeRect.y + 2f, badgeRect.width - 44f, 18f),
-                onSecondFloor ? "MEZZANINE 2F" : "MALL RADAR • 1F", _hintStyle);
+                inFoodCourt ? "FOOD COURT" : (onSecondFloor ? "MEZZANINE 2F" : "MALL RADAR • 1F"), _hintStyle);
         }
 
         private void DrawDraftModal()

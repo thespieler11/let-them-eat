@@ -61,6 +61,19 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
   - **Unity 6:** `MallGenerator.Shutters` (`List<StoreShutterInfo>`), `StoreShutterInfo`, `StoreRoomInfo.IsGatedStore` & `BonusChestPositions`, `MallGenerator.DamageShutterAt(...)` (plus `LastHitShutter`/`LastHitShutterTimer` for `GameHUD`), and `AudioSynth.PlayClang()` / `AudioSynth.PlayShutterBreak()`.
   - **WebGL2 (`WebPrototype/index.html`):** `mall.shutters` and `SFX.clang()` / `SFX.shutterBreak()`.
 
+### Health & Food Court Healing Rules (Zero Passive Regen & Finite Food Zones)
+- **No Passive Health Regeneration (For Now) & Food-Only Healing:** Survivors have **zero passive HP regeneration**, zero lifesteal, and zero free instant item/tome heals.
+  - Legacy `VampireSmoothie` (*Berry Vampire Smoothie*) is re-themed to **`Berry Blast Smoothie`** (`+14% Attack Speed & +10% Move Speed` per level — no kill-healing).
+  - Max HP items and tomes (**Silver Spraypaint**, **Chrome Inferno Inhaler**, **Buffet Plate Tome** / `ThiccTome`) raise your **Max HP ceiling** without instant free healing, making Food Court meals scale in value.
+- **2 Dedicated Food Courts (1F & 2F) — Strictly NO LOOT:** Every procedural mall spawns **1 Food Court on Floor 1** (warm `2900K`-lit dining court alcove with cafeteria tables/counters) and **1 Food Court on Floor 2** (upper mezzanine balcony terrace). **ZERO Store Chests** and **ZERO Anchor Risk Shrines** may spawn inside any Food Court (and the old inline loot shop `FOOD COURT GRILL` is renamed to `COFFEE ROASTERS`) so players never camp there — trek back when hurt, eat, and move on!
+- **Finite One-Time Food Pickups (`4–5` per Food Court, `8–10` total per run):** Colorful low-poly tray pickups — **Mall Pretzel** (`+25 HP`), **Pizza Slice** (`+35 HP`), **Combo Tray** (`+40 HP`), and **Food Court Burger** (`+50 HP`).
+  - **Never Wasted at Full Health:** Only consumed when `HP < MaxHP` (at full HP, stays untouched so players can save it for later).
+  - **Permanently Consumed:** Once eaten, plays a crunchy chomp SFX, heals `min(MaxHP, HP + healAmount)`, and is permanently removed for the rest of the run (never respawns).
+- **Mall Radar & HUD:** Food Court zones are softly tinted on the Mall Radar with **bright green food markers** for every uneaten pickup (vanishing permanently once consumed), and the HUD displays `FOOD COURT` when standing inside one.
+- **Unity 6 & WebGL2 Symbols:**
+  - **Unity 6:** `MallGenerator.FoodCourts` (`List<FoodCourtZone>`), `FoodCourtZone`, `LootManager.FoodPickups` (`List<FoodPickup>`), `FoodPickup`, and `AudioSynth.PlayChomp()`.
+  - **WebGL2 (`WebPrototype/index.html`):** `mall.foodCourts`, `mall.foodPickups`, and `SFX.chomp()`.
+
 ### Elevated Camera & Twin-Stick Controls (`PlayerController.cs`)
 - **Camera:** High elevated view (`48°` pitch), rotatable via `Q`/`E` or Right-Mouse drag.
 - **Move (Left Stick):** `WASD` relative to camera yaw.
@@ -100,7 +113,8 @@ LetThemEat/
 │       ├── 003-realistic-glossy-mall-lighting.md     # Glossy mall tiles & per-store lighting
 │       ├── 004-gated-stores-security-shutters.md     # Gated gun stores & 360 HP security shutters
 │       ├── 005-loadout-caps-hackjob-slots-rarities.md # 2/2 & 4/4 caps, HackJob consumption & cheeky rarities
-│       └── 006-dual-wield-trikimbo-guns-goro.md      # Dual-wielding hands, Guns Trikimbo & 4-arm Guns Goro
+│       ├── 006-dual-wield-trikimbo-guns-goro.md      # Dual-wielding hands, Guns Trikimbo & 4-arm Guns Goro
+│       └── 007-food-courts-finite-healing.md         # No-loot Food Courts (1F/2F), finite food & zero passive regen
 ├── .github/
 │   ├── ISSUE_TEMPLATE/agent-task.md    # Structured agent task issue template
 │   └── PULL_REQUEST_TEMPLATE.md        # PR template with agent routing & verification
@@ -114,12 +128,12 @@ LetThemEat/
 │       │   ├── GameBootstrap.cs        # Zero-setup runtime scene builder
 │       │   ├── GameManager.cs          # Run loop, upgrades, HackJobs, Risk Shrines
 │       │   ├── RunStats.cs             # Player stats, inventory, synergies
-│       │   └── AudioSynth.cs           # Procedural PCM sound effects
+│       │   └── AudioSynth.cs           # Procedural PCM sound effects (incl. PlayChomp)
 │       ├── Data/
 │       │   ├── GameData.cs             # Enums & ScriptableObject data definitions
 │       │   └── GameDatabase.cs         # 4 Characters, 8 Weapons/HackJobs, Items, Tomes
 │       ├── Mall/
-│       │   ├── MallGenerator.cs        # 2-story procedural mall, per-store lighting, anchors, Backrooms door
+│       │   ├── MallGenerator.cs        # 2-story procedural mall, per-store lighting, anchors, no-loot Food Courts, Backrooms door
 │       │   └── MallNavGrid.cs          # Floor 1 BFS flow-field pathfinding
 │       ├── Player/
 │       │   └── PlayerController.cs     # Twin-stick aim, camera, multi-jump, slide
@@ -127,7 +141,7 @@ LetThemEat/
 │       │   └── HordeManager.cs         # GPU-instanced 1,000+ zombies, 2F chase, ambushes
 │       ├── Combat/
 │       │   ├── WeaponSystem.cs         # Grounded + HackJob firing, puddles, orbits
-│       │   └── LootManager.cs          # Instanced XP gems, chests, crates, Risk Shrines
+│       │   └── LootManager.cs          # Instanced XP gems, chests, crates, Risk Shrines, finite FoodPickups
 │       └── UI/
 │           ├── IconGenerator.cs        # Procedural 64x64 cartoon icons (incl. paper bag!)
 │           └── GameHUD.cs              # HUD, 1F/2F Mall Radar, draft cards, menus
