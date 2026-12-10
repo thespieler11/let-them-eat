@@ -119,6 +119,13 @@ namespace LetThemEat.Mall
         public List<Vector3> FoodPositions;
     }
 
+    public struct SegwaySpawnPoint
+    {
+        public Vector3 Position;
+        public float Yaw;
+        public string ZoneLabel;
+    }
+
     /// <summary>
     /// Procedurally generates a 2-STORY American Megamall inspired by Mall of America & Woodfield Mall:
     /// - Floor 1: Brightly-lit glossy terrazzo Grand Court Atrium, 4 concourse wings, enterable inline stores
@@ -146,6 +153,7 @@ namespace LetThemEat.Mall
         public readonly List<GlassDoorInfo> GlassDoors = new List<GlassDoorInfo>();
         public readonly List<FoodCourtZone> FoodCourts = new List<FoodCourtZone>();
         public readonly List<Vector3> ZombieSpawnPoints = new List<Vector3>();
+        public readonly List<SegwaySpawnPoint> SegwaySpawnPoints = new List<SegwaySpawnPoint>();
         public Vector3 BackroomsDoorPosition { get; private set; }
 
         public StoreShutterInfo LastHitShutter { get; private set; }
@@ -227,6 +235,7 @@ namespace LetThemEat.Mall
             GlassDoors.Clear();
             FoodCourts.Clear();
             ZombieSpawnPoints.Clear();
+            SegwaySpawnPoints.Clear();
             LastHitShutter = null;
             LastHitShutterTimer = 0f;
             _fountainWaterTransform = null;
@@ -453,6 +462,56 @@ namespace LetThemEat.Mall
             ZombieSpawnPoints.Add(new Vector3(0f, 0f, -(southLen - 4f)));
             ZombieSpawnPoints.Add(new Vector3(eastLen - 4f, 0f, 0f));
             ZombieSpawnPoints.Add(new Vector3(-(westLen - 4f), 0f, 0f));
+
+            PopulateSegwaySpawnPoints(northLen, southLen, eastLen, westLen);
+        }
+
+        private void PopulateSegwaySpawnPoints(float northLen, float southLen, float eastLen, float westLen)
+        {
+            // (1) 4 Concourse wings' security kiosks / dead-end-near-door areas (1 per wing)
+            TryAddSegwaySpawnPoint(new Vector3(-4.8f, 0f, 22.8f), 160f, "North Wing Security");
+            TryAddSegwaySpawnPoint(new Vector3(4.8f, 0f, -22.8f), -20f, "South Wing Security");
+            TryAddSegwaySpawnPoint(new Vector3(eastLen - 4.0f, 0f, 4.2f), -110f, "East Exit Security");
+            TryAddSegwaySpawnPoint(new Vector3(-(westLen - 4.0f), 0f, 4.2f), 110f, "West Exit Security");
+
+            // (2) 1 at Grand Court near the center fountain
+            TryAddSegwaySpawnPoint(new Vector3(4.6f, 0f, 4.4f), -135f, "Grand Court Fountain");
+
+            // (3) 1 at each Anchor Dept Store entrance
+            TryAddSegwaySpawnPoint(new Vector3(4.8f, 0f, northLen - 2.6f), 180f, "North Anchor Entrance");
+            TryAddSegwaySpawnPoint(new Vector3(-4.8f, 0f, -(southLen - 2.6f)), 0f, "South Anchor Entrance");
+
+            // (4) 1 on 2F near each escalator top (guaranteed outside 2F Food Court terrace!)
+            TryAddSegwaySpawnPoint(new Vector3(19.5f, SecondFloorY, -2.2f), 180f, "2F East Escalator Top",
+                fallbackPos: new Vector3(19.5f, SecondFloorY, -14.2f));
+            TryAddSegwaySpawnPoint(new Vector3(-19.5f, SecondFloorY, 2.2f), 0f, "2F West Escalator Top",
+                fallbackPos: new Vector3(-19.5f, SecondFloorY, 14.2f));
+            TryAddSegwaySpawnPoint(new Vector3(19.2f, SecondFloorY, 18.8f), -90f, "2F North Escalator Top");
+            TryAddSegwaySpawnPoint(new Vector3(-19.2f, SecondFloorY, -18.8f), 90f, "2F South Escalator Top");
+        }
+
+        private void TryAddSegwaySpawnPoint(Vector3 candidate, float yaw, string label, Vector3? fallbackPos = null)
+        {
+            Vector3 chosen = candidate;
+            if (IsPointInFoodCourt(chosen, 1.0f))
+            {
+                if (fallbackPos.HasValue && !IsPointInFoodCourt(fallbackPos.Value, 1.0f))
+                    chosen = fallbackPos.Value;
+                else
+                    return;
+            }
+
+            Vector2 safeXZ = ResolveWallsXZ(chosen.x, chosen.z, 0.85f, chosen.y);
+            float floorY = SampleFloorHeight(safeXZ.x, safeXZ.y, out _, chosen.y);
+            Vector3 finalPos = new Vector3(safeXZ.x, floorY, safeXZ.y);
+            if (IsPointInFoodCourt(finalPos, 0.8f)) return;
+
+            SegwaySpawnPoints.Add(new SegwaySpawnPoint
+            {
+                Position = finalPos,
+                Yaw = yaw,
+                ZoneLabel = label
+            });
         }
 
         private void BuildConcourseCeilingFixtures(float atr, float wingHalfW, float northLen, float southLen, float eastLen, float westLen)

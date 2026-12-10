@@ -4,6 +4,7 @@ using LetThemEat.Horde;
 using LetThemEat.Mall;
 using LetThemEat.Player;
 using LetThemEat.UI;
+using LetThemEat.Vehicles;
 
 namespace LetThemEat.Core
 {
@@ -11,7 +12,7 @@ namespace LetThemEat.Core
     /// Zero-Setup Runtime Bootstrapper for Let. Them. Eat.
     /// Drop this component on a single empty GameObject in any scene (or use MainMall.unity)
     /// and press Play — it creates the lighting, camera, procedural mall, GPU-instanced horde,
-    /// player controller, weapon system, loot crates, synth audio, and HUD automatically!
+    /// player controller, weapon system, loot crates, Mall Cop Segways, synth audio, and HUD automatically!
     /// </summary>
     public class GameBootstrap : MonoBehaviour
     {
@@ -59,10 +60,11 @@ namespace LetThemEat.Core
             var horde = new GameObject("HordeManager").AddComponent<HordeManager>();
             var weapons = new GameObject("WeaponSystem").AddComponent<WeaponSystem>();
             var loot = new GameObject("LootManager").AddComponent<LootManager>();
+            var segways = new GameObject("SegwayManager").AddComponent<SegwayManager>();
             var gm = gameObject.AddComponent<GameManager>();
             var hud = gameObject.AddComponent<GameHUD>();
 
-            gm.WireSystems(cam, mall, player, horde, weapons, loot);
+            gm.WireSystems(cam, mall, player, horde, weapons, loot, segways);
             hud.Initialize(gm);
         }
     }

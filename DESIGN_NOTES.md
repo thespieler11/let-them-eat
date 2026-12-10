@@ -8,7 +8,7 @@
 ## 1. Pillars & Tone
 - **Realistic Glossy 90s Megamall × Stylized Arcade Chaos:** Polished porcelain/terrazzo concourse floors reflecting bright-white 6000K overhead lighting, clean architectural plaster walls with dark granite baseboards, distinct Warm White vs. Bright White per-store interiors spilling onto glossy tiles, and charming Megabonk × Zombieville 3D stylized survivors & zombies popping sharply against an evening twilight exterior.
 - **Grounded 3D Movement & Verticality:** Crisp single **Mild Hop (`Space`)** vaulting over low mall obstacles (Grand Court fountain rim, concourse planters/benches, and 2F glass railings), slope-boosted escalator slides, and tactical Floor 2 → Floor 1 balcony drops carrying real **Fall Damage** risk.
-- **Skillful Twin-Stick Gunplay:** Manual 360° aiming and firing from an elevated overhead perspective so positioning, kiting, and doorway choke-points feel crisp and deliberate.
+- **Accessible Auto-Aim & Crisp Twin-Stick Gunplay (Unlimited Ammo):** Switch seamlessly between **`AUTO AIM`** (closest-first targeting inside a `180°` forward cone) and true **`MANUAL TWIN-STICK`** 360° aiming & firing (with optional Auto-Fire) from an elevated overhead perspective — with **unlimited ammo on every weapon** (no reloads or ammo pickups) so positioning, kiting, and doorway choke-points stay crisp and relentless.
 - **Jury-Rigged "HackJob" Escalation (Survivor.io DNA):** Start with grounded hardware/mall-armory weapons; duct-tape mall catalysts onto them to evolve absurd, screen-melting contraptions.
 
 ---
@@ -63,16 +63,47 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebProt
 
 ---
 
-## 3. Camera, Twin-Stick Controls & Grounded Hop Movement
-- **Elevated Above-Player Camera:** Angled ~`48°` pitch above the survivor so both stories, escalator sightlines, and incoming doorways stay readable. Rotate yaw freely with **`Q` / `E`** or **Right-Mouse Drag**.
-- **Controls:**
-  - **`WASD`** — Move relative to camera yaw (Left Stick).
-  - **Mouse Cursor + Hold Left-Click** — Raycasts onto the player's active floor plane (`Y = player.y + 0.8`) with a glowing 3D floor reticle and fires strictly toward your aim point (Right Stick).
-  - **Arrow Keys** — Classic keyboard twin-stick aim + fire.
-  - **`[AUTO-FIRE: OFF]` Toggle** *(WebPrototype HUD)* — Defaults to **OFF** for pure manual twin-stick play; optional toggle for relaxed one-handed playtesting.
-  - **`Space` — Mild Grounded Hop:** Single low, crisp hop (~`1.38` units apex; `vy = 8.8`, gravity `28`, `0` extra jumps by default on all 4 survivors) engineered to vault low mall obstacles cleanly — the **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2nd-floor balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics.
-  - **`Shift` / `Ctrl`** — Slope-boosted Escalator Slide (safe high-speed 2F → 1F descent).
-  - **`F`** *(or clickable HUD prompt in WebPrototype)* — Breach nearby closed **Double Glass Mall Door** to unleash the banging exterior horde and trigger escalating Breach Spawner rewards.
+## 3. Camera, Control Styles (`AUTO AIM` & `MANUAL TWIN-STICK`), Gamepad, No-Ammo Rule & Grounded Hop Movement
+- **Elevated Above-Player Camera:** Angled ~`48°` pitch above the survivor so both stories, escalator sightlines, and incoming doorways stay readable. Rotate yaw freely with **`Q` / `E`**, **Right-Mouse Drag**, or gamepad **`LB` / `RB`**.
+- **No Ammo Mechanic (Core Invariant — Unlimited Ammo):**
+  - Every weapon in *Let. Them. Eat.* has **unlimited ammo**. There are **NO** ammo counters, magazines, reloads, ammo pickups, or "out of ammo" states anywhere in code, HUD, docs, items, or icons — weapons are paced purely by fire-rate / cooldown.
+  - *(Clarification: the `'GUNS & AMMO'` gated storefront marquee is purely decorative 90s-mall signage and never drops ammo loot.)*
+- **Two Player-Selectable Control Styles:**
+  - **Control Style A — `AUTO AIM` *(Default for new players)*:**
+    - Move with **`WASD` / Left Stick (`LS`)**. **Facing** direction smoothly tracks the last non-zero movement direction, and is immediately overridden whenever the player gives aim input (Right Stick deflected or Mouse moved while holding fire).
+    - Each equipped weapon (each hand; **`Guns Trikimbo`** 3rd gut arm and **`Guns Goro`** lower arms copy their source weapon's targeting) **auto-fires at the closest living zombie inside a `180°` forward cone** (`±90°` of facing) within `weapon.range` (closest-first by horizontal distance). When holding 2 weapons and `>= 2` zombies are inside the cone, weapon 2 may target the second-closest zombie for non-piercing, non-AoE single-target weapons (`autoSpreadTargets = true`); otherwise both fire at the closest. When nothing is in the cone, weapons do not fire and arms idle along facing.
+    - **Melee / Aura / Cone Weapons:** **Brass Knuckles** punches whenever a zombie is within reach inside the cone (aimed at closest); **Flame Thrower** and **Horde Hoover** aim at the nearest zombie in the cone (else facing); **Chastity Belt** aura operates around the player as normal.
+    - **Manual Trigger Override:** Holding the manual fire trigger (**`RT`** / **`LMB`** / **Arrow Keys**) fires immediately along your current aim input (Mouse / Right Stick) instead of auto-targeting for as long as it is held.
+    - **Visual Indicator:** Draws a faint `180°` floor cone arc in front of the survivor (`showAutoCone = true`) plus a small crosshair/ring on the current auto-target.
+  - **Control Style B — `MANUAL TWIN-STICK`:**
+    - True twin-stick shooter: **`WASD` / Left Stick (`LS`)** = move; **Mouse Cursor** (raycasting onto the active floor plane `Y = player.y + 0.8` with a glowing 3D floor reticle) or **Right Stick (`RS`)** = fully independent 360° aim (aim never depends on movement).
+    - **Manual Fire Trigger:** Fire with Xbox **`RT`** (Right Trigger, axis/button `> 0.3`), Mouse **`LMB`**, or **Arrow Keys** (classic keyboard twin-stick aim + fire).
+    - **Optional Manual Auto-Fire (`ON` / `OFF`, default `OFF`):** When toggled `ON` in Manual mode, the trigger is pulled automatically — weapons fire continuously along your current aim direction whenever aim input is active (Right Stick deflected or Mouse aiming) without holding the trigger. Manual trigger input still works at any time.
+- **Live Switching, Menus, HUD & Settings Persistence:**
+  - **In-Run Toggles:** Press **`T`** (keyboard) or **`Back / View`** (Xbox button 8) to toggle `AUTO AIM` ↔ `MANUAL TWIN-STICK`; press **`Y`** (keyboard) or **`Y`** (Xbox button 3) to toggle `Manual Auto-Fire` (`ON`/`OFF`).
+  - **Menus & HUD Feedback:** Also selectable on the **Character Select** screen and **Pause Menu** (`Controls: AUTO AIM (180° cone) / MANUAL TWIN-STICK [Auto-Fire ON/OFF]`). HUD shows a compact mode badge (**`AUTO AIM`**, **`MANUAL`**, or **`MANUAL + AUTO-FIRE`**) and a brief toast whenever switched.
+  - **Persistence:** `aimMode` (`AUTO` | `MANUAL`) and `manualAutoFire` (`bool`) persist across runs via `localStorage` key **`lte_controls_v1`** in `WebPrototype/index.html` and **`PlayerPrefs`** in Unity 6.
+  - **Segway & World Parity:** Both control styles work identically while riding a **Mall Cop Segway** (hop & slide remain disabled while mounted) and keep escalators, Food Courts, shutters, and fall damage unchanged.
+- **Canonical Keyboard/Mouse & Standard Xbox Gamepad Map (Non-Conflicting):**
+  | Action | Keyboard / Mouse | Xbox / Standard Gamepad |
+  |---|---|---|
+  | **Move** | `WASD` | **Left Stick (`LS`)** |
+  | **Aim** | **Mouse Cursor** / `Arrow Keys` | **Right Stick (`RS`)** (`aimDeadzone = 0.25`) |
+  | **Fire / Manual Override** | **Left-Click (`LMB`)** / `Arrow Keys` | **Right Trigger (`RT`)** (`triggerThreshold = 0.3`) |
+  | **Toggle Control Style (`AUTO` ↔ `MANUAL`)** | **`T`** | **`Back / View`** *(button 8)* |
+  | **Toggle Manual Auto-Fire (`ON` / `OFF`)** | **`Y`** | **`Y`** *(button 3)* |
+  | **Mild Grounded Hop** | **`Space`** | **`A`** *(button 0)* |
+  | **Escalator Slide** | **`Shift` / `Ctrl`** | **`B`** *(button 1)* |
+  | **Interact (Breach Glass Door / Ride or Park Segway)** | **`F`** *(or clickable Web HUD prompt)* | **`X`** *(button 2)* |
+  | **Rotate Camera Yaw** | **`Q` / `E`** / **Right-Mouse Drag** | **`LB` / `RB`** *(buttons 4 / 5)* |
+  | **Pause** | **`Esc` / `P`** | **`Start / Menu`** *(button 9)* |
+- **Data-Driven Control Tunables & Debug Helpers:**
+  - Tunables (in config/data, never hard-coded): `autoConeHalfAngleDeg = 90`, `autoTargetRange = weapon.range`, `autoSpreadTargets = true`, `triggerThreshold = 0.3`, `aimDeadzone = 0.25`, `showAutoCone = true`, default `aimMode = AUTO`, `manualAutoFire = false`.
+  - Debug helpers: WebGL2 `window.__LTE_DEBUG__` exposes `setAimMode('AUTO'|'MANUAL')`, `setManualAutoFire(bool)`, `getControls()` (`{aimMode, manualAutoFire, facing, aim, firing, autoTargetIds}`), and optional `setFakeGamepad(state)`; Unity 6 exposes matching `Debug*` methods.
+- **Grounded Hop & Escalator Slide:**
+  - **`Space` / `A` — Mild Grounded Hop:** Single low, crisp hop (~`1.38` units apex; `vy = 8.8`, gravity `28`, `0` extra jumps by default on all 4 survivors) engineered to vault low mall obstacles cleanly — the **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2nd-floor balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics.
+  - **`Shift` / `Ctrl` / `B`** — Slope-boosted Escalator Slide (safe high-speed 2F → 1F descent).
+  - **`F` / `X`** *(or clickable HUD prompt in WebPrototype)* — Breach nearby closed **Double Glass Mall Door** to unleash the banging exterior horde and trigger escalating Breach Spawner rewards, or mount/dismount a nearby **Mall Cop Segway** (hop & slide disabled while mounted).
 - **2nd-Floor Fall Damage (`drop >= 3.2u`):**
   - Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`, typically `drop ≈ 5.8–6.0u`) deals tactical **Fall Damage** (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, roughly **`18–20` HP** before cushioning), paired with a heavy landing thud SFX, camera shake, and red **`-XX FALL!`** warning.
   - **High-Stakes Trade-Off:** Because health does **not** regenerate passively (with the sole deliberate user-approved exception of the slow-ticking **`HUNKY SUIT`** HackJob item) and Food Court healing (`8–10` finite meals) is strictly limited, jumping a 2F railing is a genuine emergency cost compared to sliding safely down an escalator!
@@ -120,7 +151,7 @@ Used for **all** weapon/item upgrades and rarity-scaled Small Stackable Pickups:
 | 5 | Orange (`#fb923c`) | **`Oh wow.`** *(exact string with period!)* | `3.0x` |
 
 ### 9 Base Weapons (`Lv. 1+` — Authoritative Roster)
-All weapon stats live in data tables (`GameData.cs`/`GameDatabase.cs` in Unity, `WEAPONS` in WebGL2) — never hard-coded magic numbers:
+All weapon stats live in data tables (`GameData.cs`/`GameDatabase.cs` in Unity, `WEAPONS` in WebGL2) — never hard-coded magic numbers. **Every weapon has unlimited ammo** (no magazines, reloads, or ammo pickups — fire-rate / cooldown only):
 
 | # | Weapon | Behaviour (Data-Driven) |
 |---|---|---|
@@ -213,7 +244,7 @@ At every dead-end concourse exit of the mall (**East & West wing dead ends**, pl
 
 ## Gated / Shuttered High-Value Stores (Destructible Security Shutters & 3× Chest Jackpots — NOT Charge Shrines)
 To create tense mid-run twin-stick decision-making inside the concourses, **2–3 inline stores per procedural mall** (minimum 2 guaranteed) spawn as high-value **Gated Stores** sealed behind heavy steel security shutters:
-- **Gated Store Roster:** Special inline shops — **`GUNS & AMMO`**, **`PAWN & FIREARMS`**, and **`SURPLUS ARMORY`** — stand out with crisp `StoreLightStyle.BrightWhite` tactical interior lighting, bold amber/black hazard-stripe marquee accents, and a heavy corrugated steel **Security Shutter (`360 HP`)** blocking the entrance.
+- **Gated Store Roster:** Special inline shops — **`GUNS & AMMO`** *(decorative store sign only — zero ammo mechanics or ammo loot)*, **`PAWN & FIREARMS`**, and **`SURPLUS ARMORY`** — stand out with crisp `StoreLightStyle.BrightWhite` tactical interior lighting, bold amber/black hazard-stripe marquee accents, and a heavy corrugated steel **Security Shutter (`360 HP`)** blocking the entrance.
 - **NOT Charge Shrines (Clarification):** Shuttered stores are **destructible barriers guarding extra chests/crates** — they are **NOT** stand-in-circle charge shrines (*Megabonk* is stylistic inspiration only). Keep them as shootable `360 HP` steel gates holding **3× Supply Chests**!
 - **3× Supply Chest Jackpot:** Inside every gated store wait **3× Supply Chests** (triple normal inline store loot — rolling Small Stackable Pickups + rare weapon/item/upgrade chances) — immediately visible on the Mall Radar (an amber shutter bar guarding 3 cyan chest dots) and peeking behind the storefront slats.
 - **Exposed-Back Twin-Stick Breaching:** Unlike Double Glass Mall Doors (`[F]` to breach), security shutters must be **shot or blasted out** using manual twin-stick gunfire, melee shockwaves, or explosives. Cracking a `360 HP` steel gate forces players to aim into the storefront while exposing their back to the chasing mall horde — rewarded with sharp metallic clang audio, bright spark bursts, hit-flash / progressive shutter damage visuals, a live **Shutter HP Bar**, and a heavy metallic crash when the gate finally blows open.
@@ -264,6 +295,37 @@ To keep low-obstacle kiting fair while rewarding daring 2nd-floor balcony escape
 - **Unity 6 & WebGL2 Implementation Symbols:**
   - **Unity 6:** `WallBox.IsLowObstacle`, `WallBox.IsRailing`, `MallGenerator.ResolveWallsXZ(...)` overload (`ignoreLowObstacles`/`ignoreRailings`/`hitLowObstacle`/`hitRailing`), `ZombieUnit.StumbleTimer` / `StumbleCooldown` / `VerticalVel` / `FallingFrom2F` / `RailingDiver`, pooled GPU-instanced `SplatDecal` (`MaxSplats = 48`), and `AudioSynth.PlayBigSplat()`.
   - **WebGL2 (`WebPrototype/index.html`):** `w.isLowObstacle`, `w.isRailing`, `railingDiver`, `fallingFrom2F`, `stumbleTimer`, `stumbleCooldown`, `splatDecals`, and `SFX.bigSplat()`.
+
+---
+
+## Mall Cop Segways
+Rideable mall-security Segway PTs provide temporary, finite-charge bursts of mobility and crowd ramming across both floors without cluttering the survivor's loadout:
+- **World Vehicles — NOT Weapons, Items, or Pickups:**
+  - Segways are **world vehicles**, never weapons, items, or pickups — they **never consume a `2/2` weapon slot or `4/4` item slot**.
+  - Multiple Segways exist across the mall simultaneously; the player can hop onto any parked Segway that still has charge.
+- **Mount / Dismount & Park Anywhere (`[F]`):**
+  - Uses the same **`[F]`** interact key as Double Glass Mall Doors. Approaching a charged parked Segway (within `~2.2u`) shows **`[F] Ride Segway (XX%)`**; while mounted, the prompt reads **`[F] Park Segway`**.
+  - Dismounting is instant anywhere (nudging safely to the nearest clear spot if next to a wall or shutter), leaving the Segway parked right where you stepped off, facing your direction. Zombies ignore parked Segways (non-solid prop).
+- **Per-Segway Finite Battery (Drains Only While Riding — Never Recharges):**
+  - Every Segway tracks its own independent **`0–100%`** battery (`segwayBatteryMax = 100`; procedural world spawns start at random **`70–100%`** charge, rare chest spawns start at **`100%`**).
+  - Battery drains **only while mounted** — primarily while moving (`drainPerSecMoving = 2.0`, ~50 seconds of continuous riding from 100%) with a minor mounted-idle draw (`0.2/s`).
+  - A parked Segway retains its remaining charge indefinitely and **never recharges or regenerates** (preserving the game's scarce-resources tension).
+  - At **`0%`**, the player is automatically dismounted with a sad `"beep-beep…"` / **`BATTERY DEAD`** floating alert; the depleted Segway remains in the world as a non-rideable prop husk (grey battery readout, beacon off).
+- **Riding Physics, Combat & Disabled Actions:**
+  - **Speed & Handling:** Boosts move speed by **`×1.85`** (tunable) with smooth acceleration/deceleration, slightly wider turning, and subtle lean tilt.
+  - **Hop & Slide Disabled While Mounted:** **Mild Hop (`Space`/`A`)** and **Escalator Slide (`Shift`/`Ctrl`/`B`)** are **disabled while mounted**. Escalators and 1F↔2F floor transitions work as normal riding movement; 2F glass railings still block movement so players cannot drive off a 2F ledge (2F fall damage is not applicable while mounted).
+  - **Unchanged Gunplay & Vulnerability:** The survivor stands on the platform holding the handlebar while weapons still fire normally from both hands (both `AUTO AIM` and `MANUAL TWIN-STICK` control styles, dual-wielding, `Guns Trikimbo`, and `Guns Goro` work identically). Riders still take normal zombie damage with zero extra armor or protection.
+  - **Crowd Ramming:** Riding at speed into regular zombies knocks them back and deals small tunable damage (`rammingDamage`, per-zombie `0.6s` cooldown); never kills Minibosses outright and deals zero damage to the player.
+- **Mall-Cop Visuals, HUD & Synth SFX:**
+  - Stylized cartoon two-wheeled stand-up Segway PT (`ToonMallURP` / WebGL2 toon parity): white body with navy trim, flashing yellow-orange security beacon on top, chunky treaded wheels, black T-handlebar, front headlight, `"SECURITY"` platform sticker, 4-bar handlebar LED (`green → yellow → red`, blinking below `15%`), and world-space charge indicator when nearby (`within 6u`).
+  - **HUD & Mall Radar:** Displays a mounted Segway battery bar (`🔋 XX%`) near the health/dash area, compact floating `%` labels above nearby parked Segways (`within 6u`), and small Segway dots on the Mall Radar.
+  - **Synth SFX:** Mount ding, speed-pitched rolling motor hum while moving, low-battery warning beeps, dead wah-wah, and dismount ka-clunk.
+- **Procedural Spawning (`~10–12` per Run — Never in Gated Stores or Food Courts):**
+  - Placed procedurally at: (1) each of the 4 concourse wings' security kiosk / dead-end-near-door areas (`1` per wing), (2) `1` in the Grand Court near the fountain, (3) `1` at each Anchor Department Store entrance, and (4) `1` on 2F near each escalator top — plus a rare tunable chest drop (`chestSegwayChance ≈ 0.04`) from non-food-court chests that spawns a fresh `100%` Segway beside the chest.
+  - Strictly **never** spawns inside gated/shuttered stores or Food Court no-loot zones.
+- **Unity 6 & WebGL2 Implementation Symbols:**
+  - **Unity 6:** `Assets/Scripts/Vehicles/SegwayManager.cs`, `SegwayConfig` (data-driven tunables), `AudioSynth` Segway SFX, `PlayerController` mount/dismount & hop/slide lock, `MallGenerator` placement hooks, `HordeManager` ram knockback hook, `LootManager` rare chest Segway spawn, `GameHUD` battery bar/labels/radar, and matching `Debug*` helpers.
+  - **WebGL2 (`WebPrototype/index.html`):** `SEGWAY_CONFIG` tunables and `window.__LTE_DEBUG__` helpers (`spawnSegway`, `getSegways`, `mountNearestSegway`, `dismountSegway`, `getSegwayState`).
 
 ---
 

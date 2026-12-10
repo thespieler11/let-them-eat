@@ -271,4 +271,80 @@ namespace LetThemEat.Data
         public string description;
         public Color color;
     }
+
+    [Serializable]
+    public class SegwayConfig
+    {
+        public float batteryMax = 100f;
+        public float drainPerSecMoving = 2.0f;
+        public float drainPerSecIdle = 0.2f;
+        public float speedMultiplier = 1.85f;
+        public float turnSmoothAccel = 7.5f;
+        public float leanMaxPitchDeg = 12f;
+        public float leanMaxRollDeg = 9f;
+        public float mountRange = 2.2f;
+        public float labelRange = 6.0f;
+        public float rammingDamage = 14f;
+        public float rammingKnockback = 15f;
+        public float rammingMinSpeed = 7.5f;
+        public float rammingRadius = 1.15f;
+        public float rammingPerZombieCooldown = 0.6f;
+        public float lowBatteryThreshold = 15f;
+        public float lowBatteryBeepInterval = 1.6f;
+        public float chestSegwayChance = 0.04f;
+        public float spawnBatteryMin = 70f;
+        public float spawnBatteryMax = 100f;
+        public float platformHeightOffset = 0.34f;
+        public float movingSpeedThreshold = 0.45f;
+    }
+
+    /// <summary>
+    /// Control styles per spec 013 (NO-AMMO invariant: all weapons have unlimited ammo, fire-rate/cooldown only).
+    /// </summary>
+    public enum AimControlMode
+    {
+        Auto = 0,
+        Manual = 1
+    }
+
+    [Serializable]
+    public class ControlConfig
+    {
+        public AimControlMode defaultAimMode = AimControlMode.Auto;
+        public bool defaultManualAutoFire = false;
+        public float autoConeHalfAngleDeg = 90f;
+        public bool autoSpreadTargets = true;
+        public float triggerThreshold = 0.3f;
+        public float aimDeadzone = 0.25f;
+        public bool showAutoCone = true;
+        public float facingTurnSmooth = 14f;
+        public float autoConeVisualRadius = 9.5f;
+    }
+
+    public struct FakeGamepadState
+    {
+        public Vector2 LeftStick;
+        public Vector2 RightStick;
+        public float RightTrigger;
+        public bool ButtonA;       // Hop
+        public bool ButtonB;       // Slide
+        public bool ButtonX;       // Interact [F]
+        public bool ButtonY;       // Toggle Manual Auto-Fire
+        public bool ButtonBack;    // Toggle Auto/Manual
+        public bool ButtonStart;   // Pause
+        public bool LeftBumper;    // Rotate Camera Left
+        public bool RightBumper;   // Rotate Camera Right
+    }
+
+    public struct ControlsDebugState
+    {
+        public AimControlMode AimMode;
+        public string AimModeName;
+        public bool ManualAutoFire;
+        public Vector3 Facing;
+        public Vector3 Aim;
+        public bool Firing;
+        public int[] AutoTargetIds;
+    }
 }
+

@@ -5,6 +5,7 @@ using LetThemEat.Data;
 using LetThemEat.Horde;
 using LetThemEat.Mall;
 using LetThemEat.Player;
+using LetThemEat.Vehicles;
 
 namespace LetThemEat.Core
 {
@@ -12,6 +13,7 @@ namespace LetThemEat.Core
     {
         CharacterSelect,
         Playing,
+        Paused,
         Drafting,
         GameOver
     }
@@ -44,10 +46,14 @@ namespace LetThemEat.Core
     /// <summary>
     /// Top-level game loop controller for Let. Them. Eat.
     /// Handles Character Select, Procedural Mall runs, XP Level-Ups, Miniboss Supply Crates,
-    /// Store Chest Small Stackable Pickups ("Snacks & Trinkets"), and the 9 authoritative HACKJOB evolutions!
+    /// Store Chest Small Stackable Pickups ("Snacks & Trinkets"), Mall Cop Segways, Auto/Manual control styles,
+    /// and the 9 authoritative HACKJOB evolutions!
     /// </summary>
     public class GameManager : MonoBehaviour
     {
+        private const string PrefAimModeKey = "lte_controls_aimMode";
+        private const string PrefManualAutoFireKey = "lte_controls_manualAutoFire";
+
         public GameState State { get; private set; } = GameState.CharacterSelect;
         public GameDatabase Database { get; private set; }
         public RunStats Stats { get; private set; } = new RunStats();
@@ -57,6 +63,7 @@ namespace LetThemEat.Core
         public HordeManager Horde { get; private set; }
         public WeaponSystem Weapons { get; private set; }
         public LootManager Loot { get; private set; }
+        public SegwayManager Segways { get; private set; }
 
         public CharacterId SelectedCharacter = CharacterId.ChefBuck;
         public int MallSeed = 1998;
@@ -70,10 +77,17 @@ namespace LetThemEat.Core
         public float LastPickupToastTimer { get; private set; }
         public Color LastPickupToastColor { get; private set; } = Color.white;
 
+        // Control styles (spec 013 — persisted via PlayerPrefs)
+        public AimControlMode AimMode { get; private set; } = AimControlMode.Auto;
+        public bool ManualAutoFire { get; private set; } = false;
+        public string ControlToastText { get; private set; } = "";
+        public float ControlToastTimer { get; private set; }
+        public Color ControlToastColor { get; private set; } = new Color(0.28f, 0.94f, 1.00f);
+
         private Camera _mainCam;
 
         public void WireSystems(Camera cam, MallGenerator mall, PlayerController player,
-            HordeManager horde, WeaponSystem weapons, LootManager loot)
+            HordeManager horde, WeaponSystem weapons, LootManager loot, SegwayManager segways = null)
         {
             _mainCam = cam;
             Mall = mall;
@@ -81,7 +95,9 @@ namespace LetThemEat.Core
             Horde = horde;
             Weapons = weapons;
             Loot = loot;
+            Segways = segways != null ? segways : new GameObject("SegwayManager").AddComponent<SegwayManager>();
             Database = GameDatabase.EnsureLoaded();
+            LoadControlSettings();
             MallSeed = UnityEngine.Random.Range(1000, 99999);
 
             Horde.OnZombieKilled += (pos, xp, isBoss) => Loot.SpawnXpGem(pos, xp);
@@ -93,6 +109,14 @@ namespace LetThemEat.Core
             Horde.OnAnnouncement += msg => ShowBanner(msg, 4.0f);
             Loot.OnLevelUp += OpenLevelUpDraft;
             Loot.OnCrateCollected += HandleCrateCollected;
+            Loot.OnChestSegwaySpawned += pos =>
+            {
+                var spawned = Segways?.SpawnFreshSegwayNear(pos);
+                if (spawned != null)
+                {
+                    ShowBanner("CHEST BONUS! A FRESH 100% MALL COP SEGWAY APPEARED!", 3.8f);
+                }
+            };
             Loot.OnRiskShrineActivated += shrine =>
             {
                 Horde.SpawnAnchorAmbush(shrine.Position, shrine.StoreName);
@@ -103,6 +127,96 @@ namespace LetThemEat.Core
             };
 
             Mall.Generate(MallSeed);
+        }
+
+        private void LoadControlSettings()
+        {
+            var cfg = Database != null && Database.Controls != null ? Database.Controls : new ControlConfig();
+            int defMode = (int)cfg.defaultAimMode;
+            int defAutoFire = cfg.defaultManualAutoFire ? 1 : 0;
+            int savedMode = PlayerPrefs.GetInt(PrefAimModeKey, defMode);
+            int savedAutoFire = PlayerPrefs.GetInt(PrefManualAutoFireKey, defAutoFire);
+            AimMode = savedMode == (int)AimControlMode.Manual ? AimControlMode.Manual : AimControlMode.Auto;
+            ManualAutoFire = savedAutoFire != 0;
+            Player?.SetControlSettings(AimMode, ManualAutoFire, cfg);
+        }
+
+        private void SaveControlSettings()
+        {
+            PlayerPrefs.SetInt(PrefAimModeKey, (int)AimMode);
+            PlayerPrefs.SetInt(PrefManualAutoFireKey, ManualAutoFire ? 1 : 0);
+            PlayerPrefs.Save();
+        }
+
+        public string GetControlModeBadgeText()
+        {
+            if (AimMode == AimControlMode.Auto) return "AUTO AIM";
+            return ManualAutoFire ? "MANUAL + AUTO-FIRE" : "MANUAL";
+        }
+
+        public void SetAimMode(AimControlMode mode, bool showToast = true, bool persist = true)
+        {
+            AimMode = mode;
+            var cfg = Database != null ? Database.Controls : null;
+            Player?.SetControlSettings(AimMode, ManualAutoFire, cfg);
+            if (persist) SaveControlSettings();
+            if (showToast)
+            {
+                string label = mode == AimControlMode.Auto
+                    ? "CONTROLS: AUTO AIM (180° CONE)"
+                    : (ManualAutoFire ? "CONTROLS: MANUAL TWIN-STICK + AUTO-FIRE" : "CONTROLS: MANUAL TWIN-STICK");
+                ShowControlToast(label, mode == AimControlMode.Auto
+                    ? new Color(0.28f, 0.94f, 1.00f)
+                    : new Color(1.00f, 0.78f, 0.22f));
+            }
+        }
+
+        public void SetManualAutoFire(bool enabled, bool showToast = true, bool persist = true)
+        {
+            ManualAutoFire = enabled;
+            var cfg = Database != null ? Database.Controls : null;
+            Player?.SetControlSettings(AimMode, ManualAutoFire, cfg);
+            if (persist) SaveControlSettings();
+            if (showToast)
+            {
+                string suffix = AimMode == AimControlMode.Auto ? " (active in Manual)" : "";
+                string label = enabled ? $"MANUAL AUTO-FIRE: ON{suffix}" : $"MANUAL AUTO-FIRE: OFF{suffix}";
+                ShowControlToast(label, enabled
+                    ? new Color(0.32f, 0.96f, 0.56f)
+                    : new Color(0.96f, 0.72f, 0.28f));
+            }
+        }
+
+        public void ToggleAimMode()
+        {
+            SetAimMode(AimMode == AimControlMode.Auto ? AimControlMode.Manual : AimControlMode.Auto, showToast: true, persist: true);
+        }
+
+        public void ToggleManualAutoFire()
+        {
+            SetManualAutoFire(!ManualAutoFire, showToast: true, persist: true);
+        }
+
+        public void ShowControlToast(string text, Color col, float duration = 2.4f)
+        {
+            ControlToastText = text;
+            ControlToastColor = col;
+            ControlToastTimer = duration;
+        }
+
+        public void TogglePause()
+        {
+            if (State == GameState.Playing)
+            {
+                State = GameState.Paused;
+                AudioSynth.Instance?.StopSegwayHum();
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+            }
+            else if (State == GameState.Paused)
+            {
+                State = GameState.Playing;
+            }
         }
 
         public void RerollMallSeed()
@@ -118,12 +232,16 @@ namespace LetThemEat.Core
             Stats.Initialize(ch, Database);
             LastPickupToast = "";
             LastPickupToastTimer = 0f;
+            ControlToastText = "";
+            ControlToastTimer = 0f;
 
             Mall.Generate(MallSeed);
             Player.Initialize(Stats, Mall, _mainCam);
+            Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
             Horde.Initialize(Mall, Player, Stats);
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
             Loot.Initialize(Mall, Player, Stats);
+            Segways?.Initialize(Mall, Player, Horde, Database);
 
             State = GameState.Playing;
             ShowBanner($"LET. THEM. EAT. — {ch.displayName} enters Mall #{MallSeed}!", 4.0f);
@@ -132,6 +250,8 @@ namespace LetThemEat.Core
         public void ReturnToCharacterSelect()
         {
             State = GameState.CharacterSelect;
+            Player?.HideAimVisuals();
+            AudioSynth.Instance?.StopSegwayHum();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
         }
@@ -189,40 +309,138 @@ namespace LetThemEat.Core
             return toast;
         }
 
+        public SegwayInstance DebugSpawnSegway(float x, float z, float charge = 100f, float y = 0f)
+        {
+            return Segways != null ? Segways.DebugSpawnSegway(x, z, charge, y) : null;
+        }
+
+        public IReadOnlyList<SegwayInstance> DebugGetSegways()
+        {
+            return Segways != null ? Segways.DebugGetSegways() : null;
+        }
+
+        public bool DebugMountNearestSegway()
+        {
+            return Segways != null && Segways.DebugMountNearestSegway();
+        }
+
+        public bool DebugDismountSegway()
+        {
+            return Segways != null && Segways.DebugDismountSegway();
+        }
+
+        public SegwayDebugState DebugGetSegwayState()
+        {
+            return Segways != null
+                ? Segways.DebugGetSegwayState()
+                : new SegwayDebugState { Mounted = false, Charge = 0f, SpeedMult = 1f };
+        }
+
+        public void DebugSetAimMode(AimControlMode mode)
+        {
+            SetAimMode(mode, showToast: false, persist: true);
+        }
+
+        public void DebugSetAimMode(string mode)
+        {
+            bool isManual = !string.IsNullOrEmpty(mode) && mode.Trim().Equals("MANUAL", System.StringComparison.OrdinalIgnoreCase);
+            SetAimMode(isManual ? AimControlMode.Manual : AimControlMode.Auto, showToast: false, persist: true);
+        }
+
+        public void DebugSetManualAutoFire(bool enabled)
+        {
+            SetManualAutoFire(enabled, showToast: false, persist: true);
+        }
+
+        public void DebugSetFakeGamepad(FakeGamepadState? state)
+        {
+            ControlInput.SetFakeGamepad(state);
+        }
+
+        public ControlsDebugState DebugGetControls()
+        {
+            Vector3 facing = Player != null ? Player.FacingDirection : Vector3.forward;
+            Vector3 aim = Player != null ? Player.AimDirection : Vector3.forward;
+            bool firing = (Player != null && Player.IsFiring) || (Weapons != null && Weapons.IsAnyWeaponFiring);
+            int[] targetIds = Weapons != null ? Weapons.GetCurrentAutoTargetIds() : System.Array.Empty<int>();
+            return new ControlsDebugState
+            {
+                AimMode = AimMode,
+                AimModeName = AimMode == AimControlMode.Manual ? "MANUAL" : "AUTO",
+                ManualAutoFire = ManualAutoFire,
+                Facing = facing,
+                Aim = aim,
+                Firing = firing,
+                AutoTargetIds = targetIds
+            };
+        }
+
         private void Update()
         {
+            ControlInput.Poll(Database != null ? Database.Controls : null);
+
             if (BannerTimer > 0f) BannerTimer -= Time.unscaledDeltaTime;
             if (LastPickupToastTimer > 0f) LastPickupToastTimer = Mathf.Max(0f, LastPickupToastTimer - Time.unscaledDeltaTime);
+            if (ControlToastTimer > 0f) ControlToastTimer = Mathf.Max(0f, ControlToastTimer - Time.unscaledDeltaTime);
 
             if (State == GameState.CharacterSelect)
             {
+                if (ControlInput.ToggleAimModeDown) ToggleAimMode();
+                if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
+
                 float t = Time.unscaledTime * 0.16f;
                 _mainCam.transform.position = new Vector3(Mathf.Cos(t) * 34f, 26f, Mathf.Sin(t) * 34f);
                 _mainCam.transform.LookAt(Vector3.zero);
                 return;
             }
 
+            if (State == GameState.Paused)
+            {
+                AudioSynth.Instance?.StopSegwayHum();
+                if (ControlInput.PauseDown)
+                {
+                    TogglePause();
+                    return;
+                }
+                if (ControlInput.ToggleAimModeDown) ToggleAimMode();
+                if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
+                return;
+            }
+
             if (State == GameState.Drafting)
             {
-                if (Input.GetKeyDown(KeyCode.Alpha1) && ActiveChoices.Count > 0) SelectDraftChoice(0);
-                if (Input.GetKeyDown(KeyCode.Alpha2) && ActiveChoices.Count > 1) SelectDraftChoice(1);
-                if (Input.GetKeyDown(KeyCode.Alpha3) && ActiveChoices.Count > 2) SelectDraftChoice(2);
+                AudioSynth.Instance?.StopSegwayHum();
+                if (ControlInput.DraftKey1Down && ActiveChoices.Count > 0) SelectDraftChoice(0);
+                if (ControlInput.DraftKey2Down && ActiveChoices.Count > 1) SelectDraftChoice(1);
+                if (ControlInput.DraftKey3Down && ActiveChoices.Count > 2) SelectDraftChoice(2);
                 return;
             }
 
             if (State != GameState.Playing) return;
 
+            if (ControlInput.PauseDown)
+            {
+                TogglePause();
+                return;
+            }
+            if (ControlInput.ToggleAimModeDown) ToggleAimMode();
+            if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
+
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             Stats.ElapsedTime += dt;
 
+            Segways?.HandleInteractInput();
             Player.Tick(dt);
-            Horde.Tick(dt);
+            Segways?.TickPostPlayer(dt);
+            Horde.Tick(dt, Segways != null && Segways.ConsumedInteractThisFrame);
             Weapons.Tick(dt);
             Loot.Tick(dt);
 
             if (Stats.CurrentHp <= 0f)
             {
                 State = GameState.GameOver;
+                Player?.HideAimVisuals();
+                AudioSynth.Instance?.StopSegwayHum();
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
             }

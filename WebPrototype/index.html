@@ -69,6 +69,16 @@
         <div id="hudXpFill" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-100" style="width:0%"></div>
         <div id="hudXpText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow">0 / 22 XP</div>
       </div>
+      <!-- Mounted Mall Cop Segway Battery Bar (hidden on foot) -->
+      <div id="hudSegwayWrap" class="hidden mb-2 bg-slate-900/90 border border-amber-400/70 rounded-lg px-2 py-1.5">
+        <div class="flex items-center justify-between text-[10px] font-black mb-1">
+          <span class="text-amber-300 tracking-wide">🔋 SEGWAY <span id="hudSegwayPct" class="tabular-nums text-emerald-300">100%</span></span>
+          <span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-200">1.85× SPD • [F] PARK</span>
+        </div>
+        <div class="relative h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
+          <div id="hudSegwayFill" class="h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-75" style="width:100%"></div>
+        </div>
+      </div>
       <div class="grid grid-cols-3 gap-1.5 text-center">
         <div class="bg-slate-900/80 rounded-lg py-1 px-1">
           <div class="text-[10px] text-slate-400 font-bold">FED LEAD</div>
@@ -112,7 +122,12 @@
       <div id="bannerBox" class="hidden px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs tracking-wide uppercase shadow-xl border-2 border-slate-950 text-center"></div>
     </div>
 
-    <!-- Bottom Center: Clickable [F] Double Glass Door Breach Prompt -->
+    <!-- Bottom Center: Clickable [F] Segway & Double Glass Door Interact Prompts -->
+    <div id="segwayPromptWrap" class="hidden absolute bottom-36 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btnSegwayInteract" class="toon-btn cursor-pointer px-4 py-2 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-300 to-sky-300 text-slate-950 font-black text-xs sm:text-sm tracking-wide uppercase shadow-2xl">
+        [F] RIDE SEGWAY (100%)
+      </button>
+    </div>
     <div id="breachPromptWrap" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 pointer-events-auto">
       <button id="btnBreachDoor" class="toon-btn cursor-pointer px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-300 text-slate-950 font-black text-xs sm:text-sm tracking-wide uppercase shadow-2xl">
         [F] BREACH GLASS DOORS — UNLEASH HORDE (+25% XP, +15% LUCK &amp; BREACH CRATE!)
@@ -135,7 +150,8 @@
         <span><span class="inline-block w-2 h-2 rounded-sm bg-rose-500 mr-1"></span>Risk Shrine</span>
         <span><span class="inline-block w-2 h-2 rounded-sm bg-sky-200 mr-1"></span>Glass Doors</span>
         <span><span class="inline-block w-2 h-2 rounded-full bg-yellow-300 mr-1"></span>Backrooms</span>
-        <span><span class="inline-block w-2.5 h-1.5 rounded-sm bg-amber-500 border border-amber-200 mr-1 align-middle"></span>Gated 3× Store</span>
+        <span><span class="inline-block w-2 h-2 rounded-full bg-amber-300 border border-blue-900 mr-1"></span>Segway</span>
+        <span class="col-span-2"><span class="inline-block w-2.5 h-1.5 rounded-sm bg-amber-500 border border-amber-200 mr-1 align-middle"></span>Gated 3× Store</span>
         <span class="col-span-2 text-lime-300 font-semibold"><span class="inline-block font-black text-lime-400 mr-1 leading-none">+</span>Food (Heal — Food Courts Only)</span>
       </div>
     </div>
@@ -150,7 +166,7 @@
     <!-- Bottom Right: Twin-Stick Controls Hint -->
     <div class="absolute bottom-3 right-3 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl px-3 py-2 text-[11px] text-slate-300 shadow-xl hidden sm:block">
       <div><span class="font-black text-amber-300">WASD</span> Move • <span class="font-black text-cyan-300">MOUSE + LMB</span> Aim &amp; Shoot (or <span class="font-black text-cyan-300">ARROWS</span>)</div>
-      <div><span class="font-black text-amber-300">SPACE</span> <span id="hudJumps">Hop</span> • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-sky-300">F</span> Breach Glass Doors • <span class="font-black text-amber-300">Q/E</span> Cam</div>
+      <div><span class="font-black text-amber-300">SPACE</span> <span id="hudJumps">Hop</span> • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-sky-300">F</span> Segway / Breach Doors • <span class="font-black text-amber-300">Q/E</span> Cam</div>
       <div class="text-rose-300 font-semibold mt-0.5">Raid 2F Kiosks, Risk Shrines &amp; Glass Doors — forge Lv.3+ HACKJOBS!</div>
     </div>
   </div>
@@ -499,6 +515,32 @@
     rarityLuckBonus: 0.25
   };
 
+  // MALL COP SEGWAYS — Temporary rideable world vehicles (NOT weapon/item slots; battery never recharges)
+  const SEGWAY_CONFIG = {
+    batteryMax: 100,
+    spawnChargeMin: 70,
+    spawnChargeMax: 100,
+    drainPerSecMoving: 2.0,     // 100% lasts ~50s of continuous riding
+    drainPerSecIdle: 0.0,       // Drains ONLY while mounted AND moving (tunable)
+    moveSpeedThreshold: 0.45,
+    speedMult: 1.85,
+    accel: 7.2,                 // Smooth accel/decel & slightly wider turning arcs
+    turnSmooth: 7.5,
+    leanMax: 0.22,
+    mountRange: 2.4,            // ~2.2u interact radius for [F] Ride Segway
+    labelRange: 6.0,            // Show nearby battery % label within 6u
+    lowBatteryPct: 15,
+    lowBeepInterval: 1.5,
+    ramMinSpeed: 7.5,
+    ramRangeBonus: 0.62,
+    rammingDamage: 14,          // Small ramming damage to regular zombies
+    ramBossDamage: 8,           // Never kills bosses outright (clamped >= 1 HP)
+    ramKnockback: 24.0,
+    ramCooldownPerZombie: 0.6,  // Per-zombie cooldown in seconds
+    chestSegwayChance: 0.04,    // Rare chance from non-food-court chests to spawn a fresh 100% Segway
+    beaconBlinkHz: 3.2
+  };
+
   // SLOT-FREE SMALL STACKABLE PICKUPS ("SNACKS & TRINKETS" — CHESTS ONLY, INSTANT APPLY, UNLIMITED STACKS!)
   const PICKUPS = [
     { id: 'snack_crumbs',   icon: 'snack_crumbs',   name: 'Snack Crumbs',      stat: 'dmgMult',    perStack: 0.02,  desc: '+2% Damage per stack' },
@@ -665,7 +707,69 @@
       setTimeout(() => this.tone(360, 125, 0.075, 'sawtooth', 0.09), 65);
       setTimeout(() => this.tone(640, 960, 0.11, 'triangle', 0.065), 130);
     },
-    boss() { this.tone(130, 48, 0.42, 'sawtooth', 0.13); }
+    boss() { this.tone(130, 48, 0.42, 'sawtooth', 0.13); },
+    // Mall Cop Segway Synth SFX
+    humOsc: null, humGain: null, lastRamSfx: 0,
+    segwayMount() {
+      this.tone(880, 1320, 0.09, 'sine', 0.075);
+      setTimeout(() => this.tone(1320, 1760, 0.12, 'triangle', 0.065), 65);
+    },
+    segwayDismount() {
+      this.tone(240, 110, 0.06, 'square', 0.06);
+      setTimeout(() => this.tone(140, 62, 0.11, 'triangle', 0.085), 55);
+    },
+    segwayLowBeep() {
+      this.tone(1180, 1120, 0.06, 'square', 0.055);
+      setTimeout(() => this.tone(920, 880, 0.07, 'square', 0.055), 88);
+    },
+    segwayDead() {
+      this.tone(760, 640, 0.07, 'square', 0.06);
+      setTimeout(() => this.tone(640, 520, 0.08, 'square', 0.06), 95);
+      setTimeout(() => this.tone(420, 310, 0.19, 'sawtooth', 0.075), 210);
+      setTimeout(() => this.tone(290, 165, 0.30, 'sawtooth', 0.08), 410);
+    },
+    segwayRam() {
+      const now = performance.now();
+      if (now - this.lastRamSfx < 55) return;
+      this.lastRamSfx = now;
+      this.tone(185, 68, 0.12, 'triangle', 0.095);
+      this.tone(360, 140, 0.07, 'square', 0.045);
+    },
+    updateSegwayHum(active, speedNorm = 0) {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      if (!active || this.muted || speedNorm <= 0.02) {
+        if (this.humGain) {
+          try {
+            this.humGain.gain.setTargetAtTime(0.0001, t, 0.06);
+          } catch (_) {}
+        }
+        return;
+      }
+      if (!this.humOsc) {
+        try {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(92, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          this.humOsc = osc;
+          this.humGain = gain;
+        } catch (_) {
+          return;
+        }
+      }
+      const clamped = Math.max(0, Math.min(1.25, speedNorm));
+      const targetFreq = 86 + clamped * 148;
+      const targetVol = 0.012 + Math.min(1, clamped) * 0.026;
+      try {
+        this.humOsc.frequency.setTargetAtTime(targetFreq, t, 0.05);
+        this.humGain.gain.setTargetAtTime(targetVol, t, 0.05);
+      } catch (_) {}
+    }
   };
 
   // =========================================================================
@@ -2494,6 +2598,8 @@
   let mouseTraps = [];
   let xpGems = [];
   let crates = [];
+  let segways = [];
+  let segwayNextId = 1;
   let particles = [];
   let splatDecals = [];
   let floatTexts = [];
@@ -2527,6 +2633,7 @@
       facingYaw: 0, aimYaw: 0, aimX: 0, aimY: 0.8, aimZ: -3.2,
       camYaw: 0, camPitch: 0.84, // ~48° elevated above-player twin-stick camera!
       grounded: true, jumpsUsed: 0, airPeakY: 0.1, sliding: false, slideTimer: 0,
+      mountedSegway: null, nearbySegway: null, segwayLowBeepTimer: 0, speedMult: 1.0,
       invuln: 0, shake: 0, auraFlash: 0, muzzleFlash: 0, muzzleBurst: 0, muzzleScale: 1.0, muzzlePos: [0, 1.05, 0],
       armFlashes: {
         right: { burst: 0, scale: 1 }, left: { burst: 0, scale: 1 },
@@ -2576,8 +2683,247 @@
     el.classList.remove('hidden');
   }
 
+  function findSafeParkSpot(x, y, z) {
+    const rad = 0.72;
+    let [px, pz] = mall.resolveWalls(x, z, y, rad);
+    if (y < 2.2 && isInsideLockedGatedStore(px, pz)) {
+      let found = false;
+      for (let dist = 1.0; dist <= 5.0 && !found; dist += 0.8) {
+        for (let a = 0; a < 8; a++) {
+          const ang = (a / 8) * Math.PI * 2;
+          const [tx, tz] = mall.resolveWalls(x + Math.cos(ang) * dist, z + Math.sin(ang) * dist, y, rad);
+          if (!isInsideLockedGatedStore(tx, tz)) {
+            px = tx; pz = tz; found = true; break;
+          }
+        }
+      }
+    }
+    const [fy] = mall.sampleFloor(px, pz, y);
+    return [px, fy, pz];
+  }
+
+  function spawnSegwayAt(x, z, charge = SEGWAY_CONFIG.batteryMax, opts = null) {
+    const refY = (opts && opts.y !== undefined) ? opts.y : (run ? run.y : 0);
+    const [px, py, pz] = (opts && opts.exact) ? [x, mall.sampleFloor(x, z, refY)[0], z] : findSafeParkSpot(x, refY, z);
+    if (opts && opts.avoidRestricted) {
+      if (mall.isInsideFoodCourt(px, py, pz)) return null;
+      if (py < 2.2 && isInsideLockedGatedStore(px, pz)) return null;
+    }
+    const maxCh = SEGWAY_CONFIG.batteryMax;
+    const ch = Math.max(0, Math.min(maxCh, Number.isFinite(charge) ? charge : maxCh));
+    const seg = {
+      id: `segway_${segwayNextId++}`,
+      x: px, y: py, z: pz,
+      yaw: (opts && opts.yaw !== undefined) ? opts.yaw : 0,
+      charge: ch,
+      maxCharge: maxCh,
+      dead: ch <= 0,
+      mounted: false,
+      wheelSpin: 0,
+      leanPitch: 0,
+      leanRoll: 0,
+      beaconPhase: (segwayNextId * 1.37) % (Math.PI * 2),
+      label: (opts && opts.label) || 'SECURITY'
+    };
+    segways.push(seg);
+    return seg;
+  }
+
+  function spawnProceduralSegways() {
+    segways = [];
+    segwayNextId = 1;
+    const rng = mulberry32((mallSeed ^ 0x5E6A1) >>> 0);
+    const randCharge = () => Math.round(
+      SEGWAY_CONFIG.spawnChargeMin + rng() * (SEGWAY_CONFIG.spawnChargeMax - SEGWAY_CONFIG.spawnChargeMin)
+    );
+    const tryPlace = (x, y, z, yaw, label) => {
+      const [px, py, pz] = findSafeParkSpot(x, y, z);
+      if (mall.isInsideFoodCourt(px, py, pz)) return null;
+      if (py < 2.2 && isInsideLockedGatedStore(px, pz)) return null;
+      return spawnSegwayAt(px, pz, randCharge(), { y: py, yaw, label, exact: true });
+    };
+
+    // (1) 1 at the Grand Court near the fountain (right in view near player start!)
+    const fHalf = mall.fountain ? mall.fountain.half : 2.8;
+    tryPlace(-(fHalf + 1.2), 0, 4.4, 0.55, 'GRAND COURT');
+
+    // (2) 4 concourse wings' security kiosks / dead-end-near-door area (1 per wing)
+    for (const d of mall.glassDoors) {
+      if (d.id === 'door_east') {
+        tryPlace(d.x - 4.8, 0, d.z + 3.2, -Math.PI * 0.5, 'EAST SECURITY');
+      } else if (d.id === 'door_west') {
+        tryPlace(d.x + 4.8, 0, d.z - 3.2, Math.PI * 0.5, 'WEST SECURITY');
+      } else if (d.id === 'door_ne') {
+        tryPlace(3.8, 0, d.z - 2.4, Math.PI, 'NORTH SECURITY');
+      } else if (d.id === 'door_sw') {
+        tryPlace(-3.8, 0, d.z + 2.4, 0, 'SOUTH SECURITY');
+      } else {
+        tryPlace(d.insideDropX - d.dirX * 1.8, 0, d.insideDropZ + 2.6, Math.atan2(-d.dirX, 0), 'WING SECURITY');
+      }
+    }
+
+    // (3) 1 at each Anchor Dept Store entrance
+    for (const s of mall.stores) {
+      if (!s.isAnchor) continue;
+      const isNorth = s.doorZ > 0;
+      const ax = s.doorX + (isNorth ? -4.4 : 4.4);
+      const az = s.doorZ + (isNorth ? -2.8 : 2.8);
+      tryPlace(ax, 0, az, isNorth ? Math.PI : 0, `${s.name} ENTRY`);
+    }
+
+    // (4) 1 on 2F near each escalator top (4 total — strictly outside 2F Food Court!)
+    const esc2FSpots = [
+      { x:  8.6, z:  15.2, yaw: -Math.PI * 0.5, label: '2F NORTH ESC' },
+      { x: -8.6, z: -15.2, yaw:  Math.PI * 0.5, label: '2F SOUTH ESC' },
+      { x:  15.2, z: -8.8, yaw:  Math.PI,       label: '2F EAST ESC'  },
+      { x: -15.2, z:  8.8, yaw:  0,             label: '2F WEST ESC'  }
+    ];
+    for (const sp of esc2FSpots) {
+      tryPlace(sp.x, FLOOR2_Y, sp.z, sp.yaw, sp.label);
+    }
+  }
+
+  function findNearestSegway(x, y, z, maxRange = SEGWAY_CONFIG.mountRange, requireRideable = true) {
+    let best = null, bestD = maxRange;
+    for (let i = 0; i < segways.length; i++) {
+      const s = segways[i];
+      if (s.mounted) continue;
+      if (requireRideable && (s.dead || s.charge <= 0)) continue;
+      if (Math.abs(s.y - y) > 2.0) continue;
+      const d = Math.hypot(s.x - x, s.z - z);
+      if (d <= bestD) {
+        bestD = d;
+        best = s;
+      }
+    }
+    return best;
+  }
+
+  function mountSegway(seg) {
+    if (!run || !seg || run.mountedSegway) return false;
+    if (seg.dead || seg.charge <= 0 || seg.mounted) return false;
+    seg.mounted = true;
+    run.mountedSegway = seg;
+    run.nearbySegway = null;
+    run.sliding = false;
+    run.slideTimer = 0;
+    run.vy = 0;
+    run.grounded = true;
+    run.jumpsUsed = 0;
+    run.x = seg.x;
+    run.y = seg.y;
+    run.z = seg.z;
+    run.vx = 0;
+    run.vz = 0;
+    run.airPeakY = seg.y;
+    run.speedMult = SEGWAY_CONFIG.speedMult;
+    run.segwayLowBeepTimer = 0.25;
+    SFX.segwayMount();
+    spawnParticles(seg.x, seg.y + 0.6, seg.z, [0.98, 0.84, 0.22], 8, 6.5);
+    addFloatText(seg.x, seg.y + 2.2, seg.z, `SEGWAY (${Math.ceil(seg.charge)}%)`, '#fde047', false, 0.85);
+    return true;
+  }
+
+  function mountNearestSegway(maxRange = SEGWAY_CONFIG.mountRange) {
+    if (!run || run.mountedSegway) return false;
+    const seg = findNearestSegway(run.x, run.y, run.z, maxRange, true);
+    if (!seg) return false;
+    return mountSegway(seg);
+  }
+
+  function dismountSegway(dueToDead = false) {
+    if (!run || !run.mountedSegway) return false;
+    const seg = run.mountedSegway;
+    const [px, py, pz] = findSafeParkSpot(run.x, run.y, run.z);
+    seg.x = px;
+    seg.y = py;
+    seg.z = pz;
+    if (Math.hypot(run.vx, run.vz) > 0.45) {
+      seg.yaw = Math.atan2(run.vx, run.vz);
+    } else {
+      seg.yaw = run.facingYaw;
+    }
+    seg.leanPitch = 0;
+    seg.leanRoll = 0;
+    seg.mounted = false;
+    if (seg.charge <= 0) {
+      seg.charge = 0;
+      seg.dead = true;
+    }
+    run.mountedSegway = null;
+    run.speedMult = 1.0;
+    run.sliding = false;
+    // Nudge player slightly beside the parked Segway while staying cleanly within mount range & out of walls!
+    const sideAng = seg.yaw + Math.PI * 0.5;
+    const [rx, rz] = mall.resolveWalls(px + Math.sin(sideAng) * 0.72, pz + Math.cos(sideAng) * 0.72, py, 0.55);
+    if (py >= 2.2 || !isInsideLockedGatedStore(rx, rz)) {
+      run.x = rx;
+      run.z = rz;
+    } else {
+      run.x = px;
+      run.z = pz;
+    }
+    const [pFloor] = mall.sampleFloor(run.x, run.z, py);
+    run.y = pFloor;
+    run.vy = 0;
+    run.grounded = true;
+    run.airPeakY = pFloor;
+    run.vx *= 0.35;
+    run.vz *= 0.35;
+    SFX.updateSegwayHum(false, 0);
+
+    if (dueToDead || seg.dead) {
+      SFX.segwayDead();
+      addFloatText(seg.x, seg.y + 2.35, seg.z, 'BATTERY DEAD', '#94a3b8', true, 1.45);
+      addFloatText(seg.x, seg.y + 1.70, seg.z, 'beep-beep…', '#f87171', false, 1.15);
+      spawnParticles(seg.x, seg.y + 1.1, seg.z, [0.55, 0.58, 0.65], 12, 7.0);
+      showBanner('SEGWAY BATTERY DEAD! Parked as a husk — find another Mall Cop Segway!', 3.2);
+    } else {
+      SFX.segwayDismount();
+      addFloatText(seg.x, seg.y + 2.0, seg.z, `PARKED (${Math.ceil(seg.charge)}%)`, '#bae6fd', false, 0.85);
+    }
+    return true;
+  }
+
+  function getSegwayState() {
+    if (!run || !run.mountedSegway) {
+      return { mounted: false, charge: 0, speedMult: 1.0, segwayId: null, dead: false };
+    }
+    const s = run.mountedSegway;
+    return {
+      mounted: true,
+      charge: s.charge,
+      speedMult: SEGWAY_CONFIG.speedMult,
+      segwayId: s.id,
+      dead: !!s.dead
+    };
+  }
+
+  function handleInteractF() {
+    if (!run || gameState !== 'playing') return false;
+    if (run.mountedSegway) {
+      return dismountSegway(false);
+    }
+    const nearSeg = findNearestSegway(run.x, run.y, run.z, SEGWAY_CONFIG.mountRange, true);
+    if (nearSeg) {
+      const segDist = Math.hypot(nearSeg.x - run.x, nearSeg.z - run.z);
+      const doorDist = (run.nearbyDoor && !run.nearbyDoor.breached)
+        ? Math.hypot(run.nearbyDoor.x - run.x, run.nearbyDoor.z - run.z)
+        : Infinity;
+      if (segDist <= doorDist) {
+        return mountSegway(nearSeg);
+      }
+    }
+    if (run.nearbyDoor && !run.nearbyDoor.breached) {
+      breachGlassDoor(run.nearbyDoor);
+      return true;
+    }
+    return false;
+  }
+
   function startRun() {
     SFX.unlock();
+    SFX.updateSegwayHum(false, 0);
     const charObj = CHARACTERS.find(c => c.id === selectedCharId) || CHARACTERS[0];
     mall.generate(mallSeed);
     run = makeNewRun(charObj);
@@ -2590,6 +2936,7 @@
     mouseTraps = [];
     xpGems = [];
     crates = [];
+    segways = [];
     particles = [];
     splatDecals = [];
     floatTexts = [];
@@ -2618,6 +2965,9 @@
       crates.push({ x: k.x, y: k.y, z: k.z, isBoss: false, is2F: true, opened: false, label: k.name });
     }
 
+    // Procedural Mall Cop Segways (10-12 per run; never in food courts or gated stores!)
+    spawnProceduralSegways();
+
     mall.rebuildFlow(run.x, run.y, run.z);
     spawnHordeBurst(34, false);
 
@@ -2628,12 +2978,16 @@
     document.getElementById('draftOverlay').classList.add('hidden');
     const bp = document.getElementById('breachPromptWrap');
     if (bp) bp.classList.add('hidden');
+    const sp = document.getElementById('segwayPromptWrap');
+    if (sp) sp.classList.add('hidden');
+    const sw = document.getElementById('hudSegwayWrap');
+    if (sw) sw.classList.add('hidden');
     document.getElementById('hudLayer').classList.remove('hidden');
     document.getElementById('hudSeedLabel').textContent = `MALL #${mallSeed}`;
     document.getElementById('hudCharName').textContent = charObj.name.toUpperCase();
     document.getElementById('hudCharBadge').style.background = charObj.accentHex;
     refreshHudInventory();
-    showBanner('HOLD LEFT-CLICK (OR ARROWS) TO SHOOT! Shoot amber Gun Store Shutters for 3× Chests & Breach Glass Doors [F]!', 5.4);
+    showBanner('HOLD LEFT-CLICK (OR ARROWS) TO SHOOT! Press [F] to ride Mall Cop Segways or Breach Glass Doors!', 5.4);
   }
 
   function isInsideLockedGatedStore(x, z) {
@@ -3090,7 +3444,7 @@
     const sinA = Math.sin(fy), cosA = Math.cos(fy);
     const bLen = (WEAPON_BARREL_LEN[baseId] || 0.70) + (evolved ? 0.14 : 0);
     const lf = m.lf + bLen;
-    const y0 = baseY !== null ? baseY : run.y;
+    const y0 = baseY !== null ? baseY : (run.y + (run.mountedSegway ? 0.30 : 0));
     return [
       run.x + sinA * lf + cosA * m.lr,
       y0 + m.lu * sy,
@@ -3684,11 +4038,14 @@
 
   function openDraft(mode, headerTitle, headerBadge) {
     gameState = 'draft';
+    SFX.updateSegwayHum(false, 0);
     mouseLeftDown = false;
     draggingCam = false;
     glCanvas.classList.remove('playing-cursor');
     const bp = document.getElementById('breachPromptWrap');
     if (bp) bp.classList.add('hidden');
+    const sp = document.getElementById('segwayPromptWrap');
+    if (sp) sp.classList.add('hidden');
     activeChoices = [];
 
     const allWeapons = Object.values(WEAPONS);
@@ -4090,24 +4447,52 @@
       else run.skaterBonus = Math.max(0, run.skaterBonus - dt * 3.2);
     }
 
-    // Escalator Slide (Shift / Ctrl)
-    const wantSlide = keys['ShiftLeft'] || keys['ShiftRight'] || keys['ControlLeft'] || keys['ControlRight'];
-    if (wantSlide && !run.sliding && inLen > 0.1 && run.slideTimer <= 0) {
+    const onSegway = !!run.mountedSegway;
+    run.speedMult = onSegway ? SEGWAY_CONFIG.speedMult : 1.0;
+
+    // Escalator Slide (Shift / Ctrl — disabled while mounted on a Mall Cop Segway!)
+    const wantSlide = !onSegway && (keys['ShiftLeft'] || keys['ShiftRight'] || keys['ControlLeft'] || keys['ControlRight']);
+    if (onSegway) {
+      run.sliding = false;
+      const spd = (run.speed + run.skaterBonus) * SEGWAY_CONFIG.speedMult;
+      const acc = SEGWAY_CONFIG.accel; // Smooth accel/decel & slightly wider turning arcs
+      const prevVx = run.vx, prevVz = run.vz;
+      run.vx += (moveX * spd - run.vx) * Math.min(1, acc * dt);
+      run.vz += (moveZ * spd - run.vz) * Math.min(1, acc * dt);
+      const seg = run.mountedSegway;
+      const hSpd = Math.hypot(run.vx, run.vz);
+      if (hSpd > 0.45) {
+        const targetYaw = Math.atan2(run.vx, run.vz);
+        let dy = targetYaw - seg.yaw;
+        while (dy > Math.PI) dy -= Math.PI * 2;
+        while (dy < -Math.PI) dy += Math.PI * 2;
+        seg.yaw += dy * Math.min(1, SEGWAY_CONFIG.turnSmooth * dt);
+        const turnRoll = Math.max(-SEGWAY_CONFIG.leanMax, Math.min(SEGWAY_CONFIG.leanMax, -dy * 0.35));
+        seg.leanRoll += (turnRoll - seg.leanRoll) * Math.min(1, 10 * dt);
+      } else {
+        seg.leanRoll += (0 - seg.leanRoll) * Math.min(1, 10 * dt);
+      }
+      const accelMag = ((run.vx - prevVx) * Math.sin(seg.yaw) + (run.vz - prevVz) * Math.cos(seg.yaw)) / Math.max(0.001, dt);
+      const targetPitch = Math.max(-SEGWAY_CONFIG.leanMax, Math.min(SEGWAY_CONFIG.leanMax, (hSpd / Math.max(1, spd)) * 0.14 + accelMag * 0.008));
+      seg.leanPitch += (targetPitch - seg.leanPitch) * Math.min(1, 9 * dt);
+    } else if (wantSlide && !run.sliding && inLen > 0.1 && run.slideTimer <= 0) {
       run.sliding = true;
       run.slideTimer = 0.52;
       const burst = (run.speed + run.skaterBonus) * 1.68 * run.slideBoost;
       run.vx = moveX * burst;
       run.vz = moveZ * burst;
     }
-    if (run.sliding) {
-      run.slideTimer -= dt;
-      if (!wantSlide || run.slideTimer <= 0) run.sliding = false;
-    } else {
-      if (run.slideTimer > -0.3) run.slideTimer -= dt;
-      const spd = run.speed + run.skaterBonus;
-      const acc = run.grounded ? 16 : 7.5;
-      run.vx += (moveX * spd - run.vx) * Math.min(1, acc * dt);
-      run.vz += (moveZ * spd - run.vz) * Math.min(1, acc * dt);
+    if (!onSegway) {
+      if (run.sliding) {
+        run.slideTimer -= dt;
+        if (!wantSlide || run.slideTimer <= 0) run.sliding = false;
+      } else {
+        if (run.slideTimer > -0.3) run.slideTimer -= dt;
+        const spd = run.speed + run.skaterBonus;
+        const acc = run.grounded ? 16 : 7.5;
+        run.vx += (moveX * spd - run.vx) * Math.min(1, acc * dt);
+        run.vz += (moveZ * spd - run.vz) * Math.min(1, acc * dt);
+      }
     }
 
     const wasGrounded = run.grounded;
@@ -4121,10 +4506,11 @@
 
     const [floorY, slopeX, slopeZ] = mall.sampleFloor(run.x, run.z, checkY);
     run.y = nextY;
-    // Keep grounded smoothly while walking/sliding down escalator ramps so riding down never triggers fall damage
-    const stickEscalator = wasGrounded && prevVy <= 0 && (slopeX !== 0 || slopeZ !== 0) && run.y > floorY && (run.y - floorY) <= 0.48;
+    // Keep grounded smoothly while walking/sliding/riding down escalator ramps so riding down never triggers fall damage
+    const stickTol = onSegway ? 1.15 : 0.48;
+    const stickEscalator = wasGrounded && prevVy <= 0 && (slopeX !== 0 || slopeZ !== 0) && run.y > floorY && (run.y - floorY) <= stickTol;
     if (run.y <= floorY || stickEscalator) {
-      if (!wasGrounded && !stickEscalator) {
+      if (!wasGrounded && !stickEscalator && !onSegway) {
         const drop = run.airPeakY - floorY;
         if (drop >= 3.2) {
           const rawFall = Math.round(12 + (drop - 3.2) * 3.2);
@@ -4144,14 +4530,43 @@
       run.grounded = true;
       run.jumpsUsed = 0;
       run.airPeakY = floorY;
-      // Megabonk-style downhill escalator slide turbo boost!
-      if (run.sliding && (slopeX !== 0 || slopeZ !== 0)) {
+      // Megabonk-style downhill escalator slide turbo boost (on foot only)
+      if (!onSegway && run.sliding && (slopeX !== 0 || slopeZ !== 0)) {
         run.vx += slopeX * 32 * dt;
         run.vz += slopeZ * 32 * dt;
       }
     } else {
       run.grounded = false;
       run.airPeakY = Math.max(wasGrounded ? checkY : run.airPeakY, run.y);
+    }
+
+    // Mounted Mall Cop Segway sync, battery drain (ONLY while mounted & moving), rolling hum & 0% auto-dismount!
+    const riderHorizSpd = Math.hypot(run.vx, run.vz);
+    if (run.mountedSegway) {
+      const seg = run.mountedSegway;
+      seg.x = run.x;
+      seg.y = run.y;
+      seg.z = run.z;
+      seg.wheelSpin += riderHorizSpd * dt * 2.8;
+      const isMoving = inLen > 0.05 || riderHorizSpd > SEGWAY_CONFIG.moveSpeedThreshold;
+      const drainRate = isMoving ? SEGWAY_CONFIG.drainPerSecMoving : SEGWAY_CONFIG.drainPerSecIdle;
+      if (drainRate > 0) {
+        seg.charge = Math.max(0, seg.charge - drainRate * dt);
+      }
+      const maxSpd = Math.max(1, (run.speed + run.skaterBonus) * SEGWAY_CONFIG.speedMult);
+      SFX.updateSegwayHum(true, isMoving ? (riderHorizSpd / maxSpd) : 0);
+      if (seg.charge <= 0) {
+        dismountSegway(true);
+      } else if (seg.charge <= SEGWAY_CONFIG.lowBatteryPct) {
+        run.segwayLowBeepTimer -= dt;
+        if (run.segwayLowBeepTimer <= 0) {
+          SFX.segwayLowBeep();
+          run.segwayLowBeepTimer = 0.75 + (seg.charge / SEGWAY_CONFIG.lowBatteryPct) * (SEGWAY_CONFIG.lowBeepInterval - 0.75);
+        }
+      }
+    } else {
+      SFX.updateSegwayHum(false, 0);
+      run.nearbySegway = findNearestSegway(run.x, run.y, run.z, SEGWAY_CONFIG.mountRange, true);
     }
 
     // TWIN-STICK AIMING: Arrow keys OR Mouse Raycast onto player's horizontal plane (Y = run.y + 0.8)
@@ -4503,8 +4918,56 @@
         z.vy = 0;
       }
 
-      // Contact damage (vertical check allows jumping over heads & standing safely on Floor 2!)
-      if (dist < z.rad + 0.56 && Math.abs(run.y - z.y) < z.scale * 1.45 && (run.y - z.y) < z.scale * 1.35 && run.invuln <= 0) {
+      if (z.segwayRamCd > 0) z.segwayRamCd = Math.max(0, z.segwayRamCd - dt);
+      if (z.segwayRamGrace > 0) z.segwayRamGrace = Math.max(0, z.segwayRamGrace - dt);
+
+      // Mall Cop Segway Ramming: riding at speed into a zombie knocks it back + small damage (0.6s per-zombie cd; never kills bosses outright; no ram self-damage)
+      let rammedThisTick = false;
+      if (run.mountedSegway && riderHorizSpd >= SEGWAY_CONFIG.ramMinSpeed && (!z.segwayRamCd || z.segwayRamCd <= 0)) {
+        const ramDx = z.x - run.x, ramDz = z.z - run.z;
+        const ramDist = Math.hypot(ramDx, ramDz);
+        if (ramDist < z.rad + 0.56 + SEGWAY_CONFIG.ramRangeBonus && Math.abs(run.y - z.y) < z.scale * 1.45) {
+          const dotFwd = ramDist > 0.01 ? ((ramDx * run.vx + ramDz * run.vz) / (ramDist * riderHorizSpd)) : 1.0;
+          if (dotFwd > -0.15) {
+            rammedThisTick = true;
+            z.segwayRamCd = SEGWAY_CONFIG.ramCooldownPerZombie;
+            z.segwayRamGrace = 0.30;
+            const vxN = run.vx / riderHorizSpd, vzN = run.vz / riderHorizSpd;
+            const axN = ramDist > 0.01 ? ramDx / ramDist : vxN;
+            const azN = ramDist > 0.01 ? ramDz / ramDist : vzN;
+            const kxDir = vxN * 0.55 + axN * 0.45;
+            const kzDir = vzN * 0.55 + azN * 0.45;
+            const kLen = Math.hypot(kxDir, kzDir) || 1;
+            const uKx = kxDir / kLen, uKz = kzDir / kLen;
+            const kbx = uKx * SEGWAY_CONFIG.ramKnockback;
+            const kbz = uKz * SEGWAY_CONFIG.ramKnockback;
+            if (z.isBoss) {
+              // Never kills bosses outright — clamp so boss always retains >= 1 HP from ramming!
+              const safeBossDmg = Math.min(SEGWAY_CONFIG.ramBossDamage, Math.max(0, Math.floor(z.hp) - 1));
+              if (safeBossDmg > 0) {
+                z.hp -= safeBossDmg;
+                addFloatText(z.x, z.y + z.scale * 1.6, z.z, `${safeBossDmg}`, '#fbbf24', false);
+              }
+              z.flash = 0.85;
+              z.kx += kbx * 0.20;
+              z.kz += kbz * 0.20;
+            } else {
+              damageZombie(z, SEGWAY_CONFIG.rammingDamage, kbx, kbz, false);
+            }
+            if (z.hp > 0) {
+              [z.x, z.z] = mall.resolveWalls(z.x + uKx * 0.38, z.z + uKz * 0.38, z.y, z.rad);
+            }
+            SFX.segwayRam();
+            spawnParticles(z.x, z.y + 0.85, z.z, [1.0, 0.86, 0.28], 6, 8.5);
+            addFloatText(z.x, z.y + z.scale * 1.9, z.z, 'RAM!', '#fbbf24', false, 0.55);
+            run.shake = Math.min(1.0, Math.max(run.shake, 0.16));
+            if (z.hp <= 0) { zombies.splice(i, 1); continue; }
+          }
+        }
+      }
+
+      // Contact damage (vertical check allows jumping over heads & standing safely on Floor 2; player still takes zombie damage normally while mounted!)
+      if (!rammedThisTick && !(z.segwayRamGrace > 0) && dist < z.rad + 0.56 && Math.abs(run.y - z.y) < z.scale * 1.45 && (run.y - z.y) < z.scale * 1.35 && run.invuln <= 0) {
         let incoming = z.dmg * (1 - Math.min(0.75, run.armor));
         // NanoTech regenerating energy shield absorbs damage first!
         if (run.shieldMax > 0) {
@@ -4861,6 +5324,16 @@
         run.cratesOpened++;
         SFX.crate();
         spawnParticles(c.x, c.y + 1.0, c.z, c.isBoss ? [1, 0.82, 0.16] : [0.22, 0.92, 1], 18, 10);
+        // Rare chance from non-food-court chests to spawn a fresh 100% Mall Cop Segway right next to the chest!
+        if (!c.isBoss && !c.isBreach && !mall.isInsideFoodCourt(c.x, c.y, c.z) && Math.random() < SEGWAY_CONFIG.chestSegwayChance) {
+          const sp = spawnSegwayAt(c.x + 1.35, c.z + 0.65, SEGWAY_CONFIG.batteryMax, {
+            y: c.y, yaw: run.facingYaw, label: 'FRESH SEGWAY', avoidRestricted: true
+          });
+          if (sp) {
+            addFloatText(sp.x, sp.y + 2.1, sp.z, 'FRESH 100% SEGWAY!', '#fde047', true, 1.4);
+            spawnParticles(sp.x, sp.y + 0.8, sp.z, [1.0, 0.86, 0.22], 14, 9.5);
+          }
+        }
         if (!c.isBoss && !c.isBreach && Math.random() < CHEST_LOOT_CONFIG.pickupChance) {
           const pk = PICKUPS[Math.floor(Math.random() * PICKUPS.length)];
           const rar = rollRarity(CHEST_LOOT_CONFIG.rarityLuckBonus);
@@ -4921,10 +5394,13 @@
     // Check Death
     if (run.hp <= 0) {
       gameState = 'gameover';
+      SFX.updateSegwayHum(false, 0);
       mouseLeftDown = false;
       glCanvas.classList.remove('playing-cursor');
       const bp = document.getElementById('breachPromptWrap');
       if (bp) bp.classList.add('hidden');
+      const sp = document.getElementById('segwayPromptWrap');
+      if (sp) sp.classList.add('hidden');
       const minsS = String(Math.floor(run.elapsed / 60)).padStart(2, '0');
       const secsS = String(Math.floor(run.elapsed % 60)).padStart(2, '0');
       const hacksForged = run.weapons.filter(w => w.evolved).length;
@@ -5134,10 +5610,105 @@
     }
 
     if (run) {
-      // 2) Player Survivor Character (Faces aim direction!)
-      const bob = run.grounded && Math.hypot(run.vx, run.vz) > 1 ? Math.abs(Math.sin(nowSec * 15)) * 0.14 : 0;
-      const sy = run.sliding ? 0.62 : 1.0;
-      const py = run.y + bob;
+      // 1b) Mall Cop Segways (two-wheeled stand-up PT, white body, navy trim, chunky spinning wheels, black handlebar T, front headlight, SECURITY badge, 4-bar LED, flashing yellow-orange beacon!)
+      const drawSegway = (seg) => {
+        const yw = seg.yaw || 0;
+        const sY = Math.sin(yw), cY = Math.cos(yw);
+        const leanP = seg.mounted ? (seg.leanPitch || 0) : 0;
+        const leanR = seg.mounted ? (seg.leanRoll || 0) : 0;
+        const isDead = seg.dead || seg.charge <= 0;
+        const chargePct = Math.max(0, Math.min(100, (seg.charge / (seg.maxCharge || 100)) * 100));
+        const bx = seg.x, by = seg.y, bz = seg.z;
+        const sb = (lx, ly, lz, sx, sy2, sz, col, mat = MAT_TOON, rzOff = 0, rxOff = 0) => {
+          // Subtle lean tilt pivots upper body/column around axle (ly = 0.28)
+          const dy = ly - 0.28;
+          const tz = lz + dy * leanP;
+          const tx = lx - dy * leanR;
+          pushBox(
+            bx + sY * tz + cY * tx,
+            by + ly,
+            bz + cY * tz - sY * tx,
+            sx, sy2, sz, yw, rzOff + leanR, col[0], col[1], col[2], mat, rxOff + leanP
+          );
+        };
+
+        // Ground contact shadow disc
+        pushBox(bx, by + 0.045, bz, 1.38, 0.022, 0.94, yw, 0, 0.05, 0.07, 0.12, -0.44);
+
+        // Two chunky wheels with spinning tire tread + silver hubcaps + navy fenders
+        const spin = seg.wheelSpin || 0;
+        const tireCol = isDead ? [0.16, 0.17, 0.19] : [0.12, 0.14, 0.18];
+        const treadCol = [0.22, 0.24, 0.28];
+        for (const side of [-1, 1]) {
+          const wx = side * 0.54;
+          const wPosX = bx + cY * wx, wPosZ = bz - sY * wx;
+          // Crossed chunky wheel octagons that visibly spin as you ride
+          pushBox(wPosX, by + 0.30, wPosZ, 0.20, 0.54, 0.54, yw, 0, tireCol[0], tireCol[1], tireCol[2], MAT_TOON, spin);
+          pushBox(wPosX, by + 0.30, wPosZ, 0.19, 0.54, 0.54, yw, 0, treadCol[0], treadCol[1], treadCol[2], MAT_TOON, spin + 0.785);
+          // Hubcap
+          pushBox(bx + cY * (wx + side * 0.09), by + 0.30, bz - sY * (wx + side * 0.09), 0.06, 0.24, 0.24, yw, 0, 0.84, 0.88, 0.94, MAT_METAL, spin);
+          // Navy arched wheel fender
+          sb(side * 0.50, 0.59, 0.0, 0.26, 0.09, 0.52, isDead ? [0.24, 0.27, 0.32] : [0.12, 0.22, 0.48], MAT_TOON);
+        }
+
+        // White Segway PT platform body with navy trim & dark grip mat
+        const bodyWhite = isDead ? [0.64, 0.67, 0.71] : [0.95, 0.97, 1.00];
+        const navyTrim = isDead ? [0.22, 0.26, 0.34] : [0.11, 0.21, 0.46];
+        sb(0, 0.25, -0.02, 0.86, 0.15, 0.64, bodyWhite, MAT_TOON);       // Main white chassis deck
+        sb(0, 0.335, -0.04, 0.72, 0.035, 0.48, [0.16, 0.19, 0.25], MAT_TOON); // Grip mat
+        sb(0, 0.25,  0.29, 0.90, 0.17, 0.14, navyTrim, MAT_TOON);        // Front navy bumper trim
+        sb(0, 0.25, -0.32, 0.88, 0.13, 0.10, navyTrim, MAT_TOON);        // Rear navy trim
+        // Gold-yellow "SECURITY" sticker plate on platform & front fender lip
+        sb(0, 0.34,  0.25, 0.52, 0.04, 0.12, isDead ? [0.46, 0.44, 0.36] : [0.98, 0.82, 0.16], MAT_TOON);
+        // Front headlight
+        sb(0, 0.43,  0.37, 0.24, 0.13, 0.08, isDead ? [0.24, 0.26, 0.30] : [1.0, 0.96, 0.76], isDead ? MAT_METAL : MAT_UNLIT);
+
+        // Steering column (white stem + navy sleeve) + front mall-cop badge shield
+        sb(0, 0.86,  0.25, 0.14, 1.06, 0.14, bodyWhite, MAT_TOON);
+        sb(0, 0.62,  0.25, 0.19, 0.34, 0.19, navyTrim, MAT_TOON);
+        sb(0, 1.04,  0.35, 0.40, 0.34, 0.12, navyTrim, MAT_TOON);        // Mall cop front cargo/security shield
+        sb(0, 1.05,  0.42, 0.26, 0.08, 0.04, isDead ? [0.42, 0.44, 0.48] : [0.98, 0.82, 0.16], MAT_TOON); // Gold SECURITY bar
+
+        // Black Handlebar T + rubber hand grips
+        sb(0,     1.39, 0.24, 0.86, 0.10, 0.10, [0.11, 0.13, 0.17], MAT_TOON);
+        sb(-0.42, 1.39, 0.24, 0.16, 0.12, 0.12, [0.06, 0.08, 0.11], MAT_TOON);
+        sb( 0.42, 1.39, 0.24, 0.16, 0.12, 0.12, [0.06, 0.08, 0.11], MAT_TOON);
+
+        // 4-bar LED battery meter on handlebar column (green -> yellow -> red; blinking < 15%; grey when dead)
+        sb(0, 1.45, 0.21, 0.38, 0.06, 0.12, [0.08, 0.10, 0.14], MAT_TOON);
+        const litBars = isDead ? 0 : Math.max(1, Math.ceil((chargePct / 100) * 4));
+        const lowBlinkOn = chargePct > SEGWAY_CONFIG.lowBatteryPct || (Math.floor(nowSec * 8) % 2 === 0);
+        const ledCol = chargePct > 50 ? [0.18, 0.96, 0.44] : (chargePct > SEGWAY_CONFIG.lowBatteryPct ? [1.0, 0.84, 0.16] : [1.0, 0.22, 0.24]);
+        for (let b = 0; b < 4; b++) {
+          const isLit = !isDead && b < litBars && lowBlinkOn;
+          const c = isLit ? ledCol : [0.22, 0.24, 0.28];
+          sb(-0.12 + b * 0.08, 1.485, 0.20, 0.055, 0.04, 0.07, c, isLit ? MAT_UNLIT : MAT_TOON);
+        }
+
+        // Small yellow-orange flashing mall-cop beacon on top (OFF/grey when dead!)
+        sb(0, 1.50, 0.26, 0.16, 0.06, 0.16, [0.14, 0.16, 0.22], MAT_METAL);
+        if (isDead) {
+          sb(0, 1.59, 0.26, 0.13, 0.14, 0.13, [0.28, 0.30, 0.34], MAT_TOON);
+        } else {
+          const blinkHz = seg.mounted ? SEGWAY_CONFIG.beaconBlinkHz * 1.65 : SEGWAY_CONFIG.beaconBlinkHz;
+          const beaconOn = Math.sin(nowSec * blinkHz * Math.PI * 2 + (seg.beaconPhase || 0)) > -0.05;
+          const bCol = beaconOn ? [1.0, 0.72, 0.10] : [0.58, 0.34, 0.06];
+          sb(0, 1.59, 0.26, 0.14, 0.15, 0.14, bCol, beaconOn ? MAT_UNLIT : MAT_TOON);
+          if (beaconOn) {
+            sb(0, 1.60, 0.26, 0.24, 0.20, 0.24, [1.0, 0.84, 0.24], -0.42);
+          }
+        }
+      };
+
+      for (let i = 0; i < segways.length; i++) {
+        drawSegway(segways[i]);
+      }
+
+      // 2) Player Survivor Character (Faces aim direction; stands cleanly on Segway platform when mounted!)
+      const isMounted = !!run.mountedSegway;
+      const bob = !isMounted && run.grounded && Math.hypot(run.vx, run.vz) > 1 ? Math.abs(Math.sin(nowSec * 15)) * 0.14 : 0;
+      const sy = (!isMounted && run.sliding) ? 0.62 : 1.0;
+      const py = run.y + bob + (isMounted ? 0.30 : 0);
       const fy = run.facingYaw;
       const sinFy = Math.sin(fy), cosFy = Math.cos(fy);
       const pc = run.char.primary, ac = run.char.accent;
@@ -5145,7 +5716,9 @@
       const r0 = flash ? 1 : pc[0], g0 = flash ? 0.4 : pc[1], b0 = flash ? 0.4 : pc[2];
 
       const shadowY = mall.sampleFloor(run.x, run.z, run.y)[0] + 0.055;
-      pushBox(run.x, shadowY, run.z, 1.28, 0.025, 1.28, 0.785, 0, 0.05, 0.07, 0.12, -0.48);
+      if (!isMounted) {
+        pushBox(run.x, shadowY, run.z, 1.28, 0.025, 1.28, 0.785, 0, 0.05, 0.07, 0.12, -0.48);
+      }
       pushBox(run.x, py + 0.30 * sy, run.z, 0.60, 0.56 * sy, 0.36, fy, 0, 0.18, 0.22, 0.34, 1);
       pushBox(run.x, py + 0.92 * sy, run.z, 0.78, 0.85 * sy, 0.50, fy, 0, r0, g0, b0, 1);
       pushBox(run.x, py + 1.66 * sy, run.z, 0.62, 0.60 * sy, 0.62, fy, 0, 0.96, 0.80, 0.66, 1);
@@ -5302,9 +5875,23 @@
       // Main Right Arm -> Weapon Slot 1 (weapons[0])
       drawArmSegment('right', 0.44, 1.08, 0.10, run.weapons[0] || null, false);
 
-      // Main Left Arm -> Weapon Slot 2 (weapons[1]) if equipped, otherwise ready side arm!
+      // Main Left Arm -> Weapon Slot 2 (weapons[1]) if equipped, handlebar grip on Segway, otherwise ready side arm!
       if (run.weapons[1]) {
         drawArmSegment('left', -0.44, 1.08, 0.10, run.weapons[1], false);
+      } else if (isMounted) {
+        const seg = run.mountedSegway;
+        const sYaw = seg.yaw || 0;
+        const sS = Math.sin(sYaw), cS = Math.cos(sYaw);
+        const gripX = seg.x + sS * 0.24 - cS * 0.34;
+        const gripY = seg.y + 1.39;
+        const gripZ = seg.z + cS * 0.24 + sS * 0.34;
+        const shX = run.x - cosFy * 0.44, shY = py + 1.08, shZ = run.z + sinFy * 0.44;
+        const adx = gripX - shX, adz = gripZ - shZ;
+        const aLen = Math.max(0.36, Math.hypot(adx, adz) + 0.08);
+        const aYaw = Math.atan2(adx, adz);
+        pushBox((shX + gripX) * 0.5, (shY + gripY) * 0.5, (shZ + gripZ) * 0.5,
+          0.17, 0.17, aLen, aYaw, 0, sleeveCol[0], sleeveCol[1], sleeveCol[2], 1);
+        pushBox(gripX, gripY, gripZ, 0.18, 0.17, 0.18, sYaw, 0, skinCol[0], skinCol[1], skinCol[2], 1);
       } else {
         pushBox(run.x + sinFy * 0.18 - cosFy * 0.48, py + 0.94 * sy, run.z + cosFy * 0.18 + sinFy * 0.48,
           0.18, 0.44 * sy, 0.20, fy, 0.18, sleeveCol[0], sleeveCol[1], sleeveCol[2], 1);
@@ -5911,6 +6498,50 @@
         }
       }
 
+      // Nearby Parked Mall Cop Segway World-Space Charge Ring & Battery %-Label (within 6u!)
+      for (const s of segways) {
+        if (s.mounted) continue;
+        const distS = Math.hypot(s.x - run.x, s.z - run.z);
+        if (Math.abs(run.y - s.y) > 2.6 || distS > SEGWAY_CONFIG.labelRange) continue;
+        const pt = projectToScreen(s.x, s.y + 2.15, s.z);
+        if (!pt) continue;
+        const isDead = s.dead || s.charge <= 0;
+        const pct = isDead ? 0 : Math.max(1, Math.ceil((s.charge / (s.maxCharge || 100)) * 100));
+        const frac = isDead ? 0 : Math.max(0, Math.min(1, s.charge / (s.maxCharge || 100)));
+        const inMountRange = !isDead && !run.mountedSegway && distS <= SEGWAY_CONFIG.mountRange;
+        const ringCol = isDead ? '#64748b' : (pct > 50 ? '#34d399' : (pct > SEGWAY_CONFIG.lowBatteryPct ? '#fbbf24' : '#f87171'));
+        fxCtx.font = inMountRange ? '900 11px system-ui, sans-serif' : '900 10px system-ui, sans-serif';
+        const label = isDead
+          ? 'SECURITY • DEAD 0%'
+          : (inMountRange ? `[F] RIDE SEGWAY (${pct}%)` : `🔋 ${pct}%`);
+        const tw = fxCtx.measureText(label).width + 26;
+        const th = inMountRange ? 20 : 17;
+        const bx = pt[0] - tw / 2;
+        const by = pt[1] - th + 3;
+        fxCtx.fillStyle = isDead ? 'rgba(20, 24, 32, 0.88)' : (inMountRange ? 'rgba(14, 26, 52, 0.94)' : 'rgba(12, 18, 34, 0.88)');
+        fxCtx.fillRect(bx, by, tw, th);
+        fxCtx.strokeStyle = inMountRange ? '#fde047' : ringCol;
+        fxCtx.lineWidth = inMountRange ? 1.8 : 1.3;
+        fxCtx.strokeRect(bx, by, tw, th);
+        // Compact world-space charge ring gauge on the left inside the pill
+        const rx = bx + 10, ry = by + th * 0.5;
+        fxCtx.save();
+        fxCtx.strokeStyle = 'rgba(148, 163, 184, 0.30)';
+        fxCtx.lineWidth = 2.2;
+        fxCtx.beginPath();
+        fxCtx.arc(rx, ry, 5.2, 0, Math.PI * 2);
+        fxCtx.stroke();
+        if (frac > 0) {
+          fxCtx.strokeStyle = ringCol;
+          fxCtx.beginPath();
+          fxCtx.arc(rx, ry, 5.2, -Math.PI * 0.5, -Math.PI * 0.5 + Math.PI * 2 * frac);
+          fxCtx.stroke();
+        }
+        fxCtx.restore();
+        fxCtx.fillStyle = isDead ? '#94a3b8' : (inMountRange ? '#fef08a' : '#f8fafc');
+        fxCtx.fillText(label, pt[0] + 6, by + th - 5);
+      }
+
       // Crisp 2D Reticle Halo over the 3D Aim Point
       const retPt = projectToScreen(run.aimX, run.y + 0.35, run.aimZ);
       if (retPt) {
@@ -5972,6 +6603,37 @@
     document.getElementById('hudHpText').textContent = `${Math.ceil(run.hp)} / ${Math.ceil(run.maxHp)} HP${shTxt}`;
     document.getElementById('hudXpFill').style.width = `${Math.min(100, (run.xp / run.xpNext) * 100)}%`;
     document.getElementById('hudXpText').textContent = `${Math.floor(run.xp)} / ${Math.floor(run.xpNext)} XP`;
+
+    // Mounted Mall Cop Segway Battery HUD Bar
+    const segWrap = document.getElementById('hudSegwayWrap');
+    const segFill = document.getElementById('hudSegwayFill');
+    const segPctEl = document.getElementById('hudSegwayPct');
+    if (segWrap && segFill && segPctEl) {
+      if (run.mountedSegway) {
+        const s = run.mountedSegway;
+        const pct = Math.max(0, Math.min(100, (s.charge / (s.maxCharge || 100)) * 100));
+        const pctInt = Math.ceil(pct);
+        segWrap.classList.remove('hidden');
+        segFill.style.width = `${pct}%`;
+        segPctEl.textContent = `${pctInt}%`;
+        if (pct <= SEGWAY_CONFIG.lowBatteryPct) {
+          const blink = Math.floor(performance.now() * 0.008) % 2 === 0;
+          segFill.className = blink
+            ? 'h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-75'
+            : 'h-full bg-gradient-to-r from-rose-900 to-red-700 transition-all duration-75';
+          segPctEl.className = 'tabular-nums text-rose-400';
+        } else if (pct <= 50) {
+          segFill.className = 'h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-75';
+          segPctEl.className = 'tabular-nums text-amber-300';
+        } else {
+          segFill.className = 'h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-75';
+          segPctEl.className = 'tabular-nums text-emerald-300';
+        }
+      } else {
+        segWrap.classList.add('hidden');
+      }
+    }
+
     document.getElementById('hudKills').textContent = run.kills;
     document.getElementById('hudAlive').textContent = zombies.length;
     document.getElementById('hudCrates').textContent = run.cratesOpened;
@@ -5987,6 +6649,20 @@
       breachBadge.className = run.doorsBreached > 0
         ? 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-rose-600/30 border border-rose-400 text-rose-200 tabular-nums'
         : 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 tabular-nums';
+    }
+
+    const segPromptWrap = document.getElementById('segwayPromptWrap');
+    const segPromptBtn = document.getElementById('btnSegwayInteract');
+    if (segPromptWrap && segPromptBtn) {
+      if (gameState === 'playing' && run.mountedSegway) {
+        segPromptWrap.classList.remove('hidden');
+        segPromptBtn.textContent = `[F] PARK SEGWAY (${Math.ceil(run.mountedSegway.charge)}%)`;
+      } else if (gameState === 'playing' && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0) {
+        segPromptWrap.classList.remove('hidden');
+        segPromptBtn.textContent = `[F] RIDE SEGWAY (${Math.ceil(run.nearbySegway.charge)}%)`;
+      } else {
+        segPromptWrap.classList.add('hidden');
+      }
     }
 
     const promptWrap = document.getElementById('breachPromptWrap');
@@ -6200,6 +6876,20 @@
       mapCtx.fill();
     }
 
+    // Mall Cop Segway Dots (amber-gold with navy rim when rideable; dim grey when battery dead!)
+    for (const s of segways) {
+      if (s.mounted) continue;
+      const sx = toX(s.x), sy = toY(s.z);
+      const isDead = s.dead || s.charge <= 0;
+      mapCtx.fillStyle = isDead ? '#52525b' : '#fde047';
+      mapCtx.strokeStyle = isDead ? '#27272a' : '#1e3a8a';
+      mapCtx.lineWidth = 1.2;
+      mapCtx.beginPath();
+      mapCtx.arc(sx, sy, isDead ? 2.1 : 2.7, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.stroke();
+    }
+
     // Active Miniboss
     if (activeBoss && activeBoss.hp > 0) {
       mapCtx.fillStyle = '#ff3b5c';
@@ -6217,9 +6907,9 @@
     mapCtx.lineTo(px + Math.sin(run.aimYaw) * 9, py + Math.cos(run.aimYaw) * 9);
     mapCtx.stroke();
 
-    mapCtx.fillStyle = '#ffffff';
+    mapCtx.fillStyle = run.mountedSegway ? '#fde047' : '#ffffff';
     mapCtx.beginPath();
-    mapCtx.arc(px, py, 3.4, 0, Math.PI * 2);
+    mapCtx.arc(px, py, run.mountedSegway ? 4.0 : 3.4, 0, Math.PI * 2);
     mapCtx.fill();
   }
 
@@ -6280,6 +6970,7 @@
   };
   document.getElementById('btnBackMenu').onclick = () => {
     gameState = 'menu';
+    SFX.updateSegwayHum(false, 0);
     glCanvas.classList.remove('playing-cursor');
     document.getElementById('gameOverOverlay').classList.add('hidden');
     document.getElementById('hudLayer').classList.add('hidden');
@@ -6296,6 +6987,7 @@
   };
   document.getElementById('btnMute').onclick = () => {
     SFX.muted = !SFX.muted;
+    if (SFX.muted) SFX.updateSegwayHum(false, 0);
     document.getElementById('btnMute').textContent = SFX.muted ? 'SFX OFF' : 'SFX ON';
   };
   document.getElementById('btnCallBoss').onclick = () => {
@@ -6304,9 +6996,16 @@
   document.getElementById('btnBreachDoor').onclick = () => {
     if (gameState === 'playing') tryBreachNearbyDoor();
   };
+  const btnSegwayInteractEl = document.getElementById('btnSegwayInteract');
+  if (btnSegwayInteractEl) {
+    btnSegwayInteractEl.onclick = () => {
+      if (gameState === 'playing') handleInteractF();
+    };
+  }
 
   function triggerHop() {
     if (!run || gameState !== 'playing') return false;
+    if (run.mountedSegway) return false; // Hop disabled while mounted on Mall Cop Segway!
     if (run.grounded || run.jumpsUsed < run.extraJumps) {
       const baseHop = 8.8 * (1 + (run.jumpBoost || 0));
       run.vy = run.grounded ? baseHop : baseHop * 0.85;
@@ -6327,8 +7026,8 @@
     if (gameState === 'playing' && e.code === 'Space' && !e.repeat) {
       triggerHop();
     }
-    if (gameState === 'playing' && e.code === 'KeyF') {
-      tryBreachNearbyDoor();
+    if (gameState === 'playing' && e.code === 'KeyF' && !e.repeat) {
+      handleInteractF();
     }
     if (gameState === 'draft') {
       if (e.code === 'Digit1') selectDraft(0);
@@ -6337,6 +7036,7 @@
     }
     if (e.code === 'KeyM') {
       SFX.muted = !SFX.muted;
+      if (SFX.muted) SFX.updateSegwayHum(false, 0);
       document.getElementById('btnMute').textContent = SFX.muted ? 'SFX OFF' : 'SFX ON';
     }
   });
@@ -6484,12 +7184,17 @@
     return applyPickup(id, rarity);
   }
 
+  function debugSpawnSegway(x, z, charge = SEGWAY_CONFIG.batteryMax, opts = null) {
+    return spawnSegwayAt(x, z, charge, opts);
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
     mall,
     getRun: () => run,
     getCrates: () => crates,
+    getSegways: () => segways,
     getZombies: () => zombies,
     getProjectiles: () => projectiles,
     getBabies: () => BABIES,
@@ -6501,6 +7206,12 @@
     startRun,
     spawnZombie,
     spawnMiniboss,
+    spawnSegway: debugSpawnSegway,
+    mountSegway,
+    mountNearestSegway,
+    dismountSegway,
+    getSegwayState,
+    handleInteractF,
     tickGame,
     triggerHop,
     fireWeapon,
@@ -6525,6 +7236,7 @@
     HUNKY_SUIT_CONFIG,
     NANOTECH_CONFIG,
     CHEST_LOOT_CONFIG,
+    SEGWAY_CONFIG,
     CHARACTERS
   };
 

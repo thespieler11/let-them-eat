@@ -2,13 +2,14 @@ using UnityEngine;
 using LetThemEat.Core;
 using LetThemEat.Data;
 using LetThemEat.Mall;
+using LetThemEat.Vehicles;
 
 namespace LetThemEat.UI
 {
     /// <summary>
     /// Zero-dependency cheeky arcade UI for Let. Them. Eat.
     /// Displays Character Select, Gameplay HUD, Mall Radar Minimap, HackJob Evolution Draft Cards,
-    /// and procedural cartoon item icons (including Silver Spraypaint + Brown Paper Bag!).
+    /// Mall Cop Segway battery/prompts/labels, and procedural cartoon item icons (including Silver Spraypaint + Brown Paper Bag!).
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
@@ -21,6 +22,7 @@ namespace LetThemEat.UI
         private GUIStyle _centerStyle;
         private GUIStyle _shutterStyle;
         private GUIStyle _rarityPillStyle;
+        private GUIStyle _segwayPillStyle;
 
         public void Initialize(GameManager gm)
         {
@@ -53,6 +55,9 @@ namespace LetThemEat.UI
 
             _rarityPillStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
             _rarityPillStyle.normal.textColor = Color.white;
+
+            _segwayPillStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _segwayPillStyle.normal.textColor = Color.white;
         }
 
         private void OnGUI()
@@ -64,6 +69,7 @@ namespace LetThemEat.UI
             {
                 case GameState.CharacterSelect: DrawCharacterSelect(); break;
                 case GameState.Playing:         DrawGameplayHUD(); break;
+                case GameState.Paused:          DrawGameplayHUD(); DrawPauseModal(); break;
                 case GameState.Drafting:        DrawGameplayHUD(); DrawDraftModal(); break;
                 case GameState.GameOver:        DrawGameOver(); break;
             }
@@ -74,15 +80,15 @@ namespace LetThemEat.UI
             float w = Screen.width, h = Screen.height;
             DrawRect(new Rect(0, 0, w, h), new Color(0.05f, 0.06f, 0.10f, 0.72f));
 
-            GUI.Label(new Rect(0, 24, w, 46), "LET. THEM. EAT.", _titleStyle);
-            GUI.Label(new Rect(0, 68, w, 26), "Grounded Guns • Procedural Mall Store Raids • Duct-Taped HACKJOB Evolutions", _centerStyle);
+            GUI.Label(new Rect(0, 18, w, 44), "LET. THEM. EAT.", _titleStyle);
+            GUI.Label(new Rect(0, 60, w, 24), "Unlimited Ammo • Procedural Mall Store Raids • Duct-Taped HACKJOB Evolutions", _centerStyle);
 
             var chars = _gm.Database.Characters;
             float cardW = Mathf.Min(235f, (w - 100f) / chars.Count - 12f);
-            float cardH = 285f;
+            float cardH = 276f;
             float totalW = chars.Count * cardW + (chars.Count - 1) * 14f;
             float startX = (w - totalW) * 0.5f;
-            float startY = 116f;
+            float startY = 98f;
 
             for (int i = 0; i < chars.Count; i++)
             {
@@ -93,23 +99,59 @@ namespace LetThemEat.UI
                 DrawRect(r, selected ? new Color(0.18f, 0.24f, 0.38f, 0.96f) : new Color(0.10f, 0.12f, 0.18f, 0.92f));
                 DrawRect(new Rect(r.x, r.y, r.width, 8f), c.accentColor);
 
-                GUI.Label(new Rect(r.x + 12, r.y + 16, r.width - 24, 24), c.displayName, _boldStyle);
-                GUI.Label(new Rect(r.x + 12, r.y + 38, r.width - 24, 20), c.title, _smallStyle);
-                GUI.Label(new Rect(r.x + 12, r.y + 62, r.width - 24, 52), c.cheekyBio, _smallStyle);
+                GUI.Label(new Rect(r.x + 12, r.y + 14, r.width - 24, 24), c.displayName, _boldStyle);
+                GUI.Label(new Rect(r.x + 12, r.y + 36, r.width - 24, 20), c.title, _smallStyle);
+                GUI.Label(new Rect(r.x + 12, r.y + 58, r.width - 24, 52), c.cheekyBio, _smallStyle);
 
                 var startW = _gm.Database.GetWeapon(c.startingWeapon);
                 var cat = _gm.Database.GetItem(startW.catalystItem);
-                GUI.Label(new Rect(r.x + 12, r.y + 118, r.width - 24, 24), $"Gun: {startW.displayName}", _boldStyle);
-                GUI.Label(new Rect(r.x + 12, r.y + 140, r.width - 24, 34), $"HackJob (+{cat.displayName}): {startW.hackJobName}", _hintStyle);
-                GUI.Label(new Rect(r.x + 12, r.y + 178, r.width - 24, 54), $"Passive ({c.uniqueBuffName}):\n{c.uniqueBuffDescription}", _smallStyle);
+                GUI.Label(new Rect(r.x + 12, r.y + 114, r.width - 24, 24), $"Gun: {startW.displayName}", _boldStyle);
+                GUI.Label(new Rect(r.x + 12, r.y + 136, r.width - 24, 34), $"HackJob (+{cat.displayName}): {startW.hackJobName}", _hintStyle);
+                GUI.Label(new Rect(r.x + 12, r.y + 172, r.width - 24, 54), $"Passive ({c.uniqueBuffName}):\n{c.uniqueBuffDescription}", _smallStyle);
 
-                if (GUI.Button(new Rect(r.x + 14, r.y + r.height - 40, r.width - 28, 30), selected ? "SELECTED" : "PICK SURVIVOR"))
+                if (GUI.Button(new Rect(r.x + 14, r.y + r.height - 38, r.width - 28, 28), selected ? "SELECTED" : "PICK SURVIVOR"))
                 {
                     _gm.SelectedCharacter = c.id;
                 }
             }
 
-            float btnY = startY + cardH + 22f;
+            // Control Style Selector Bar (persisted via PlayerPrefs)
+            float ctrlBarW = Mathf.Min(720f, w - 40f);
+            float ctrlBarX = (w - ctrlBarW) * 0.5f;
+            float ctrlBarY = startY + cardH + 14f;
+            DrawRect(new Rect(ctrlBarX, ctrlBarY, ctrlBarW, 44f), new Color(0.08f, 0.10f, 0.16f, 0.94f));
+            GUI.Label(new Rect(ctrlBarX + 12f, ctrlBarY + 12f, 92f, 22f), "CONTROLS:", _hintStyle);
+
+            bool isAuto = _gm.AimMode == AimControlMode.Auto;
+            float btnAreaX = ctrlBarX + 106f;
+            float btnAreaW = ctrlBarW - 118f;
+            float autoW = btnAreaW * 0.36f;
+            float manualW = btnAreaW * 0.36f;
+            float afW = btnAreaW - autoW - manualW - 16f;
+
+            Rect autoR = new Rect(btnAreaX, ctrlBarY + 7f, autoW, 30f);
+            Rect manualR = new Rect(autoR.xMax + 8f, ctrlBarY + 7f, manualW, 30f);
+            Rect afR = new Rect(manualR.xMax + 8f, ctrlBarY + 7f, afW, 30f);
+
+            if (isAuto) DrawRect(new Rect(autoR.x - 2f, autoR.y - 2f, autoR.width + 4f, autoR.height + 4f), new Color(0.28f, 0.94f, 1.00f));
+            if (GUI.Button(autoR, isAuto ? "★ AUTO AIM (180° cone)" : "AUTO AIM (180° cone)"))
+            {
+                _gm.SetAimMode(AimControlMode.Auto, showToast: false, persist: true);
+            }
+
+            if (!isAuto) DrawRect(new Rect(manualR.x - 2f, manualR.y - 2f, manualR.width + 4f, manualR.height + 4f), new Color(1.00f, 0.78f, 0.22f));
+            if (GUI.Button(manualR, !isAuto ? "★ MANUAL TWIN-STICK" : "MANUAL TWIN-STICK"))
+            {
+                _gm.SetAimMode(AimControlMode.Manual, showToast: false, persist: true);
+            }
+
+            if (_gm.ManualAutoFire) DrawRect(new Rect(afR.x - 2f, afR.y - 2f, afR.width + 4f, afR.height + 4f), new Color(0.32f, 0.96f, 0.56f));
+            if (GUI.Button(afR, _gm.ManualAutoFire ? "Auto-Fire: ON [Y]" : "Auto-Fire: OFF [Y]"))
+            {
+                _gm.SetManualAutoFire(!_gm.ManualAutoFire, showToast: false, persist: true);
+            }
+
+            float btnY = ctrlBarY + 54f;
             if (GUI.Button(new Rect(w * 0.5f - 230, btnY, 200, 42), $"Reroll Mall (#{_gm.MallSeed})"))
             {
                 _gm.RerollMallSeed();
@@ -119,9 +161,9 @@ namespace LetThemEat.UI
                 _gm.StartRun(_gm.SelectedCharacter);
             }
 
-            GUI.Label(new Rect(0, btnY + 54, w, 46),
-                "WASD Move | Mouse Aim + Click (or Arrows) | SPACE Hop (Vault low walls & 2F railings — watch fall dmg!) | Shift/Ctrl Slide | Q/E Rotate",
-                _centerStyle);
+            GUI.Label(new Rect(16, btnY + 48, w - 32, 42),
+                "WASD/LS Move | [T]/Back: Auto/Manual | [Y]/Y: Auto-Fire | Mouse/RS Aim + LMB/RT Fire | SPACE/A Hop | Shift/B Slide | F/X Segway & Doors | Esc/Start Pause",
+                _smallStyle);
         }
 
         private void DrawGameplayHUD()
@@ -219,6 +261,31 @@ namespace LetThemEat.UI
                 GUI.contentColor = new Color(1.00f, 0.44f, 0.44f, alpha);
                 GUI.Label(new Rect(26, statusY + 4, 275, 22), _gm.Player.LastFallDamageText, _boldStyle);
                 GUI.contentColor = prevCol;
+                statusY += 34f;
+            }
+
+            // Mounted Mall Cop Segway Battery Bar (near health/dash area)
+            if (_gm.Segways != null && _gm.Segways.IsMounted && _gm.Segways.MountedSegway != null)
+            {
+                var mounted = _gm.Segways.MountedSegway;
+                float pct = mounted.BatteryPercent;
+                bool lowBat = pct < _gm.Segways.Config.lowBatteryThreshold;
+                bool blinkWarn = lowBat && Mathf.Sin(Time.unscaledTime * 14f) > 0f;
+                Color batCol = SegwayManager.GetBatteryColor(pct, mounted.IsDead);
+
+                DrawRect(new Rect(14, statusY, 295, 50), blinkWarn
+                    ? new Color(0.32f, 0.08f, 0.08f, 0.94f)
+                    : new Color(0.06f, 0.09f, 0.16f, 0.92f));
+                DrawRect(new Rect(14, statusY, 4, 50), batCol);
+                GUI.DrawTexture(new Rect(22, statusY + 7, 36, 36), IconGenerator.GetSegwayIcon());
+
+                string title = lowBat
+                    ? $"SEGWAY LOW BATTERY!  •  [F] PARK"
+                    : $"MALL COP SEGWAY ({_gm.Segways.Config.speedMultiplier:0.00}x)  •  [F] PARK";
+                GUI.Label(new Rect(64, statusY + 4, 240, 18), title, _hintStyle);
+                DrawBar(new Rect(64, statusY + 24, 236, 18), pct / 100f, batCol,
+                    $"BATTERY  {Mathf.CeilToInt(pct)}%");
+                statusY += 56f;
             }
 
             // Top-Center Timer & Miniboss Bar
@@ -324,18 +391,108 @@ namespace LetThemEat.UI
                 }
             }
 
-            // Bottom-Right Twin-Stick Controls Strip
-            float ctrlW = Mathf.Clamp(w - 606f, 280f, 470f);
-            float ctrlH = ctrlW < 420f ? 54f : 44f;
+            // Bottom-Right Controls Strip
+            float ctrlW = Mathf.Clamp(w - 606f, 290f, 490f);
+            float ctrlH = ctrlW < 440f ? 56f : 44f;
             float ctrlX = w - ctrlW - 14f;
             float ctrlY = ctrlX < 588f ? Screen.height - 122f - ctrlH - 8f : Screen.height - ctrlH - 14f;
             DrawRect(new Rect(ctrlX, ctrlY, ctrlW, ctrlH), new Color(0.06f, 0.08f, 0.13f, 0.80f));
             GUI.Label(new Rect(ctrlX + 10f, ctrlY + 4f, ctrlW - 20f, ctrlH - 8f),
-                "WASD Move | Mouse Aim + Click (or Arrows) | SPACE Hop (Vault low walls & 2F railings — watch fall dmg!) | Shift/Ctrl Slide | Q/E Rotate",
+                "[T] Auto/Manual | [Y] Auto-Fire | [Esc] Pause | WASD/LS Move | LMB/RT Fire | SPACE/A Hop | Shift/B Slide | F/X Segway/Door",
                 _smallStyle);
+
+            // Nearby parked Segway battery labels (within 6u), [F] Ride/Park prompt, and BATTERY DEAD alert
+            DrawSegwayWorldLabelsAndPrompt(w);
 
             // Top-Right Procedural Mall Minimap
             DrawMinimap(new Rect(w - 178, 14, 164, 164), inFoodCourt);
+
+            // Control Mode HUD Badge (below minimap) & brief switch toast
+            DrawControlModeBadgeAndToast(w);
+        }
+
+        private void DrawSegwayWorldLabelsAndPrompt(float screenW)
+        {
+            if (_gm.Segways == null || _gm.Player == null) return;
+            Camera cam = Camera.main;
+            Vector3 pPos = _gm.Player.transform.position;
+            float labelRange = _gm.Segways.Config != null ? _gm.Segways.Config.labelRange : 6.0f;
+            float labelRangeSq = labelRange * labelRange;
+
+            // 1. Tiny battery %-label above each nearby parked Segway (within 6u)
+            if (cam != null)
+            {
+                var list = _gm.Segways.Segways;
+                for (int i = 0; i < list.Count; i++)
+                {
+                    var seg = list[i];
+                    if (seg.IsMounted) continue;
+                    if (Mathf.Abs(seg.Position.y - pPos.y) > 2.2f) continue;
+
+                    float dx = seg.Position.x - pPos.x;
+                    float dz = seg.Position.z - pPos.z;
+                    if (dx * dx + dz * dz > labelRangeSq) continue;
+
+                    Vector3 screenPt = cam.WorldToScreenPoint(seg.Position + Vector3.up * 2.05f);
+                    if (screenPt.z <= 0.1f) continue;
+
+                    float guiX = screenPt.x;
+                    float guiY = Screen.height - screenPt.y;
+                    if (guiX < -40f || guiX > Screen.width + 40f || guiY < -20f || guiY > Screen.height + 20f) continue;
+
+                    float pct = seg.BatteryPercent;
+                    bool dead = seg.IsDead || pct <= 0.01f;
+                    string txt = dead ? "DEAD 0%" : $"SEG {Mathf.RoundToInt(pct)}%";
+                    Color col = SegwayManager.GetBatteryColor(pct, dead);
+
+                    Rect pill = new Rect(guiX - 34f, guiY - 11f, 68f, 20f);
+                    DrawRect(pill, new Color(0.05f, 0.07f, 0.12f, 0.86f));
+                    DrawRect(new Rect(pill.x, pill.yMax - 2.5f, pill.width * (dead ? 1f : Mathf.Clamp01(pct / 100f)), 2.5f), col);
+                    Color prev = GUI.contentColor;
+                    GUI.contentColor = col;
+                    GUI.Label(pill, txt, _segwayPillStyle);
+                    GUI.contentColor = prev;
+                }
+            }
+
+            // 2. Floating Segway alert (e.g. "BATTERY DEAD!" on auto-dismount)
+            if (_gm.Segways.FloatingAlertTimer > 0f && !string.IsNullOrEmpty(_gm.Segways.FloatingAlertText))
+            {
+                float alpha = Mathf.Clamp01(_gm.Segways.FloatingAlertTimer / 0.5f);
+                Color ac = _gm.Segways.FloatingAlertColor;
+                float alertY = Screen.height * 0.36f;
+                if (cam != null)
+                {
+                    Vector3 pScreen = cam.WorldToScreenPoint(pPos + Vector3.up * 2.65f);
+                    if (pScreen.z > 0.1f)
+                        alertY = Mathf.Clamp(Screen.height - pScreen.y - 16f, 120f, Screen.height - 200f);
+                }
+                Rect ar = new Rect(screenW * 0.5f - 165f, alertY, 330f, 34f);
+                DrawRect(ar, new Color(0.10f, 0.04f, 0.06f, 0.92f * alpha));
+                DrawRect(new Rect(ar.x, ar.y, ar.width, 3f), new Color(ac.r, ac.g, ac.b, alpha));
+                Color prev = GUI.contentColor;
+                GUI.contentColor = new Color(ac.r, ac.g, ac.b, alpha);
+                GUI.Label(ar, _gm.Segways.FloatingAlertText, _centerStyle);
+                GUI.contentColor = prev;
+            }
+
+            // 3. Interact prompt pill: "[F] Ride Segway (73%)" or "[F] Park Segway"
+            if (_gm.State == GameState.Playing && !string.IsNullOrEmpty(_gm.Segways.InteractPrompt))
+            {
+                Color accent = _gm.Segways.IsMounted && _gm.Segways.MountedSegway != null
+                    ? SegwayManager.GetBatteryColor(_gm.Segways.MountedSegway.BatteryPercent, _gm.Segways.MountedSegway.IsDead)
+                    : (_gm.Segways.NearestMountableSegway != null
+                        ? SegwayManager.GetBatteryColor(_gm.Segways.NearestMountableSegway.BatteryPercent, _gm.Segways.NearestMountableSegway.IsDead)
+                        : new Color(1.00f, 0.78f, 0.18f));
+
+                float pw = 264f;
+                float ph = 32f;
+                Rect pr = new Rect(screenW * 0.5f - pw * 0.5f, Screen.height - 166f, pw, ph);
+                DrawRect(pr, new Color(0.06f, 0.09f, 0.16f, 0.92f));
+                DrawRect(new Rect(pr.x, pr.y, 5f, pr.height), accent);
+                DrawRect(new Rect(pr.xMax - 5f, pr.y, 5f, pr.height), accent);
+                GUI.Label(pr, _gm.Segways.InteractPrompt, _shutterStyle);
+            }
         }
 
         private void DrawActiveShutterBar(float screenW)
@@ -468,6 +625,23 @@ namespace LetThemEat.UI
             var backPos = _gm.Mall.BackroomsDoorPosition;
             DrawRect(new Rect(toX(backPos.x) - 2.5f, toY(backPos.z) - 2.5f, 5f, 5f), new Color(1.00f, 0.90f, 0.24f));
 
+            // Mall Cop Segways (small dots: amber-gold w/ navy border if charged, dim grey if dead husk)
+            if (_gm.Segways != null && _gm.Segways.Segways != null)
+            {
+                Color segBorder = new Color(0.08f, 0.14f, 0.28f, 0.95f);
+                Color segAlive = new Color(1.00f, 0.78f, 0.16f, 1.00f);
+                Color segDead = new Color(0.46f, 0.49f, 0.54f, 0.85f);
+                for (int i = 0; i < _gm.Segways.Segways.Count; i++)
+                {
+                    var seg = _gm.Segways.Segways[i];
+                    if (seg.IsMounted) continue;
+                    float vx = toX(seg.Position.x), vy = toY(seg.Position.z);
+                    bool dead = seg.IsDead || seg.Battery <= 0.01f;
+                    DrawRect(new Rect(vx - 3f, vy - 3f, 6f, 6f), segBorder);
+                    DrawRect(new Rect(vx - 2f, vy - 2f, 4f, 4f), dead ? segDead : segAlive);
+                }
+            }
+
             if (_gm.Horde.ActiveBossIndex >= 0)
             {
                 var bp = _gm.Horde.Zombies[_gm.Horde.ActiveBossIndex].Position;
@@ -487,6 +661,113 @@ namespace LetThemEat.UI
             GUI.Label(new Rect(badgeRect.x + 12f, badgeRect.y + 2f, 24f, 18f), floorTag, _smallStyle);
             GUI.Label(new Rect(badgeRect.x + 40f, badgeRect.y + 2f, badgeRect.width - 44f, 18f),
                 inFoodCourt ? "FOOD COURT" : (onSecondFloor ? "MEZZANINE 2F" : "MALL RADAR • 1F"), _hintStyle);
+        }
+
+        private void DrawControlModeBadgeAndToast(float screenW)
+        {
+            // Small HUD badge below minimap floor tag: "AUTO AIM", "MANUAL", or "MANUAL + AUTO-FIRE"
+            string badgeText = _gm.GetControlModeBadgeText();
+            Color accent = _gm.AimMode == AimControlMode.Auto
+                ? new Color(0.28f, 0.94f, 1.00f)
+                : (_gm.ManualAutoFire ? new Color(0.32f, 0.96f, 0.56f) : new Color(1.00f, 0.78f, 0.22f));
+
+            Rect badgeRect = new Rect(screenW - 178f, 208f, 164f, 36f);
+            DrawRect(badgeRect, new Color(0.06f, 0.08f, 0.13f, 0.90f));
+            DrawRect(new Rect(badgeRect.x, badgeRect.y, 4f, badgeRect.height), accent);
+
+            Color prevCol = GUI.contentColor;
+            GUI.contentColor = accent;
+            GUI.Label(new Rect(badgeRect.x + 8f, badgeRect.y + 2f, badgeRect.width - 12f, 17f), badgeText, _hintStyle);
+            GUI.contentColor = new Color(0.76f, 0.80f, 0.88f);
+            GUI.Label(new Rect(badgeRect.x + 8f, badgeRect.y + 18f, badgeRect.width - 12f, 16f), "[T] Mode • [Y] Auto-Fire", _smallStyle);
+            GUI.contentColor = prevCol;
+
+            // Brief control-switch toast
+            if (_gm.ControlToastTimer > 0f && !string.IsNullOrEmpty(_gm.ControlToastText))
+            {
+                float alpha = Mathf.Clamp01(_gm.ControlToastTimer / 0.45f);
+                Color tc = _gm.ControlToastColor;
+                float tw = 400f;
+                float th = 32f;
+                Rect tr = new Rect(screenW * 0.5f - tw * 0.5f, Screen.height - 206f, tw, th);
+                DrawRect(tr, new Color(0.06f, 0.08f, 0.14f, 0.94f * alpha));
+                DrawRect(new Rect(tr.x, tr.y, 5f, tr.height), new Color(tc.r, tc.g, tc.b, alpha));
+                DrawRect(new Rect(tr.xMax - 5f, tr.y, 5f, tr.height), new Color(tc.r, tc.g, tc.b, alpha));
+                Color prev = GUI.contentColor;
+                GUI.contentColor = new Color(tc.r, tc.g, tc.b, alpha);
+                GUI.Label(tr, _gm.ControlToastText, _shutterStyle);
+                GUI.contentColor = prev;
+            }
+        }
+
+        private void DrawPauseModal()
+        {
+            float w = Screen.width, h = Screen.height;
+            DrawRect(new Rect(0, 0, w, h), new Color(0.03f, 0.04f, 0.08f, 0.78f));
+
+            float boxW = Mathf.Min(560f, w - 40f);
+            float boxH = 380f;
+            float bx = (w - boxW) * 0.5f;
+            float by = (h - boxH) * 0.5f;
+
+            DrawRect(new Rect(bx, by, boxW, boxH), new Color(0.09f, 0.11f, 0.17f, 0.98f));
+            DrawRect(new Rect(bx, by, boxW, 8f), new Color(1.00f, 0.78f, 0.22f));
+
+            GUI.Label(new Rect(bx, by + 16f, boxW, 40f), "PAUSED", _titleStyle);
+            GUI.Label(new Rect(bx + 20f, by + 62f, boxW - 40f, 22f),
+                "CONTROLS (Unlimited Ammo — Fire-Rate / Cooldown Only)", _hintStyle);
+
+            bool isAuto = _gm.AimMode == AimControlMode.Auto;
+            float halfBtnW = (boxW - 52f) * 0.5f;
+            Rect autoR = new Rect(bx + 20f, by + 90f, halfBtnW, 38f);
+            Rect manualR = new Rect(autoR.xMax + 12f, by + 90f, halfBtnW, 38f);
+
+            if (isAuto) DrawRect(new Rect(autoR.x - 2f, autoR.y - 2f, autoR.width + 4f, autoR.height + 4f), new Color(0.28f, 0.94f, 1.00f));
+            if (GUI.Button(autoR, isAuto ? "★ AUTO AIM (180° cone)" : "AUTO AIM (180° cone)"))
+            {
+                _gm.SetAimMode(AimControlMode.Auto, showToast: true, persist: true);
+            }
+
+            if (!isAuto) DrawRect(new Rect(manualR.x - 2f, manualR.y - 2f, manualR.width + 4f, manualR.height + 4f), new Color(1.00f, 0.78f, 0.22f));
+            if (GUI.Button(manualR, !isAuto ? "★ MANUAL TWIN-STICK" : "MANUAL TWIN-STICK"))
+            {
+                _gm.SetAimMode(AimControlMode.Manual, showToast: true, persist: true);
+            }
+
+            Rect afR = new Rect(bx + 20f, by + 138f, halfBtnW, 34f);
+            if (_gm.ManualAutoFire) DrawRect(new Rect(afR.x - 2f, afR.y - 2f, afR.width + 4f, afR.height + 4f), new Color(0.32f, 0.96f, 0.56f));
+            if (GUI.Button(afR, _gm.ManualAutoFire ? "Manual Auto-Fire: ON [Y]" : "Manual Auto-Fire: OFF [Y]"))
+            {
+                _gm.ToggleManualAutoFire();
+            }
+
+            bool showCone = _gm.Database != null && _gm.Database.Controls != null && _gm.Database.Controls.showAutoCone;
+            Rect coneR = new Rect(afR.xMax + 12f, by + 138f, halfBtnW, 34f);
+            if (GUI.Button(coneR, showCone ? "180° Cone Visual: ON" : "180° Cone Visual: OFF"))
+            {
+                if (_gm.Database != null && _gm.Database.Controls != null)
+                {
+                    _gm.Database.Controls.showAutoCone = !_gm.Database.Controls.showAutoCone;
+                }
+            }
+
+            DrawRect(new Rect(bx + 20f, by + 186f, boxW - 40f, 118f), new Color(0.06f, 0.08f, 0.12f, 0.92f));
+            GUI.Label(new Rect(bx + 30f, by + 194f, boxW - 60f, 102f),
+                "KEYBOARD & MOUSE:\n" +
+                "  WASD Move • Mouse/Arrows Aim • LMB Fire (overrides Auto Aim)\n" +
+                "  [T] Toggle Auto/Manual • [Y] Toggle Manual Auto-Fire • [F] Segway/Door • [Space] Hop • [Shift] Slide\n" +
+                "XBOX CONTROLLER:\n" +
+                "  LS Move • RS Aim • RT Fire • A Hop • B Slide • X Interact • Y Auto-Fire • Back Mode • LB/RB Cam • Start Pause",
+                _smallStyle);
+
+            if (GUI.Button(new Rect(bx + 20f, by + boxH - 54f, halfBtnW, 38f), "RESUME (Esc / Start)"))
+            {
+                _gm.TogglePause();
+            }
+            if (GUI.Button(new Rect(bx + 32f + halfBtnW, by + boxH - 54f, halfBtnW, 38f), "CHARACTER SELECT"))
+            {
+                _gm.ReturnToCharacterSelect();
+            }
         }
 
         private void DrawDraftModal()

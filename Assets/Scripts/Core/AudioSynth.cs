@@ -26,10 +26,19 @@ namespace LetThemEat.Core
         private AudioClip _chompClip;
         private AudioClip _landThudClip;
         private AudioClip _bigSplatClip;
+        private AudioClip _segwayMountClip;
+        private AudioClip _segwayDismountClip;
+        private AudioClip _segwayLowBatClip;
+        private AudioClip _segwayDeadClip;
+        private AudioClip _segwayRamClip;
+        private AudioClip _segwayHumClip;
+        private AudioSource _segwayHumSource;
         private float _lastXpTime;
         private float _lastSplatTime;
         private float _lastClangTime;
         private float _lastBigSplatTime;
+        private float _lastSegwayBeepTime;
+        private float _lastSegwayRamTime;
 
         private void Awake()
         {
@@ -52,6 +61,21 @@ namespace LetThemEat.Core
             _chompClip = MakeChomp(0.26f, 0.72f);
             _landThudClip = MakeLandThud(0.24f, 0.90f);
             _bigSplatClip = MakeBigSplat(0.34f, 0.92f);
+
+            _segwayMountClip = MakeSegwayMountDing(0.24f, 0.55f);
+            _segwayDismountClip = MakeSegwayDismountClunk(0.20f, 0.65f);
+            _segwayLowBatClip = MakeSegwayLowBatteryBeep(0.22f, 0.45f);
+            _segwayDeadClip = MakeSegwayDeadWahWah(0.68f, 0.62f);
+            _segwayRamClip = MakeSegwayRamBonk(0.14f, 0.64f);
+            _segwayHumClip = MakeSegwayHumLoop(0.50f, 0.40f);
+
+            _segwayHumSource = gameObject.AddComponent<AudioSource>();
+            _segwayHumSource.spatialBlend = 0f;
+            _segwayHumSource.loop = true;
+            _segwayHumSource.playOnAwake = false;
+            _segwayHumSource.clip = _segwayHumClip;
+            _segwayHumSource.volume = 0f;
+            _segwayHumSource.pitch = 0.85f;
         }
 
         public void PlayShot(bool heavy = false)
@@ -115,6 +139,69 @@ namespace LetThemEat.Core
         public void PlayCrateOpen() => _source.PlayOneShot(_crateClip, 0.60f);
         public void PlayBossSpawn() => _source.PlayOneShot(_bossClip, 0.70f);
         public void PlayExplosion() => _source.PlayOneShot(_explosionClip, 0.55f);
+
+        public void PlaySegwayMount()
+        {
+            _source.pitch = UnityEngine.Random.Range(0.98f, 1.05f);
+            _source.PlayOneShot(_segwayMountClip, 0.58f);
+        }
+
+        public void PlaySegwayDismount()
+        {
+            _source.pitch = UnityEngine.Random.Range(0.92f, 1.04f);
+            _source.PlayOneShot(_segwayDismountClip, 0.62f);
+        }
+
+        public void PlaySegwayLowBattery()
+        {
+            if (Time.unscaledTime - _lastSegwayBeepTime < 0.45f) return;
+            _lastSegwayBeepTime = Time.unscaledTime;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_segwayLowBatClip, 0.42f);
+        }
+
+        public void PlaySegwayDead()
+        {
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_segwayDeadClip, 0.72f);
+            StopSegwayHum();
+        }
+
+        public void PlaySegwayRam()
+        {
+            if (Time.unscaledTime - _lastSegwayRamTime < 0.08f) return;
+            _lastSegwayRamTime = Time.unscaledTime;
+            _source.pitch = UnityEngine.Random.Range(0.88f, 1.16f);
+            _source.PlayOneShot(_segwayRamClip, 0.56f);
+        }
+
+        public void UpdateSegwayHum(bool mounted, float speedRatio, float dt)
+        {
+            if (_segwayHumSource == null) return;
+            if (!mounted)
+            {
+                _segwayHumSource.volume = Mathf.MoveTowards(_segwayHumSource.volume, 0f, dt * 3.5f);
+                if (_segwayHumSource.volume <= 0.002f && _segwayHumSource.isPlaying)
+                    _segwayHumSource.Stop();
+                return;
+            }
+
+            if (!_segwayHumSource.isPlaying)
+                _segwayHumSource.Play();
+
+            float clamped = Mathf.Clamp01(speedRatio);
+            float targetVol = clamped > 0.05f ? Mathf.Lerp(0.06f, 0.22f, clamped) : 0.025f;
+            float targetPitch = Mathf.Lerp(0.78f, 1.68f, clamped);
+            _segwayHumSource.volume = Mathf.Lerp(_segwayHumSource.volume, targetVol, Mathf.Clamp01(dt * 10f));
+            _segwayHumSource.pitch = Mathf.Lerp(_segwayHumSource.pitch, targetPitch, Mathf.Clamp01(dt * 8f));
+        }
+
+        public void StopSegwayHum()
+        {
+            if (_segwayHumSource == null) return;
+            _segwayHumSource.volume = 0f;
+            if (_segwayHumSource.isPlaying) _segwayHumSource.Stop();
+        }
 
         private AudioClip MakeSweep(float dur, float f0, float f1, float amp, bool noisy)
         {
@@ -371,6 +458,162 @@ namespace LetThemEat.Core
             }
 
             var clip = AudioClip.Create("big_splat", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeSegwayMountDing(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float f1 = t < 0.38f ? 880f : 1318.5f;
+                float f2 = f1 * 2.0f;
+                p1 += 2f * Mathf.PI * f1 / sr;
+                p2 += 2f * Mathf.PI * f2 / sr;
+                float segT = t < 0.38f ? (t / 0.38f) : ((t - 0.38f) / 0.62f);
+                float env = Mathf.Clamp01(segT / 0.04f) * Mathf.Pow(1f - segT, 1.55f);
+                float bell = Mathf.Sin(p1) * 0.72f + Mathf.Sin(p2) * 0.28f;
+                data[i] = Mathf.Clamp(bell * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("segway_mount", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeSegwayDismountClunk(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pClick = 0f, pClunk = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                // First "ka-" metallic latch click (0.00..0.32)
+                float clickEnv = t < 0.30f ? Mathf.Pow(1f - t / 0.30f, 2.4f) : 0f;
+                pClick += 2f * Mathf.PI * Mathf.Lerp(920f, 480f, Mathf.Clamp01(t / 0.30f)) / sr;
+                float click = (Mathf.Sin(pClick) * 0.55f + (UnityEngine.Random.value * 2f - 1f) * 0.35f) * clickEnv;
+
+                // Second "-clunk" hollow mechanical kickstand thump (0.32..1.00)
+                float clunkEnv = t >= 0.32f ? Mathf.Pow(1f - (t - 0.32f) / 0.68f, 2.0f) : 0f;
+                float clunkT = Mathf.Clamp01((t - 0.32f) / 0.68f);
+                pClunk += 2f * Mathf.PI * Mathf.Lerp(210f, 68f, clunkT) / sr;
+                float clunk = (Mathf.Sin(pClunk) * 0.76f + Mathf.Sin(pClunk * 2.1f) * 0.24f) * clunkEnv;
+
+                data[i] = Mathf.Clamp((click * 0.75f + clunk) * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("segway_dismount", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeSegwayLowBatteryBeep(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float phase = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                bool beep1 = t < 0.38f;
+                bool beep2 = t >= 0.52f && t < 0.90f;
+                float env = 0f;
+                if (beep1) env = Mathf.Sin((t / 0.38f) * Mathf.PI);
+                else if (beep2) env = Mathf.Sin(((t - 0.52f) / 0.38f) * Mathf.PI);
+                float freq = beep2 ? 1120f : 1280f;
+                phase += 2f * Mathf.PI * freq / sr;
+                float tone = Mathf.Sin(phase) * 0.68f + Mathf.Sign(Mathf.Sin(phase)) * 0.22f;
+                data[i] = Mathf.Clamp(tone * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("segway_low_bat", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeSegwayDeadWahWah(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float phase = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float freq;
+                float segEnv;
+                if (t < 0.30f)
+                {
+                    float u = t / 0.30f;
+                    freq = Mathf.Lerp(415f, 380f, u);
+                    segEnv = Mathf.Sin(u * Mathf.PI) * 0.95f;
+                }
+                else if (t < 0.60f)
+                {
+                    float u = (t - 0.30f) / 0.30f;
+                    freq = Mathf.Lerp(360f, 320f, u);
+                    segEnv = Mathf.Sin(u * Mathf.PI) * 0.95f;
+                }
+                else
+                {
+                    float u = (t - 0.60f) / 0.40f;
+                    float vib = Mathf.Sin(u * 18f * Mathf.PI) * 14f * (1f - u * 0.5f);
+                    freq = Mathf.Lerp(290f, 145f, u) + vib;
+                    segEnv = Mathf.Pow(1f - u, 1.15f);
+                }
+                phase += 2f * Mathf.PI * freq / sr;
+                float brass = Mathf.Sin(phase) * 0.62f + Mathf.Sin(phase * 2f) * 0.26f + Mathf.Sign(Mathf.Sin(phase)) * 0.14f;
+                data[i] = Mathf.Clamp(brass * segEnv * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("segway_dead", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeSegwayRamBonk(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float phase = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float freq = Mathf.Lerp(210f, 72f, Mathf.Pow(t, 0.6f));
+                phase += 2f * Mathf.PI * freq / sr;
+                float env = Mathf.Pow(1f - t, 1.9f);
+                float thud = Mathf.Sin(phase) * 0.72f + (UnityEngine.Random.value * 2f - 1f) * 0.25f;
+                data[i] = Mathf.Clamp(thud * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("segway_ram", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeSegwayHumLoop(float dur, float amp)
+        {
+            int sr = 22050;
+            // Exact integer number of cycles for seamless zero-click looping
+            float baseFreq = 110f;
+            int cycles = Mathf.Max(8, Mathf.RoundToInt(baseFreq * dur));
+            int n = Mathf.RoundToInt((cycles / baseFreq) * sr);
+            float[] data = new float[n];
+            for (int i = 0; i < n; i++)
+            {
+                float frac = i / (float)n;
+                float p1 = 2f * Mathf.PI * cycles * frac;
+                float p2 = 2f * Mathf.PI * (cycles * 2) * frac;
+                float p3 = 2f * Mathf.PI * (cycles * 3) * frac;
+                float pWhir = 2f * Mathf.PI * (cycles * 5) * frac;
+                float sig = Mathf.Sin(p1) * 0.45f + Mathf.Sin(p2) * 0.28f + Mathf.Sin(p3) * 0.14f + Mathf.Sin(pWhir) * 0.08f;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("segway_hum", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

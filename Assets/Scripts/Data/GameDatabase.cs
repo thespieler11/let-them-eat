@@ -26,6 +26,12 @@ namespace LetThemEat.Data
         public float NanoTechRechargeDelay = 3.5f;
         public float NanoTechRechargeRate = 8.0f;
 
+        // Mall Cop Segway world vehicle tunables
+        public SegwayConfig Segway = new SegwayConfig();
+
+        // Control styles & twin-stick tunables (spec 013 — unlimited ammo, fire-rate/cooldown only)
+        public ControlConfig Controls = new ControlConfig();
+
         public readonly List<CharacterData> Characters = new List<CharacterData>();
         public readonly List<WeaponData> Weapons = new List<WeaponData>();
         public readonly List<ItemData> Items = new List<ItemData>();

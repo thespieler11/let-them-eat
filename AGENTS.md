@@ -9,7 +9,7 @@ Welcome, AI collaborator (Antigravity, Grok Bot, or future agent). Read this fil
 ## 1. Project Vision
 **Let. Them. Eat.** is a bright, cheeky, low-poly **3D zombie roguelite** combining:
 - **Grounded 3D movement & verticality** (crisp mild-hop vaulting over the Grand Court fountain rim, concourse planters/benches, and 2F balcony railings, slope-boosted escalator sliding, and tactical 2nd-story balcony drop-escapes with fall damage),
-- **Classic Twin-Stick Shooter aiming** (high elevated camera, manual 360° aiming & firing), and
+- **Dual Control Styles & Unlimited Ammo** (high elevated camera with player-selectable **`AUTO AIM`** 180° closest-first cone or true **`MANUAL TWIN-STICK`** 360° aiming + optional Auto-Fire, full KBM & Gamepad support, and **zero ammo/reload mechanics**), and
 - **Survivor.io-style "HackJob" weapon evolutions** (grounded everyday weapons duct-taped with mall catalysts into ridiculous over-the-top contraptions),
 all set inside a glossy, brightly lit, procedurally generated **2-story American Megamall** inspired by **Woodfield Mall** and **Mall of America**.
 
@@ -76,11 +76,16 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
   - **Unity 6:** `MallGenerator.FoodCourts` (`List<FoodCourtZone>`), `FoodCourtZone`, `LootManager.FoodPickups` (`List<FoodPickup>`), `FoodPickup`, and `AudioSynth.PlayChomp()`.
   - **WebGL2 (`WebPrototype/index.html`):** `mall.foodCourts`, `mall.foodPickups`, and `SFX.chomp()`.
 
-### Elevated Camera, Twin-Stick Controls & Grounded Mild Hop (`PlayerController.cs`)
-- **Camera:** High elevated view (`48°` pitch), rotatable via `Q`/`E` or Right-Mouse drag.
-- **Move (Left Stick):** `WASD` relative to camera yaw.
-- **Aim & Shoot (Right Stick):** Mouse cursor raycasts onto the player's current floor plane (`Y = player.y + 0.8f`) with a rotating 3D floor reticle; hold **Left Mouse Button** to fire strictly toward the reticle. **Arrow Keys** also work as pure twin-stick aim+fire. *(WebPrototype additionally provides an `[AUTO-FIRE: OFF]` toggle defaulting to OFF.)*
-- **Mild Grounded Hop (`Space`) & Interact:** `Space` performs a crisp, single low hop (~`1.38` units apex; `Velocity.y = 8.8f` / `vy = 8.8`, gravity `28f`, `baseExtraJumps = 0` on all 4 survivors) designed to vault low mall obstacles — **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2F glass balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics. `Shift` / `Ctrl` = Slope-boosted Escalator Slide; **`F`** = Breach nearby closed Double Glass Mall Door (also clickable HUD prompt in `WebPrototype/index.html`).
+### Elevated Camera, Control Styles (`AUTO AIM` & `MANUAL TWIN-STICK`), Gamepad, No-Ammo Rule & Grounded Mild Hop (`PlayerController.cs`, `WeaponSystem.cs`, `GameHUD.cs`)
+- **No-Ammo Invariant:** **No ammo mechanic — unlimited ammo for every weapon.** Never add ammo counts, magazines, reloads, ammo pickups, or "out of ammo" states anywhere in code, HUD, docs, items, or icons; weapons use fire-rate / cooldown only. *(The `'GUNS & AMMO'` gated storefront sign is pure decoration text with zero ammo loot.)*
+- **Camera:** High elevated view (`48°` pitch), rotatable via `Q`/`E`, Right-Mouse drag, or gamepad `LB`/`RB`.
+- **Two Control Styles (Persisted & Live-Switchable):**
+  - **`AUTO AIM` *(default for new players)*:** Move with `WASD` / `LS` (smoothed last non-zero movement sets facing, overridden whenever `RS` or Mouse-while-firing gives aim input). Each equipped weapon (plus `Guns Trikimbo` 3rd arm & `Guns Goro` lower arms copying their source weapon's targeting) auto-fires at the closest living zombie in a **`180°` forward cone (`±90°` of facing)** within `weapon.range` (with `autoSpreadTargets = true` optional 2nd-closest spread for non-piercing, non-AoE dual weapons; melee **Brass Knuckles** punches targets in cone reach; **Flame Thrower** / **Horde Hoover** aim at nearest in cone; **Chastity Belt** aura unchanged). Holding the trigger (`RT` / `LMB` / Arrow Keys) overrides auto-aim along current aim input while held. Draws a faint `180°` floor cone (`showAutoCone = true`) + target ring/crosshair.
+  - **`MANUAL TWIN-STICK`:** True twin-stick — `WASD` / `LS` move; Mouse cursor (raycast onto `Y = player.y + 0.8f` with 3D floor reticle) / `RS` (`aimDeadzone = 0.25`) aim independently of movement; fire with **`RT`** (`> 0.3`), **`LMB`**, or **Arrow Keys**. Includes an optional **Manual Auto-Fire** toggle (`ON`/`OFF`, default `OFF`) that pulls the trigger automatically whenever aim input is active (manual trigger always works too).
+- **Toggles, Menus, HUD & Persistence:** Switch live in-run via **`T`** / Xbox **`Back`** (button 8) for Auto↔Manual and **`Y`** / Xbox **`Y`** (button 3) for Manual Auto-Fire; also selectable on **Character Select** & **Pause Menu** with a compact HUD mode badge (`AUTO AIM`, `MANUAL`, `MANUAL + AUTO-FIRE`) and switch toast. Persists via `localStorage` (`lte_controls_v1`) in `WebPrototype/index.html` and `PlayerPrefs` in Unity 6.
+- **Standard Xbox / Web Gamepad Mapping (Non-Conflicting):** `LS` move · `RS` aim · `RT` fire/manual override · `A` (0) hop · `B` (1) slide · `X` (2) interact `[F]` · `Y` (3) manual auto-fire toggle · `LB`/`RB` (4/5) camera yaw · `Back` (8) mode toggle · `Start` (9) pause. Works identically while riding Mall Cop Segways.
+- **Tunables & Debug Helpers:** Data-driven config (`autoConeHalfAngleDeg = 90`, `autoTargetRange = weapon.range`, `autoSpreadTargets = true`, `triggerThreshold = 0.3`, `aimDeadzone = 0.25`, `showAutoCone = true`, default `aimMode = AUTO`, `manualAutoFire = false`); Web `window.__LTE_DEBUG__` (`setAimMode`, `setManualAutoFire`, `getControls`, optional `setFakeGamepad`) and matching Unity `Debug*` methods.
+- **Mild Grounded Hop (`Space` / `A`) & Interact:** `Space` / `A` performs a crisp, single low hop (~`1.38` units apex; `Velocity.y = 8.8f` / `vy = 8.8`, gravity `28f`, `baseExtraJumps = 0` on all 4 survivors) designed to vault low mall obstacles — **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2F glass balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics. `Shift` / `Ctrl` / `B` = Slope-boosted Escalator Slide; **`F` / `X`** = Breach nearby closed Double Glass Mall Door (also clickable HUD prompt in `WebPrototype/index.html`) or mount/dismount a nearby **Mall Cop Segway** (hop & slide disabled while mounted).
 - **2nd-Floor Fall Damage (`drop >= 3.2u`):** Tracks airborne peak (`_airPeakY` / `run.airPeakY`) and computes `drop = airPeakY - floorY` on landing. Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`) deals tactical Fall Damage (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, ~`18–20` HP before cushioning — meaningful under finite Food Court healing!), triggers `AudioSynth.PlayLandThud()` / `SFX.thud()` + camera shake + red `-XX FALL!` warning (`LastFallDamageText` / `LastFallDamageTimer`). Normal flat hops and fountain/planter hops take **zero** fall damage.
 - **Grounded Mobility & Cushioning (`RunStats.FallDamageResist` clamped `0..0.75f`, `RunStats.JumpBoost`):**
   - **`Nitro Cart Wheels`:** `+35%` Airborne Damage, `+20%` Slide Boost, `-30%` Fall Damage.
@@ -120,6 +125,14 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
 - **Smart Slot-Aware Drafts & Levelable Items:** Equipped items level up (`EquippedItem` levels) scaled by rarity multipliers. Drafts NEVER offer unowned weapons at `2/2` or unowned items at `4/4`; at `2/2` & `4/4`, 100% of gear cards roll rarity-scaled upgrades for equipped weapons/items (plus any ready HackJob).
 - **Canonical Icon Gags (Preserve!):** Keep **Silver Spraypaint** rendered as a metallic silver spray can with a **crinkled brown paper bag** tucked behind it, **Guns Trikimbo** rendered as a **crudely drawn *Call of Duty: Modern Warfare 2* Xbox 360 game box parody** (lime-green top banner, wonky white plastic case, blocky dusty-tan soldier, scrawled `"MW2"`/`"360"`), and **Guns Goro** as a cheeky 4-armed Goro-style torso brandishing 4 smoking guns (`IconGenerator.cs` & inline SVGs in `WebPrototype/index.html`).
 
+### Mall Cop Segways (`Vehicles/SegwayManager.cs`, `PlayerController.cs`, `MallGenerator.cs`, `HordeManager.cs`, `LootManager.cs`, `AudioSynth.cs`, `GameHUD.cs`)
+- **World Vehicles — NOT Weapons, Items, or Pickups:** Segways are **world vehicles** that never take a `2/2` weapon slot or `4/4` item slot. Multiple Segways exist in the mall simultaneously; the player can mount and dismount any charged parked Segway at will.
+- **Mount / Dismount & Park Anywhere (`[F]`):** Shares `[F]` with Double Glass Mall Doors (`[F] Ride Segway (XX%)` within `~2.2u` when unmounted; `[F] Park Segway` while mounted). Dismounting is instant anywhere (nudged clear of walls/shutters), leaving the Segway parked where you left it facing your direction; zombies ignore parked Segways (non-solid prop).
+- **Per-Segway Finite Battery (Drains Only While Riding — Never Recharges):** Each Segway has an independent `0–100%` battery (`segwayBatteryMax = 100`; world spawns `70–100%`, rare chest spawns `100%`). Battery drains **only while mounted** (`drainPerSecMoving = 2.0`, ~50s continuous riding; `0.2/s` mounted idle) and **never recharges or regenerates** when parked. Hitting `0%` auto-dismounts the player (`BATTERY DEAD` floating text + dead SFX) and leaves a permanent non-rideable dead husk (grey battery, beacon off).
+- **Riding, Ramming & Mounted Restrictions:** `×1.85` move speed (tunable) with smooth accel/decel, wider turning, and lean tilt. **Hop (`Space`/`A`) and Escalator Slide (`Shift`/`Ctrl`/`B`) are disabled while mounted.** Escalators/floor transitions work as normal movement; 2F railings still block (no drops/fall damage while mounted). Both control styles (`AUTO AIM` and `MANUAL TWIN-STICK`) and weapon firing remain fully active, and the player takes normal zombie damage (no extra protection). Ramming regular zombies at speed knocks them back and deals small tunable damage (`rammingDamage`, `0.6s` per-zombie cooldown; never kills bosses outright; zero self-damage).
+- **Visuals, Spawning, HUD & SFX:** Stylized mall-cop toon Segway PT (white/navy body, flashing yellow-orange beacon, chunky treaded tires, black T-handlebar, front headlight, `"SECURITY"` sticker, 4-bar handlebar LED blinking `<15%`, nearby world-space charge readout). Procedurally spawns `~10–12` per run across the 4 concourse wings, Grand Court fountain, Anchor entrances, and 2F escalator tops (plus `chestSegwayChance ≈ 0.04` rare `100%` spawn beside non-food-court chests; **never** inside gated stores or Food Courts). Mounted HUD battery bar (`🔋 XX%`), nearby `%` labels (`within 6u`), Mall Radar Segway dots, and synthesized SFX (ding, speed-pitched hum, low-battery beeps, dead wah-wah, dismount ka-clunk).
+- **Data-Driven Config & Debug Helpers:** Tunables live in `SegwayConfig` / `GameData` (Unity `Assets/Scripts/Vehicles/SegwayManager.cs`) and `SEGWAY_CONFIG` (WebGL2), with matching `Debug*` (Unity) and `window.__LTE_DEBUG__` (`spawnSegway`, `getSegways`, `mountNearestSegway`, `dismountSegway`, `getSegwayState`) helpers.
+
 ---
 
 ## 3. Repository File Map
@@ -143,7 +156,9 @@ LetThemEat/
 │       ├── 007-food-courts-finite-healing.md         # No-loot Food Courts (1F/2F), finite food & zero passive regen
 │       ├── 008-mild-hop-fountain-fall-damage.md      # Mild hop, hoppable fountain/planters/2F railings & 2F fall damage
 │       ├── 009-zombie-stumble-and-2f-splat.md        # Clumsy zombie low-wall stumble & 2F railing splat deaths
-│       └── 010-weapon-roster-and-pickups.md          # 9-weapon roster, 9 HackJobs (incl. HUNKY SUIT, GOD'S GIFT, Guns Goro), catalysts & slot-free Small Stackable Pickups
+│       ├── 010-weapon-roster-and-pickups.md          # 9-weapon roster, 9 HackJobs (incl. HUNKY SUIT, GOD'S GIFT, Guns Goro), catalysts & slot-free Small Stackable Pickups
+│       ├── 012-mall-cop-segways.md                   # Mall Cop Segways temporary world vehicles, finite battery, ramming & mounted rules
+│       └── 013-control-styles-and-no-ammo.md         # AUTO AIM (180° cone) & MANUAL TWIN-STICK (+ Auto-Fire), Gamepad support, persistence & No-Ammo invariant
 ├── .github/
 │   ├── ISSUE_TEMPLATE/agent-task.md    # Structured agent task issue template
 │   └── PULL_REQUEST_TEMPLATE.md        # PR template with agent routing & verification
@@ -157,23 +172,25 @@ LetThemEat/
 │       │   ├── GameBootstrap.cs        # Zero-setup runtime scene builder
 │       │   ├── GameManager.cs          # Run loop, slot-aware drafts, 9 HackJobs (weapon->weapon & weapon+item->item), Risk Shrines
 │       │   ├── RunStats.cs             # Player stats, inventory, HUNKY SUIT slow regen, NanoTech shield, Small Pickup stacks, FallDamageResist
-│       │   └── AudioSynth.cs           # Procedural PCM sound effects (incl. PlayChomp, PlayLandThud, PlayBigSplat)
+│       │   └── AudioSynth.cs           # Procedural PCM sound effects (incl. PlayChomp, PlayLandThud, PlayBigSplat, Segway SFX)
 │       ├── Data/
 │       │   ├── GameData.cs             # Enums (9 WeaponId, Catalyst/Utility ItemId, SmallPickupId) & data definitions
 │       │   └── GameDatabase.cs         # 4 Characters, 9 Weapons, 9 HackJobs, Catalyst/Utility Items, Small Stackable Pickups, Tomes
 │       ├── Mall/
-│       │   ├── MallGenerator.cs        # 2-story procedural mall, IsLowObstacle/IsRailing walls, destructible shutters, anchors, Food Courts, Backrooms door
+│       │   ├── MallGenerator.cs        # 2-story procedural mall, IsLowObstacle/IsRailing walls, destructible shutters, anchors, Food Courts, Segway spawn points, Backrooms door
 │       │   └── MallNavGrid.cs          # Floor 1 BFS flow-field pathfinding (traverses low obstacles)
 │       ├── Player/
-│       │   └── PlayerController.cs     # Twin-stick aim, camera, mild hop, 2F fall damage, slide, 3D weapon hands / Trikimbo / Goro arms
+│       │   └── PlayerController.cs     # AUTO AIM / MANUAL TWIN-STICK + Gamepad input, persisted control settings, camera, mild hop, 2F fall damage, slide, Segway riding (hop/slide disabled), 3D weapon hands / Trikimbo / Goro arms
+│       ├── Vehicles/
+│       │   └── SegwayManager.cs        # Mall Cop Segways: world-vehicle spawning, [F] mount/dismount, finite per-Segway battery, dead husks, ramming & toon visuals
 │       ├── Horde/
-│       │   └── HordeManager.cs         # GPU-instanced 1,000+ zombies, low-wall stumble, 2F railing splat & decals, ambushes
+│       │   └── HordeManager.cs         # GPU-instanced 1,000+ zombies, low-wall stumble, 2F railing splat & decals, Segway ram knockback, ambushes
 │       ├── Combat/
-│       │   ├── WeaponSystem.cs         # 9 base weapons + HackJob firing (burn, fireballs, stars, pull cone, aura), GOD'S GIFT baby companions, pickup passives
-│       │   └── LootManager.cs          # Instanced XP gems, chests (mostly Small Stackable Pickups), 3-choice crates, Risk Shrines, finite FoodPickups
+│       │   ├── WeaponSystem.cs         # Unlimited-ammo 9 base weapons + HackJob firing (180° cone auto-aim & manual twin-stick, burn, fireballs, stars, pull cone, aura), GOD'S GIFT baby companions, pickup passives
+│       │   └── LootManager.cs          # Instanced XP gems, chests (mostly Small Stackable Pickups + rare Segway spawn), 3-choice crates, Risk Shrines, finite FoodPickups
 │       └── UI/
 │           ├── IconGenerator.cs        # Procedural 64x64 cartoon icons (all 9 catalysts incl. paper bag & MW2 box, weapons, pickups)
-│           └── GameHUD.cs              # HUD, Small Pickup stack strip, 1F/2F Mall Radar, draft cards, menus
+│           └── GameHUD.cs              # HUD, control-style badge/toggles, Small Pickup stack strip, Segway battery bar/prompts, 1F/2F Mall Radar, draft cards, menus
 ├── Packages/manifest.json              # Unity 6 URP 17.0.3 package manifest
 ├── ProjectSettings/ProjectVersion.txt  # Unity 6000.0.28f1
 └── WebPrototype/index.html             # Instant-play pure WebGL2 3D browser prototype
@@ -187,6 +204,7 @@ LetThemEat/
 3. **Keep Height-Aware 2-Story Collision Intact:** Always pass entity `y` into `MallGenerator.ResolveWallsXZ(x, z, radius, y)` and `MallGenerator.SampleFloorHeight(x, z, out normal, y)` so Floor 1 and Floor 2 (`SecondFloorY = 4.6f`) never fight each other.
 4. **WebPrototype Self-Containment:** Keep `WebPrototype/index.html` pure WebGL2 + inline SVG icons + inline SVG favicon with zero external 3D engine CDNs (only Tailwind CSS is allowed if already present).
 5. **Preserve Unrelated Comments & Flavor:** Do not strip docstrings, humor text, or `TODO(Backrooms)` markers unless implementing the corresponding feature.
+6. **No Ammo Mechanic:** Unlimited ammo for every weapon — never introduce ammo counters, magazines, reloads, ammo pickups, or "out of ammo" states anywhere (fire-rate / cooldown only; `'GUNS & AMMO'` store sign is pure decoration).
 
 ---
 

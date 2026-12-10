@@ -121,6 +121,7 @@ namespace LetThemEat.Horde
         private float _breachSurgeTimer = 18f;
         private float _doorHintCooldown;
         private int _bossCycle;
+        private readonly float[] _lastRamTimes = new float[MaxZombies];
 
         public void Initialize(MallGenerator mall, PlayerController player, RunStats stats)
         {
@@ -130,7 +131,11 @@ namespace LetThemEat.Horde
             _navGrid = new MallNavGrid(mall, 2.0f);
             _navGrid.RebuildFlowField(player.transform.position);
 
-            for (int i = 0; i < MaxZombies; i++) Zombies[i].Alive = false;
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                Zombies[i].Alive = false;
+                _lastRamTimes[i] = -10f;
+            }
             for (int i = 0; i < MaxSplats; i++) _splats[i].Active = false;
             _splatWriteCursor = 0;
             AliveCount = 0;
@@ -210,11 +215,11 @@ namespace LetThemEat.Horde
             _splatMpb = new MaterialPropertyBlock();
         }
 
-        public void Tick(float dt)
+        public void Tick(float dt, bool interactConsumed = false)
         {
             if (_player == null || _stats == null) return;
 
-            UpdateGlassDoorsAndBreaches(dt);
+            UpdateGlassDoorsAndBreaches(dt, interactConsumed);
 
             // Refresh BFS Flow-Field ~5 times per second so zombies pour around corners & into store doors!
             _flowRefreshTimer -= dt;
@@ -275,7 +280,7 @@ namespace LetThemEat.Horde
             RenderInstancedHorde();
         }
 
-        private void UpdateGlassDoorsAndBreaches(float dt)
+        private void UpdateGlassDoorsAndBreaches(float dt, bool interactConsumed)
         {
             if (_mall == null || _mall.GlassDoors == null || _mall.GlassDoors.Count == 0) return;
 
@@ -327,7 +332,7 @@ namespace LetThemEat.Horde
                     OnAnnouncement?.Invoke($"[F] OPEN {nearDoor.DoorName} — UNLEASH HORDE (+25% XP, +15% LUCK, CRATE!)");
                 }
 
-                if (Input.GetKeyDown(KeyCode.F))
+                if (!interactConsumed && ControlInput.InteractDown)
                 {
                     BreachGlassDoor(NearestClosedDoorIndex);
                 }
@@ -839,10 +844,11 @@ namespace LetThemEat.Horde
                     z.VerticalVel = 0f;
                 }
 
-                // Player contact damage (skip if tumbling in mid-air or if player jumped cleanly over / is on another floor!)
+                // Player contact damage (skip if tumbling in mid-air, just rammed by Segway, or on another floor!)
                 float contactDist = z.Radius + 0.58f;
                 float dy = pPos.y - z.Position.y;
-                if (!z.FallingFrom2F && distToPlayer < contactDist && dy > -1.8f && dy < z.Scale * 1.45f)
+                bool recentlyRammed = (Time.time - _lastRamTimes[i]) < 0.35f;
+                if (!z.FallingFrom2F && !recentlyRammed && distToPlayer < contactDist && dy > -1.8f && dy < z.Scale * 1.45f)
                 {
                     Vector3 pushDir = new Vector3(pPos.x - z.Position.x, 0f, pPos.z - z.Position.z);
                     if (_player.TryTakeDamage(z.Damage, pushDir, out float thorns))
@@ -986,6 +992,66 @@ namespace LetThemEat.Horde
                 return true;
             }
             return false;
+        }
+
+        /// <summary>
+        /// Mall Cop Segway ramming hook: knocks back zombies hit at speed and deals small damage
+        /// (per-zombie cooldown, never kills minibosses outright, no damage to player).
+        /// </summary>
+        public int ApplySegwayRam(
+            Vector3 segwayPos,
+            Vector3 moveDir,
+            float speed,
+            float radius,
+            float damage,
+            float knockback,
+            float perZombieCooldown)
+        {
+            if (_player == null || _stats == null) return 0;
+            float now = Time.time;
+            Vector3 flatDir = new Vector3(moveDir.x, 0f, moveDir.z);
+            if (flatDir.sqrMagnitude > 0.001f) flatDir.Normalize();
+            float speedBonus = Mathf.Clamp(speed / 12f, 0.85f, 1.65f);
+            int hits = 0;
+
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (!Zombies[i].Alive) continue;
+                ref var z = ref Zombies[i];
+                if (z.FallingFrom2F) continue;
+                if (now - _lastRamTimes[i] < perZombieCooldown) continue;
+                if (Mathf.Abs(z.Position.y - segwayPos.y) > 1.85f) continue;
+
+                float dx = z.Position.x - segwayPos.x;
+                float dz = z.Position.z - segwayPos.z;
+                float hitR = z.Radius + radius;
+                float dSq = dx * dx + dz * dz;
+                if (dSq > hitR * hitR) continue;
+
+                _lastRamTimes[i] = now;
+                hits++;
+
+                Vector3 away = dSq > 0.0004f ? new Vector3(dx, 0f, dz).normalized : flatDir;
+                Vector3 impulseDir = (flatDir * 0.65f + away * 0.35f);
+                if (impulseDir.sqrMagnitude < 0.001f) impulseDir = away;
+                impulseDir.Normalize();
+                Vector3 knockImpulse = impulseDir * (knockback * speedBonus);
+
+                if (z.IsBoss)
+                {
+                    // Never kill bosses outright from Segway ramming; chip safely & nudge
+                    float safeChip = Mathf.Max(0f, Mathf.Min(damage * 0.45f, z.Hp - 1f));
+                    z.Hp -= safeChip;
+                    z.HitFlash = 0.65f;
+                    z.KnockVel += knockImpulse * 0.25f;
+                }
+                else
+                {
+                    DamageZombie(i, damage, knockImpulse, canProcItems: false);
+                }
+            }
+
+            return hits;
         }
 
         private void SpawnSplatDecal(Vector3 pos, float zombieScale)

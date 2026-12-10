@@ -75,9 +75,10 @@ namespace LetThemEat.Combat
     }
 
     /// <summary>
-    /// Twin-stick weapon system supporting all 9 authoritative Weapons, their 5 Weapon HackJobs,
-    /// GOD'S GIFT diaper baby companions, Guns Trikimbo / Guns Goro extra arms,
-    /// and the 3 mild slot-free Small Stackable Pickup passives (Tiny Orbiting Fork, Party Popper, Mini Mouse-Trap).
+    /// Auto-Aim (180° forward cone) + Manual Twin-Stick weapon system supporting all 9 authoritative Weapons,
+    /// their 5 Weapon HackJobs, GOD'S GIFT diaper baby companions, Guns Trikimbo / Guns Goro extra arms,
+    /// and the 3 mild slot-free Small Stackable Pickup passives.
+    /// NO-AMMO INVARIANT: every weapon has unlimited ammo and uses fire-rate/cooldown only.
     /// </summary>
     public class WeaponSystem : MonoBehaviour
     {
@@ -117,10 +118,33 @@ namespace LetThemEat.Combat
         private float _goroRightTimer;
         private float _goroLeftTimer;
 
+        // Per-weapon-slot Auto-Aim / Manual targeting state
+        private readonly int[] _slotAutoTargetIdx = new int[RunStats.MaxWeaponSlots];
+        private readonly Vector3[] _slotAimDirs = new Vector3[RunStats.MaxWeaponSlots];
+        private readonly bool[] _slotShouldFire = new bool[RunStats.MaxWeaponSlots];
+        public bool IsAnyWeaponFiring { get; private set; }
+
         // Small Stackable Pickup passive timers
         private float _forkTickTimer;
         private float _partyPopperTimer;
         private float _mouseTrapTimer;
+
+        public int[] GetCurrentAutoTargetIds()
+        {
+            int count = 0;
+            for (int i = 0; i < _slotAutoTargetIdx.Length; i++)
+            {
+                if (_slotAutoTargetIdx[i] >= 0) count++;
+            }
+            if (count == 0) return System.Array.Empty<int>();
+            var ids = new int[count];
+            int cursor = 0;
+            for (int i = 0; i < _slotAutoTargetIdx.Length; i++)
+            {
+                if (_slotAutoTargetIdx[i] >= 0) ids[cursor++] = _slotAutoTargetIdx[i];
+            }
+            return ids;
+        }
 
         public void Initialize(PlayerController player, RunStats stats, HordeManager horde, MallGenerator mall, GameDatabase db = null)
         {
@@ -137,6 +161,13 @@ namespace LetThemEat.Combat
             _partyPopperTimer = 2.5f;
             _mouseTrapTimer = 3.0f;
             _auraFlash = 0f;
+            IsAnyWeaponFiring = false;
+            for (int i = 0; i < RunStats.MaxWeaponSlots; i++)
+            {
+                _slotAutoTargetIdx[i] = -1;
+                _slotAimDirs[i] = Vector3.forward;
+                _slotShouldFire[i] = false;
+            }
 
             for (int i = 0; i < MaxProjectiles; i++) _projs[i].Active = false;
             for (int i = 0; i < MaxFirePools; i++) _pools[i].Active = false;
@@ -163,21 +194,25 @@ namespace LetThemEat.Combat
             _orbitAngle += dt * 4.4f;
             if (_auraFlash > 0f) _auraFlash = Mathf.Max(0f, _auraFlash - dt * 3f);
 
+            ResolveWeaponTargeting();
+
             // Main Dual-Wielding Arms: Slot 0 = Right Hand, Slot 1 = Left Hand
-            for (int i = 0; i < _stats.Weapons.Count; i++)
+            int weaponCount = Mathf.Min(_stats.Weapons.Count, RunStats.MaxWeaponSlots);
+            for (int i = 0; i < weaponCount; i++)
             {
                 var w = _stats.Weapons[i];
                 w.Timer -= dt;
-                if (w.Timer <= 0f && (_player.IsFiring || w.Data.isAura))
+                if (w.Timer <= 0f && _slotShouldFire[i])
                 {
                     float cd = (w.Data.baseCooldown * w.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
                     w.Timer = Mathf.Max(0.06f, cd);
                     int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
-                    FireWeapon(w, armIdx, 1f, playSound: true);
+                    FireWeapon(w, armIdx, _slotAimDirs[i], 1f, playSound: true);
                 }
             }
 
             // Extra-Arm Firing: Guns Goro (4 Arms!) OR Guns Trikimbo (3rd Gut Arm!)
+            // Extra arms copy their source weapon's Auto/Manual targeting!
             if (_stats.HasGunsGoro)
             {
                 TickExtraArm(ref _goroRightTimer, _stats.GetGoroLowerRightTarget(), PlayerController.ArmGoroRight, _stats.ExtraArmDamageMult, dt);
@@ -198,19 +233,260 @@ namespace LetThemEat.Combat
             RenderProjectiles();
         }
 
+        private float GetWeaponEffectiveRange(EquippedWeapon w)
+        {
+            if (w == null || w.Data == null) return 0f;
+            float size = w.Data.baseSize * w.SizeBonus * (_stats != null ? _stats.SizeMult : 1f);
+            float hjMult = w.IsHackJob ? w.Data.hackJobRangeMult : 1f;
+            switch (w.Data.behavior)
+            {
+                case WeaponBehaviorKind.MeleeArc:
+                    return w.Data.baseRange * size;
+                case WeaponBehaviorKind.FlameCone:
+                    return w.Data.baseRange * size * hjMult;
+                case WeaponBehaviorKind.DefensiveAura:
+                    return w.Data.baseRange * size;
+                default:
+                    return w.Data.baseRange * hjMult;
+            }
+        }
+
+        private static bool IsSingleTargetAutoSpreadEligible(EquippedWeapon w)
+        {
+            if (w == null || w.Data == null || w.Data.isAura) return false;
+            bool hj = w.IsHackJob;
+            int pierce = hj ? w.Data.hackJobPierce : w.Data.basePierce;
+            float expRad = hj ? w.Data.hackJobExplosionRadius : w.Data.explosionRadius;
+            if (pierce > 0 || expRad > 0.05f) return false;
+
+            switch (w.Data.behavior)
+            {
+                case WeaponBehaviorKind.Pistol:
+                case WeaponBehaviorKind.AutoRifle:
+                case WeaponBehaviorKind.Smg:
+                    return true;
+                default:
+                    return false;
+            }
+        }
+
+        private void FindClosestTwoInCone(Vector3 origin, Vector3 facingXZ, float maxRange, float cosHalfAngle, out int closestIdx, out int secondIdx)
+        {
+            closestIdx = -1;
+            secondIdx = -1;
+            if (_horde == null) return;
+
+            float bestSq = float.MaxValue;
+            float secondSq = float.MaxValue;
+            float cosThresh = cosHalfAngle - 0.001f;
+
+            for (int i = 0; i < HordeManager.MaxZombies; i++)
+            {
+                if (!_horde.Zombies[i].Alive) continue;
+                Vector3 zPos = _horde.Zombies[i].Position;
+                if (Mathf.Abs(zPos.y - origin.y) > 3.2f) continue;
+
+                float dx = zPos.x - origin.x;
+                float dz = zPos.z - origin.z;
+                float dSq = dx * dx + dz * dz;
+                float effRange = maxRange + _horde.Zombies[i].Radius;
+                if (dSq > effRange * effRange) continue;
+
+                if (dSq > 0.0001f)
+                {
+                    float invDist = 1f / Mathf.Sqrt(dSq);
+                    float dot = (dx * facingXZ.x + dz * facingXZ.z) * invDist;
+                    if (dot < cosThresh) continue;
+                }
+
+                if (dSq < bestSq)
+                {
+                    secondSq = bestSq;
+                    secondIdx = closestIdx;
+                    bestSq = dSq;
+                    closestIdx = i;
+                }
+                else if (dSq < secondSq)
+                {
+                    secondSq = dSq;
+                    secondIdx = i;
+                }
+            }
+        }
+
+        private void ResolveWeaponTargeting()
+        {
+            ControlConfig cfg = _player.ControlCfg ?? (_db != null ? _db.Controls : null);
+            bool isAutoMode = _player.AimMode == AimControlMode.Auto && !_player.IsManualOverrideActive;
+
+            Vector3 facingXZ = _player.FacingDirection;
+            facingXZ.y = 0f;
+            if (facingXZ.sqrMagnitude < 0.001f) facingXZ = Vector3.forward;
+            facingXZ.Normalize();
+
+            Vector3 manualAimXZ = _player.AimDirection;
+            manualAimXZ.y = 0f;
+            if (manualAimXZ.sqrMagnitude < 0.001f) manualAimXZ = facingXZ;
+            manualAimXZ.Normalize();
+
+            _player.ClearArmAimDirections();
+            for (int i = 0; i < RunStats.MaxWeaponSlots; i++)
+            {
+                _slotAutoTargetIdx[i] = -1;
+                _slotAimDirs[i] = isAutoMode ? facingXZ : manualAimXZ;
+                _slotShouldFire[i] = false;
+            }
+
+            int weaponCount = Mathf.Min(_stats.Weapons.Count, RunStats.MaxWeaponSlots);
+
+            if (!isAutoMode)
+            {
+                // MANUAL TWIN-STICK or AUTO-MODE MANUAL TRIGGER OVERRIDE
+                for (int i = 0; i < weaponCount; i++)
+                {
+                    var w = _stats.Weapons[i];
+                    _slotAimDirs[i] = manualAimXZ;
+                    _slotShouldFire[i] = _player.IsFiring || w.Data.isAura;
+                }
+                IsAnyWeaponFiring = _player.IsFiring;
+                _player.UpdateAutoConeVisual(0f, visible: false);
+                _player.UpdateAutoTargetRings(false, Vector3.zero, 0.5f, false, Vector3.zero, 0.5f);
+                return;
+            }
+
+            // AUTO AIM MODE: closest living zombie in 180° forward cone (±autoConeHalfAngleDeg) per weapon
+            float halfAngleDeg = cfg != null ? cfg.autoConeHalfAngleDeg : 90f;
+            float cosHalf = Mathf.Cos(Mathf.Clamp(halfAngleDeg, 1f, 180f) * Mathf.Deg2Rad);
+            bool spreadTargets = cfg == null || cfg.autoSpreadTargets;
+
+            Vector3 pPos = _player.transform.position;
+            float maxDisplayRange = 0f;
+            bool anyAutoLocked = false;
+            bool hasPrimaryAim = false;
+            Vector3 primaryAutoAim = facingXZ;
+
+            for (int i = 0; i < weaponCount; i++)
+            {
+                var w = _stats.Weapons[i];
+                float wRange = GetWeaponEffectiveRange(w);
+                if (!w.Data.isAura && wRange > maxDisplayRange) maxDisplayRange = wRange;
+
+                if (w.Data.isAura)
+                {
+                    // Chastity Belt defensive aura behaves as before
+                    _slotAutoTargetIdx[i] = -1;
+                    _slotAimDirs[i] = facingXZ;
+                    _slotShouldFire[i] = true;
+                    continue;
+                }
+
+                FindClosestTwoInCone(pPos, facingXZ, wRange, cosHalf, out int c1, out int c2);
+                int chosen = c1;
+
+                // Weapon 2 may prefer 2nd-closest for non-piercing, non-AoE single-target weapons when >=2 targets exist
+                if (i == 1 && spreadTargets && IsSingleTargetAutoSpreadEligible(w) &&
+                    _slotAutoTargetIdx[0] >= 0 && chosen == _slotAutoTargetIdx[0] && c2 >= 0)
+                {
+                    chosen = c2;
+                }
+
+                if (chosen >= 0)
+                {
+                    _slotAutoTargetIdx[i] = chosen;
+                    Vector3 toZ = _horde.Zombies[chosen].Position - pPos;
+                    toZ.y = 0f;
+                    Vector3 dir = toZ.sqrMagnitude > 0.0001f ? toZ.normalized : facingXZ;
+                    _slotAimDirs[i] = dir;
+                    _slotShouldFire[i] = true;
+                    anyAutoLocked = true;
+                    if (!hasPrimaryAim)
+                    {
+                        primaryAutoAim = dir;
+                        hasPrimaryAim = true;
+                    }
+                    int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
+                    _player.SetArmAimDirection(armIdx, dir);
+                }
+                else
+                {
+                    // Nothing in cone: do not fire (arms idle, aimed along facing)
+                    _slotAutoTargetIdx[i] = -1;
+                    _slotAimDirs[i] = facingXZ;
+                    _slotShouldFire[i] = false;
+                }
+            }
+
+            // Mirror extra arms' visual aim directions to match their source weapon's target
+            if (_stats.HasGunsGoro)
+            {
+                SyncExtraArmVisualAim(_stats.GetGoroLowerRightTarget(), PlayerController.ArmGoroRight);
+                SyncExtraArmVisualAim(_stats.GetGoroLowerLeftTarget(), PlayerController.ArmGoroLeft);
+            }
+            else if (_stats.HasGunsTrikimbo)
+            {
+                SyncExtraArmVisualAim(_stats.GetTrikimboTarget(), PlayerController.ArmGutTrikimbo);
+            }
+
+            _player.VisualFacingDirection = hasPrimaryAim ? primaryAutoAim : facingXZ;
+            IsAnyWeaponFiring = anyAutoLocked;
+            _player.UpdateAutoConeVisual(maxDisplayRange, visible: true);
+
+            // Position up to 2 target rings (primary gold ring + optional spread secondary cyan ring)
+            int ringIdx0 = -1;
+            int ringIdx1 = -1;
+            for (int i = 0; i < weaponCount; i++)
+            {
+                int tIdx = _slotAutoTargetIdx[i];
+                if (tIdx < 0 || !_horde.Zombies[tIdx].Alive) continue;
+                if (ringIdx0 < 0) ringIdx0 = tIdx;
+                else if (tIdx != ringIdx0 && ringIdx1 < 0) ringIdx1 = tIdx;
+            }
+            _player.UpdateAutoTargetRings(
+                ringIdx0 >= 0,
+                ringIdx0 >= 0 ? _horde.Zombies[ringIdx0].Position : Vector3.zero,
+                ringIdx0 >= 0 ? _horde.Zombies[ringIdx0].Radius : 0.5f,
+                ringIdx1 >= 0,
+                ringIdx1 >= 0 ? _horde.Zombies[ringIdx1].Position : Vector3.zero,
+                ringIdx1 >= 0 ? _horde.Zombies[ringIdx1].Radius : 0.5f);
+        }
+
+        private int ResolveSlotIndexForWeapon(EquippedWeapon weapon)
+        {
+            if (weapon == null || _stats == null) return -1;
+            int count = Mathf.Min(_stats.Weapons.Count, RunStats.MaxWeaponSlots);
+            for (int i = 0; i < count; i++)
+            {
+                if (_stats.Weapons[i] == weapon) return i;
+            }
+            return -1;
+        }
+
+        private void SyncExtraArmVisualAim(EquippedWeapon copiedWeapon, int armIndex)
+        {
+            int srcSlot = ResolveSlotIndexForWeapon(copiedWeapon);
+            if (srcSlot >= 0 && _slotAutoTargetIdx[srcSlot] >= 0)
+            {
+                _player.SetArmAimDirection(armIndex, _slotAimDirs[srcSlot]);
+            }
+        }
+
         private void TickExtraArm(ref float timer, EquippedWeapon copiedWeapon, int armIndex, float damageScale, float dt)
         {
             if (copiedWeapon == null) return;
             timer -= dt;
-            if (timer <= 0f && (_player.IsFiring || copiedWeapon.Data.isAura))
+            int srcSlot = ResolveSlotIndexForWeapon(copiedWeapon);
+            bool shouldFire = srcSlot >= 0 ? _slotShouldFire[srcSlot] : (_player.IsFiring || copiedWeapon.Data.isAura);
+            Vector3 fireDir = srcSlot >= 0 ? _slotAimDirs[srcSlot] : _player.AimDirection;
+
+            if (timer <= 0f && shouldFire)
             {
                 float cd = (copiedWeapon.Data.baseCooldown * copiedWeapon.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
                 timer = Mathf.Max(0.06f, cd);
-                FireWeapon(copiedWeapon, armIndex, damageScale, playSound: false);
+                FireWeapon(copiedWeapon, armIndex, fireDir, damageScale, playSound: false);
             }
         }
 
-        private void FireWeapon(EquippedWeapon w, int armIndex, float damageScale = 1f, bool playSound = true)
+        private void FireWeapon(EquippedWeapon w, int armIndex, Vector3 fireDir, float damageScale = 1f, bool playSound = true)
         {
             Vector3 origin = _player.GetArmBarrelWorldPosition(armIndex);
             float dmg = w.Data.baseDamage * w.DamageBonus * damageScale;
@@ -219,8 +495,7 @@ namespace LetThemEat.Combat
             bool hj = w.IsHackJob;
             Color col = w.ActiveColor;
 
-            // Twin-Stick Shooter: weapons fire strictly along the player's manually aimed direction!
-            Vector3 aimDir = _player.AimDirection;
+            Vector3 aimDir = fireDir;
             aimDir.y = 0f;
             if (aimDir.sqrMagnitude < 0.001f) aimDir = Vector3.forward;
             aimDir.Normalize();

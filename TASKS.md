@@ -15,7 +15,7 @@
 
 - [x] **2-Story Procedural Megamall (`MallGenerator.cs` + `MallNavGrid.cs`):** Seeded Woodfield/MOA-style layout with Floor 1 Grand Court, 4 concourse wings, enterable inline stores, Floor 2 wrap-around mezzanine balcony, 4 criss-cross sloped escalators, 2 SEARS-style Anchor Department Stores with Risk Shrines, and the pinned West-wing `"EMPLOYEES ONLY"` Backrooms teaser door.
 - [x] **Realistic Glossy Mall × Stylized Arcade Visuals:** Glossy porcelain/terrazzo floor shader (`RealisticMallFloorURP.shader`) with recessed grout seams & `6000K` ceiling-strip reflections, unique `WarmWhite` (`~2900K`) vs. `BrightWhite` (`~6000K`) per-store interior point lights spilling onto concourse tiles, evening twilight slate exterior (`#334057`), and **Megabonk × Zombieville 3D** stylized characters & hordes (`ToonMallURP.shader`) synced across Unity 6 URP and `WebPrototype/index.html`.
-- [x] **Elevated Camera & Twin-Stick Controls:** `48°` overhead camera (`Q`/`E` & Right-Mouse drag yaw), `WASD` movement, manual 360° mouse cursor & arrow-key twin-stick aiming/firing with 3D floor reticle, mid-air multi-jumping (`Space`), and slope-boosted escalator sliding (`Shift`/`Ctrl`).
+- [x] **Elevated Camera, Dual Control Styles (`AUTO AIM` & `MANUAL TWIN-STICK`), Gamepad Support, No-Ammo Rule & Grounded Mild Hop:** `48°` overhead camera (`Q`/`E`, Right-Mouse drag, `LB`/`RB`), strict **No-Ammo Invariant** (unlimited ammo for every weapon — fire-rate/cooldown only; `'GUNS & AMMO'` store sign is pure decoration), two persisted control styles (**`AUTO AIM`** default `180°` forward cone closest-first with floor cone/target indicator & manual trigger override; **`MANUAL TWIN-STICK`** independent 360° `RS`/Mouse aim with `RT`/`LMB`/Arrow fire and optional **Auto-Fire** toggle defaulting to `OFF`), live toggles (**`T`** / **`Back`** for Auto↔Manual, **`Y`** / gamepad **`Y`** for Manual Auto-Fire, also selectable on Character Select & Pause menus with HUD badge/toast and `localStorage` `lte_controls_v1` / `PlayerPrefs` persistence), standard Gamepad mapping (`LS` move, `RS` aim, `RT` fire, `A` hop, `B` slide, `X` interact `[F]`, `Y` auto-fire, `LB`/`RB` camera yaw, `Back` mode toggle, `Start` pause), crisp **Mild Grounded Hop** (`Space`/`A`), and slope-boosted escalator sliding (`Shift`/`Ctrl`/`B`).
 - [x] **GPU-Instanced Horde & Minibosses (`HordeManager.cs`):** 1,000+ GPU-instanced zombies with 1F flow-field pathfinding, 2F escalator pursuit, Anchor Risk Shrine 24-zombie elite ambushes, and 3 distinct minibosses dropping Golden Supply Crates.
 - [x] **4 Playable Survivors, 9 Base Weapons, All 9 HackJob Evolutions & Small Stackable Pickups:**
   - *Chef Buck* (`Shotgun`), *Sgt. Slaw* (`AR`), *Vex 'Sixer'* (`Pistol`), and *Skater Tina* (`Brass Knuckles`) with unique passives.
@@ -26,6 +26,7 @@
 - [x] **4 Double Glass Mall Doors & Escalating Breach Spawners:** Dead-end tinted double glass doors with 12–16 visibly banging exterior zombies, `[F]` breach interaction, permanent Active Breach Spawners (`0/4`→`4/4`), scaling horde intensity (`+45%` spawn rate / `+95` cap), and escalating rewards (`+25%` XP / `+15%` Luck + Breach Supply Crate).
 - [x] **Gated High-Value Gun Stores & Destructible Security Shutters (NOT Charge Shrines):** 2–3 gated inline shops (`GUNS & AMMO`, `PAWN & FIREARMS`, `SURPLUS ARMORY`) sealed behind destructible `360 HP` steel shutters guarding **3× Supply Chest jackpots**, with twin-stick shooting breach, spark/clang VFX & SFX, live Shutter HP Bar, and amber Mall Radar indicators.
 - [x] **Dedicated No-Loot Food Courts & Finite Healing:** 2 dedicated Food Courts (`1F` & `2F`) with strictly **zero chests/shrines**, 4–5 finite one-time food pickups each (*Mall Pretzel* `+25`, *Pizza Slice* `+35`, *Combo Tray* `+40`, *Food Court Burger* `+50` — never wasted at full HP, gone permanently once eaten, green Mall Radar dots, chomp SFX), and **zero passive HP regen** / food-only primary healing (with the sole deliberate user-approved **`HUNKY SUIT`** slow-regen exception; still zero lifesteal) across Unity 6 & `WebPrototype/index.html`.
+- [x] **Mall Cop Segways (`Assets/Scripts/Vehicles/SegwayManager.cs` & `WebPrototype/index.html`):** Temporary rideable **world vehicles** (never take a `2/2` weapon or `4/4` item slot) with `[F]` mount/dismount & park-anywhere persistence, per-Segway finite battery draining **only while riding** (`never recharges`; `0%` auto-dismounts into a permanent dead husk), `×1.85` speed + zombie ramming knockback/small damage, **hop & slide disabled while mounted**, procedural spawning (`~10–12`/run across wings, Grand Court, Anchor entrances & 2F escalator tops + rare non-food-court chest spawn; never inside gated stores or Food Courts), mall-cop toon visuals (beacon, `"SECURITY"` sticker, 4-bar LED), mounted HUD battery bar + nearby `%` labels + radar dots, and synth SFX.
 - [x] **Team & AI Workflow Setup:** Grok Bot GitHub collaboration (`AGENT_COMMS/PROTOCOL.md`, `BOARD.md`, handoff memos, GitHub issue/PR templates), **Context7 MCP** up-to-date docs workflow, `.agents/rules/let-them-eat-rules.md`, and this Steam roadmap.
 
 ---
@@ -41,8 +42,8 @@
 
 ### M2: Full Gamepad / Controller Twin-Stick Support
 *Goal: Make the game feel native on Xbox, PlayStation, and Steam Deck controllers from boot to game-over.*
-- [ ] Configure **Unity Input System** (`com.unity.inputsystem`) Input Action Asset with unified `Move` (Left Stick / `WASD`), `Aim` (Right Stick / Mouse), `Fire` (Right Trigger / LMB / optional auto-fire toggle), `Jump` (`A`/LB/`Space`), `Slide` (`B`/L3/`Shift`), `Breach` (`X`/`F`), `CameraYaw` (`LB`/`RB` or `Q`/`E`), and `Pause` (`Start`/`Esc`).
-- [ ] Tune twin-stick right-stick deadzone, aim-reticle snap distance on active floor height (`1F`/`2F`), and optional subtle aim-assist toggle for gamepad players.
+- [ ] Configure **Unity Input System** (`com.unity.inputsystem`) Input Action Asset preserving the canonical mapping: `Move` (`LS` / `WASD`), `Aim` (`RS` / Mouse), `Fire` (`RT` > `0.3` / `LMB` / Arrow Keys), `Hop` (`A` / `Space`), `Slide` (`B` / `Shift`/`Ctrl`), `Interact` (`X` / `F` for Double Glass Doors & Segways), `ToggleAutoFire` (`Y` / `Y`), `ToggleAimMode` (`Back` / `T`), `CameraYaw` (`LB`/`RB` or `Q`/`E`), and `Pause` (`Start` / `Esc`).
+- [ ] Tune twin-stick right-stick deadzone (`aimDeadzone = 0.25`), aim-reticle snap distance on active floor height (`1F`/`2F`), and `AUTO AIM` `180°` cone feel on gamepad.
 - [ ] Make all menus, survivor select, and 3-card Chest / Level-Up / HackJob drafts 100% navigable via D-Pad/Left Stick + face buttons, with live dynamic **KBM ↔ Gamepad button prompts**.
 - [ ] Validate **Steam Deck (`1280×800`)** controller ergonomics, text legibility, and default Steam Input layout.
 
@@ -80,3 +81,13 @@
 - [ ] Build a complete **Settings & Accessibility Menu**: resolution/windowed/VSync, URP graphics quality presets, Master/SFX/Music volume sliders, full KBM & Gamepad remapping, screen-shake slider, and colorblind-friendly rarity/radar options.
 - [ ] Replace prototype IMGUI HUD (`GameHUD.cs`) with crisp **Unity UI Toolkit / uGUI** scalable across `16:9`, `16:10` (Steam Deck), and ultrawide resolutions.
 - [ ] Ship & playtest a **Steam Next Fest Demo** build (Windows x64 + Linux/Proton smoke test), complete a **Steam Deck Verified** pass (locked 60 FPS, zero keyboard required, crisp 1280×800 UI), and finalize Steam Store page assets (capsules, screenshots, gameplay trailer).
+
+---
+
+## Priority Order (set by user, 2026-12-10)
+1. **#1 — Game bones & map**: rock-solid core loop (run start → waves/XP/level-up → minibosses/crates → anchor-store shrines → win/lose → restart) and the procedural 2-story mall map (layout, navigation, stores, Grand Court, food courts, anchors, doors, escalators). Everything else waits on this.
+2. Everything below is the **Idea Parking Lot** — captured, not yet scheduled:
+   - Control styles (AUTO 180° cone / MANUAL twin-stick + Auto-Fire) — spec `HANDOFFS/013`; Unity in progress, web pending.
+   - Mall Cop Segways — spec `HANDOFFS/012`; implemented, awaiting verification/push.
+   - Secret Backrooms "EMPLOYEES ONLY" area (parked).
+   - HackJob balance pass (T-001, future handoff `011-hackjob-balance.md`).

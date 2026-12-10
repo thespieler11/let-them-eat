@@ -559,6 +559,56 @@ namespace LetThemEat.UI
             FillRect(tex, 32, 24, 14, 4, new Color(0.92f, 0.96f, 1.00f));
         }
 
+        /// <summary>
+        /// Draws a crisp 64x64 cartoon Mall Cop Segway PT icon with flashing amber beacon & battery glyph.
+        /// </summary>
+        public static Texture2D GetSegwayIcon()
+        {
+            const string key = "vehicle_segway";
+            if (Cache.TryGetValue(key, out var tex)) return tex;
+
+            tex = CreateCanvas(64, 64, new Color(0.09f, 0.13f, 0.22f, 1f));
+            Color ink = new Color(0.05f, 0.06f, 0.09f);
+            Color bodyWhite = new Color(0.95f, 0.97f, 1.00f);
+            Color navy = new Color(0.11f, 0.21f, 0.44f);
+            Color tire = new Color(0.16f, 0.18f, 0.22f);
+            Color rim = new Color(0.82f, 0.86f, 0.92f);
+            Color amber = new Color(1.00f, 0.72f, 0.10f);
+            Color batGreen = new Color(0.24f, 0.94f, 0.46f);
+
+            // Chunky left & right wheels with hubcaps
+            FillRectOutline(tex, 8, 9, 12, 24, tire, ink);
+            FillRect(tex, 11, 15, 6, 12, rim);
+            FillRectOutline(tex, 44, 9, 12, 24, tire, ink);
+            FillRect(tex, 47, 15, 6, 12, rim);
+
+            // White platform deck with navy trim
+            FillRectOutline(tex, 18, 12, 28, 13, bodyWhite, ink);
+            FillRect(tex, 19, 13, 26, 4, navy);
+
+            // Center handlebar column & front security shield
+            FillRectOutline(tex, 29, 25, 6, 22, bodyWhite, ink);
+            FillRectOutline(tex, 22, 27, 20, 12, navy, ink);
+            FillRect(tex, 24, 31, 16, 4, amber);
+
+            // Black T-handlebar
+            FillRectOutline(tex, 16, 46, 32, 5, tire, ink);
+
+            // Yellow-orange flashing beacon on top
+            FillCircleOutline(tex, 32, 55, 5, amber, ink);
+
+            // Small battery charge badge in top-right corner
+            FillRectOutline(tex, 48, 46, 11, 13, new Color(0.14f, 0.17f, 0.24f), ink);
+            FillRect(tex, 51, 59, 5, 2, rim);
+            FillRect(tex, 50, 48, 7, 3, batGreen);
+            FillRect(tex, 50, 52, 7, 3, batGreen);
+            FillRect(tex, 50, 56, 7, 2, batGreen);
+
+            tex.Apply();
+            Cache[key] = tex;
+            return tex;
+        }
+
         private static Texture2D CreateCanvas(int w, int h, Color bg)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using LetThemEat.Core;
+using LetThemEat.Data;
 using LetThemEat.Mall;
 using LetThemEat.Player;
 
@@ -60,6 +61,7 @@ namespace LetThemEat.Combat
         public event Action OnLevelUp;
         public event Action<LootCrate> OnCrateCollected;
         public event Action<RiskShrine> OnRiskShrineActivated;
+        public event Action<Vector3> OnChestSegwaySpawned;
 
         private MallGenerator _mall;
         private PlayerController _player;
@@ -474,6 +476,18 @@ namespace LetThemEat.Combat
                     _stats.ChestsOpened++;
                     if (c.Visual != null) Destroy(c.Visual);
                     AudioSynth.Instance?.PlayCrateOpen();
+
+                    // Rare chance from non-food-court chests to spawn a fresh 100% Mall Cop Segway nearby
+                    if (!c.IsBossCrate && (_mall == null || !_mall.IsPointInFoodCourt(c.Position, 0.5f)))
+                    {
+                        var db = GameDatabase.EnsureLoaded();
+                        float chance = db != null && db.Segway != null ? db.Segway.chestSegwayChance : 0.04f;
+                        if (UnityEngine.Random.value < chance)
+                        {
+                            OnChestSegwaySpawned?.Invoke(c.Position);
+                        }
+                    }
+
                     OnCrateCollected?.Invoke(c);
                     break;
                 }

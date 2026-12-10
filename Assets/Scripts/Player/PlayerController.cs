@@ -21,7 +21,14 @@ namespace LetThemEat.Player
         public Vector3 Velocity;
         public Vector3 AimDirection { get; private set; } = Vector3.forward;
         public Vector3 AimWorldPoint { get; private set; }
+        public Vector3 FacingDirection { get; private set; } = Vector3.forward;
+        public Vector3 VisualFacingDirection { get; set; } = Vector3.forward;
+        public AimControlMode AimMode { get; private set; } = AimControlMode.Auto;
+        public bool ManualAutoFire { get; private set; } = false;
+        public ControlConfig ControlCfg { get; private set; } = new ControlConfig();
         public bool IsFiring { get; private set; }
+        public bool IsManualTriggerHeld { get; private set; }
+        public bool IsManualOverrideActive { get; private set; }
         public bool IsGrounded { get; private set; }
         public bool IsSliding { get; private set; }
         public float CameraYaw { get; private set; }
@@ -30,6 +37,17 @@ namespace LetThemEat.Player
         public float ScreenShake { get; set; }
         public string LastFallDamageText { get; private set; } = "";
         public float LastFallDamageTimer { get; private set; }
+
+        // Mall Cop Segway mount state (world vehicle — never takes a weapon/item slot)
+        public bool IsMountedOnSegway { get; private set; }
+        public float SegwaySpeedMult { get; private set; } = 1f;
+        public float SegwayAccel { get; private set; } = 7.5f;
+        public float SegwayPlatformOffset { get; private set; } = 0.34f;
+        public float SegwayLeanMaxPitch { get; private set; } = 12f;
+        public float SegwayLeanMaxRoll { get; private set; } = 9f;
+        public float SegwayLeanPitch { get; private set; }
+        public float SegwayLeanRoll { get; private set; }
+        public float SegwayTravelYaw { get; private set; }
 
         public const int ArmRightMain = 0;
         public const int ArmLeftMain = 1;
@@ -43,15 +61,27 @@ namespace LetThemEat.Player
         private bool _wasAirborne;
         private float _slideTimer;
         private Vector3 _slideDir;
+        private bool _hasManualAimSet;
         private Transform _visualRoot;
         private Transform _armsRoot;
         private Transform _reticleVisual;
+        private readonly Transform[] _armPivots = new Transform[ArmCount];
+        private readonly Vector3?[] _armAimOverrides = new Vector3?[ArmCount];
         private readonly Transform[] _barrelTips = new Transform[ArmCount];
         private readonly Transform[] _muzzleFlashes = new Transform[ArmCount];
         private readonly MeshRenderer[] _muzzleFlashRenderers = new MeshRenderer[ArmCount];
         private readonly float[] _muzzleFlashTimers = new float[ArmCount];
         private int _lastRigSignature = int.MinValue;
         private Camera _cam;
+
+        // Auto-Aim 180° floor cone & target rings (zero-asset procedural visuals)
+        private GameObject _autoConeRoot;
+        private MeshFilter _autoConeMeshFilter;
+        private MeshRenderer _autoConeMeshRenderer;
+        private LineRenderer _autoConeRimLine;
+        private float _builtConeHalfAngle = -1f;
+        private float _builtConeRadius = -1f;
+        private readonly GameObject[] _autoTargetRings = new GameObject[2];
 
         public void Initialize(RunStats stats, MallGenerator mall, Camera cam)
         {
@@ -61,21 +91,105 @@ namespace LetThemEat.Player
             transform.position = new Vector3(0f, 0.2f, 5.0f);
             Velocity = Vector3.zero;
             AimDirection = Vector3.forward;
+            FacingDirection = Vector3.forward;
+            VisualFacingDirection = Vector3.forward;
+            AimWorldPoint = transform.position + Vector3.forward * 7.5f;
+            IsFiring = false;
+            IsManualTriggerHeld = false;
+            IsManualOverrideActive = false;
+            _hasManualAimSet = false;
             CameraYaw = 0f;
             CameraPitch = 48f;
             InvulnTimer = 0f;
             IsGrounded = true;
+            IsSliding = false;
+            IsMountedOnSegway = false;
+            SegwaySpeedMult = 1f;
+            SegwayLeanPitch = 0f;
+            SegwayLeanRoll = 0f;
+            SegwayTravelYaw = 0f;
             _jumpsUsed = 0;
             _airPeakY = 0.2f;
             _wasAirborne = false;
             LastFallDamageText = "";
             LastFallDamageTimer = 0f;
             _lastRigSignature = int.MinValue;
-            for (int i = 0; i < ArmCount; i++) _muzzleFlashTimers[i] = 0f;
+            for (int i = 0; i < ArmCount; i++)
+            {
+                _muzzleFlashTimers[i] = 0f;
+                _armAimOverrides[i] = null;
+            }
 
             BuildCharacterVisual(stats.Character);
             SyncArmRigIfNeeded();
             BuildAimReticle();
+            BuildAutoConeVisual();
+            BuildAutoTargetRings();
+        }
+
+        public void SetControlSettings(AimControlMode mode, bool manualAutoFire, ControlConfig cfg = null)
+        {
+            AimMode = mode;
+            ManualAutoFire = manualAutoFire;
+            if (cfg != null) ControlCfg = cfg;
+            if (FacingDirection.sqrMagnitude < 0.001f) FacingDirection = Vector3.forward;
+            if (AimDirection.sqrMagnitude < 0.001f) AimDirection = FacingDirection;
+        }
+
+        public void SetArmAimDirection(int armIndex, Vector3? worldDir)
+        {
+            if (armIndex >= 0 && armIndex < ArmCount)
+                _armAimOverrides[armIndex] = worldDir;
+        }
+
+        public void ClearArmAimDirections()
+        {
+            for (int i = 0; i < ArmCount; i++) _armAimOverrides[i] = null;
+        }
+
+        public void HideAimVisuals()
+        {
+            if (_reticleVisual != null) _reticleVisual.gameObject.SetActive(false);
+            if (_autoConeRoot != null) _autoConeRoot.SetActive(false);
+            for (int i = 0; i < _autoTargetRings.Length; i++)
+            {
+                if (_autoTargetRings[i] != null) _autoTargetRings[i].SetActive(false);
+            }
+        }
+
+        public void SetSegwayMounted(
+            bool mounted,
+            float speedMult = 1f,
+            float accel = 7.5f,
+            float platformOffset = 0.34f,
+            float leanMaxPitch = 12f,
+            float leanMaxRoll = 9f,
+            float initialYaw = 0f)
+        {
+            IsMountedOnSegway = mounted;
+            SegwaySpeedMult = mounted ? Mathf.Max(1f, speedMult) : 1f;
+            SegwayAccel = Mathf.Max(1f, accel);
+            SegwayPlatformOffset = platformOffset;
+            SegwayLeanMaxPitch = leanMaxPitch;
+            SegwayLeanMaxRoll = leanMaxRoll;
+
+            if (mounted)
+            {
+                // Disable slide & cancel any airborne state cleanly upon stepping onto the Segway
+                IsSliding = false;
+                _slideTimer = 0f;
+                Velocity.y = 0f;
+                IsGrounded = true;
+                _wasAirborne = false;
+                _jumpsUsed = 0;
+                _airPeakY = transform.position.y;
+                SegwayTravelYaw = initialYaw;
+            }
+            else
+            {
+                SegwayLeanPitch = 0f;
+                SegwayLeanRoll = 0f;
+            }
         }
 
         private static Shader ResolveToonShader()
@@ -133,6 +247,7 @@ namespace LetThemEat.Player
             _armsRoot.SetParent(_visualRoot, false);
             for (int i = 0; i < ArmCount; i++)
             {
+                _armPivots[i] = null;
                 _barrelTips[i] = null;
                 _muzzleFlashes[i] = null;
                 _muzzleFlashRenderers[i] = null;
@@ -169,6 +284,7 @@ namespace LetThemEat.Player
             var armPivot = new GameObject(armName).transform;
             armPivot.SetParent(_armsRoot, false);
             armPivot.localPosition = shoulderPos;
+            if (armIndex >= 0 && armIndex < ArmCount) _armPivots[armIndex] = armPivot;
 
             if (weapon == null)
             {
@@ -358,6 +474,211 @@ namespace LetThemEat.Player
             _reticleVisual = go.transform;
         }
 
+        private static Material CreateTranslucentOverlayMaterial(Color color)
+        {
+            var shader = Shader.Find("Sprites/Default")
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
+                ?? Shader.Find("Unlit/Color")
+                ?? ResolveToonShader();
+            var mat = new Material(shader);
+            mat.color = color;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            return mat;
+        }
+
+        private void BuildAutoConeVisual()
+        {
+            if (_autoConeRoot != null) Destroy(_autoConeRoot);
+            _autoConeRoot = new GameObject("AutoAimConeIndicator");
+
+            _autoConeMeshFilter = _autoConeRoot.AddComponent<MeshFilter>();
+            _autoConeMeshRenderer = _autoConeRoot.AddComponent<MeshRenderer>();
+            _autoConeMeshRenderer.sharedMaterial = CreateTranslucentOverlayMaterial(new Color(0.24f, 0.92f, 1.00f, 0.13f));
+            _autoConeMeshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _autoConeMeshRenderer.receiveShadows = false;
+
+            var rimGo = new GameObject("AutoAimConeRim");
+            rimGo.transform.SetParent(_autoConeRoot.transform, false);
+            rimGo.transform.localPosition = new Vector3(0f, 0.015f, 0f);
+            _autoConeRimLine = rimGo.AddComponent<LineRenderer>();
+            _autoConeRimLine.useWorldSpace = false;
+            _autoConeRimLine.loop = false;
+            _autoConeRimLine.startWidth = 0.10f;
+            _autoConeRimLine.endWidth = 0.10f;
+            _autoConeRimLine.sharedMaterial = CreateTranslucentOverlayMaterial(new Color(0.32f, 0.96f, 1.00f, 0.36f));
+            _autoConeRimLine.startColor = new Color(0.32f, 0.96f, 1.00f, 0.36f);
+            _autoConeRimLine.endColor = new Color(0.32f, 0.96f, 1.00f, 0.36f);
+            _autoConeRimLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            _autoConeRimLine.receiveShadows = false;
+
+            _builtConeHalfAngle = -1f;
+            _builtConeRadius = -1f;
+            RebuildAutoConeGeometry(
+                ControlCfg != null ? ControlCfg.autoConeHalfAngleDeg : 90f,
+                ControlCfg != null ? ControlCfg.autoConeVisualRadius : 9.5f);
+            _autoConeRoot.SetActive(false);
+        }
+
+        private void RebuildAutoConeGeometry(float halfAngleDeg, float radius)
+        {
+            if (_autoConeMeshFilter == null || _autoConeRimLine == null) return;
+            halfAngleDeg = Mathf.Clamp(halfAngleDeg, 5f, 180f);
+            radius = Mathf.Clamp(radius, 2.5f, 22f);
+            if (Mathf.Abs(halfAngleDeg - _builtConeHalfAngle) < 0.5f && Mathf.Abs(radius - _builtConeRadius) < 0.25f)
+                return;
+
+            _builtConeHalfAngle = halfAngleDeg;
+            _builtConeRadius = radius;
+
+            const int segments = 24;
+            var verts = new Vector3[segments + 2];
+            var norms = new Vector3[segments + 2];
+            var uvs = new Vector2[segments + 2];
+            var tris = new int[segments * 3];
+
+            verts[0] = Vector3.zero;
+            norms[0] = Vector3.up;
+            uvs[0] = new Vector2(0.5f, 0.5f);
+
+            float startRad = -halfAngleDeg * Mathf.Deg2Rad;
+            float stepRad = (halfAngleDeg * 2f * Mathf.Deg2Rad) / segments;
+            for (int i = 0; i <= segments; i++)
+            {
+                float a = startRad + stepRad * i;
+                float sx = Mathf.Sin(a);
+                float cz = Mathf.Cos(a);
+                verts[i + 1] = new Vector3(sx * radius, 0f, cz * radius);
+                norms[i + 1] = Vector3.up;
+                uvs[i + 1] = new Vector2(0.5f + sx * 0.5f, 0.5f + cz * 0.5f);
+            }
+
+            for (int i = 0; i < segments; i++)
+            {
+                int t = i * 3;
+                tris[t] = 0;
+                tris[t + 1] = i + 1;
+                tris[t + 2] = i + 2;
+            }
+
+            var mesh = _autoConeMeshFilter.sharedMesh;
+            if (mesh == null)
+            {
+                mesh = new Mesh { name = "AutoAimConeMesh" };
+                _autoConeMeshFilter.sharedMesh = mesh;
+            }
+            mesh.Clear();
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+
+            // Rim line traces origin -> left edge -> arc -> right edge -> origin
+            _autoConeRimLine.positionCount = segments + 3;
+            _autoConeRimLine.SetPosition(0, Vector3.zero);
+            for (int i = 0; i <= segments; i++)
+            {
+                _autoConeRimLine.SetPosition(i + 1, verts[i + 1]);
+            }
+            _autoConeRimLine.SetPosition(segments + 2, Vector3.zero);
+        }
+
+        private void BuildAutoTargetRings()
+        {
+            for (int i = 0; i < _autoTargetRings.Length; i++)
+            {
+                if (_autoTargetRings[i] != null) Destroy(_autoTargetRings[i]);
+                Color ringCol = i == 0 ? new Color(1.00f, 0.84f, 0.16f, 0.92f) : new Color(0.28f, 0.94f, 1.00f, 0.88f);
+                _autoTargetRings[i] = CreateTargetRingObject($"AutoTargetRing_{i}", ringCol);
+                _autoTargetRings[i].SetActive(false);
+            }
+        }
+
+        private GameObject CreateTargetRingObject(string objName, Color col)
+        {
+            var root = new GameObject(objName);
+            var lr = root.AddComponent<LineRenderer>();
+            lr.useWorldSpace = false;
+            lr.loop = true;
+            lr.startWidth = 0.11f;
+            lr.endWidth = 0.11f;
+            lr.sharedMaterial = CreateTranslucentOverlayMaterial(col);
+            lr.startColor = col;
+            lr.endColor = col;
+            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+            lr.receiveShadows = false;
+
+            const int segs = 20;
+            lr.positionCount = segs;
+            for (int i = 0; i < segs; i++)
+            {
+                float a = (i / (float)segs) * Mathf.PI * 2f;
+                lr.SetPosition(i, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)));
+            }
+
+            // 4 crisp crosshair ticks around the target ring
+            var shader = ResolveToonShader();
+            CreatePart("TickN", new Vector3(0f, 0f, 1.18f), new Vector3(0.11f, 0.05f, 0.34f), col, shader, root.transform, 1.1f);
+            CreatePart("TickS", new Vector3(0f, 0f, -1.18f), new Vector3(0.11f, 0.05f, 0.34f), col, shader, root.transform, 1.1f);
+            CreatePart("TickE", new Vector3(1.18f, 0f, 0f), new Vector3(0.34f, 0.05f, 0.11f), col, shader, root.transform, 1.1f);
+            CreatePart("TickW", new Vector3(-1.18f, 0f, 0f), new Vector3(0.34f, 0.05f, 0.11f), col, shader, root.transform, 1.1f);
+            return root;
+        }
+
+        public void UpdateAutoConeVisual(float displayRange, bool visible)
+        {
+            if (_autoConeRoot == null) return;
+            bool shouldShow = visible && AimMode == AimControlMode.Auto && (ControlCfg == null || ControlCfg.showAutoCone);
+            if (_autoConeRoot.activeSelf != shouldShow) _autoConeRoot.SetActive(shouldShow);
+            if (!shouldShow) return;
+
+            float halfDeg = ControlCfg != null ? ControlCfg.autoConeHalfAngleDeg : 90f;
+            float defaultVisR = ControlCfg != null ? ControlCfg.autoConeVisualRadius : 9.5f;
+            float coneR = displayRange > 0.5f ? Mathf.Clamp(displayRange, 3.6f, 14.5f) : defaultVisR;
+            RebuildAutoConeGeometry(halfDeg, coneR);
+
+            Vector3 p = transform.position;
+            _autoConeRoot.transform.position = new Vector3(p.x, p.y + 0.08f, p.z);
+            Vector3 f = FacingDirection;
+            f.y = 0f;
+            if (f.sqrMagnitude < 0.001f) f = Vector3.forward;
+            _autoConeRoot.transform.rotation = Quaternion.LookRotation(f.normalized, Vector3.up);
+        }
+
+        public void UpdateAutoTargetRings(bool active0, Vector3 pos0, float rad0, bool active1, Vector3 pos1, float rad1)
+        {
+            UpdateSingleTargetRing(0, active0, pos0, rad0);
+            UpdateSingleTargetRing(1, active1, pos1, rad1);
+        }
+
+        private void UpdateSingleTargetRing(int idx, bool active, Vector3 worldPos, float zombieRadius)
+        {
+            if (idx < 0 || idx >= _autoTargetRings.Length || _autoTargetRings[idx] == null) return;
+            var ring = _autoTargetRings[idx];
+            if (ring.activeSelf != active) ring.SetActive(active);
+            if (!active) return;
+
+            float pulse = 1f + 0.08f * Mathf.Sin(Time.time * 10f + idx * 1.5f);
+            float scale = Mathf.Max(0.75f, zombieRadius * 1.55f) * pulse;
+            ring.transform.position = new Vector3(worldPos.x, worldPos.y + 0.14f, worldPos.z);
+            ring.transform.localScale = new Vector3(scale, 1f, scale);
+            ring.transform.rotation = Quaternion.Euler(0f, Time.time * (idx == 0 ? 110f : -130f), 0f);
+        }
+
+        private static Vector3 SmoothRotateXZ(Vector3 current, Vector3 target, float turnSpeed, float dt)
+        {
+            current.y = 0f;
+            target.y = 0f;
+            if (target.sqrMagnitude < 0.0001f) return current.sqrMagnitude > 0.0001f ? current.normalized : Vector3.forward;
+            if (current.sqrMagnitude < 0.0001f) return target.normalized;
+
+            float curYaw = Mathf.Atan2(current.x, current.z) * Mathf.Rad2Deg;
+            float tgtYaw = Mathf.Atan2(target.x, target.z) * Mathf.Rad2Deg;
+            float nextYaw = Mathf.LerpAngle(curYaw, tgtYaw, Mathf.Clamp01(turnSpeed * dt));
+            float rad = nextYaw * Mathf.Deg2Rad;
+            return new Vector3(Mathf.Sin(rad), 0f, Mathf.Cos(rad));
+        }
+
         private static Material CreateStyledMaterial(Shader shader, Color color, float emissiveStrength = 0f)
         {
             var mat = new Material(shader);
@@ -390,6 +711,8 @@ namespace LetThemEat.Player
         public void Tick(float dt)
         {
             if (Stats == null || Mall == null) return;
+            ControlInput.Poll(ControlCfg);
+
             if (InvulnTimer > 0f) InvulnTimer -= dt;
             if (LastFallDamageTimer > 0f) LastFallDamageTimer = Mathf.Max(0f, LastFallDamageTimer - dt);
 
@@ -410,42 +733,119 @@ namespace LetThemEat.Player
 
             SyncArmRigIfNeeded();
 
-            // Optional camera angle rotation (Q/E or Right-Mouse drag)
-            if (Input.GetMouseButton(1)) CameraYaw += Input.GetAxis("Mouse X") * 3.0f;
-            if (Input.GetKey(KeyCode.Q)) CameraYaw -= 110f * dt;
-            if (Input.GetKey(KeyCode.E)) CameraYaw += 110f * dt;
+            // Optional camera angle rotation (Q/E, LB/RB, or Right-Mouse drag)
+            if (ControlInput.MouseRightHeld) CameraYaw += ControlInput.MouseDeltaX * 3.0f;
+            if (Mathf.Abs(ControlInput.CameraRotate) > 0.01f) CameraYaw += ControlInput.CameraRotate * 110f * dt;
 
-            // LEFT STICK (WASD) — Movement relative to camera
-            float h = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
-            float v = (Input.GetKey(KeyCode.W) ? 1f : 0f) - (Input.GetKey(KeyCode.S) ? 1f : 0f);
+            // LEFT STICK / WASD — Movement relative to camera
+            Vector2 moveAxes = ControlInput.MoveAxes;
             Vector3 camFwd = Quaternion.Euler(0f, CameraYaw, 0f) * Vector3.forward;
             Vector3 camRight = Quaternion.Euler(0f, CameraYaw, 0f) * Vector3.right;
-            Vector3 moveInput = camFwd * v + camRight * h;
+            Vector3 moveInput = camFwd * moveAxes.y + camRight * moveAxes.x;
             if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
 
-            // RIGHT STICK (Mouse Ground Raycast OR Arrow Keys) — Twin-Stick Aiming & Firing!
-            float aimH = (Input.GetKey(KeyCode.RightArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.LeftArrow) ? 1f : 0f);
-            float aimV = (Input.GetKey(KeyCode.UpArrow) ? 1f : 0f) - (Input.GetKey(KeyCode.DownArrow) ? 1f : 0f);
-            bool arrowAiming = Mathf.Abs(aimH) > 0.1f || Mathf.Abs(aimV) > 0.1f;
+            // RIGHT STICK / ARROW KEYS / MOUSE — Aim & Trigger Input
+            bool rsDeflected = ControlInput.RightStickDeflected;
+            bool arrowAiming = ControlInput.ArrowAiming;
+            bool manualTrigger = ControlInput.MouseFireHeld || ControlInput.RightTriggerHeld || arrowAiming;
+            IsManualTriggerHeld = manualTrigger;
 
-            if (arrowAiming)
+            Vector3 mouseAimDir = AimDirection;
+            Vector3 mouseWorldPt = AimWorldPoint;
+            bool hasMouseRay = false;
+            if (_cam != null && !ControlInput.HasFakeGamepad)
             {
-                AimDirection = (camFwd * aimV + camRight * aimH).normalized;
-                AimWorldPoint = transform.position + AimDirection * 7.5f;
-                IsFiring = true;
-            }
-            else
-            {
-                Ray ray = _cam.ScreenPointToRay(Input.mousePosition);
+                Ray ray = _cam.ScreenPointToRay(ControlInput.MousePosition);
                 Plane playerPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y + 0.8f, 0f));
                 if (playerPlane.Raycast(ray, out float enter))
                 {
-                    AimWorldPoint = ray.GetPoint(enter);
-                    Vector3 toAim = AimWorldPoint - transform.position;
+                    mouseWorldPt = ray.GetPoint(enter);
+                    Vector3 toAim = mouseWorldPt - transform.position;
                     toAim.y = 0f;
-                    if (toAim.sqrMagnitude > 0.04f) AimDirection = toAim.normalized;
+                    if (toAim.sqrMagnitude > 0.04f)
+                    {
+                        mouseAimDir = toAim.normalized;
+                        hasMouseRay = true;
+                    }
                 }
-                IsFiring = Input.GetMouseButton(0);
+            }
+
+            Vector3 explicitAimDir = AimDirection;
+            bool hasExplicitAim = false;
+            if (rsDeflected)
+            {
+                Vector2 rs = ControlInput.RightStick;
+                explicitAimDir = (camFwd * rs.y + camRight * rs.x).normalized;
+                AimWorldPoint = transform.position + explicitAimDir * 7.5f;
+                hasExplicitAim = true;
+                _hasManualAimSet = true;
+            }
+            else if (arrowAiming)
+            {
+                Vector2 ar = ControlInput.ArrowAxes;
+                explicitAimDir = (camFwd * ar.y + camRight * ar.x).normalized;
+                AimWorldPoint = transform.position + explicitAimDir * 7.5f;
+                hasExplicitAim = true;
+                _hasManualAimSet = true;
+            }
+            else if (hasMouseRay)
+            {
+                AimWorldPoint = mouseWorldPt;
+                explicitAimDir = mouseAimDir;
+                if (AimMode == AimControlMode.Manual)
+                {
+                    hasExplicitAim = true;
+                    _hasManualAimSet = true;
+                }
+                else if (manualTrigger && (ControlInput.MouseFireHeld || ControlInput.MouseMoved))
+                {
+                    hasExplicitAim = true;
+                }
+            }
+
+            float faceSmooth = ControlCfg != null ? ControlCfg.facingTurnSmooth : 14f;
+
+            if (AimMode == AimControlMode.Auto)
+            {
+                // AUTO AIM: facing = smoothed last non-zero move dir, overridden whenever aim input is given
+                // (RS deflected, arrow keys, or mouse while holding manual fire).
+                IsManualOverrideActive = manualTrigger;
+
+                if (rsDeflected || arrowAiming || (IsManualOverrideActive && hasMouseRay))
+                {
+                    AimDirection = explicitAimDir;
+                    FacingDirection = SmoothRotateXZ(FacingDirection, explicitAimDir, faceSmooth * 1.8f, dt);
+                    VisualFacingDirection = AimDirection;
+                }
+                else
+                {
+                    if (moveInput.sqrMagnitude > 0.01f)
+                    {
+                        FacingDirection = SmoothRotateXZ(FacingDirection, moveInput.normalized, faceSmooth, dt);
+                    }
+                    AimDirection = FacingDirection;
+                    if (IsManualOverrideActive)
+                    {
+                        VisualFacingDirection = AimDirection;
+                    }
+                }
+
+                // In Auto mode, IsFiring represents manual trigger override; WeaponSystem auto-fires targets in 180° cone!
+                IsFiring = IsManualOverrideActive;
+            }
+            else
+            {
+                // MANUAL TWIN-STICK: independent aim (never depends on movement) + trigger fire or optional Auto-Fire!
+                IsManualOverrideActive = false;
+                if (hasExplicitAim)
+                {
+                    AimDirection = explicitAimDir;
+                }
+                FacingDirection = AimDirection;
+                VisualFacingDirection = AimDirection;
+
+                bool autoPull = ManualAutoFire && (rsDeflected || arrowAiming || ControlInput.MouseMoved || _hasManualAimSet);
+                IsFiring = manualTrigger || autoPull;
             }
 
             // Update independent muzzle flashes across all active arms (Right, Left, Trikimbo Gut, Goro Lower R/L)
@@ -467,10 +867,17 @@ namespace LetThemEat.Player
                 }
             }
 
+            // Show manual twin-stick reticle in Manual mode or during Auto manual override; hide in pure Auto mode
             if (_reticleVisual != null)
             {
-                _reticleVisual.position = new Vector3(AimWorldPoint.x, transform.position.y + 0.15f, AimWorldPoint.z);
-                _reticleVisual.Rotate(0f, 180f * dt, 0f);
+                bool showReticle = AimMode == AimControlMode.Manual || IsManualOverrideActive;
+                if (_reticleVisual.gameObject.activeSelf != showReticle)
+                    _reticleVisual.gameObject.SetActive(showReticle);
+                if (showReticle)
+                {
+                    _reticleVisual.position = new Vector3(AimWorldPoint.x, transform.position.y + 0.15f, AimWorldPoint.z);
+                    _reticleVisual.Rotate(0f, 180f * dt, 0f);
+                }
             }
 
             // Skater Tina momentum passive
@@ -482,33 +889,45 @@ namespace LetThemEat.Player
                     Stats.SkaterMomentumSpeed = Mathf.Max(0f, Stats.SkaterMomentumSpeed - dt * 3.0f);
             }
 
-            // Slide trigger (LeftCtrl / LeftShift)
-            bool slideHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.LeftShift);
-            if (slideHeld && !IsSliding && moveInput.sqrMagnitude > 0.05f && _slideTimer <= 0f)
+            // Slide trigger (LeftCtrl / LeftShift / Gamepad B) — disabled while mounted on a Segway!
+            if (IsMountedOnSegway)
             {
-                IsSliding = true;
-                _slideTimer = 0.55f;
-                _slideDir = moveInput;
-                float burst = Stats.EffectiveMoveSpeed * 1.65f * Stats.SlideBoost;
-                Velocity.x = _slideDir.x * burst;
-                Velocity.z = _slideDir.z * burst;
-            }
-            if (IsSliding)
-            {
-                _slideTimer -= dt;
-                if (!slideHeld || _slideTimer <= 0f) IsSliding = false;
-            }
-            else
-            {
-                if (_slideTimer > -0.35f) _slideTimer -= dt;
-                float spd = Stats.EffectiveMoveSpeed;
-                float accel = IsGrounded ? 18f : 8f;
+                IsSliding = false;
+                _slideTimer = 0f;
+                float spd = Stats.EffectiveMoveSpeed * SegwaySpeedMult;
+                float accel = SegwayAccel;
                 Velocity.x = Mathf.Lerp(Velocity.x, moveInput.x * spd, Mathf.Clamp01(accel * dt));
                 Velocity.z = Mathf.Lerp(Velocity.z, moveInput.z * spd, Mathf.Clamp01(accel * dt));
             }
+            else
+            {
+                bool slideHeld = ControlInput.SlideHeld;
+                if (slideHeld && !IsSliding && moveInput.sqrMagnitude > 0.05f && _slideTimer <= 0f)
+                {
+                    IsSliding = true;
+                    _slideTimer = 0.55f;
+                    _slideDir = moveInput;
+                    float burst = Stats.EffectiveMoveSpeed * 1.65f * Stats.SlideBoost;
+                    Velocity.x = _slideDir.x * burst;
+                    Velocity.z = _slideDir.z * burst;
+                }
+                if (IsSliding)
+                {
+                    _slideTimer -= dt;
+                    if (!slideHeld || _slideTimer <= 0f) IsSliding = false;
+                }
+                else
+                {
+                    if (_slideTimer > -0.35f) _slideTimer -= dt;
+                    float spd = Stats.EffectiveMoveSpeed;
+                    float accel = IsGrounded ? 18f : 8f;
+                    Velocity.x = Mathf.Lerp(Velocity.x, moveInput.x * spd, Mathf.Clamp01(accel * dt));
+                    Velocity.z = Mathf.Lerp(Velocity.z, moveInput.z * spd, Mathf.Clamp01(accel * dt));
+                }
+            }
 
-            // Crisp, grounded Mild Hop (single hop by default to vault low walls & 2F railings)
-            if (Input.GetKeyDown(KeyCode.Space))
+            // Crisp, grounded Mild Hop (Space / Gamepad A — DISABLED while mounted on Segway!)
+            if (!IsMountedOnSegway && ControlInput.HopDown)
             {
                 if (IsGrounded || _jumpsUsed < Stats.ExtraJumps)
                 {
@@ -525,21 +944,40 @@ namespace LetThemEat.Player
             bool wasGroundedBeforeStep = IsGrounded;
             Velocity.y -= 28f * dt;
 
-            Vector3 pos = transform.position;
+            Vector3 prevPos = transform.position;
+            Vector3 pos = prevPos;
             pos.x += Velocity.x * dt;
             pos.z += Velocity.z * dt;
-            Vector2 resolved = Mall.ResolveWallsXZ(pos.x, pos.z, 0.55f, pos.y);
+            Vector2 resolved = Mall.ResolveWallsXZ(pos.x, pos.z, IsMountedOnSegway ? 0.62f : 0.55f, pos.y);
             pos.x = resolved.x;
             pos.z = resolved.y;
+
+            // Segways cannot fall off 2F balcony ledges (escalator slopes remain completely smooth!)
+            if (IsMountedOnSegway && prevPos.y >= 2.0f)
+            {
+                float testY = Mall.SampleFloorHeight(pos.x, pos.z, out Vector3 testNorm, prevPos.y);
+                if (testNorm.y > 0.99f && testY < prevPos.y - 1.25f)
+                {
+                    // Try sliding along X or Z independently before blocking the drop-off
+                    float tryXY = Mall.SampleFloorHeight(pos.x, prevPos.z, out Vector3 normX, prevPos.y);
+                    float tryZY = Mall.SampleFloorHeight(prevPos.x, pos.z, out Vector3 normZ, prevPos.y);
+                    bool xSafe = !(normX.y > 0.99f && tryXY < prevPos.y - 1.25f);
+                    bool zSafe = !(normZ.y > 0.99f && tryZY < prevPos.y - 1.25f);
+                    if (xSafe) { pos.z = prevPos.z; Velocity.z = 0f; }
+                    else if (zSafe) { pos.x = prevPos.x; Velocity.x = 0f; }
+                    else { pos.x = prevPos.x; pos.z = prevPos.z; Velocity.x = 0f; Velocity.z = 0f; }
+                }
+            }
 
             float floorY = Mall.SampleFloorHeight(pos.x, pos.z, out Vector3 floorNormal, pos.y);
             pos.y += Velocity.y * dt;
 
-            // Keep downhill escalator walking/sliding smoothly glued to the ramp without triggering false airtime
-            bool snapToEscalatorSlope = wasGroundedBeforeStep && Velocity.y <= 0f && floorNormal.y < 0.99f && pos.y > floorY && (pos.y - floorY) <= 0.45f;
+            // Keep downhill escalator walking/sliding/riding smoothly glued to the ramp without triggering false airtime
+            float snapTol = IsMountedOnSegway ? 0.85f : 0.45f;
+            bool snapToEscalatorSlope = wasGroundedBeforeStep && Velocity.y <= 0f && floorNormal.y < 0.99f && pos.y > floorY && (pos.y - floorY) <= snapTol;
             if (pos.y <= floorY || snapToEscalatorSlope)
             {
-                if (_wasAirborne && !snapToEscalatorSlope)
+                if (_wasAirborne && !snapToEscalatorSlope && !IsMountedOnSegway)
                 {
                     float drop = _airPeakY - floorY;
                     if (drop >= 3.2f)
@@ -583,16 +1021,85 @@ namespace LetThemEat.Player
             }
             transform.position = pos;
 
-            // Face Twin-Stick Aim Direction!
-            if (AimDirection.sqrMagnitude > 0.01f)
-            {
-                Quaternion targetRot = Quaternion.LookRotation(AimDirection, Vector3.up);
-                _visualRoot.rotation = Quaternion.Slerp(_visualRoot.rotation, targetRot, Mathf.Clamp01(20f * dt));
-            }
+            // Update Segway travel yaw & lean tilt while mounted
             Vector3 flatVel = new Vector3(Velocity.x, 0f, Velocity.z);
-            float bob = IsGrounded && flatVel.sqrMagnitude > 1f ? Mathf.Abs(Mathf.Sin(Time.time * 14f)) * 0.14f : 0f;
-            _visualRoot.localPosition = new Vector3(0f, bob, 0f);
-            _visualRoot.localScale = IsSliding ? new Vector3(1.15f, 0.62f, 1.2f) : Vector3.one;
+            float flatSpeed = flatVel.magnitude;
+            if (IsMountedOnSegway)
+            {
+                float maxRideSpd = Mathf.Max(1f, Stats.EffectiveMoveSpeed * SegwaySpeedMult);
+                if (flatSpeed > 0.35f)
+                {
+                    float desiredYaw = Mathf.Atan2(flatVel.x, flatVel.z) * Mathf.Rad2Deg;
+                    float yawDelta = Mathf.DeltaAngle(SegwayTravelYaw, desiredYaw);
+                    SegwayTravelYaw = Mathf.MoveTowardsAngle(SegwayTravelYaw, desiredYaw, 360f * dt);
+
+                    float targetPitch = Mathf.Clamp01(flatSpeed / maxRideSpd) * SegwayLeanMaxPitch;
+                    float targetRoll = Mathf.Clamp(-yawDelta * 0.22f, -SegwayLeanMaxRoll, SegwayLeanMaxRoll);
+                    SegwayLeanPitch = Mathf.Lerp(SegwayLeanPitch, targetPitch, Mathf.Clamp01(10f * dt));
+                    SegwayLeanRoll = Mathf.Lerp(SegwayLeanRoll, targetRoll, Mathf.Clamp01(10f * dt));
+                }
+                else
+                {
+                    SegwayLeanPitch = Mathf.Lerp(SegwayLeanPitch, 0f, Mathf.Clamp01(8f * dt));
+                    SegwayLeanRoll = Mathf.Lerp(SegwayLeanRoll, 0f, Mathf.Clamp01(8f * dt));
+                }
+            }
+
+            // Face active aim/target direction (weapons work identically while riding a Segway!)
+            Vector3 bodyFace = VisualFacingDirection.sqrMagnitude > 0.01f ? VisualFacingDirection : AimDirection;
+            bodyFace.y = 0f;
+            if (bodyFace.sqrMagnitude > 0.01f)
+            {
+                Quaternion aimRot = Quaternion.LookRotation(bodyFace.normalized, Vector3.up);
+                if (IsMountedOnSegway)
+                {
+                    // Subtle rider lean tilt on top of facing
+                    Quaternion lean = Quaternion.Euler(SegwayLeanPitch * 0.45f, 0f, SegwayLeanRoll * 0.45f);
+                    _visualRoot.rotation = Quaternion.Slerp(_visualRoot.rotation, aimRot * lean, Mathf.Clamp01(18f * dt));
+                }
+                else
+                {
+                    _visualRoot.rotation = Quaternion.Slerp(_visualRoot.rotation, aimRot, Mathf.Clamp01(20f * dt));
+                }
+            }
+
+            // Subtle per-arm yaw toward independent auto targets (or straight forward in manual/idle)
+            Vector3 visualFwd = _visualRoot != null ? _visualRoot.forward : Vector3.forward;
+            visualFwd.y = 0f;
+            if (visualFwd.sqrMagnitude < 0.001f) visualFwd = Vector3.forward;
+            visualFwd.Normalize();
+            float baseYaw = Mathf.Atan2(visualFwd.x, visualFwd.z) * Mathf.Rad2Deg;
+            for (int a = 0; a < ArmCount; a++)
+            {
+                var pivot = _armPivots[a];
+                if (pivot == null) continue;
+                Quaternion desiredLocal = Quaternion.identity;
+                if (_armAimOverrides[a].HasValue)
+                {
+                    Vector3 d = _armAimOverrides[a].Value;
+                    d.y = 0f;
+                    if (d.sqrMagnitude > 0.001f)
+                    {
+                        float armYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                        float relYaw = Mathf.Clamp(Mathf.DeltaAngle(baseYaw, armYaw), -75f, 75f);
+                        desiredLocal = Quaternion.Euler(0f, relYaw, 0f);
+                    }
+                }
+                pivot.localRotation = Quaternion.Slerp(pivot.localRotation, desiredLocal, Mathf.Clamp01(22f * dt));
+            }
+
+            if (IsMountedOnSegway)
+            {
+                float humBuzz = flatSpeed > 0.5f ? Mathf.Sin(Time.time * 28f) * 0.012f : 0f;
+                _visualRoot.localPosition = new Vector3(0f, SegwayPlatformOffset + humBuzz, 0f);
+                _visualRoot.localScale = Vector3.one;
+            }
+            else
+            {
+                float bob = IsGrounded && flatVel.sqrMagnitude > 1f ? Mathf.Abs(Mathf.Sin(Time.time * 14f)) * 0.14f : 0f;
+                _visualRoot.localPosition = new Vector3(0f, bob, 0f);
+                _visualRoot.localScale = IsSliding ? new Vector3(1.15f, 0.62f, 1.2f) : Vector3.one;
+            }
 
             // Elevated Above-Player Camera (Megabonk / Twin-Stick overhead angle!)
             if (ScreenShake > 0f) ScreenShake = Mathf.Max(0f, ScreenShake - dt * 2.8f);
