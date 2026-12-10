@@ -54,3 +54,9 @@ Design for it now, build after bones & map (but do the `Players[]` refactor duri
    - UX: downed player shows a "REVIVE — 🪙 N" prompt at their body (either player can confirm / host confirms); revive restores partial HP, brief invulnerability.
    - Food Courts still heal each player separately; no passive regen (except Hunky Suit).
 
+## Co-op roles & timed choices (user-confirmed 2026-12-10)
+- **Player 2 is a strict SUPPORT role with NO choices in anything.** P2 can physically help: open/pick up chests and crates, interact, revive-prompt presence, ride Segways, shoot, heal at Food Courts. But **every choice** — chest/crate 3-choice drafts, XP level-up drafts, HackJob decisions, revive purchase, survivor/loadout selection in the security room — is made **only by the host (P1)**. P2's controller cannot navigate draft menus.
+- Starting loadout therefore comes from the **host's survivor** (P2 follows; the 'P1 + P2 starting weapons' idea is superseded; P2 may have a cosmetic survivor model only).
+- **Co-op choices are TIMED: 30 seconds max** (tunable `coopChoiceTimerSec = 30`). Show a countdown bar on the draft screen. If time runs out the **game picks for the host**: a random choice among the offered, slot-aware options (weighted toward upgrading existing gear). Solo games keep untimed choices.
+- While a choice screen is open the action is frozen (default), with the countdown visible to both players; tunable `coopChoicePausesGame=true`.
+
