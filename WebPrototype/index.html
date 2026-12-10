@@ -50,7 +50,7 @@
   <!-- GAMEPLAY HUD -->
   <div id="hudLayer" class="fixed inset-0 pointer-events-none hidden z-10">
     <!-- Top Left: Survivor, HP, XP, Kills -->
-    <div class="absolute top-3 left-3 w-72 bg-[#121726]/92 border-2 border-[#2a3452] rounded-xl p-3 shadow-xl pointer-events-auto">
+    <div class="absolute top-3 left-3 w-72 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl p-3 shadow-xl pointer-events-auto">
       <div class="flex items-center justify-between mb-1.5">
         <div class="flex items-center gap-2">
           <span id="hudCharBadge" class="w-3.5 h-3.5 rounded-full inline-block border border-white/60"></span>
@@ -86,7 +86,7 @@
 
     <!-- Top Center: Timer, Mall Seed, Auto-Fire Toggle, SFX, Boss Bar -->
     <div class="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[540px] max-w-[94vw]">
-      <div class="flex flex-wrap items-center justify-center gap-2 bg-[#121726]/92 border-2 border-[#2a3452] rounded-full px-4 py-1.5 shadow-xl pointer-events-auto">
+      <div class="flex flex-wrap items-center justify-center gap-2 bg-[#121726]/95 border-2 border-[#2a3452] rounded-full px-4 py-1.5 shadow-xl pointer-events-auto">
         <span id="hudTimer" class="font-black text-base sm:text-lg tracking-wider tabular-nums text-amber-300">00:00</span>
         <span class="text-slate-500">•</span>
         <span id="hudSeedLabel" class="text-xs font-bold text-slate-300">MALL #1998</span>
@@ -111,7 +111,7 @@
     </div>
 
     <!-- Top Right: 2-Story Procedural Mall Radar -->
-    <div class="absolute top-3 right-3 bg-[#121726]/92 border-2 border-[#2a3452] rounded-xl p-2 shadow-xl">
+    <div class="absolute top-3 right-3 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl p-2 shadow-xl">
       <div class="flex items-center justify-between gap-2 text-[10px] font-black text-slate-300 px-0.5 mb-1">
         <span class="flex items-center gap-1.5">
           <span>MALL RADAR</span>
@@ -135,7 +135,7 @@
     </div>
 
     <!-- Bottom Right: Twin-Stick Controls Hint -->
-    <div class="absolute bottom-3 right-3 bg-[#121726]/88 border border-[#2a3452] rounded-xl px-3 py-2 text-[11px] text-slate-300 hidden sm:block">
+    <div class="absolute bottom-3 right-3 bg-[#121726]/90 border border-[#2a3452] rounded-xl px-3 py-2 text-[11px] text-slate-300 hidden sm:block">
       <div><span class="font-black text-amber-300">WASD</span> Move • <span class="font-black text-cyan-300">MOUSE + LMB</span> Aim &amp; Shoot (or <span class="font-black text-cyan-300">ARROWS</span>)</div>
       <div><span class="font-black text-amber-300">SPACE</span> Multi-Jump (<span id="hudJumps">2</span>x) • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-amber-300">Q/E / R-DRAG</span> Cam</div>
       <div class="text-rose-300 font-semibold mt-0.5">Raid 2F Kiosks &amp; Anchor Risk Shrines — forge Lv.3+ HACKJOBS!</div>
@@ -2003,7 +2003,7 @@
       const hasCat = !w.evolved && (run.items[WEAPONS[w.baseId].catalyst] || 0) > 0;
       const ready = hasCat && w.level >= 3;
       const borderCol = w.evolved ? '#ffd038' : w.data.hex;
-      const bgCls = w.evolved ? 'bg-gradient-to-r from-amber-900/95 to-orange-950/95' : 'bg-[#121726]/92';
+      const bgCls = w.evolved ? 'bg-gradient-to-r from-amber-900/95 to-orange-950/95' : 'bg-[#121726]/95';
       return `
         <div class="px-2 py-1 rounded-xl ${bgCls} border-2 text-xs font-black flex items-center gap-1.5 shadow-lg" style="border-color:${borderCol}">
           ${iconHtml(w.data.icon, 'w-6 h-6')}
@@ -2025,7 +2025,7 @@
     iWrap.innerHTML = entries.map(([id, cnt]) => {
       const it = ITEMS.find(x => x.id === id);
       const col = RARITY[it.rarity].hex;
-      return `<span class="px-1.5 py-0.5 rounded-lg bg-slate-900/92 border text-[10px] font-bold flex items-center gap-1" style="border-color:${col};color:${col}">
+      return `<span class="px-1.5 py-0.5 rounded-lg bg-slate-900/95 border text-[10px] font-bold flex items-center gap-1" style="border-color:${col};color:${col}">
         ${iconHtml(it.icon, 'w-4 h-4')}
         <span>${it.name}${cnt > 1 ? ' ×' + cnt : ''}</span>
       </span>`;
@@ -3025,9 +3025,11 @@
         <div class="space-y-1.5 pt-2 border-t border-white/10">
           <div class="flex items-center gap-2">
             ${iconHtml(w.icon, 'w-7 h-7')}
-            <div class="text-xs leading-tight">
-              <div class="font-black text-white">${w.name}</div>
-              <div class="text-[10px] text-amber-300">+ ${cat.name} → ${w.hackjob.name}</div>
+            <span class="text-xs font-black text-amber-400">+</span>
+            ${iconHtml(cat.icon, 'w-7 h-7')}
+            <div class="text-xs leading-tight min-w-0">
+              <div class="font-black text-white truncate">${w.name}</div>
+              <div class="text-[10px] text-amber-300 truncate">+ ${cat.name} → ${w.hackjob.name}</div>
             </div>
           </div>
           <div class="text-[11px] leading-snug"><span class="font-black text-amber-300">${c.buffName}:</span> <span class="text-slate-200">${c.buffDesc}</span></div>
