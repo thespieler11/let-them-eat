@@ -29,28 +29,28 @@ namespace LetThemEat.Core
                 camGo.AddComponent<AudioListener>();
             }
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.16f, 0.20f, 0.30f); // Twilight dusk slate sky
+            cam.backgroundColor = new Color(0.20f, 0.25f, 0.34f); // Balanced evening-exterior slate sky
             cam.fieldOfView = 62f;
             cam.farClipPlane = 220f;
 
-            // Warm Late-Evening Mall Skylight Directional Light
+            // Bright Clean Realistic White Mall Overhead Ceiling Light
             Light sun = FindFirstObjectByType<Light>();
             if (sun == null)
             {
-                var lightGo = new GameObject("MallSkylightSun");
+                var lightGo = new GameObject("MallOverheadCeilingLight");
                 sun = lightGo.AddComponent<Light>();
             }
             sun.type = LightType.Directional;
-            sun.color = new Color(1.00f, 0.90f, 0.76f);
-            sun.intensity = 1.08f;
-            sun.transform.rotation = Quaternion.Euler(54f, 36f, 0f);
+            sun.color = new Color(0.97f, 0.985f, 1.00f);
+            sun.intensity = 1.22f;
+            sun.transform.rotation = Quaternion.Euler(58f, 32f, 0f);
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.30f, 0.35f, 0.46f); // Cool twilight bounce
+            RenderSettings.ambientLight = new Color(0.44f, 0.47f, 0.52f); // Clean balanced indoor mall ambient
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.18f, 0.22f, 0.32f); // Dusk haze
-            RenderSettings.fogDensity = 0.0052f;
+            RenderSettings.fogColor = new Color(0.20f, 0.25f, 0.34f); // Subtle evening-exterior slate haze
+            RenderSettings.fogDensity = 0.0036f;
 
             // Core Systems
             gameObject.AddComponent<AudioSynth>();

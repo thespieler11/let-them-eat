@@ -51,6 +51,12 @@ namespace LetThemEat.Mall
         }
     }
 
+    public enum StoreLightStyle
+    {
+        BrightWhite,
+        WarmWhite
+    }
+
     public struct StoreRoomInfo
     {
         public string StoreName;
@@ -62,6 +68,7 @@ namespace LetThemEat.Mall
         public bool HasRiskShrine;
         public Vector3 RiskShrinePosition;
         public int FloorLevel;
+        public StoreLightStyle LightStyle;
     }
 
     public class GlassDoorInfo
@@ -83,9 +90,10 @@ namespace LetThemEat.Mall
 
     /// <summary>
     /// Procedurally generates a 2-STORY American Megamall inspired by Mall of America & Woodfield Mall:
-    /// - Floor 1: Dusk-lit Grand Court Atrium, 4 concourse wings, enterable inline stores w/ chests
+    /// - Floor 1: Brightly-lit glossy terrazzo Grand Court Atrium, 4 concourse wings, enterable inline stores
+    ///   with unique Warm White (2900K) vs Bright White (6000K) interior lighting & chests
     /// - Floor 2 (Y = 4.6): Wrap-around upper mezzanine balcony walkways overlooking the Grand Court,
-    ///   connected by 4 criss-cross sloped escalators (amazing for Megabonk slide boosts & tactical drops!)
+    ///   connected by 4 criss-cross brushed-steel escalators (amazing for Megabonk slide boosts & tactical drops!)
     /// - Large Anchor Department Stores (SEARS-style) at wing ends containing High-Risk Ambush Shrines!
     /// - 4 Dead-End Double Glass Mall Doors with exterior vestibules & banging hordes (openable with [F]!).
     /// - Pinned hook: locked yellow "EMPLOYEES ONLY" maintenance door reserved for the future Backrooms area.
@@ -117,6 +125,16 @@ namespace LetThemEat.Mall
 
         private GameObject _mallRoot;
         private Shader _litShader;
+        private Shader _floorShader;
+
+        // Realistic shopping mall architectural & color-temperature lighting palette
+        private static readonly Color BrightWhiteLightColor = new Color(0.941f, 0.969f, 1.000f); // #F0F7FF (6000K crisp retail)
+        private static readonly Color WarmWhiteLightColor   = new Color(1.000f, 0.894f, 0.710f); // #FFE4B5 (2900K cozy boutique)
+        private static readonly Color MallTerrazzoColor     = new Color(0.76f, 0.78f, 0.80f);
+        private static readonly Color GrandCourtInlayColor  = new Color(0.80f, 0.77f, 0.72f);
+        private static readonly Color MallPlasterWallColor  = new Color(0.82f, 0.83f, 0.85f);
+        private static readonly Color DarkGraniteBaseboard  = new Color(0.18f, 0.20f, 0.24f);
+        private static readonly Color CeilingFixtureWhite   = new Color(0.96f, 0.985f, 1.00f);
 
         private static readonly string[] InlineStoreNames =
         {
@@ -153,31 +171,44 @@ namespace LetThemEat.Mall
             GlassDoors.Clear();
             ZombieSpawnPoints.Clear();
 
-            _litShader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            _litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            _floorShader = Shader.Find("LetThemEat/RealisticMallFloorURP");
             var rng = new System.Random(seed);
 
             HalfExtent = 74f;
             float atr = 18f;
 
-            // 1. Floor 1 Ground Slab (Grounded slate-stone terrazzo)
-            CreateBox("MallGroundFloor", new Vector3(0f, -0.5f, 0f), new Vector3(HalfExtent * 2f + 12f, 1f, HalfExtent * 2f + 12f), new Color(0.36f, 0.39f, 0.46f));
-            // Grand Court Atrium Center Tile (Warm dusk sandstone + muted slate-teal centerpiece)
-            CreateBox("GrandCourtTile", new Vector3(0f, 0.02f, 0f), new Vector3(28f, 0.05f, 28f), new Color(0.48f, 0.44f, 0.40f));
-            CreateBox("GrandCourtFountainPad", new Vector3(0f, 0.04f, 0f), new Vector3(11f, 0.05f, 11f), new Color(0.22f, 0.40f, 0.46f));
+            // 1. Floor 1 Ground Slab (Glossy polished stone/marble terrazzo)
+            CreateFloorBox("MallGroundFloor",
+                new Vector3(0f, -0.5f, 0f),
+                new Vector3(HalfExtent * 2f + 12f, 1f, HalfExtent * 2f + 12f),
+                MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.55f, ceilingStripIntensity: 0.78f);
 
-            // 4 Grand Court Support Columns spanning both stories!
+            // Grand Court Atrium Center Tile (Warm stone inlay + polished slate-marble centerpiece)
+            CreateFloorBox("GrandCourtTile",
+                new Vector3(0f, 0.02f, 0f),
+                new Vector3(28f, 0.05f, 28f),
+                GrandCourtInlayColor, new Color(0.98f, 0.97f, 0.95f), smoothness: 0.90f, tileScale: 0.45f, ceilingStripIntensity: 0.72f,
+                groutColor: new Color(0.48f, 0.45f, 0.41f));
+            CreateFloorBox("GrandCourtFountainPad",
+                new Vector3(0f, 0.04f, 0f),
+                new Vector3(11f, 0.05f, 11f),
+                new Color(0.54f, 0.60f, 0.64f), BrightWhiteLightColor, smoothness: 0.92f, tileScale: 0.75f, ceilingStripIntensity: 0.80f,
+                groutColor: new Color(0.32f, 0.36f, 0.40f));
+
+            // 4 Grand Court Support Columns spanning both stories (architectural plaster + dark granite baseboards)
             for (int i = 0; i < 4; i++)
             {
                 float sx = (i % 2 == 0 ? -1f : 1f) * 14f;
                 float sz = (i < 2 ? -1f : 1f) * 14f;
-                AddWallBox(sx - 1.0f, sx + 1.0f, sz - 1.0f, sz + 1.0f, 0f, 10.5f, new Color(0.52f, 0.54f, 0.60f), false);
+                AddWallBox(sx - 1.0f, sx + 1.0f, sz - 1.0f, sz + 1.0f, 0f, 10.5f, MallPlasterWallColor, false);
             }
 
             // 2. FULL 2ND-STORY MEZZANINE RING OVERLOOKING THE GRAND COURT (Woodfield / MOA style!)
-            BuildUpperDeck(-24f, 24f, 16f, 23f, new Color(0.42f, 0.46f, 0.54f));   // North Balcony
-            BuildUpperDeck(-24f, 24f, -23f, -16f, new Color(0.42f, 0.46f, 0.54f)); // South Balcony
-            BuildUpperDeck(16f, 23f, -16f, 16f, new Color(0.42f, 0.46f, 0.54f));   // East Balcony
-            BuildUpperDeck(-23f, -16f, -16f, 16f, new Color(0.42f, 0.46f, 0.54f)); // West Balcony
+            BuildUpperDeck(-24f, 24f, 16f, 23f, MallTerrazzoColor);   // North Balcony
+            BuildUpperDeck(-24f, 24f, -23f, -16f, MallTerrazzoColor); // South Balcony
+            BuildUpperDeck(16f, 23f, -16f, 16f, MallTerrazzoColor);   // East Balcony
+            BuildUpperDeck(-23f, -16f, -16f, 16f, MallTerrazzoColor); // West Balcony
 
             // Upper floor chests perched on the 2nd-story balconies!
             Stores.Add(new StoreRoomInfo
@@ -187,7 +218,8 @@ namespace LetThemEat.Mall
                 ChestPosition = new Vector3(0f, SecondFloorY, 19.5f),
                 DoorwayPosition = new Vector3(0f, SecondFloorY, 16.5f),
                 ThemeColor = new Color(0.22f, 0.92f, 1f),
-                FloorLevel = 2
+                FloorLevel = 2,
+                LightStyle = StoreLightStyle.BrightWhite
             });
             Stores.Add(new StoreRoomInfo
             {
@@ -196,14 +228,16 @@ namespace LetThemEat.Mall
                 ChestPosition = new Vector3(0f, SecondFloorY, -19.5f),
                 DoorwayPosition = new Vector3(0f, SecondFloorY, -16.5f),
                 ThemeColor = new Color(1.0f, 0.42f, 0.62f),
-                FloorLevel = 2
+                FloorLevel = 2,
+                LightStyle = StoreLightStyle.WarmWhite
             });
 
-            // 4 Wide Sloped Brushed-Steel Escalators with muted safety rails connecting Floor 1 <-> Floor 2!
-            BuildEscalator(5.5f, 16f, -15f, -3f, 2, new Color(0.68f, 0.54f, 0.28f));   // Ascends +Z to North Balcony
-            BuildEscalator(-16f, -5.5f, 3f, 15f, 3, new Color(0.68f, 0.54f, 0.28f));   // Ascends -Z to South Balcony
-            BuildEscalator(3f, 15f, 5.5f, 16f, 0, new Color(0.68f, 0.54f, 0.28f));     // Ascends +X to East Balcony
-            BuildEscalator(-15f, -3f, -16f, -5.5f, 1, new Color(0.68f, 0.54f, 0.28f)); // Ascends -X to West Balcony
+            // 4 Wide Sloped Brushed-Steel Escalators with sleek handrails connecting Floor 1 <-> Floor 2!
+            Color escalatorRailTrim = new Color(0.76f, 0.78f, 0.82f);
+            BuildEscalator(5.5f, 16f, -15f, -3f, 2, escalatorRailTrim);   // Ascends +Z to North Balcony
+            BuildEscalator(-16f, -5.5f, 3f, 15f, 3, escalatorRailTrim);   // Ascends -Z to South Balcony
+            BuildEscalator(3f, 15f, 5.5f, 16f, 0, escalatorRailTrim);     // Ascends +X to East Balcony
+            BuildEscalator(-15f, -3f, -16f, -5.5f, 1, escalatorRailTrim); // Ascends -X to West Balcony
 
             // 3. Four Randomized Concourse Wings (Floor 1)
             float wingHalfW = 7.6f;
@@ -212,10 +246,16 @@ namespace LetThemEat.Mall
             float eastLen  = 38f + rng.Next(0, 10);
             float westLen  = 38f + rng.Next(0, 10);
 
-            CreateBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(5.8f, 0.04f, northLen - atr), new Color(0.44f, 0.34f, 0.35f));
-            CreateBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(5.8f, 0.04f, southLen - atr), new Color(0.44f, 0.34f, 0.35f));
-            CreateBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 5.8f), new Color(0.28f, 0.38f, 0.43f));
-            CreateBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 5.8f), new Color(0.28f, 0.38f, 0.43f));
+            // Polished stone concourse centerpiece runners
+            Color nsRunnerCol = new Color(0.71f, 0.68f, 0.63f);
+            Color ewRunnerCol = new Color(0.68f, 0.71f, 0.75f);
+            CreateFloorBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(5.8f, 0.04f, northLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+            CreateFloorBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(5.8f, 0.04f, southLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+            CreateFloorBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 5.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+            CreateFloorBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 5.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+
+            // Glowing bright-white ceiling fixture trim bars along concourses & Grand Court mezzanine perimeter
+            BuildConcourseCeilingFixtures(atr, wingHalfW, northLen, southLen, eastLen, westLen);
 
             // 4. Enterable Inline Stores along Concourses
             int idx = 0;
@@ -229,11 +269,11 @@ namespace LetThemEat.Mall
             BuildWingStoresX(-(westLen - 2f), -(atr + 5f),  -wingHalfW, -1, rng, ref idx);
 
             // 5. TWO MASSIVE ANCHOR DEPARTMENT STORES (SEARS-Style!) at North & South Wing Ends with RISK SHRINES + Side Double Glass Exits!
-            BuildAnchorDepartmentStore(-14f, 14f, northLen, northLen + 20f, doorSide: 2, AnchorStoreNames[rng.Next(0, 2)], new Color(0.20f, 0.58f, 0.98f), glassExitSide: +1, glassExitName: "NORTH ANCHOR EXIT");
-            BuildAnchorDepartmentStore(-14f, 14f, -(southLen + 20f), -southLen, doorSide: 3, AnchorStoreNames[2 + rng.Next(0, 2)], new Color(0.96f, 0.28f, 0.36f), glassExitSide: -1, glassExitName: "SOUTH ANCHOR EXIT");
+            BuildAnchorDepartmentStore(-14f, 14f, northLen, northLen + 20f, doorSide: 2, AnchorStoreNames[rng.Next(0, 2)], new Color(0.20f, 0.58f, 0.98f), glassExitSide: +1, glassExitName: "NORTH ANCHOR EXIT", lightStyle: StoreLightStyle.BrightWhite);
+            BuildAnchorDepartmentStore(-14f, 14f, -(southLen + 20f), -southLen, doorSide: 3, AnchorStoreNames[2 + rng.Next(0, 2)], new Color(0.96f, 0.28f, 0.36f), glassExitSide: -1, glassExitName: "SOUTH ANCHOR EXIT", lightStyle: StoreLightStyle.WarmWhite);
 
             // 6. East & West Wing Dead-End Walls with Double Glass Mall Entrance Doors + Exterior Vestibules!
-            Color endWallCol = new Color(0.45f, 0.48f, 0.55f);
+            Color endWallCol = MallPlasterWallColor;
             float glassHalfW = 3.1f;
 
             // East Wing Dead-End Double Glass Entrance
@@ -254,10 +294,11 @@ namespace LetThemEat.Mall
 
             // Outer Containment Perimeter
             float b = HalfExtent;
-            AddWallBox(-b, b, b - 1.2f, b + 1.2f, 0f, 10f, new Color(0.38f, 0.41f, 0.49f), false);
-            AddWallBox(-b, b, -b - 1.2f, -b + 1.2f, 0f, 10f, new Color(0.38f, 0.41f, 0.49f), false);
-            AddWallBox(b - 1.2f, b + 1.2f, -b, b, 0f, 10f, new Color(0.38f, 0.41f, 0.49f), false);
-            AddWallBox(-b - 1.2f, -b + 1.2f, -b, b, 0f, 10f, new Color(0.38f, 0.41f, 0.49f), false);
+            Color outerWallCol = new Color(0.72f, 0.74f, 0.78f);
+            AddWallBox(-b, b, b - 1.2f, b + 1.2f, 0f, 10f, outerWallCol, false);
+            AddWallBox(-b, b, -b - 1.2f, -b + 1.2f, 0f, 10f, outerWallCol, false);
+            AddWallBox(b - 1.2f, b + 1.2f, -b, b, 0f, 10f, outerWallCol, false);
+            AddWallBox(-b - 1.2f, -b + 1.2f, -b, b, 0f, 10f, outerWallCol, false);
 
             ZombieSpawnPoints.Add(new Vector3(0f, 0f, northLen - 4f));
             ZombieSpawnPoints.Add(new Vector3(0f, 0f, -(southLen - 4f)));
@@ -265,12 +306,67 @@ namespace LetThemEat.Mall
             ZombieSpawnPoints.Add(new Vector3(-(westLen - 4f), 0f, 0f));
         }
 
+        private void BuildConcourseCeilingFixtures(float atr, float wingHalfW, float northLen, float southLen, float eastLen, float westLen)
+        {
+            float trimY = 4.66f;
+            float fixtureH = 0.16f;
+            float fixtureW = 0.26f;
+
+            // North & South concourse glowing bright-white ceiling fixture trim bars along both fascia edges
+            BuildConcourseWingLightsZ(atr + 4.5f, northLen - 1.5f, wingHalfW, trimY, fixtureW, fixtureH);
+            BuildConcourseWingLightsZ(-(southLen - 1.5f), -(atr + 4.5f), wingHalfW, trimY, fixtureW, fixtureH);
+
+            // East & West concourse glowing bright-white ceiling fixture trim bars along both fascia edges
+            BuildConcourseWingLightsX(atr + 4.5f, eastLen - 1.5f, wingHalfW, trimY, fixtureW, fixtureH);
+            BuildConcourseWingLightsX(-(westLen - 1.5f), -(atr + 4.5f), wingHalfW, trimY, fixtureW, fixtureH);
+
+            // Grand Court 2F mezzanine inner soffit bright-white cove light bars
+            float coveY = SecondFloorY - 0.36f;
+            CreateBox("AtriumCoveLightN", new Vector3(0f, coveY, 16.05f), new Vector3(31.6f, 0.14f, 0.22f), CeilingFixtureWhite, 1.35f);
+            CreateBox("AtriumCoveLightS", new Vector3(0f, coveY, -16.05f), new Vector3(31.6f, 0.14f, 0.22f), CeilingFixtureWhite, 1.35f);
+            CreateBox("AtriumCoveLightE", new Vector3(16.05f, coveY, 0f), new Vector3(0.22f, 0.14f, 31.6f), CeilingFixtureWhite, 1.35f);
+            CreateBox("AtriumCoveLightW", new Vector3(-16.05f, coveY, 0f), new Vector3(0.22f, 0.14f, 31.6f), CeilingFixtureWhite, 1.35f);
+        }
+
+        private void BuildConcourseWingLightsZ(float zMin, float zMax, float wingHalfW, float y, float width, float height)
+        {
+            float span = zMax - zMin;
+            if (span < 2f) return;
+            float midZ = (zMin + zMax) * 0.5f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x = side * (wingHalfW - 0.22f);
+                CreateBox("ConcourseCeilingTrimZ", new Vector3(x, y, midZ), new Vector3(width, height, span), CeilingFixtureWhite, 1.40f);
+                for (float z = zMin + 3.5f; z <= zMax - 2.5f; z += 7.5f)
+                {
+                    CreateBox("ConcourseLightSconceZ", new Vector3(side * (wingHalfW - 0.95f), y + 0.12f, z), new Vector3(1.45f, 0.12f, 0.28f), CeilingFixtureWhite, 1.45f);
+                }
+            }
+        }
+
+        private void BuildConcourseWingLightsX(float xMin, float xMax, float wingHalfW, float y, float width, float height)
+        {
+            float span = xMax - xMin;
+            if (span < 2f) return;
+            float midX = (xMin + xMax) * 0.5f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float z = side * (wingHalfW - 0.22f);
+                CreateBox("ConcourseCeilingTrimX", new Vector3(midX, y, z), new Vector3(span, height, width), CeilingFixtureWhite, 1.40f);
+                for (float x = xMin + 3.5f; x <= xMax - 2.5f; x += 7.5f)
+                {
+                    CreateBox("ConcourseLightSconceX", new Vector3(x, y + 0.12f, side * (wingHalfW - 0.95f)), new Vector3(0.28f, 0.12f, 1.45f), CeilingFixtureWhite, 1.45f);
+                }
+            }
+        }
+
         private void BuildUpperDeck(float minX, float maxX, float minZ, float maxZ, Color color)
         {
             Ramps.Add(new RampVolume { MinX = minX, MaxX = maxX, MinZ = minZ, MaxZ = maxZ, LowY = SecondFloorY, HighY = SecondFloorY, AscendDir = -1 });
-            CreateBox("UpperMezzanineDeck",
+            CreateFloorBox("UpperMezzanineDeck",
                 new Vector3((minX + maxX) * 0.5f, SecondFloorY - 0.25f, (minZ + maxZ) * 0.5f),
-                new Vector3(maxX - minX, 0.5f, maxZ - minZ), color);
+                new Vector3(maxX - minX, 0.5f, maxZ - minZ),
+                color, BrightWhiteLightColor, smoothness: 0.89f, tileScale: 0.65f, ceilingStripIntensity: 0.74f);
         }
 
         private void BuildEscalator(float minX, float maxX, float minZ, float maxZ, int dir, Color railAccent)
@@ -290,12 +386,13 @@ namespace LetThemEat.Mall
             else slopeRot = Quaternion.Euler(ang, 0f, 0f);
 
             // Brushed-steel escalator deck
-            Color brushedSteel = new Color(0.24f, 0.27f, 0.34f);
+            Color brushedSteel = new Color(0.62f, 0.65f, 0.70f);
             var go = CreateBox("MallEscalator", new Vector3(cx, SecondFloorY * 0.5f - 0.1f, cz),
-                alongX ? new Vector3(hyp, 0.32f, dz) : new Vector3(dx, 0.32f, hyp), brushedSteel);
+                alongX ? new Vector3(hyp, 0.32f, dz) : new Vector3(dx, 0.32f, hyp),
+                brushedSteel, smoothness: 0.64f, metallic: 0.78f);
             go.transform.rotation = slopeRot;
 
-            // Muted side safety rails (visual only — zero collision changes)
+            // Brushed-steel balustrade & dark rubber handrail (visual only — zero collision changes)
             float railOffset = (alongX ? dz : dx) * 0.5f - 0.18f;
             for (int side = -1; side <= 1; side += 2)
             {
@@ -303,22 +400,43 @@ namespace LetThemEat.Mall
                     ? new Vector3(cx, SecondFloorY * 0.5f + 0.45f, cz + side * railOffset)
                     : new Vector3(cx + side * railOffset, SecondFloorY * 0.5f + 0.45f, cz);
                 Vector3 railScale = alongX
-                    ? new Vector3(hyp, 0.22f, 0.24f)
-                    : new Vector3(0.24f, 0.22f, hyp);
-                var rail = CreateBox("EscalatorSafetyRail", railPos, railScale, railAccent);
+                    ? new Vector3(hyp, 0.24f, 0.24f)
+                    : new Vector3(0.24f, 0.24f, hyp);
+                var rail = CreateBox("EscalatorSafetyRail", railPos, railScale, railAccent, smoothness: 0.66f, metallic: 0.72f);
                 rail.transform.rotation = slopeRot;
+
+                Vector3 capPos = railPos + Vector3.up * 0.14f;
+                Vector3 capScale = alongX
+                    ? new Vector3(hyp, 0.08f, 0.26f)
+                    : new Vector3(0.26f, 0.08f, hyp);
+                var cap = CreateBox("EscalatorHandrailCap", capPos, capScale, DarkGraniteBaseboard, smoothness: 0.52f, metallic: 0.08f);
+                cap.transform.rotation = slopeRot;
             }
         }
 
-        private void BuildAnchorDepartmentStore(float minX, float maxX, float minZ, float maxZ, int doorSide, string storeName, Color theme, int glassExitSide, string glassExitName)
+        private void BuildAnchorDepartmentStore(float minX, float maxX, float minZ, float maxZ, int doorSide, string storeName, Color theme, int glassExitSide, string glassExitName, StoreLightStyle lightStyle)
         {
             float t = 0.85f, h = 9.0f, doorW = 8.5f, glassHalfW = 3.1f;
             float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
-            Color wallCol = new Color(0.48f, 0.51f, 0.58f);
+            Color wallCol = MallPlasterWallColor;
 
-            // Muted dark-slate interior floor tinted subtly by store theme so chests & Risk Shrines pop
-            Color anchorFloor = Color.Lerp(new Color(0.26f, 0.29f, 0.36f), theme, 0.16f);
-            CreateBox("AnchorFloor", new Vector3(midX, 0.03f, midZ), new Vector3(maxX - minX - 1f, 0.05f, maxZ - minZ - 1f), anchorFloor);
+            Color lightColor = GetStoreLightColor(lightStyle);
+            Color baseTile = lightStyle == StoreLightStyle.WarmWhite
+                ? new Color(0.76f, 0.67f, 0.54f)   // Warm travertine/wood-toned glossy tiles
+                : new Color(0.84f, 0.86f, 0.89f);  // Bright glossy retail porcelain tiles
+            Color groutCol = lightStyle == StoreLightStyle.WarmWhite
+                ? new Color(0.45f, 0.39f, 0.31f)
+                : new Color(0.43f, 0.46f, 0.51f);
+            Color anchorFloor = Color.Lerp(baseTile, theme, 0.08f);
+
+            CreateFloorBox("AnchorFloor",
+                new Vector3(midX, 0.03f, midZ),
+                new Vector3(maxX - minX - 1f, 0.05f, maxZ - minZ - 1f),
+                anchorFloor, lightColor, smoothness: 0.90f, tileScale: 0.58f, ceilingStripIntensity: 0.82f, groutColor: groutCol);
+
+            // Real Unity Point Light + glowing interior ceiling light strip meshes matching store color temperature
+            CreateStorePointLight($"{storeName}_AnchorLight", new Vector3(midX, 5.8f, midZ), lightColor, range: 24f, intensity: 1.8f);
+            BuildStoreCeilingLightStrips(minX + t + 0.35f, maxX - t - 0.35f, minZ + t + 0.35f, maxZ - t - 0.35f, h - 0.55f, lightColor, isAnchor: true);
 
             // Department Store interior display pillars
             AddWallBox(midX - 6.5f, midX - 5.0f, midZ - 1.5f, midZ + 1.5f, 0f, 8.8f, wallCol, true);
@@ -370,7 +488,8 @@ namespace LetThemEat.Mall
                 IsAnchorDepartmentStore = true,
                 HasRiskShrine = true,
                 RiskShrinePosition = shrinePos,
-                FloorLevel = 1
+                FloorLevel = 1,
+                LightStyle = lightStyle
             });
         }
 
@@ -610,15 +729,32 @@ namespace LetThemEat.Mall
         {
             Color theme = NeonColors[idx % NeonColors.Length];
             string storeName = InlineStoreNames[(idx + rng.Next(0, InlineStoreNames.Length)) % InlineStoreNames.Length];
+            StoreLightStyle lightStyle = ((idx + (Seed & 1)) % 2 == 0) ? StoreLightStyle.WarmWhite : StoreLightStyle.BrightWhite;
             idx++;
 
             float t = 0.7f, h = 4.5f, doorW = 4.2f;
-            Color wallCol = new Color(0.48f, 0.51f, 0.58f);
+            Color wallCol = MallPlasterWallColor;
             float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
 
-            // Muted dark-slate interior floor tinted subtly by store theme so neon signs & Store Chests pop
-            Color storeFloor = Color.Lerp(new Color(0.28f, 0.31f, 0.38f), theme, 0.18f);
-            CreateBox("StoreFloor", new Vector3(midX, 0.03f, midZ), new Vector3(maxX - minX - 0.5f, 0.04f, maxZ - minZ - 0.5f), storeFloor);
+            // Per-store color temperature lighting & glossy interior tile floor
+            Color lightColor = GetStoreLightColor(lightStyle);
+            Color baseTile = lightStyle == StoreLightStyle.WarmWhite
+                ? new Color(0.74f, 0.64f, 0.50f)   // Warm wood/travertine glossy tiles
+                : new Color(0.84f, 0.87f, 0.90f);  // Crisp bright glossy porcelain tiles
+            Color groutCol = lightStyle == StoreLightStyle.WarmWhite
+                ? new Color(0.44f, 0.37f, 0.29f)
+                : new Color(0.44f, 0.47f, 0.52f);
+            float tileScale = lightStyle == StoreLightStyle.WarmWhite ? 0.78f : 0.70f;
+            Color storeFloor = Color.Lerp(baseTile, theme, 0.10f);
+
+            CreateFloorBox("StoreFloor",
+                new Vector3(midX, 0.03f, midZ),
+                new Vector3(maxX - minX - 0.5f, 0.04f, maxZ - minZ - 0.5f),
+                storeFloor, lightColor, smoothness: 0.89f, tileScale: tileScale, ceilingStripIntensity: 0.78f, groutColor: groutCol);
+
+            // Real Unity Point Light + glowing interior ceiling light strip meshes matching store color temperature
+            CreateStorePointLight($"{storeName}_StoreLight", new Vector3(midX, 3.6f, midZ), lightColor, range: 14f, intensity: 1.8f);
+            BuildStoreCeilingLightStrips(minX + t + 0.25f, maxX - t - 0.25f, minZ + t + 0.25f, maxZ - t - 0.25f, h - 0.16f, lightColor, isAnchor: false);
 
             Vector3 doorPos, chestPos;
             if (doorSide == 0)
@@ -664,20 +800,134 @@ namespace LetThemEat.Mall
 
             Stores.Add(new StoreRoomInfo
             {
-                StoreName = storeName, BoundsXZ = new Rect(minX, minZ, maxX - minX, maxZ - minZ),
-                ChestPosition = chestPos, DoorwayPosition = doorPos, ThemeColor = theme, FloorLevel = 1
+                StoreName = storeName,
+                BoundsXZ = new Rect(minX, minZ, maxX - minX, maxZ - minZ),
+                ChestPosition = chestPos,
+                DoorwayPosition = doorPos,
+                ThemeColor = theme,
+                FloorLevel = 1,
+                LightStyle = lightStyle
             });
+        }
+
+        private static Color GetStoreLightColor(StoreLightStyle style)
+        {
+            return style == StoreLightStyle.WarmWhite ? WarmWhiteLightColor : BrightWhiteLightColor;
+        }
+
+        private void CreateStorePointLight(string lightName, Vector3 pos, Color color, float range, float intensity)
+        {
+            var go = new GameObject(lightName);
+            go.transform.SetParent(_mallRoot.transform, false);
+            go.transform.position = pos;
+            var light = go.AddComponent<Light>();
+            light.type = LightType.Point;
+            light.color = color;
+            light.range = range;
+            light.intensity = intensity;
+            light.shadows = LightShadows.None;
+        }
+
+        private void BuildStoreCeilingLightStrips(float innerMinX, float innerMaxX, float innerMinZ, float innerMaxZ, float stripY, Color lightColor, bool isAnchor)
+        {
+            float spanX = innerMaxX - innerMinX;
+            float spanZ = innerMaxZ - innerMinZ;
+            if (spanX < 1.5f || spanZ < 1.5f) return;
+
+            float midX = (innerMinX + innerMaxX) * 0.5f;
+            float midZ = (innerMinZ + innerMaxZ) * 0.5f;
+            float barW = isAnchor ? 0.34f : 0.22f;
+            float barH = isAnchor ? 0.18f : 0.13f;
+            float glow = 1.45f;
+
+            // Slim upper interior perimeter ceiling light strips (leaves elevated camera sightline clear)
+            CreateBox("StoreCeilingStripL", new Vector3(innerMinX + barW * 0.5f, stripY, midZ), new Vector3(barW, barH, spanZ), lightColor, glow);
+            CreateBox("StoreCeilingStripR", new Vector3(innerMaxX - barW * 0.5f, stripY, midZ), new Vector3(barW, barH, spanZ), lightColor, glow);
+            CreateBox("StoreCeilingStripB", new Vector3(midX, stripY, innerMinZ + barW * 0.5f), new Vector3(spanX, barH, barW), lightColor, glow);
+            CreateBox("StoreCeilingStripF", new Vector3(midX, stripY, innerMaxZ - barW * 0.5f), new Vector3(spanX, barH, barW), lightColor, glow);
+
+            if (isAnchor)
+            {
+                // Twin slim overhead fluorescent rows running along the anchor department store depth
+                float offsetX = spanX * 0.24f;
+                CreateBox("AnchorCeilingRowL", new Vector3(midX - offsetX, stripY, midZ), new Vector3(barW, barH, spanZ * 0.82f), lightColor, glow);
+                CreateBox("AnchorCeilingRowR", new Vector3(midX + offsetX, stripY, midZ), new Vector3(barW, barH, spanZ * 0.82f), lightColor, glow);
+            }
+            else
+            {
+                // Single slim centered ceiling light bar matching the store's long axis
+                if (spanX >= spanZ)
+                    CreateBox("StoreCeilingCenterStrip", new Vector3(midX, stripY, midZ), new Vector3(spanX * 0.72f, barH, barW), lightColor, glow);
+                else
+                    CreateBox("StoreCeilingCenterStrip", new Vector3(midX, stripY, midZ), new Vector3(barW, barH, spanZ * 0.72f), lightColor, glow);
+            }
         }
 
         private void AddWallBox(float minX, float maxX, float minZ, float maxZ, float minY, float maxY, Color color, bool isStore)
         {
             if (maxX - minX < 0.2f || maxZ - minZ < 0.2f) return;
             Walls.Add(new WallBox { MinX = minX, MaxX = maxX, MinZ = minZ, MaxZ = maxZ, MinY = minY, MaxY = maxY, IsStoreWall = isStore });
-            CreateBox("MallWall", new Vector3((minX + maxX) * 0.5f, (minY + maxY) * 0.5f, (minZ + maxZ) * 0.5f),
-                new Vector3(maxX - minX, maxY - minY, maxZ - minZ), color);
+            float cx = (minX + maxX) * 0.5f;
+            float cz = (minZ + maxZ) * 0.5f;
+            float sx = maxX - minX;
+            float sz = maxZ - minZ;
+            CreateBox("MallWall", new Vector3(cx, (minY + maxY) * 0.5f, cz),
+                new Vector3(sx, maxY - minY, sz), color, smoothness: 0.22f, metallic: 0f);
+
+            // Architectural dark granite baseboard trim along floor-level walls (visual only — zero collision impact)
+            if (minY <= 0.05f && (maxY - minY) >= 0.8f)
+            {
+                CreateBox("DarkGraniteBaseboard",
+                    new Vector3(cx, 0.16f, cz),
+                    new Vector3(sx + 0.08f, 0.32f, sz + 0.08f),
+                    DarkGraniteBaseboard, smoothness: 0.72f, metallic: 0.06f);
+            }
         }
 
-        private GameObject CreateBox(string name, Vector3 pos, Vector3 scale, Color color, float emissiveStrength = 0f)
+        private GameObject CreateFloorBox(
+            string name,
+            Vector3 pos,
+            Vector3 scale,
+            Color baseColor,
+            Color lightTint,
+            float smoothness = 0.88f,
+            float tileScale = 0.65f,
+            float ceilingStripIntensity = 0.70f,
+            Color? groutColor = null)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            go.name = name;
+            go.transform.SetParent(_mallRoot.transform, false);
+            go.transform.position = pos;
+            go.transform.localScale = scale;
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            Shader shader = _floorShader ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = new Material(shader);
+            mat.color = baseColor;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+
+            if (_floorShader != null)
+            {
+                if (mat.HasProperty("_LightTint")) mat.SetColor("_LightTint", lightTint);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+                if (mat.HasProperty("_TileScale")) mat.SetFloat("_TileScale", tileScale);
+                if (mat.HasProperty("_CeilingStripIntensity")) mat.SetFloat("_CeilingStripIntensity", ceilingStripIntensity);
+                if (groutColor.HasValue && mat.HasProperty("_GroutColor")) mat.SetColor("_GroutColor", groutColor.Value);
+            }
+            else
+            {
+                // Fallback to glossy URP Lit floor parameters
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.85f);
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.08f);
+            }
+
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        private GameObject CreateBox(string name, Vector3 pos, Vector3 scale, Color color, float emissiveStrength = 0f, float smoothness = 0.25f, float metallic = 0f)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -689,13 +939,15 @@ namespace LetThemEat.Mall
             var mat = new Material(_litShader);
             mat.color = color;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
             if (emissiveStrength > 0f)
             {
                 if (mat.HasProperty("_EmissiveStrength")) mat.SetFloat("_EmissiveStrength", emissiveStrength);
                 if (mat.HasProperty("_EmissionColor"))
                 {
                     mat.EnableKeyword("_EMISSION");
-                    mat.SetColor("_EmissionColor", color * (1.2f * emissiveStrength));
+                    mat.SetColor("_EmissionColor", color * (1.35f * emissiveStrength));
                 }
             }
             go.GetComponent<MeshRenderer>().sharedMaterial = mat;

@@ -6,32 +6,47 @@
 ---
 
 ## 1. Pillars & Tone
-- **Sunlit 90s Megamall Chaos (Evolved → Dusk-Lit Arcade Mall):** Grounded 90s megamall terrazzo, late-evening skylight ambience, glowing neon storefronts, and chunky low-poly arcade toon visuals — high-readability action contrasting both blinding daytime pastels and pitch-black horror.
+- **Realistic Glossy 90s Megamall × Stylized Arcade Chaos:** Polished porcelain/terrazzo concourse floors reflecting bright-white 6000K overhead lighting, clean architectural plaster walls with dark granite baseboards, distinct Warm White vs. Bright White per-store interiors spilling onto glossy tiles, and charming Megabonk × Zombieville 3D stylized survivors & zombies popping sharply against an evening twilight exterior.
 - **Kinetic 3D Movement (Megabonk DNA):** Multi-jumping over doorway swarms, slope-boosted escalator slides, and tactical balcony drops from Floor 2 down to Floor 1.
 - **Skillful Twin-Stick Gunplay:** Manual 360° aiming and firing from an elevated overhead perspective so positioning, kiting, and doorway choke-points feel crisp and deliberate.
 - **Jury-Rigged "HackJob" Escalation (Survivor.io DNA):** Start with grounded hardware/mall-armory weapons; duct-tape mall catalysts onto them to evolve absurd, screen-melting contraptions.
 
 ---
 
-## Art Direction: Megabonk × Zombieville 3D (Dusk-Lit Mall Arcade Toon)
-> **Canonical Visual Guide** (supersedes early bright-pastel prototype values across both Unity 6 URP and `WebPrototype/index.html`).
+## Art Direction: Realistic Glossy Mall × Megabonk × Zombieville 3D
+> **Canonical Visual Guide** (supersedes earlier muted-dusk floor values across both Unity 6 URP and `WebPrototype/index.html`).
 
-- **Mood & Lighting:** **Dusk / late-evening closed mall** — moody twilight ambience with warm skylight key lighting and cool slate bounce fill. **NOT** super bright daytime pastels, and **NOT** pitch-black survival horror. Every silhouette, doorway, escalator slope, and enemy pack must read instantly at 48° overhead camera height.
-- **Canonical Palette Reference:**
-  | Surface / Element | Hex / Color Reference | Role & Readability Rule |
+Our visual identity hinges on a deliberate **Realistic Environment × Stylized Character Contrast** — grounded architectural polish inside a brightly lit real-world megamall, framed by an evening twilight exterior through the Double Glass Doors, so every stylized survivor, zombie pack, doorway spill, and combat VFX reads effortlessly at 48° overhead camera pitch:
+
+- **1. Environment (Mall Architecture — Realistic Glossy Shopping Mall):**
+  - **Glossy Porcelain & Terrazzo Tiles (`Assets/Shaders/RealisticMallFloorURP.shader`):** Crisp recessed grout seams, subtle per-tile tonal variation, fine terrazzo stone speckle, and Blinn-Phong + Schlick Fresnel specular reflections catching both the bright-white overhead directional light and a procedural grid of fluorescent mall ceiling strip lights (`_CeilingStripIntensity`).
+  - **Bright-White 6000K Concourse Lighting:** Clean white overhead key lighting (`#f7fbff` / `0.97, 0.985, 1.00`, intensity `1.22`) paired with glowing bright-white ceiling fixture trim bars along the concourses and balanced indoor ambient bounce (`0.44, 0.47, 0.52`).
+  - **Clean Architectural Finishes:** Realistic stone/marble terrazzo concourse tiles (`#c2c7cc` / `0.76, 0.78, 0.80`), warm stone Grand Court inlay (`#ccc4b8` / `0.80, 0.77, 0.72`), neutral architectural plaster walls (`#d1d4d9` / `0.82, 0.83, 0.85`) trimmed with dark granite baseboards (`#2e333d` / `0.18, 0.20, 0.24`), and brushed-steel escalators with warm amber rails.
+  - **Unique Per-Store Interior Lighting (`StoreLightStyle`):** Every inline shop and Anchor Department Store carries a distinct color-temperature lighting profile (`LightType.Point` + matching ceiling light strip meshes + floor `_LightTint`) whose glow **spills out of open store doorways onto the glossy concourse tiles**:
+    - **`WarmWhite` (~2900K, `#FFE4B5`):** Cozy boutique/lifestyle ambience paired with warm wood or travertine glossy floor tiles — used for **boutiques, cafes, food court grills, sneaker palaces, skate shops, and arcades**.
+    - **`BrightWhite` (~6000K, `#F0F7FF`):** Crisp, high-visibility clinical/retail illumination paired with bright glossy porcelain floor tiles — used for **pharmacies, hardware depots, optical outlets, sporting goods, and Anchor Department Stores**.
+- **2. Characters & Zombies (Megabonk × Zombieville 3D Stylized Contrast):**
+  - Survivors and zombies intentionally retain our charming **Megabonk × Zombieville 3D** stylized arcade look via `Assets/Shaders/ToonMallURP.shader` (3-step cel shading, subtle comic Fresnel silhouette rim darkening, sage-olive undead skin `#6b9e61`, grounded retro mall outfits in burgundy, faded denim, olive, mustard, and navy mall-cop, plus grounded contact shadows). Keeping actors stylized with dark comic outlines makes silhouettes pop cleanly off the glossy, realistic mall tiles!
+- **3. Exterior (Through the Double Glass Mall Doors — Evening Twilight Slate):**
+  - Camera backdrop and subtle exterior distance haze use **evening twilight slate** (`#334057` / `0.20, 0.25, 0.34`, subtle fog density `0.0036`) so looking outside the 4 Double Glass Entrance Doors feels like late-evening dusk while the brightly lit mall interior feels inviting and atmospheric — never pitch-black horror and never blinding cartoon pastel.
+
+- **Canonical Palette & Shader Reference:**
+  | Surface / Element | Color / Temperature | Shader & Readability Role |
   |---|---|---|
-  | **Twilight Slate Sky / Fog** | `#29334d` | Dusk skybox/camera backdrop and subtle atmospheric distance haze (`#2e3852`). |
-  | **Muted Terrazzo Slate Floors** | `#575e70` | Concourse & mall floor base — dark enough for glowing combat VFX and loot to pop cleanly. |
-  | **Warm Sandstone Atrium** | `#736b61` | Central Grand Court hub flooring, anchored by muted slate-teal fountain accents and mid-gray architectural walls. |
-  | **Brushed-Steel Escalators** | Steel `#3d4557` + **Warm Amber Rails** | Clear verticality landmarks connecting 1F ↔ 2F without glaring white bloom. |
-  | **Zombieville 3D Zombie Skin** | `#6b9e61` *(Sage-Olive)* | Distinct chunky cartoon undead paired with **grounded retro mall clothing** (burgundy, faded denim, olive, mustard, navy mall-cop) — avoid neon highlighter shirts. |
-  | **High-Contrast Glowing VFX** | Neon cyan, blazing orange, crimson | Storefront neon signage, orange muzzle flashes, Dragon's Breath fire puddles, cyan **Store Chests**, and crimson **Anchor Risk Shrines** carry the scene's highest saturation and emissive punch. |
-- **Shader & Rendering Rules (`Assets/Shaders/ToonMallURP.shader` & WebGL2 parity):**
-  1. **3-Step Stylized Toon Shading:** Crisp cel-lit key band (warm late-evening skylight), mid-tone step, and cool twilight shadow fill — no muddy realistic PBR specular washout.
-  2. **Subtle Comic Silhouette Rim Darkening:** Fresnel/view-angle edge darkening gives characters, props, and zombies a clean Zombieville 3D comic outline feel without heavy post-process line boil.
-  3. **Procedural Floor Tiles:** Subtle geometric terrazzo/grid tiling on mall floors so movement speed, jump distance, and escalator alignment stay readable.
-  4. **Contact Shadows:** Grounded drop/contact shadows beneath survivors, zombies, and pickups so multi-jumping and 2F balcony drops always read clearly in 3D space.
-  5. **GPU Instancing Contract:** Unity materials must use `Shader "LetThemEat/ToonMallURP"` (with `Universal Render Pipeline/Lit` fallback) supporting `#pragma multi_compile_instancing` and per-instance `_BaseColor` via `MaterialPropertyBlock` for 1,000+ horde rendering.
+  | **Concourse Terrazzo Floors** | `#c2c7cc` (`0.76, 0.78, 0.80`) | `LetThemEat/RealisticMallFloorURP` — glossy porcelain/terrazzo tiles, crisp grout seams, specular ceiling strip reflections. |
+  | **Grand Court Warm Stone Inlay** | `#ccc4b8` (`0.80, 0.77, 0.72`) | `LetThemEat/RealisticMallFloorURP` — polished warm stone hub anchored by 2-story columns and fountain pad. |
+  | **Architectural Plaster & Baseboards** | Plaster `#d1d4d9` + Granite `#2e333d` | Clean realistic mall wall contrast that frames store doorways and neon signage cleanly. |
+  | **Brushed-Steel Escalators** | Steel `#3d4557` + **Warm Amber Rails** | Clear 1F ↔ 2F verticality landmarks cutting cleanly across the glossy atrium. |
+  | **Per-Store `WarmWhite` (~2900K)** | `#FFE4B5` + warm wood/travertine tiles | Boutiques, cafes, skate shops, sneaker stores — cozy amber doorway light spill onto concourse tiles. |
+  | **Per-Store `BrightWhite` (~6000K)** | `#F0F7FF` + bright porcelain tiles | Pharmacies, hardware, optical, Anchor Department Stores — crisp retail white doorway spill. |
+  | **Evening Twilight Exterior** | `#334057` (`0.20, 0.25, 0.34`, fog `0.0036`) | Atmospheric dusk backdrop visible through the 4 Double Glass Mall Doors. |
+  | **Zombieville 3D Characters & Horde** | Sage-Olive Skin `#6b9e61` + retro outfits | `LetThemEat/ToonMallURP` — 3-step toon + comic silhouette rim + contact shadows popping sharply against realistic glossy floors. |
+  | **High-Contrast Glowing VFX** | Neon cyan, blazing orange, crimson | Storefront neon signage, muzzle flashes, Dragon's Breath fire pools, cyan **Store Chests**, and crimson **Anchor Risk Shrines**. |
+
+- **Dual-Shader Rendering Contract (Unity 6 URP & WebGL2 Parity):**
+  1. **Glossy Mall Floors (`Assets/Shaders/RealisticMallFloorURP.shader`):** Used on Ground Floor concourses, Grand Court inlay, 2F Mezzanine Decks, and Store Interior Floors (`Shader "LetThemEat/RealisticMallFloorURP"`, fallback `Universal Render Pipeline/Lit` with `_Smoothness = 0.85f`, `_Metallic = 0.08f`). Supports `_BaseColor`, `_LightTint`, `_Smoothness`, `_TileScale`, `_CeilingStripIntensity`, URP additional point lights (`GetAdditionalLightsCount()` / `GetAdditionalLight`), `MixFog`, and `ShadowCaster`.
+  2. **Stylized Actors (`Assets/Shaders/ToonMallURP.shader`):** Used on survivors, GPU-instanced 1,000+ zombie hordes (`#pragma multi_compile_instancing`, per-instance `_BaseColor` via `MaterialPropertyBlock`), and chunky pickups — preserving 3-step toon shading, subtle comic silhouette rim darkening, and grounded contact shadows for crystal-clear jump/elevation depth.
+  3. **WebGL2 Parity (`WebPrototype/index.html`):** Mirrors the exact dual-look architecture — specular procedural porcelain/terrazzo floor tiles with ceiling strip reflections and warm/cool per-store doorway light spill under stylized toon characters, zombies, and contact shadows.
 
 ---
 

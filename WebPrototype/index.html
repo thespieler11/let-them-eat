@@ -531,11 +531,34 @@
     };
   }
 
-  const STORE_NAMES = [
-    'LEAD BUFFET', 'BRAIN-B-GONE', 'SNEAKER PALACE', 'HOT SHOTS ARCADE',
-    'MEGA HARDWARE', 'SPICY NOODLE', 'BONE APPETIT', 'BULLET BARN',
-    'MALL MART', 'CARB CAFE', 'ARMORY 99', 'SLUSHIE SHACK',
-    'KITCHEN CHAOS', 'TACTICAL TOYS', 'DONUT BUNKER', 'SKATE OR ATE'
+  // Material codes packed into instance aColor.a (negative = unlit/translucent/glass, positive = shaded surface)
+  const MAT_UNLIT = -1.0;        // Emissive / unlit / flat translucent (-1.5 < a < 0)
+  const MAT_GLASS = -2.0;        // Reflective architectural glass (subtract desired alpha, e.g. MAT_GLASS - 0.30)
+  const MAT_TOON = 1.0;          // Megabonk x Zombieville 3D stylized characters, zombies & crates
+  const MAT_GLOSSY_TILE = 2.0;   // Realistic glossy porcelain / terrazzo mall tiles (bright white)
+  const MAT_ARCH_WALL = 3.0;     // Neutral realistic stone walls & architectural columns
+  const MAT_WARM_TILE = 4.0;     // Realistic glossy warm travertine / wood-tile store floors
+  const MAT_METAL = 5.0;         // Brushed stainless steel & polished dark granite baseboards
+  const MAT_MATTE_FLOOR = 6.0;   // Satin/matte carpet plazas & exterior twilight asphalt
+
+  // Alternating Warm White (~2900K) and Bright White (~6000K) retail shops for vivid per-store lighting contrast
+  const STORE_CATALOG = [
+    { name: 'FOOD COURT GRILL', lightProfile: 'warm_white' },
+    { name: 'MALL PHARMACY',    lightProfile: 'bright_white' },
+    { name: 'SKATE SHOP',       lightProfile: 'warm_white' },
+    { name: 'OPTICAL OUTLET',   lightProfile: 'bright_white' },
+    { name: 'CAMPING WORLD',    lightProfile: 'warm_white' },
+    { name: 'HARDWARE DEPOT',   lightProfile: 'bright_white' },
+    { name: 'SNEAKER PALACE',   lightProfile: 'warm_white' },
+    { name: 'SPORTING GOODS',   lightProfile: 'bright_white' },
+    { name: 'ARCADE 99',        lightProfile: 'warm_white' },
+    { name: 'PAINT & AUTO',     lightProfile: 'bright_white' },
+    { name: 'SPICY NOODLE',     lightProfile: 'warm_white' },
+    { name: 'SURPLUS GEAR',     lightProfile: 'bright_white' },
+    { name: 'DONUT BUNKER',     lightProfile: 'warm_white' },
+    { name: 'TECH & MOBILE',    lightProfile: 'bright_white' },
+    { name: 'CARB CAFE',        lightProfile: 'warm_white' },
+    { name: 'MALL MART',        lightProfile: 'bright_white' }
   ];
   const KIOSK_NAMES = [
     '2F PRETZEL KIOSK', '2F SUNGLASS HUT', '2F PHONE REPAIR', '2F ARCADE OVERLOOK'
@@ -550,14 +573,22 @@
     [0.64, 0.36, 1.00], [0.24, 0.96, 0.56], [1.00, 0.52, 0.14]
   ];
 
+  const MALL_WALL_LIGHT = [0.83, 0.84, 0.86];   // #d4d7dc neutral architectural stone
+  const MALL_WALL_MID   = [0.75, 0.77, 0.80];   // #bfc4cc secondary neutral stone
+  const GRANITE_BASE    = [0.165, 0.18, 0.21];  // #2a2e36 polished dark granite baseboard
+  const BRUSHED_STEEL   = [0.74, 0.78, 0.83];   // Brushed stainless-steel escalator & railing trim
+  const CEIL_BRIGHT_COL = [0.96, 0.99, 1.00];   // ~6000K bright-white mall ceiling tube
+  const CEIL_WARM_COL   = [1.00, 0.88, 0.68];   // ~2900K warm-white shop ceiling tube
+
   class MallWorld {
     constructor() {
       this.seed = 1998;
       this.halfExtent = 78;
       this.walls = [];       // { minX, maxX, minZ, maxZ, minY, maxY, col, floor }
-      this.visuals = [];     // static decorative boxes { x,y,z, sx,sy,sz, ry, rz, col, unlit }
+      this.visuals = [];     // static opaque/emissive boxes { x,y,z, sx,sy,sz, ry, rz, col, unlit, mat }
+      this.glassVisuals = [];// static translucent architectural glass boxes drawn in transparent pass
       this.ramps = [];       // { minX, maxX, minZ, maxZ, lowY, highY, dir } dir: 'flat'|'x+'|'x-'|'z+'|'z-'
-      this.stores = [];      // { name, minX, maxX, minZ, maxZ, chestX, chestY, chestZ, doorX, doorZ, col, isAnchor, floor }
+      this.stores = [];      // { name, minX, maxX, minZ, maxZ, chestX, chestY, chestZ, doorX, doorZ, col, isAnchor, floor, lightProfile, lightX, lightZ, lightRadius, lightWarmth }
       this.kiosks2F = [];    // { name, x, y, z, col }
       this.shrines = [];     // { id, name, x, y, z, triggered }
       this.glassDoors = [];  // 4 Dead-End Double Glass Mall Doors + banging horde + breach spawners
@@ -580,6 +611,7 @@
       const rng = mulberry32(seed);
       this.walls = [];
       this.visuals = [];
+      this.glassVisuals = [];
       this.ramps = [];
       this.stores = [];
       this.kiosks2F = [];
@@ -595,29 +627,31 @@
       const mezOuter = 20.5;   // 2nd-story mezzanine outer edge
       const wingHalfW = 7.6;
 
-      // 1) Main Floor 1 Dusk-Lit Terrazzo Slab (warm slate-stone)
-      this.visuals.push({ x: 0, y: -0.5, z: 0, sx: ext * 2 + 8, sy: 1, sz: ext * 2 + 8, ry: 0, rz: 0, col: [0.34, 0.37, 0.44], unlit: false });
-      // Grand Court Atrium muted warm sandstone tiles, slate-teal center & muted ochre diamond
-      this.visuals.push({ x: 0, y: 0.012, z: 0, sx: mezOuter * 2, sy: 0.024, sz: mezOuter * 2, ry: 0, rz: 0, col: [0.45, 0.42, 0.38], unlit: false });
-      this.visuals.push({ x: 0, y: 0.022, z: 0, sx: 15, sy: 0.024, sz: 15, ry: 0, rz: 0, col: [0.22, 0.40, 0.46], unlit: false });
-      this.visuals.push({ x: 0, y: 0.032, z: 0, sx: 5.2, sy: 0.024, sz: 5.2, ry: 0.785, rz: 0, col: [0.66, 0.50, 0.22], unlit: false });
+      // 1) Main Floor 1 Glossy Porcelain Terrazzo Slab (bright realistic mall tile!)
+      this.visuals.push({ x: 0, y: -0.5, z: 0, sx: ext * 2 + 8, sy: 1, sz: ext * 2 + 8, ry: 0, rz: 0, col: [0.73, 0.76, 0.80], mat: MAT_GLOSSY_TILE });
+      // Grand Court Atrium polished ivory limestone terrazzo, polished slate-blue marble & champagne-gold center diamond
+      this.visuals.push({ x: 0, y: 0.012, z: 0, sx: mezOuter * 2, sy: 0.024, sz: mezOuter * 2, ry: 0, rz: 0, col: [0.80, 0.79, 0.75], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: 0, y: 0.022, z: 0, sx: 15, sy: 0.024, sz: 15, ry: 0, rz: 0, col: [0.36, 0.50, 0.58], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: 0, y: 0.032, z: 0, sx: 5.2, sy: 0.024, sz: 5.2, ry: 0.785, rz: 0, col: [0.78, 0.66, 0.38], mat: MAT_GLOSSY_TILE });
 
-      // 4 Tall Dusk-Lit Grand Court Atrium Columns supporting the 2F Mezzanine (with warm golden skylight caps)
+      // 4 Tall Grand Court Atrium Columns supporting the 2F Mezzanine (neutral stone + brushed steel collars + bright-white skylight fixtures)
       for (const sx of [-wellHalf, wellHalf]) {
         for (const sz of [-wellHalf, wellHalf]) {
-          this.addWall(sx - 0.9, sx + 0.9, sz - 0.9, sz + 0.9, 0, 10.6, [0.46, 0.49, 0.56], 0);
-          this.visuals.push({ x: sx, y: 10.8, z: sz, sx: 2.4, sy: 0.5, sz: 2.4, ry: 0, rz: 0, col: [1.0, 0.78, 0.28], unlit: true });
+          this.addWall(sx - 0.9, sx + 0.9, sz - 0.9, sz + 0.9, 0, 10.6, MALL_WALL_LIGHT, 0);
+          // Brushed stainless architectural ring at mezzanine deck level
+          this.visuals.push({ x: sx, y: FLOOR2_Y - 0.15, z: sz, sx: 2.02, sy: 0.42, sz: 2.02, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+          // Bright-white 6000K architectural skylight capital fixture
+          this.visuals.push({ x: sx, y: 10.72, z: sz, sx: 2.35, sy: 0.36, sz: 2.35, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
         }
       }
 
       // 2) FLOOR 2 WRAP-AROUND MEZZANINE BALCONY (Y = 4.6) OVERLOOKING GRAND COURT ATRIUM!
-      const mezCol = [0.38, 0.42, 0.50];
-      const trimCol = [0.96, 0.66, 0.20]; // Thin warm-amber architectural accent strip
+      const mezCol = [0.75, 0.78, 0.82];
       const addMezDeck = (minX, maxX, minZ, maxZ) => {
         this.ramps.push({ minX, maxX, minZ, maxZ, lowY: FLOOR2_Y, highY: FLOOR2_Y, dir: 'flat' });
         this.visuals.push({
           x: (minX + maxX) * 0.5, y: FLOOR2_Y - 0.28, z: (minZ + maxZ) * 0.5,
-          sx: maxX - minX, sy: 0.56, sz: maxZ - minZ, ry: 0, rz: 0, col: mezCol, unlit: false
+          sx: maxX - minX, sy: 0.56, sz: maxZ - minZ, ry: 0, rz: 0, col: mezCol, mat: MAT_GLOSSY_TILE
         });
       };
       // 4 connected slabs forming the full square mezzanine ring around [-11.5, 11.5]
@@ -626,44 +660,76 @@
       addMezDeck( wellHalf, mezOuter, -wellHalf,  wellHalf);  // East 2F Balcony
       addMezDeck(-mezOuter, -wellHalf,-wellHalf,  wellHalf);  // West 2F Balcony
 
-      // Thin warm-amber architectural under-trim strips around the inner 2F atrium overlook edge
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.44, z:  wellHalf, sx: wellHalf * 2, sy: 0.14, sz: 0.18, ry: 0, rz: 0, col: trimCol, unlit: true });
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.44, z: -wellHalf, sx: wellHalf * 2, sy: 0.14, sz: 0.18, ry: 0, rz: 0, col: trimCol, unlit: true });
-      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.44, z: 0, sx: 0.18, sy: 0.14, sz: wellHalf * 2, ry: 0, rz: 0, col: trimCol, unlit: true });
-      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.44, z: 0, sx: 0.18, sy: 0.14, sz: wellHalf * 2, ry: 0, rz: 0, col: trimCol, unlit: true });
+      // Sleek brushed stainless fascia + recessed bright-white architectural LED cove strips around the inner 2F atrium overlook edge
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.22, z:  wellHalf, sx: wellHalf * 2, sy: 0.26, sz: 0.16, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.22, z: -wellHalf, sx: wellHalf * 2, sy: 0.26, sz: 0.16, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.22, z: 0, sx: 0.16, sy: 0.26, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.22, z: 0, sx: 0.16, sy: 0.26, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.44, z:  wellHalf - 0.04, sx: wellHalf * 2 - 1.8, sy: 0.14, sz: 0.18, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.44, z: -wellHalf + 0.04, sx: wellHalf * 2 - 1.8, sy: 0.14, sz: 0.18, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x:  wellHalf - 0.04, y: FLOOR2_Y - 0.44, z: 0, sx: 0.18, sy: 0.14, sz: wellHalf * 2 - 1.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: -wellHalf + 0.04, y: FLOOR2_Y - 0.44, z: 0, sx: 0.18, sy: 0.14, sz: wellHalf * 2 - 1.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
 
-      // 2F Outer Guard Walls (high enough to keep players on the mezzanine, ONLY collide on Floor 2!)
-      const outCol = [0.46, 0.49, 0.56];
-      this.addWall(-mezOuter - 0.4, mezOuter + 0.4, mezOuter - 0.5, mezOuter + 0.4, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
-      this.addWall(-mezOuter - 0.4, mezOuter + 0.4, -mezOuter - 0.4, -mezOuter + 0.5, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
-      this.addWall(mezOuter - 0.5, mezOuter + 0.4, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
-      this.addWall(-mezOuter - 0.4, -mezOuter + 0.5, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, outCol, 2);
+      // 2F Outer Guard Walls (neutral stone + dark granite baseboard + bright-white upper ceiling light cove bars!)
+      this.addWall(-mezOuter - 0.4, mezOuter + 0.4, mezOuter - 0.5, mezOuter + 0.4, FLOOR2_Y, FLOOR2_Y + 3.0, MALL_WALL_MID, 2);
+      this.addWall(-mezOuter - 0.4, mezOuter + 0.4, -mezOuter - 0.4, -mezOuter + 0.5, FLOOR2_Y, FLOOR2_Y + 3.0, MALL_WALL_MID, 2);
+      this.addWall(mezOuter - 0.5, mezOuter + 0.4, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, MALL_WALL_MID, 2);
+      this.addWall(-mezOuter - 0.4, -mezOuter + 0.5, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, MALL_WALL_MID, 2);
+      // Bright-white 2F perimeter valance light strips (high along inner outer walls — zero camera obstruction)
+      const covY2 = FLOOR2_Y + 2.84;
+      this.visuals.push({ x: 0, y: covY2, z:  mezOuter - 0.58, sx: mezOuter * 2 - 2.4, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: 0, y: covY2, z: -mezOuter + 0.58, sx: mezOuter * 2 - 2.4, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x:  mezOuter - 0.58, y: covY2, z: 0, sx: 0.20, sy: 0.16, sz: mezOuter * 2 - 2.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: -mezOuter + 0.58, y: covY2, z: 0, sx: 0.20, sy: 0.16, sz: mezOuter * 2 - 2.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
 
-      // 2F Inner Overlook Railings (dark steel railing trim, height 0.92 so players can easily JUMP/VAULT right off Floor 2 down to Floor 1!)
+      // 2F Inner Overlook GLASS Balcony Railings (exact height 0.92 so players can easily JUMP/VAULT right off Floor 2 down to Floor 1!)
       // Leave clean 4.2-wide landing openings for all 4 criss-cross escalators!
-      const railCol = [0.24, 0.36, 0.46];
-      const addRail = (minX, maxX, minZ, maxZ) => {
-        if (maxX - minX < 0.2 || maxZ - minZ < 0.2) return;
-        this.addWall(minX, maxX, minZ, maxZ, FLOOR2_Y, FLOOR2_Y + 0.92, railCol, 2);
+      const addGlassRail = (minX, maxX, minZ, maxZ) => {
+        const sx = maxX - minX, sz = maxZ - minZ;
+        if (sx < 0.2 || sz < 0.2) return;
+        const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
+        // Exact same collision footprint as before (height 0.92 on Floor 2)
+        this.walls.push({ minX, maxX, minZ, maxZ, minY: FLOOR2_Y, maxY: FLOOR2_Y + 0.92, col: BRUSHED_STEEL, floor: 2 });
+        const alongX = sx >= sz;
+        const span = alongX ? sx : sz;
+        // Brushed stainless base shoe & sleek top handrail bar
+        this.visuals.push({ x: cx, y: FLOOR2_Y + 0.08, z: cz, sx: alongX ? sx : 0.24, sy: 0.16, sz: alongX ? 0.24 : sz, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: cx, y: FLOOR2_Y + 0.89, z: cz, sx: alongX ? sx : 0.16, sy: 0.10, sz: alongX ? 0.16 : sz, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+        // Brushed stainless vertical stanchion posts
+        const posts = Math.max(2, Math.round(span / 3.4) + 1);
+        for (let p = 0; p < posts; p++) {
+          const f = posts > 1 ? p / (posts - 1) : 0.5;
+          const px = alongX ? (minX + 0.10 + (sx - 0.20) * f) : cx;
+          const pz = alongX ? cz : (minZ + 0.10 + (sz - 0.20) * f);
+          this.visuals.push({ x: px, y: FLOOR2_Y + 0.48, z: pz, sx: 0.12, sy: 0.78, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+        }
+        // Translucent reflective architectural glass panel (rendered in transparent pass!)
+        this.glassVisuals.push({
+          x: cx, y: FLOOR2_Y + 0.50, z: cz,
+          sx: alongX ? Math.max(0.1, sx - 0.12) : 0.07,
+          sy: 0.68,
+          sz: alongX ? 0.07 : Math.max(0.1, sz - 0.12),
+          ry: 0, rz: 0, col: [0.64, 0.85, 0.96], mat: MAT_GLASS - 0.30
+        });
       };
       // North inner railing (gap x in [3.2, 7.4] for +Z escalator)
-      addRail(-wellHalf, 3.1, wellHalf - 0.25, wellHalf + 0.25);
-      addRail(7.5, wellHalf,  wellHalf - 0.25, wellHalf + 0.25);
+      addGlassRail(-wellHalf, 3.1, wellHalf - 0.25, wellHalf + 0.25);
+      addGlassRail(7.5, wellHalf,  wellHalf - 0.25, wellHalf + 0.25);
       // South inner railing (gap x in [-7.4, -3.2] for -Z escalator)
-      addRail(-wellHalf, -7.5, -wellHalf - 0.25, -wellHalf + 0.25);
-      addRail(-3.1, wellHalf,  -wellHalf - 0.25, -wellHalf + 0.25);
+      addGlassRail(-wellHalf, -7.5, -wellHalf - 0.25, -wellHalf + 0.25);
+      addGlassRail(-3.1, wellHalf,  -wellHalf - 0.25, -wellHalf + 0.25);
       // East inner railing (gap z in [-7.4, -3.2] for +X escalator)
-      addRail(wellHalf - 0.25, wellHalf + 0.25, -wellHalf, -7.5);
-      addRail(wellHalf - 0.25, wellHalf + 0.25, -3.1, wellHalf);
+      addGlassRail(wellHalf - 0.25, wellHalf + 0.25, -wellHalf, -7.5);
+      addGlassRail(wellHalf - 0.25, wellHalf + 0.25, -3.1, wellHalf);
       // West inner railing (gap z in [3.2, 7.4] for -X escalator)
-      addRail(-wellHalf - 0.25, -wellHalf + 0.25, -wellHalf, 3.1);
-      addRail(-wellHalf - 0.25, -wellHalf + 0.25, 7.5, wellHalf);
+      addGlassRail(-wellHalf - 0.25, -wellHalf + 0.25, -wellHalf, 3.1);
+      addGlassRail(-wellHalf - 0.25, -wellHalf + 0.25, 7.5, wellHalf);
 
-      // 3) 4 WIDE CRISS-CROSS SLOPED ESCALATORS (brushed steel + muted architectural safety rails)
-      this.addEscalator( 3.2,  7.4,  1.0,  wellHalf, 'z+', [0.22, 0.62, 0.68]); // Ascending +Z (muted teal)
-      this.addEscalator(-7.4, -3.2, -wellHalf, -1.0, 'z-', [0.76, 0.26, 0.30]); // Ascending -Z (muted crimson)
-      this.addEscalator( 1.0,  wellHalf, -7.4, -3.2, 'x+', [0.86, 0.58, 0.18]); // Ascending +X (muted amber)
-      this.addEscalator(-wellHalf, -1.0,  3.2,  7.4, 'x-', [0.80, 0.54, 0.20]); // Ascending -X (muted warm-gold)
+      // 3) 4 WIDE CRISS-CROSS SLOPED ESCALATORS (brushed stainless-steel trim + glass side panels + clear directional rail accents)
+      this.addEscalator( 3.2,  7.4,  1.0,  wellHalf, 'z+', [0.18, 0.72, 0.82]); // Ascending +Z
+      this.addEscalator(-7.4, -3.2, -wellHalf, -1.0, 'z-', [0.84, 0.28, 0.34]); // Ascending -Z
+      this.addEscalator( 1.0,  wellHalf, -7.4, -3.2, 'x+', [0.92, 0.62, 0.18]); // Ascending +X
+      this.addEscalator(-wellHalf, -1.0,  3.2,  7.4, 'x-', [0.86, 0.58, 0.22]); // Ascending -X
 
       // 4) 2F OVERLOOK KIOSKS & CHESTS (4 corners of 2nd-story mezzanine!)
       const kioskPos = [
@@ -674,9 +740,10 @@
       ];
       kioskPos.forEach((kp, idx) => {
         const kName = KIOSK_NAMES[idx % KIOSK_NAMES.length];
-        // Kiosk counter base + glowing neon topper behind the chest
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.55, z: kp.z, sx: 3.4, sy: 1.0, sz: 3.4, ry: 0.785, rz: 0, col: [0.24, 0.27, 0.34], unlit: false });
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 2.55, z: kp.z, sx: 3.8, sy: 0.42, sz: 3.8, ry: 0.785, rz: 0, col: kp.col, unlit: true });
+        // Polished dark granite counter base + brushed stainless rim + glowing neon topper behind the chest
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.50, z: kp.z, sx: 3.4, sy: 0.96, sz: 3.4, ry: 0.785, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.02, z: kp.z, sx: 3.55, sy: 0.12, sz: 3.55, ry: 0.785, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 2.55, z: kp.z, sx: 3.8, sy: 0.40, sz: 3.8, ry: 0.785, rz: 0, col: kp.col, mat: MAT_UNLIT });
         // Place kiosk chest slightly toward the atrium walkway so players easily grab it
         const cx = kp.x - Math.sign(kp.x) * 2.3;
         const cz = kp.z - Math.sign(kp.z) * 2.3;
@@ -690,22 +757,22 @@
       const eastLen  = 40 + Math.floor(rng() * 10);
       const westLen  = 40 + Math.floor(rng() * 10);
 
-      // Muted concourse carpet runners (terracotta-burgundy N/S, slate-teal E/W)
-      this.visuals.push({ x: 0, y: 0.012, z: (mezOuter + northLen) * 0.5, sx: 5.6, sy: 0.024, sz: northLen - mezOuter, ry: 0, rz: 0, col: [0.44, 0.24, 0.25], unlit: false });
-      this.visuals.push({ x: 0, y: 0.012, z: -(mezOuter + southLen) * 0.5, sx: 5.6, sy: 0.024, sz: southLen - mezOuter, ry: 0, rz: 0, col: [0.44, 0.24, 0.25], unlit: false });
-      this.visuals.push({ x: (mezOuter + eastLen) * 0.5, y: 0.012, z: 0, sx: eastLen - mezOuter, sy: 0.024, sz: 5.6, ry: 0, rz: 0, col: [0.22, 0.36, 0.40], unlit: false });
-      this.visuals.push({ x: -(mezOuter + westLen) * 0.5, y: 0.012, z: 0, sx: westLen - mezOuter, sy: 0.024, sz: 5.6, ry: 0, rz: 0, col: [0.22, 0.36, 0.40], unlit: false });
+      // Polished terrazzo concourse center inlays (glossy decorative stone strips down each wing!)
+      this.visuals.push({ x: 0, y: 0.012, z: (mezOuter + northLen) * 0.5, sx: 4.4, sy: 0.024, sz: northLen - mezOuter, ry: 0, rz: 0, col: [0.58, 0.54, 0.52], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: 0, y: 0.012, z: -(mezOuter + southLen) * 0.5, sx: 4.4, sy: 0.024, sz: southLen - mezOuter, ry: 0, rz: 0, col: [0.58, 0.54, 0.52], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: (mezOuter + eastLen) * 0.5, y: 0.012, z: 0, sx: eastLen - mezOuter, sy: 0.024, sz: 4.4, ry: 0, rz: 0, col: [0.50, 0.58, 0.62], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: -(mezOuter + westLen) * 0.5, y: 0.012, z: 0, sx: westLen - mezOuter, sy: 0.024, sz: 4.4, ry: 0, rz: 0, col: [0.50, 0.58, 0.62], mat: MAT_GLOSSY_TILE });
 
       // East wing dead-end Double Glass Entrance (split end-cap wall around 6.0-wide glass doorway!)
-      this.addWall(eastLen, eastLen + 1.2, -(wingHalfW + 13), -3.1, 0, 6.4, [0.46, 0.49, 0.56], 1);
-      this.addWall(eastLen, eastLen + 1.2,  3.1, wingHalfW + 13,    0, 6.4, [0.46, 0.49, 0.56], 1);
+      this.addWall(eastLen, eastLen + 1.2, -(wingHalfW + 13), -3.1, 0, 6.4, MALL_WALL_LIGHT, 1);
+      this.addWall(eastLen, eastLen + 1.2,  3.1, wingHalfW + 13,    0, 6.4, MALL_WALL_LIGHT, 1);
       this.addGlassEntrance('door_east', 'EAST MAIN EXIT', eastLen + 0.5, 0, +1, rng, null);
 
       // West wing dead-end Double Glass Entrance + Backrooms door tucked cleanly on West wing North side wall!
-      this.addWall(-(westLen + 1.2), -westLen, -(wingHalfW + 13), -3.1, 0, 6.4, [0.46, 0.49, 0.56], 1);
-      this.addWall(-(westLen + 1.2), -westLen,  3.1, wingHalfW + 13,    0, 6.4, [0.46, 0.49, 0.56], 1);
+      this.addWall(-(westLen + 1.2), -westLen, -(wingHalfW + 13), -3.1, 0, 6.4, MALL_WALL_LIGHT, 1);
+      this.addWall(-(westLen + 1.2), -westLen,  3.1, wingHalfW + 13,    0, 6.4, MALL_WALL_LIGHT, 1);
       this.addGlassEntrance('door_west', 'WEST MAIN EXIT', -(westLen + 0.5), 0, -1, rng, null);
-      this.addWall(-westLen, -(westLen - 7.4), wingHalfW, wingHalfW + 0.85, 0, 5.4, [0.46, 0.49, 0.56], 1);
+      this.addWall(-westLen, -(westLen - 7.4), wingHalfW, wingHalfW + 0.85, 0, 5.4, MALL_WALL_LIGHT, 1);
       this.addBackroomsDoor(-(westLen - 3.7), wingHalfW);
 
       // Two Exterior Side Mall Vestibules with Double Glass Doors (North-East & South-West concourses!)
@@ -716,8 +783,8 @@
 
       // 6) TWO LARGE SEARS-STYLE ANCHOR DEPARTMENT STORES (North & South Wing Ends!)
       const anchorPair = ANCHOR_PAIRS[Math.floor(rng() * ANCHOR_PAIRS.length)];
-      this.addAnchorStore('north', northLen, wingHalfW, anchorPair[0], [0.98, 0.24, 0.32]);
-      this.addAnchorStore('south', southLen, wingHalfW, anchorPair[1], [0.22, 0.62, 1.00]);
+      this.addAnchorStore('north', northLen, wingHalfW, anchorPair[0], [0.98, 0.24, 0.32], 'bright_white');
+      this.addAnchorStore('south', southLen, wingHalfW, anchorPair[1], [0.22, 0.62, 1.00], anchorPair[1].includes('SEARS') ? 'bright_white' : 'warm_white');
 
       this.spawnPoints.push(
         { x: 0, z: northLen - 4 }, { x: 0, z: -(southLen - 4) },
@@ -725,7 +792,8 @@
       );
 
       // 7) ENTERABLE INLINE SIDE STORES lining every concourse wing!
-      let storeIdx = 0;
+      // Pick a seeded even offset into STORE_CATALOG so adjacent shops cleanly alternate warm_white & bright_white!
+      let storeIdx = Math.floor(rng() * (STORE_CATALOG.length / 2)) * 2;
       const buildAlongZ = (z0, z1, wallX, dirX) => {
         let cur = z0;
         while (cur + 7.4 < z1) {
@@ -759,10 +827,10 @@
       buildAlongX(-(westLen - 1.2), -atrStart, -wingHalfW, -1);
 
       // Outer Mall Containment Walls
-      this.addWall(-ext, ext, ext - 1.2, ext + 1.2, 0, 8.0, [0.36, 0.40, 0.48], 0);
-      this.addWall(-ext, ext, -ext - 1.2, -ext + 1.2, 0, 8.0, [0.36, 0.40, 0.48], 0);
-      this.addWall(ext - 1.2, ext + 1.2, -ext, ext, 0, 8.0, [0.36, 0.40, 0.48], 0);
-      this.addWall(-ext - 1.2, -ext + 1.2, -ext, ext, 0, 8.0, [0.36, 0.40, 0.48], 0);
+      this.addWall(-ext, ext, ext - 1.2, ext + 1.2, 0, 8.0, [0.46, 0.50, 0.58], 0);
+      this.addWall(-ext, ext, -ext - 1.2, -ext + 1.2, 0, 8.0, [0.46, 0.50, 0.58], 0);
+      this.addWall(ext - 1.2, ext + 1.2, -ext, ext, 0, 8.0, [0.46, 0.50, 0.58], 0);
+      this.addWall(-ext - 1.2, -ext + 1.2, -ext, ext, 0, 8.0, [0.46, 0.50, 0.58], 0);
 
       this.buildNavGrid();
     }
@@ -784,20 +852,24 @@
       else if (dir === 'z+') { ry = -Math.PI * 0.5; rz = ang; }
       else if (dir === 'z-') { ry =  Math.PI * 0.5; rz = ang; }
 
-      // Main sloped brushed dark steel escalator treads
-      this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 - 0.16, z: cz, sx: hyp + 0.3, sy: 0.34, sz: width, ry, rz, col: [0.22, 0.25, 0.32], unlit: false });
-      // Dark brushed steel balustrades + muted architectural safety rail strips
+      // Main sloped ribbed steel escalator treads
+      this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 - 0.16, z: cz, sx: hyp + 0.3, sy: 0.34, sz: width, ry, rz, col: [0.30, 0.33, 0.39], mat: MAT_METAL });
+      // Brushed stainless-steel side skirting + translucent glass balustrade + safety handrail
       const sideOff = width * 0.5 - 0.18;
       if (dir === 'x+' || dir === 'x-') {
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.32, z: cz - sideOff, sx: hyp, sy: 0.48, sz: 0.18, ry, rz, col: [0.24, 0.28, 0.36], unlit: false });
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.32, z: cz + sideOff, sx: hyp, sy: 0.48, sz: 0.18, ry, rz, col: [0.24, 0.28, 0.36], unlit: false });
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.62, z: cz - sideOff, sx: hyp, sy: 0.14, sz: 0.20, ry, rz, col: accent, unlit: true });
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.62, z: cz + sideOff, sx: hyp, sy: 0.14, sz: 0.20, ry, rz, col: accent, unlit: true });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.12, z: cz - sideOff, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.12, z: cz + sideOff, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.glassVisuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.44, z: cz - sideOff, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28 });
+        this.glassVisuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.44, z: cz + sideOff, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28 });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.68, z: cz - sideOff, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.68, z: cz + sideOff, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT });
       } else {
-        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.32, z: cz, sx: hyp, sy: 0.48, sz: 0.18, ry, rz, col: [0.24, 0.28, 0.36], unlit: false });
-        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.32, z: cz, sx: hyp, sy: 0.48, sz: 0.18, ry, rz, col: [0.24, 0.28, 0.36], unlit: false });
-        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.62, z: cz, sx: hyp, sy: 0.14, sz: 0.20, ry, rz, col: accent, unlit: true });
-        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.62, z: cz, sx: hyp, sy: 0.14, sz: 0.20, ry, rz, col: accent, unlit: true });
+        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.12, z: cz, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.12, z: cz, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.glassVisuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.44, z: cz, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28 });
+        this.glassVisuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.44, z: cz, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28 });
+        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.68, z: cz, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT });
+        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.68, z: cz, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT });
       }
 
       // Record base & top anchor waypoints for smart 2-story zombie pathing!
@@ -816,13 +888,15 @@
       }
     }
 
-    addAnchorStore(side, wingEnd, wingHalfW, name, neonCol) {
+    addAnchorStore(side, wingEnd, wingHalfW, name, neonCol, lightProfile = 'bright_white') {
       const halfW = 16.5;
       const depth = 21.0;
       const doorHalf = 5.6; // Wide SEARS-style department store entrance!
       const h = 6.8;
       const t = 1.0;
-      const wallCol = [0.46, 0.49, 0.56];
+      const isWarm = lightProfile === 'warm_white';
+      const wallCol = isWarm ? [0.85, 0.83, 0.78] : MALL_WALL_LIGHT;
+      const fixtureCol = isWarm ? CEIL_WARM_COL : CEIL_BRIGHT_COL;
       const isNorth = side === 'north';
       const minZ = isNorth ? wingEnd : -(wingEnd + depth);
       const maxZ = isNorth ? (wingEnd + depth) : -wingEnd;
@@ -830,16 +904,17 @@
       const backZ = isNorth ? maxZ : minZ;
       const centerZ = (minZ + maxZ) * 0.5;
 
-      // Department Store muted retail slate floor + deep crimson shrine plaza carpet
+      // Department Store glossy retail floor (crisp porcelain for bright_white, warm travertine for warm_white) + crimson shrine carpet
       this.visuals.push({
         x: 0, y: 0.015, z: centerZ,
         sx: halfW * 2 - 1, sy: 0.03, sz: depth - 1, ry: 0, rz: 0,
-        col: [0.35, 0.38, 0.45], unlit: false
+        col: isWarm ? [0.76, 0.68, 0.56] : [0.79, 0.82, 0.86],
+        mat: isWarm ? MAT_WARM_TILE : MAT_GLOSSY_TILE
       });
       this.visuals.push({
         x: 0, y: 0.028, z: centerZ,
         sx: 9.0, sy: 0.03, sz: 9.0, ry: 0.785, rz: 0,
-        col: [0.38, 0.10, 0.16], unlit: false
+        col: [0.46, 0.14, 0.20], mat: MAT_MATTE_FLOOR
       });
 
       // Front wall with wide department-store entrance + huge overhead neon fascia
@@ -850,25 +925,37 @@
       this.addWall(-halfW, -halfW + t, minZ, maxZ, 0, h, wallCol, 1);
       this.addWall( halfW - t, halfW, minZ, maxZ, 0, h, wallCol, 1);
 
-      // Massive glowing SEARS-style Neon Anchor Marquee Banner!
-      const signZ = isNorth ? frontZ - 0.55 : frontZ + 0.55;
-      this.visuals.push({ x: 0, y: h + 0.7, z: signZ, sx: 22.0, sy: 1.5, sz: 0.55, ry: 0, rz: 0, col: neonCol, unlit: true });
-      this.visuals.push({ x: 0, y: h - 0.1, z: frontZ, sx: doorHalf * 2 + 1.2, sy: 0.65, sz: 1.2, ry: 0, rz: 0, col: [0.18, 0.21, 0.28], unlit: false });
+      // Glowing interior perimeter ceiling light bars (flush to upper walls so camera view stays clear!)
+      const barY = h - 0.28;
+      const backInZ = isNorth ? (backZ - t * 0.5 - 0.18) : (backZ + t * 0.5 + 0.18);
+      this.visuals.push({ x: 0, y: barY, z: backInZ, sx: halfW * 2 - 3.6, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+      this.visuals.push({ x: -halfW + t + 0.18, y: barY, z: centerZ, sx: 0.26, sy: 0.22, sz: depth - 3.6, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+      this.visuals.push({ x:  halfW - t - 0.18, y: barY, z: centerZ, sx: 0.26, sy: 0.22, sz: depth - 3.6, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
 
-      // 4 Interior Department Store Display Pillars
+      // Massive glowing SEARS-style Neon Anchor Marquee Banner + brushed stainless entrance lintel!
+      const signZ = isNorth ? frontZ - 0.55 : frontZ + 0.55;
+      this.visuals.push({ x: 0, y: h + 0.7, z: signZ, sx: 22.0, sy: 1.5, sz: 0.55, ry: 0, rz: 0, col: neonCol, mat: MAT_UNLIT });
+      this.visuals.push({ x: 0, y: h - 0.1, z: frontZ, sx: doorHalf * 2 + 1.2, sy: 0.65, sz: 1.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      // Recessed bright/warm entrance soffit light strip under anchor header
+      this.visuals.push({ x: 0, y: h - 0.48, z: frontZ, sx: doorHalf * 2 - 0.6, sy: 0.14, sz: 0.42, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+
+      // 4 Interior Department Store Display Pillars (neutral stone + glowing light collars + accent rings)
       for (const px of [-8.8, 8.8]) {
         for (const pzOff of [-4.6, 4.6]) {
           const pz = centerZ + pzOff;
-          this.addWall(px - 1.1, px + 1.1, pz - 1.1, pz + 1.1, 0, h - 0.4, [0.44, 0.47, 0.54], 1);
-          this.visuals.push({ x: px, y: 2.3, z: pz, sx: 2.45, sy: 0.4, sz: 2.45, ry: 0, rz: 0, col: neonCol, unlit: true });
+          this.addWall(px - 1.1, px + 1.1, pz - 1.1, pz + 1.1, 0, h - 0.4, MALL_WALL_MID, 1);
+          this.visuals.push({ x: px, y: 2.3, z: pz, sx: 2.42, sy: 0.34, sz: 2.42, ry: 0, rz: 0, col: neonCol, mat: MAT_UNLIT });
+          this.visuals.push({ x: px, y: h - 0.65, z: pz, sx: 2.48, sy: 0.24, sz: 2.48, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
         }
       }
 
       // Register as an Anchor Store (no normal cyan chest — contains a glowing Crimson RISK SHRINE!)
+      const lightZ = centerZ + (frontZ - centerZ) * 0.22;
       this.stores.push({
         name, minX: -halfW, maxX: halfW, minZ, maxZ,
         chestX: 0, chestY: 0, chestZ: centerZ,
-        doorX: 0, doorZ: frontZ, col: neonCol, isAnchor: true, floor: 1
+        doorX: 0, doorZ: frontZ, col: neonCol, isAnchor: true, floor: 1,
+        lightProfile, lightX: 0, lightZ, lightRadius: 22.5, lightWarmth: isWarm ? 1.15 : -1.15
       });
       this.shrines.push({
         id: `shrine_${side}`, name, x: 0, y: 0, z: centerZ, triggered: false
@@ -878,11 +965,11 @@
     addBackroomsDoor(x, wallZ) {
       // Moody fluorescent yellow-lit locked "EMPLOYEES ONLY" maintenance door tucked cleanly on the West wing North side wall!
       const dz = wallZ - 0.22;
-      this.visuals.push({ x, y: 2.1, z: dz, sx: 3.4, sy: 4.2, sz: 0.45, ry: 0, rz: 0, col: [0.64, 0.58, 0.28], unlit: false });
-      this.visuals.push({ x, y: 1.9, z: dz - 0.18, sx: 2.3, sy: 3.6, sz: 0.22, ry: 0, rz: 0, col: [0.46, 0.42, 0.26], unlit: false });
+      this.visuals.push({ x, y: 2.1, z: dz, sx: 3.4, sy: 4.2, sz: 0.45, ry: 0, rz: 0, col: [0.68, 0.62, 0.32], mat: MAT_ARCH_WALL });
+      this.visuals.push({ x, y: 1.9, z: dz - 0.18, sx: 2.3, sy: 3.6, sz: 0.22, ry: 0, rz: 0, col: [0.50, 0.45, 0.28], mat: MAT_ARCH_WALL });
       // Buzzing yellow fluorescent strip above door + yellow spill mat on floor
-      this.visuals.push({ x, y: 4.35, z: dz - 0.35, sx: 3.8, sy: 0.32, sz: 0.40, ry: 0, rz: 0, col: [1.0, 0.94, 0.28], unlit: true });
-      this.visuals.push({ x, y: 0.03, z: dz - 1.8, sx: 4.0, sy: 0.03, sz: 3.2, ry: 0, rz: 0, col: [0.96, 0.84, 0.24], unlit: true });
+      this.visuals.push({ x, y: 4.35, z: dz - 0.35, sx: 3.8, sy: 0.32, sz: 0.40, ry: 0, rz: 0, col: [1.0, 0.94, 0.28], mat: MAT_UNLIT });
+      this.visuals.push({ x, y: 0.03, z: dz - 1.8, sx: 4.0, sy: 0.03, sz: 3.2, ry: 0, rz: 0, col: [0.96, 0.84, 0.24], mat: MAT_UNLIT });
       this.backroomsDoor = { x, y: 0, z: dz - 0.65 };
     }
 
@@ -891,37 +978,39 @@
       const halfDoor = doorW * 0.5;
       const vestDepth = 7.6;
       const vestHalfZ = 4.6;
-      const wallCol = [0.46, 0.49, 0.56];
-      const extWallCol = [0.34, 0.38, 0.46];
+      const extWallCol = [0.36, 0.41, 0.50];
       const h = 5.4;
 
       // Optional interior side-vestibule foyer hallway connecting concourse to the glass doors
       if (foyerFromX !== null) {
         const minFX = Math.min(foyerFromX, doorX);
         const maxFX = Math.max(foyerFromX, doorX);
-        this.addWall(minFX, maxFX, doorZ - halfDoor - 0.9, doorZ - halfDoor - 0.1, 0, h, wallCol, 1);
-        this.addWall(minFX, maxFX, doorZ + halfDoor + 0.1, doorZ + halfDoor + 0.9, 0, h, wallCol, 1);
-        // Subtle terrazzo entry runner leading into the side vestibule
+        this.addWall(minFX, maxFX, doorZ - halfDoor - 0.9, doorZ - halfDoor - 0.1, 0, h, MALL_WALL_LIGHT, 1);
+        this.addWall(minFX, maxFX, doorZ + halfDoor + 0.1, doorZ + halfDoor + 0.9, 0, h, MALL_WALL_LIGHT, 1);
+        // Glossy polished terrazzo entry runner leading into the side vestibule
         this.visuals.push({
           x: (minFX + maxFX) * 0.5, y: 0.015, z: doorZ,
           sx: maxFX - minFX, sy: 0.03, sz: doorW - 0.4, ry: 0, rz: 0,
-          col: [0.24, 0.34, 0.42], unlit: false
+          col: [0.56, 0.64, 0.70], mat: MAT_GLOSSY_TILE
         });
+        // Bright-white vestibule ceiling tubes along foyer walls
+        this.visuals.push({ x: (minFX + maxFX) * 0.5, y: h - 0.25, z: doorZ - halfDoor + 0.05, sx: maxFX - minFX - 0.6, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: (minFX + maxFX) * 0.5, y: h - 0.25, z: doorZ + halfDoor - 0.05, sx: maxFX - minFX - 0.6, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
       }
 
-      // Overhead brushed dark aluminum transom header & side jamb columns framing the Double Glass Doors
-      this.visuals.push({ x: doorX, y: 4.55, z: doorZ, sx: 0.85, sy: 0.95, sz: doorW + 0.8, ry: 0, rz: 0, col: [0.26, 0.30, 0.38], unlit: false });
-      this.visuals.push({ x: doorX, y: 2.2, z: doorZ - halfDoor - 0.14, sx: 0.55, sy: 4.4, sz: 0.28, ry: 0, rz: 0, col: [0.36, 0.42, 0.50], unlit: false });
-      this.visuals.push({ x: doorX, y: 2.2, z: doorZ + halfDoor + 0.14, sx: 0.55, sy: 4.4, sz: 0.28, ry: 0, rz: 0, col: [0.36, 0.42, 0.50], unlit: false });
+      // Overhead brushed aluminum transom header & side jamb columns framing the Double Glass Doors
+      this.visuals.push({ x: doorX, y: 4.55, z: doorZ, sx: 0.85, sy: 0.95, sz: doorW + 0.8, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      this.visuals.push({ x: doorX, y: 2.2, z: doorZ - halfDoor - 0.14, sx: 0.55, sy: 4.4, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x: doorX, y: 2.2, z: doorZ + halfDoor + 0.14, sx: 0.55, sy: 4.4, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
 
-      // Exterior vestibule pocket directly behind the glass (dark dusk asphalt + enclosing side/back walls)
+      // Exterior vestibule pocket directly behind the glass (moody twilight dusk asphalt + enclosing side/back walls)
       const vestMinX = dirX > 0 ? doorX : doorX - vestDepth;
       const vestMaxX = dirX > 0 ? doorX + vestDepth : doorX;
       const vestMidX = (vestMinX + vestMaxX) * 0.5;
       this.visuals.push({
         x: vestMidX, y: 0.012, z: doorZ,
         sx: vestDepth, sy: 0.024, sz: vestHalfZ * 2, ry: 0, rz: 0,
-        col: [0.20, 0.23, 0.30], unlit: false
+        col: [0.16, 0.20, 0.27], mat: MAT_MATTE_FLOOR
       });
       // Vestibule side walls & back containment wall
       this.addWall(vestMinX, vestMaxX, doorZ - vestHalfZ - 0.8, doorZ - vestHalfZ, 0, h, extWallCol, 1);
@@ -932,14 +1021,14 @@
         this.addWall(vestMinX - 0.9, vestMinX, doorZ - vestHalfZ - 0.8, doorZ + vestHalfZ + 0.8, 0, h, extWallCol, 1);
       }
       // Short return jambs sealing doorway sides to vestibule side walls
-      this.addWall(doorX - 0.35, doorX + 0.35, doorZ - vestHalfZ, doorZ - halfDoor - 0.1, 0, h, wallCol, 1);
-      this.addWall(doorX - 0.35, doorX + 0.35, doorZ + halfDoor + 0.1, doorZ + vestHalfZ, 0, h, wallCol, 1);
+      this.addWall(doorX - 0.35, doorX + 0.35, doorZ - vestHalfZ, doorZ - halfDoor - 0.1, 0, h, MALL_WALL_LIGHT, 1);
+      this.addWall(doorX - 0.35, doorX + 0.35, doorZ + halfDoor + 0.1, doorZ + vestHalfZ, 0, h, MALL_WALL_LIGHT, 1);
 
       // Invisible blocking collision wall across the glass doorway (disabled immediately when breached!)
       const wallRef = {
         minX: doorX - 0.35, maxX: doorX + 0.35,
         minZ: doorZ - halfDoor, maxZ: doorZ + halfDoor,
-        minY: 0, maxY: 4.4, col: wallCol, floor: 1, disabled: false
+        minY: 0, maxY: 4.4, col: MALL_WALL_LIGHT, floor: 1, disabled: false
       };
       this.walls.push(wallRef);
 
@@ -983,34 +1072,43 @@
       this.walls.push({ minX, maxX, minZ, maxZ, minY, maxY, col, floor });
       this.visuals.push({
         x: (minX + maxX) * 0.5, y: minY + h * 0.5, z: (minZ + maxZ) * 0.5,
-        sx, sy: h, sz, ry: 0, rz: 0, col, unlit: false
+        sx, sy: h, sz, ry: 0, rz: 0, col, mat: MAT_ARCH_WALL
       });
-      // Subtle dark architectural base trim on ground-level walls & columns
-      if (minY === 0 && maxY >= 4.0) {
+      // Polished dark granite architectural baseboard (#2a2e36) on 1F & 2F walls & columns
+      if ((minY === 0 && maxY >= 4.0) || (Math.abs(minY - FLOOR2_Y) < 0.1 && h >= 2.0)) {
         const tx = sx <= sz ? sx + 0.08 : sx;
         const tz = sz <= sx ? sz + 0.08 : sz;
         this.visuals.push({
-          x: (minX + maxX) * 0.5, y: 0.24, z: (minZ + maxZ) * 0.5,
-          sx: tx, sy: 0.48, sz: tz, ry: 0, rz: 0, col: [0.24, 0.27, 0.34], unlit: false
+          x: (minX + maxX) * 0.5, y: minY + 0.22, z: (minZ + maxZ) * 0.5,
+          sx: tx, sy: 0.44, sz: tz, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL
         });
       }
     }
 
     addStore(minX, maxX, minZ, maxZ, doorSide, rng, idx) {
       const theme = NEON_PALETTE[idx % NEON_PALETTE.length];
-      const name = STORE_NAMES[(idx + Math.floor(rng() * STORE_NAMES.length)) % STORE_NAMES.length];
+      const spec = STORE_CATALOG[idx % STORE_CATALOG.length];
+      const name = spec.name;
+      const lightProfile = spec.lightProfile;
+      const isWarm = lightProfile === 'warm_white';
       const t = 0.72, h = 4.5, doorW = 4.2;
-      const wallCol = [0.46, 0.49, 0.56];
+      // Neutral stone walls subtly matched to the store's lighting finish
+      const wallCol = isWarm ? [0.85, 0.82, 0.77] : MALL_WALL_LIGHT;
+      const fixtureCol = isWarm ? CEIL_WARM_COL : CEIL_BRIGHT_COL;
 
-      // Muted darker-tinted store interior flooring so chests & zombies pop crisply
+      // Per-store glossy floor: Warm Travertine/Wood Tiles for warm_white vs Crisp Porcelain for bright_white!
       this.visuals.push({
         x: (minX + maxX) * 0.5, y: 0.015, z: (minZ + maxZ) * 0.5,
         sx: maxX - minX - 0.5, sy: 0.03, sz: maxZ - minZ - 0.5, ry: 0, rz: 0,
-        col: [theme[0] * 0.24 + 0.26, theme[1] * 0.24 + 0.26, theme[2] * 0.24 + 0.26], unlit: false
+        col: isWarm ? [0.74, 0.64, 0.49] : [0.81, 0.84, 0.88],
+        mat: isWarm ? MAT_WARM_TILE : MAT_GLOSSY_TILE
       });
 
       let doorX = 0, doorZ = 0, chestX = (minX + maxX) * 0.5, chestZ = (minZ + maxZ) * 0.5;
       const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
+      const barY = h - 0.24;
+      const inW = Math.max(1.5, (maxX - minX) - t * 2 - 1.2);
+      const inD = Math.max(1.5, (maxZ - minZ) - t * 2 - 1.2);
 
       if (doorSide === 0) {
         this.addWall(minX, minX + t, minZ, midZ - doorW * 0.5, 0, h, wallCol, 1);
@@ -1018,7 +1116,14 @@
         this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
         this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
         this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: minX - 0.08, y: h + 0.45, z: midZ, sx: 0.35, sy: 0.85, sz: maxZ - minZ - 0.4, ry: 0, rz: 0, col: theme, unlit: true });
+        // Dark fascia backing + neon store sign + concourse bright-white soffit strip
+        this.visuals.push({ x: minX - 0.04, y: h + 0.44, z: midZ, sx: 0.24, sy: 0.96, sz: maxZ - minZ - 0.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: minX - 0.14, y: h + 0.45, z: midZ, sx: 0.24, sy: 0.72, sz: maxZ - minZ - 0.55, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
+        this.visuals.push({ x: minX - 0.12, y: h - 0.14, z: midZ, sx: 0.22, sy: 0.14, sz: maxZ - minZ - 0.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        // Interior ceiling light tubes along back & side upper walls (warm-white or bright-white!)
+        this.visuals.push({ x: maxX - t - 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
         doorX = minX; doorZ = midZ; chestX = maxX - 2.4; chestZ = midZ;
       } else if (doorSide === 1) {
         this.addWall(maxX - t, maxX, minZ, midZ - doorW * 0.5, 0, h, wallCol, 1);
@@ -1026,7 +1131,12 @@
         this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
         this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
         this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: maxX + 0.08, y: h + 0.45, z: midZ, sx: 0.35, sy: 0.85, sz: maxZ - minZ - 0.4, ry: 0, rz: 0, col: theme, unlit: true });
+        this.visuals.push({ x: maxX + 0.04, y: h + 0.44, z: midZ, sx: 0.24, sy: 0.96, sz: maxZ - minZ - 0.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: maxX + 0.14, y: h + 0.45, z: midZ, sx: 0.24, sy: 0.72, sz: maxZ - minZ - 0.55, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
+        this.visuals.push({ x: maxX + 0.12, y: h - 0.14, z: midZ, sx: 0.22, sy: 0.14, sz: maxZ - minZ - 0.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: minX + t + 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
         doorX = maxX; doorZ = midZ; chestX = minX + 2.4; chestZ = midZ;
       } else if (doorSide === 2) {
         this.addWall(minX, midX - doorW * 0.5, minZ, minZ + t, 0, h, wallCol, 1);
@@ -1034,7 +1144,12 @@
         this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
         this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
         this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: midX, y: h + 0.45, z: minZ - 0.08, sx: maxX - minX - 0.4, sy: 0.85, sz: 0.35, ry: 0, rz: 0, col: theme, unlit: true });
+        this.visuals.push({ x: midX, y: h + 0.44, z: minZ - 0.04, sx: maxX - minX - 0.2, sy: 0.96, sz: 0.24, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: midX, y: h + 0.45, z: minZ - 0.14, sx: maxX - minX - 0.55, sy: 0.72, sz: 0.24, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: h - 0.14, z: minZ - 0.12, sx: maxX - minX - 0.8, sy: 0.14, sz: 0.22, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: minX + t + 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: maxX - t - 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
         doorX = midX; doorZ = minZ; chestX = midX; chestZ = maxZ - 2.4;
       } else {
         this.addWall(minX, midX - doorW * 0.5, maxZ - t, maxZ, 0, h, wallCol, 1);
@@ -1042,11 +1157,24 @@
         this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
         this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
         this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: midX, y: h + 0.45, z: maxZ + 0.08, sx: maxX - minX - 0.4, sy: 0.85, sz: 0.35, ry: 0, rz: 0, col: theme, unlit: true });
+        this.visuals.push({ x: midX, y: h + 0.44, z: maxZ + 0.04, sx: maxX - minX - 0.2, sy: 0.96, sz: 0.24, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: midX, y: h + 0.45, z: maxZ + 0.14, sx: maxX - minX - 0.55, sy: 0.72, sz: 0.24, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: h - 0.14, z: maxZ + 0.12, sx: maxX - minX - 0.8, sy: 0.14, sz: 0.22, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: minX + t + 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: maxX - t - 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
         doorX = midX; doorZ = maxZ; chestX = midX; chestZ = minZ + 2.4;
       }
 
-      this.stores.push({ name, minX, maxX, minZ, maxZ, chestX, chestY: 0, chestZ, doorX, doorZ, col: theme, isAnchor: false, floor: 1 });
+      // Bias store light pool slightly toward doorway for crisp doorway spill onto concourse tiles with minimal neighbor bleed
+      const lightX = midX + (doorX - midX) * 0.18;
+      const lightZ = midZ + (doorZ - midZ) * 0.18;
+      const lightRadius = Math.max(maxX - minX, maxZ - minZ) * 0.78 + 2.8;
+      this.stores.push({
+        name, minX, maxX, minZ, maxZ, chestX, chestY: 0, chestZ, doorX, doorZ,
+        col: theme, isAnchor: false, floor: 1,
+        lightProfile, lightX, lightZ, lightRadius, lightWarmth: isWarm ? 1.0 : -1.0
+      });
     }
 
     buildNavGrid() {
@@ -1217,7 +1345,9 @@
   // =========================================================================
   // 5. PURE WEBGL2 INSTANCED 3D TOON ENGINE (ZERO EXTERNAL DEPENDENCIES!)
   // =========================================================================
-  const MAX_INSTANCES = 9500;
+  const MAX_INSTANCES = 11000;
+  const MAX_STORE_LIGHTS = 12;
+  const storeLightBuf = new Float32Array(MAX_STORE_LIGHTS * 4);
   const glCanvas = document.getElementById('glCanvas');
   const fxCanvas = document.getElementById('fxCanvas');
   const fxCtx = fxCanvas.getContext('2d');
@@ -1262,59 +1392,257 @@
     in vec4 vColor;
     uniform vec3 uCamPos;
     uniform vec4 uFlashLight;
+    uniform vec4 uStoreLights[12];
+    uniform int uStoreLightCount;
     out vec4 outColor;
 
+    float hash21(vec2 p) {
+      p = fract(p * vec2(234.34, 435.345));
+      p += dot(p, p + 34.23);
+      return fract(p.x * p.y);
+    }
+
     void main() {
-      vec3 col = vColor.rgb;
-      float alpha = abs(vColor.a);
+      vec3 baseCol = vColor.rgb;
+      float matCode = vColor.a;
       float dist = length(vWorldPos - uCamPos);
+      vec3 fogCol = vec3(0.133, 0.173, 0.251); // Moody twilight dusk #222c40
+      float fog = smoothstep(68.0, 175.0, dist);
 
-      if (vColor.a > 0.0) {
-        vec3 n = normalize(vNorm);
-        vec3 viewDir = normalize(uCamPos - vWorldPos + vec3(0.0, 0.0001, 0.0));
+      // 1) Unlit / Emissive / Flat Translucent (-1.5 < a < 0.0)
+      if (matCode < 0.0 && matCode > -1.5) {
+        float alpha = -matCode;
+        outColor = vec4(mix(baseCol, fogCol, fog * 0.65), alpha);
+        return;
+      }
 
-        // Procedural Mall Floor Tile Grid on 1F & 2F horizontal terrazzo floors
-        if (n.y > 0.9 && (vWorldPos.y < 0.08 || abs(vWorldPos.y - 4.6) < 0.15)) {
-          vec2 tileUV = fract(vWorldPos.xz * 0.5);
-          vec2 tileId = floor(vWorldPos.xz * 0.5);
-          float grout = max(step(tileUV.x, 0.032), step(tileUV.y, 0.032));
-          float checker = mod(tileId.x + tileId.y, 2.0);
-          float tileFade = 1.0 - smoothstep(26.0, 74.0, dist);
-          col *= (1.0 - checker * 0.045 * tileFade);
-          col *= mix(1.0, 0.78, grout * tileFade);
-        }
+      vec3 n = normalize(vNorm);
+      vec3 viewDir = normalize(uCamPos - vWorldPos + vec3(0.0, 0.0001, 0.0));
+      float ndv = clamp(dot(n, viewDir), 0.0, 1.0);
 
-        // Stylized 3-step Zombieville cel/toon lighting (warm dusk overhead + cool twilight shadow bounce)
-        vec3 lightDir = normalize(vec3(0.42, 0.86, 0.34));
-        float ndl = dot(n, lightDir);
-        vec3 keyCol = vec3(1.0, 0.92, 0.80);
-        vec3 shadowCol = vec3(0.42, 0.48, 0.64);
-        vec3 midCol = mix(shadowCol, keyCol, 0.56);
-        vec3 lightTint = ndl > 0.24 ? (keyCol * 1.04) : (ndl > -0.14 ? midCol : (shadowCol * 0.96));
-        float hemi = 0.88 + 0.12 * n.y;
-        col = col * lightTint * hemi;
+      // 2) Reflective Architectural Glass (a <= -1.5: 2F balcony railings & Double Glass Doors)
+      if (matCode <= -1.5) {
+        float alpha = clamp(-matCode - 2.0, 0.08, 0.92);
+        float fresnel = 0.08 + 0.92 * pow(1.0 - ndv, 3.4);
+        vec3 keyDir = normalize(vec3(0.28, 0.92, 0.24));
+        vec3 hVec = normalize(keyDir + viewDir);
+        float spec = pow(max(0.0, dot(n, hVec)), 52.0);
+        float streak = smoothstep(0.66, 0.97, sin(vWorldPos.x * 0.85 + vWorldPos.z * 0.85 + vWorldPos.y * 1.35) * 0.5 + 0.5) * 0.16;
+        vec3 col = baseCol * 0.95 + vec3(0.96, 0.985, 1.0) * (fresnel * 0.46 + spec * 0.58 + streak);
+        alpha = clamp(alpha + fresnel * 0.22 + spec * 0.18, 0.08, 0.86);
+        outColor = vec4(mix(col, fogCol, fog * 0.68), alpha);
+        return;
+      }
 
-        // Subtle comic silhouette rim-darkening on lit solids (Zombieville 3D graphic-novel pop)
-        float ndv = max(0.0, dot(n, viewDir));
-        float rimStrength = n.y > 0.9 ? 0.08 : 0.28;
-        float rimDark = mix(1.0 - rimStrength, 1.0, smoothstep(0.08, 0.36, ndv));
-        col *= rimDark;
+      // Accumulate nearest 12 Per-Store Lighting Pools (Warm White ~2900K vs Bright White ~6000K)
+      float floor1Mask = 1.0 - smoothstep(3.8, 4.5, vWorldPos.y);
+      float warmWeight = 0.0;
+      float coolWeight = 0.0;
+      vec3 storeSpecAccum = vec3(0.0);
+      vec3 storeDiffAccum = vec3(0.0);
 
-        // Dynamic Muzzle / Fire Light Glow (warm orange Zombieville 3D arcade punch)
-        if (uFlashLight.w > 0.001) {
-          vec3 toLight = uFlashLight.xyz - vWorldPos;
-          float dLight = length(toLight);
-          vec3 lDir = toLight / max(dLight, 0.001);
-          float atten = 1.0 / (1.0 + 0.085 * dLight * dLight);
-          float fNdl = max(0.30, dot(n, lDir));
-          col += vColor.rgb * vec3(1.0, 0.58, 0.18) * atten * fNdl * uFlashLight.w * 1.55;
+      for (int i = 0; i < 12; i++) {
+        if (i >= uStoreLightCount) break;
+        vec4 sl = uStoreLights[i];
+        vec2 dXZv = vWorldPos.xz - sl.xy;
+        float dXZ = length(dXZv);
+        float t = clamp(1.0 - dXZ / max(sl.z, 0.1), 0.0, 1.0);
+        if (t > 0.001) {
+          float falloff = t * t * (3.0 - 2.0 * t) * floor1Mask * abs(sl.w);
+          bool isWarm = sl.w > 0.0;
+          vec3 lCol = isWarm ? vec3(1.00, 0.85, 0.62) : vec3(0.91, 0.97, 1.05);
+          if (isWarm) warmWeight += falloff;
+          else coolWeight += falloff;
+
+          vec3 lightPos = vec3(sl.x, 4.35, sl.z);
+          vec3 toSL = lightPos - vWorldPos;
+          float d3 = max(length(toSL), 0.25);
+          vec3 slDir = toSL / d3;
+          float slNdl = max(0.24, dot(n, slDir));
+          storeDiffAccum += lCol * falloff * slNdl;
+
+          vec3 hSL = normalize(slDir + viewDir);
+          float slSpec = pow(max(0.0, dot(n, hSL)), 40.0);
+          storeSpecAccum += lCol * slSpec * falloff * (isWarm ? 0.56 : 0.64);
         }
       }
 
-      // Dusk-twilight atmospheric fog starting farther out for crisp readability
-      float fog = smoothstep(58.0, 155.0, dist);
-      vec3 fogCol = vec3(0.16, 0.21, 0.31);
-      outColor = vec4(mix(col, fogCol, fog * 0.80), alpha);
+      float warmClamped = clamp(warmWeight, 0.0, 1.25);
+      float coolClamped = clamp(coolWeight, 0.0, 1.25);
+      float totalStore = warmClamped + coolClamped;
+      vec3 concourseLight = vec3(0.97, 0.985, 1.00);  // Crisp bright-white mall ceiling lighting
+      vec3 warmStoreLight = vec3(1.02, 0.85, 0.62);   // Cozy ~2900K warm-white shop lighting
+      vec3 coolStoreLight = vec3(0.91, 0.97, 1.06);   // Crisp ~6000K bright-white retail lighting
+      vec3 storeTintTarget = totalStore > 0.001
+        ? (warmStoreLight * warmClamped + coolStoreLight * coolClamped) / totalStore
+        : concourseLight;
+      float storeBlend = clamp(totalStore * 0.95, 0.0, 1.0);
+      vec3 localLightCol = mix(concourseLight, storeTintTarget, storeBlend);
+
+      vec3 col = baseCol;
+      vec3 keyDir = normalize(vec3(0.32, 0.90, 0.28));
+      vec3 fillDir = normalize(vec3(-0.55, 0.48, -0.58));
+      vec3 halfKey = normalize(keyDir + viewDir);
+      float flashSpecBoost = 0.0;
+
+      // 3) Stylized Megabonk x Zombieville 3D Characters, Zombies & Crates (0 < a <= 1.5)
+      if (matCode <= 1.5) {
+        vec3 toonDir = normalize(vec3(0.42, 0.86, 0.34));
+        float ndl = dot(n, toonDir);
+        vec3 keyCol = mix(vec3(1.00, 0.97, 0.94), localLightCol, 0.30);
+        vec3 shadowCol = vec3(0.45, 0.51, 0.66);
+        vec3 midCol = mix(shadowCol, keyCol, 0.58);
+        vec3 lightTint = ndl > 0.24 ? (keyCol * 1.05) : (ndl > -0.14 ? midCol : (shadowCol * 0.96));
+        float hemi = 0.89 + 0.11 * n.y;
+        col = baseCol * lightTint * hemi;
+
+        // Crisp dark comic silhouette rim-darkening so survivors & zombies pop over glossy tiles
+        float rimStrength = n.y > 0.9 ? 0.08 : 0.28;
+        float rimDark = mix(1.0 - rimStrength, 1.0, smoothstep(0.08, 0.36, ndv));
+        col *= rimDark;
+      }
+      // 4) Realistic Glossy Mall Floor Tiles: Porcelain/Terrazzo (2.0) & Warm Travertine/Wood (4.0)
+      else if (matCode <= 2.5 || (matCode > 3.5 && matCode <= 4.5)) {
+        bool isWarmMat = matCode > 3.5;
+        float tileFade = 1.0 - smoothstep(28.0, 82.0, dist);
+        float speckFade = 1.0 - smoothstep(14.0, 44.0, dist);
+        float grout = 0.0;
+        float tileVar = 1.0;
+        float terrazzo = 1.0;
+        float tHash = 0.5;
+
+        if (n.y > 0.7) {
+          if (!isWarmMat) {
+            // Crisp 2x2 Porcelain / Terrazzo tile grid with recessed dark grout & micro-speckle
+            vec2 tileCoord = vWorldPos.xz * 0.5;
+            vec2 tileUV = fract(tileCoord);
+            vec2 tileId = floor(tileCoord);
+            float seamW = mix(0.026, 0.052, clamp(dist / 90.0, 0.0, 1.0));
+            float gx = 1.0 - smoothstep(0.0, seamW, min(tileUV.x, 1.0 - tileUV.x));
+            float gy = 1.0 - smoothstep(0.0, seamW, min(tileUV.y, 1.0 - tileUV.y));
+            grout = max(gx, gy);
+            tHash = hash21(tileId);
+            float checker = mod(tileId.x + tileId.y, 2.0);
+            tileVar = 1.0 + (tHash - 0.5) * 0.068 * tileFade - checker * 0.024 * tileFade;
+            float speck1 = hash21(floor(vWorldPos.xz * 7.5));
+            float speck2 = hash21(floor(vWorldPos.xz * 15.0) + 19.3);
+            terrazzo = 1.0 + (step(0.85, speck1) * 0.055 - step(0.87, speck2) * 0.068) * speckFade;
+          } else {
+            // Warm-white store glossy staggered travertine / polished wood-tile planks
+            vec2 pCoord = vWorldPos.xz * vec2(0.5, 0.85);
+            pCoord.x += mod(floor(pCoord.y), 2.0) * 0.5;
+            vec2 tileUV = fract(pCoord);
+            vec2 tileId = floor(pCoord);
+            float seamW = mix(0.028, 0.055, clamp(dist / 85.0, 0.0, 1.0));
+            float gx = 1.0 - smoothstep(0.0, seamW * 0.75, min(tileUV.x, 1.0 - tileUV.x));
+            float gy = 1.0 - smoothstep(0.0, seamW * 1.15, min(tileUV.y, 1.0 - tileUV.y));
+            grout = max(gx, gy);
+            tHash = hash21(tileId);
+            float grain = sin(vWorldPos.x * 9.0 + tHash * 12.5 + sin(vWorldPos.z * 3.5) * 0.8) * 0.026 * speckFade;
+            tileVar = 1.0 + (tHash - 0.5) * 0.095 * tileFade + grain;
+          }
+
+          vec3 tileAlbedo = baseCol * tileVar * terrazzo * mix(1.0, 0.62, grout * tileFade);
+          // Clean bright-white concourse diffuse + per-store warm/bright illumination & doorway spill
+          float storeLift = 1.0 + warmClamped * 0.11 + coolClamped * 0.13;
+          col = tileAlbedo * localLightCol * 0.88 * storeLift + tileAlbedo * storeDiffAccum * 0.11;
+
+          // Realistic Overhead Bright-White Ceiling Light Strip Reflections (glide smoothly with camera!)
+          vec3 reflDir = reflect(-viewDir, n);
+          float ceilH = (vWorldPos.y > 2.5) ? 10.6 : 6.2;
+          vec2 ceilHit = vWorldPos.xz + reflDir.xz * ((ceilH - vWorldPos.y) / max(reflDir.y, 0.16));
+
+          vec2 cGridA = fract(ceilHit * vec2(0.125, 0.1667));
+          float tubeA = smoothstep(0.10, 0.16, cGridA.x) * (1.0 - smoothstep(0.84, 0.90, cGridA.x))
+                      * smoothstep(0.41, 0.45, cGridA.y) * (1.0 - smoothstep(0.55, 0.59, cGridA.y));
+          float haloA = smoothstep(0.02, 0.18, cGridA.x) * (1.0 - smoothstep(0.82, 0.98, cGridA.x))
+                      * smoothstep(0.28, 0.45, cGridA.y) * (1.0 - smoothstep(0.55, 0.72, cGridA.y));
+
+          vec2 cGridB = fract((ceilHit + vec2(4.0, 3.0)) * vec2(0.1667, 0.125));
+          float tubeB = smoothstep(0.42, 0.46, cGridB.x) * (1.0 - smoothstep(0.54, 0.58, cGridB.x))
+                      * smoothstep(0.12, 0.18, cGridB.y) * (1.0 - smoothstep(0.82, 0.88, cGridB.y));
+          float haloB = smoothstep(0.28, 0.45, cGridB.x) * (1.0 - smoothstep(0.55, 0.72, cGridB.x))
+                      * smoothstep(0.04, 0.18, cGridB.y) * (1.0 - smoothstep(0.82, 0.96, cGridB.y));
+
+          float ceilStrip = max(tubeA, tubeB);
+          float ceilHalo = max(haloA, haloB);
+          float reflFade = 1.0 - smoothstep(34.0, 98.0, dist);
+
+          // Schlick Fresnel + Blinn-Phong floor sheen (masked cleanly by matte grout seams!)
+          float fresnel = 0.06 + 0.94 * pow(1.0 - ndv, 4.0);
+          float blinnSpec = pow(max(0.0, dot(n, halfKey)), 56.0);
+          float glossMask = (1.0 - grout * 0.90 * tileFade) * (0.93 + 0.07 * tHash);
+          vec3 reflLight = isWarmMat ? mix(warmStoreLight, localLightCol, 0.50) : localLightCol;
+          vec3 ceilRefl = reflLight * (ceilStrip * 0.40 + ceilHalo * 0.13) * (0.58 + fresnel * 1.48) * reflFade;
+          vec3 specTerm = reflLight * (blinnSpec * 0.28 + fresnel * 0.16) + storeSpecAccum * 0.54;
+          col += (ceilRefl + specTerm) * glossMask;
+          flashSpecBoost = 0.85 * glossMask;
+        } else {
+          // Slab vertical edges (e.g., 2F mezzanine slab thickness)
+          float ndl = max(0.0, dot(n, keyDir));
+          col = baseCol * localLightCol * (0.62 + 0.30 * ndl);
+        }
+      }
+      // 5) Realistic Mall Architecture Walls & Stone Columns (2.5 < a <= 3.5)
+      else if (matCode <= 3.5) {
+        float ndl = max(0.0, dot(n, keyDir));
+        float fill = max(0.0, dot(n, fillDir));
+        float hemi = 0.5 + 0.5 * n.y;
+        vec3 ambient = mix(vec3(0.50, 0.54, 0.62), localLightCol * 0.88, hemi);
+        vec3 diff = localLightCol * (ndl * 0.38) + vec3(0.86, 0.90, 0.98) * (fill * 0.14);
+        // Subtle architectural panel seam & floor-contact AO
+        float hFloor = (vWorldPos.y >= 4.4) ? (vWorldPos.y - 4.6) : vWorldPos.y;
+        float ao = mix(0.76, 1.0, smoothstep(0.0, 0.95, max(0.0, hFloor)));
+        float pCoord = fract((vWorldPos.x + vWorldPos.z) * 0.25);
+        float joint = 1.0 - smoothstep(0.0, 0.022, min(pCoord, 1.0 - pCoord));
+        float panelFade = 1.0 - smoothstep(22.0, 62.0, dist);
+        float panelVar = 1.0 - joint * 0.07 * panelFade * (1.0 - abs(n.y));
+        float satinSpec = pow(max(0.0, dot(n, halfKey)), 24.0) * 0.09;
+        col = baseCol * panelVar * ao * (ambient * 0.74 + diff)
+            + baseCol * storeDiffAccum * 0.14
+            + localLightCol * satinSpec + storeSpecAccum * 0.26;
+        flashSpecBoost = 0.22;
+      }
+      // 6) Brushed Stainless Steel & Polished Dark Granite Baseboards (4.5 < a <= 5.5)
+      else if (matCode <= 5.5) {
+        float ndl = max(0.0, dot(n, keyDir));
+        float fill = max(0.0, dot(n, fillDir));
+        float fresnel = 0.16 + 0.84 * pow(1.0 - ndv, 3.6);
+        float spec = pow(max(0.0, dot(n, halfKey)), 64.0);
+        float brush = 0.96 + 0.04 * sin((vWorldPos.x + vWorldPos.z) * 28.0 + vWorldPos.y * 18.0);
+        vec3 envRefl = localLightCol * (0.14 + fresnel * 0.42);
+        col = baseCol * brush * localLightCol * (0.48 + 0.42 * ndl + 0.14 * fill)
+            + envRefl * (0.45 + 0.55 * length(baseCol) * 0.58)
+            + localLightCol * spec * 0.55 + storeSpecAccum * 0.46;
+        flashSpecBoost = 0.65;
+      }
+      // 7) Satin / Matte Floor Surfaces (6.0: Crimson Shrine Carpet & Moody Exterior Twilight Asphalt)
+      else {
+        float grain = 0.96 + 0.08 * hash21(floor(vWorldPos.xz * 5.5)) * (1.0 - smoothstep(18.0, 56.0, dist));
+        float ndl = max(0.0, dot(n, keyDir));
+        // Dim cool blue-grey exterior twilight asphalt while indoor crimson carpet picks up store light
+        float isDarkExterior = step(baseCol.r, baseCol.b);
+        vec3 lightEnv = mix(localLightCol, vec3(0.56, 0.64, 0.82), isDarkExterior * 0.78);
+        col = baseCol * grain * lightEnv * (0.72 + 0.24 * ndl) + baseCol * storeDiffAccum * (1.0 - isDarkExterior) * 0.10;
+      }
+
+      // Dynamic Muzzle / Fire Light Glow (warm orange Zombieville 3D arcade punch + glossy floor flash!)
+      if (uFlashLight.w > 0.001) {
+        vec3 toLight = uFlashLight.xyz - vWorldPos;
+        float dLight = length(toLight);
+        vec3 lDir = toLight / max(dLight, 0.001);
+        float atten = 1.0 / (1.0 + 0.085 * dLight * dLight);
+        float fNdl = max(0.30, dot(n, lDir));
+        vec3 flashCol = vec3(1.0, 0.58, 0.18);
+        col += baseCol * flashCol * atten * fNdl * uFlashLight.w * 1.55;
+        if (flashSpecBoost > 0.01) {
+          vec3 hFlash = normalize(lDir + viewDir);
+          float fSpec = pow(max(0.0, dot(n, hFlash)), 36.0);
+          col += flashCol * atten * fSpec * uFlashLight.w * flashSpecBoost * 1.85;
+        }
+      }
+
+      outColor = vec4(mix(col, fogCol, fog * 0.72), 1.0);
     }
   `;
 
@@ -1329,9 +1657,12 @@
   gl.attachShader(prog, compileShader(gl.VERTEX_SHADER, VS_SRC));
   gl.attachShader(prog, compileShader(gl.FRAGMENT_SHADER, FS_SRC));
   gl.linkProgram(prog);
+  if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
   const uViewProjLoc = gl.getUniformLocation(prog, 'uViewProj');
   const uCamPosLoc = gl.getUniformLocation(prog, 'uCamPos');
   const uFlashLightLoc = gl.getUniformLocation(prog, 'uFlashLight');
+  const uStoreLightsLoc = gl.getUniformLocation(prog, 'uStoreLights');
+  const uStoreLightCountLoc = gl.getUniformLocation(prog, 'uStoreLightCount');
 
   const CUBE_VERTS = new Float32Array([
     -0.5,-0.5, 0.5, 0,0,1,  0.5,-0.5, 0.5, 0,0,1,  0.5, 0.5, 0.5, 0,0,1,
@@ -2884,7 +3215,7 @@
     }
 
     gl.viewport(0, 0, w, h);
-    gl.clearColor(0.15, 0.19, 0.29, 1.0);
+    gl.clearColor(0.133, 0.173, 0.251, 1.0); // Moody twilight dusk #222c40 exterior
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.enable(gl.BLEND);
@@ -2915,16 +3246,17 @@
 
     instCount = 0;
 
-    // 1) 2-Story Procedural Shopping Mall Geometry
+    // 1) 2-Story Procedural Shopping Mall Geometry (Glossy Tiles, Neutral Stone Walls, Granite/Steel Trim, Ceiling Light Bars)
     for (let i = 0; i < mall.visuals.length; i++) {
       const v = mall.visuals[i];
-      pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], v.unlit ? -1.0 : 1.0);
+      const mat = v.mat !== undefined ? v.mat : (v.unlit ? MAT_UNLIT : MAT_ARCH_WALL);
+      pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat);
     }
 
     // Anchor Store Crimson Risk Shrines (rotating crimson obelisk + pulsing floor ring + sky beam!)
     for (const sh of mall.shrines) {
       if (sh.triggered) {
-        pushBox(sh.x, 0.25, sh.z, 2.2, 0.5, 2.2, 0.785, 0, 0.35, 0.22, 0.26, 1.0);
+        pushBox(sh.x, 0.25, sh.z, 2.2, 0.5, 2.2, 0.785, 0, 0.35, 0.22, 0.26, MAT_METAL);
       } else {
         const pulse = 1 + Math.sin(nowSec * 5.0) * 0.12;
         pushBox(sh.x, 0.14, sh.z, 4.4 * pulse, 0.10, 4.4 * pulse, nowSec * 1.1, 0, 1.0, 0.14, 0.24, -0.78);
@@ -2933,7 +3265,7 @@
       }
     }
 
-    // 1b) Dead-End Double Glass Mall Doors (Opaque metallic frames, aluminum push-bars, EXIT beacon) + Banging Horde behind closed glass!
+    // 1b) Dead-End Double Glass Mall Doors (Brushed metallic frames, aluminum push-bars, EXIT beacon) + Banging Horde behind closed glass!
     for (const d of mall.glassDoors) {
       const pw = d.doorW * 0.5 - 0.06;
       const hpw = pw * 0.5;
@@ -2946,7 +3278,7 @@
         d.breached ? (0.12 + 0.14 * alarmPulse) : 0.28,
         d.breached ? 0.18 : 0.24, -1.0);
 
-      // Hinged double aluminum door frames & horizontal push-bars
+      // Hinged double brushed aluminum door frames & horizontal crash push-bars
       for (const side of [-1, 1]) {
         const hx = d.x + rattleOff;
         const hz = d.z + side * (d.doorW * 0.5);
@@ -2956,13 +3288,13 @@
         const cz = hz + dirPz * hpw;
         const ry = Math.atan2(dirPx, dirPz);
         // Top aluminum rail & bottom kick-plate
-        pushBox(cx, 3.98, cz, 0.18, 0.22, pw, ry, 0, 0.54, 0.60, 0.68, 1.0);
-        pushBox(cx, 0.24, cz, 0.18, 0.48, pw, ry, 0, 0.44, 0.50, 0.58, 1.0);
+        pushBox(cx, 3.98, cz, 0.18, 0.22, pw, ry, 0, 0.72, 0.76, 0.82, MAT_METAL);
+        pushBox(cx, 0.24, cz, 0.18, 0.48, pw, ry, 0, 0.62, 0.66, 0.72, MAT_METAL);
         // Outer hinge stile & inner meeting stile
-        pushBox(cx - dirPx * (hpw - 0.10), 2.10, cz - dirPz * (hpw - 0.10), 0.18, 4.10, 0.20, ry, 0, 0.52, 0.58, 0.66, 1.0);
-        pushBox(cx + dirPx * (hpw - 0.10), 2.10, cz + dirPz * (hpw - 0.10), 0.18, 4.10, 0.20, ry, 0, 0.52, 0.58, 0.66, 1.0);
+        pushBox(cx - dirPx * (hpw - 0.10), 2.10, cz - dirPz * (hpw - 0.10), 0.18, 4.10, 0.20, ry, 0, 0.70, 0.74, 0.80, MAT_METAL);
+        pushBox(cx + dirPx * (hpw - 0.10), 2.10, cz + dirPz * (hpw - 0.10), 0.18, 4.10, 0.20, ry, 0, 0.70, 0.74, 0.80, MAT_METAL);
         // Horizontal brushed aluminum crash push-bar
-        pushBox(cx, 1.48, cz, 0.28, 0.15, pw - 0.42, ry, 0, 0.80, 0.85, 0.92, 1.0);
+        pushBox(cx, 1.48, cz, 0.28, 0.15, pw - 0.42, ry, 0, 0.86, 0.90, 0.95, MAT_METAL);
       }
 
       // Visible Banging Horde packed right behind the closed glass doors!
@@ -3158,7 +3490,11 @@
       }
     }
 
-    // 8) Translucent Tinted Double Glass Mall Door Panes (drawn LAST so banging zombies behind the glass stay crisp & visible!)
+    // 8) Translucent Reflective Architectural Glass (2F Mezzanine Balcony Railings, Escalator Glass, Double Glass Mall Doors)
+    for (let i = 0; i < mall.glassVisuals.length; i++) {
+      const gv = mall.glassVisuals[i];
+      pushBox(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, gv.col[0], gv.col[1], gv.col[2], gv.mat);
+    }
     for (const d of mall.glassDoors) {
       const pw = d.doorW * 0.5 - 0.06;
       const hpw = pw * 0.5;
@@ -3172,11 +3508,45 @@
         const cx = hx + dirPx * hpw;
         const cz = hz + dirPz * hpw;
         const ry = Math.atan2(dirPx, dirPz);
-        // Translucent tinted mall glass pane
-        pushBox(cx, 2.18, cz, 0.07, 3.48, pw - 0.34, ry, 0, 0.44, 0.76, 0.92, -0.34);
+        // Translucent reflective mall glass pane (keeps banging horde crisp & visible behind the glass!)
+        pushBox(cx, 2.18, cz, 0.07, 3.48, pw - 0.34, ry, 0, 0.56, 0.82, 0.96, MAT_GLASS - 0.32);
         // Crisp glass sheen highlight strip
-        pushBox(cx + dirPx * 0.35, 2.25, cz + dirPz * 0.35, 0.09, 3.10, 0.24, ry, 0, 0.84, 0.96, 1.0, -0.20);
+        pushBox(cx + dirPx * 0.35, 2.25, cz + dirPz * 0.35, 0.09, 3.10, 0.24, ry, 0, 0.88, 0.97, 1.0, -0.18);
       }
+    }
+
+    // Pack up to 12 nearest active per-store light pools (Warm White ~2900K vs Bright White ~6000K)
+    let lightCount = 0;
+    const stores = mall.stores;
+    const topDists = [1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9,1e9];
+    const topStores = new Array(MAX_STORE_LIGHTS);
+    for (let i = 0; i < stores.length; i++) {
+      const s = stores[i];
+      const dx = s.lightX - lookX, dz = s.lightZ - lookZ;
+      const dSq = dx * dx + dz * dz;
+      let ins = lightCount;
+      if (ins < MAX_STORE_LIGHTS) {
+        lightCount++;
+      } else if (dSq >= topDists[MAX_STORE_LIGHTS - 1]) {
+        continue;
+      } else {
+        ins = MAX_STORE_LIGHTS - 1;
+      }
+      while (ins > 0 && dSq < topDists[ins - 1]) {
+        topDists[ins] = topDists[ins - 1];
+        topStores[ins] = topStores[ins - 1];
+        ins--;
+      }
+      topDists[ins] = dSq;
+      topStores[ins] = s;
+    }
+    for (let i = 0; i < lightCount; i++) {
+      const s = topStores[i];
+      const o = i * 4;
+      storeLightBuf[o + 0] = s.lightX;
+      storeLightBuf[o + 1] = s.lightZ;
+      storeLightBuf[o + 2] = s.lightRadius;
+      storeLightBuf[o + 3] = s.lightWarmth;
     }
 
     // Single GPU Instanced Draw Call!
@@ -3188,6 +3558,8 @@
     } else {
       gl.uniform4f(uFlashLightLoc, 0.0, -100.0, 0.0, 0.0);
     }
+    gl.uniform4fv(uStoreLightsLoc, storeLightBuf);
+    gl.uniform1i(uStoreLightCountLoc, lightCount);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, instCount * FLOATS_PER_INST));
