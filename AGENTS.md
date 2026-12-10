@@ -53,18 +53,20 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
 - **4 Dead-End Double Glass Mall Doors & Escalating Breach Challenge (`MallGenerator.GlassDoors`, `OpenGlassDoor(int index)`, `HordeManager`):** Located at the East & West wing dead ends plus two exterior side mall vestibules. Each set features translucent tinted double glass panels, metallic frames, horizontal aluminum push-bars, an exterior vestibule pocket, and **12–16 visibly banging zombies** pressed against the outside glass (with subtle rattle). Pressing **`[F]`** nearby (or clicking the WebPrototype HUD prompt) bursts the panels open, unleashes the banging horde, turns the vestibule into a permanent **Active Breach Spawner**, increments `doorsBreached` (`0/4`→`4/4`), scales challenge (**`+45%` spawn rate**, **`+95` max active zombie cap**, higher Jogger/Mall Cop ratio, periodic breach surges), and rewards **`+25%` XP Gain**, **`+15%` Luck**, plus an immediate **Breach Supply Crate** drop (via `OnBossCrateDropped` in Unity). HUD tracks `DOORS BREACHED: X/4`; Radar shows closed doors in sky-blue/white and breached doors in pulsing crimson.
 - **Pinned Secret Backrooms Hook:** A locked yellow `"EMPLOYEES ONLY"` maintenance door sits cleanly on the side wall near the West wing (`MallGenerator.BackroomsDoorPosition`, clear of the West dead-end Double Glass Doors). See `DESIGN_NOTES.md` before building out its interior.
 
-### Gated / Shuttered High-Value Stores (Security Shutters & 3× Loot Jackpots)
+### Gated / Shuttered High-Value Stores (Destructible Security Shutters & 3× Chest Jackpots — NOT Charge Shrines)
 - **High-Value Inline Stores (`2–3` per procedural mall, minimum `2`):** Special inline shops — **`GUNS & AMMO`**, **`PAWN & FIREARMS`**, and **`SURPLUS ARMORY`** — spawn with `StoreLightStyle.BrightWhite` tactical lighting, amber/black hazard-stripe marquee accents, and a heavy corrugated steel **Security Shutter (`360 HP`)** sealing the doorway.
-- **3× Supply Chest Jackpot:** Each gated store houses **3× Supply Chests** (triple normal store loot), visible on the Mall Radar (amber bar across the entrance framing 3 cyan chest dots) and peeking behind the storefront slats.
+- **NOT Charge Shrines:** Shuttered stores remain **destructible barriers** (`360 HP` shootable steel gates) holding extra chests/crates — they are **NOT** Megabonk-style charge shrines (*Megabonk* is stylistic inspiration only).
+- **3× Supply Chest Jackpot:** Each gated store houses **3× Supply Chests** (triple normal store loot — rolling Small Stackable Pickups + rare weapon/item/upgrade chances), visible on the Mall Radar (amber bar across the entrance framing 3 cyan chest dots) and peeking behind the storefront slats.
 - **Twin-Stick Vulnerability Loop:** Players must shoot or blast out the shutter with twin-stick aimed gunfire/explosives, exposing their back to the mall horde while cracking the `360 HP` gate open (metallic clang feedback, spark bursts, progressive shutter damage / hit-flash, and a live on-screen Shutter HP Bar).
 - **Unity 6 & WebGL2 Symbols:**
   - **Unity 6:** `MallGenerator.Shutters` (`List<StoreShutterInfo>`), `StoreShutterInfo`, `StoreRoomInfo.IsGatedStore` & `BonusChestPositions`, `MallGenerator.DamageShutterAt(...)` (plus `LastHitShutter`/`LastHitShutterTimer` for `GameHUD`), and `AudioSynth.PlayClang()` / `AudioSynth.PlayShutterBreak()`.
   - **WebGL2 (`WebPrototype/index.html`):** `mall.shutters` and `SFX.clang()` / `SFX.shutterBreak()`.
 
-### Health & Food Court Healing Rules (Zero Passive Regen & Finite Food Zones)
-- **No Passive Health Regeneration (For Now) & Food-Only Healing:** Survivors have **zero passive HP regeneration**, zero lifesteal, and zero free instant item/tome heals.
+### Health & Food Court Healing Rules (Zero Passive Regen — `HUNKY SUIT` Exception — & Finite Food Zones)
+- **No Passive Health Regeneration & Food-Only Healing (With One Deliberate Exception):** By default, survivors have **zero passive HP regeneration**, zero lifesteal, and zero free instant item/pickup/tome heals.
+  - **Deliberate User-Approved Exception — `HUNKY SUIT` (`SMG + Bong` → ITEM HackJob):** Grants very slow passive HP regen (`≈0.5 HP/s` at Lv. 1, scaling with rarity) + decent armor. This is the **sole deliberate user-approved exception** to the zero-passive-regen rule — still **zero lifesteal**, and Food Courts remain the primary heal.
   - Legacy `VampireSmoothie` (*Berry Vampire Smoothie*) is re-themed to **`Berry Blast Smoothie`** (`+14% Attack Speed & +10% Move Speed` per level — no kill-healing).
-  - Max HP items and tomes (**Silver Spraypaint**, **Chrome Inferno Inhaler**, **Buffet Plate Tome** / `ThiccTome`) raise your **Max HP ceiling** without instant free healing, making Food Court meals scale in value.
+  - Max HP items, pickups, and tomes (**Silver Spraypaint**, **Band-Aid Box** small chest pickup, **Buffet Plate Tome** / `ThiccTome`) raise your **Max HP ceiling** without instant free healing, making Food Court meals scale in value.
 - **2 Dedicated Food Courts (1F & 2F) — Strictly NO LOOT:** Every procedural mall spawns **1 Food Court on Floor 1** (warm `2900K`-lit dining court alcove with cafeteria tables/counters) and **1 Food Court on Floor 2** (upper mezzanine balcony terrace). **ZERO Store Chests** and **ZERO Anchor Risk Shrines** may spawn inside any Food Court (and the old inline loot shop `FOOD COURT GRILL` is renamed to `COFFEE ROASTERS`) so players never camp there — trek back when hurt, eat, and move on!
 - **Finite One-Time Food Pickups (`4–5` per Food Court, `8–10` total per run):** Colorful low-poly tray pickups — **Mall Pretzel** (`+25 HP`), **Pizza Slice** (`+35 HP`), **Combo Tray** (`+40 HP`), and **Food Court Burger** (`+50 HP`).
   - **Never Wasted at Full Health:** Only consumed when `HP < MaxHP` (at full HP, stays untouched so players can save it for later).
@@ -79,11 +81,10 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
 - **Move (Left Stick):** `WASD` relative to camera yaw.
 - **Aim & Shoot (Right Stick):** Mouse cursor raycasts onto the player's current floor plane (`Y = player.y + 0.8f`) with a rotating 3D floor reticle; hold **Left Mouse Button** to fire strictly toward the reticle. **Arrow Keys** also work as pure twin-stick aim+fire. *(WebPrototype additionally provides an `[AUTO-FIRE: OFF]` toggle defaulting to OFF.)*
 - **Mild Grounded Hop (`Space`) & Interact:** `Space` performs a crisp, single low hop (~`1.38` units apex; `Velocity.y = 8.8f` / `vy = 8.8`, gravity `28f`, `baseExtraJumps = 0` on all 4 survivors) designed to vault low mall obstacles — **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2F glass balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics. `Shift` / `Ctrl` = Slope-boosted Escalator Slide; **`F`** = Breach nearby closed Double Glass Mall Door (also clickable HUD prompt in `WebPrototype/index.html`).
-- **2nd-Floor Fall Damage (`drop >= 3.2u`):** Tracks airborne peak (`_airPeakY` / `run.airPeakY`) and computes `drop = airPeakY - floorY` on landing. Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`) deals tactical Fall Damage (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, ~`18–20` HP before sneaker cushioning — meaningful under zero passive regen & finite Food Court healing!), triggers `AudioSynth.PlayLandThud()` / `SFX.thud()` + camera shake + red `-XX FALL!` warning (`LastFallDamageText` / `LastFallDamageTimer`). Normal flat hops and fountain/planter hops take **zero** fall damage.
-- **Grounded Footwear & Cushioned Mobility (`RunStats.FallDamageResist` clamped `0..0.75f`, `RunStats.JumpBoost`):**
-  - **`Bouncy Mall Sneakers`:** `+14%` Move Speed, `+10%` Hop Height, `-25%` Fall Damage (cushioned soles).
+- **2nd-Floor Fall Damage (`drop >= 3.2u`):** Tracks airborne peak (`_airPeakY` / `run.airPeakY`) and computes `drop = airPeakY - floorY` on landing. Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`) deals tactical Fall Damage (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, ~`18–20` HP before cushioning — meaningful under finite Food Court healing!), triggers `AudioSynth.PlayLandThud()` / `SFX.thud()` + camera shake + red `-XX FALL!` warning (`LastFallDamageText` / `LastFallDamageTimer`). Normal flat hops and fountain/planter hops take **zero** fall damage.
+- **Grounded Mobility & Cushioning (`RunStats.FallDamageResist` clamped `0..0.75f`, `RunStats.JumpBoost`):**
   - **`Nitro Cart Wheels`:** `+35%` Airborne Damage, `+20%` Slide Boost, `-30%` Fall Damage.
-  - **`Turbo Heelys`:** Blazing speed (`+25%` Move Speed), `-50%` Fall Damage, `+35%` Airborne Damage, and `+1` short mid-air hop.
+  - **`Sneaker Lace`** *(slot-free chest pickup)*: small unlimited-stacking Move Speed% bonus.
 
 ### Zombie Low-Wall Stumble & 2F Railing Splat (`HordeManager.cs`, `MallGenerator.cs`, `MallNavGrid.cs`, `AudioSynth.cs`)
 - **Clumsy Low-Wall Hobble & Stumble (Floor 1):** Low Floor 1 obstacles — the **Grand Court Fountain border (`0.85u`)** and **concourse planters (`0.78u`)** — are flagged `WallBox.IsLowObstacle = true` (`w.isLowObstacle` in WebGL2) and skipped in Floor 1 flow-field baking (`MallNavGrid` / `buildNavGrid`) so regular zombies steer straight up to them instead of dead-ending around them. On contact (when `StumbleCooldown <= 0`), regular zombies trigger a clumsy hobble-stumble (`StumbleTimer = 0.52s`, `StumbleCooldown = 1.1s`, `VerticalVel = 5.4`, `0.55x` horizontal slowdown, forward-pitch clamber wobble, ignoring low obstacles while stumbling) — so hopping low walls buys breathing room rather than permanently cheesing AI. Full-height store walls, outer walls, intact glass doors, and intact shutters are never low obstacles.
@@ -92,18 +93,31 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
   - **Unity 6:** `WallBox.IsLowObstacle`, `WallBox.IsRailing`, `MallGenerator.ResolveWallsXZ(...)` overload (`ignoreLowObstacles`/`ignoreRailings`/`hitLowObstacle`/`hitRailing`), `ZombieUnit.StumbleTimer` / `StumbleCooldown` / `VerticalVel` / `FallingFrom2F` / `RailingDiver`, pooled `SplatDecal` (`MaxSplats = 48`), and `AudioSynth.PlayBigSplat()`.
   - **WebGL2 (`WebPrototype/index.html`):** `w.isLowObstacle`, `w.isRailing`, `railingDiver`, `fallingFrom2F`, `stumbleTimer`, `stumbleCooldown`, `splatDecals`, and `SFX.bigSplat()`.
 
-### Loadout Caps, Cheeky Rarities, Dual-Wielding & HackJob Evolutions (`GameData.cs`, `GameDatabase.cs`, `RunStats.cs`, `GameManager.cs`, `PlayerController.cs`, `WeaponSystem.cs`, `IconGenerator.cs`)
+### Loadout Caps, Cheeky Rarities, 9 Weapons, 9 HackJobs, Dual-Wielding & Small Stackable Pickups (`GameData.cs`, `GameDatabase.cs`, `RunStats.cs`, `GameManager.cs`, `PlayerController.cs`, `WeaponSystem.cs`, `LootManager.cs`, `IconGenerator.cs`)
 - **Strict Permanent Loadout Caps:** Survivors equip at most **2 Weapons** (`MaxWeaponSlots = 2` in Unity / `MAX_WEAPONS = 2` in WebGL2) and **4 Items** (`MaxItemSlots = 4` / `MAX_ITEMS = 4`), displayed on HUD as `WEAPONS X/2` and `ITEMS X/4`. Picked weapons and items are **permanent unless HackJob'd**.
+- **Authoritative 9-Weapon Roster (`WeaponId` / `WEAPONS`):** **Shotgun** (6-pellet cone), **Pistol** (fast accurate shot), **Brass Knuckles** (melee punch combo arc — weapon, NOT item), **Sniper** (slow high-dmg, pierces 1), **AR** (full-auto), **SMG** (fast spread), **Grenade Launcher** (lobbed AoE grenade), **Flame Thrower** (short burn cone), and **Chastity Belt** (defensive damaging aura ring + knockback). Character starting weapons: **Chef Buck** = `Shotgun`, **Sgt. Slaw** = `AR`, **Vex 'Sixer'** = `Pistol`, **Skater Tina** = `Brass Knuckles`.
 - **Dual-Wielding 3D Hands:** Weapon Slot 1 (`weapons[0]`) is visibly held in the survivor's **Right Hand** and Weapon Slot 2 (`weapons[1]`) in the **Left Hand** with distinct per-weapon 3D silhouettes (plus glowing HackJob accents when evolved). Each weapon fires projectiles and muzzle flashes from its **own hand's 3D barrel position**.
-- **Cheeky 5-Tier Rarity System (`Rarity { Common, Decent, Good, Nice, OhWow }`):** Replaces legacy `Uncommon`/`Rare`/`Epic`/`Legendary` everywhere across chests and level-ups:
+- **Cheeky 5-Tier Rarity System (`Rarity { Common, Decent, Good, Nice, OhWow }`):**
   - White `#f1f5f9`: **`Common`** (`1.0x`) · Green `#4ade80`: **`Decent`** (`1.35x`) · Blue `#38bdf8`: **`Good`** (`1.75x`) · Purple `#c084fc`: **`Nice`** (`2.25x`) · Orange `#fb923c`: **`Oh wow.`** (`3.0x` — exact string with period!).
-- **Weapon HackJobs (8 recipes) — Catalyst Consumption + Lv. 1 Reset:** Reach **Weapon Lv. 3+** + matching **Catalyst Item Lv. 1+** to guarantee the golden **HACKJOB EVOLUTION!** card in **Slot 1**. Forging **consumes the catalyst item** (freeing 1 item slot!) and **resets the HackJob weapon to Lv. 1** (with strong evolved base power, then upgradeable via rarity rolls).
-- **Item + Item HackJobs (5 recipes):** Each `ItemHackJobRecipe` specifies per-ingredient requirements (`requiredItemALevel` / `requiredItemBLevel` — `Lv. 2+` standard, **`Lv. 3+` / `Lv. 3+` for `Guns Goro`**). Forging **consumes BOTH base items** (freeing **1 net item slot!**) and equips the permanent, levelable **HackJob Item at Lv. 1**: *Chrome Inferno Inhaler* (`Silver Spraypaint` + `Lighter Fluid Can`), *Overcharged Taser Rig* (`12V Car Battery` + `Heavy-Duty Duct Tape`), *Turbo Heelys* (`Bouncy Mall Sneakers` + `Neon Energy Slushie`), *Duct-Tape Aimbot Scope* (`Taped Double-Mag` + `Cracked Binoculars`), and **`Guns Goro`** (`Guns Trikimbo Lv. 3+` + `Brass Knuckles Lv. 3+`).
-- **Extra-Arm Items — `Guns Trikimbo`, `Brass Knuckles` & `Guns Goro`:**
-  - **`Guns Trikimbo` (`Good` / Blue):** Sprouts a **3rd arm from the survivor's gut**, firing a live-scaling duplicate (`+8%` extra-arm dmg/lv) from the gut barrel. Copy logic (`getTrikimboTarget()`): copies Slot 1 while non-evolved → switches to Slot 2 if Slot 1 is evolved & Slot 2 is non-evolved → copies Slot 2's evolution if both are evolved (or Slot 1 if only 1 weapon equipped).
-  - **`Brass Knuckles` (`Decent` / Green):** `+12% All Weapon Damage`, `+18% Knockback`, `+4 Thorns` per level (golden brass-knuckles icon).
-  - **`Guns Goro` (`Guns Trikimbo Lv. 3+` + `Brass Knuckles Lv. 3+`):** Replaces the gut arm with **lower Left & Right arms (Mortal Kombat Goro style!)** firing live-scaling duplicates of BOTH equipped weapons (Lower-Right = Slot 1, Lower-Left = Slot 2 or Slot 1 if single-weapon; `+10%` extra-arm dmg/lv) from all 4 barrels simultaneously.
-- **Smart Slot-Aware Chests & Levelable Items:** Equipped items level up (`EquippedItem` levels) scaled by rarity multipliers. Chests & drafts NEVER offer unowned weapons at `2/2` or unowned items at `4/4`; at `2/2` & `4/4`, 100% of cards roll rarity-scaled upgrades for equipped weapons/items (plus any ready HackJob).
+- **All 9 HackJobs (5 `Weapon + Catalyst → WEAPON` + 4 `Weapon + Catalyst → ITEM`):**
+  - **Requirement:** Base weapon `Lv. 3+` + matching catalyst `Lv. 1+` (except **`Guns Goro`**, which requires **`Brass Knuckles` weapon `Lv. 3+` + `Guns Trikimbo` item `Lv. 3+`**). Surfaces the golden **HACKJOB EVOLUTION!** card in Slot 1; result always starts at **`Lv. 1`** and is upgradeable via rarity rolls.
+  - **`Weapon + Catalyst → WEAPON` (5 recipes — replaces weapon in-place at `Lv. 1`, consumes catalyst freeing 1 item slot):**
+    - `Shotgun + Silver Spraypaint` → **Dragon's Breath Shotgun** (igniting burning pellet cone)
+    - `Pistol + Gunpowder` → **Pistol +PP** (large slower fireball projectiles w/ small blast)
+    - `Sniper + Extra Finger` → **Double Barrel Barrette** (more dmg, pierces 3, alternates two barrels)
+    - `Grenade Launcher + Blackwater Contract` → **Metal of Honor** (China Lake launcher bursting into all-directions throwing stars)
+    - `Flame Thrower + Vacuum` → **Horde Hoover** (flame cone pulling zombies toward player while burning them)
+  - **`Weapon + Catalyst → ITEM` (4 recipes — consumes BOTH the base weapon [freeing its weapon slot!] AND the catalyst [freeing its item slot!], equipping the permanent levelable HackJob item at `Lv. 1` into 1 item slot):**
+    - `SMG + Bong` → **`HUNKY SUIT`** (slow HP regen `≈0.5 HP/s` at Lv. 1 scaling w/ rarity + decent armor — **deliberate user-approved exception** to zero-passive-regen rule; still NO lifesteal)
+    - `Chastity Belt + Bed Bugs` → **`NanoTech`** (damage-absorbing shield + thorns damaging touchers)
+    - `AR + Red Hat` → **`GOD'S GIFT`** (cartoon diaper **BABY companion** crawling slowly after the player and shooting a pistol slowly at nearby zombies; Lv/rarity upgrades boost crawl speed, fire rate & damage, and lucky upgrades add extra independent babies [`babyCount = 1` + chance-based extras scaling w/ Lv/rarity/Luck, cap `~4`]; icon: baby with halo + pistol)
+    - `Brass Knuckles (weapon Lv. 3+) + Guns Trikimbo (item Lv. 3+)` → **`Guns Goro`** (replaces gut arm with lower Left & Right Goro arms firing live duplicates of BOTH equipped weapons from all 4 barrels; frees the Brass Knuckles weapon slot!)
+- **9 Catalyst Items (`ItemId`) & Extra-Arm Logic:** **Silver Spraypaint**, **Gunpowder**, **Extra Finger**, **Red Hat**, **Bong**, **Blackwater Contract**, **Vacuum**, **Bed Bugs**, and **Guns Trikimbo**. Each catalyst gives a small standalone passive stat, respects slot-aware drafts, and has a custom SVG + `IconGenerator.cs` icon. **`Guns Trikimbo`** keeps its 3rd gut-arm `getTrikimboTarget()` copy logic (W1 → W2 → W2 evolution). Non-HackJob utility items retained: *Neon Energy Slushie*, *Mall Coupon Book*, *Berry Blast Smoothie*, *Nitro Cart Wheels*, *THE GOLDEN BUFFET*, *VIP Mall Pass*.
+- **Small Stackable Pickups ("Snacks & Trinkets" — Slot-Free Chest Loot):**
+  - Come **ONLY from Store Chests** (inline stores, 2F kiosks, 3× gated-store chests; zero in Food Courts). Chests roll mostly Small Stackable Pickups with a rare remaining chance for slot-aware weapons/items/upgrades.
+  - **XP level-ups** still draft weapons/items/upgrades (slot-aware), and **Minibosses** still drop 3-choice Supply Crates.
+  - Apply instantly, consume **zero** slots, stack unlimited on the HUD (e.g. `Snack Crumbs x7`), and live in data tables (`GameData`/`GameDatabase`, web `PICKUPS`): **Snack Crumbs** (`+dmg%`), **Sneaker Lace** (`+move speed%`), **Lucky Penny** (`+luck%`), **Rubber Band** (`+attack speed%`), **Mall Map Scrap** (`+pickup radius`), **Band-Aid Box** (`+max HP` small, **NO heal**), **Shiny Button** (`+crit chance`), **Gum Wad** (`+knockback`), plus mild weapon-like passives **Tiny Orbiting Fork**, **Party Popper**, and **Mini Mouse-Trap**.
+- **Smart Slot-Aware Drafts & Levelable Items:** Equipped items level up (`EquippedItem` levels) scaled by rarity multipliers. Drafts NEVER offer unowned weapons at `2/2` or unowned items at `4/4`; at `2/2` & `4/4`, 100% of gear cards roll rarity-scaled upgrades for equipped weapons/items (plus any ready HackJob).
 - **Canonical Icon Gags (Preserve!):** Keep **Silver Spraypaint** rendered as a metallic silver spray can with a **crinkled brown paper bag** tucked behind it, **Guns Trikimbo** rendered as a **crudely drawn *Call of Duty: Modern Warfare 2* Xbox 360 game box parody** (lime-green top banner, wonky white plastic case, blocky dusty-tan soldier, scrawled `"MW2"`/`"360"`), and **Guns Goro** as a cheeky 4-armed Goro-style torso brandishing 4 smoking guns (`IconGenerator.cs` & inline SVGs in `WebPrototype/index.html`).
 
 ---
@@ -128,7 +142,8 @@ LetThemEat/
 │       ├── 006-dual-wield-trikimbo-guns-goro.md      # Dual-wielding hands, Guns Trikimbo & 4-arm Guns Goro
 │       ├── 007-food-courts-finite-healing.md         # No-loot Food Courts (1F/2F), finite food & zero passive regen
 │       ├── 008-mild-hop-fountain-fall-damage.md      # Mild hop, hoppable fountain/planters/2F railings & 2F fall damage
-│       └── 009-zombie-stumble-and-2f-splat.md        # Clumsy zombie low-wall stumble & 2F railing splat deaths
+│       ├── 009-zombie-stumble-and-2f-splat.md        # Clumsy zombie low-wall stumble & 2F railing splat deaths
+│       └── 010-weapon-roster-and-pickups.md          # 9-weapon roster, 9 HackJobs (incl. HUNKY SUIT, GOD'S GIFT, Guns Goro), catalysts & slot-free Small Stackable Pickups
 ├── .github/
 │   ├── ISSUE_TEMPLATE/agent-task.md    # Structured agent task issue template
 │   └── PULL_REQUEST_TEMPLATE.md        # PR template with agent routing & verification
@@ -140,25 +155,25 @@ LetThemEat/
 │   └── Scripts/
 │       ├── Core/
 │       │   ├── GameBootstrap.cs        # Zero-setup runtime scene builder
-│       │   ├── GameManager.cs          # Run loop, upgrades, HackJobs, Risk Shrines
-│       │   ├── RunStats.cs             # Player stats, inventory, synergies, FallDamageResist
+│       │   ├── GameManager.cs          # Run loop, slot-aware drafts, 9 HackJobs (weapon->weapon & weapon+item->item), Risk Shrines
+│       │   ├── RunStats.cs             # Player stats, inventory, HUNKY SUIT slow regen, NanoTech shield, Small Pickup stacks, FallDamageResist
 │       │   └── AudioSynth.cs           # Procedural PCM sound effects (incl. PlayChomp, PlayLandThud, PlayBigSplat)
 │       ├── Data/
-│       │   ├── GameData.cs             # Enums & ScriptableObject data definitions
-│       │   └── GameDatabase.cs         # 4 Characters, 8 Weapons/HackJobs, Items, Tomes
+│       │   ├── GameData.cs             # Enums (9 WeaponId, Catalyst/Utility ItemId, SmallPickupId) & data definitions
+│       │   └── GameDatabase.cs         # 4 Characters, 9 Weapons, 9 HackJobs, Catalyst/Utility Items, Small Stackable Pickups, Tomes
 │       ├── Mall/
-│       │   ├── MallGenerator.cs        # 2-story procedural mall, IsLowObstacle/IsRailing walls, anchors, Food Courts, Backrooms door
+│       │   ├── MallGenerator.cs        # 2-story procedural mall, IsLowObstacle/IsRailing walls, destructible shutters, anchors, Food Courts, Backrooms door
 │       │   └── MallNavGrid.cs          # Floor 1 BFS flow-field pathfinding (traverses low obstacles)
 │       ├── Player/
-│       │   └── PlayerController.cs     # Twin-stick aim, camera, mild hop, 2F fall damage, slide
+│       │   └── PlayerController.cs     # Twin-stick aim, camera, mild hop, 2F fall damage, slide, 3D weapon hands / Trikimbo / Goro arms
 │       ├── Horde/
 │       │   └── HordeManager.cs         # GPU-instanced 1,000+ zombies, low-wall stumble, 2F railing splat & decals, ambushes
 │       ├── Combat/
-│       │   ├── WeaponSystem.cs         # Grounded + HackJob firing, puddles, orbits
-│       │   └── LootManager.cs          # Instanced XP gems, chests, crates, Risk Shrines, finite FoodPickups
+│       │   ├── WeaponSystem.cs         # 9 base weapons + HackJob firing (burn, fireballs, stars, pull cone, aura), GOD'S GIFT baby companions, pickup passives
+│       │   └── LootManager.cs          # Instanced XP gems, chests (mostly Small Stackable Pickups), 3-choice crates, Risk Shrines, finite FoodPickups
 │       └── UI/
-│           ├── IconGenerator.cs        # Procedural 64x64 cartoon icons (incl. paper bag!)
-│           └── GameHUD.cs              # HUD, 1F/2F Mall Radar, draft cards, menus
+│           ├── IconGenerator.cs        # Procedural 64x64 cartoon icons (all 9 catalysts incl. paper bag & MW2 box, weapons, pickups)
+│           └── GameHUD.cs              # HUD, Small Pickup stack strip, 1F/2F Mall Radar, draft cards, menus
 ├── Packages/manifest.json              # Unity 6 URP 17.0.3 package manifest
 ├── ProjectSettings/ProjectVersion.txt  # Unity 6000.0.28f1
 └── WebPrototype/index.html             # Instant-play pure WebGL2 3D browser prototype

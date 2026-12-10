@@ -20,12 +20,16 @@ namespace LetThemEat.Combat
         public float Life;
         public int BouncesLeft;
         public int PierceLeft;
-        public bool IsBoomerang;
+        public bool IsLobbed;
         public bool IsExplosive;
-        public bool IsMolotov;
+        public float ExplosionRadius;
         public bool SpawnsFireOnHit;
-        public bool ChainLightningOnHit;
-        public bool BlueFire;
+        public bool AppliesBurn;
+        public float BurnDps;
+        public float BurnDuration;
+        public bool SpawnsStarBurst;
+        public int StarBurstCount;
+        public bool IsStar;
         public int LastHitIdx;
         public int LastShutterWallIdx;
         public Color Color;
@@ -39,51 +43,107 @@ namespace LetThemEat.Combat
         public float DamagePerTick;
         public float Life;
         public float TickTimer;
-        public bool IsBlueNapalm;
+    }
+
+    public struct BabyCompanion
+    {
+        public bool Active;
+        public Vector3 Position;
+        public float AimYaw;
+        public float CrawlPhase;
+        public float FireTimer;
+    }
+
+    public struct MouseTrap
+    {
+        public bool Active;
+        public Vector3 Position;
+        public float Damage;
+        public float TriggerRadius;
+        public float Life;
+    }
+
+    public struct VfxPuff
+    {
+        public bool Active;
+        public Vector3 Position;
+        public Vector3 Velocity;
+        public float Scale;
+        public float Life;
+        public float MaxLife;
+        public Color Color;
     }
 
     /// <summary>
-    /// Auto-firing weapon system for all 8 Grounded Weapons AND their 8 evolved HACKJOBS!
-    /// Example: Pump Shotgun + Silver Spraypaint -> Dragon's Breath Shotgun (piercing flames + ember pools!).
+    /// Twin-stick weapon system supporting all 9 authoritative Weapons, their 5 Weapon HackJobs,
+    /// GOD'S GIFT diaper baby companions, Guns Trikimbo / Guns Goro extra arms,
+    /// and the 3 mild slot-free Small Stackable Pickup passives (Tiny Orbiting Fork, Party Popper, Mini Mouse-Trap).
     /// </summary>
     public class WeaponSystem : MonoBehaviour
     {
-        private const int MaxProjectiles = 380;
+        private const int MaxProjectiles = 420;
         private const int MaxFirePools = 48;
+        private const int MaxBabies = 4;
+        private const int MaxMouseTraps = 8;
+        private const int MaxVfxPuffs = 160;
+        private const int RenderBatchLimit = 1023;
 
         private readonly Projectile[] _projs = new Projectile[MaxProjectiles];
         private readonly FirePool[] _pools = new FirePool[MaxFirePools];
+        private readonly BabyCompanion[] _babies = new BabyCompanion[MaxBabies];
+        private readonly MouseTrap[] _traps = new MouseTrap[MaxMouseTraps];
+        private readonly VfxPuff[] _puffs = new VfxPuff[MaxVfxPuffs];
+
+        private readonly float[] _burnTimers = new float[HordeManager.MaxZombies];
+        private readonly float[] _burnDps = new float[HordeManager.MaxZombies];
+        private float _burnTickAccum;
 
         private PlayerController _player;
         private RunStats _stats;
         private HordeManager _horde;
         private MallGenerator _mall;
+        private GameDatabase _db;
 
         private Mesh _cubeMesh;
         private Material _projMat;
         private MaterialPropertyBlock _mpb;
-        private readonly Matrix4x4[] _matrices = new Matrix4x4[MaxProjectiles];
-        private readonly Vector4[] _colors = new Vector4[MaxProjectiles];
+        private readonly Matrix4x4[] _matrices = new Matrix4x4[RenderBatchLimit];
+        private readonly Vector4[] _colors = new Vector4[RenderBatchLimit];
 
         private float _orbitAngle;
         private float _auraFlash;
-        private float _auraOrbitTick;
+        private float _auraLastRadius = 3.9f;
         private float _trikimboTimer;
         private float _goroRightTimer;
         private float _goroLeftTimer;
 
-        public void Initialize(PlayerController player, RunStats stats, HordeManager horde, MallGenerator mall)
+        // Small Stackable Pickup passive timers
+        private float _forkTickTimer;
+        private float _partyPopperTimer;
+        private float _mouseTrapTimer;
+
+        public void Initialize(PlayerController player, RunStats stats, HordeManager horde, MallGenerator mall, GameDatabase db = null)
         {
             _player = player;
             _stats = stats;
             _horde = horde;
             _mall = mall;
+            _db = db ?? GameDatabase.EnsureLoaded();
             _trikimboTimer = 0f;
             _goroRightTimer = 0f;
             _goroLeftTimer = 0f;
+            _burnTickAccum = 0f;
+            _forkTickTimer = 0f;
+            _partyPopperTimer = 2.5f;
+            _mouseTrapTimer = 3.0f;
+            _auraFlash = 0f;
 
             for (int i = 0; i < MaxProjectiles; i++) _projs[i].Active = false;
             for (int i = 0; i < MaxFirePools; i++) _pools[i].Active = false;
+            for (int i = 0; i < MaxBabies; i++) _babies[i].Active = false;
+            for (int i = 0; i < MaxMouseTraps; i++) _traps[i].Active = false;
+            for (int i = 0; i < MaxVfxPuffs; i++) _puffs[i].Active = false;
+            for (int i = 0; i < _burnTimers.Length; i++) { _burnTimers[i] = 0f; _burnDps[i] = 0f; }
 
             if (_cubeMesh == null)
             {
@@ -107,31 +167,11 @@ namespace LetThemEat.Combat
             for (int i = 0; i < _stats.Weapons.Count; i++)
             {
                 var w = _stats.Weapons[i];
-
-                // Tesla Riot Pole (HackJob Shock Baton) ALSO has orbiting arc coils!
-                if (w.Data.id == WeaponId.ShockBaton && w.IsHackJob)
-                {
-                    _auraOrbitTick -= dt;
-                    if (_auraOrbitTick <= 0f)
-                    {
-                        _auraOrbitTick = 0.16f;
-                        float orbRad = 4.6f * w.SizeBonus * _stats.SizeMult;
-                        for (int c = 0; c < 4; c++)
-                        {
-                            float a = _orbitAngle + c * (Mathf.PI * 0.5f);
-                            Vector3 opos = _player.transform.position + new Vector3(Mathf.Cos(a) * orbRad, 0.8f, Mathf.Sin(a) * orbRad);
-                            float coilDmg = w.Data.baseDamage * w.DamageBonus * 0.8f;
-                            _horde.DamageInRadius(opos, 1.85f * _stats.SizeMult, coilDmg, 7.5f);
-                            TryDamageShutter(opos, 1.85f * _stats.SizeMult, coilDmg);
-                        }
-                    }
-                }
-
                 w.Timer -= dt;
                 if (w.Timer <= 0f && (_player.IsFiring || w.Data.isAura))
                 {
                     float cd = (w.Data.baseCooldown * w.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
-                    w.Timer = Mathf.Max(0.08f, cd);
+                    w.Timer = Mathf.Max(0.06f, cd);
                     int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
                     FireWeapon(w, armIdx, 1f, playSound: true);
                 }
@@ -148,8 +188,13 @@ namespace LetThemEat.Combat
                 TickExtraArm(ref _trikimboTimer, _stats.GetTrikimboTarget(), PlayerController.ArmGutTrikimbo, _stats.ExtraArmDamageMult, dt);
             }
 
+            UpdateBabyCompanions(dt);
+            UpdatePickupPassives(dt);
+            UpdateBurnDoTs(dt);
             UpdateProjectiles(dt);
             UpdateFirePools(dt);
+            UpdateMouseTraps(dt);
+            UpdateVfxPuffs(dt);
             RenderProjectiles();
         }
 
@@ -160,7 +205,7 @@ namespace LetThemEat.Combat
             if (timer <= 0f && (_player.IsFiring || copiedWeapon.Data.isAura))
             {
                 float cd = (copiedWeapon.Data.baseCooldown * copiedWeapon.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
-                timer = Mathf.Max(0.08f, cd);
+                timer = Mathf.Max(0.06f, cd);
                 FireWeapon(copiedWeapon, armIndex, damageScale, playSound: false);
             }
         }
@@ -174,124 +219,548 @@ namespace LetThemEat.Combat
             bool hj = w.IsHackJob;
             Color col = w.ActiveColor;
 
-            if (w.Data.isAura)
-            {
-                float radius = w.Data.baseRange * size * (hj ? 1.45f : 1f);
-                float auraDmg = dmg * (hj ? 1.35f : 1f);
-                _horde.DamageInRadius(_player.transform.position, radius, auraDmg, w.Data.baseKnockback * (hj ? 1.4f : 1f));
-                TryDamageShutter(_player.transform.position, radius, auraDmg);
-                _player.TriggerArmMuzzleFlash(armIndex, col);
-                _auraFlash = 1f;
-                return;
-            }
-
-            _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.62f, 0.14f));
-
             // Twin-Stick Shooter: weapons fire strictly along the player's manually aimed direction!
             Vector3 aimDir = _player.AimDirection;
             aimDir.y = 0f;
             if (aimDir.sqrMagnitude < 0.001f) aimDir = Vector3.forward;
             aimDir.Normalize();
+            Vector3 aimRight = new Vector3(aimDir.z, 0f, -aimDir.x);
 
-            switch (w.Data.id)
+            switch (w.Data.behavior)
             {
-                case WeaponId.PumpShotgun:
-                    // Base: Grounded 12-gauge buckshot | HackJob: DRAGON'S BREATH SHOTGUN!
+                case WeaponBehaviorKind.DefensiveAura:
+                {
+                    // Chastity Belt: close-range damaging iron ring + heavy knockback of touchers
+                    float radius = w.Data.baseRange * size;
+                    _auraLastRadius = radius;
+                    _horde.DamageInRadius(_player.transform.position, radius, dmg, w.Data.baseKnockback);
+                    TryDamageShutter(_player.transform.position, radius, dmg);
+                    _player.TriggerArmMuzzleFlash(armIndex, col);
+                    _auraFlash = 1f;
+                    break;
+                }
+
+                case WeaponBehaviorKind.Shotgun:
+                {
+                    // Base: 6-pellet buckshot cone | HackJob: Dragon's Breath Shotgun (burning cone + ember pools!)
+                    _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.62f, 0.14f));
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
-                    int pellets = hj ? count + 3 : count;
-                    float spread = hj ? 52f : 36f;
+                    int pellets = hj ? count + 2 : count;
+                    float spread = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
+                    float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
+                    float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
+                    int pierce = hj ? w.Data.hackJobPierce : w.Data.basePierce;
+
                     for (int i = 0; i < pellets; i++)
                     {
                         float t = pellets > 1 ? (i / (float)(pellets - 1) - 0.5f) : 0f;
-                        Vector3 dir = Quaternion.Euler(0f, t * spread + Random.Range(-3.5f, 3.5f), 0f) * aimDir;
-                        SpawnProj(w, origin, dir * (w.Data.baseProjectileSpeed * (hj ? 1.15f : 1f)),
-                            dmg * (hj ? 1.25f : 1f), (hj ? 0.44f : 0.28f) * size, hj ? 0.56f : 0.44f,
-                            0, hj ? 3 : 0, false, false, false, hj, false, false, col);
+                        Vector3 dir = Quaternion.Euler(0f, t * spread + UnityEngine.Random.Range(-3.2f, 3.2f), 0f) * aimDir;
+                        SpawnProj(w.Data.id, hj, origin, dir * speed, dmg, w.Data.baseKnockback,
+                            (hj ? 0.38f : 0.25f) * size, life, 0, pierce,
+                            isLobbed: false, isExplosive: false, expRad: 0f,
+                            spawnsFire: hj, appliesBurn: hj, burnDps: w.Data.hackJobBurnDps, burnDur: w.Data.hackJobBurnDuration,
+                            starBurst: false, starCount: 0, isStar: false, col: col);
                     }
                     break;
+                }
 
-                case WeaponId.SixShooter:
-                    // Base: .357 Revolver | HackJob: VOLT-FANNER RAIL REVOLVER!
-                    if (playSound) AudioSynth.Instance?.PlayShot(false);
-                    int shots = hj ? count + 2 : count;
-                    for (int i = 0; i < shots; i++)
-                    {
-                        Vector3 dir = Quaternion.Euler(0f, (i - (shots - 1) * 0.5f) * (hj ? 6f : 9f), 0f) * aimDir;
-                        int bounces = w.Data.baseBounces + w.BonusBounces + _stats.BonusBounces + (hj ? 4 : 0);
-                        SpawnProj(w, origin, dir * (w.Data.baseProjectileSpeed * (hj ? 1.3f : 1f)),
-                            dmg, (hj ? 0.34f : 0.26f) * size, hj ? 1.0f : 0.82f,
-                            bounces, 0, false, false, false, false, hj, false, col);
-                    }
-                    break;
+                case WeaponBehaviorKind.Pistol:
+                {
+                    // Base: fast accurate single shot | HackJob: Pistol +PP (large, slower fireball w/ small blast!)
+                    _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.72f, 0.22f));
+                    if (playSound) AudioSynth.Instance?.PlayShot(hj);
+                    float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
+                    float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
 
-                case WeaponId.HardwareHatchet:
-                    // Base: Spinning Hardware Hatchet | HackJob: CHAINSAW BOOMERANG!
-                    if (playSound) AudioSynth.Instance?.PlayShot(false);
-                    int axes = hj ? count + 2 : count;
-                    for (int i = 0; i < axes; i++)
-                    {
-                        Vector3 dir = Quaternion.Euler(0f, (i - (axes - 1) * 0.5f) * (hj ? 32f : 22f), 0f) * aimDir;
-                        SpawnProj(w, origin, dir * (w.Data.baseProjectileSpeed * (hj ? 1.2f : 1f)),
-                            dmg * (hj ? 1.3f : 1f), (hj ? 0.92f : 0.62f) * size, hj ? 1.55f : 1.30f,
-                            0, 99, true, false, false, false, false, false, col);
-                    }
-                    break;
-
-                case WeaponId.SubmachineGun:
-                    // Base: 9mm SMG | HackJob: TWIN-TAPED BULLET HOSE!
-                    if (playSound) AudioSynth.Instance?.PlayShot(false);
-                    int rounds = hj ? count * 2 : count;
-                    for (int i = 0; i < rounds; i++)
-                    {
-                        Vector3 dir = Quaternion.Euler(0f, Random.Range(-7f, 7f) + (i - (rounds - 1) * 0.5f) * 4f, 0f) * aimDir;
-                        SpawnProj(w, origin, dir * w.Data.baseProjectileSpeed,
-                            dmg, (hj ? 0.30f : 0.23f) * size, 0.65f,
-                            0, hj ? 3 : w.Data.basePierce, false, false, false, false, false, false, col);
-                    }
-                    break;
-
-                case WeaponId.HuntingRifle:
-                    // Base: High-Caliber Hunting Rifle | HackJob: ANTI-MATERIEL MALL CANNON!
-                    if (playSound) AudioSynth.Instance?.PlayShot(true);
                     for (int i = 0; i < count; i++)
                     {
-                        Vector3 dir = Quaternion.Euler(0f, (i - (count - 1) * 0.5f) * 5f, 0f) * aimDir;
-                        SpawnProj(w, origin, dir * (w.Data.baseProjectileSpeed * (hj ? 1.25f : 1f)),
-                            dmg * (hj ? 1.55f : 1f), (hj ? 0.52f : 0.32f) * size, 0.95f,
-                            0, hj ? 18 : w.Data.basePierce, false, hj, false, false, false, false, col);
+                        float fan = (i - (count - 1) * 0.5f) * (hj ? 8f : 4f);
+                        float jitter = UnityEngine.Random.Range(-w.Data.spreadAngle, w.Data.spreadAngle);
+                        Vector3 dir = Quaternion.Euler(0f, fan + jitter, 0f) * aimDir;
+                        SpawnProj(w.Data.id, hj, origin, dir * speed, dmg, w.Data.baseKnockback * (hj ? 1.5f : 1f),
+                            (hj ? 0.64f : 0.22f) * size, life, 0, w.Data.basePierce,
+                            isLobbed: false, isExplosive: hj, expRad: hj ? w.Data.hackJobExplosionRadius * size : 0f,
+                            spawnsFire: hj, appliesBurn: hj, burnDps: w.Data.hackJobBurnDps, burnDur: w.Data.hackJobBurnDuration,
+                            starBurst: false, starCount: 0, isStar: false, col: col);
                     }
                     break;
+                }
 
-                case WeaponId.NailGun:
-                    // Base: Framing Nail Gun | HackJob: REBAR GATLING NAILER!
-                    if (playSound) AudioSynth.Instance?.PlayShot(false);
-                    int nails = hj ? count + 2 : count;
-                    for (int i = 0; i < nails; i++)
-                    {
-                        Vector3 dir = Quaternion.Euler(0f, (i - (nails - 1) * 0.5f) * 7f, 0f) * aimDir;
-                        SpawnProj(w, origin, dir * w.Data.baseProjectileSpeed,
-                            dmg * (hj ? 1.25f : 1f), (hj ? 0.38f : 0.24f) * size, 0.62f,
-                            0, hj ? 2 : w.Data.basePierce, false, hj, false, false, false, false, col);
-                    }
-                    break;
+                case WeaponBehaviorKind.MeleeArc:
+                {
+                    // Brass Knuckles: short-range, high-DPS 3-hit melee punch combo sweeping an arc in front!
+                    w.BarrelToggle = (w.BarrelToggle + 1) % 3;
+                    bool isFinisher = (w.BarrelToggle == 2);
+                    float comboDmg = dmg * (isFinisher ? 1.45f : 1.0f);
+                    float comboKb = w.Data.baseKnockback * (isFinisher ? 1.45f : 1.0f);
+                    float reach = w.Data.baseRange * size * (isFinisher ? 1.15f : 1.0f);
+                    float halfConeCos = Mathf.Cos(w.Data.spreadAngle * 0.5f * Mathf.Deg2Rad);
 
-                case WeaponId.MolotovCocktail:
-                    // Base: Molotov Cocktail | HackJob: NAPALM SUPER-SOAKER!
-                    if (playSound) AudioSynth.Instance?.PlayShot(false);
-                    int bottles = hj ? count + 2 : count;
-                    for (int i = 0; i < bottles; i++)
+                    _player.TriggerArmMuzzleFlash(armIndex, col);
+                    if (playSound) AudioSynth.Instance?.PlayShot(isFinisher);
+
+                    Vector3 pPos = _player.transform.position;
+                    float reachSq = reach * reach;
+                    for (int zIdx = 0; zIdx < HordeManager.MaxZombies; zIdx++)
                     {
-                        Vector3 dir = Quaternion.Euler(0f, (i - (bottles - 1) * 0.5f) * 26f, 0f) * aimDir;
-                        SpawnProj(w, origin, dir * (w.Data.baseProjectileSpeed * (hj ? 1.2f : 1f)),
-                            dmg * (hj ? 1.35f : 1f), (hj ? 0.54f : 0.42f) * size, 0.65f,
-                            0, 0, false, hj, true, false, false, hj, col);
+                        if (!_horde.Zombies[zIdx].Alive) continue;
+                        Vector3 zPos = _horde.Zombies[zIdx].Position;
+                        if (Mathf.Abs(zPos.y - pPos.y) > 2.4f) continue;
+                        Vector3 toZ = zPos - pPos;
+                        toZ.y = 0f;
+                        float dSq = toZ.sqrMagnitude;
+                        float effReach = reach + _horde.Zombies[zIdx].Radius;
+                        if (dSq > effReach * effReach) continue;
+
+                        if (dSq < 1.1f * 1.1f || Vector3.Dot(toZ.normalized, aimDir) >= halfConeCos)
+                        {
+                            Vector3 kbVec = (dSq > 0.01f ? toZ.normalized : aimDir) * comboKb;
+                            _horde.DamageZombie(zIdx, comboDmg, kbVec);
+                        }
+                    }
+
+                    // Also punch destructible shutters in melee reach!
+                    TryDamageShutter(pPos + aimDir * (reach * 0.55f), reach * 0.65f, comboDmg);
+
+                    // Golden punch-arc visual puffs sweeping across the melee arc
+                    int arcSteps = isFinisher ? 7 : 5;
+                    for (int s = 0; s < arcSteps; s++)
+                    {
+                        float f = arcSteps > 1 ? (s / (float)(arcSteps - 1) - 0.5f) : 0f;
+                        Vector3 pDir = Quaternion.Euler(0f, f * w.Data.spreadAngle * 0.85f, 0f) * aimDir;
+                        Vector3 puffPos = pPos + Vector3.up * 1.05f + pDir * (reach * (isFinisher ? 0.72f : 0.62f));
+                        SpawnVfxPuff(puffPos, pDir * 5.5f, isFinisher ? 0.52f : 0.36f, 0.14f, col);
                     }
                     break;
+                }
+
+                case WeaponBehaviorKind.Sniper:
+                {
+                    // Base: slow huge dmg pierces 1 | HackJob: Double Barrel Barrette (more dmg, pierces 3, alternates two barrels!)
+                    _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.84f, 0.36f));
+                    if (playSound) AudioSynth.Instance?.PlayShot(true);
+
+                    float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
+                    float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
+                    int pierce = hj ? w.Data.hackJobPierce : w.Data.basePierce;
+
+                    Vector3 barrelOrigin = origin;
+                    if (hj)
+                    {
+                        w.BarrelToggle = (w.BarrelToggle + 1) & 1;
+                        float side = w.BarrelToggle == 0 ? 0.22f : -0.22f;
+                        barrelOrigin += aimRight * side;
+                    }
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        float fan = (i - (count - 1) * 0.5f) * 3.5f;
+                        Vector3 dir = Quaternion.Euler(0f, fan, 0f) * aimDir;
+                        SpawnProj(w.Data.id, hj, barrelOrigin, dir * speed, dmg, w.Data.baseKnockback * (hj ? 1.25f : 1f),
+                            (hj ? 0.38f : 0.28f) * size, life, 0, pierce,
+                            isLobbed: false, isExplosive: false, expRad: 0f,
+                            spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
+                            starBurst: false, starCount: 0, isStar: false, col: col);
+                    }
+                    break;
+                }
+
+                case WeaponBehaviorKind.AutoRifle:
+                {
+                    // AR: medium-rate steady full-auto
+                    _player.TriggerArmMuzzleFlash(armIndex, new Color(1.00f, 0.72f, 0.22f));
+                    if (playSound) AudioSynth.Instance?.PlayShot(false);
+                    float speed = w.Data.baseProjectileSpeed;
+                    float life = w.Data.baseRange / Mathf.Max(1f, speed);
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        float fan = (i - (count - 1) * 0.5f) * 4.5f;
+                        float jitter = UnityEngine.Random.Range(-w.Data.spreadAngle, w.Data.spreadAngle);
+                        Vector3 dir = Quaternion.Euler(0f, fan + jitter, 0f) * aimDir;
+                        SpawnProj(w.Data.id, false, origin, dir * speed, dmg, w.Data.baseKnockback,
+                            0.24f * size, life, 0, w.Data.basePierce,
+                            isLobbed: false, isExplosive: false, expRad: 0f,
+                            spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
+                            starBurst: false, starCount: 0, isStar: false, col: col);
+                    }
+                    break;
+                }
+
+                case WeaponBehaviorKind.Smg:
+                {
+                    // SMG: very fast, low dmg, wild spread
+                    _player.TriggerArmMuzzleFlash(armIndex, new Color(1.00f, 0.84f, 0.28f));
+                    if (playSound) AudioSynth.Instance?.PlayShot(false);
+                    float speed = w.Data.baseProjectileSpeed;
+                    float life = w.Data.baseRange / Mathf.Max(1f, speed);
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        float fan = (i - (count - 1) * 0.5f) * 5.0f;
+                        float jitter = UnityEngine.Random.Range(-w.Data.spreadAngle, w.Data.spreadAngle);
+                        Vector3 dir = Quaternion.Euler(0f, fan + jitter, 0f) * aimDir;
+                        SpawnProj(w.Data.id, false, origin, dir * speed, dmg, w.Data.baseKnockback,
+                            0.20f * size, life, 0, w.Data.basePierce,
+                            isLobbed: false, isExplosive: false, expRad: 0f,
+                            spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
+                            starBurst: false, starCount: 0, isStar: false, col: col);
+                    }
+                    break;
+                }
+
+                case WeaponBehaviorKind.GrenadeLauncher:
+                {
+                    // Base: lobbed AoE grenade | HackJob: Metal of Honor (China Lake -> bursts into Chinese throwing stars!)
+                    _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.62f, 0.14f));
+                    if (playSound) AudioSynth.Instance?.PlayShot(true);
+                    float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
+                    float expRad = (hj ? w.Data.hackJobExplosionRadius : w.Data.explosionRadius) * size;
+
+                    for (int i = 0; i < count; i++)
+                    {
+                        float fan = (i - (count - 1) * 0.5f) * 14f + UnityEngine.Random.Range(-w.Data.spreadAngle, w.Data.spreadAngle);
+                        Vector3 dir = Quaternion.Euler(0f, fan, 0f) * aimDir;
+                        Vector3 vel = dir * speed + Vector3.up * 7.6f;
+                        SpawnProj(w.Data.id, hj, origin, vel, dmg, w.Data.baseKnockback,
+                            (hj ? 0.44f : 0.36f) * size, 1.35f, 0, 0,
+                            isLobbed: true, isExplosive: true, expRad: expRad,
+                            spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
+                            starBurst: hj, starCount: hj ? w.Data.hackJobStarBurstCount : 0, isStar: false, col: col);
+                    }
+                    break;
+                }
+
+                case WeaponBehaviorKind.FlameCone:
+                {
+                    // Base: short cone continuous burn DoT | HackJob: Horde Hoover (PULLS zombies toward player while burning!)
+                    _player.TriggerArmMuzzleFlash(armIndex, col);
+                    float range = w.Data.baseRange * size * (hj ? w.Data.hackJobRangeMult : 1f);
+                    float coneAngle = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
+                    float halfConeCos = Mathf.Cos(coneAngle * 0.5f * Mathf.Deg2Rad);
+                    float burnDps = (hj ? w.Data.hackJobBurnDps : w.Data.burnDps) * w.DamageBonus * damageScale;
+                    float burnDur = hj ? w.Data.hackJobBurnDuration : w.Data.burnDuration;
+
+                    Vector3 pPos = _player.transform.position;
+                    for (int zIdx = 0; zIdx < HordeManager.MaxZombies; zIdx++)
+                    {
+                        if (!_horde.Zombies[zIdx].Alive) continue;
+                        Vector3 zPos = _horde.Zombies[zIdx].Position;
+                        if (Mathf.Abs(zPos.y - pPos.y) > 2.6f) continue;
+
+                        Vector3 toZ = zPos - pPos;
+                        toZ.y = 0f;
+                        float dist = toZ.magnitude;
+                        if (dist > range + _horde.Zombies[zIdx].Radius) continue;
+
+                        Vector3 dirToZ = dist > 0.01f ? toZ / dist : aimDir;
+                        if (dist < 1.3f || Vector3.Dot(dirToZ, aimDir) >= halfConeCos)
+                        {
+                            // Apply direct flame hit + continuous burn DoT
+                            Vector3 kbVec = hj ? Vector3.zero : dirToZ * w.Data.baseKnockback;
+                            _horde.DamageZombie(zIdx, dmg, kbVec);
+                            ApplyBurn(zIdx, burnDps, burnDur);
+
+                            // Horde Hoover: PULL zombies toward player while torching them (stop short at ~2.2u so no cheap tele-hit)
+                            if (hj && dist > 2.2f)
+                            {
+                                float pullResist = _horde.Zombies[zIdx].IsBoss ? 0.25f : 1f;
+                                Vector3 pullVec = -dirToZ * (w.Data.hackJobPullStrength * pullResist);
+                                _horde.Zombies[zIdx].KnockVel = Vector3.Lerp(_horde.Zombies[zIdx].KnockVel, pullVec, 0.55f);
+                            }
+                        }
+                    }
+
+                    // Flame cone also scorches destructible store shutters in reach!
+                    TryDamageShutter(pPos + aimDir * (range * 0.52f), range * 0.45f, dmg);
+
+                    // Visual flame / vacuum-swirl puffs in the cone
+                    int puffs = hj ? 5 : 4;
+                    for (int p = 0; p < puffs; p++)
+                    {
+                        float spread = UnityEngine.Random.Range(-coneAngle * 0.48f, coneAngle * 0.48f);
+                        Vector3 pDir = Quaternion.Euler(0f, spread, 0f) * aimDir;
+                        if (hj && (p % 2 == 0))
+                        {
+                            // Swirling vacuum streak pulling back into the nozzle!
+                            Vector3 startPos = origin + pDir * UnityEngine.Random.Range(range * 0.45f, range * 0.92f);
+                            SpawnVfxPuff(startPos, -pDir * 14f, 0.34f * size, 0.24f, new Color(0.32f, 0.90f, 1.00f));
+                        }
+                        else
+                        {
+                            Color flameCol = UnityEngine.Random.value < 0.5f ? new Color(1.00f, 0.42f, 0.08f) : new Color(1.00f, 0.78f, 0.16f);
+                            SpawnVfxPuff(origin + pDir * 0.4f, pDir * (range * 2.2f), 0.44f * size, 0.26f, flameCol);
+                        }
+                    }
+                    break;
+                }
             }
         }
 
-        private void SpawnProj(EquippedWeapon w, Vector3 pos, Vector3 vel, float dmg, float rad, float life,
-            int bounces, int pierce, bool boom, bool explosive, bool molotov, bool fireOnHit, bool chainOnHit, bool blueFire, Color col)
+        private void ApplyBurn(int zombieIdx, float dps, float duration)
+        {
+            if (zombieIdx < 0 || zombieIdx >= _burnTimers.Length) return;
+            _burnTimers[zombieIdx] = Mathf.Max(_burnTimers[zombieIdx], duration);
+            _burnDps[zombieIdx] = Mathf.Max(_burnDps[zombieIdx], dps);
+        }
+
+        private void UpdateBurnDoTs(float dt)
+        {
+            _burnTickAccum += dt;
+            if (_burnTickAccum < 0.25f) return;
+            float step = _burnTickAccum;
+            _burnTickAccum = 0f;
+
+            for (int i = 0; i < HordeManager.MaxZombies; i++)
+            {
+                if (_burnTimers[i] <= 0f) continue;
+                if (!_horde.Zombies[i].Alive)
+                {
+                    _burnTimers[i] = 0f;
+                    continue;
+                }
+                _burnTimers[i] -= step;
+                _horde.DamageZombie(i, _burnDps[i] * step, Vector3.zero, canProcItems: false);
+            }
+        }
+
+        private void UpdateBabyCompanions(float dt)
+        {
+            int desired = _stats.HasGodsGift ? Mathf.Clamp(_stats.GodsGiftBabyCount, 0, MaxBabies) : 0;
+            Vector3 pPos = _player.transform.position;
+
+            // Spawn any newly unlocked independent diaper babies right beside the player
+            for (int i = 0; i < desired; i++)
+            {
+                if (!_babies[i].Active)
+                {
+                    float ang = i * (Mathf.PI * 2f / Mathf.Max(1, desired)) + 0.6f;
+                    Vector3 startPos = pPos + new Vector3(Mathf.Cos(ang) * 2.0f, 0f, Mathf.Sin(ang) * 2.0f);
+                    if (_mall != null)
+                    {
+                        Vector2 safeXZ = _mall.ResolveWallsXZ(startPos.x, startPos.z, 0.45f, pPos.y);
+                        float safeY = _mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, pPos.y);
+                        startPos = new Vector3(safeXZ.x, safeY, safeXZ.y);
+                    }
+                    _babies[i] = new BabyCompanion
+                    {
+                        Active = true,
+                        Position = startPos,
+                        AimYaw = 0f,
+                        CrawlPhase = i * 1.7f,
+                        FireTimer = 0.35f + i * 0.25f
+                    };
+                }
+            }
+            for (int i = desired; i < MaxBabies; i++)
+            {
+                _babies[i].Active = false;
+            }
+
+            if (desired <= 0) return;
+
+            float crawlSpeed = Mathf.Max(1.5f, _stats.GodsGiftCrawlSpeed);
+            float baseCd = Mathf.Max(0.25f, _stats.GodsGiftCooldown / Mathf.Max(0.25f, _stats.AttackSpeedMult));
+
+            for (int i = 0; i < desired; i++)
+            {
+                ref var b = ref _babies[i];
+                if (!b.Active) continue;
+
+                // Each baby follows its own slight radial slot behind/around the player so multiples spread out cleanly
+                float slotAngle = i * (Mathf.PI * 2f / desired) + 2.35f;
+                Vector3 desiredSpot = pPos + new Vector3(Mathf.Cos(slotAngle) * 2.4f, 0f, Mathf.Sin(slotAngle) * 2.4f);
+                Vector3 toTarget = desiredSpot - b.Position;
+                Vector3 flatToTarget = new Vector3(toTarget.x, 0f, toTarget.z);
+                float dist = flatToTarget.magnitude;
+
+                // Catch-up warp if baby got left very far away (e.g. player jumped off 2F balcony)
+                if (dist > 26f || Mathf.Abs(pPos.y - b.Position.y) > 7.5f)
+                {
+                    Vector3 warpPos = desiredSpot;
+                    if (_mall != null)
+                    {
+                        Vector2 safeXZ = _mall.ResolveWallsXZ(warpPos.x, warpPos.z, 0.45f, pPos.y);
+                        float safeY = _mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, pPos.y);
+                        warpPos = new Vector3(safeXZ.x, safeY, safeXZ.y);
+                    }
+                    b.Position = warpPos;
+                }
+                else if (dist > 0.65f)
+                {
+                    Vector3 dir = flatToTarget / dist;
+                    float step = Mathf.Min(dist, crawlSpeed * dt);
+                    b.Position.x += dir.x * step;
+                    b.Position.z += dir.z * step;
+                    b.CrawlPhase += dt * (crawlSpeed * 2.6f);
+
+                    if (_mall != null)
+                    {
+                        Vector2 resolved = _mall.ResolveWallsXZ(b.Position.x, b.Position.z, 0.42f, b.Position.y);
+                        b.Position.x = resolved.x;
+                        b.Position.z = resolved.y;
+                        b.Position.y = _mall.SampleFloorHeight(b.Position.x, b.Position.z, out _, b.Position.y);
+                    }
+                    b.AimYaw = Mathf.Atan2(dir.x, dir.z) * Mathf.Rad2Deg;
+                }
+
+                // Independent slow pistol fire at nearest zombie within range!
+                b.FireTimer -= dt;
+                if (b.FireTimer <= 0f)
+                {
+                    int target = _horde.FindNearestZombie(b.Position, _stats.GodsGiftRange);
+                    if (target >= 0)
+                    {
+                        Vector3 toZ = _horde.Zombies[target].Position - b.Position;
+                        toZ.y = 0f;
+                        if (toZ.sqrMagnitude > 0.001f)
+                        {
+                            toZ.Normalize();
+                            b.AimYaw = Mathf.Atan2(toZ.x, toZ.z) * Mathf.Rad2Deg;
+                            b.FireTimer = baseCd;
+
+                            float life = _stats.GodsGiftRange / Mathf.Max(1f, _stats.GodsGiftProjSpeed);
+                            Vector3 muzzle = b.Position + Vector3.up * 0.52f + toZ * 0.48f;
+                            SpawnProj(WeaponId.Pistol, true, muzzle, toZ * _stats.GodsGiftProjSpeed,
+                                _stats.GodsGiftDamage, 3.8f, 0.24f * _stats.SizeMult, life, 0, 0,
+                                isLobbed: false, isExplosive: false, expRad: 0f,
+                                spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
+                                starBurst: false, starCount: 0, isStar: false, col: new Color(1.00f, 0.90f, 0.34f));
+                        }
+                    }
+                    else
+                    {
+                        b.FireTimer = 0.20f;
+                    }
+                }
+            }
+        }
+
+        private void UpdatePickupPassives(float dt)
+        {
+            if (_db == null) return;
+
+            // 1. Tiny Orbiting Fork (mild passive)
+            int forkStacks = _stats.GetPickupStacks(PickupId.TinyOrbitingFork);
+            if (forkStacks > 0)
+            {
+                _forkTickTimer -= dt;
+                if (_forkTickTimer <= 0f)
+                {
+                    var pData = _db.GetPickup(PickupId.TinyOrbitingFork);
+                    _forkTickTimer = Mathf.Max(0.14f, pData.tertiaryValue);
+                    int forkCount = Mathf.Clamp(1 + (forkStacks - 1) / 3, 1, 3);
+                    float orbRad = pData.secondaryValue * _stats.SizeMult;
+                    float dmg = pData.baseValue + (forkStacks - 1) * 1.5f;
+                    for (int f = 0; f < forkCount; f++)
+                    {
+                        float a = _orbitAngle * 1.25f + f * (Mathf.PI * 2f / forkCount);
+                        Vector3 fPos = _player.transform.position + new Vector3(Mathf.Cos(a) * orbRad, 0.85f, Mathf.Sin(a) * orbRad);
+                        _horde.DamageInRadius(fPos, 1.15f * _stats.SizeMult, dmg, 2.5f, canProcItems: false);
+                    }
+                }
+            }
+
+            // 2. Party Popper (occasional small free burst)
+            int popStacks = _stats.GetPickupStacks(PickupId.PartyPopper);
+            if (popStacks > 0)
+            {
+                _partyPopperTimer -= dt;
+                if (_partyPopperTimer <= 0f)
+                {
+                    var pData = _db.GetPickup(PickupId.PartyPopper);
+                    _partyPopperTimer = Mathf.Max(2.2f, pData.secondaryValue - (popStacks - 1) * 0.28f);
+                    float dmg = pData.baseValue + (popStacks - 1) * 2.2f;
+                    float rad = pData.tertiaryValue * _stats.SizeMult;
+                    Vector3 center = _player.transform.position;
+                    _horde.DamageInRadius(center, rad, dmg, 5.5f, canProcItems: false);
+                    TryDamageShutter(center, rad, dmg);
+                    for (int c = 0; c < 10; c++)
+                    {
+                        float a = c * (Mathf.PI * 2f / 10f);
+                        Vector3 dir = new Vector3(Mathf.Cos(a), 0.35f, Mathf.Sin(a));
+                        Color confetti = (c % 3 == 0) ? new Color(1.00f, 0.32f, 0.72f)
+                            : ((c % 3 == 1) ? new Color(0.28f, 0.92f, 1.00f) : new Color(1.00f, 0.88f, 0.20f));
+                        SpawnVfxPuff(center + Vector3.up * 1.0f, dir * 8.5f, 0.26f, 0.32f, confetti);
+                    }
+                }
+            }
+
+            // 3. Mini Mouse-Trap (drops small trap under player)
+            int trapStacks = _stats.GetPickupStacks(PickupId.MiniMouseTrap);
+            if (trapStacks > 0)
+            {
+                _mouseTrapTimer -= dt;
+                if (_mouseTrapTimer <= 0f)
+                {
+                    var pData = _db.GetPickup(PickupId.MiniMouseTrap);
+                    _mouseTrapTimer = Mathf.Max(2.4f, pData.secondaryValue - (trapStacks - 1) * 0.30f);
+                    SpawnMouseTrap(_player.transform.position, pData.baseValue + (trapStacks - 1) * 2.5f, pData.tertiaryValue);
+                }
+            }
+        }
+
+        private void SpawnMouseTrap(Vector3 pos, float dmg, float rad)
+        {
+            int slot = -1;
+            int oldest = 0;
+            float lowestLife = float.MaxValue;
+            for (int i = 0; i < MaxMouseTraps; i++)
+            {
+                if (!_traps[i].Active) { slot = i; break; }
+                if (_traps[i].Life < lowestLife) { lowestLife = _traps[i].Life; oldest = i; }
+            }
+            if (slot < 0) slot = oldest;
+            _traps[slot] = new MouseTrap
+            {
+                Active = true,
+                Position = new Vector3(pos.x, pos.y + 0.08f, pos.z),
+                Damage = dmg,
+                TriggerRadius = rad,
+                Life = 18f
+            };
+        }
+
+        private void UpdateMouseTraps(float dt)
+        {
+            for (int i = 0; i < MaxMouseTraps; i++)
+            {
+                if (!_traps[i].Active) continue;
+                ref var tr = ref _traps[i];
+                tr.Life -= dt;
+                if (tr.Life <= 0f) { tr.Active = false; continue; }
+
+                int hit = _horde.FindNearestZombie(tr.Position, tr.TriggerRadius);
+                if (hit >= 0 && Mathf.Abs(_horde.Zombies[hit].Position.y - tr.Position.y) < 1.8f)
+                {
+                    _horde.DamageInRadius(tr.Position, tr.TriggerRadius * 1.25f, tr.Damage, 7.5f, canProcItems: false);
+                    AudioSynth.Instance?.PlayClang();
+                    SpawnVfxPuff(tr.Position + Vector3.up * 0.3f, Vector3.up * 4.5f, 0.36f, 0.22f, new Color(0.95f, 0.74f, 0.24f));
+                    tr.Active = false;
+                }
+            }
+        }
+
+        private void SpawnStarBurst(Vector3 center, int count, float starDmg, float starKb)
+        {
+            int n = Mathf.Max(6, count);
+            float step = 360f / n;
+            Color starSilver = new Color(0.88f, 0.93f, 1.00f);
+            for (int i = 0; i < n; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, i * step, 0f) * Vector3.forward;
+                SpawnProj(WeaponId.GrenadeLauncher, true, center + Vector3.up * 0.45f, dir * 34f,
+                    starDmg, starKb, 0.32f * _stats.SizeMult, 0.62f, 0, 1,
+                    isLobbed: false, isExplosive: false, expRad: 0f,
+                    spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
+                    starBurst: false, starCount: 0, isStar: true, col: starSilver);
+            }
+        }
+
+        private void SpawnProj(WeaponId src, bool isHj, Vector3 pos, Vector3 vel, float dmg, float kb, float rad, float life,
+            int bounces, int pierce, bool isLobbed, bool isExplosive, float expRad,
+            bool spawnsFire, bool appliesBurn, float burnDps, float burnDur,
+            bool starBurst, int starCount, bool isStar, Color col)
         {
             for (int i = 0; i < MaxProjectiles; i++)
             {
@@ -299,22 +768,26 @@ namespace LetThemEat.Combat
                 _projs[i] = new Projectile
                 {
                     Active = true,
-                    Source = w.Data.id,
-                    IsHackJob = w.IsHackJob,
+                    Source = src,
+                    IsHackJob = isHj,
                     Position = pos,
                     Velocity = vel,
                     Damage = dmg,
-                    Knockback = w.Data.baseKnockback,
+                    Knockback = kb,
                     Radius = rad,
                     Life = life,
                     BouncesLeft = bounces,
                     PierceLeft = pierce,
-                    IsBoomerang = boom,
-                    IsExplosive = explosive,
-                    IsMolotov = molotov,
-                    SpawnsFireOnHit = fireOnHit,
-                    ChainLightningOnHit = chainOnHit,
-                    BlueFire = blueFire,
+                    IsLobbed = isLobbed,
+                    IsExplosive = isExplosive,
+                    ExplosionRadius = expRad,
+                    SpawnsFireOnHit = spawnsFire,
+                    AppliesBurn = appliesBurn,
+                    BurnDps = burnDps,
+                    BurnDuration = burnDur,
+                    SpawnsStarBurst = starBurst,
+                    StarBurstCount = starCount,
+                    IsStar = isStar,
                     LastHitIdx = -1,
                     LastShutterWallIdx = -1,
                     Color = col
@@ -323,9 +796,54 @@ namespace LetThemEat.Combat
             }
         }
 
+        private void SpawnVfxPuff(Vector3 pos, Vector3 vel, float scale, float life, Color col)
+        {
+            for (int i = 0; i < MaxVfxPuffs; i++)
+            {
+                if (_puffs[i].Active) continue;
+                _puffs[i] = new VfxPuff
+                {
+                    Active = true,
+                    Position = pos,
+                    Velocity = vel,
+                    Scale = scale,
+                    Life = life,
+                    MaxLife = Mathf.Max(0.01f, life),
+                    Color = col
+                };
+                return;
+            }
+        }
+
+        private void UpdateVfxPuffs(float dt)
+        {
+            for (int i = 0; i < MaxVfxPuffs; i++)
+            {
+                if (!_puffs[i].Active) continue;
+                ref var p = ref _puffs[i];
+                p.Life -= dt;
+                if (p.Life <= 0f) { p.Active = false; continue; }
+                p.Position += p.Velocity * dt;
+                p.Velocity *= Mathf.Clamp01(1f - 3.5f * dt);
+            }
+        }
+
+        private void DetonateProjectile(ref Projectile p)
+        {
+            float rad = p.ExplosionRadius > 0.1f ? p.ExplosionRadius : 3.8f * _stats.SizeMult;
+            Explode(p.Position, rad, p.Damage, p.Knockback);
+            if (p.SpawnsFireOnHit)
+            {
+                SpawnFirePool(p.Position, Mathf.Max(2.4f, rad * 0.85f), p.Damage * 0.42f);
+            }
+            if (p.SpawnsStarBurst && p.StarBurstCount > 0)
+            {
+                SpawnStarBurst(p.Position, p.StarBurstCount, p.Damage * 0.55f, p.Knockback * 0.55f);
+            }
+        }
+
         private void UpdateProjectiles(float dt)
         {
-            Vector3 pPos = _player.transform.position + Vector3.up * 1.1f;
             for (int i = 0; i < MaxProjectiles; i++)
             {
                 if (!_projs[i].Active) continue;
@@ -333,18 +851,30 @@ namespace LetThemEat.Combat
                 p.Life -= dt;
                 if (p.Life <= 0f)
                 {
-                    if (p.IsMolotov) SpawnFirePool(p.Position, (p.BlueFire ? 5.0f : 3.6f) * _stats.SizeMult, p.Damage * 0.6f, p.BlueFire);
+                    if (p.IsExplosive || p.IsLobbed) DetonateProjectile(ref p);
                     p.Active = false;
                     continue;
                 }
 
-                if (p.IsBoomerang && p.Life < 0.78f)
+                if (p.IsLobbed)
                 {
-                    Vector3 back = (pPos - p.Position).normalized;
-                    p.Velocity = Vector3.Lerp(p.Velocity, back * 28f, dt * 6f);
+                    p.Velocity.y -= 22f * dt;
                 }
 
                 p.Position += p.Velocity * dt;
+
+                // Lobbed grenade floor detonation!
+                if (p.IsLobbed && _mall != null)
+                {
+                    float floorY = _mall.SampleFloorHeight(p.Position.x, p.Position.z, out _, p.Position.y);
+                    if (p.Position.y <= floorY + 0.15f)
+                    {
+                        p.Position.y = floorY + 0.15f;
+                        DetonateProjectile(ref p);
+                        p.Active = false;
+                        continue;
+                    }
+                }
 
                 // Destructible Gated Store Security Shutters (checked BEFORE generic wall-stop!)
                 bool passingPiercedShutter = false;
@@ -377,10 +907,9 @@ namespace LetThemEat.Combat
                         AudioSynth.Instance?.PlayShutterBreak();
                         _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.55f);
                     }
-                    if (p.IsExplosive) Explode(p.Position, 4.2f * _stats.SizeMult, p.Damage * 0.8f, p.Knockback);
-                    if (p.IsMolotov) SpawnFirePool(p.Position, (p.BlueFire ? 5.0f : 3.6f) * _stats.SizeMult, p.Damage * 0.6f, p.BlueFire);
+                    if (p.IsExplosive || p.IsLobbed) DetonateProjectile(ref p);
 
-                    if (p.IsMolotov || p.PierceLeft <= 0)
+                    if (p.IsLobbed || p.IsExplosive || p.PierceLeft <= 0)
                     {
                         p.Active = false;
                         continue;
@@ -391,13 +920,12 @@ namespace LetThemEat.Combat
                     passingPiercedShutter = !shutterBroke;
                 }
 
-                if (!passingPiercedShutter)
+                if (!passingPiercedShutter && _mall != null)
                 {
-                    Vector2 res = _mall.ResolveWallsXZ(p.Position.x, p.Position.z, 0.1f);
+                    Vector2 res = _mall.ResolveWallsXZ(p.Position.x, p.Position.z, 0.1f, p.Position.y);
                     if (Mathf.Abs(res.x - p.Position.x) > 0.05f || Mathf.Abs(res.y - p.Position.z) > 0.05f)
                     {
-                        if (p.IsExplosive) Explode(p.Position, 4.2f * _stats.SizeMult, p.Damage * 0.8f, p.Knockback);
-                        if (p.IsMolotov) SpawnFirePool(p.Position, (p.BlueFire ? 5.0f : 3.6f) * _stats.SizeMult, p.Damage * 0.6f, p.BlueFire);
+                        if (p.IsExplosive || p.IsLobbed) DetonateProjectile(ref p);
                         p.Active = false;
                         continue;
                     }
@@ -407,30 +935,34 @@ namespace LetThemEat.Combat
                 if (hit >= 0)
                 {
                     p.LastHitIdx = hit;
-                    if (p.IsMolotov)
+
+                    if (p.IsLobbed)
                     {
-                        if (p.IsExplosive) Explode(p.Position, 4.4f * _stats.SizeMult, p.Damage, p.Knockback);
-                        SpawnFirePool(p.Position, (p.BlueFire ? 5.2f : 3.8f) * _stats.SizeMult, p.Damage * 0.6f, p.BlueFire);
+                        DetonateProjectile(ref p);
                         p.Active = false;
                         continue;
                     }
 
-                    _horde.DamageZombie(hit, p.Damage, p.Velocity.normalized * p.Knockback);
+                    Vector3 horizVel = new Vector3(p.Velocity.x, 0f, p.Velocity.z);
+                    Vector3 kbDir = horizVel.sqrMagnitude > 0.001f ? horizVel.normalized : Vector3.forward;
+                    _horde.DamageZombie(hit, p.Damage, kbDir * p.Knockback);
 
-                    // Dragon's Breath Shotgun incendiary ember puddle!
-                    if (p.SpawnsFireOnHit && Random.value < 0.35f)
+                    if (p.AppliesBurn && p.BurnDuration > 0f)
                     {
-                        SpawnFirePool(p.Position, 2.7f * _stats.SizeMult, p.Damage * 0.45f, false);
+                        ApplyBurn(hit, p.BurnDps, p.BurnDuration);
                     }
-                    // Volt-Fanner Rail Revolver chain lightning arc!
-                    if (p.ChainLightningOnHit)
-                    {
-                        _horde.DamageInRadius(p.Position, 4.5f * _stats.SizeMult, p.Damage * 0.55f, 3.0f, false);
-                    }
-                    // Anti-Materiel Cannon / Rebar Gatling explosive impact!
+
                     if (p.IsExplosive)
                     {
-                        Explode(p.Position, 3.8f * _stats.SizeMult, p.Damage * 0.7f, p.Knockback * 0.8f);
+                        DetonateProjectile(ref p);
+                        p.Active = false;
+                        continue;
+                    }
+
+                    // Dragon's Breath incendiary ember puddle
+                    if (p.SpawnsFireOnHit && UnityEngine.Random.value < 0.35f)
+                    {
+                        SpawnFirePool(p.Position, 2.6f * _stats.SizeMult, p.Damage * 0.45f);
                     }
 
                     if (p.BouncesLeft > 0)
@@ -441,7 +973,8 @@ namespace LetThemEat.Combat
                         {
                             Vector3 dir = (_horde.Zombies[next].Position - p.Position);
                             dir.y = 0f;
-                            p.Velocity = dir.normalized * p.Velocity.magnitude;
+                            if (dir.sqrMagnitude > 0.001f)
+                                p.Velocity = dir.normalized * p.Velocity.magnitude;
                         }
                     }
                     else if (p.PierceLeft > 0)
@@ -481,25 +1014,26 @@ namespace LetThemEat.Combat
         private void Explode(Vector3 pos, float rad, float dmg, float kb)
         {
             AudioSynth.Instance?.PlayExplosion();
-            _player.ScreenShake = Mathf.Min(1.1f, _player.ScreenShake + 0.30f);
+            _player.ScreenShake = Mathf.Min(1.1f, _player.ScreenShake + 0.28f);
             _horde.DamageInRadius(pos, rad, dmg, kb, false);
             TryDamageShutter(pos, rad, dmg);
+            SpawnVfxPuff(pos + Vector3.up * 0.4f, Vector3.up * 1.2f, rad * 0.85f, 0.18f, new Color(1.00f, 0.55f, 0.12f));
         }
 
-        private void SpawnFirePool(Vector3 pos, float rad, float dmgPerTick, bool blueNapalm)
+        private void SpawnFirePool(Vector3 pos, float rad, float dmgPerTick)
         {
+            float floorY = _mall != null ? _mall.SampleFloorHeight(pos.x, pos.z, out _, pos.y) : pos.y;
             for (int i = 0; i < MaxFirePools; i++)
             {
                 if (_pools[i].Active) continue;
                 _pools[i] = new FirePool
                 {
                     Active = true,
-                    Position = new Vector3(pos.x, 0.1f, pos.z),
+                    Position = new Vector3(pos.x, floorY + 0.08f, pos.z),
                     Radius = rad,
                     DamagePerTick = dmgPerTick,
-                    Life = blueNapalm ? 4.4f : 3.2f,
-                    TickTimer = 0.05f,
-                    IsBlueNapalm = blueNapalm
+                    Life = 3.2f,
+                    TickTimer = 0.05f
                 };
                 return;
             }
@@ -517,7 +1051,7 @@ namespace LetThemEat.Combat
                 if (pool.TickTimer <= 0f)
                 {
                     pool.TickTimer = 0.28f;
-                    _horde.DamageInRadius(pool.Position, pool.Radius, pool.DamagePerTick, 1.5f, false);
+                    _horde.DamageInRadius(pool.Position, pool.Radius, pool.DamagePerTick, 1.2f, false);
                 }
             }
         }
@@ -525,46 +1059,103 @@ namespace LetThemEat.Combat
         private void RenderProjectiles()
         {
             int count = 0;
-            for (int i = 0; i < MaxProjectiles; i++)
+
+            // 1. Projectiles (bullets, pellets, fireballs, lobbed grenades, Chinese throwing stars)
+            for (int i = 0; i < MaxProjectiles && count < RenderBatchLimit; i++)
             {
                 if (!_projs[i].Active) continue;
                 float sz = _projs[i].Radius * 1.9f;
-                _matrices[count] = Matrix4x4.TRS(_projs[i].Position, Quaternion.Euler(0f, Time.time * 420f, 0f), new Vector3(sz, sz, sz));
+                Vector3 scale = _projs[i].IsStar ? new Vector3(sz * 1.5f, sz * 0.25f, sz * 1.5f) : new Vector3(sz, sz, sz);
+                float spin = _projs[i].IsStar ? Time.time * 960f : Time.time * 420f;
+                _matrices[count] = Matrix4x4.TRS(_projs[i].Position, Quaternion.Euler(0f, spin, 0f), scale);
                 _colors[count] = _projs[i].Color;
                 count++;
             }
 
-            // Orbiting Arc Coils for Tesla Riot Pole HackJob
-            var baton = _stats.GetEquippedWeapon(WeaponId.ShockBaton);
-            if (baton != null && baton.IsHackJob)
+            // 2. GOD'S GIFT Cartoon Diaper Baby Companions (diaper body + peach head + glowing golden halo + tiny pistol!)
+            for (int i = 0; i < MaxBabies && count + 5 <= RenderBatchLimit; i++)
             {
-                float orbRad = 4.6f * baton.SizeBonus * _stats.SizeMult;
-                for (int c = 0; c < 4 && count < MaxProjectiles; c++)
+                if (!_babies[i].Active) continue;
+                ref var b = ref _babies[i];
+                float wobble = Mathf.Sin(b.CrawlPhase) * 10f;
+                float hop = Mathf.Abs(Mathf.Sin(b.CrawlPhase)) * 0.06f;
+                Quaternion rot = Quaternion.Euler(0f, b.AimYaw, wobble);
+                Vector3 fwd = rot * Vector3.forward;
+
+                // Crawling white cartoon diaper rear
+                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.24f + hop) - fwd * 0.16f, rot, new Vector3(0.42f, 0.30f, 0.36f));
+                _colors[count] = new Color(0.97f, 0.98f, 1.00f);
+                count++;
+                // Peach crawling torso
+                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.28f + hop) + fwd * 0.12f, rot, new Vector3(0.38f, 0.30f, 0.30f));
+                _colors[count] = new Color(1.00f, 0.84f, 0.72f);
+                count++;
+                // Big cartoon baby head
+                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.62f + hop) + fwd * 0.18f, rot, new Vector3(0.46f, 0.44f, 0.44f));
+                _colors[count] = new Color(1.00f, 0.86f, 0.74f);
+                count++;
+                // Floating golden halo above head
+                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.98f + hop * 0.5f) + fwd * 0.18f, Quaternion.Euler(0f, Time.time * 90f, 0f), new Vector3(0.44f, 0.07f, 0.44f));
+                _colors[count] = new Color(1.00f, 0.90f, 0.24f);
+                count++;
+                // Tiny pistol held out in front!
+                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.44f + hop) + fwd * 0.48f, rot, new Vector3(0.11f, 0.14f, 0.34f));
+                _colors[count] = new Color(0.20f, 0.23f, 0.29f);
+                count++;
+            }
+
+            // 3. Tiny Orbiting Fork(s) from Small Stackable Pickup
+            int forkStacks = _stats.GetPickupStacks(PickupId.TinyOrbitingFork);
+            if (forkStacks > 0 && _db != null)
+            {
+                var pData = _db.GetPickup(PickupId.TinyOrbitingFork);
+                int forkCount = Mathf.Clamp(1 + (forkStacks - 1) / 3, 1, 3);
+                float orbRad = pData.secondaryValue * _stats.SizeMult;
+                for (int f = 0; f < forkCount && count < RenderBatchLimit; f++)
                 {
-                    float a = _orbitAngle + c * (Mathf.PI * 0.5f);
-                    Vector3 opos = _player.transform.position + new Vector3(Mathf.Cos(a) * orbRad, 0.9f, Mathf.Sin(a) * orbRad);
-                    _matrices[count] = Matrix4x4.TRS(opos, Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f), new Vector3(0.85f, 1.1f, 0.85f));
-                    _colors[count] = baton.ActiveColor;
+                    float a = _orbitAngle * 1.25f + f * (Mathf.PI * 2f / forkCount);
+                    Vector3 fPos = _player.transform.position + new Vector3(Mathf.Cos(a) * orbRad, 0.90f, Mathf.Sin(a) * orbRad);
+                    _matrices[count] = Matrix4x4.TRS(fPos, Quaternion.Euler(0f, -a * Mathf.Rad2Deg, 0f), new Vector3(0.22f, 0.14f, 0.68f));
+                    _colors[count] = pData.iconColor;
                     count++;
                 }
             }
 
-            // Fire / Blue Napalm Pools
-            for (int i = 0; i < MaxFirePools && count < MaxProjectiles; i++)
+            // 4. Mini Mouse-Traps on the floor
+            for (int i = 0; i < MaxMouseTraps && count < RenderBatchLimit; i++)
             {
-                if (!_pools[i].Active) continue;
-                _matrices[count] = Matrix4x4.TRS(_pools[i].Position, Quaternion.identity, new Vector3(_pools[i].Radius * 1.9f, 0.14f, _pools[i].Radius * 1.9f));
-                _colors[count] = _pools[i].IsBlueNapalm ? new Color(0.20f, 0.72f, 1.0f, 0.85f) : new Color(1f, 0.40f, 0.08f, 0.85f);
+                if (!_traps[i].Active) continue;
+                _matrices[count] = Matrix4x4.TRS(_traps[i].Position, Quaternion.identity, new Vector3(0.62f, 0.12f, 0.44f));
+                _colors[count] = new Color(0.84f, 0.62f, 0.30f);
                 count++;
             }
 
-            // Shock Baton / Tesla Riot Pole pulse ring
-            if (_auraFlash > 0f && count < MaxProjectiles)
+            // 5. Fire Pools
+            for (int i = 0; i < MaxFirePools && count < RenderBatchLimit; i++)
             {
-                float rad = baton != null ? baton.Data.baseRange * baton.SizeBonus * _stats.SizeMult * (baton.IsHackJob ? 1.45f : 1f) : 5.4f;
+                if (!_pools[i].Active) continue;
+                _matrices[count] = Matrix4x4.TRS(_pools[i].Position, Quaternion.identity, new Vector3(_pools[i].Radius * 1.9f, 0.14f, _pools[i].Radius * 1.9f));
+                _colors[count] = new Color(1f, 0.40f, 0.08f, 0.85f);
+                count++;
+            }
+
+            // 6. Chastity Belt defensive aura pulse ring
+            if (_auraFlash > 0f && count < RenderBatchLimit)
+            {
                 _matrices[count] = Matrix4x4.TRS(_player.transform.position + Vector3.up * 0.25f, Quaternion.identity,
-                    new Vector3(rad * 1.9f, 0.12f, rad * 1.9f));
-                _colors[count] = baton != null && baton.IsHackJob ? new Color(0.55f, 0.96f, 1f, _auraFlash) : new Color(0.35f, 0.78f, 1f, _auraFlash);
+                    new Vector3(_auraLastRadius * 1.9f, 0.12f, _auraLastRadius * 1.9f));
+                _colors[count] = new Color(0.76f, 0.84f, 0.96f, _auraFlash);
+                count++;
+            }
+
+            // 7. Short-lived VFX puffs (flames, vacuum streaks, punch arcs, party popper confetti)
+            for (int i = 0; i < MaxVfxPuffs && count < RenderBatchLimit; i++)
+            {
+                if (!_puffs[i].Active) continue;
+                float frac = Mathf.Clamp01(_puffs[i].Life / _puffs[i].MaxLife);
+                float s = _puffs[i].Scale * Mathf.Lerp(0.35f, 1.0f, frac);
+                _matrices[count] = Matrix4x4.TRS(_puffs[i].Position, Quaternion.Euler(0f, Time.time * 300f + i * 23f, 0f), new Vector3(s, s, s));
+                _colors[count] = _puffs[i].Color;
                 count++;
             }
 

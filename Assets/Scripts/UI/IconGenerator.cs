@@ -6,7 +6,8 @@ namespace LetThemEat.UI
 {
     /// <summary>
     /// Procedural cartoon 64x64 icon painter for Unity IMGUI / UI without external PNG dependencies.
-    /// Includes the cheeky Silver Spraypaint Can with the Brown Paper Bag behind it!
+    /// Includes all 9 Catalysts (including Silver Spraypaint + Brown Paper Bag & Guns Trikimbo MW2 box),
+    /// 6 Utility Items, 4 HackJob Evolved Items, and all 11 Small Stackable Pickups!
     /// </summary>
     public static class IconGenerator
     {
@@ -18,125 +19,418 @@ namespace LetThemEat.UI
             if (Cache.TryGetValue(key, out var tex)) return tex;
 
             tex = CreateCanvas(64, 64, new Color(0.11f, 0.14f, 0.22f, 1f));
-            if (id == ItemId.SilverSpraypaint)
+            switch (id)
             {
-                DrawSilverSpraypaintWithPaperBag(tex);
-            }
-            else if (id == ItemId.CarBattery)
-            {
-                FillRectOutline(tex, 10, 14, 44, 30, new Color(0.18f, 0.22f, 0.30f), Color.black);
-                FillRectOutline(tex, 14, 44, 10, 8, new Color(0.95f, 0.25f, 0.25f), Color.black);
-                FillRectOutline(tex, 40, 44, 10, 8, new Color(0.25f, 0.65f, 1.00f), Color.black);
-                FillRect(tex, 26, 22, 12, 14, new Color(1.00f, 0.86f, 0.18f));
-            }
-            else if (id == ItemId.DuctTape)
-            {
-                FillCircleOutline(tex, 32, 32, 22, new Color(0.76f, 0.80f, 0.86f), Color.black);
-                FillCircleOutline(tex, 32, 32, 10, new Color(0.16f, 0.18f, 0.24f), Color.black);
-            }
-            else if (id == ItemId.BouncySneakers)
-            {
-                FillRectOutline(tex, 10, 14, 44, 10, Color.white, Color.black);
-                FillRectOutline(tex, 12, 24, 36, 18, new Color(0.24f, 0.74f, 1.0f), Color.black);
-                FillRectOutline(tex, 12, 36, 18, 12, new Color(0.98f, 0.32f, 0.42f), Color.black);
-            }
-            else if (id == ItemId.DoubleStackMag)
-            {
-                FillRectOutline(tex, 14, 12, 14, 40, new Color(0.32f, 0.36f, 0.44f), Color.black);
-                FillRectOutline(tex, 36, 12, 14, 40, new Color(0.32f, 0.36f, 0.44f), Color.black);
-                FillRectOutline(tex, 11, 26, 42, 12, new Color(0.80f, 0.84f, 0.88f), Color.black); // duct tape!
-            }
-            else if (id == ItemId.CrackedBinoculars)
-            {
-                FillCircleOutline(tex, 21, 32, 14, new Color(0.26f, 0.30f, 0.38f), Color.black);
-                FillCircleOutline(tex, 43, 32, 14, new Color(0.26f, 0.30f, 0.38f), Color.black);
-                FillCircle(tex, 21, 32, 8, new Color(0.28f, 0.88f, 1.0f));
-                FillCircle(tex, 43, 32, 8, new Color(0.28f, 0.88f, 1.0f));
-            }
-            else if (id == ItemId.RustyCrowbar)
-            {
-                FillRectOutline(tex, 26, 10, 10, 42, new Color(0.90f, 0.24f, 0.20f), Color.black);
-                FillRectOutline(tex, 16, 44, 24, 9, new Color(0.90f, 0.24f, 0.20f), Color.black);
-            }
-            else if (id == ItemId.LighterFluid)
-            {
-                FillRectOutline(tex, 18, 10, 28, 36, new Color(1.00f, 0.82f, 0.16f), Color.black);
-                FillRectOutline(tex, 26, 46, 12, 10, new Color(0.95f, 0.26f, 0.18f), Color.black);
-                FillCircle(tex, 32, 28, 8, new Color(1.00f, 0.38f, 0.10f));
-            }
-            else if (id == ItemId.EnergySlushie)
-            {
-                FillRectOutline(tex, 18, 10, 28, 34, new Color(0.18f, 0.94f, 0.78f), Color.black);
-                FillCircleOutline(tex, 32, 44, 14, new Color(0.55f, 1.00f, 0.90f), Color.black);
-                FillRectOutline(tex, 36, 46, 5, 14, new Color(1.00f, 0.32f, 0.62f), Color.black);
-            }
-            else if (id == ItemId.ChromeInfernoInhaler)
-            {
-                // Fiery orange halo behind a glowing chrome spray can + flame nozzle!
-                FillCircle(tex, 32, 34, 24, new Color(0.98f, 0.36f, 0.08f));
-                FillCircle(tex, 32, 36, 17, new Color(1.00f, 0.76f, 0.14f));
-                FillRectOutline(tex, 18, 8, 22, 34, new Color(0.86f, 0.90f, 0.96f), Color.black);
-                FillRect(tex, 21, 10, 5, 30, Color.white);
-                FillRectOutline(tex, 24, 42, 10, 8, new Color(1.00f, 0.84f, 0.18f), Color.black);
-                // Roaring flame plume shooting right
-                FillCircle(tex, 44, 48, 8, new Color(1.00f, 0.44f, 0.08f));
-                FillCircle(tex, 50, 52, 6, new Color(1.00f, 0.88f, 0.22f));
-            }
-            else if (id == ItemId.OverchargedTaserRig)
-            {
-                // Car battery duct-taped with arcing cyan lightning!
-                FillRectOutline(tex, 10, 12, 44, 30, new Color(0.16f, 0.20f, 0.28f), Color.black);
-                FillRectOutline(tex, 8, 22, 48, 10, new Color(0.76f, 0.80f, 0.86f), Color.black);
-                FillRectOutline(tex, 14, 42, 10, 8, new Color(0.96f, 0.24f, 0.24f), Color.black);
-                FillRectOutline(tex, 40, 42, 10, 8, new Color(0.22f, 0.82f, 1.00f), Color.black);
-                // Electric lightning bolts
-                FillRect(tex, 28, 30, 8, 22, new Color(0.32f, 0.96f, 1.00f));
-                FillRect(tex, 22, 38, 14, 6, new Color(0.85f, 1.00f, 1.00f));
-                FillRect(tex, 30, 16, 8, 16, new Color(1.00f, 0.92f, 0.26f));
-            }
-            else if (id == ItemId.TurboHeelys)
-            {
-                // Neon sneaker with glowing wheel + turbo flame jet!
-                FillRectOutline(tex, 10, 18, 44, 10, Color.white, Color.black);
-                FillRectOutline(tex, 12, 28, 36, 18, new Color(0.18f, 0.92f, 0.78f), Color.black);
-                FillRectOutline(tex, 12, 40, 18, 12, new Color(1.00f, 0.30f, 0.56f), Color.black);
-                // Heel roller wheel + turbo flames
-                FillCircleOutline(tex, 20, 12, 7, new Color(1.00f, 0.82f, 0.16f), Color.black);
-                FillCircle(tex, 20, 12, 3, Color.black);
-                FillRect(tex, 4, 24, 9, 5, new Color(1.00f, 0.52f, 0.12f));
-                FillRect(tex, 2, 31, 11, 5, new Color(1.00f, 0.86f, 0.20f));
-            }
-            else if (id == ItemId.DuctTapeAimbotScope)
-            {
-                // Twin taped mags + glowing optic scope + laser crosshair!
-                FillRectOutline(tex, 12, 8, 12, 26, new Color(0.30f, 0.34f, 0.42f), Color.black);
-                FillRectOutline(tex, 40, 8, 12, 26, new Color(0.30f, 0.34f, 0.42f), Color.black);
-                FillRectOutline(tex, 10, 18, 44, 9, new Color(0.78f, 0.82f, 0.88f), Color.black);
-                FillCircleOutline(tex, 32, 42, 16, new Color(0.22f, 0.26f, 0.34f), Color.black);
-                FillCircle(tex, 32, 42, 11, new Color(0.98f, 0.28f, 0.44f));
-                FillRect(tex, 31, 31, 2, 22, new Color(1.00f, 0.96f, 0.88f));
-                FillRect(tex, 21, 41, 22, 2, new Color(1.00f, 0.96f, 0.88f));
-            }
-            else if (id == ItemId.GunsTrikimbo)
-            {
-                DrawGunsTrikimboMw2Box(tex);
-            }
-            else if (id == ItemId.BrassKnuckles)
-            {
-                DrawBrassKnuckles(tex);
-            }
-            else if (id == ItemId.GunsGoro)
-            {
-                DrawGunsGoro(tex);
-            }
-            else
-            {
-                FillCircleOutline(tex, 32, 32, 20, new Color(1.00f, 0.78f, 0.22f), Color.black);
+                case ItemId.SilverSpraypaint:
+                    DrawSilverSpraypaintWithPaperBag(tex);
+                    break;
+                case ItemId.Gunpowder:
+                    DrawGunpowder(tex);
+                    break;
+                case ItemId.ExtraFinger:
+                    DrawExtraFinger(tex);
+                    break;
+                case ItemId.RedHat:
+                    DrawRedHat(tex);
+                    break;
+                case ItemId.Bong:
+                    DrawBong(tex);
+                    break;
+                case ItemId.BlackwaterContract:
+                    DrawBlackwaterContract(tex);
+                    break;
+                case ItemId.Vacuum:
+                    DrawVacuum(tex);
+                    break;
+                case ItemId.BedBugs:
+                    DrawBedBugs(tex);
+                    break;
+                case ItemId.GunsTrikimbo:
+                    DrawGunsTrikimboMw2Box(tex);
+                    break;
+                case ItemId.EnergySlushie:
+                    DrawEnergySlushie(tex);
+                    break;
+                case ItemId.CouponBook:
+                    DrawCouponBook(tex);
+                    break;
+                case ItemId.BerryBlastSmoothie:
+                    DrawBerrySmoothie(tex);
+                    break;
+                case ItemId.NitroCartWheels:
+                    DrawNitroCartWheels(tex);
+                    break;
+                case ItemId.GoldenBuffet:
+                    DrawGoldenBuffet(tex);
+                    break;
+                case ItemId.VipMallPass:
+                    DrawVipMallPass(tex);
+                    break;
+                case ItemId.HunkySuit:
+                    DrawHunkySuit(tex);
+                    break;
+                case ItemId.NanoTech:
+                    DrawNanoTech(tex);
+                    break;
+                case ItemId.GodsGift:
+                    DrawGodsGift(tex);
+                    break;
+                case ItemId.GunsGoro:
+                    DrawGunsGoro(tex);
+                    break;
+                default:
+                    FillCircleOutline(tex, 32, 32, 20, new Color(1.00f, 0.78f, 0.22f), Color.black);
+                    break;
             }
 
             tex.Apply();
             Cache[key] = tex;
             return tex;
+        }
+
+        public static Texture2D GetPickupIcon(PickupId id)
+        {
+            string key = "pickup_" + id;
+            if (Cache.TryGetValue(key, out var tex)) return tex;
+
+            tex = CreateCanvas(64, 64, new Color(0.10f, 0.13f, 0.20f, 1f));
+            Color ink = new Color(0.06f, 0.07f, 0.10f);
+
+            switch (id)
+            {
+                case PickupId.SnackCrumbs:
+                    FillRectOutline(tex, 18, 22, 26, 20, new Color(0.95f, 0.72f, 0.24f), ink);
+                    FillRect(tex, 22, 36, 16, 10, new Color(0.98f, 0.80f, 0.34f));
+                    FillCircleOutline(tex, 16, 14, 5, new Color(0.88f, 0.62f, 0.20f), ink);
+                    FillCircleOutline(tex, 46, 16, 6, new Color(0.92f, 0.68f, 0.22f), ink);
+                    FillCircleOutline(tex, 44, 44, 4, new Color(0.96f, 0.76f, 0.30f), ink);
+                    break;
+
+                case PickupId.SneakerLace:
+                    FillCircleOutline(tex, 26, 32, 16, new Color(0.28f, 0.86f, 1.00f), ink);
+                    FillCircle(tex, 26, 32, 10, new Color(0.10f, 0.13f, 0.20f));
+                    FillRectOutline(tex, 34, 16, 18, 7, new Color(0.28f, 0.86f, 1.00f), ink);
+                    FillRectOutline(tex, 46, 16, 8, 7, Color.white, ink);
+                    FillRectOutline(tex, 32, 42, 18, 7, new Color(0.28f, 0.86f, 1.00f), ink);
+                    FillRectOutline(tex, 44, 42, 8, 7, Color.white, ink);
+                    break;
+
+                case PickupId.LuckyPenny:
+                    FillCircleOutline(tex, 32, 32, 21, new Color(0.86f, 0.52f, 0.24f), ink);
+                    FillCircleOutline(tex, 32, 32, 15, new Color(0.94f, 0.64f, 0.34f), new Color(0.58f, 0.32f, 0.14f));
+                    FillRect(tex, 26, 36, 5, 8, new Color(1.00f, 0.88f, 0.64f));
+                    break;
+
+                case PickupId.RubberBand:
+                    FillCircleOutline(tex, 32, 32, 20, new Color(0.94f, 0.80f, 0.42f), ink);
+                    FillCircleOutline(tex, 32, 32, 12, new Color(0.10f, 0.13f, 0.20f), ink);
+                    break;
+
+                case PickupId.MallMapScrap:
+                    FillRectOutline(tex, 10, 12, 44, 40, new Color(0.92f, 0.90f, 0.78f), ink);
+                    FillRect(tex, 14, 16, 16, 14, new Color(0.42f, 0.82f, 0.54f));
+                    FillRect(tex, 34, 30, 16, 16, new Color(0.42f, 0.72f, 0.92f));
+                    FillRect(tex, 10, 29, 44, 4, new Color(0.70f, 0.66f, 0.56f));
+                    FillCircle(tex, 28, 32, 5, new Color(0.96f, 0.20f, 0.22f));
+                    break;
+
+                case PickupId.BandAidBox:
+                    FillRectOutline(tex, 12, 10, 40, 44, new Color(0.96f, 0.95f, 0.92f), ink);
+                    FillRect(tex, 12, 40, 40, 14, new Color(0.92f, 0.26f, 0.28f));
+                    FillRect(tex, 28, 18, 8, 18, new Color(0.92f, 0.26f, 0.28f));
+                    FillRect(tex, 23, 23, 18, 8, new Color(0.92f, 0.26f, 0.28f));
+                    break;
+
+                case PickupId.ShinyButton:
+                    FillCircleOutline(tex, 32, 32, 20, new Color(0.98f, 0.86f, 0.26f), ink);
+                    FillCircle(tex, 26, 26, 3, ink);
+                    FillCircle(tex, 38, 26, 3, ink);
+                    FillCircle(tex, 26, 38, 3, ink);
+                    FillCircle(tex, 38, 38, 3, ink);
+                    FillRect(tex, 20, 44, 8, 3, Color.white);
+                    break;
+
+                case PickupId.GumWad:
+                    FillCircleOutline(tex, 32, 30, 16, new Color(1.00f, 0.46f, 0.74f), ink);
+                    FillCircleOutline(tex, 20, 24, 10, new Color(1.00f, 0.46f, 0.74f), ink);
+                    FillCircleOutline(tex, 44, 34, 10, new Color(1.00f, 0.46f, 0.74f), ink);
+                    FillCircle(tex, 26, 38, 5, new Color(1.00f, 0.78f, 0.88f));
+                    break;
+
+                case PickupId.TinyOrbitingFork:
+                    FillRectOutline(tex, 29, 8, 6, 32, new Color(0.84f, 0.88f, 0.94f), ink);
+                    FillRectOutline(tex, 20, 36, 24, 6, new Color(0.84f, 0.88f, 0.94f), ink);
+                    FillRectOutline(tex, 20, 40, 5, 16, new Color(0.92f, 0.96f, 1.00f), ink);
+                    FillRectOutline(tex, 29, 40, 6, 16, new Color(0.92f, 0.96f, 1.00f), ink);
+                    FillRectOutline(tex, 39, 40, 5, 16, new Color(0.92f, 0.96f, 1.00f), ink);
+                    break;
+
+                case PickupId.PartyPopper:
+                    FillRectOutline(tex, 14, 10, 18, 22, new Color(0.98f, 0.30f, 0.66f), ink);
+                    FillRect(tex, 16, 16, 14, 5, new Color(1.00f, 0.86f, 0.22f));
+                    FillCircle(tex, 38, 40, 5, new Color(0.28f, 0.92f, 1.00f));
+                    FillCircle(tex, 48, 48, 5, new Color(1.00f, 0.86f, 0.22f));
+                    FillCircle(tex, 48, 30, 4, new Color(0.42f, 0.96f, 0.48f));
+                    FillCircle(tex, 32, 50, 4, new Color(1.00f, 0.38f, 0.56f));
+                    break;
+
+                case PickupId.MiniMouseTrap:
+                    FillRectOutline(tex, 10, 14, 44, 28, new Color(0.82f, 0.60f, 0.30f), ink);
+                    FillRectOutline(tex, 18, 24, 28, 12, new Color(0.74f, 0.78f, 0.84f), ink);
+                    FillRectOutline(tex, 38, 22, 12, 12, new Color(1.00f, 0.84f, 0.18f), ink); // tiny cheese
+                    break;
+            }
+
+            tex.Apply();
+            Cache[key] = tex;
+            return tex;
+        }
+
+        private static void DrawGunpowder(Texture2D tex)
+        {
+            Color ink = new Color(0.06f, 0.07f, 0.10f);
+            // Black powder pouch / mini keg + red danger stripe + lit yellow fuse spark
+            FillCircleOutline(tex, 32, 26, 19, new Color(0.24f, 0.26f, 0.32f), ink);
+            FillRect(tex, 16, 22, 32, 8, new Color(0.84f, 0.20f, 0.18f));
+            FillRectOutline(tex, 24, 42, 16, 8, new Color(0.42f, 0.36f, 0.26f), ink);
+            // Curving fuse + bright spark
+            FillRect(tex, 31, 49, 4, 8, new Color(0.76f, 0.66f, 0.44f));
+            FillCircle(tex, 38, 55, 6, new Color(1.00f, 0.56f, 0.10f));
+            FillCircle(tex, 38, 55, 3, new Color(1.00f, 0.96f, 0.50f));
+            // Powder dots
+            FillRect(tex, 26, 24, 4, 4, Color.white);
+            FillRect(tex, 34, 24, 4, 4, Color.white);
+        }
+
+        private static void DrawExtraFinger(Texture2D tex)
+        {
+            Color ink = new Color(0.08f, 0.08f, 0.12f);
+            Color skin = new Color(0.98f, 0.78f, 0.64f);
+            Color skinHi = new Color(1.00f, 0.88f, 0.78f);
+            Color nail = new Color(1.00f, 0.94f, 0.90f);
+            // Silly cartoon spare finger with tidy band-aid cuff at the base (cheeky, not gory!)
+            FillRectOutline(tex, 24, 14, 16, 38, skin, ink);
+            FillCircleOutline(tex, 32, 50, 8, skin, ink);
+            FillRect(tex, 26, 18, 4, 30, skinHi);
+            // Fingernail
+            FillRectOutline(tex, 27, 46, 10, 8, nail, ink);
+            // Cute cartoon knuckle creases
+            FillRect(tex, 26, 34, 12, 2, new Color(0.78f, 0.56f, 0.44f));
+            FillRect(tex, 26, 26, 12, 2, new Color(0.78f, 0.56f, 0.44f));
+            // Little yellow star-print band-aid cuff at base
+            FillRectOutline(tex, 22, 8, 20, 10, new Color(0.96f, 0.86f, 0.56f), ink);
+            FillRect(tex, 29, 11, 6, 4, new Color(0.94f, 0.34f, 0.36f));
+            // Silly cartoon sparkle
+            FillRect(tex, 46, 48, 8, 2, new Color(1.00f, 0.94f, 0.36f));
+            FillRect(tex, 49, 45, 2, 8, new Color(1.00f, 0.94f, 0.36f));
+        }
+
+        private static void DrawBong(Texture2D tex)
+        {
+            Color ink = new Color(0.06f, 0.07f, 0.10f);
+            Color glass = new Color(0.56f, 0.92f, 0.98f);
+            Color water = new Color(0.28f, 0.88f, 0.56f);
+            // Beaker base + green liquid + tall neck + side bowl stem + cartoon bubbles!
+            FillCircleOutline(tex, 28, 20, 14, glass, ink);
+            FillCircle(tex, 28, 17, 11, water);
+            FillRectOutline(tex, 23, 28, 10, 26, glass, ink);
+            FillRectOutline(tex, 20, 52, 16, 5, new Color(0.32f, 0.82f, 0.96f), ink); // mouthpiece rim
+            // Angled downstem & bowl on right
+            FillRectOutline(tex, 38, 22, 12, 5, glass, ink);
+            FillRectOutline(tex, 46, 26, 8, 7, new Color(0.24f, 0.78f, 0.36f), ink);
+            // Silly cartoon bubbles floating above mouthpiece
+            FillCircle(tex, 36, 58, 3, new Color(0.86f, 0.98f, 1.00f));
+            FillCircle(tex, 44, 54, 4, new Color(0.86f, 0.98f, 1.00f));
+        }
+
+        private static void DrawBlackwaterContract(Texture2D tex)
+        {
+            Color ink = new Color(0.08f, 0.08f, 0.11f);
+            // Crisp off-white contract sheet + text lines + pen + bold "BW" red stamp!
+            FillRectOutline(tex, 12, 8, 38, 48, new Color(0.96f, 0.94f, 0.86f), ink);
+            // Fake text lines
+            FillRect(tex, 17, 46, 28, 3, ink);
+            FillRect(tex, 17, 39, 24, 2, new Color(0.38f, 0.40f, 0.46f));
+            FillRect(tex, 17, 34, 28, 2, new Color(0.38f, 0.40f, 0.46f));
+            // Red "BW" stamp block
+            FillRectOutline(tex, 18, 14, 22, 14, new Color(0.86f, 0.16f, 0.18f), ink);
+            // Tiny white "BW" pixels
+            FillRect(tex, 21, 16, 2, 10, Color.white);
+            FillRect(tex, 23, 24, 4, 2, Color.white);
+            FillRect(tex, 23, 20, 4, 2, Color.white);
+            FillRect(tex, 23, 16, 4, 2, Color.white);
+            FillRect(tex, 26, 17, 2, 8, Color.white);
+            FillRect(tex, 30, 16, 2, 10, Color.white);
+            FillRect(tex, 36, 16, 2, 10, Color.white);
+            FillRect(tex, 32, 17, 4, 3, Color.white);
+            // Pen leaning on right edge
+            FillRectOutline(tex, 46, 18, 6, 30, new Color(0.18f, 0.24f, 0.36f), ink);
+            FillRect(tex, 47, 14, 4, 5, new Color(1.00f, 0.82f, 0.22f));
+        }
+
+        private static void DrawVacuum(Texture2D tex)
+        {
+            Color ink = new Color(0.07f, 0.08f, 0.11f);
+            // Retro red upright vacuum cleaner!
+            FillRectOutline(tex, 14, 8, 34, 10, new Color(0.24f, 0.28f, 0.34f), ink); // floor nozzle
+            FillRectOutline(tex, 24, 18, 18, 28, new Color(0.90f, 0.22f, 0.22f), ink); // dust bag
+            FillRect(tex, 28, 22, 10, 18, new Color(0.98f, 0.46f, 0.42f));
+            FillRectOutline(tex, 31, 44, 5, 14, new Color(0.78f, 0.82f, 0.88f), ink); // handle shaft
+            FillRectOutline(tex, 25, 54, 16, 5, new Color(0.18f, 0.20f, 0.26f), ink); // top grip
+            // Cyan suction air streaks
+            FillRect(tex, 6, 12, 6, 2, new Color(0.30f, 0.90f, 1.00f));
+            FillRect(tex, 8, 18, 6, 2, new Color(0.30f, 0.90f, 1.00f));
+        }
+
+        private static void DrawBedBugs(Texture2D tex)
+        {
+            Color ink = new Color(0.06f, 0.07f, 0.10f);
+            // Clear specimen jar with metal lid + cute-creepy cartoon red-brown bugs!
+            FillRectOutline(tex, 16, 10, 32, 38, new Color(0.72f, 0.90f, 0.94f), ink);
+            FillRectOutline(tex, 18, 48, 28, 8, new Color(0.76f, 0.78f, 0.82f), ink); // lid
+            // 3 little cartoon bugs inside
+            Color bugCol = new Color(0.68f, 0.22f, 0.16f);
+            FillCircleOutline(tex, 26, 22, 5, bugCol, ink);
+            FillCircleOutline(tex, 39, 34, 5, bugCol, ink);
+            FillCircleOutline(tex, 27, 38, 4, new Color(0.56f, 0.18f, 0.14f), ink);
+            // Little eyes on biggest bug
+            FillRect(tex, 37, 35, 2, 2, Color.white);
+            FillRect(tex, 40, 35, 2, 2, Color.white);
+        }
+
+        private static void DrawEnergySlushie(Texture2D tex)
+        {
+            FillRectOutline(tex, 18, 10, 28, 34, new Color(0.18f, 0.94f, 0.78f), Color.black);
+            FillCircleOutline(tex, 32, 44, 14, new Color(0.55f, 1.00f, 0.90f), Color.black);
+            FillRectOutline(tex, 36, 46, 5, 14, new Color(1.00f, 0.32f, 0.62f), Color.black);
+        }
+
+        private static void DrawCouponBook(Texture2D tex)
+        {
+            Color ink = new Color(0.07f, 0.08f, 0.10f);
+            FillRectOutline(tex, 10, 14, 44, 34, new Color(0.98f, 0.82f, 0.24f), ink);
+            FillRect(tex, 14, 28, 36, 4, new Color(0.92f, 0.24f, 0.24f));
+            FillCircle(tex, 22, 38, 4, ink);
+            FillCircle(tex, 42, 20, 4, ink);
+            FillRect(tex, 24, 18, 16, 4, ink);
+        }
+
+        private static void DrawBerrySmoothie(Texture2D tex)
+        {
+            Color ink = new Color(0.07f, 0.08f, 0.10f);
+            FillRectOutline(tex, 18, 10, 28, 34, new Color(0.86f, 0.18f, 0.48f), ink);
+            FillCircleOutline(tex, 32, 44, 13, new Color(0.98f, 0.90f, 0.94f), ink);
+            FillRectOutline(tex, 36, 46, 5, 14, new Color(0.32f, 0.94f, 0.56f), ink);
+        }
+
+        private static void DrawNitroCartWheels(Texture2D tex)
+        {
+            Color ink = new Color(0.07f, 0.08f, 0.10f);
+            FillCircleOutline(tex, 36, 26, 16, new Color(0.24f, 0.92f, 1.00f), ink);
+            FillCircleOutline(tex, 36, 26, 7, new Color(0.20f, 0.24f, 0.32f), ink);
+            FillRect(tex, 6, 22, 16, 6, new Color(1.00f, 0.52f, 0.12f));
+            FillRect(tex, 4, 30, 14, 5, new Color(1.00f, 0.86f, 0.22f));
+        }
+
+        private static void DrawGoldenBuffet(Texture2D tex)
+        {
+            Color ink = new Color(0.07f, 0.08f, 0.10f);
+            FillCircleOutline(tex, 32, 26, 18, new Color(1.00f, 0.84f, 0.16f), ink);
+            FillRect(tex, 10, 8, 44, 18, new Color(0.11f, 0.14f, 0.22f));
+            FillRectOutline(tex, 10, 20, 44, 8, new Color(0.92f, 0.72f, 0.14f), ink);
+            FillCircleOutline(tex, 32, 46, 5, new Color(1.00f, 0.94f, 0.48f), ink);
+        }
+
+        private static void DrawVipMallPass(Texture2D tex)
+        {
+            Color ink = new Color(0.07f, 0.08f, 0.10f);
+            FillRect(tex, 28, 44, 8, 16, new Color(0.92f, 0.20f, 0.28f)); // lanyard
+            FillRectOutline(tex, 14, 10, 36, 36, new Color(1.00f, 0.76f, 0.20f), ink);
+            FillRect(tex, 18, 32, 28, 8, new Color(0.14f, 0.16f, 0.24f));
+            FillCircle(tex, 32, 21, 7, Color.white);
+        }
+
+        private static void DrawHunkySuit(Texture2D tex)
+        {
+            Color ink = new Color(0.06f, 0.08f, 0.10f);
+            Color armor = new Color(0.24f, 0.78f, 0.46f);
+            Color armorHi = new Color(0.46f, 0.96f, 0.64f);
+            // Buff muscular armored torso + shoulder pads + glowing regen cross!
+            FillRectOutline(tex, 16, 12, 32, 38, armor, ink);
+            FillCircleOutline(tex, 14, 42, 9, armorHi, ink); // buff left shoulder
+            FillCircleOutline(tex, 50, 42, 9, armorHi, ink); // buff right shoulder
+            // Regen green/white plus emblem on chest
+            FillRect(tex, 29, 22, 6, 18, Color.white);
+            FillRect(tex, 23, 28, 18, 6, Color.white);
+            // Gold belt buckle
+            FillRectOutline(tex, 18, 12, 28, 6, new Color(1.00f, 0.84f, 0.22f), ink);
+        }
+
+        private static void DrawNanoTech(Texture2D tex)
+        {
+            Color ink = new Color(0.06f, 0.08f, 0.11f);
+            Color cyan = new Color(0.20f, 0.90f, 1.00f);
+            Color thorn = new Color(1.00f, 0.86f, 0.24f);
+            // Glowing hexagonal energy shield + outward thorns!
+            FillCircleOutline(tex, 32, 32, 18, cyan, ink);
+            FillCircleOutline(tex, 32, 32, 11, new Color(0.68f, 0.98f, 1.00f), new Color(0.10f, 0.48f, 0.68f));
+            // 4 spiky thorns jutting outward
+            FillRectOutline(tex, 29, 50, 6, 10, thorn, ink);
+            FillRectOutline(tex, 29, 4, 6, 10, thorn, ink);
+            FillRectOutline(tex, 4, 29, 10, 6, thorn, ink);
+            FillRectOutline(tex, 50, 29, 10, 6, thorn, ink);
+        }
+
+        private static void DrawRedHat(Texture2D tex)
+        {
+            Color ink = new Color(0.06f, 0.06f, 0.09f);
+            Color red = new Color(0.94f, 0.16f, 0.18f);
+            Color darkRed = new Color(0.66f, 0.10f, 0.12f);
+            Color hiRed = new Color(1.00f, 0.42f, 0.42f);
+            // Iconic cartoon bright red hat/cap
+            FillRectOutline(tex, 8, 18, 48, 10, red, ink);        // wide brim
+            FillRectOutline(tex, 16, 28, 32, 22, red, ink);      // crown
+            FillRect(tex, 16, 28, 32, 5, ink);                   // dark hatband
+            FillRect(tex, 20, 42, 10, 4, hiRed);                 // glossy highlight
+            FillRect(tex, 24, 36, 18, 3, darkRed);               // crown crease
+        }
+
+        /// <summary>
+        /// Draws GOD'S GIFT: silly cartoon diaper baby with a floating golden halo & tiny pistol!
+        /// </summary>
+        private static void DrawGodsGift(Texture2D tex)
+        {
+            Color ink = new Color(0.07f, 0.08f, 0.11f);
+            Color skin = new Color(1.00f, 0.84f, 0.72f);
+            Color cheek = new Color(1.00f, 0.62f, 0.66f);
+            Color diaper = new Color(0.97f, 0.98f, 1.00f);
+            Color haloGold = new Color(1.00f, 0.88f, 0.22f);
+            Color gunSteel = new Color(0.22f, 0.25f, 0.32f);
+
+            // Floating golden halo above baby's head
+            FillRectOutline(tex, 18, 52, 24, 6, haloGold, ink);
+            FillRect(tex, 22, 54, 16, 2, new Color(1.00f, 0.97f, 0.72f));
+
+            // Cute cartoon white diaper body at bottom
+            FillRectOutline(tex, 18, 8, 24, 16, diaper, ink);
+            FillRect(tex, 20, 18, 20, 3, new Color(0.60f, 0.84f, 1.00f)); // diaper waistband
+
+            // Chubby cartoon baby head
+            FillCircleOutline(tex, 30, 35, 13, skin, ink);
+            // Tiny baby hair curl
+            FillCircle(tex, 30, 47, 3, new Color(0.76f, 0.56f, 0.26f));
+            // Big cute cartoon eyes & rosy cheeks
+            FillCircle(tex, 25, 37, 2, ink);
+            FillCircle(tex, 35, 37, 2, ink);
+            FillCircle(tex, 22, 33, 2, cheek);
+            FillCircle(tex, 38, 33, 2, cheek);
+            // Cute little pacifier / grin
+            FillCircleOutline(tex, 30, 30, 3, new Color(0.36f, 0.86f, 1.00f), ink);
+
+            // Tiny pistol held out on the right side!
+            FillRectOutline(tex, 42, 22, 14, 6, gunSteel, ink);
+            FillRectOutline(tex, 42, 16, 5, 7, gunSteel, ink);
+            FillCircle(tex, 58, 25, 3, new Color(1.00f, 0.76f, 0.16f)); // tiny muzzle spark
         }
 
         /// <summary>
@@ -154,86 +448,45 @@ namespace LetThemEat.UI
             Color tanSmoke = new Color(0.86f, 0.79f, 0.58f);
             Color soldierInk = new Color(0.18f, 0.17f, 0.15f);
 
-            // Wonky white plastic Xbox 360 game box silhouette
             FillRectOutline(tex, 10, 5, 44, 54, caseWhite, ink);
-            // Slightly wonky inner case lip
             FillRect(tex, 12, 7, 40, 50, dustyTan);
 
-            // Bright Xbox 360 lime-green top banner (y = 48..57)
             FillRect(tex, 12, 48, 40, 9, xboxGreen);
             FillRect(tex, 12, 47, 40, 2, xboxDarkGreen);
-            // Little white Xbox sphere logo on top-left
             FillCircleOutline(tex, 17, 52, 3, Color.white, xboxDarkGreen);
             FillRect(tex, 16, 51, 3, 2, xboxGreen);
 
-            // Hand-scrawled "360" in the green top banner (right side, y=50..55)
-            // '3'
+            // "360"
             FillRect(tex, 25, 54, 4, 1, Color.white); FillRect(tex, 25, 52, 4, 1, Color.white);
             FillRect(tex, 25, 50, 4, 1, Color.white); FillRect(tex, 28, 50, 1, 5, Color.white);
-            // '6'
             FillRect(tex, 31, 50, 1, 5, Color.white); FillRect(tex, 31, 54, 4, 1, Color.white);
             FillRect(tex, 31, 52, 4, 1, Color.white); FillRect(tex, 31, 50, 4, 1, Color.white);
             FillRect(tex, 34, 50, 1, 3, Color.white);
-            // '0'
             FillRect(tex, 37, 50, 1, 5, Color.white); FillRect(tex, 40, 50, 1, 5, Color.white);
             FillRect(tex, 37, 54, 4, 1, Color.white); FillRect(tex, 37, 50, 4, 1, Color.white);
 
-            // Dusty desert smoke patches on cover
             FillCircle(tex, 20, 34, 8, tanSmoke);
             FillCircle(tex, 42, 30, 9, tanSmoke);
 
-            // Crude blocky soldier silhouette striding forward (w/ comical 3rd gut gun!)
-            FillRect(tex, 29, 36, 6, 6, soldierInk);   // helmeted head
-            FillRect(tex, 27, 23, 10, 13, soldierInk); // torso
-            FillRect(tex, 27, 14, 4, 9, soldierInk);   // left leg
-            FillRect(tex, 33, 14, 4, 9, soldierInk);   // right leg
-            FillRect(tex, 19, 30, 8, 3, soldierInk);   // left gun arm
-            FillRect(tex, 37, 30, 9, 3, soldierInk);   // right gun arm
-            FillRect(tex, 31, 25, 11, 3, ink);         // cheeky 3rd gut gun!
-            FillRect(tex, 42, 26, 3, 2, new Color(1.00f, 0.72f, 0.14f)); // tiny muzzle spark
+            FillRect(tex, 29, 36, 6, 6, soldierInk);
+            FillRect(tex, 27, 23, 10, 13, soldierInk);
+            FillRect(tex, 27, 14, 4, 9, soldierInk);
+            FillRect(tex, 33, 14, 4, 9, soldierInk);
+            FillRect(tex, 19, 30, 8, 3, soldierInk);
+            FillRect(tex, 37, 30, 9, 3, soldierInk);
+            FillRect(tex, 31, 25, 11, 3, ink);
+            FillRect(tex, 42, 26, 3, 2, new Color(1.00f, 0.72f, 0.14f));
 
-            // Hand-scrawled chunky "MW2" lettering across bottom of cover (y = 8..16)
-            // 'M' (x=15..23)
+            // "MW2"
             FillRect(tex, 15, 9, 2, 7, ink); FillRect(tex, 21, 9, 2, 7, ink);
             FillRect(tex, 17, 13, 2, 2, ink); FillRect(tex, 19, 12, 2, 2, ink);
-            // 'W' (x=25..33)
             FillRect(tex, 25, 9, 2, 7, ink); FillRect(tex, 31, 9, 2, 7, ink);
             FillRect(tex, 27, 10, 2, 2, ink); FillRect(tex, 29, 11, 2, 2, ink);
-            // '2' (x=36..44, green-white parody glow!)
             FillRect(tex, 36, 15, 7, 2, xboxGreen);
             FillRect(tex, 41, 12, 2, 4, xboxGreen);
             FillRect(tex, 36, 12, 7, 2, xboxGreen);
             FillRect(tex, 36, 9, 2, 4, xboxGreen);
             FillRect(tex, 36, 9, 7, 2, xboxGreen);
-        }
-
-        /// <summary>
-        /// Draws cartoon golden Brass Knuckles with 4 finger rings and palm grip bar.
-        /// </summary>
-        private static void DrawBrassKnuckles(Texture2D tex)
-        {
-            Color ink = new Color(0.08f, 0.08f, 0.11f);
-            Color gold = new Color(0.95f, 0.76f, 0.20f);
-            Color goldHi = new Color(1.00f, 0.93f, 0.56f);
-            Color bgHole = new Color(0.11f, 0.14f, 0.22f);
-
-            // Curved palm grip bar at bottom
-            FillRectOutline(tex, 14, 12, 36, 10, gold, ink);
-            FillRectOutline(tex, 10, 20, 44, 12, gold, ink);
-
-            // 4 golden knuckle rings across the top
-            int[] xs = { 14, 26, 38, 50 };
-            for (int i = 0; i < 4; i++)
-            {
-                FillCircleOutline(tex, xs[i], 38, 8, gold, ink);
-            }
-            for (int i = 0; i < 4; i++)
-            {
-                FillCircleOutline(tex, xs[i], 38, 4, bgHole, ink);
-                FillRect(tex, xs[i] - 2, 43, 4, 2, goldHi);
-            }
-            // Shine on palm bar
-            FillRect(tex, 18, 17, 26, 2, goldHi);
         }
 
         /// <summary>
@@ -249,30 +502,25 @@ namespace LetThemEat.UI
             Color spark = new Color(1.00f, 0.62f, 0.12f);
             Color smoke = new Color(0.85f, 0.88f, 0.92f);
 
-            // Muscular torso + head + champion sash
             FillRectOutline(tex, 23, 12, 18, 30, skin, ink);
             FillRectOutline(tex, 26, 44, 12, 11, skin, ink);
-            FillRect(tex, 29, 55, 6, 4, ink); // topknot pony
-            FillRect(tex, 28, 48, 3, 2, ink); FillRect(tex, 33, 48, 3, 2, ink); // fierce eyes
+            FillRect(tex, 29, 55, 6, 4, ink);
+            FillRect(tex, 28, 48, 3, 2, ink); FillRect(tex, 33, 48, 3, 2, ink);
             FillRectOutline(tex, 23, 14, 18, 6, beltRed, ink);
             FillRect(tex, 29, 15, 6, 4, gold);
 
-            // 4 Arms (Upper L/R + Lower L/R)
-            FillRectOutline(tex, 10, 34, 13, 7, skin, ink); // Upper Left
-            FillRectOutline(tex, 41, 34, 13, 7, skin, ink); // Upper Right
-            FillRectOutline(tex, 10, 20, 13, 7, skin, ink); // Lower Left
-            FillRectOutline(tex, 41, 20, 13, 7, skin, ink); // Lower Right
+            FillRectOutline(tex, 10, 34, 13, 7, skin, ink);
+            FillRectOutline(tex, 41, 34, 13, 7, skin, ink);
+            FillRectOutline(tex, 10, 20, 13, 7, skin, ink);
+            FillRectOutline(tex, 41, 20, 13, 7, skin, ink);
 
-            // 4 Guns + Muzzle Sparks & Smoke Puffs!
             int[] gunY = { 36, 22 };
             for (int r = 0; r < 2; r++)
             {
                 int y = gunY[r];
-                // Left guns pointing left
                 FillRectOutline(tex, 5, y, 9, 5, gunSteel, ink);
                 FillCircle(tex, 4, y + 3, 3, spark);
                 FillCircle(tex, 6, y + 8, 2, smoke);
-                // Right guns pointing right
                 FillRectOutline(tex, 50, y, 9, 5, gunSteel, ink);
                 FillCircle(tex, 60, y + 3, 3, spark);
                 FillCircle(tex, 58, y + 8, 2, smoke);
@@ -291,29 +539,22 @@ namespace LetThemEat.UI
             Color canHi = new Color(0.98f, 0.99f, 1.00f);
             Color canShade = new Color(0.58f, 0.64f, 0.72f);
 
-            // 1. Crinkled Brown Paper Bag behind the can (offset slightly left & taller with jagged paper rim!)
             FillRectOutline(tex, 8, 8, 34, 44, bagBody, outline);
-            // Jagged top fold edge of the brown paper bag
             for (int i = 0; i < 4; i++)
             {
                 FillRectOutline(tex, 9 + i * 8, 49, 7, 6, bagBody, outline);
             }
-            // Bag crease shadow
             FillRect(tex, 14, 12, 4, 34, bagFold);
             FillRect(tex, 24, 10, 3, 30, bagFold);
 
-            // 2. Cartoon Silver Spraypaint Can in foreground (right-center)
             FillRectOutline(tex, 26, 8, 26, 35, canSilver, outline);
-            FillRect(tex, 29, 10, 5, 31, canHi);      // glossy metallic highlight
-            FillRect(tex, 44, 10, 6, 31, canShade);   // metallic shade
-            // Dome shoulder & spray cap
+            FillRect(tex, 29, 10, 5, 31, canHi);
+            FillRect(tex, 44, 10, 6, 31, canShade);
             FillRectOutline(tex, 30, 43, 18, 6, canSilver, outline);
             FillRectOutline(tex, 35, 49, 8, 7, Color.white, outline);
-            FillRect(tex, 38, 52, 3, 3, outline);     // spray nozzle dot
-            // Cheeky silver mist puff shooting out!
+            FillRect(tex, 38, 52, 3, 3, outline);
             FillCircle(tex, 52, 54, 4, new Color(0.90f, 0.94f, 1.00f));
             FillCircle(tex, 57, 57, 3, new Color(0.84f, 0.90f, 0.98f));
-            // Bold stripe label on the can
             FillRect(tex, 28, 21, 22, 10, new Color(0.20f, 0.24f, 0.34f));
             FillRect(tex, 32, 24, 14, 4, new Color(0.92f, 0.96f, 1.00f));
         }

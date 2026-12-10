@@ -129,21 +129,34 @@ namespace LetThemEat.UI
             var s = _gm.Stats;
             float w = Screen.width;
 
-            // Top-Left Stats Panel
-            DrawRect(new Rect(14, 14, 285, 118), new Color(0.06f, 0.08f, 0.13f, 0.86f));
-            GUI.Label(new Rect(24, 20, 265, 22), $"{s.Character.displayName}  —  Lv.{s.Level}", _boldStyle);
+            // Top-Left Stats Panel (expands slightly when NanoTech Shield is active)
+            bool hasShield = s.MaxShield > 0f;
+            float topPanelH = hasShield ? 136f : 118f;
+            DrawRect(new Rect(14, 14, 295, topPanelH), new Color(0.06f, 0.08f, 0.13f, 0.86f));
+            GUI.Label(new Rect(24, 20, 275, 22), $"{s.Character.displayName}  —  Lv.{s.Level}", _boldStyle);
 
-            DrawBar(new Rect(24, 46, 265, 18), s.CurrentHp / Mathf.Max(1f, s.MaxHp),
-                new Color(0.92f, 0.22f, 0.26f), $"HP {Mathf.CeilToInt(s.CurrentHp)} / {Mathf.CeilToInt(s.MaxHp)}");
+            string hpLabel = s.HunkySuitRegenPerSec > 0f
+                ? $"HP {Mathf.CeilToInt(s.CurrentHp)} / {Mathf.CeilToInt(s.MaxHp)}  (+{s.HunkySuitRegenPerSec:0.0}/s)"
+                : $"HP {Mathf.CeilToInt(s.CurrentHp)} / {Mathf.CeilToInt(s.MaxHp)}";
+            DrawBar(new Rect(24, 46, 275, 18), s.CurrentHp / Mathf.Max(1f, s.MaxHp),
+                new Color(0.92f, 0.22f, 0.26f), hpLabel);
 
-            DrawBar(new Rect(24, 70, 265, 14), s.CurrentXp / Mathf.Max(1f, s.XpToNextLevel),
+            float nextBarY = 70f;
+            if (hasShield)
+            {
+                DrawBar(new Rect(24, nextBarY, 275, 14), s.CurrentShield / Mathf.Max(1f, s.MaxShield),
+                    new Color(0.20f, 0.86f, 1.00f), $"SHIELD {Mathf.CeilToInt(s.CurrentShield)} / {Mathf.CeilToInt(s.MaxShield)}");
+                nextBarY += 18f;
+            }
+
+            DrawBar(new Rect(24, nextBarY, 275, 14), s.CurrentXp / Mathf.Max(1f, s.XpToNextLevel),
                 new Color(0.24f, 0.90f, 0.64f), $"XP {Mathf.FloorToInt(s.CurrentXp)} / {Mathf.FloorToInt(s.XpToNextLevel)}");
 
-            GUI.Label(new Rect(24, 92, 265, 22),
+            GUI.Label(new Rect(24, nextBarY + 22f, 275, 22),
                 $"Kills: {s.Kills}  |  Horde: {_gm.Horde.AliveCount}  |  HackJobs: {s.HackJobsForged}", _smallStyle);
 
-            // Food Court Zone Indicator Badge, Food Heal Toast & Fall Damage Warning beneath Top-Left Stats Panel
-            float statusY = 138f;
+            // Food Court Zone Indicator Badge, Food Heal Toast, Chest Pickup Toast & Fall Damage Warning
+            float statusY = 14f + topPanelH + 6f;
             bool inFoodCourt = _gm.Mall != null && _gm.Player != null &&
                 _gm.Mall.TryGetFoodCourtAt(_gm.Player.transform.position, out var activeFoodCourt);
             if (inFoodCourt)
@@ -163,24 +176,36 @@ namespace LetThemEat.UI
                         }
                     }
                 }
-                DrawRect(new Rect(14, statusY, 285, 28), new Color(0.06f, 0.22f, 0.12f, 0.92f));
+                DrawRect(new Rect(14, statusY, 295, 28), new Color(0.06f, 0.22f, 0.12f, 0.92f));
                 DrawRect(new Rect(14, statusY, 5, 28), new Color(0.24f, 0.96f, 0.48f, 1f));
                 string fcLabel = remainingHere > 0
                     ? $"FOOD COURT  •  {remainingHere}/{totalHere} FOOD LEFT"
                     : "FOOD COURT  •  ALL FOOD EATEN";
                 Color prevCol = GUI.contentColor;
                 GUI.contentColor = new Color(0.42f, 1.00f, 0.56f);
-                GUI.Label(new Rect(26, statusY + 4, 265, 22), fcLabel, _boldStyle);
+                GUI.Label(new Rect(26, statusY + 4, 275, 22), fcLabel, _boldStyle);
                 GUI.contentColor = prevCol;
                 statusY += 34f;
             }
 
             if (_gm.Loot != null && _gm.Loot.LastFoodEatenTimer > 0f)
             {
-                DrawRect(new Rect(14, statusY, 285, 24), new Color(0.10f, 0.30f, 0.16f, 0.92f));
+                DrawRect(new Rect(14, statusY, 295, 24), new Color(0.10f, 0.30f, 0.16f, 0.92f));
                 Color prevCol = GUI.contentColor;
                 GUI.contentColor = new Color(0.55f, 1.00f, 0.62f);
-                GUI.Label(new Rect(24, statusY + 3, 265, 20), _gm.Loot.LastFoodEatenMessage, _hintStyle);
+                GUI.Label(new Rect(24, statusY + 3, 275, 20), _gm.Loot.LastFoodEatenMessage, _hintStyle);
+                GUI.contentColor = prevCol;
+                statusY += 30f;
+            }
+
+            if (_gm.LastPickupToastTimer > 0f && !string.IsNullOrEmpty(_gm.LastPickupToast))
+            {
+                float alpha = Mathf.Clamp01(_gm.LastPickupToastTimer / 0.45f);
+                DrawRect(new Rect(14, statusY, 340, 24), new Color(0.08f, 0.10f, 0.18f, 0.92f * alpha));
+                DrawRect(new Rect(14, statusY, 4, 24), new Color(_gm.LastPickupToastColor.r, _gm.LastPickupToastColor.g, _gm.LastPickupToastColor.b, alpha));
+                Color prevCol = GUI.contentColor;
+                GUI.contentColor = new Color(_gm.LastPickupToastColor.r, _gm.LastPickupToastColor.g, _gm.LastPickupToastColor.b, alpha);
+                GUI.Label(new Rect(24, statusY + 3, 326, 20), _gm.LastPickupToast, _hintStyle);
                 GUI.contentColor = prevCol;
                 statusY += 30f;
             }
@@ -188,11 +213,11 @@ namespace LetThemEat.UI
             if (_gm.Player != null && _gm.Player.LastFallDamageTimer > 0f)
             {
                 float alpha = Mathf.Clamp01(_gm.Player.LastFallDamageTimer / 0.4f);
-                DrawRect(new Rect(14, statusY, 285, 28), new Color(0.42f, 0.05f, 0.07f, 0.94f * alpha));
+                DrawRect(new Rect(14, statusY, 295, 28), new Color(0.42f, 0.05f, 0.07f, 0.94f * alpha));
                 DrawRect(new Rect(14, statusY, 5, 28), new Color(1.00f, 0.22f, 0.24f, alpha));
                 Color prevCol = GUI.contentColor;
                 GUI.contentColor = new Color(1.00f, 0.44f, 0.44f, alpha);
-                GUI.Label(new Rect(26, statusY + 4, 265, 22), _gm.Player.LastFallDamageText, _boldStyle);
+                GUI.Label(new Rect(26, statusY + 4, 275, 22), _gm.Player.LastFallDamageText, _boldStyle);
                 GUI.contentColor = prevCol;
             }
 
@@ -222,6 +247,35 @@ namespace LetThemEat.UI
 
             // Bottom-Left Permanent Loadout Panel: WEAPONS X/2 & ITEMS X/4
             float panelY = Screen.height - 122f;
+
+            // Slot-Free Small Stackable Pickups ("Snacks & Trinkets") Stack List right above loadout panel
+            if (s.PickupOrder.Count > 0)
+            {
+                const float chipW = 136f;
+                const float chipH = 26f;
+                const float chipGap = 6f;
+                const int perRow = 4;
+                int rows = Mathf.CeilToInt(s.PickupOrder.Count / (float)perRow);
+                float stripH = rows * (chipH + 4f) + 22f;
+                float stripY = panelY - stripH - 6f;
+                DrawRect(new Rect(14, stripY, 566, stripH), new Color(0.06f, 0.08f, 0.13f, 0.84f));
+                GUI.Label(new Rect(24, stripY + 3, 540, 18), $"SNACKS & TRINKETS ({s.TotalPickupsCollected} STACKS — NO SLOT)", _hintStyle);
+
+                for (int i = 0; i < s.PickupOrder.Count; i++)
+                {
+                    PickupId pid = s.PickupOrder[i];
+                    var pData = _gm.Database.GetPickup(pid);
+                    int stacks = s.GetPickupStacks(pid);
+                    int colIdx = i % perRow;
+                    int rowIdx = i / perRow;
+                    float cx = 20f + colIdx * (chipW + chipGap);
+                    float cy = stripY + 20f + rowIdx * (chipH + 4f);
+                    DrawRect(new Rect(cx, cy, chipW, chipH), new Color(0.11f, 0.14f, 0.22f, 0.94f));
+                    GUI.DrawTexture(new Rect(cx + 3f, cy + 3f, 20f, 20f), IconGenerator.GetPickupIcon(pid));
+                    GUI.Label(new Rect(cx + 26f, cy + 4f, chipW - 28f, 18f), $"{pData.displayName} x{stacks}", _smallStyle);
+                }
+            }
+
             DrawRect(new Rect(14, panelY, 566, 108), new Color(0.06f, 0.08f, 0.13f, 0.88f));
 
             // Weapons row (X/2 slots)
@@ -258,8 +312,10 @@ namespace LetThemEat.UI
                     if (eq.IsHackJob) DrawRect(new Rect(ir.x, ir.y, ir.width, 3), new Color(0.984f, 0.573f, 0.235f));
                     var tex = IconGenerator.GetItemIcon(eq.Data.id);
                     GUI.DrawTexture(new Rect(ir.x + 6, ir.y + 8, 36, 36), tex);
-                    string lvTxt = eq.IsHackJob ? $"★Lv.{eq.Level}" : $"Lv.{eq.Level}";
-                    GUI.Label(new Rect(ir.x + 46, ir.y + 15, 48, 22), lvTxt, _hintStyle);
+                    string lvTxt = eq.Data.id == ItemId.GodsGift
+                        ? $"★Lv.{eq.Level}\n{s.GodsGiftBabyCount}x"
+                        : (eq.IsHackJob ? $"★Lv.{eq.Level}" : $"Lv.{eq.Level}");
+                    GUI.Label(new Rect(ir.x + 46, eq.Data.id == ItemId.GodsGift ? ir.y + 8 : ir.y + 15, 48, 36), lvTxt, _hintStyle);
                 }
                 else
                 {
@@ -451,7 +507,7 @@ namespace LetThemEat.UI
             for (int i = 0; i < n; i++)
             {
                 var c = _gm.ActiveChoices[i];
-                bool isHj = c.Kind == DraftCardKind.HackJobEvolution || c.Kind == DraftCardKind.ItemHackJob;
+                bool isHj = c.Kind == DraftCardKind.HackJobEvolution;
                 Color rarCol = RarityColors.GetColor(c.Rarity);
                 string rarLabel = RarityColors.GetLabel(c.Rarity);
                 Rect r = new Rect(startX + i * (cardW + 18f), startY, cardW, cardH);
@@ -506,7 +562,7 @@ namespace LetThemEat.UI
             GUI.Label(new Rect(0, h * 0.34f, w, 130),
                 $"Survivor: {s.Character.displayName}  |  Mall #{_gm.MallSeed}\n" +
                 $"Zombies Fed Lead: {s.Kills}   |   Minibosses Slain: {s.MinibossKills}\n" +
-                $"Level Reached: {s.Level}   |   HackJobs Forged: {s.HackJobsForged}   |   Crates: {s.ChestsOpened}",
+                $"Level Reached: {s.Level}   |   HackJobs Forged: {s.HackJobsForged}   |   Crates: {s.ChestsOpened}   |   Snacks: {s.TotalPickupsCollected}",
                 _centerStyle);
 
             if (GUI.Button(new Rect(w * 0.5f - 210, h * 0.58f, 195, 44), "PLAY NEW MALL"))

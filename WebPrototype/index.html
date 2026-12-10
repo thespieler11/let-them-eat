@@ -58,9 +58,10 @@
         </div>
         <span id="hudLevel" class="text-xs font-black px-2 py-0.5 rounded-md bg-amber-400 text-slate-950">LV 1</span>
       </div>
-      <!-- HP Bar -->
+      <!-- HP Bar (+ NanoTech Shield Overlay) -->
       <div class="relative h-5 bg-slate-900 rounded-md overflow-hidden border border-slate-700 mb-1.5">
         <div id="hudHpFill" class="h-full bg-gradient-to-r from-rose-500 to-red-400 transition-all duration-100" style="width:100%"></div>
+        <div id="hudShieldFill" class="absolute inset-y-0 left-0 bg-gradient-to-r from-cyan-400/75 to-sky-300/75 border-r-2 border-cyan-100 transition-all duration-100 hidden" style="width:0%"></div>
         <div id="hudHpText" class="absolute inset-0 flex items-center justify-center text-[11px] font-black drop-shadow">125 / 125 HP</div>
       </div>
       <!-- XP Bar -->
@@ -139,10 +140,11 @@
       </div>
     </div>
 
-    <!-- Bottom Left: Equipped Weapons & Passive Items with Cartoon SVG Icons -->
+    <!-- Bottom Left: Equipped Weapons, Passive Items & Slot-Free Small Stackable Pickups -->
     <div class="absolute bottom-3 left-3 flex flex-col gap-1.5 max-w-[74vw]">
       <div id="hudWeapons" class="flex flex-wrap gap-1.5"></div>
       <div id="hudItems" class="flex flex-wrap gap-1"></div>
+      <div id="hudPickups" class="flex flex-wrap gap-1"></div>
     </div>
 
     <!-- Bottom Right: Twin-Stick Controls Hint -->
@@ -157,13 +159,13 @@
   <div id="menuOverlay" class="fixed inset-0 z-20 flex flex-col items-center justify-center p-4 bg-slate-950/65 backdrop-blur-[2px] overflow-y-auto">
     <div class="max-w-5xl w-full flex flex-col items-center">
       <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs tracking-widest uppercase border-2 border-slate-950 mb-2">
-        2-Story Procedural Mall • Twin-Stick 3D Roguelite • 8 HackJob Evolutions
+        2-Story Procedural Mall • Twin-Stick 3D Roguelite • 9 HackJob Evolutions
       </div>
       <h1 class="text-5xl sm:text-6xl font-black tracking-tight text-amber-300 title-outline text-center mb-1">
         LET. THEM. EAT.
       </h1>
       <p class="text-sm sm:text-base font-bold text-slate-100 text-center max-w-2xl mb-5 drop-shadow">
-        They want brains. Serve 'em lead. Fight across a dusk-lit 2-story Woodfield-style shopping mall, ride criss-cross escalators, trigger SEARS-style Anchor Risk Shrines, and duct-tape Lv.3+ weapons into explosive HACKJOB evolutions!
+        They want brains. Serve 'em lead. Fight across a dusk-lit 2-story Woodfield-style shopping mall, ride criss-cross escalators, trigger SEARS-style Anchor Risk Shrines, and forge Lv.3+ weapons into explosive HACKJOB evolutions!
       </p>
 
       <!-- Character Grid -->
@@ -218,56 +220,61 @@
   // =========================================================================
   const S = 'stroke="#121520" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
-    // --- 8 GROUNDED WEAPONS ---
+    // --- 9 BASE WEAPONS ---
     shotgun: `<svg viewBox="0 0 64 64"><rect x="6" y="34" width="16" height="12" rx="3" transform="rotate(-18 14 40)" fill="#b45309" ${S}/><rect x="18" y="24" width="38" height="9" rx="2" transform="rotate(-18 37 28)" fill="#64748b" ${S}/><rect x="26" y="32" width="16" height="7" rx="2" transform="rotate(-18 34 35)" fill="#d97706" ${S}/><circle cx="55" cy="18" r="4" fill="#fb923c" ${S}/><path d="M56 12l5-4M59 19l5 1M55 24l4 4" stroke="#fde047" stroke-width="3" stroke-linecap="round"/></svg>`,
-    revolver: `<svg viewBox="0 0 64 64"><path d="M12 48l6-16 9 2-4 15z" fill="#92400e" ${S}/><rect x="20" y="20" width="36" height="9" rx="2" fill="#94a3b8" ${S}/><circle cx="29" cy="31" r="8" fill="#cbd5e1" ${S}/><circle cx="29" cy="31" r="2.5" fill="#1e293b"/><path d="M22 36q5 8 11 1" fill="none" ${S}/><path d="M56 24h5" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/></svg>`,
-    baton: `<svg viewBox="0 0 64 64"><rect x="12" y="38" width="18" height="9" rx="3" transform="rotate(-42 21 42)" fill="#1e293b" ${S}/><rect x="24" y="18" width="28" height="10" rx="3" transform="rotate(-42 38 23)" fill="#475569" ${S}/><path d="M44 10l6-4-2 8 7-2-8 10" fill="none" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="48" cy="14" r="4" fill="#7dd3fc" ${S}/></svg>`,
-    hatchet: `<svg viewBox="0 0 64 64"><rect x="18" y="24" width="10" height="34" rx="4" transform="rotate(28 23 41)" fill="#b45309" ${S}/><path d="M28 12c14-4 24 4 26 16-8 4-16 4-24-2z" fill="#cbd5e1" ${S}/><path d="M46 14c4 4 6 9 7 14" fill="none" stroke="#ffffff" stroke-width="2.5" stroke-linecap="round"/></svg>`,
+    pistol: `<svg viewBox="0 0 64 64"><path d="M14 49l5-18 11 1-4 17z" fill="#334155" ${S}/><rect x="16" y="18" width="38" height="12" rx="2.5" fill="#94a3b8" ${S}/><rect x="20" y="22" width="28" height="4" rx="1" fill="#e2e8f0"/><path d="M27 30h9v7h-9z" fill="none" ${S}/><path d="M55 24h6" stroke="#38bdf8" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+    brass_knuckles: `<svg viewBox="0 0 64 64"><path d="M9 31c0-9 5-14 12-14h22c7 0 12 5 12 14 0 5-3 9-7 11l-4 7H20l-4-7c-4-2-7-6-7-11z" fill="#facc15" ${S}/><rect x="20" y="42" width="24" height="7" rx="3" fill="#ca8a04" ${S}/><circle cx="17.5" cy="29" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="27.2" cy="27.5" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="36.8" cy="27.5" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="46.5" cy="29" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><path d="M18 20h10M37 20h8" stroke="#fef9c3" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+    sniper: `<svg viewBox="0 0 64 64"><path d="M5 42l16-8 4 6-14 10z" fill="#334155" ${S}/><rect x="17" y="26" width="42" height="7" rx="2" transform="rotate(-18 38 29)" fill="#64748b" ${S}/><rect x="23" y="15" width="20" height="6" rx="3" transform="rotate(-18 33 18)" fill="#0f172a" ${S}/><circle cx="24" cy="21" r="2.4" fill="#38bdf8"/><path d="M55 18l5-2" stroke="#e2e8f0" stroke-width="3.2" stroke-linecap="round"/></svg>`,
+    ar: `<svg viewBox="0 0 64 64"><rect x="6" y="25" width="12" height="12" rx="2" fill="#334155" ${S}/><rect x="16" y="22" width="32" height="12" rx="2.5" fill="#475569" ${S}/><rect x="46" y="25" width="13" height="5" rx="1.5" fill="#94a3b8" ${S}/><path d="M32 34h8l4 16h-8z" fill="#1e293b" ${S}/><path d="M20 34l-4 13h7l3-13z" fill="#1e293b" ${S}/><rect x="23" y="16" width="14" height="6" rx="1.5" fill="#64748b" ${S}/></svg>`,
     smg: `<svg viewBox="0 0 64 64"><rect x="14" y="20" width="34" height="13" rx="3" fill="#334155" ${S}/><rect x="46" y="23" width="12" height="6" rx="1.5" fill="#64748b" ${S}/><rect x="26" y="32" width="8" height="20" rx="2" fill="#475569" ${S}/><path d="M16 33l-5 15h8l4-15z" fill="#1e293b" ${S}/><rect x="20" y="15" width="12" height="5" rx="1" fill="#94a3b8" ${S}/></svg>`,
-    rifle: `<svg viewBox="0 0 64 64"><path d="M6 42l16-8 4 6-14 10z" fill="#9a3412" ${S}/><rect x="18" y="26" width="40" height="7" rx="2" transform="rotate(-20 38 29)" fill="#475569" ${S}/><rect x="24" y="15" width="18" height="6" rx="3" transform="rotate(-20 33 18)" fill="#0f172a" ${S}/><circle cx="25" cy="21" r="2.2" fill="#38bdf8"/></svg>`,
-    nailgun: `<svg viewBox="0 0 64 64"><rect x="12" y="16" width="34" height="16" rx="4" fill="#facc15" ${S}/><rect x="44" y="20" width="12" height="7" rx="1.5" fill="#64748b" ${S}/><path d="M18 32l-4 18h10l3-18z" fill="#1e293b" ${S}/><path d="M27 32l12 18h7L35 32z" fill="#94a3b8" ${S}/><line x1="56" y1="23" x2="62" y2="23" stroke="#e2e8f0" stroke-width="3.5"/></svg>`,
-    molotov: `<svg viewBox="0 0 64 64"><path d="M24 26h16l5 26c0 4-3 6-7 6H26c-4 0-7-2-7-6z" fill="#16a34a" ${S}/><rect x="27" y="16" width="10" height="11" rx="2" fill="#22c55e" ${S}/><path d="M32 16c0-7 7-8 9-12 3 5 2 10-3 13" fill="#f97316" ${S}/><path d="M33 14c1-4 4-5 5-7 1 3 1 6-2 7" fill="#fde047"/><rect x="22" y="38" width="20" height="10" rx="2" fill="#fb923c" ${S}/></svg>`,
+    grenade_launcher: `<svg viewBox="0 0 64 64"><rect x="6" y="30" width="14" height="11" rx="2.5" fill="#4d7c0f" ${S}/><rect x="18" y="21" width="38" height="15" rx="4" fill="#65a30d" ${S}/><circle cx="29" cy="29" r="8.5" fill="#365314" ${S}/><circle cx="29" cy="29" r="3" fill="#facc15"/><rect x="52" y="19" width="6" height="19" rx="2" fill="#334155" ${S}/><path d="M22 36l-4 14h8l3-14z" fill="#1e293b" ${S}/></svg>`,
+    flame_thrower: `<svg viewBox="0 0 64 64"><rect x="10" y="18" width="22" height="26" rx="6" fill="#dc2626" ${S}/><rect x="15" y="12" width="12" height="7" rx="2" fill="#facc15" ${S}/><rect x="30" y="26" width="19" height="8" rx="2" fill="#64748b" ${S}/><path d="M48 29c5-10 13-9 12 1-1 9-9 11-12-1z" fill="#f97316" ${S}/><circle cx="53" cy="29" r="3.2" fill="#fef08a"/></svg>`,
+    chastity_belt: `<svg viewBox="0 0 64 64"><path d="M8 22h48v10c0 12-12 22-24 24C20 54 8 44 8 32z" fill="#94a3b8" ${S}/><rect x="8" y="20" width="48" height="11" rx="3" fill="#cbd5e1" ${S}/><circle cx="15" cy="25.5" r="2" fill="#334155"/><circle cx="49" cy="25.5" r="2" fill="#334155"/><path d="M26 30v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#facc15" stroke-width="4"/><rect x="23" y="30" width="18" height="15" rx="3" fill="#facc15" ${S}/><circle cx="32" cy="36.5" r="2.4" fill="#121520"/><path d="M32 38v4" stroke="#121520" stroke-width="2.5"/></svg>`,
 
-    // --- 8 HACKJOB EVOLUTIONS ---
+    // --- 5 EVOLVED WEAPON HACKJOBS ---
     dragons_breath: `<svg viewBox="0 0 64 64"><path d="M40 8c9 3 18 11 18 22 0 12-9 18-16 14 4-4 4-9 0-12 4-5 3-13-2-24z" fill="#f97316" ${S}/><path d="M44 16c5 3 8 8 8 14 0 5-3 9-7 9 2-3 2-7 0-10z" fill="#fde047"/><rect x="6" y="36" width="15" height="11" rx="3" transform="rotate(-18 13 41)" fill="#9a3412" ${S}/><rect x="17" y="25" width="32" height="10" rx="2" transform="rotate(-18 33 30)" fill="#cbd5e1" ${S}/><rect x="24" y="33" width="14" height="7" rx="2" transform="rotate(-18 31 36)" fill="#ef4444" ${S}/></svg>`,
-    volt_fanner: `<svg viewBox="0 0 64 64"><path d="M10 12l12 8-6 10 16-4-8 14" fill="none" stroke="#38bdf8" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/><path d="M12 49l6-15 8 2-4 14z" fill="#0ea5e9" ${S}/><rect x="19" y="20" width="38" height="10" rx="2" fill="#38bdf8" ${S}/><circle cx="29" cy="32" r="8" fill="#fde047" ${S}/><path d="M42 12l6 8h-5l7 10" fill="none" stroke="#fde047" stroke-width="3.5" stroke-linecap="round"/></svg>`,
-    tesla_pole: `<svg viewBox="0 0 64 64"><line x1="12" y1="54" x2="46" y2="20" stroke="#121520" stroke-width="11" stroke-linecap="round"/><line x1="12" y1="54" x2="46" y2="20" stroke="#94a3b8" stroke-width="5" stroke-linecap="round"/><circle cx="48" cy="18" r="10" fill="#38bdf8" ${S}/><circle cx="48" cy="18" r="4" fill="#fef08a"/><path d="M24 14l8 4-5 7M50 36l6 4-4 8M16 32l-7-3 5-7" fill="none" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/></svg>`,
-    chainsaw_boom: `<svg viewBox="0 0 64 64"><path d="M10 22c14-14 34-14 44 0-6 5-12 6-18 4-6 6-14 14-16 28-14-8-18-20-10-32z" fill="#ef4444" ${S}/><path d="M22 24c8-6 20-6 26 2-5 4-11 4-16 2-4 4-8 10-10 17-6-6-6-15 0-21z" fill="#e2e8f0" ${S}/><circle cx="28" cy="24" r="4" fill="#facc15" ${S}/></svg>`,
-    bullet_hose: `<svg viewBox="0 0 64 64"><rect x="10" y="14" width="34" height="11" rx="2" fill="#334155" ${S}/><rect x="10" y="26" width="34" height="11" rx="2" fill="#475569" ${S}/><rect x="20" y="12" width="10" height="27" rx="1" fill="#eab308" ${S}/><rect x="24" y="36" width="12" height="18" rx="2" fill="#64748b" ${S}/><path d="M46 19h14M46 31h14" stroke="#fde047" stroke-width="4.5" stroke-linecap="round"/></svg>`,
-    mall_cannon: `<svg viewBox="0 0 64 64"><rect x="6" y="25" width="46" height="13" rx="3" transform="rotate(-14 29 31)" fill="#334155" ${S}/><rect x="46" y="16" width="12" height="14" rx="2" transform="rotate(-14 52 23)" fill="#ef4444" ${S}/><rect x="22" y="13" width="18" height="7" rx="3" transform="rotate(-14 31 16)" fill="#0ea5e9" ${S}/><path d="M10 42l8-6 6 12-10 4z" fill="#1e293b" ${S}/></svg>`,
-    rebar_gatling: `<svg viewBox="0 0 64 64"><rect x="8" y="18" width="24" height="24" rx="5" fill="#f59e0b" ${S}/><rect x="30" y="19" width="24" height="6" rx="2" fill="#94a3b8" ${S}/><rect x="30" y="27" width="24" height="6" rx="2" fill="#cbd5e1" ${S}/><rect x="30" y="35" width="24" height="6" rx="2" fill="#94a3b8" ${S}/><path d="M55 22l6-4M55 30h7M55 38l6 4" stroke="#fb7185" stroke-width="3.5" stroke-linecap="round"/></svg>`,
-    napalm_soaker: `<svg viewBox="0 0 64 64"><rect x="12" y="18" width="32" height="15" rx="6" fill="#06b6d4" ${S}/><rect x="18" y="9" width="18" height="11" rx="4" fill="#f97316" ${S}/><path d="M16 33l-5 17h9l4-17z" fill="#0f172a" ${S}/><path d="M45 25c5-6 11-5 14-1-3 7-8 10-14 5z" fill="#38bdf8" ${S}/><circle cx="52" cy="24" r="3" fill="#fef08a"/></svg>`,
+    pistol_pp: `<svg viewBox="0 0 64 64"><path d="M10 50l5-17 10 2-4 15z" fill="#7c2d12" ${S}/><rect x="13" y="19" width="32" height="13" rx="3" fill="#f97316" ${S}/><circle cx="48" cy="25" r="11" fill="#ef4444" ${S}/><circle cx="48" cy="25" r="6" fill="#fde047"/><text x="27" y="29" text-anchor="middle" font-size="10" font-weight="900" fill="#fef08a">+PP</text></svg>`,
+    double_barrel_barrette: `<svg viewBox="0 0 64 64"><path d="M5 42l14-7 4 6-12 9z" fill="#1e293b" ${S}/><rect x="15" y="20" width="42" height="6.5" rx="1.5" transform="rotate(-14 36 23)" fill="#94a3b8" ${S}/><rect x="16" y="28" width="42" height="6.5" rx="1.5" transform="rotate(-14 37 31)" fill="#64748b" ${S}/><rect x="52" y="13" width="7" height="16" rx="2" transform="rotate(-14 55 21)" fill="#ef4444" ${S}/><rect x="22" y="11" width="18" height="6" rx="3" transform="rotate(-14 31 14)" fill="#0ea5e9" ${S}/></svg>`,
+    metal_of_honor: `<svg viewBox="0 0 64 64"><rect x="6" y="30" width="34" height="13" rx="3" transform="rotate(-14 23 36)" fill="#475569" ${S}/><rect x="14" y="40" width="16" height="7" rx="2" transform="rotate(-14 22 43)" fill="#b45309" ${S}/><polygon points="46,8 50,20 62,24 50,28 46,40 42,28 30,24 42,20" fill="#e2e8f0" ${S}/><circle cx="46" cy="24" r="3.5" fill="#ef4444"/></svg>`,
+    horde_hoover: `<svg viewBox="0 0 64 64"><rect x="8" y="22" width="26" height="24" rx="6" fill="#7c3aed" ${S}/><path d="M32 28l18-10v28l-18-10z" fill="#a855f7" ${S}/><path d="M48 16c6 4 10 10 10 16s-4 12-10 16" fill="none" stroke="#f97316" stroke-width="4" stroke-linecap="round"/><path d="M52 22c4 3 6 6 6 10s-2 7-6 10" fill="none" stroke="#fde047" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="34" r="5" fill="#fb923c" ${S}/></svg>`,
 
-    // --- 8 CATALYST ITEMS (Silver Spraypaint + Crinkled Brown Paper Bag!) ---
+    // --- 4 EVOLVED ITEM HACKJOBS ---
+    hunky_suit: `<svg viewBox="0 0 64 64"><path d="M16 14h32l8 14-6 26H14L8 28z" fill="#ec4899" ${S}/><path d="M22 16h20v14c0 6-4 10-10 10s-10-4-10-10z" fill="#facc15" ${S}/><path d="M32 21v12M26 27h12" stroke="#16a34a" stroke-width="4" stroke-linecap="round"/><rect x="18" y="42" width="28" height="7" rx="2" fill="#334155" ${S}/></svg>`,
+    nanotech: `<svg viewBox="0 0 64 64"><polygon points="32,6 54,18 54,44 32,58 10,44 10,18" fill="#0ea5e9" ${S}/><polygon points="32,14 46,22 46,40 32,48 18,40 18,22" fill="#38bdf8" stroke="#121520" stroke-width="2.4"/><path d="M32 4l4 6h-8zM58 32l-6 4v-8zM6 32l6-4v8zM32 60l-4-6h8z" fill="#fde047" stroke="#121520" stroke-width="2"/><circle cx="32" cy="31" r="6" fill="#e0f2fe" ${S}/></svg>`,
+    gods_gift: `<svg viewBox="0 0 64 64"><!-- Glowing golden halo --><ellipse cx="26" cy="11" rx="11" ry="4" fill="none" stroke="#facc15" stroke-width="3.6"/><!-- Cartoon baby head & pacifier --><circle cx="26" cy="24" r="10.5" fill="#fed7aa" ${S}/><circle cx="22.5" cy="23" r="1.7" fill="#121520"/><circle cx="29.5" cy="23" r="1.7" fill="#121520"/><circle cx="26" cy="28" r="2.8" fill="#38bdf8" stroke="#121520" stroke-width="1.8"/><!-- Cartoon white diaper body --><path d="M15 35h22l3 14c-6 5-16 5-28 0z" fill="#f8fafc" ${S}/><path d="M18 40h16" stroke="#94a3b8" stroke-width="2.2"/><!-- Tiny cartoon pistol held out --><rect x="36" y="31" width="20" height="8" rx="2" fill="#64748b" ${S}/><rect x="37" y="38" width="6" height="9" rx="1.5" fill="#334155" ${S}/><circle cx="58" cy="35" r="3" fill="#fde047"/></svg>`,
+    guns_goro: `<svg viewBox="0 0 64 64"><!-- Buff 4-armed Goro torso --><circle cx="32" cy="14" r="6.5" fill="#d97706" ${S}/><path d="M22 21h20l-3 26H25z" fill="#b45309" ${S}/><!-- Upper Left & Right Arms + Smoking Guns --><path d="M23 24L11 19M41 24l12-5" stroke="#d97706" stroke-width="6.5" stroke-linecap="round"/><rect x="4" y="13" width="11" height="5.5" rx="1.5" fill="#475569" ${S}/><rect x="49" y="13" width="11" height="5.5" rx="1.5" fill="#475569" ${S}/><!-- Lower Left & Right Arms + Smoking Guns --><path d="M24 35L11 39M40 35l13 4" stroke="#d97706" stroke-width="6.5" stroke-linecap="round"/><rect x="4" y="36" width="11" height="5.5" rx="1.5" fill="#64748b" ${S}/><rect x="49" y="36" width="11" height="5.5" rx="1.5" fill="#64748b" ${S}/><!-- 4 Muzzle Flashes! --><circle cx="4" cy="15.5" r="3" fill="#fde047"/><circle cx="60" cy="15.5" r="3" fill="#fde047"/><circle cx="4" cy="38.5" r="3" fill="#fb923c"/><circle cx="60" cy="38.5" r="3" fill="#fb923c"/><!-- Belt --><rect x="23" y="42" width="18" height="5" rx="1.5" fill="#ef4444" ${S}/></svg>`,
+
+    // --- 9 CATALYST ITEMS ---
     spraypaint: `<svg viewBox="0 0 64 64"><defs><linearGradient id="spGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#94a3b8"/><stop offset="45%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><!-- Crinkled brown paper bag tucked right behind the silver spraypaint can! --><path d="M27 12l4 5 5-6 5 6 5-5 4 7 4 38c0 2-2 4-4 4H28c-2 0-4-2-4-4z" fill="#b47844" ${S}/><path d="M33 24l4 8-3 9M45 22l-3 10 4 11" fill="none" stroke="#7c4a1d" stroke-width="2.4" stroke-linecap="round"/><!-- Metallic silver spraypaint can in front --><rect x="10" y="24" width="24" height="33" rx="4" fill="url(#spGrad)" ${S}/><path d="M12 24c2-6 18-6 20 0z" fill="#cbd5e1" ${S}/><rect x="18" y="14" width="8" height="6" rx="1.5" fill="#e2e8f0" ${S}/><circle cx="22" cy="17" r="1.4" fill="#121520"/><rect x="13" y="34" width="18" height="12" rx="2" fill="#38bdf8" stroke="#121520" stroke-width="2.2"/><!-- Silver mist puff! --><circle cx="9" cy="14" r="4" fill="#e2e8f0" opacity="0.95" stroke="#121520" stroke-width="2"/><circle cx="5" cy="19" r="2.8" fill="#cbd5e1" opacity="0.9"/><circle cx="13" cy="10" r="2.5" fill="#f8fafc"/></svg>`,
-    battery: `<svg viewBox="0 0 64 64"><rect x="10" y="20" width="44" height="34" rx="4" fill="#1e293b" ${S}/><rect x="15" y="12" width="10" height="8" rx="2" fill="#ef4444" ${S}/><rect x="39" y="12" width="10" height="8" rx="2" fill="#38bdf8" ${S}/><path d="M34 25l-9 13h7l-3 11 11-14h-7z" fill="#facc15" ${S}/></svg>`,
-    ducttape: `<svg viewBox="0 0 64 64"><circle cx="30" cy="34" r="20" fill="#94a3b8" ${S}/><circle cx="30" cy="34" r="9" fill="#cbd5e1" ${S}/><path d="M44 44l14 4-4 10-16-6z" fill="#e2e8f0" ${S}/></svg>`,
-    sneakers: `<svg viewBox="0 0 64 64"><path d="M10 38c0-10 8-18 14-18l10 12 18 4c5 1 6 6 5 11H10z" fill="#ef4444" ${S}/><rect x="8" y="45" width="50" height="8" rx="3" fill="#f8fafc" ${S}/><path d="M22 28h7M25 33h7" stroke="#fef08a" stroke-width="3" stroke-linecap="round"/></svg>`,
-    doublemag: `<svg viewBox="0 0 64 64"><path d="M14 14h14l4 38H18z" fill="#475569" ${S}/><path d="M34 12h14l4 38H38z" fill="#64748b" ${S}/><rect x="13" y="26" width="38" height="12" rx="2" fill="#facc15" ${S}/></svg>`,
-    binoculars: `<svg viewBox="0 0 64 64"><rect x="10" y="18" width="18" height="30" rx="6" fill="#334155" ${S}/><rect x="36" y="18" width="18" height="30" rx="6" fill="#334155" ${S}/><rect x="26" y="26" width="12" height="10" fill="#64748b" ${S}/><circle cx="19" cy="40" r="6" fill="#38bdf8" ${S}/><circle cx="45" cy="40" r="6" fill="#38bdf8" ${S}/><path d="M16 37l6 6M43 38l4 4" stroke="#ffffff" stroke-width="2"/></svg>`,
-    prybar: `<svg viewBox="0 0 64 64"><path d="M16 54L42 18c4-6 12-4 14 2l-6 4c-1-3-4-3-6 0L22 54z" fill="#c2410c" ${S}/><path d="M12 52l12 4-4-8z" fill="#94a3b8" ${S}/></svg>`,
-    lighterfluid: `<svg viewBox="0 0 64 64"><rect x="16" y="20" width="32" height="36" rx="5" fill="#eab308" ${S}/><path d="M28 20l4-12 4 12z" fill="#ef4444" ${S}/><path d="M32 29c5 5 8 9 8 14a8 8 0 0 1-16 0c0-5 3-9 8-14z" fill="#ef4444" ${S}/><path d="M32 36c3 3 4 5 4 7a4 4 0 0 1-8 0c0-2 1-4 4-7z" fill="#fef08a"/></svg>`,
+    gunpowder: `<svg viewBox="0 0 64 64"><rect x="15" y="18" width="34" height="38" rx="9" fill="#334155" ${S}/><rect x="15" y="27" width="34" height="8" fill="#94a3b8" stroke="#121520" stroke-width="2.4"/><rect x="15" y="42" width="34" height="6" fill="#94a3b8" stroke="#121520" stroke-width="2.4"/><path d="M32 18c0-6 6-8 11-7" fill="none" stroke="#eab308" stroke-width="3.5" stroke-linecap="round"/><circle cx="45" cy="11" r="4.5" fill="#f97316" ${S}/><circle cx="45" cy="11" r="2" fill="#fef08a"/><text x="32" y="39" text-anchor="middle" font-size="9" font-weight="900" fill="#facc15">XXX</text></svg>`,
+    extra_finger: `<svg viewBox="0 0 64 64"><!-- Goofy cartoon spare finger with tidy bandaged cuff --><rect x="22" y="10" width="20" height="40" rx="10" fill="#fdba74" ${S}/><rect x="26" y="14" width="12" height="10" rx="4" fill="#ffedd5" stroke="#121520" stroke-width="2.2"/><path d="M25 32h14M26 37h12" stroke="#c2410c" stroke-width="2.4" stroke-linecap="round"/><rect x="19" y="43" width="26" height="12" rx="4" fill="#f8fafc" ${S}/><path d="M25 49h14" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/></svg>`,
+    red_hat: `<svg viewBox="0 0 64 64"><!-- Bright cartoon red cap --><path d="M12 38c0-15 9-24 21-24s19 9 19 24z" fill="#ef4444" ${S}/><path d="M10 38h44c4 0 6 4 4 8H12c-4 0-5-5-2-8z" fill="#dc2626" ${S}/><circle cx="32" cy="14" r="3" fill="#fca5a5" stroke="#121520" stroke-width="2"/><path d="M22 25h20" stroke="#fef08a" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+    bong: `<svg viewBox="0 0 64 64"><circle cx="30" cy="44" r="14" fill="#22d3ee" ${S}/><rect x="24" y="12" width="12" height="24" rx="3" fill="#67e8f9" ${S}/><rect x="21" y="9" width="18" height="5" rx="2" fill="#a5f3fc" ${S}/><path d="M39 40l12-10 4 4-12 10z" fill="#38bdf8" ${S}/><circle cx="27" cy="45" r="3" fill="#e0f2fe"/><circle cx="34" cy="48" r="2.2" fill="#e0f2fe"/><circle cx="48" cy="14" r="5" fill="#e2e8f0" opacity="0.9"/><circle cx="54" cy="10" r="3.5" fill="#f8fafc" opacity="0.9"/></svg>`,
+    blackwater_contract: `<svg viewBox="0 0 64 64"><rect x="11" y="8" width="38" height="48" rx="3" fill="#fef3c7" ${S}/><path d="M18 18h24M18 25h24M18 32h16" stroke="#475569" stroke-width="2.8" stroke-linecap="round"/><rect x="16" y="38" width="22" height="12" rx="2" transform="rotate(-10 27 44)" fill="#ef4444" stroke="#121520" stroke-width="2.4"/><text x="27" y="47.5" text-anchor="middle" font-size="9.5" font-weight="900" transform="rotate(-10 27 44)" fill="#ffffff">BW</text><path d="M44 36l12-14 4 4-12 14-5 1z" fill="#38bdf8" ${S}/></svg>`,
+    vacuum: `<svg viewBox="0 0 64 64"><rect x="16" y="44" width="34" height="10" rx="4" fill="#ef4444" ${S}/><circle cx="22" cy="52" r="4" fill="#1e293b" ${S}/><circle cx="44" cy="52" r="4" fill="#1e293b" ${S}/><path d="M26 44l4-32h10l-2 32z" fill="#38bdf8" ${S}/><path d="M35 12h12v6" fill="none" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/><rect x="20" y="20" width="12" height="22" rx="5" fill="#f97316" ${S}/></svg>`,
+    bed_bugs: `<svg viewBox="0 0 64 64"><rect x="16" y="18" width="32" height="38" rx="7" fill="#bae6fd" opacity="0.92" ${S}/><rect x="20" y="10" width="24" height="8" rx="2" fill="#f59e0b" ${S}/><circle cx="27" cy="34" r="5" fill="#b45309" ${S}/><circle cx="38" cy="43" r="5" fill="#9a3412" ${S}/><circle cx="36" cy="27" r="4" fill="#7c2d12" ${S}/><circle cx="26" cy="33" r="1.4" fill="#ffffff"/><circle cx="37" cy="42" r="1.4" fill="#ffffff"/></svg>`,
+    guns_trikimbo: `<svg viewBox="0 0 64 64"><!-- Wonky Xbox 360 plastic DVD case --><path d="M13 7l39-1 2 51-40 2z" fill="#f8fafc" ${S}/><!-- Bright Xbox 360 lime-green top banner --><path d="M14 7l37-1 1 11-39 1z" fill="#65d428" stroke="#121520" stroke-width="2.4"/><path d="M16 14q16-4 34-2" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><text x="33" y="15.5" text-anchor="middle" font-size="8.5" font-weight="900" font-family="Comic Sans MS, cursive, sans-serif" fill="#121520">360</text><!-- Dusty tan desert cover art --><path d="M15 18l36-1 1 38-36 1z" fill="#cbb074" stroke="#121520" stroke-width="2"/><!-- Crude blocky soldier silhouette holding wonky guns --><circle cx="33" cy="24" r="3.6" fill="#292524"/><rect x="28" y="28" width="10" height="11" rx="1.5" fill="#44403c"/><path d="M28 31l-7 3M38 31l7 2M30 39l-2 7M36 39l2 7" stroke="#292524" stroke-width="2.8" stroke-linecap="round"/><path d="M18 33l5-1M43 32l6-1M33 34l6 4" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round"/><!-- Hand-scrawled MW2 text --><text x="33" y="53" text-anchor="middle" font-size="13.5" font-weight="900" font-family="Comic Sans MS, cursive, sans-serif" fill="#121520" stroke="#fde047" stroke-width="0.8">MW2</text></svg>`,
 
-    // --- BONUS MALL ITEMS ---
+    // --- 6 NON-HACKJOB UTILITY ITEMS ---
     slushie: `<svg viewBox="0 0 64 64"><path d="M18 24h28l-5 32H23z" fill="#06b6d4" ${S}/><path d="M16 24c0-9 32-9 32 0z" fill="#ec4899" ${S}/><path d="M36 10l6 2-6 16" fill="none" stroke="#fde047" stroke-width="4" stroke-linecap="round"/></svg>`,
     coupons: `<svg viewBox="0 0 64 64"><rect x="10" y="18" width="44" height="28" rx="4" fill="#fbbf24" ${S}/><path d="M22 18v28" stroke="#121520" stroke-width="3" stroke-dasharray="4 4"/><text x="38" y="38" text-anchor="middle" font-size="18" font-weight="900" fill="#121520">%</text></svg>`,
-    magnet: `<svg viewBox="0 0 64 64"><path d="M16 14v22a16 16 0 0 0 32 0V14h-10v22a6 6 0 0 1-12 0V14z" fill="#ef4444" ${S}/><rect x="16" y="14" width="10" height="9" fill="#e2e8f0" ${S}/><rect x="38" y="14" width="10" height="9" fill="#e2e8f0" ${S}/></svg>`,
-    fryer: `<svg viewBox="0 0 64 64"><rect x="12" y="24" width="40" height="28" rx="5" fill="#f97316" ${S}/><rect x="18" y="16" width="28" height="10" rx="3" fill="#facc15" ${S}/><circle cx="26" cy="38" r="4" fill="#fef08a"/><circle cx="38" cy="35" r="3" fill="#fef08a"/></svg>`,
     smoothie: `<svg viewBox="0 0 64 64"><path d="M20 22h24l-4 34H24z" fill="#e11d48" ${S}/><circle cx="32" cy="20" r="10" fill="#fb7185" ${S}/><line x1="36" y1="8" x2="32" y2="22" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/></svg>`,
+    nitro_wheels: `<svg viewBox="0 0 64 64"><path d="M6 32c5-6 12-6 18-1-6 6-12 7-18 1z" fill="#f97316" ${S}/><path d="M12 42c4-4 10-4 14 0-4 4-10 4-14 0z" fill="#fde047" ${S}/><circle cx="40" cy="36" r="16" fill="#334155" ${S}/><circle cx="40" cy="36" r="8" fill="#22d3ee" ${S}/><circle cx="40" cy="36" r="3" fill="#fef08a"/><rect x="33" y="12" width="14" height="8" rx="2" fill="#94a3b8" ${S}/></svg>`,
     buffet: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="46" rx="24" ry="8" fill="#fbbf24" ${S}/><path d="M12 44c0-16 40-16 40 0z" fill="#fde047" ${S}/><circle cx="32" cy="24" r="5" fill="#f59e0b" ${S}/></svg>`,
-    microwave: `<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="4" fill="#cbd5e1" ${S}/><rect x="13" y="22" width="26" height="20" rx="2" fill="#0ea5e9" ${S}/><path d="M24 25l-4 7h5l-3 7 8-9h-5z" fill="#fde047"/><circle cx="48" cy="28" r="3" fill="#ef4444"/><circle cx="48" cy="37" r="3" fill="#22c55e"/></svg>`,
     vip: `<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="6" fill="#a855f7" ${S}/><polygon points="32,20 35,29 45,29 37,35 40,44 32,38 24,44 27,35 19,29 29,29" fill="#fde047" ${S}/></svg>`,
 
-    // --- 4 ITEM+ITEM HACKJOB ICONS ---
-    chrome_inhaler: `<svg viewBox="0 0 64 64"><path d="M36 8c11 4 20 13 20 24 0 11-8 17-16 14 4-4 4-9 0-12 4-5 3-13-4-26z" fill="#f97316" ${S}/><path d="M40 16c5 3 9 8 9 14 0 5-3 8-7 8 2-3 2-6 0-9z" fill="#fde047"/><rect x="10" y="24" width="24" height="32" rx="5" fill="#e2e8f0" ${S}/><rect x="16" y="15" width="12" height="9" rx="2" fill="#94a3b8" ${S}/><rect x="14" y="34" width="16" height="12" rx="2" fill="#ef4444" stroke="#121520" stroke-width="2.4"/><path d="M22 36c3 2 4 4 4 6a4 4 0 0 1-8 0c0-2 1-4 4-6z" fill="#fde047"/></svg>`,
-    taser_rig: `<svg viewBox="0 0 64 64"><rect x="10" y="20" width="44" height="34" rx="5" fill="#1e293b" ${S}/><rect x="8" y="31" width="48" height="10" rx="2" fill="#cbd5e1" ${S}/><rect x="15" y="12" width="10" height="8" rx="2" fill="#ef4444" ${S}/><rect x="39" y="12" width="10" height="8" rx="2" fill="#38bdf8" ${S}/><path d="M35 14l-11 16h9l-5 16 14-18h-9z" fill="#fde047" ${S}/><path d="M6 16l6 4-4 6M58 18l-6 4 4 6" fill="none" stroke="#38bdf8" stroke-width="3.2" stroke-linecap="round"/></svg>`,
-    turbo_heelys: `<svg viewBox="0 0 64 64"><path d="M6 34c4-4 10-4 14 0-5 5-9 6-14 0z" fill="#22d3ee" ${S}/><path d="M16 34c0-10 8-17 15-17l10 11 14 4c4 1 5 5 4 10H16z" fill="#ec4899" ${S}/><rect x="14" y="42" width="44" height="7" rx="3" fill="#f8fafc" ${S}/><circle cx="24" cy="51" r="6" fill="#22d3ee" ${S}/><circle cx="24" cy="51" r="2.2" fill="#fde047"/><circle cx="48" cy="51" r="5" fill="#facc15" ${S}/><path d="M26 25h8M29 30h8" stroke="#fde047" stroke-width="3" stroke-linecap="round"/></svg>`,
-    aimbot_scope: `<svg viewBox="0 0 64 64"><path d="M14 28h12l3 26H17z" fill="#475569" ${S}/><path d="M36 28h12l3 26H39z" fill="#64748b" ${S}/><rect x="11" y="14" width="42" height="18" rx="6" fill="#334155" ${S}/><rect x="24" y="16" width="16" height="16" rx="2" fill="#cbd5e1" ${S}/><circle cx="20" cy="23" r="6" fill="#38bdf8" ${S}/><circle cx="44" cy="23" r="6" fill="#fb923c" ${S}/><path d="M44 17v12M38 23h12" stroke="#fef08a" stroke-width="2.4" stroke-linecap="round"/></svg>`,
-
-    // --- DUAL-WIELD / TRIKIMBO / BRASS KNUCKLES / GUNS GORO ICONS ---
-    guns_trikimbo: `<svg viewBox="0 0 64 64"><!-- Wonky Xbox 360 plastic DVD case --><path d="M13 7l39-1 2 51-40 2z" fill="#f8fafc" ${S}/><!-- Bright Xbox 360 lime-green top banner --><path d="M14 7l37-1 1 11-39 1z" fill="#65d428" stroke="#121520" stroke-width="2.4"/><path d="M16 14q16-4 34-2" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><text x="33" y="15.5" text-anchor="middle" font-size="8.5" font-weight="900" font-family="Comic Sans MS, cursive, sans-serif" fill="#121520">360</text><!-- Dusty tan desert cover art --><path d="M15 18l36-1 1 38-36 1z" fill="#cbb074" stroke="#121520" stroke-width="2"/><!-- Crude blocky soldier silhouette holding wonky guns --><circle cx="33" cy="24" r="3.6" fill="#292524"/><rect x="28" y="28" width="10" height="11" rx="1.5" fill="#44403c"/><path d="M28 31l-7 3M38 31l7 2M30 39l-2 7M36 39l2 7" stroke="#292524" stroke-width="2.8" stroke-linecap="round"/><path d="M18 33l5-1M43 32l6-1M33 34l6 4" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round"/><!-- Hand-scrawled MW2 text --><text x="33" y="53" text-anchor="middle" font-size="13.5" font-weight="900" font-family="Comic Sans MS, cursive, sans-serif" fill="#121520" stroke="#fde047" stroke-width="0.8">MW2</text></svg>`,
-    brass_knuckles: `<svg viewBox="0 0 64 64"><path d="M9 31c0-9 5-14 12-14h22c7 0 12 5 12 14 0 5-3 9-7 11l-4 7H20l-4-7c-4-2-7-6-7-11z" fill="#facc15" ${S}/><rect x="20" y="42" width="24" height="7" rx="3" fill="#ca8a04" ${S}/><circle cx="17.5" cy="29" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="27.2" cy="27.5" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="36.8" cy="27.5" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="46.5" cy="29" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><path d="M18 20h10M37 20h8" stroke="#fef9c3" stroke-width="2.4" stroke-linecap="round"/></svg>`,
-    guns_goro: `<svg viewBox="0 0 64 64"><!-- Buff 4-armed Goro torso --><circle cx="32" cy="14" r="6.5" fill="#d97706" ${S}/><path d="M22 21h20l-3 26H25z" fill="#b45309" ${S}/><!-- Upper Left & Right Arms + Smoking Guns --><path d="M23 24L11 19M41 24l12-5" stroke="#d97706" stroke-width="6.5" stroke-linecap="round"/><rect x="4" y="13" width="11" height="5.5" rx="1.5" fill="#475569" ${S}/><rect x="49" y="13" width="11" height="5.5" rx="1.5" fill="#475569" ${S}/><!-- Lower Left & Right Arms + Smoking Guns --><path d="M24 35L11 39M40 35l13 4" stroke="#d97706" stroke-width="6.5" stroke-linecap="round"/><rect x="4" y="36" width="11" height="5.5" rx="1.5" fill="#64748b" ${S}/><rect x="49" y="36" width="11" height="5.5" rx="1.5" fill="#64748b" ${S}/><!-- 4 Muzzle Flashes! --><circle cx="4" cy="15.5" r="3" fill="#fde047"/><circle cx="60" cy="15.5" r="3" fill="#fde047"/><circle cx="4" cy="38.5" r="3" fill="#fb923c"/><circle cx="60" cy="38.5" r="3" fill="#fb923c"/><!-- Belt --><rect x="23" y="42" width="18" height="5" rx="1.5" fill="#ef4444" ${S}/></svg>`,
+    // --- 11 SMALL STACKABLE PICKUPS ("SNACKS & TRINKETS", SLOT-FREE!) ---
+    snack_crumbs: `<svg viewBox="0 0 64 64"><polygon points="14,44 26,20 38,44" fill="#f59e0b" ${S}/><polygon points="32,48 44,24 54,48" fill="#fbbf24" ${S}/><circle cx="22" cy="50" r="4" fill="#d97706" ${S}/><circle cx="44" cy="18" r="3.5" fill="#fde047" ${S}/></svg>`,
+    sneaker_lace: `<svg viewBox="0 0 64 64"><path d="M16 44c4-14 14-24 16-24s12 10 16 24" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="22" cy="24" rx="10" ry="6" transform="rotate(-24 22 24)" fill="none" stroke="#f472b6" stroke-width="5"/><ellipse cx="42" cy="24" rx="10" ry="6" transform="rotate(24 42 24)" fill="none" stroke="#f472b6" stroke-width="5"/><circle cx="32" cy="26" r="5" fill="#facc15" ${S}/></svg>`,
+    lucky_penny: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="#d97706" ${S}/><circle cx="32" cy="32" r="14" fill="#f59e0b" stroke="#121520" stroke-width="2.2"/><text x="32" y="38" text-anchor="middle" font-size="16" font-weight="900" fill="#fef3c7">1¢</text><path d="M50 10l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#fef08a"/></svg>`,
+    rubber_band: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="32" rx="22" ry="11" transform="rotate(-24 32 32)" fill="none" stroke="#121520" stroke-width="11"/><ellipse cx="32" cy="32" rx="22" ry="11" transform="rotate(-24 32 32)" fill="none" stroke="#facc15" stroke-width="5.5"/></svg>`,
+    mall_map_scrap: `<svg viewBox="0 0 64 64"><polygon points="8,16 26,12 40,18 56,12 56,48 40,54 24,48 8,52" fill="#e2e8f0" ${S}/><path d="M24 12v36M40 18v36" stroke="#94a3b8" stroke-width="2.5"/><circle cx="32" cy="32" r="5" fill="#ef4444" ${S}/></svg>`,
+    band_aid_box: `<svg viewBox="0 0 64 64"><rect x="8" y="23" width="48" height="18" rx="9" transform="rotate(-28 32 32)" fill="#fdba74" ${S}/><rect x="24" y="24" width="16" height="16" rx="2" transform="rotate(-28 32 32)" fill="#fef3c7" stroke="#121520" stroke-width="2.4"/><circle cx="29" cy="30" r="1.5" fill="#9a3412"/><circle cx="35" cy="34" r="1.5" fill="#9a3412"/></svg>`,
+    shiny_button: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="#38bdf8" ${S}/><circle cx="32" cy="32" r="14" fill="#7dd3fc" stroke="#121520" stroke-width="2.2"/><circle cx="27" cy="27" r="2.6" fill="#121520"/><circle cx="37" cy="27" r="2.6" fill="#121520"/><circle cx="27" cy="37" r="2.6" fill="#121520"/><circle cx="37" cy="37" r="2.6" fill="#121520"/></svg>`,
+    gum_wad: `<svg viewBox="0 0 64 64"><path d="M16 34c-2-10 8-18 18-16 10-4 20 6 18 16 4 8-4 18-16 16-10 4-22-4-20-16z" fill="#f472b6" ${S}/><circle cx="26" cy="28" r="3.5" fill="#fbcfe8"/></svg>`,
+    orbiting_fork: `<svg viewBox="0 0 64 64"><path d="M22 10v16c0 5 4 8 10 8s10-3 10-8V10" fill="none" stroke="#e2e8f0" stroke-width="4.5" stroke-linecap="round"/><path d="M32 10v44" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/><path d="M27 10v14M37 10v14" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="32" r="25" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 5"/></svg>`,
+    party_popper: `<svg viewBox="0 0 64 64"><polygon points="10,54 24,22 42,40" fill="#f43f5e" ${S}/><path d="M22 26l16 16" stroke="#fde047" stroke-width="4"/><circle cx="42" cy="18" r="4" fill="#38bdf8" ${S}/><circle cx="52" cy="26" r="4" fill="#4ade80" ${S}/><circle cx="36" cy="10" r="3.5" fill="#facc15" ${S}/></svg>`,
+    mini_mousetrap: `<svg viewBox="0 0 64 64"><rect x="10" y="22" width="44" height="24" rx="4" fill="#d97706" ${S}/><rect x="28" y="22" width="18" height="24" rx="2" fill="none" stroke="#94a3b8" stroke-width="4"/><polygon points="15,38 25,26 29,38" fill="#fde047" ${S}/></svg>`,
 
     // --- FALLBACK ---
     tome: `<svg viewBox="0 0 64 64"><path d="M14 12h34a4 4 0 0 1 4 4v34a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="#3b82f6" ${S}/><path d="M18 12v42" stroke="#121520" stroke-width="3.2"/><rect x="24" y="22" width="20" height="10" rx="2" fill="#fde047" ${S}/></svg>`
@@ -277,7 +284,7 @@
   }
 
   // =========================================================================
-  // 2. GROUNDED ARSENAL + 8 WEAPON HACKJOBS + 4 ITEM HACKJOBS + CHEEKY RARITIES
+  // 2. DATA TABLES: 9 WEAPONS, 9 HACKJOBS, CATALYSTS, UTILITIES & PICKUPS
   // =========================================================================
   const MAX_WEAPONS = 2;
   const MAX_ITEMS = 4;
@@ -291,167 +298,238 @@
     hackjob: { name: 'HACKJOB!', mult: 3.5,  hex: '#ffd038', bg: 'from-orange-900/95 via-amber-950/95 to-slate-950', border: '#ffd038' },
   };
 
+  // 9 BASE WEAPONS (all behaviour tunables in data!)
   const WEAPONS = {
     shotgun: {
-      id: 'shotgun', icon: 'shotgun', name: 'Pump Shotgun', tag: 'SHOTGUN',
-      desc: 'Heavy 12-gauge spread that blasts store doorways wide open with punchy knockback.',
+      id: 'shotgun', icon: 'shotgun', name: 'Shotgun', tag: 'SPREAD',
+      desc: 'Cone of 6 pellets, short range, slow fire with punchy knockback.',
       color: [1.0, 0.56, 0.16], hex: '#ff8f29',
-      dmg: 18, cd: 0.84, range: 16, speed: 38, size: 1.0, kb: 11.0, count: 5, bounces: 0, pierce: 0,
-      catalyst: 'spraypaint',
-      hackjob: {
-        id: 'dragons_breath', icon: 'dragons_breath', name: "Dragon's Breath Shotgun", tag: 'HACKJOB • INFERNO',
-        desc: 'Piercing flaming magnesium shells that torch whole hallways and leave sizzling ember puddles!',
-        color: [1.0, 0.34, 0.06], hex: '#ff5714',
-        dmg: 34, cd: 0.68, range: 21, speed: 42, size: 1.25, kb: 13.5, count: 7, bounces: 0, pierce: 5, leavesEmbers: true
-      }
+      dmg: 14, cd: 0.90, range: 15, speed: 38, size: 1.0, kb: 10.5, count: 6, spread: 0.62, life: 0.40, pierce: 0, rad: 0.28,
+      isGun: true, isHeavy: true
     },
-    revolver: {
-      id: 'revolver', icon: 'revolver', name: 'Six-Shooter Revolver', tag: 'RICOCHET',
-      desc: 'Crisp high-caliber revolver firing aimed lead slugs that ricochet between zombies.',
-      color: [0.22, 0.94, 1.0], hex: '#38f0ff',
-      dmg: 25, cd: 0.48, range: 26, speed: 48, size: 1.0, kb: 4.5, count: 1, bounces: 2, pierce: 0,
-      catalyst: 'battery',
-      hackjob: {
-        id: 'volt_fanner', icon: 'volt_fanner', name: 'Volt-Fanner Rail Revolver', tag: 'HACKJOB • RAILGUN',
-        desc: 'Overvolted 12V rail slugs with 5x ricochet and crackling chain-lightning arcs on every hit!',
-        color: [0.35, 0.96, 1.0], hex: '#38f8ff',
-        dmg: 46, cd: 0.32, range: 32, speed: 62, size: 1.2, kb: 6.5, count: 2, bounces: 5, pierce: 0, chainLightning: true
-      }
+    pistol: {
+      id: 'pistol', icon: 'pistol', name: 'Pistol', tag: 'SIDEARM',
+      desc: 'Single shot, fast, accurate, low damage sidearm.',
+      color: [0.35, 0.90, 1.0], hex: '#38bdf8',
+      dmg: 16, cd: 0.28, range: 26, speed: 54, size: 0.9, kb: 3.5, count: 1, spread: 0.03, life: 0.56, pierce: 0, rad: 0.24,
+      isGun: true
     },
-    baton: {
-      id: 'baton', icon: 'baton', name: 'Shock Baton', tag: '360° SHOCK',
-      desc: 'Discharges a high-voltage mall security shock ring around you, frying and shoving mobs.',
-      color: [0.38, 0.78, 1.0], hex: '#61c7ff',
-      dmg: 18, cd: 0.56, range: 5.8, speed: 0, size: 1.0, kb: 7.5, count: 1, bounces: 0, pierce: 99, isAura: true,
-      catalyst: 'ducttape',
-      hackjob: {
-        id: 'tesla_pole', icon: 'tesla_pole', name: 'Tesla Riot Pole', tag: 'HACKJOB • TESLA',
-        desc: 'Massive crackling shock ring PLUS 4 permanent orbiting arc coils zapping everything nearby!',
-        color: [0.48, 0.92, 1.0], hex: '#6beeff',
-        dmg: 34, cd: 0.44, range: 8.6, speed: 0, size: 1.35, kb: 10.5, count: 4, bounces: 0, pierce: 99, isAura: true, hasArcCoils: true
-      }
+    brass_knuckles: {
+      id: 'brass_knuckles', icon: 'brass_knuckles', name: 'Brass Knuckles', tag: 'MELEE COMBO',
+      desc: 'Short-range 3-hit melee punch combo with high DPS sweeping an arc in front.',
+      color: [1.0, 0.84, 0.18], hex: '#facc15',
+      dmg: 32, cd: 0.34, range: 4.3, arcRad: 1.50, speed: 0, size: 1.0, kb: 8.5, count: 1, pierce: 99,
+      isMeleeArc: true, comboMax: 3, comboFinisherMult: 1.45
     },
-    hatchet: {
-      id: 'hatchet', icon: 'hatchet', name: 'Hardware Hatchet', tag: 'BOOMERANG',
-      desc: 'Hurls spinning hardware-store hatchets that cleave straight through lines and return!',
-      color: [0.98, 0.86, 0.26], hex: '#fae042',
-      dmg: 24, cd: 0.78, range: 19, speed: 27, size: 1.15, kb: 5.0, count: 2, bounces: 0, pierce: 99, isBoomerang: true,
-      catalyst: 'sneakers',
-      hackjob: {
-        id: 'chainsaw_boom', icon: 'chainsaw_boom', name: 'Chainsaw Boomerang', tag: 'HACKJOB • SHREDDER',
-        desc: 'Unleashes a wide storm of revving mini-chainsaws that saw back and forth through entire hordes!',
-        color: [1.0, 0.24, 0.30], hex: '#ff3b4a',
-        dmg: 44, cd: 0.58, range: 24, speed: 30, size: 1.65, kb: 7.5, count: 4, bounces: 0, pierce: 99, isBoomerang: true, isChainsaw: true
-      }
+    sniper: {
+      id: 'sniper', icon: 'sniper', name: 'Sniper', tag: 'PIERCE',
+      desc: 'Slow, huge damage high-velocity shot that pierces 1 zombie.',
+      color: [0.92, 0.96, 1.0], hex: '#e2e8f0',
+      dmg: 62, cd: 1.25, range: 38, speed: 74, size: 1.05, kb: 10.0, count: 1, spread: 0.01, life: 0.62, pierce: 1, rad: 0.28,
+      isGun: true, isHeavy: true
+    },
+    ar: {
+      id: 'ar', icon: 'ar', name: 'AR', tag: 'FULL-AUTO',
+      desc: 'Medium-rate full-auto rifle with steady, reliable hallway fire.',
+      color: [0.98, 0.82, 0.34], hex: '#fbbf24',
+      dmg: 18, cd: 0.22, range: 28, speed: 56, size: 0.95, kb: 4.0, count: 1, spread: 0.06, life: 0.56, pierce: 0, rad: 0.25,
+      isGun: true
     },
     smg: {
-      id: 'smg', icon: 'smg', name: '9mm SMG', tag: 'RAPID FIRE',
-      desc: 'Fast-cycling compact 9mm submachine gun spraying piercing hallway bursts.',
-      color: [0.98, 0.80, 0.30], hex: '#fbcc4c',
-      dmg: 14, cd: 0.20, range: 22, speed: 46, size: 0.9, kb: 3.0, count: 1, bounces: 0, pierce: 2,
-      catalyst: 'doublemag',
-      hackjob: {
-        id: 'bullet_hose', icon: 'bullet_hose', name: 'Twin-Taped Bullet Hose', tag: 'HACKJOB • BULLET STORM',
-        desc: 'Relentless twin-barrel stream of hyper-velocity piercing lead that melts whole concourses!',
-        color: [1.0, 0.90, 0.28], hex: '#ffe647',
-        dmg: 22, cd: 0.11, range: 26, speed: 54, size: 1.05, kb: 4.5, count: 2, bounces: 0, pierce: 5, isTwinStream: true
-      }
+      id: 'smg', icon: 'smg', name: 'SMG', tag: 'BULLET HOSE',
+      desc: 'Very fast fire rate, low damage per shot, lively spray spread.',
+      color: [0.98, 0.88, 0.42], hex: '#fde047',
+      dmg: 10, cd: 0.11, range: 21, speed: 48, size: 0.88, kb: 2.4, count: 1, spread: 0.22, life: 0.46, pierce: 0, rad: 0.22,
+      isGun: true
     },
-    rifle: {
-      id: 'rifle', icon: 'rifle', name: 'Hunting Rifle', tag: 'PIERCE SNIPER',
-      desc: 'High-impact bolt-action rifle punching straight through zombie columns with high crit power.',
-      color: [0.95, 0.95, 1.0], hex: '#e2e8f0',
-      dmg: 46, cd: 1.05, range: 34, speed: 66, size: 1.1, kb: 9.0, count: 1, bounces: 0, pierce: 6,
-      catalyst: 'binoculars',
-      hackjob: {
-        id: 'mall_cannon', icon: 'mall_cannon', name: 'Anti-Materiel Mall Cannon', tag: 'HACKJOB • .50 CAL',
-        desc: 'Corridor-piercing .50-cal rail rounds that detonate in explosive shockwaves on EVERY zombie hit!',
-        color: [1.0, 0.30, 0.42], hex: '#ff4d6a',
-        dmg: 82, cd: 0.82, range: 42, speed: 78, size: 1.4, kb: 14.0, count: 1, bounces: 0, pierce: 14, pierceExplode: true
-      }
+    grenade_launcher: {
+      id: 'grenade_launcher', icon: 'grenade_launcher', name: 'Grenade Launcher', tag: 'LOBBED AOE',
+      desc: 'Lobs arcing grenades toward your reticle for chunky AoE explosions.',
+      color: [0.64, 0.92, 0.24], hex: '#84cc16',
+      dmg: 44, cd: 1.15, range: 21, speed: 24, size: 1.15, kb: 11.0, count: 1, blastRad: 4.5, arcHeight: 3.4, rad: 0.40,
+      isGrenade: true, isHeavy: true
     },
-    nailgun: {
-      id: 'nailgun', icon: 'nailgun', name: 'Framing Nail Gun', tag: 'BURST SALVO',
-      desc: 'Pneumatic hardware nailer firing rapid fan bursts of hardened framing nails.',
-      color: [1.0, 0.78, 0.12], hex: '#facc15',
-      dmg: 15, cd: 0.42, range: 20, speed: 42, size: 0.92, kb: 4.2, count: 3, bounces: 0, pierce: 1,
-      catalyst: 'prybar',
-      hackjob: {
-        id: 'rebar_gatling', icon: 'rebar_gatling', name: 'Rebar Gatling Nailer', tag: 'HACKJOB • EXPLOSIVE',
-        desc: 'Spits relentless explosive rebar salvos that blast craters through crowds and minibosses!',
-        color: [1.0, 0.46, 0.14], hex: '#ff7524',
-        dmg: 32, cd: 0.28, range: 25, speed: 48, size: 1.25, kb: 9.5, count: 4, bounces: 0, pierce: 0, isExplosive: true, smallBlast: true
-      }
+    flame_thrower: {
+      id: 'flame_thrower', icon: 'flame_thrower', name: 'Flame Thrower', tag: 'BURN CONE',
+      desc: 'Short roaring flame cone applying continuous burning DoT.',
+      color: [1.0, 0.42, 0.08], hex: '#f97316',
+      dmg: 8, cd: 0.10, range: 9.5, coneHalfAngle: 0.46, speed: 22, size: 1.0, kb: 1.6, count: 2, life: 0.44, pierce: 4, rad: 0.44,
+      burnDmg: 7, burnDur: 2.8, isFlamer: true
     },
-    molotov: {
-      id: 'molotov', icon: 'molotov', name: 'Molotov Cocktail', tag: 'FIRE POOL',
-      desc: 'Lobs flaming bottles toward your reticle that shatter into sizzling burning floor puddles!',
-      color: [1.0, 0.38, 0.08], hex: '#ff6114',
-      dmg: 22, cd: 1.15, range: 19, speed: 22, size: 1.2, kb: 2.5, count: 1, bounces: 0, pierce: 0, isMolotov: true,
-      catalyst: 'lighterfluid',
-      hackjob: {
-        id: 'napalm_soaker', icon: 'napalm_soaker', name: 'Napalm Super-Soaker', tag: 'HACKJOB • BLUE NAPALM',
-        desc: 'Pressurized torrent that coats the mall floor in GIANT blue-flame napalm pools!',
-        color: [0.16, 0.78, 1.0], hex: '#29c7ff',
-        dmg: 36, cd: 0.56, range: 24, speed: 28, size: 1.65, kb: 4.0, count: 2, bounces: 0, pierce: 0, isMolotov: true, isBlueNapalm: true
-      }
+    chastity_belt: {
+      id: 'chastity_belt', icon: 'chastity_belt', name: 'Chastity Belt', tag: 'AURA',
+      desc: 'Defensive aura weapon: damaging steel ring close around you + heavy knockback of touchers.',
+      color: [0.82, 0.88, 0.96], hex: '#cbd5e1',
+      dmg: 20, cd: 0.55, range: 4.4, speed: 0, size: 1.0, kb: 12.5, count: 1, pierce: 99,
+      isAura: true
     }
   };
 
+  // 5 EVOLVED WEAPON HACKJOBS (all start Lv.1 in-place; catalyst consumed)
+  const EVOLVED_WEAPONS = {
+    dragons_breath: {
+      id: 'dragons_breath', baseId: 'shotgun', icon: 'dragons_breath', name: "Dragon's Breath Shotgun", tag: 'HACKJOB • BURNING CONE',
+      desc: 'Igniting magnesium pellets torch a wide burning cone and leave sizzling embers!',
+      color: [1.0, 0.34, 0.06], hex: '#ff5714',
+      dmg: 26, cd: 0.74, range: 19, speed: 42, size: 1.2, kb: 12.5, count: 8, spread: 0.72, life: 0.50, pierce: 3, rad: 0.36,
+      burnDmg: 10, burnDur: 3.2, leavesEmbers: true, isGun: true, isHeavy: true
+    },
+    pistol_pp: {
+      id: 'pistol_pp', baseId: 'pistol', icon: 'pistol_pp', name: 'Pistol +PP', tag: 'HACKJOB • FIREBALL',
+      desc: 'Fires large, slower blazing fireball projectiles with a fiery splash blast!',
+      color: [1.0, 0.44, 0.10], hex: '#fb923c',
+      dmg: 52, cd: 0.48, range: 26, speed: 26, size: 1.35, kb: 9.5, count: 1, spread: 0.03, life: 1.05, pierce: 0, rad: 0.62,
+      blastRad: 3.1, burnDmg: 9, burnDur: 2.6, isFireball: true, isGun: true, isHeavy: true
+    },
+    double_barrel_barrette: {
+      id: 'double_barrel_barrette', baseId: 'sniper', icon: 'double_barrel_barrette', name: 'Double Barrel Barrette', tag: 'HACKJOB • TWIN .50',
+      desc: 'Massive damage, pierces 3 zombies, and alternates two heavy barrels!',
+      color: [1.0, 0.32, 0.42], hex: '#fb7185',
+      dmg: 96, cd: 0.88, range: 44, speed: 84, size: 1.2, kb: 13.5, count: 1, spread: 0.008, life: 0.66, pierce: 3, rad: 0.36,
+      alternatingBarrels: true, barrelOffset: 0.18, isGun: true, isHeavy: true
+    },
+    metal_of_honor: {
+      id: 'metal_of_honor', baseId: 'grenade_launcher', icon: 'metal_of_honor', name: 'Metal of Honor', tag: 'HACKJOB • CHINA LAKE',
+      desc: 'China Lake launcher whose grenades burst into Chinese throwing stars flying in all directions!',
+      color: [0.96, 0.84, 0.24], hex: '#facc15',
+      dmg: 68, cd: 0.92, range: 23, speed: 26, size: 1.25, kb: 12.5, count: 1, blastRad: 5.0, arcHeight: 3.6, rad: 0.46,
+      burstStars: 10, starDmg: 28, starSpeed: 38, starLife: 0.65, starPierce: 1, isGrenade: true, isHeavy: true
+    },
+    horde_hoover: {
+      id: 'horde_hoover', baseId: 'flame_thrower', icon: 'horde_hoover', name: 'Horde Hoover', tag: 'HACKJOB • VACUUM FLAME',
+      desc: 'Swirling inferno cone that PULLS zombies toward you while roasting them alive!',
+      color: [0.84, 0.36, 1.0], hex: '#c084fc',
+      dmg: 13, cd: 0.10, range: 12.5, coneHalfAngle: 0.56, speed: 25, size: 1.2, kb: 0, count: 3, life: 0.52, pierce: 6, rad: 0.54,
+      burnDmg: 11, burnDur: 3.4, pullForce: 15.0, isFlamer: true, isHoover: true
+    }
+  };
+
+  // 9 CATALYST ITEMS + 6 NON-HACKJOB UTILITY ITEMS (all draftable, max 4 item slots)
   const ITEMS = [
-    // 8 HACKJOB CATALYSTS (each clearly paired to a grounded weapon!)
-    { id: 'spraypaint',   icon: 'spraypaint',   name: 'Silver Spraypaint',    rarity: 'common', catalystFor: 'shotgun',  desc: '+28 Max HP. (Comes with a trusty brown paper bag. Witness me! Heal up at Food Courts.)' },
-    { id: 'battery',      icon: 'battery',      name: '12V Car Battery',      rarity: 'decent', catalystFor: 'revolver', desc: '+14% Attack Speed & +8% Crit Chance across all weapons.' },
-    { id: 'ducttape',     icon: 'ducttape',     name: 'Heavy-Duty Duct Tape', rarity: 'common', catalystFor: 'baton',    desc: '+18% Weapon Size/Blast Radius & +16% Knockback.' },
-    { id: 'sneakers',     icon: 'sneakers',     name: 'Bouncy Mall Sneakers', rarity: 'common', catalystFor: 'hatchet',  desc: '+14% Move Speed, +10% snappier Hop impulse & -25% Fall Damage (cushioned soles!).' },
-    { id: 'doublemag',    icon: 'doublemag',    name: 'Taped Double-Mag',     rarity: 'good',   catalystFor: 'smg',      desc: '+1 Projectile Count to EVERY weapon & +8% Attack Speed!' },
-    { id: 'binoculars',   icon: 'binoculars',   name: 'Cracked Binoculars',   rarity: 'decent', catalystFor: 'rifle',    desc: '+14% Crit Chance & +20% Crit Damage.' },
-    { id: 'prybar',       icon: 'prybar',       name: 'Rusty Prybar',         rarity: 'good',   catalystFor: 'nailgun',  desc: '+28% Damage to Mall Cops & Minibosses, plus +13% Base Damage.' },
-    { id: 'lighterfluid', icon: 'lighterfluid', name: 'Lighter Fluid Can',    rarity: 'decent', catalystFor: 'molotov',  desc: '+15% All Weapon Damage & +16% Fire/Explosion Radius.' },
-    // BONUS MALL ITEMS
-    { id: 'slushie',   icon: 'slushie',   name: 'Neon Energy Slushie',    rarity: 'common', desc: '+10% Move Speed, faster Slide speed, +15% Airborne Damage & -30% Fall Damage!' },
-    { id: 'coupons',   icon: 'coupons',   name: 'Mall Coupon Book',       rarity: 'common', desc: '+22% XP Gain from every zombie fed lead.' },
-    { id: 'magnet',    icon: 'magnet',    name: 'Security Tag Magnet',    rarity: 'common', desc: '+2.2 XP Vacuum Pickup Radius.' },
-    { id: 'fryer',     icon: 'fryer',     name: 'Deep Fryer Oil',         rarity: 'good',   desc: '18% chance on hit to explode zombies in sizzling grease AoE!' },
-    { id: 'smoothie',  icon: 'smoothie',  name: 'Berry Blast Smoothie',   rarity: 'good',   desc: '+14% Attack Speed & +10% Move Speed per level! Pure sugar rush, zero HP healing.' },
-    { id: 'buffet',    icon: 'buffet',    name: 'THE GOLDEN BUFFET',      rarity: 'ohwow',  desc: '+1–2 Projectiles, +22% Damage & +18% Attack Speed!' },
-    { id: 'microwave', icon: 'microwave', name: 'Overclocked Microwave',  rarity: 'nice',   desc: '22% chance on kill to zap nearby zombies with chain lightning!' },
-    { id: 'vip',       icon: 'vip',       name: 'VIP Mall Pass',          rarity: 'ohwow',  desc: '+25% Luck, +14% Damage, +6% Speed & +1 Bonus Level on equip!' },
-    { id: 'guns_trikimbo',  icon: 'guns_trikimbo',  name: 'Guns Trikimbo',  rarity: 'good',   desc: 'Sprouts a 3rd arm from your gut firing a live-scaling copied weapon! (+8% extra-arm dmg/lv)' },
-    { id: 'brass_knuckles', icon: 'brass_knuckles', name: 'Brass Knuckles', rarity: 'decent', desc: '+12% All Weapon Damage, +18% Knockback & +4 Thorns.' }
+    // --- 9 HACKJOB CATALYSTS (each has a small useful passive before HackJob!) ---
+    { id: 'spraypaint',          icon: 'spraypaint',          name: 'Silver Spraypaint',   rarity: 'common', catalystFor: 'shotgun',          desc: '+24 Max HP. (Comes with a trusty brown paper bag. Witness me! Heal up at Food Courts.)' },
+    { id: 'gunpowder',           icon: 'gunpowder',           name: 'Gunpowder',           rarity: 'common', catalystFor: 'pistol',           desc: '+10% All Weapon Damage & +10% Blast Radius.' },
+    { id: 'extra_finger',        icon: 'extra_finger',        name: 'Extra Finger',        rarity: 'decent', catalystFor: 'sniper',           desc: '+10% Attack Speed & +8% Crit Chance. (Slightly wiggly.)' },
+    { id: 'red_hat',             icon: 'red_hat',             name: 'Red Hat',             rarity: 'common', catalystFor: 'ar',               desc: '+8% Luck & +6% Attack Speed.' },
+    { id: 'bong',                icon: 'bong',                name: 'Bong',                rarity: 'decent', catalystFor: 'smg',              desc: '+20 Max HP & +5% Armor. (Chill vibes; heal up at Food Courts.)' },
+    { id: 'blackwater_contract', icon: 'blackwater_contract', name: 'Blackwater Contract', rarity: 'good',   catalystFor: 'grenade_launcher', desc: '+12% All Weapon Damage & +18% Damage to Mall Cops & Minibosses.' },
+    { id: 'vacuum',              icon: 'vacuum',              name: 'Vacuum',              rarity: 'common', catalystFor: 'flame_thrower',    desc: '+2.4 XP Pickup Radius & +6% Move Speed.' },
+    { id: 'bed_bugs',            icon: 'bed_bugs',            name: 'Bed Bugs',            rarity: 'decent', catalystFor: 'chastity_belt',    desc: '+8 Thorns damage to touchers & +8% Weapon Size/Area.' },
+    { id: 'guns_trikimbo',       icon: 'guns_trikimbo',       name: 'Guns Trikimbo',       rarity: 'good',   catalystFor: 'brass_knuckles',   desc: 'Sprouts a 3rd arm from your gut firing a live-scaling copied weapon! (+8% extra-arm dmg/lv)' },
+
+    // --- 6 NON-HACKJOB UTILITY ITEMS ---
+    { id: 'slushie',      icon: 'slushie',      name: 'Energy Slushie',      rarity: 'common', desc: '+10% Move Speed, faster Slide, +15% Airborne Damage & -30% Fall Damage!' },
+    { id: 'coupons',      icon: 'coupons',      name: 'Coupon Book',         rarity: 'common', desc: '+22% XP Gain from every zombie fed lead.' },
+    { id: 'smoothie',     icon: 'smoothie',     name: 'Berry Blast Smoothie',rarity: 'good',   desc: '+14% Attack Speed & +10% Move Speed per level! Pure sugar rush, zero HP healing.' },
+    { id: 'nitro_wheels', icon: 'nitro_wheels', name: 'Nitro Cart Wheels',   rarity: 'decent', desc: '+15% Move Speed, +25% Slide Boost & +10% snappier Hop impulse!' },
+    { id: 'buffet',       icon: 'buffet',       name: 'Golden Buffet',       rarity: 'ohwow',  desc: '+1–2 Projectiles, +22% Damage & +18% Attack Speed!' },
+    { id: 'vip',          icon: 'vip',          name: 'VIP Mall Pass',       rarity: 'ohwow',  desc: '+25% Luck, +14% Damage, +6% Speed & +1 Bonus Level on equip!' }
   ];
 
-  // 5 ITEM + ITEM HACKJOB RECIPES (standard Lv.2+; Guns Goro requires Lv.3+ BOTH! Consumes both -> frees 1 item slot!)
-  const ITEM_HACKJOBS = [
+  // 4 EVOLVED ITEM HACKJOBS (weapon + catalyst -> item; both weapon & catalyst consumed!)
+  const HACKJOB_ITEMS = [
     {
-      id: 'chrome_inhaler', icon: 'chrome_inhaler', name: 'Chrome Inferno Inhaler',
-      ingredients: ['spraypaint', 'lighterfluid'], reqLevels: [2, 2], isHackJob: true,
-      desc: 'Lv.1: +60 Max HP (heal up at Food Courts!), +20% Damage & fiery explosion on kill! Levels up with rarity boosts.'
+      id: 'hunky_suit', icon: 'hunky_suit', name: 'HUNKY SUIT', isHackJob: true,
+      desc: 'Lv.1: Very slow HP regen (~0.5 HP/s, scaling w/ upgrades; NO lifesteal) + 14% Armor! Food Courts stay main heal.'
     },
     {
-      id: 'taser_rig', icon: 'taser_rig', name: 'Overcharged Taser Rig',
-      ingredients: ['battery', 'ducttape'], reqLevels: [2, 2], isHackJob: true,
-      desc: 'Lv.1: +28% Attack Speed, +25% Weapon Size/Area & crackling chain-lightning arcs! Levels up with rarity boosts.'
+      id: 'nanotech', icon: 'nanotech', name: 'NanoTech', isHackJob: true,
+      desc: 'Lv.1: 45 regenerating Energy Shield absorbing damage + 18 Thorns blasting touchers! Scales with upgrades.'
     },
     {
-      id: 'turbo_heelys', icon: 'turbo_heelys', name: 'Turbo Heelys',
-      ingredients: ['sneakers', 'slushie'], reqLevels: [2, 2], isHackJob: true,
-      desc: 'Lv.1: +25% Move Speed, +35% Airborne Damage, -50% Fall Damage & 1 crisp mid-air hop! Levels up with rarity boosts.'
+      id: 'gods_gift', icon: 'gods_gift', name: "GOD'S GIFT", isHackJob: true,
+      desc: 'Lv.1: Spawns a cartoon diaper baby companion crawling after you & shooting a pistol at zombies! Upgrades boost speed, fire rate, dmg & Lucky rolls add extra babies (up to 4)!'
     },
     {
-      id: 'aimbot_scope', icon: 'aimbot_scope', name: 'Duct-Tape Aimbot Scope',
-      ingredients: ['doublemag', 'binoculars'], reqLevels: [2, 2], isHackJob: true,
-      desc: 'Lv.1: +2 Projectiles, +22% Crit Chance & +45% Crit Damage! Levels up with rarity boosts.'
-    },
-    {
-      id: 'guns_goro', icon: 'guns_goro', name: 'Guns Goro',
-      ingredients: ['guns_trikimbo', 'brass_knuckles'], reqLevels: [3, 3], isHackJob: true,
-      desc: 'Lv.1: Sprouts 2 LOWER GORO ARMS firing live-scaling copies of BOTH equipped weapons (+10% extra-arm dmg/lv)!'
+      id: 'guns_goro', icon: 'guns_goro', name: 'Guns Goro', isHackJob: true,
+      desc: 'Lv.1: 4 ARMS — copies BOTH equipped weapons into a second lower pair of arms (+10% extra-arm dmg/lv)!'
     }
   ];
 
+  // AUTHORITATIVE 9 HACKJOB RECIPES TABLE
+  const HACKJOBS = [
+    { id: 'dragons_breath',         weapon: 'shotgun',          catalyst: 'spraypaint',          reqWeaponLv: 3, reqCatalystLv: 1, resultType: 'weapon', resultId: 'dragons_breath' },
+    { id: 'pistol_pp',              weapon: 'pistol',           catalyst: 'gunpowder',           reqWeaponLv: 3, reqCatalystLv: 1, resultType: 'weapon', resultId: 'pistol_pp' },
+    { id: 'double_barrel_barrette', weapon: 'sniper',           catalyst: 'extra_finger',        reqWeaponLv: 3, reqCatalystLv: 1, resultType: 'weapon', resultId: 'double_barrel_barrette' },
+    { id: 'hunky_suit',             weapon: 'smg',              catalyst: 'bong',                reqWeaponLv: 3, reqCatalystLv: 1, resultType: 'item',   resultId: 'hunky_suit' },
+    { id: 'metal_of_honor',         weapon: 'grenade_launcher', catalyst: 'blackwater_contract', reqWeaponLv: 3, reqCatalystLv: 1, resultType: 'weapon', resultId: 'metal_of_honor' },
+    { id: 'horde_hoover',           weapon: 'flame_thrower',    catalyst: 'vacuum',              reqWeaponLv: 3, reqCatalystLv: 1, resultType: 'weapon', resultId: 'horde_hoover' },
+    { id: 'nanotech',               weapon: 'chastity_belt',    catalyst: 'bed_bugs',            reqWeaponLv: 3, reqCatalystLv: 1, resultType: 'item',   resultId: 'nanotech' },
+    { id: 'gods_gift',              weapon: 'ar',               catalyst: 'red_hat',             reqWeaponLv: 3, reqCatalystLv: 1, resultType: 'item',   resultId: 'gods_gift' },
+    { id: 'guns_goro',              weapon: 'brass_knuckles',   catalyst: 'guns_trikimbo',       reqWeaponLv: 3, reqCatalystLv: 3, resultType: 'item',   resultId: 'guns_goro' }
+  ];
+
+  // TUNABLE CONFIG TABLES
+  const GODS_GIFT_CONFIG = {
+    maxBabies: 4,
+    baseCrawlSpeed: 5.4,
+    upgradeCrawlSpeed: 0.95,
+    baseFireCd: 1.25,
+    minFireCd: 0.36,
+    upgradeCdReduction: 0.14,
+    baseDmg: 18,
+    upgradeDmg: 8,
+    shootRange: 20,
+    projSpeed: 44,
+    projLife: 0.55,
+    extraBabyBaseChance: 0.28,
+    extraBabyRarityWeight: 0.22,
+    extraBabyLuckWeight: 0.45
+  };
+
+  const HUNKY_SUIT_CONFIG = {
+    baseRegenPerSec: 0.50,
+    upgradeRegenPerSec: 0.25,
+    maxRegenPerSec: 2.25,
+    baseArmor: 0.14,
+    upgradeArmor: 0.06
+  };
+
+  const NANOTECH_CONFIG = {
+    baseShield: 45,
+    upgradeShield: 22,
+    regenDelay: 4.0,
+    regenRate: 10.0,
+    baseThorns: 18,
+    upgradeThorns: 10
+  };
+
+  const CHEST_LOOT_CONFIG = {
+    pickupChance: 0.80, // Store/2F/gated chests roll Small Stackable Pickups most of the time; 20% weapon/item/upgrade draft
+    rarityLuckBonus: 0.25
+  };
+
+  // SLOT-FREE SMALL STACKABLE PICKUPS ("SNACKS & TRINKETS" — CHESTS ONLY, INSTANT APPLY, UNLIMITED STACKS!)
+  const PICKUPS = [
+    { id: 'snack_crumbs',   icon: 'snack_crumbs',   name: 'Snack Crumbs',      stat: 'dmgMult',    perStack: 0.02,  desc: '+2% Damage per stack' },
+    { id: 'sneaker_lace',   icon: 'sneaker_lace',   name: 'Sneaker Lace',      stat: 'speedPct',   perStack: 0.015, desc: '+1.5% Move Speed per stack' },
+    { id: 'lucky_penny',    icon: 'lucky_penny',    name: 'Lucky Penny',       stat: 'luck',       perStack: 0.025, desc: '+2.5% Luck per stack' },
+    { id: 'rubber_band',    icon: 'rubber_band',    name: 'Rubber Band',       stat: 'atkSpd',     perStack: 0.02,  desc: '+2% Attack Speed per stack' },
+    { id: 'mall_map_scrap', icon: 'mall_map_scrap', name: 'Mall Map Scrap',    stat: 'pickupRad',  perStack: 0.35,  desc: '+0.35 Pickup Radius per stack' },
+    { id: 'band_aid_box',   icon: 'band_aid_box',   name: 'Band-Aid Box',      stat: 'maxHp',      perStack: 4,     desc: '+4 Max HP per stack (NO heal)' },
+    { id: 'shiny_button',   icon: 'shiny_button',   name: 'Shiny Button',      stat: 'critChance', perStack: 0.015, desc: '+1.5% Crit Chance per stack' },
+    { id: 'gum_wad',        icon: 'gum_wad',        name: 'Gum Wad',           stat: 'kbMult',     perStack: 0.025, desc: '+2.5% Knockback per stack' },
+    // Mild weapon-like passives (NO slot!)
+    { id: 'orbiting_fork',  icon: 'orbiting_fork',  name: 'Tiny Orbiting Fork', passive: 'orbiting_fork', baseDmg: 6,  perStackDmg: 1.5, orbitRad: 2.6, tickCd: 0.25, desc: 'Tiny orbiting plastic fork dealing mild contact damage' },
+    { id: 'party_popper',   icon: 'party_popper',   name: 'Party Popper',       passive: 'party_popper',  baseDmg: 10, perStackDmg: 2.5, blastRad: 3.6, baseCd: 5.5,  desc: 'Occasional free confetti pop dealing mild AoE damage' },
+    { id: 'mini_mousetrap', icon: 'mini_mousetrap', name: 'Mini Mouse-Trap',    passive: 'mini_mousetrap',baseDmg: 14, perStackDmg: 3.5, trapRad: 1.35, baseCd: 6.5, maxTraps: 5, desc: 'Periodically drops a tiny floor trap under you' }
+  ];
+
   function getItemDef(id) {
-    return ITEMS.find(x => x.id === id) || ITEM_HACKJOBS.find(x => x.id === id) || null;
+    return ITEMS.find(x => x.id === id) || HACKJOB_ITEMS.find(x => x.id === id) || null;
+  }
+  function getPickupDef(id) {
+    return PICKUPS.find(x => x.id === id) || null;
+  }
+  function getHackjobForWeapon(weaponId) {
+    return HACKJOBS.find(r => r.weapon === weaponId) || null;
+  }
+  function getHackjobForCatalyst(catalystId) {
+    return HACKJOBS.find(r => r.catalyst === catalystId) || null;
+  }
+  function getHackjobResultDef(rec) {
+    if (!rec) return null;
+    return rec.resultType === 'weapon' ? EVOLVED_WEAPONS[rec.resultId] : getItemDef(rec.resultId);
   }
 
   const CHARACTERS = [
@@ -466,7 +544,7 @@
     {
       id: 'slaw', name: 'Sgt. Slaw', title: 'Mall Cop Deluxe',
       bio: 'His Segway broke, so now he patrols both floors on pure spite, donuts, and Kevlar.',
-      weapon: 'baton', buffName: 'Mall Security',
+      weapon: 'ar', buffName: 'Mall Security',
       buffDesc: '+2.5% Armor & +4 Thorns/lv. Getting hit triggers a knockback shock blast!',
       primary: [0.22, 0.45, 0.88], accent: [1.0, 0.82, 0.16], accentHex: '#ffd129',
       hp: 170, speed: 10.2, armor: 0.14, extraJumps: 0, crit: 0.06
@@ -474,15 +552,15 @@
     {
       id: 'vex', name: "Vex 'Sixer'", title: 'Arcade Rat',
       bio: 'Beat every light-gun cabinet on the 2F mezzanine without losing a single quarter.',
-      weapon: 'revolver', buffName: 'Crit Happens',
+      weapon: 'pistol', buffName: 'Crit Happens',
       buffDesc: '+2.5% Crit Chance & +4% Crit Damage every level.',
       primary: [0.72, 0.22, 0.92], accent: [0.18, 0.96, 0.88], accentHex: '#2ef5e0',
       hp: 105, speed: 12.0, armor: 0.0, extraJumps: 0, crit: 0.18
     },
     {
       id: 'tina', name: 'Skater Tina', title: 'Food Court Roller',
-      bio: 'Never takes off her skates. Hops fountain rims, vaults 2F railings, and slides down escalators at Mach 1.',
-      weapon: 'hatchet', buffName: 'Meals on Wheels',
+      bio: 'Never takes off her skates. Hops fountain rims, vaults 2F railings, and throws haymakers at Mach 1.',
+      weapon: 'brass_knuckles', buffName: 'Meals on Wheels',
       buffDesc: 'Speed ramps up while moving/sliding & directly boosts Weapon Damage!',
       primary: [1.0, 0.42, 0.66], accent: [0.98, 0.88, 0.24], accentHex: '#fae03d',
       hp: 112, speed: 12.6, armor: 0.0, extraJumps: 0, crit: 0.10
@@ -2411,6 +2489,9 @@
   let projectiles = [];
   let firePools = [];
   let lightningArcs = [];
+  let meleeArcs = [];
+  let BABIES = [];
+  let mouseTraps = [];
   let xpGems = [];
   let crates = [];
   let particles = [];
@@ -2425,6 +2506,19 @@
   let draggingCam = false;
   let mouseClientX = window.innerWidth * 0.5, mouseClientY = window.innerHeight * 0.45;
   let lastDragX = 0, lastDragY = 0;
+
+  function makeWeaponEntry(weaponId, mult = 1.0) {
+    const wDef = WEAPONS[weaponId];
+    return {
+      baseId: weaponId, data: wDef, evolved: false, evolvedId: null,
+      level: 1,
+      dmgBonus: 1 + (mult - 1) * 0.22,
+      cdMult: Math.max(0.75, 1 - (mult - 1) * 0.05),
+      sizeBonus: 1 + (mult - 1) * 0.08,
+      bonusProj: mult >= 2.25 ? 1 : 0,
+      bonusBounce: 0, timer: 0.05, comboStep: 0, barrelSide: 1
+    };
+  }
 
   function makeNewRun(charObj) {
     return {
@@ -2444,6 +2538,17 @@
       elapsed: 0, level: 1, xp: 0, xpNext: 22, kills: 0, bossKills: 0, cratesOpened: 0,
       doorsBreached: 0, breachSurgeTimer: 14, nearbyDoor: null,
       hp: charObj.hp, maxHp: charObj.hp,
+      // HUNKY SUIT slow regen exception (0 until HUNKY SUIT is forged; NO lifesteal)
+      hunkyRegen: 0, hunkyHealAccum: 0,
+      // NanoTech regenerating shield + thorns
+      shield: 0, shieldMax: 0, shieldRegenDelay: NANOTECH_CONFIG.regenDelay, shieldRegenTimer: 0, shieldRegenRate: NANOTECH_CONFIG.regenRate,
+      // GOD'S GIFT diaper baby companion stats (crawls slowly after player & shoots pistol at nearby zombies!)
+      godsGift: {
+        babyCount: 0,
+        crawlSpeed: GODS_GIFT_CONFIG.baseCrawlSpeed,
+        fireCd: GODS_GIFT_CONFIG.baseFireCd,
+        dmg: GODS_GIFT_CONFIG.baseDmg
+      },
       speed: charObj.speed, skaterBonus: 0,
       armor: charObj.armor, thorns: 0,
       dmgMult: 1, atkSpd: 1, sizeMult: 1, kbMult: 1,
@@ -2452,13 +2557,11 @@
       eliteDmgMult: 1, airDmgBonus: 0, slideBoost: 1,
       bonusProjs: 0, bonusBounces: 0, extraJumps: charObj.extraJumps,
       jumpBoost: 0, fallDmgRed: 0, lastFallDmg: 0,
-      fryerChance: 0, microwaveChance: 0, fireKillChance: 0, taserChance: 0, foodEaten: 0,
-      weapons: [{
-        baseId: charObj.weapon, data: WEAPONS[charObj.weapon], evolved: false,
-        level: 1, dmgBonus: 1, cdMult: 1, sizeBonus: 1,
-        bonusProj: 0, bonusBounce: 0, timer: 0.05, coilTimer: 0.15
-      }],
-      items: [], // Array of { id, level, isHackJob } capped at MAX_ITEMS = 4
+      foodEaten: 0,
+      weapons: [makeWeaponEntry(charObj.weapon, 1.0)],
+      items: [],   // Array of { id, level, isHackJob } capped at MAX_ITEMS = 4
+      pickups: {}, // Slot-free Small Stackable Pickups { [pickupId]: count }
+      pickupTimers: { orbitTick: 0.20, popper: 4.5, trap: 5.5 },
       spawnAccum: 0, flowTimer: 0, bossTimer: 34, swarmTimer: 48, bossCycle: 0,
       bannerText: '', bannerTimer: 0, hasFiredOnce: false
     };
@@ -2482,6 +2585,9 @@
     projectiles = [];
     firePools = [];
     lightningArcs = [];
+    meleeArcs = [];
+    BABIES = [];
+    mouseTraps = [];
     xpGems = [];
     crates = [];
     particles = [];
@@ -2726,6 +2832,39 @@
     floatTexts.push({ x, y, z, text, color, big, life: dur, maxLife: dur });
   }
 
+  function applyBurn(z, dps, dur) {
+    if (!z || z.hp <= 0 || dps <= 0 || dur <= 0) return;
+    z.burnTimer = Math.max(z.burnTimer || 0, dur);
+    z.burnDps = Math.max(z.burnDps || 0, dps);
+    if (z.burnTick === undefined || z.burnTick <= 0) z.burnTick = 0.25;
+  }
+
+  function spawnBabyCompanion() {
+    if (!run || BABIES.length >= GODS_GIFT_CONFIG.maxBabies) return null;
+    const idx = BABIES.length;
+    const ang = run.facingYaw + Math.PI + (idx % 2 === 0 ? 0.55 : -0.55) * (1 + Math.floor(idx / 2) * 0.4);
+    const dist = 1.9 + idx * 0.45;
+    const [bx, bz] = mall.resolveWalls(run.x + Math.sin(ang) * dist, run.z + Math.cos(ang) * dist, run.y, 0.4);
+    const by = mall.sampleFloor(bx, bz, run.y)[0];
+    const baby = {
+      x: bx, y: by, z: bz, yaw: run.aimYaw,
+      phase: Math.random() * Math.PI * 2,
+      fireTimer: 0.25 + idx * 0.18,
+      flash: 0,
+      slotIdx: idx
+    };
+    BABIES.push(baby);
+    spawnParticles(bx, by + 0.65, bz, [1.0, 0.90, 0.28], 12, 8);
+    addFloatText(bx, by + 1.45, bz, "GOD'S GIFT!", '#fde047', true, 1.0);
+    return baby;
+  }
+
+  function syncBabyCount() {
+    if (!run || !run.godsGift) return;
+    const target = Math.min(GODS_GIFT_CONFIG.maxBabies, run.godsGift.babyCount || 0);
+    while (BABIES.length < target) spawnBabyCompanion();
+  }
+
   function splatZombieOnFloor1(z, floorY) {
     if (!z || z.hp <= 0) return;
     z.y = floorY;
@@ -2751,45 +2890,31 @@
     }
   }
 
-  function damageZombie(z, baseDmg, kbx, kbz, canProc = true) {
+  function damageZombie(z, baseDmg, kbx, kbz, canProc = true, opts = null) {
     if (!z || z.hp <= 0) return;
-    const isCrit = Math.random() < run.critChance;
+    const isBurn = opts && opts.isBurn;
+    const isCrit = !isBurn && Math.random() < run.critChance;
     let mult = run.dmgMult;
     if (run.char.id === 'tina') mult += run.skaterBonus * 0.055;
     if (!run.grounded && run.airDmgBonus > 0) mult += run.airDmgBonus;
     if (z.isBoss || z.kind === 'cop') mult *= run.eliteDmgMult;
-    const dmg = Math.round(baseDmg * mult * (isCrit ? run.critDmg : 1));
+    const dmg = Math.max(1, Math.round(baseDmg * mult * (isCrit ? run.critDmg : 1)));
 
     z.hp -= dmg;
-    z.flash = 1.0;
+    z.flash = isBurn ? Math.max(z.flash, 0.45) : 1.0;
     const kbRes = z.isBoss ? 0.14 : (z.kind === 'cop' ? 0.45 : 1.0);
-    z.kx += kbx * kbRes * run.kbMult;
-    z.kz += kbz * kbRes * run.kbMult;
-    addFloatText(z.x, z.y + z.scale * 1.6, z.z, isCrit ? `${dmg}!` : `${dmg}`, isCrit ? '#ffd038' : '#ffffff', isCrit);
-
-    if (canProc && run.fryerChance > 0 && Math.random() < run.fryerChance) {
-      damageInRadius(z.x, z.y, z.z, 3.8, dmg * 0.65, 5, false);
-      spawnParticles(z.x, z.y + 0.8, z.z, [1.0, 0.55, 0.1], 8, 9);
+    if (kbx || kbz) {
+      z.kx += kbx * kbRes * run.kbMult;
+      z.kz += kbz * kbRes * run.kbMult;
     }
-    if (canProc && run.taserChance > 0 && Math.random() < run.taserChance) {
-      triggerChainLightning(z, dmg * 0.72, 3);
-    }
+    const col = isBurn ? '#fb923c' : (isCrit ? '#ffd038' : '#ffffff');
+    addFloatText(z.x, z.y + z.scale * 1.6, z.z, isCrit ? `${dmg}!` : `${dmg}`, col, isCrit);
 
     if (z.hp <= 0) {
       run.kills++;
       SFX.splat();
       spawnParticles(z.x, z.y + 0.9, z.z, [0.42, 0.64, 0.36], z.isBoss ? 26 : 5, z.isBoss ? 13 : 6.5);
       xpGems.push({ x: z.x, y: z.y + 0.45, z: z.z, val: z.isBoss ? 60 : (z.kind === 'cop' ? 12 : 4), mag: false });
-
-      if (canProc && run.fireKillChance > 0 && Math.random() < run.fireKillChance) {
-        SFX.boom();
-        damageInRadius(z.x, z.y, z.z, 4.4 * run.sizeMult, Math.max(24, dmg * 0.95), 8, false);
-        spawnParticles(z.x, z.y + 0.9, z.z, [1.0, 0.42, 0.08], 12, 12);
-      }
-
-      if (canProc && run.microwaveChance > 0 && Math.random() < run.microwaveChance) {
-        triggerChainLightning(z, dmg * 1.15, 3);
-      }
 
       if (z.isBoss) {
         if (activeBoss === z) activeBoss = null;
@@ -2903,7 +3028,7 @@
     return { t: tMin, hx: x0 + dx * tMin, hz: z0 + dz * tMin };
   }
 
-  function damageInRadius(cx, cy, cz, rad, baseDmg, kb, canProc = true, skipShutter = null) {
+  function damageInRadius(cx, cy, cz, rad, baseDmg, kb, canProc = true, skipShutter = null, burnOpts = null) {
     const rSq = rad * rad;
     for (let i = 0; i < zombies.length; i++) {
       const z = zombies[i];
@@ -2913,9 +3038,10 @@
       if (dSq <= rSq) {
         const d = Math.sqrt(dSq) || 1;
         damageZombie(z, baseDmg, (dx / d) * kb, (dz / d) * kb, canProc);
+        if (burnOpts && z.hp > 0) applyBurn(z, burnOpts.dps, burnOpts.dur);
       }
     }
-    // Also test melee/AoE attacks (Shock Baton, Tesla Coils, Explosions, Fire/Napalm) against intact Gated Shutters!
+    // Also test melee/AoE attacks (Chastity Belt Aura, Explosions, Fire/Embers) against intact Gated Shutters!
     if (cy <= 4.4) {
       for (let i = 0; i < mall.shutters.length; i++) {
         const sh = mall.shutters[i];
@@ -2943,7 +3069,7 @@
   }
 
   // =========================================================================
-  // 7. TWIN-STICK AIMED WEAPONS + HACKJOB EVOLUTION DRAFT SYSTEM
+  // 7. TWIN-STICK AIMED WEAPONS + 9 HACKJOB RECIPES + SMALL STACKABLE PICKUPS
   // =========================================================================
   const ARM_MOUNTS = {
     right:      { lr:  0.56, lu: 1.02, lf: 0.56 },
@@ -2953,8 +3079,8 @@
     lowerLeft:  { lr: -0.62, lu: 0.64, lf: 0.64 }
   };
   const WEAPON_BARREL_LEN = {
-    shotgun: 0.86, revolver: 0.66, baton: 0.78, hatchet: 0.62,
-    smg: 0.66, rifle: 1.24, nailgun: 0.64, molotov: 0.42
+    shotgun: 0.86, pistol: 0.56, brass_knuckles: 0.24, sniper: 1.24,
+    ar: 0.92, smg: 0.66, grenade_launcher: 0.78, flame_thrower: 0.82, chastity_belt: 0.34
   };
 
   function getArmBarrelPos(armKey, baseId, evolved = false, baseY = null) {
@@ -2986,119 +3112,247 @@
     return [run.weapons[0], run.weapons[1] || run.weapons[0]];
   }
 
+  function detonateGrenade(p, hx, hy, hz, skipShutter = null) {
+    SFX.boom();
+    run.shake = Math.min(1.1, run.shake + 0.30);
+    const blastRad = (p.blastRad || 4.5) * run.sizeMult;
+    const burnOpts = p.burnDmg ? { dps: p.burnDmg, dur: p.burnDur || 2.5 } : null;
+    damageInRadius(hx, hy, hz, blastRad, p.dmg, p.kb, true, skipShutter, burnOpts);
+    spawnParticles(hx, Math.max(hy + 0.5, p.y), hz, [1.0, 0.52, 0.12], 14, 13);
+    spawnParticles(hx, Math.max(hy + 0.6, p.y), hz, [1.0, 0.88, 0.24], 8, 10);
+
+    // Metal of Honor (China Lake HackJob): burst into Chinese throwing stars flying in ALL directions!
+    if (p.burstStars > 0) {
+      const cnt = p.burstStars;
+      const startAng = Math.random() * Math.PI * 2;
+      for (let s = 0; s < cnt; s++) {
+        const a = startAng + (s / cnt) * Math.PI * 2;
+        projectiles.push({
+          x: hx, y: Math.max(hy + 0.85, p.y), z: hz,
+          vx: Math.sin(a) * (p.starSpeed || 38),
+          vz: Math.cos(a) * (p.starSpeed || 38),
+          dmg: p.starDmg || p.dmg * 0.45,
+          kb: 4.5, rad: 0.36 * run.sizeMult,
+          life: p.starLife || 0.65, maxLife: p.starLife || 0.65,
+          bounces: 0, pierce: p.starPierce || 1,
+          isStar: true, col: [0.92, 0.96, 1.0], lastHit: null
+        });
+      }
+      spawnParticles(hx, Math.max(hy + 0.8, p.y), hz, [0.92, 0.96, 1.0], 10, 14);
+    }
+  }
+
   function fireWeapon(w, armKey = 'right', extraDmgMult = 1.0) {
-    if (!w) return;
+    if (!w || !run) return;
     const d = w.data;
     const dmg = d.dmg * w.dmgBonus * extraDmgMult;
-    const size = d.size * w.sizeBonus * run.sizeMult;
-    const count = Math.max(1, d.count + w.bonusProj + run.bonusProjs);
+    const size = (d.size || 1.0) * w.sizeBonus * run.sizeMult;
+    const count = Math.max(1, (d.count || 1) + (w.bonusProj || 0) + (run.bonusProjs || 0));
     const baseAng = run.aimYaw; // STRICTLY aimed toward the 3D twin-stick reticle!
     const [bx, by, bz] = getArmBarrelPos(armKey, w.baseId, w.evolved);
     const af = run.armFlashes && run.armFlashes[armKey];
 
+    // 1) Chastity Belt (Defensive Aura Weapon: close damaging ring + knockback of touchers!)
     if (d.isAura) {
       SFX.zap();
       damageInRadius(run.x, run.y, run.z, d.range * size, dmg, d.kb);
       run.auraFlash = 1.0;
-      run.muzzlePos[0] = bx;
-      run.muzzlePos[1] = by;
-      run.muzzlePos[2] = bz;
-      run.muzzleFlash = Math.max(run.muzzleFlash, 0.72);
-      if (af) { af.burst = 0.85; af.scale = w.evolved ? 1.15 : 0.82; }
+      run.muzzlePos[0] = bx; run.muzzlePos[1] = by; run.muzzlePos[2] = bz;
+      run.muzzleFlash = Math.max(run.muzzleFlash, 0.65);
+      if (af) { af.burst = 0.78; af.scale = 0.85; }
       return;
     }
 
-    const bid = w.baseId;
-    run.muzzlePos[0] = bx;
-    run.muzzlePos[1] = by;
-    run.muzzlePos[2] = bz;
-    const isGun = bid === 'shotgun' || bid === 'revolver' || bid === 'smg' || bid === 'rifle' || bid === 'nailgun';
-    const isHeavy = bid === 'shotgun' || bid === 'rifle' || w.evolved;
-    if (isGun) {
-      run.muzzleFlash = Math.max(run.muzzleFlash, isHeavy ? 1.0 : 0.78);
+    // 2) Brass Knuckles (3-hit Melee Punch Combo sweeping an arc in front!)
+    if (d.isMeleeArc) {
+      w.comboStep = ((w.comboStep || 0) + 1) % (d.comboMax || 3);
+      const isFinisher = w.comboStep === 0;
+      const strikeDmg = dmg * (isFinisher ? (d.comboFinisherMult || 1.45) : 1.0);
+      const strikeKb = d.kb * (isFinisher ? 1.45 : 1.0);
+      const reach = d.range * size * (isFinisher ? 1.15 : 1.0);
+      const arcHalf = (d.arcRad || 1.5) * 0.5 * (isFinisher ? 1.18 : 1.0);
+      const reachSq = reach * reach;
+      SFX.shot(isFinisher);
+
+      for (let i = 0; i < zombies.length; i++) {
+        const z = zombies[i];
+        if (z.hp <= 0 || Math.abs(z.y - run.y) > 2.8) continue;
+        const dx = z.x - run.x, dz = z.z - run.z;
+        const dSq = dx * dx + dz * dz;
+        if (dSq > (reach + z.rad) * (reach + z.rad)) continue;
+        const angToZ = Math.atan2(dx, dz);
+        let diff = angToZ - baseAng;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        if (Math.abs(diff) <= arcHalf) {
+          const dist = Math.sqrt(dSq) || 1;
+          damageZombie(z, strikeDmg, (dx / dist) * strikeKb, (dz / dist) * strikeKb, true);
+        }
+      }
+      // Also allow Brass Knuckles punches to smash Gated Store Security Shutters!
+      if (run.y <= 4.4) {
+        for (let i = 0; i < mall.shutters.length; i++) {
+          const sh = mall.shutters[i];
+          if (sh.broken) continue;
+          const nx = Math.max(sh.minX, Math.min(run.x, sh.maxX));
+          const nz = Math.max(sh.minZ, Math.min(run.z, sh.maxZ));
+          const dx = nx - run.x, dz = nz - run.z;
+          if (dx * dx + dz * dz <= reachSq) {
+            const angToS = Math.atan2(dx, dz);
+            let diff = angToS - baseAng;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            if (Math.abs(diff) <= arcHalf + 0.35) {
+              damageShutter(sh, strikeDmg, nx, Math.max(1.1, run.y + 1.0), nz);
+            }
+          }
+        }
+      }
+      meleeArcs.push({
+        x: run.x, y: run.y + 1.0, z: run.z,
+        yaw: baseAng + (w.comboStep === 1 ? -0.18 : (w.comboStep === 2 ? 0.18 : 0)),
+        reach, arcHalf, finisher: isFinisher,
+        life: 0.16, maxLife: 0.16,
+        col: isFinisher ? [1.0, 0.72, 0.12] : [1.0, 0.90, 0.34]
+      });
+      spawnParticles(bx, by, bz, isFinisher ? [1.0, 0.74, 0.14] : [1.0, 0.92, 0.42], isFinisher ? 9 : 4, isFinisher ? 11 : 7);
+      if (af) { af.burst = 1.0; af.scale = isFinisher ? 1.25 : 0.9; }
+      return;
+    }
+
+    run.muzzlePos[0] = bx; run.muzzlePos[1] = by; run.muzzlePos[2] = bz;
+    const isHeavy = !!d.isHeavy || w.evolved;
+    if (d.isGun || d.isGrenade) {
+      run.muzzleFlash = Math.max(run.muzzleFlash, isHeavy ? 1.0 : 0.76);
       run.muzzleBurst = 1.0;
-      run.muzzleScale = isHeavy ? 1.32 : 0.96;
-      if (af) { af.burst = 1.0; af.scale = isHeavy ? 1.24 : 0.92; }
-    } else if (bid === 'molotov') {
+      run.muzzleScale = isHeavy ? 1.32 : 0.94;
+      if (af) { af.burst = 1.0; af.scale = isHeavy ? 1.22 : 0.90; }
+    } else if (d.isFlamer) {
       run.muzzleFlash = Math.max(run.muzzleFlash, 0.65);
-      if (af) { af.burst = 0.75; af.scale = 0.85; }
+      if (af) { af.burst = 0.72; af.scale = d.isHoover ? 1.15 : 0.85; }
     }
 
     const spawnP = (ang, life, extra = {}) => {
       const ox = extra.offsetX || 0, oz = extra.offsetZ || 0;
+      const startY = Math.max(run.y + 0.65, by);
       projectiles.push({
-        x: bx + ox, y: Math.max(run.y + 0.65, by), z: bz + oz,
-        vx: Math.sin(ang) * d.speed, vz: Math.cos(ang) * d.speed,
-        dmg, kb: d.kb, rad: (extra.rad || 0.34) * size, life, maxLife: life,
-        bounces: extra.bounces || 0, pierce: extra.pierce || 0,
-        boom: !!d.isBoomerang, chainsaw: !!d.isChainsaw,
-        explosive: !!d.isExplosive, smallBlast: !!d.smallBlast,
-        pierceExplode: !!d.pierceExplode,
-        molotov: !!d.isMolotov, blueNapalm: !!d.isBlueNapalm,
-        leavesEmbers: !!d.leavesEmbers, chainLightning: !!d.chainLightning,
-        col: d.color, lastHit: null
+        x: bx + ox, y: startY, baseY: startY, z: bz + oz,
+        vx: Math.sin(ang) * (extra.speed || d.speed),
+        vz: Math.cos(ang) * (extra.speed || d.speed),
+        dmg, kb: d.kb, rad: (extra.rad || d.rad || 0.30) * size,
+        life, maxLife: life,
+        bounces: extra.bounces || 0, pierce: extra.pierce !== undefined ? extra.pierce : (d.pierce || 0),
+        isGrenade: !!d.isGrenade, arcHeight: d.arcHeight || 3.4,
+        isFireball: !!d.isFireball, blastRad: d.blastRad || 0,
+        burstStars: d.burstStars || 0,
+        starDmg: (d.starDmg || 0) * w.dmgBonus * extraDmgMult,
+        starSpeed: d.starSpeed || 38, starLife: d.starLife || 0.65, starPierce: d.starPierce || 1,
+        isFlamePuff: !!d.isFlamer, isHoover: !!d.isHoover,
+        burnDmg: (d.burnDmg || 0) * w.dmgBonus * extraDmgMult,
+        burnDur: d.burnDur || 0,
+        leavesEmbers: !!d.leavesEmbers,
+        col: extra.col || d.color, lastHit: null
       });
     };
 
-    if (bid === 'shotgun') {
+    // 3) Flame Thrower & Horde Hoover (burning cone; Horde Hoover PULLS zombies toward player!)
+    if (d.isFlamer) {
+      SFX.shot(false);
+      const coneHalf = (d.coneHalfAngle || 0.46) * (w.evolved ? 1.08 : 1.0);
+      const reach = d.range * size;
+      for (let i = 0; i < count; i++) {
+        const a = baseAng + (Math.random() - 0.5) * coneHalf * 2;
+        const puffCol = d.isHoover
+          ? (Math.random() < 0.5 ? [0.76, 0.34, 1.0] : [1.0, 0.46, 0.14])
+          : (Math.random() < 0.5 ? [1.0, 0.44, 0.08] : [1.0, 0.78, 0.18]);
+        spawnP(a, (d.life || 0.44) * (0.85 + Math.random() * 0.30), {
+          rad: d.rad, pierce: d.pierce, col: puffCol
+        });
+      }
+      // Horde Hoover: actively pull zombies in the cone TOWARD the player while igniting them!
+      if (d.isHoover && d.pullForce) {
+        const reachSq = reach * reach;
+        for (let i = 0; i < zombies.length; i++) {
+          const z = zombies[i];
+          if (z.hp <= 0 || Math.abs(z.y - run.y) > 2.8) continue;
+          const dx = z.x - run.x, dz = z.z - run.z;
+          const dSq = dx * dx + dz * dz;
+          if (dSq > reachSq || dSq < 1.6 * 1.6) continue;
+          const angToZ = Math.atan2(dx, dz);
+          let diff = angToZ - baseAng;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) <= coneHalf + 0.12) {
+            const dist = Math.sqrt(dSq) || 1;
+            const pullScale = z.isBoss ? 0.18 : (z.kind === 'cop' ? 0.50 : 1.0);
+            z.kx += (-dx / dist) * d.pullForce * pullScale * 0.32;
+            z.kz += (-dz / dist) * d.pullForce * pullScale * 0.32;
+            applyBurn(z, d.burnDmg * w.dmgBonus * extraDmgMult, d.burnDur);
+          }
+        }
+      }
+      return;
+    }
+
+    // 4) Grenade Launcher & Metal of Honor (China Lake arcing grenade!)
+    if (d.isGrenade) {
       SFX.shot(true);
-      const spread = w.evolved ? 0.72 : 0.60;
-      for (let i = 0; i < count; i++) {
-        const t = count > 1 ? (i / (count - 1) - 0.5) : 0;
-        spawnP(baseAng + t * spread + (Math.random() - 0.5) * 0.06, w.evolved ? 0.52 : 0.42, {
-          rad: w.evolved ? 0.38 : 0.30, pierce: d.pierce
-        });
-      }
-    } else if (bid === 'revolver') {
-      SFX.shot(false);
-      for (let i = 0; i < count; i++) {
-        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.11, 0.85, {
-          rad: w.evolved ? 0.35 : 0.28, bounces: d.bounces + w.bonusBounce + run.bonusBounces
-        });
-      }
-    } else if (bid === 'hatchet') {
-      SFX.shot(false);
-      for (let i = 0; i < count; i++) {
-        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.34, w.evolved ? 1.50 : 1.25, {
-          rad: w.evolved ? 0.85 : 0.64, pierce: 99
-        });
-      }
-    } else if (bid === 'smg') {
-      SFX.shot(false);
-      const rx = Math.cos(baseAng), rz = -Math.sin(baseAng);
-      for (let i = 0; i < count; i++) {
-        const side = w.evolved ? ((i % 2 === 0 ? -1 : 1) * 0.28) : 0;
-        const jitter = (Math.random() - 0.5) * (w.evolved ? 0.09 : 0.12);
-        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.06 + jitter, 0.68, {
-          rad: 0.26, pierce: d.pierce, offsetX: rx * side, offsetZ: rz * side
-        });
-      }
-    } else if (bid === 'rifle') {
-      SFX.shot(true);
-      for (let i = 0; i < count; i++) {
-        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.08, 0.90, {
-          rad: w.evolved ? 0.44 : 0.32, pierce: d.pierce
-        });
-      }
-    } else if (bid === 'nailgun') {
-      SFX.shot(w.evolved);
-      for (let i = 0; i < count; i++) {
-        const t = count > 1 ? (i / (count - 1) - 0.5) : 0;
-        spawnP(baseAng + t * 0.28 + (Math.random() - 0.5) * 0.05, 0.64, {
-          rad: w.evolved ? 0.40 : 0.26, pierce: d.pierce
-        });
-      }
-    } else if (bid === 'molotov') {
-      SFX.shot(false);
-      // Aim distance scales life so bottles shatter right near your aim reticle!
       const aimDist = Math.max(4, Math.min(d.range, Math.hypot(run.aimX - bx, run.aimZ - bz)));
       const flightLife = aimDist / d.speed;
       for (let i = 0; i < count; i++) {
-        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.30, flightLife, { rad: w.evolved ? 0.52 : 0.42 });
+        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.24, flightLife, { rad: d.rad, pierce: 0 });
       }
+      return;
+    }
+
+    // 5) Shotgun & Dragon's Breath Shotgun (cone of pellets!)
+    if (w.baseId === 'shotgun') {
+      SFX.shot(true);
+      const spread = d.spread || 0.62;
+      for (let i = 0; i < count; i++) {
+        const t = count > 1 ? (i / (count - 1) - 0.5) : 0;
+        spawnP(baseAng + t * spread + (Math.random() - 0.5) * 0.06, d.life || 0.40, {
+          rad: d.rad, pierce: d.pierce
+        });
+      }
+      return;
+    }
+
+    // 6) Double Barrel Barrette (alternates left/right barrels!)
+    if (d.alternatingBarrels) {
+      SFX.shot(true);
+      w.barrelSide = (w.barrelSide || 1) * -1;
+      const rx = Math.cos(baseAng), rz = -Math.sin(baseAng);
+      const sideOff = w.barrelSide * (d.barrelOffset || 0.18);
+      for (let i = 0; i < count; i++) {
+        spawnP(baseAng + (i - (count - 1) * 0.5) * 0.06, d.life || 0.66, {
+          rad: d.rad, pierce: d.pierce, offsetX: rx * sideOff, offsetZ: rz * sideOff
+        });
+      }
+      return;
+    }
+
+    // 7) Pistol, Pistol +PP, Sniper, AR, SMG
+    SFX.shot(isHeavy);
+    const sp = d.spread || 0.04;
+    for (let i = 0; i < count; i++) {
+      const fan = (i - (count - 1) * 0.5) * Math.max(0.06, sp * 0.5);
+      const jitter = (Math.random() - 0.5) * sp;
+      spawnP(baseAng + fan + jitter, d.life || 0.56, {
+        rad: d.rad, pierce: d.pierce
+      });
     }
   }
 
+  function getEquippedWeapon(baseId) {
+    return run ? (run.weapons.find(w => w.baseId === baseId) || null) : null;
+  }
+  function removeEquippedWeapon(baseId) {
+    if (!run) return false;
+    const idx = run.weapons.findIndex(w => w.baseId === baseId);
+    if (idx >= 0) { run.weapons.splice(idx, 1); return true; }
+    return false;
+  }
   function getEquippedItem(id) {
     return run ? (run.items.find(x => x.id === id) || null) : null;
   }
@@ -3113,30 +3367,64 @@
     return false;
   }
 
-  function getReadyWeaponHackJobs() {
-    if (!run) return [];
-    return run.weapons.filter(w => {
-      if (w.evolved || w.level < 3) return false;
-      const baseW = WEAPONS[w.baseId];
-      return baseW && baseW.catalyst && getItemLevel(baseW.catalyst) >= 1;
-    });
-  }
-
-  function getReadyItemHackJobs() {
-    if (!run) return [];
-    return ITEM_HACKJOBS.filter(rec => {
-      const [reqA, reqB] = rec.reqLevels || [2, 2];
-      return !getEquippedItem(rec.id) &&
-        getItemLevel(rec.ingredients[0]) >= reqA &&
-        getItemLevel(rec.ingredients[1]) >= reqB;
-    });
-  }
-
   function getReadyHackJobs() {
-    return [
-      ...getReadyWeaponHackJobs().map(w => ({ type: 'weapon', weapon: w })),
-      ...getReadyItemHackJobs().map(rec => ({ type: 'item', recipe: rec }))
-    ];
+    if (!run) return [];
+    return HACKJOBS.filter(rec => {
+      const ew = getEquippedWeapon(rec.weapon);
+      if (!ew || ew.evolved || ew.level < (rec.reqWeaponLv || 3)) return false;
+      if (getItemLevel(rec.catalyst) < (rec.reqCatalystLv || 1)) return false;
+      if (rec.resultType === 'item' && getEquippedItem(rec.resultId)) return false;
+      return true;
+    });
+  }
+
+  function executeHackjob(rec, { force = false } = {}) {
+    if (!run || !rec) return false;
+    const resDef = getHackjobResultDef(rec);
+    if (!resDef) return false;
+
+    if (rec.resultType === 'weapon') {
+      let ew = getEquippedWeapon(rec.weapon);
+      if (!ew) {
+        if (!force) return false;
+        ew = makeWeaponEntry(rec.weapon, 1.0);
+        if (run.weapons.length < MAX_WEAPONS) run.weapons.push(ew);
+        else run.weapons[0] = ew;
+      }
+      removeEquippedItem(rec.catalyst); // Catalyst consumed — frees 1 item slot!
+      ew.evolved = true;
+      ew.evolvedId = rec.resultId;
+      ew.data = EVOLVED_WEAPONS[rec.resultId];
+      ew.level = 1; // Always starts at Lv.1 with evolved HackJob base stats!
+      ew.dmgBonus = 1.0;
+      ew.cdMult = 1.0;
+      ew.sizeBonus = 1.0;
+      ew.bonusProj = 0;
+      ew.bonusBounce = 0;
+      SFX.hackjob();
+      run.shake = 0.85;
+      spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.78, 0.16], 28, 13);
+      showBanner(`HACKJOB FORGED: ${ew.data.name.toUpperCase()} Lv.1! (Catalyst consumed — 1 Item Slot Freed!)`, 5.0);
+      refreshHudInventory();
+      return true;
+    } else {
+      // weapon + item -> ITEM (weapon consumed, catalyst consumed, result takes 1 item slot at Lv.1!)
+      const ew = getEquippedWeapon(rec.weapon);
+      if (!ew && !force) return false;
+      removeEquippedWeapon(rec.weapon); // Frees 1 weapon slot!
+      removeEquippedItem(rec.catalyst); // Frees 1 item slot!
+      if (!getEquippedItem(rec.resultId)) {
+        if (run.items.length >= MAX_ITEMS) run.items.pop();
+        run.items.push({ id: rec.resultId, level: 1, isHackJob: true });
+        applyItemStats(rec.resultId, 1.0, true);
+      }
+      SFX.hackjob();
+      run.shake = 0.85;
+      spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.65, 0.18], 28, 13);
+      showBanner(`HACKJOB FORGED: ${resDef.name.toUpperCase()} Lv.1! (Weapon & Catalyst consumed — Weapon Slot Freed!)`, 5.0);
+      refreshHudInventory();
+      return true;
+    }
   }
 
   function rollRarity(luckBonus = 0) {
@@ -3155,86 +3443,119 @@
   function applyItemStats(itemId, mult = 1.0, isFirstEquip = true) {
     const m = Math.max(1.0, mult);
     switch (itemId) {
-      case 'spraypaint': {
-        const hpAdd = Math.round(28 * m);
-        run.maxHp += hpAdd;
+      // --- 9 CATALYSTS (each has a small useful passive!) ---
+      case 'spraypaint':
+        run.maxHp += Math.round(24 * m);
         break;
-      }
-      case 'battery':      run.atkSpd += 0.14 * m; run.critChance += 0.08 * m; break;
-      case 'ducttape':     run.sizeMult += 0.18 * m; run.kbMult += 0.16 * m; break;
-      case 'sneakers':
-        run.speed *= (1 + 0.14 * Math.min(m, 2.0));
-        run.jumpBoost = Math.min(0.28, run.jumpBoost + 0.10 * Math.min(m, 1.5));
-        run.fallDmgRed = Math.min(0.75, run.fallDmgRed + 0.25 * Math.min(m, 1.4));
+      case 'gunpowder':
+        run.dmgMult += 0.10 * m;
+        run.sizeMult += 0.10 * m;
         break;
-      case 'doublemag':    run.bonusProjs += (m >= 2.25 ? 2 : 1); run.atkSpd += 0.08 * m; break;
-      case 'binoculars':   run.critChance += 0.14 * m; run.critDmg += 0.20 * m; break;
-      case 'prybar':       run.eliteDmgMult += 0.28 * m; run.dmgMult += 0.13 * m; break;
-      case 'lighterfluid': run.dmgMult += 0.15 * m; run.sizeMult += 0.16 * m; break;
+      case 'extra_finger':
+        run.atkSpd += 0.10 * m;
+        run.critChance += 0.08 * m;
+        break;
+      case 'red_hat':
+        run.luck += 0.08 * m;
+        run.atkSpd += 0.06 * m;
+        break;
+      case 'bong':
+        run.maxHp += Math.round(20 * m);
+        run.armor = Math.min(0.75, run.armor + 0.05 * Math.min(m, 1.8));
+        break;
+      case 'blackwater_contract':
+        run.dmgMult += 0.12 * m;
+        run.eliteDmgMult += 0.18 * m;
+        break;
+      case 'vacuum':
+        run.pickupRad += 2.4 * m;
+        run.speed *= (1 + 0.06 * Math.min(m, 2.0));
+        break;
+      case 'bed_bugs':
+        run.thorns += Math.max(8, Math.round(8 * m));
+        run.sizeMult += 0.08 * m;
+        break;
+      case 'guns_trikimbo':
+        if (!isFirstEquip) run.trikimboExtraMult += (m - 1) * 0.05;
+        break;
+
+      // --- 6 NON-HACKJOB UTILITY ITEMS ---
       case 'slushie':
         run.speed *= (1 + 0.10 * Math.min(m, 2.0));
         run.slideBoost += 0.22 * m;
         run.airDmgBonus += 0.15 * m;
         run.fallDmgRed = Math.min(0.75, run.fallDmgRed + 0.30 * Math.min(m, 1.4));
         break;
-      case 'coupons':      run.xpMult += 0.22 * m; break;
-      case 'magnet':       run.pickupRad += 2.2 * m; break;
-      case 'fryer':        run.fryerChance = Math.min(0.90, run.fryerChance + 0.18 * m); break;
-      case 'smoothie':     run.atkSpd += 0.14 * m; run.speed *= (1 + 0.10 * Math.min(m, 2.2)); break;
-      case 'buffet':       run.bonusProjs += (m >= 1.75 ? 2 : 1); run.dmgMult += 0.22 * m; run.atkSpd += 0.18 * m; break;
-      case 'microwave':    run.microwaveChance = Math.min(0.90, run.microwaveChance + 0.22 * m); break;
+      case 'coupons':
+        run.xpMult += 0.22 * m;
+        break;
+      case 'smoothie':
+        run.atkSpd += 0.14 * m;
+        run.speed *= (1 + 0.10 * Math.min(m, 2.2));
+        break;
+      case 'nitro_wheels':
+        run.speed *= (1 + 0.15 * Math.min(m, 2.0));
+        run.slideBoost += 0.25 * m;
+        run.jumpBoost = Math.min(0.28, run.jumpBoost + 0.10 * Math.min(m, 1.5));
+        break;
+      case 'buffet':
+        run.bonusProjs += (m >= 1.75 ? 2 : 1);
+        run.dmgMult += 0.22 * m;
+        run.atkSpd += 0.18 * m;
+        break;
       case 'vip':
         if (isFirstEquip) run.level += 1;
-        run.luck += 0.25 * m; run.dmgMult += 0.14 * m; run.speed *= (1 + 0.06 * Math.min(m, 2.0));
+        run.luck += 0.25 * m;
+        run.dmgMult += 0.14 * m;
+        run.speed *= (1 + 0.06 * Math.min(m, 2.0));
         break;
-      case 'guns_trikimbo':
-        if (!isFirstEquip) run.trikimboExtraMult += (m - 1) * 0.05;
-        break;
-      case 'brass_knuckles':
-        run.dmgMult += 0.12 * m;
-        run.kbMult += 0.18 * m;
-        run.thorns += Math.max(4, Math.round(4 * m));
-        break;
-      // --- 5 ITEM + ITEM HACKJOBS ---
-      case 'chrome_inhaler':
+
+      // --- 4 EVOLVED ITEM HACKJOBS ---
+      case 'hunky_suit':
+        // Deliberate user-requested exception to no-passive-regen: very slow HP regen (~0.5 HP/s Lv1) + armor, NO lifesteal!
         if (isFirstEquip) {
-          run.maxHp += 60; run.dmgMult += 0.20;
-          run.fireKillChance = Math.min(0.95, run.fireKillChance + 0.45);
+          run.hunkyRegen = Math.min(HUNKY_SUIT_CONFIG.maxRegenPerSec, run.hunkyRegen + HUNKY_SUIT_CONFIG.baseRegenPerSec);
+          run.armor = Math.min(0.75, run.armor + HUNKY_SUIT_CONFIG.baseArmor);
         } else {
-          const hpAdd = Math.round(32 * m);
-          run.maxHp += hpAdd;
-          run.dmgMult += 0.16 * m;
-          run.fireKillChance = Math.min(0.95, run.fireKillChance + 0.16 * m);
+          run.hunkyRegen = Math.min(HUNKY_SUIT_CONFIG.maxRegenPerSec, run.hunkyRegen + HUNKY_SUIT_CONFIG.upgradeRegenPerSec * m);
+          run.armor = Math.min(0.75, run.armor + HUNKY_SUIT_CONFIG.upgradeArmor * Math.min(m, 2.0));
         }
         break;
-      case 'taser_rig':
+      case 'nanotech':
         if (isFirstEquip) {
-          run.atkSpd += 0.28; run.sizeMult += 0.25;
-          run.taserChance = Math.min(0.95, run.taserChance + 0.35);
+          run.shieldMax += NANOTECH_CONFIG.baseShield;
+          run.shield = run.shieldMax;
+          run.thorns += NANOTECH_CONFIG.baseThorns;
         } else {
-          run.atkSpd += 0.16 * m; run.sizeMult += 0.14 * m;
-          run.taserChance = Math.min(0.95, run.taserChance + 0.14 * m);
+          const addS = Math.round(NANOTECH_CONFIG.upgradeShield * m);
+          run.shieldMax += addS;
+          run.shield = Math.min(run.shieldMax, run.shield + addS);
+          run.thorns += Math.round(NANOTECH_CONFIG.upgradeThorns * m);
         }
         break;
-      case 'turbo_heelys':
+      case 'gods_gift':
         if (isFirstEquip) {
-          run.extraJumps = Math.max(run.extraJumps, 1);
-          run.speed *= 1.25;
-          run.airDmgBonus += 0.35;
-          run.fallDmgRed = Math.min(0.80, Math.max(run.fallDmgRed, 0.50));
-          run.jumpBoost = Math.min(0.28, Math.max(run.jumpBoost, 0.10));
+          run.godsGift.babyCount = Math.max(1, run.godsGift.babyCount);
+          run.godsGift.crawlSpeed = GODS_GIFT_CONFIG.baseCrawlSpeed;
+          run.godsGift.fireCd = GODS_GIFT_CONFIG.baseFireCd;
+          run.godsGift.dmg = GODS_GIFT_CONFIG.baseDmg;
+          syncBabyCount();
         } else {
-          run.speed *= (1 + 0.08 * Math.min(m, 2.0));
-          run.airDmgBonus += 0.22 * m;
-          run.fallDmgRed = Math.min(0.80, run.fallDmgRed + 0.08 * m);
-        }
-        break;
-      case 'aimbot_scope':
-        if (isFirstEquip) {
-          run.bonusProjs += 2; run.critChance += 0.22; run.critDmg += 0.45;
-        } else {
-          run.bonusProjs += (m >= 1.75 ? 2 : 1);
-          run.critChance += 0.12 * m; run.critDmg += 0.25 * m;
+          run.godsGift.crawlSpeed += GODS_GIFT_CONFIG.upgradeCrawlSpeed * Math.min(m, 2.0);
+          run.godsGift.fireCd = Math.max(
+            GODS_GIFT_CONFIG.minFireCd,
+            run.godsGift.fireCd * (1 - GODS_GIFT_CONFIG.upgradeCdReduction * Math.min(m, 2.2))
+          );
+          run.godsGift.dmg += GODS_GIFT_CONFIG.upgradeDmg * m;
+          const extraChance = Math.min(
+            0.95,
+            GODS_GIFT_CONFIG.extraBabyBaseChance + (m - 1) * GODS_GIFT_CONFIG.extraBabyRarityWeight + run.luck * GODS_GIFT_CONFIG.extraBabyLuckWeight
+          );
+          if (run.godsGift.babyCount < GODS_GIFT_CONFIG.maxBabies && (m >= 2.25 || Math.random() < extraChance)) {
+            run.godsGift.babyCount++;
+            syncBabyCount();
+            showBanner(`LUCKY UPGRADE! EXTRA GOD'S GIFT BABY! (${run.godsGift.babyCount}/${GODS_GIFT_CONFIG.maxBabies})`, 3.6);
+          }
         }
         break;
       case 'guns_goro':
@@ -3243,34 +3564,57 @@
     }
   }
 
+  function applyPickup(pickupId, rarity = 'common') {
+    if (!run) return null;
+    const pk = getPickupDef(pickupId);
+    if (!pk) return null;
+    const rarInfo = RARITY[rarity] || RARITY.common;
+    const scale = 1 + (rarInfo.mult - 1) * 0.45; // Gentle rarity boost on tiny stacks!
+    run.pickups[pk.id] = (run.pickups[pk.id] || 0) + 1;
+    const count = run.pickups[pk.id];
+
+    if (pk.stat === 'dmgMult')         run.dmgMult += pk.perStack * scale;
+    else if (pk.stat === 'speedPct')   run.speed *= (1 + pk.perStack * scale);
+    else if (pk.stat === 'luck')       run.luck += pk.perStack * scale;
+    else if (pk.stat === 'atkSpd')     run.atkSpd += pk.perStack * scale;
+    else if (pk.stat === 'pickupRad')  run.pickupRad += pk.perStack * scale;
+    else if (pk.stat === 'maxHp')      run.maxHp += Math.max(1, Math.round(pk.perStack * scale)); // NO heal!
+    else if (pk.stat === 'critChance') run.critChance += pk.perStack * scale;
+    else if (pk.stat === 'kbMult')     run.kbMult += pk.perStack * scale;
+
+    refreshHudInventory();
+    return { id: pk.id, name: pk.name, count, rarity };
+  }
+
   function buildRecipeBadge(choice) {
     if (choice.kind === 'hackjob') {
-      const bw = WEAPONS[choice.baseId];
-      const cat = getItemDef(bw.catalyst);
-      return `<div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/70 text-[11px] font-black text-amber-200 leading-snug">
-        <span>CONSUMES:</span> ${cat.name} (Frees 1 Item Slot!) • Starts at <span class="text-white">Lv.1</span>
-      </div>`;
-    }
-    if (choice.kind === 'itemHackjob') {
-      const rec = ITEM_HACKJOBS.find(r => r.id === choice.itemId);
-      const [reqA, reqB] = rec.reqLevels || [2, 2];
-      const a = getItemDef(rec.ingredients[0]);
-      const b = getItemDef(rec.ingredients[1]);
-      return `<div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/70 text-[11px] font-black text-amber-200 leading-snug">
-        <span>MERGES:</span> ${a.name} Lv.${reqA}+ + ${b.name} Lv.${reqB}+ (Frees 1 Item Slot!) • Starts at <span class="text-white">Lv.1</span>
-      </div>`;
+      const rec = HACKJOBS.find(r => r.id === choice.recipeId);
+      const bw = WEAPONS[rec.weapon];
+      const cat = getItemDef(rec.catalyst);
+      if (rec.resultType === 'weapon') {
+        return `<div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/70 text-[11px] font-black text-amber-200 leading-snug">
+          <span>CONSUMES:</span> ${cat.name} (Frees 1 Item Slot!) • Evolves ${bw.name} → <span class="text-white">Lv.1</span>
+        </div>`;
+      } else {
+        return `<div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/70 text-[11px] font-black text-amber-200 leading-snug">
+          <span>CONSUMES:</span> ${bw.name} (Weapon) + ${cat.name} (Item) → Frees Weapon Slot • Takes 1 Item Slot at <span class="text-white">Lv.1</span>
+        </div>`;
+      }
     }
     if (choice.kind === 'newWeapon' || choice.kind === 'upgWeapon') {
-      const bw = WEAPONS[choice.weaponId];
-      const ew = run.weapons.find(w => w.baseId === choice.weaponId);
+      const ew = getEquippedWeapon(choice.weaponId);
       if (ew && ew.evolved) {
         return `<div class="mt-2.5 px-2 py-1 rounded-lg bg-orange-500/20 border border-orange-400/60 text-[10px] font-black text-orange-200">EVOLVED HACKJOB • POWER BOOST</div>`;
       }
-      const cat = getItemDef(bw.catalyst);
-      const hasCat = getItemLevel(bw.catalyst) >= 1;
+      const rec = getHackjobForWeapon(choice.weaponId);
+      if (!rec) return '';
+      const cat = getItemDef(rec.catalyst);
+      const resDef = getHackjobResultDef(rec);
+      const hasCat = getItemLevel(rec.catalyst) >= (rec.reqCatalystLv || 1);
+      const catReqTxt = rec.reqCatalystLv > 1 ? ` Lv.${rec.reqCatalystLv}+` : '';
       return `<div class="mt-2.5 px-2 py-1 rounded-lg ${hasCat ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200' : 'bg-slate-950/70 border-slate-700 text-slate-300'} border text-[10px] font-bold flex items-center gap-1.5">
         ${iconHtml(cat.icon, 'w-5 h-5')}
-        <span>HACKJOB: + <b>${cat.name}</b> → <span class="text-amber-300">${bw.hackjob.name}</span>${hasCat ? ' (OWNED!)' : ''}</span>
+        <span>HACKJOB: + <b>${cat.name}${catReqTxt}</b> → <span class="text-amber-300">${resDef.name}</span> (${rec.resultType.toUpperCase()})${hasCat ? ' (READY!)' : ''}</span>
       </div>`;
     }
     if (choice.kind === 'newItem' || choice.kind === 'upgItem') {
@@ -3278,31 +3622,17 @@
       if (it && it.isHackJob) {
         return `<div class="mt-2.5 px-2 py-1 rounded-lg bg-orange-500/20 border border-orange-400/60 text-[10px] font-black text-orange-200">HACKJOB ITEM • LEVEL UP!</div>`;
       }
-      const badges = [];
-      if (it && it.catalystFor) {
-        const bw = WEAPONS[it.catalystFor];
-        const ew = run.weapons.find(w => w.baseId === it.catalystFor);
-        const owned = !!ew && !ew.evolved;
-        badges.push(`<div class="mt-2 px-2 py-1 rounded-lg ${owned ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-950/70 border-slate-700 text-slate-300'} border text-[10px] font-bold flex items-center gap-1.5">
-          ${iconHtml(bw.icon, 'w-5 h-5')}
-          <span>WEAPON HACKJOB: <b>${bw.name}</b> Lv.3+ → <span class="text-amber-300">${bw.hackjob.name}</span>${owned ? (ew.level >= 3 ? ' (EVOLVES NEXT!)' : ` (Lv.${ew.level}/3)`) : ''}</span>
-        </div>`);
-      }
-      const pairRec = ITEM_HACKJOBS.find(r => r.ingredients.includes(choice.itemId) && !getEquippedItem(r.id));
-      if (pairRec) {
-        const [reqA, reqB] = pairRec.reqLevels || [2, 2];
-        const isFirst = pairRec.ingredients[0] === choice.itemId;
-        const otherId = isFirst ? pairRec.ingredients[1] : pairRec.ingredients[0];
-        const otherReq = isFirst ? reqB : reqA;
-        const selfReq = isFirst ? reqA : reqB;
-        const otherDef = getItemDef(otherId);
-        const otherLv = getItemLevel(otherId);
-        badges.push(`<div class="mt-1.5 px-2 py-1 rounded-lg ${otherLv >= 1 ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200' : 'bg-slate-950/70 border-slate-700 text-slate-300'} border text-[10px] font-bold flex items-center gap-1.5">
-          ${iconHtml(pairRec.icon, 'w-5 h-5')}
-          <span>ITEM HACKJOB (Lv.${selfReq}+): + <b>${otherDef.name}</b> → <span class="text-amber-300">${pairRec.name}</span>${otherLv >= otherReq ? ' (PARTNER READY!)' : (otherLv >= 1 ? ` (OWNED Lv.${otherLv}/${otherReq})` : '')}</span>
-        </div>`);
-      }
-      return badges.join('');
+      const rec = getHackjobForCatalyst(choice.itemId);
+      if (!rec) return '';
+      const bw = WEAPONS[rec.weapon];
+      const resDef = getHackjobResultDef(rec);
+      const ew = getEquippedWeapon(rec.weapon);
+      const owned = !!ew && !ew.evolved;
+      const catReqTxt = rec.reqCatalystLv > 1 ? ` (Both Lv.${rec.reqCatalystLv}+)` : '';
+      return `<div class="mt-2 px-2 py-1 rounded-lg ${owned ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-950/70 border-slate-700 text-slate-300'} border text-[10px] font-bold flex items-center gap-1.5">
+        ${iconHtml(bw.icon, 'w-5 h-5')}
+        <span>HACKJOB${catReqTxt}: <b>${bw.name}</b> Lv.3+ → <span class="text-amber-300">${resDef.name}</span>${owned ? (ew.level >= 3 ? ' (WEAPON READY!)' : ` (Lv.${ew.level}/3)`) : ''}</span>
+      </div>`;
     }
     return '';
   }
@@ -3367,33 +3697,26 @@
     const isBoss = headerBadge.includes('MINIBOSS') || headerBadge.includes('ANCHOR') || headerBadge.includes('BREACH');
     const luckAdd = mode === 'crate' ? (isBoss ? 0.65 : 0.32) : 0;
 
-    const readyWeaponHacks = getReadyWeaponHackJobs();
-    const readyItemHacks = getReadyItemHackJobs();
-    const totalReadyHacks = readyWeaponHacks.length + readyItemHacks.length;
+    const readyHacks = getReadyHackJobs();
+    const totalReadyHacks = readyHacks.length;
 
     const unownedWeapons = weaponSlotsOpen
-      ? allWeapons.filter(w => !run.weapons.some(ew => ew.baseId === w.id))
+      ? allWeapons.filter(w => !getEquippedWeapon(w.id))
       : [];
+    const hasGoro = !!getEquippedItem('guns_goro');
     const unownedItems = itemSlotsOpen
-      ? ITEMS.filter(it => !getEquippedItem(it.id))
+      ? ITEMS.filter(it => !getEquippedItem(it.id) && !(hasGoro && it.id === 'guns_trikimbo'))
       : [];
     const neededCatalysts = itemSlotsOpen
       ? run.weapons
           .filter(w => !w.evolved)
-          .map(w => ITEMS.find(it => it.id === WEAPONS[w.baseId].catalyst))
-          .filter(it => it && !getEquippedItem(it.id))
-      : [];
-    const neededPartners = itemSlotsOpen
-      ? ITEM_HACKJOBS
-          .filter(r => !getEquippedItem(r.id))
-          .flatMap(r => {
-            const has0 = !!getEquippedItem(r.ingredients[0]);
-            const has1 = !!getEquippedItem(r.ingredients[1]);
-            if (has0 && !has1) return [ITEMS.find(it => it.id === r.ingredients[1])];
-            if (has1 && !has0) return [ITEMS.find(it => it.id === r.ingredients[0])];
-            return [];
+          .map(w => {
+            const rec = getHackjobForWeapon(w.baseId);
+            if (!rec) return null;
+            if (rec.resultType === 'item' && getEquippedItem(rec.resultId)) return null;
+            return ITEMS.find(it => it.id === rec.catalyst);
           })
-          .filter(Boolean)
+          .filter(it => it && !getEquippedItem(it.id) && !(hasGoro && it.id === 'guns_trikimbo'))
       : [];
 
     const usedKeys = new Set();
@@ -3404,27 +3727,20 @@
       return true;
     };
 
-    // 1) GUARANTEED READY HACKJOB EVOLUTIONS FIRST (Weapon HackJob & Item+Item HackJob!)
-    for (const hw of readyWeaponHacks) {
+    // 1) GUARANTEED READY HACKJOB EVOLUTIONS FIRST (both weapon->weapon and weapon+item->item!)
+    for (const rec of readyHacks) {
       if (activeChoices.length >= 2) break;
-      const hj = WEAPONS[hw.baseId].hackjob;
+      const resDef = getHackjobResultDef(rec);
       pushChoice({
-        key: `hackjob:${hw.baseId}`,
-        kind: 'hackjob', baseId: hw.baseId, icon: hj.icon, rarity: 'hackjob',
-        title: `${hj.name} Lv.1`, sub: 'WEAPON HACKJOB!', desc: hj.desc
-      });
-    }
-    for (const rec of readyItemHacks) {
-      if (activeChoices.length >= 2) break;
-      pushChoice({
-        key: `itemHackjob:${rec.id}`,
-        kind: 'itemHackjob', itemId: rec.id, icon: rec.icon, rarity: 'hackjob',
-        title: `${rec.name} Lv.1`, sub: 'ITEM HACKJOB!', desc: rec.desc
+        key: `hackjob:${rec.id}`,
+        kind: 'hackjob', recipeId: rec.id, icon: resDef.icon, rarity: 'hackjob',
+        title: `${resDef.name} Lv.1`,
+        sub: rec.resultType === 'weapon' ? 'WEAPON HACKJOB!' : 'ITEM HACKJOB!',
+        desc: resDef.desc
       });
     }
 
     // 2) STRICT SLOT-AWARE FILL FOR REMAINING SLOTS
-    // Helper to build all legal fallback candidates when rolling
     const buildUpgradePool = () => {
       const pool = [];
       for (const ew of run.weapons) {
@@ -3451,7 +3767,14 @@
         continue;
       }
 
-      // CASE B: CHEST / CRATE MODE (slot-aware!)
+      // If player currently has 0 weapons (after forging a weapon+item->item HackJob), guarantee at least 1 weapon option!
+      if (run.weapons.length === 0 && slotIdx === 0 && unownedWeapons.length > 0) {
+        const w = unownedWeapons[Math.floor(Math.random() * unownedWeapons.length)];
+        pushChoice(makeNewWeaponChoice(w, rar, mode === 'crate'));
+        continue;
+      }
+
+      // CASE B: CRATE MODE (Miniboss / Breach / Rare Chest Upgrade Draft — slot-aware!)
       if (mode === 'crate') {
         if (slotIdx === 0 && weaponSlotsOpen && unownedWeapons.length > 0 && Math.random() < (isBoss ? 0.72 : 0.48)) {
           const candW = unownedWeapons.filter(w => !usedKeys.has(`newWeapon:${w.id}`));
@@ -3469,14 +3792,6 @@
             continue;
           }
         }
-        if (itemSlotsOpen && neededPartners.length > 0 && Math.random() < 0.35) {
-          const candP = neededPartners.filter(it => !usedKeys.has(`newItem:${it.id}`));
-          if (candP.length) {
-            const p = candP[Math.floor(Math.random() * candP.length)];
-            pushChoice(makeNewItemChoice(p, rar, 'Item HackJob Partner'));
-            continue;
-          }
-        }
         const roll = Math.random();
         if (itemSlotsOpen && roll < 0.55) {
           const candI = unownedItems.filter(it => !usedKeys.has(`newItem:${it.id}`));
@@ -3486,7 +3801,7 @@
             continue;
           }
         }
-        if (weaponSlotsOpen && roll < 0.72) {
+        if (weaponSlotsOpen && roll < 0.75) {
           const candW = unownedWeapons.filter(w => !usedKeys.has(`newWeapon:${w.id}`));
           if (candW.length) {
             const w = candW[Math.floor(Math.random() * candW.length)];
@@ -3502,9 +3817,9 @@
           continue;
         }
       } else {
-        // CASE C: LEVEL-UP MODE (slot-aware!)
+        // CASE C: LEVEL-UP MODE (slot-aware weapon/item/upgrade draft!)
         const roll = Math.random();
-        if (slotIdx === 2 && itemSlotsOpen && neededCatalysts.length > 0 && Math.random() < 0.36) {
+        if (slotIdx === 2 && itemSlotsOpen && neededCatalysts.length > 0 && Math.random() < 0.40) {
           const candC = neededCatalysts.filter(it => !usedKeys.has(`newItem:${it.id}`));
           if (candC.length) {
             const cat = candC[Math.floor(Math.random() * candC.length)];
@@ -3512,7 +3827,7 @@
             continue;
           }
         }
-        if (weaponSlotsOpen && roll < 0.28) {
+        if (weaponSlotsOpen && roll < 0.30) {
           const candW = unownedWeapons.filter(w => !usedKeys.has(`newWeapon:${w.id}`));
           if (candW.length) {
             const w = candW[Math.floor(Math.random() * candW.length)];
@@ -3520,7 +3835,7 @@
             continue;
           }
         }
-        if (itemSlotsOpen && roll >= 0.28 && roll < 0.56) {
+        if (itemSlotsOpen && roll >= 0.30 && roll < 0.58) {
           const candI = unownedItems.filter(it => !usedKeys.has(`newItem:${it.id}`));
           if (candI.length) {
             const it = candI[Math.floor(Math.random() * candI.length)];
@@ -3561,7 +3876,7 @@
     container.innerHTML = '';
     activeChoices.forEach((c, idx) => {
       const rInfo = RARITY[c.rarity];
-      const isHack = c.kind === 'hackjob' || c.kind === 'itemHackjob';
+      const isHack = c.kind === 'hackjob';
       const btn = document.createElement('button');
       btn.className = `toon-card ${isHack ? 'hackjob-card' : ''} cursor-pointer text-left rounded-2xl p-4 bg-gradient-to-b ${rInfo.bg} flex flex-col justify-between min-h-[250px]`;
       btn.style.borderColor = rInfo.border;
@@ -3595,49 +3910,14 @@
     if (!c) return;
     const m = RARITY[c.rarity].mult;
     if (c.kind === 'hackjob') {
-      const ew = run.weapons.find(w => w.baseId === c.baseId);
-      if (ew) {
-        const catId = WEAPONS[c.baseId].catalyst;
-        removeEquippedItem(catId); // Consumes catalyst item — frees 1 item slot!
-        ew.evolved = true;
-        ew.data = WEAPONS[c.baseId].hackjob;
-        ew.level = 1; // Starts at Lv.1 with evolved HackJob base stats!
-        ew.dmgBonus = 1.0;
-        ew.cdMult = 1.0;
-        ew.sizeBonus = 1.0;
-        ew.bonusProj = 0;
-        ew.bonusBounce = 0;
-        SFX.hackjob();
-        run.shake = 0.85;
-        spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.78, 0.16], 28, 13);
-        showBanner(`HACKJOB FORGED: ${ew.data.name.toUpperCase()} Lv.1! (Catalyst consumed — 1 Item Slot Freed!)`, 5.0);
-      }
-    } else if (c.kind === 'itemHackjob') {
-      const rec = ITEM_HACKJOBS.find(r => r.id === c.itemId);
-      if (rec && !getEquippedItem(rec.id)) {
-        removeEquippedItem(rec.ingredients[0]);
-        removeEquippedItem(rec.ingredients[1]); // Consumes both base items — frees 1 net item slot!
-        run.items.push({ id: rec.id, level: 1, isHackJob: true });
-        applyItemStats(rec.id, 1.0, true);
-        SFX.hackjob();
-        run.shake = 0.85;
-        spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.65, 0.18], 28, 13);
-        showBanner(`ITEM HACKJOB FORGED: ${rec.name.toUpperCase()} Lv.1! (2 items merged — 1 Item Slot Freed!)`, 5.0);
-      }
+      const rec = HACKJOBS.find(r => r.id === c.recipeId);
+      if (rec) executeHackjob(rec, { force: false });
     } else if (c.kind === 'newWeapon') {
-      if (run.weapons.length < MAX_WEAPONS && !run.weapons.some(w => w.baseId === c.weaponId)) {
-        run.weapons.push({
-          baseId: c.weaponId, data: WEAPONS[c.weaponId], evolved: false,
-          level: 1,
-          dmgBonus: 1 + (m - 1) * 0.22,
-          cdMult: Math.max(0.75, 1 - (m - 1) * 0.05),
-          sizeBonus: 1 + (m - 1) * 0.08,
-          bonusProj: m >= 2.25 ? 1 : 0,
-          bonusBounce: 0, timer: 0.08, coilTimer: 0.15
-        });
+      if (run.weapons.length < MAX_WEAPONS && !getEquippedWeapon(c.weaponId)) {
+        run.weapons.push(makeWeaponEntry(c.weaponId, m));
       }
     } else if (c.kind === 'upgWeapon') {
-      const ew = run.weapons.find(w => w.baseId === c.weaponId);
+      const ew = getEquippedWeapon(c.weaponId);
       if (ew) {
         ew.level++;
         ew.dmgBonus += 0.20 * m;
@@ -3668,8 +3948,11 @@
     const wWrap = document.getElementById('hudWeapons');
     const wHeader = `<div class="px-2 py-1 rounded-xl bg-slate-950/90 border border-slate-700 text-[10px] font-black tracking-wider text-amber-300 flex items-center">WEAPONS ${run.weapons.length}/${MAX_WEAPONS}</div>`;
     const wCards = run.weapons.map(w => {
-      const hasCat = !w.evolved && getItemLevel(WEAPONS[w.baseId].catalyst) >= 1;
-      const ready = hasCat && w.level >= 3;
+      const rec = !w.evolved ? getHackjobForWeapon(w.baseId) : null;
+      const catLv = rec ? getItemLevel(rec.catalyst) : 0;
+      const reqCatLv = rec ? (rec.reqCatalystLv || 1) : 1;
+      const hasCat = !!rec && catLv >= reqCatLv && !(rec.resultType === 'item' && getEquippedItem(rec.resultId));
+      const ready = hasCat && w.level >= (rec.reqWeaponLv || 3);
       const borderCol = w.evolved ? '#ffd038' : w.data.hex;
       const bgCls = w.evolved ? 'bg-gradient-to-r from-amber-900/95 to-orange-950/95' : 'bg-[#121726]/95';
       return `
@@ -3693,23 +3976,44 @@
     wWrap.innerHTML = wHeader + wCards.join('');
 
     const iWrap = document.getElementById('hudItems');
-    const readyItemRecs = getReadyItemHackJobs();
+    const readyRecs = getReadyHackJobs();
     const iHeader = `<span class="px-2 py-0.5 rounded-lg bg-slate-950/90 border border-slate-700 text-[10px] font-black tracking-wider text-cyan-300 flex items-center">ITEMS ${run.items.length}/${MAX_ITEMS}</span>`;
     const iCards = run.items.map(eq => {
       const it = getItemDef(eq.id);
       const isHJ = eq.isHackJob;
-      const inReadyMerge = readyItemRecs.some(r => r.ingredients.includes(eq.id));
-      const col = isHJ ? '#ffd038' : (inReadyMerge ? '#4ade80' : (RARITY[it.rarity]?.hex || '#f1f5f9'));
+      const inReady = readyRecs.some(r => r.catalyst === eq.id);
+      const col = isHJ ? '#ffd038' : (inReady ? '#4ade80' : (RARITY[it.rarity]?.hex || '#f1f5f9'));
       const bgCls = isHJ ? 'bg-gradient-to-r from-amber-900/95 to-orange-950/95' : 'bg-slate-900/95';
       return `<span class="px-1.5 py-0.5 rounded-lg ${bgCls} border text-[10px] font-bold flex items-center gap-1" style="border-color:${col};color:${col}">
         ${iconHtml(it.icon, 'w-4 h-4')}
-        <span>${isHJ ? '★ ' : ''}${it.name} <b class="text-white">Lv.${eq.level}</b>${inReadyMerge ? ' ⚡' : ''}</span>
+        <span>${isHJ ? '★ ' : ''}${it.name} <b class="text-white">Lv.${eq.level}</b>${inReady ? ' ⚡' : ''}</span>
       </span>`;
     });
     for (let s = run.items.length; s < MAX_ITEMS; s++) {
       iCards.push(`<span class="px-2 py-0.5 rounded-lg bg-slate-950/55 border border-dashed border-slate-700 text-[10px] font-bold text-slate-500 flex items-center">EMPTY SLOT</span>`);
     }
     iWrap.innerHTML = iHeader + iCards.join('');
+
+    // Slot-free Small Stackable Pickups ("Snacks & Trinkets" — unlimited stacks from chests!)
+    const pWrap = document.getElementById('hudPickups');
+    if (pWrap) {
+      const entries = Object.entries(run.pickups || {}).filter(([, cnt]) => cnt > 0);
+      if (entries.length === 0) {
+        pWrap.innerHTML = '';
+      } else {
+        const pHeader = `<span class="px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-amber-500/40 text-[9px] font-black tracking-wider text-amber-200 flex items-center">PICKUPS</span>`;
+        const pBadges = entries.map(([pid, cnt]) => {
+          const pk = getPickupDef(pid);
+          if (!pk) return '';
+          return `<span class="px-1.5 py-0.5 rounded-md bg-slate-900/90 border border-slate-600/80 text-[10px] font-bold text-slate-200 flex items-center gap-1" title="${pk.desc}">
+            ${iconHtml(pk.icon, 'w-3.5 h-3.5')}
+            <span>${pk.name} <b class="text-amber-300">x${cnt}</b></span>
+          </span>`;
+        });
+        pWrap.innerHTML = pHeader + pBadges.join('');
+      }
+    }
+
     document.getElementById('hudJumps').textContent = run.extraJumps > 0 ? `Hop (+${run.extraJumps} Air)` : 'Hop';
   }
 
@@ -3730,6 +4034,26 @@
     }
     if (run.backroomsCooldown > 0) run.backroomsCooldown -= dt;
     run.orbitAngle += dt * 4.4;
+
+    // HUNKY SUIT: deliberate user-approved exception to no-passive-regen (~0.5 HP/s Lv1, NO lifesteal; Food Courts stay main heal)
+    if (run.hunkyRegen > 0 && run.hp > 0 && run.hp < run.maxHp) {
+      const gained = Math.min(run.maxHp - run.hp, run.hunkyRegen * dt);
+      run.hp += gained;
+      run.hunkyHealAccum = (run.hunkyHealAccum || 0) + gained;
+      if (run.hunkyHealAccum >= 2.0) {
+        run.hunkyHealAccum -= 2.0;
+        addFloatText(run.x, run.y + 2.0, run.z, '+2 HP', '#f472b6', false, 0.7);
+      }
+    }
+    // NanoTech regenerating energy shield
+    if (run.shieldMax > 0) {
+      if (run.shieldRegenTimer > 0) {
+        run.shieldRegenTimer = Math.max(0, run.shieldRegenTimer - dt);
+      } else if (run.shield < run.shieldMax) {
+        run.shield = Math.min(run.shieldMax, run.shield + (run.shieldRegenRate || NANOTECH_CONFIG.regenRate) * dt);
+      }
+    }
+
     for (let i = 0; i < mall.shutters.length; i++) {
       const sh = mall.shutters[i];
       if (sh.flash > 0) sh.flash = Math.max(0, sh.flash - dt * 6.5);
@@ -3980,6 +4304,17 @@
       if (z.flash > 0) z.flash = Math.max(0, z.flash - dt * 6);
       if (z.stumbleTimer > 0) z.stumbleTimer = Math.max(0, z.stumbleTimer - dt);
       if (z.stumbleCooldown > 0) z.stumbleCooldown = Math.max(0, z.stumbleCooldown - dt);
+      // Burning DoT tick (Flame Thrower, Horde Hoover, Dragon's Breath, Pistol +PP)
+      if (z.burnTimer > 0) {
+        z.burnTimer = Math.max(0, z.burnTimer - dt);
+        z.burnTick = (z.burnTick || 0.25) - dt;
+        if (z.burnTick <= 0) {
+          z.burnTick = 0.40;
+          damageZombie(z, Math.max(1, (z.burnDps || 6) * 0.40), 0, 0, false, { isBurn: true });
+          if (Math.random() < 0.45) spawnParticles(z.x, z.y + 1.1 * z.scale, z.z, [1.0, 0.45, 0.10], 2, 4);
+          if (z.hp <= 0) { zombies.splice(i, 1); continue; }
+        }
+      }
       z.phase += dt * z.spd * (z.stumbleTimer > 0 ? 3.1 : 2.2);
 
       // Airborne 2F Balcony Railing Plunge -> Head-over-heels gravity tumble -> Instant Floor 1 SPLAT!
@@ -4170,8 +4505,19 @@
 
       // Contact damage (vertical check allows jumping over heads & standing safely on Floor 2!)
       if (dist < z.rad + 0.56 && Math.abs(run.y - z.y) < z.scale * 1.45 && (run.y - z.y) < z.scale * 1.35 && run.invuln <= 0) {
-        const red = z.dmg * (1 - Math.min(0.75, run.armor));
-        run.hp = Math.max(0, run.hp - red);
+        let incoming = z.dmg * (1 - Math.min(0.75, run.armor));
+        // NanoTech regenerating energy shield absorbs damage first!
+        if (run.shieldMax > 0) {
+          run.shieldRegenTimer = run.shieldRegenDelay || NANOTECH_CONFIG.regenDelay;
+          if (run.shield > 0) {
+            const absorbed = Math.min(run.shield, incoming);
+            run.shield -= absorbed;
+            incoming -= absorbed;
+            spawnParticles(run.x, run.y + 1.1, run.z, [0.22, 0.88, 1.0], 8, 9);
+            if (absorbed >= 1) addFloatText(run.x, run.y + 2.0, run.z, `-${Math.round(absorbed)} SHD`, '#38bdf8', false);
+          }
+        }
+        if (incoming > 0) run.hp = Math.max(0, run.hp - incoming);
         run.invuln = 0.44;
         run.shake = Math.min(1.2, run.shake + 0.65);
         const pd = dist || 1;
@@ -4179,7 +4525,12 @@
         run.vz += (dz / pd) * 7.5;
         SFX.hurt();
         if (run.char.id === 'tina') run.skaterBonus *= 0.5;
-        if (run.thorns > 0) damageZombie(z, run.thorns, -(dx / pd) * 9, -(dz / pd) * 9, false);
+        if (run.thorns > 0) {
+          damageZombie(z, run.thorns, -(dx / pd) * 9, -(dz / pd) * 9, false);
+          if (getItemLevel('nanotech') >= 1) {
+            spawnParticles(z.x, z.y + 1.0, z.z, [0.35, 0.94, 1.0], 7, 10);
+          }
+        }
         if (run.char.id === 'slaw') {
           damageInRadius(run.x, run.y, run.z, 5.8, 22 + run.thorns, 12, false);
           run.auraFlash = 1.0;
@@ -4187,28 +4538,20 @@
       }
     }
 
-    // Weapons Tick (MANUAL TWIN-STICK FIRING: requires LMB, Arrow Keys, OR Auto-Fire toggle!)
+    // Weapons Tick (MANUAL TWIN-STICK FIRING: requires LMB, Arrow Keys, OR Auto-Fire toggle! Chastity Belt also auto-pulses defensively if touched!)
     const wantsFire = mouseLeftDown || arrowAiming || autoFire;
     if (wantsFire) run.hasFiredOnce = true;
 
     for (let wi = 0; wi < run.weapons.length; wi++) {
       const w = run.weapons[wi];
       const armKey = wi === 0 ? 'right' : 'left';
-      // Tesla Riot Pole permanent 4 orbiting arc coils!
-      if (w.data.hasArcCoils) {
-        w.coilTimer -= dt;
-        if (w.coilTimer <= 0) {
-          w.coilTimer = 0.16;
-          const cnt = 4;
-          const rad = 4.6 * w.sizeBonus * run.sizeMult;
-          for (let c = 0; c < cnt; c++) {
-            const a = run.orbitAngle + c * (Math.PI * 2 / cnt);
-            damageInRadius(run.x + Math.cos(a) * rad, run.y, run.z + Math.sin(a) * rad, 1.75 * run.sizeMult, w.data.dmg * 0.72 * w.dmgBonus, 7.5);
-          }
-        }
-      }
       w.timer -= dt;
-      if (w.timer <= 0 && wantsFire) {
+      let shouldFire = wantsFire;
+      if (!shouldFire && w.data.isAura && w.timer <= 0) {
+        const ringRad = w.data.range * (w.data.size || 1.0) * w.sizeBonus * run.sizeMult;
+        if (findNearestZombie(run.x, run.y, run.z, ringRad)) shouldFire = true;
+      }
+      if (w.timer <= 0 && shouldFire) {
         w.timer = Math.max(0.08, (w.data.cd * w.cdMult) / Math.max(0.25, run.atkSpd));
         fireWeapon(w, armKey, 1.0);
       }
@@ -4246,33 +4589,142 @@
       }
     }
 
+    // GOD'S GIFT Diaper Baby Companions Tick (crawl slowly after player & shoot pistol at nearby zombies!)
+    if (BABIES.length > 0 && run.godsGift) {
+      const gg = run.godsGift;
+      const crawlSpd = gg.crawlSpeed || GODS_GIFT_CONFIG.baseCrawlSpeed;
+      const babyCd = Math.max(GODS_GIFT_CONFIG.minFireCd, (gg.fireCd || GODS_GIFT_CONFIG.baseFireCd) / Math.max(0.5, 1 + (run.atkSpd - 1) * 0.4));
+      for (let i = 0; i < BABIES.length; i++) {
+        const b = BABIES[i];
+        if (b.flash > 0) b.flash = Math.max(0, b.flash - dt * 10);
+        // Follow target slightly behind/beside the player, spread out per baby
+        const sideAng = run.facingYaw + Math.PI + ((i % 2 === 0 ? 1 : -1) * (0.55 + Math.floor(i / 2) * 0.45));
+        const desiredDist = 2.0 + Math.floor(i / 2) * 0.9;
+        const tx = run.x + Math.sin(sideAng) * desiredDist;
+        const tz = run.z + Math.cos(sideAng) * desiredDist;
+        const dx = tx - b.x, dz = tz - b.z;
+        const dist = Math.hypot(dx, dz);
+        if (dist > 18.0 || Math.abs(run.y - b.y) > 4.2) {
+          // Catch up gracefully across floors/escalators if player zoomed far away
+          const [rx, rz] = mall.resolveWalls(tx, tz, run.y, 0.35);
+          b.x = rx; b.z = rz; b.y = mall.sampleFloor(rx, rz, run.y)[0];
+        } else if (dist > 0.65) {
+          const step = Math.min(dist - 0.55, crawlSpd * dt);
+          const nx = b.x + (dx / dist) * step;
+          const nz = b.z + (dz / dist) * step;
+          [b.x, b.z] = mall.resolveWalls(nx, nz, b.y, 0.35);
+          b.y = mall.sampleFloor(b.x, b.z, b.y)[0];
+          b.phase += dt * crawlSpd * 2.6;
+        }
+        // Independently aim & slowly shoot pistol at nearest zombie
+        b.fireTimer -= dt;
+        const tgt = findNearestZombie(b.x, b.y, b.z, GODS_GIFT_CONFIG.shootRange);
+        if (tgt) {
+          b.yaw = Math.atan2(tgt.x - b.x, tgt.z - b.z);
+          if (b.fireTimer <= 0) {
+            b.fireTimer = babyCd;
+            b.flash = 1.0;
+            SFX.shot(false);
+            const ang = b.yaw + (Math.random() - 0.5) * 0.06;
+            projectiles.push({
+              x: b.x + Math.sin(b.yaw) * 0.45, y: b.y + 0.58, baseY: b.y + 0.58, z: b.z + Math.cos(b.yaw) * 0.45,
+              vx: Math.sin(ang) * GODS_GIFT_CONFIG.projSpeed,
+              vz: Math.cos(ang) * GODS_GIFT_CONFIG.projSpeed,
+              dmg: gg.dmg || GODS_GIFT_CONFIG.baseDmg,
+              kb: 3.5, rad: 0.24 * run.sizeMult,
+              life: GODS_GIFT_CONFIG.projLife, maxLife: GODS_GIFT_CONFIG.projLife,
+              bounces: 0, pierce: 0, col: [1.0, 0.92, 0.34], lastHit: null
+            });
+          }
+        } else if (dist > 0.65) {
+          b.yaw = Math.atan2(dx, dz);
+        }
+      }
+    }
+
+    // Slot-Free Small Stackable Pickup Passives Tick (Tiny Orbiting Fork, Party Popper, Mini Mouse-Trap)
+    const forkStacks = run.pickups.orbiting_fork || 0;
+    if (forkStacks > 0) {
+      const fkDef = getPickupDef('orbiting_fork');
+      run.pickupTimers.orbitTick -= dt;
+      if (run.pickupTimers.orbitTick <= 0) {
+        run.pickupTimers.orbitTick = fkDef.tickCd;
+        const forkCnt = Math.min(4, 1 + Math.floor((forkStacks - 1) / 3));
+        const forkDmg = fkDef.baseDmg + (forkStacks - 1) * fkDef.perStackDmg;
+        const orbRad = fkDef.orbitRad;
+        for (let f = 0; f < forkCnt; f++) {
+          const a = run.orbitAngle * 1.15 + f * (Math.PI * 2 / forkCnt);
+          const fx = run.x + Math.cos(a) * orbRad;
+          const fz = run.z + Math.sin(a) * orbRad;
+          const hit = findNearestZombie(fx, run.y, fz, 1.15);
+          if (hit) damageZombie(hit, forkDmg, Math.cos(a) * 3.0, Math.sin(a) * 3.0, false);
+        }
+      }
+    }
+    const popperStacks = run.pickups.party_popper || 0;
+    if (popperStacks > 0) {
+      const ppDef = getPickupDef('party_popper');
+      run.pickupTimers.popper -= dt;
+      if (run.pickupTimers.popper <= 0) {
+        run.pickupTimers.popper = Math.max(2.4, ppDef.baseCd - (popperStacks - 1) * 0.25);
+        const popDmg = ppDef.baseDmg + (popperStacks - 1) * ppDef.perStackDmg;
+        damageInRadius(run.x, run.y, run.z, ppDef.blastRad * run.sizeMult, popDmg, 5.5, false);
+        spawnParticles(run.x, run.y + 1.2, run.z, [1.0, 0.32, 0.56], 8, 10);
+        spawnParticles(run.x, run.y + 1.2, run.z, [0.22, 0.88, 1.0], 8, 10);
+        spawnParticles(run.x, run.y + 1.2, run.z, [1.0, 0.88, 0.20], 6, 9);
+      }
+    }
+    const trapStacks = run.pickups.mini_mousetrap || 0;
+    if (trapStacks > 0) {
+      const mtDef = getPickupDef('mini_mousetrap');
+      run.pickupTimers.trap -= dt;
+      if (run.pickupTimers.trap <= 0) {
+        run.pickupTimers.trap = Math.max(2.8, mtDef.baseCd - (trapStacks - 1) * 0.30);
+        if (mouseTraps.length >= mtDef.maxTraps) mouseTraps.shift();
+        const ty = mall.sampleFloor(run.x, run.z, run.y)[0];
+        mouseTraps.push({
+          x: run.x, y: ty, z: run.z,
+          dmg: mtDef.baseDmg + (trapStacks - 1) * mtDef.perStackDmg,
+          rad: mtDef.trapRad, life: 16.0
+        });
+      }
+    }
+    for (let i = mouseTraps.length - 1; i >= 0; i--) {
+      const tr = mouseTraps[i];
+      tr.life -= dt;
+      if (tr.life <= 0) { mouseTraps.splice(i, 1); continue; }
+      const hit = findNearestZombie(tr.x, tr.y, tr.z, tr.rad);
+      if (hit) {
+        SFX.clang();
+        damageZombie(hit, tr.dmg, 0, 0, false);
+        spawnParticles(tr.x, tr.y + 0.35, tr.z, [0.96, 0.80, 0.24], 7, 8);
+        addFloatText(tr.x, tr.y + 1.1, tr.z, 'SNAP!', '#fde047', false, 0.6);
+        mouseTraps.splice(i, 1);
+      }
+    }
+
     // Projectiles Tick
     for (let i = projectiles.length - 1; i >= 0; i--) {
       const p = projectiles[i];
       p.life -= dt;
       if (p.life <= 0) {
         const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
-        if (p.molotov) {
-          firePools.push({
-            x: p.x, y: fy, z: p.z,
-            rad: (p.blueNapalm ? 5.8 : 3.9) * run.sizeMult,
-            dmg: p.dmg * (p.blueNapalm ? 0.78 : 0.56),
-            life: p.blueNapalm ? 5.0 : 3.5, tick: 0.05, blue: p.blueNapalm
-          });
+        if (p.isGrenade || p.isFireball) {
+          detonateGrenade(p, p.x, fy, p.z);
         } else if (p.leavesEmbers) {
-          firePools.push({ x: p.x, y: fy, z: p.z, rad: 2.5 * run.sizeMult, dmg: p.dmg * 0.42, life: 2.6, tick: 0.08, blue: false });
+          firePools.push({ x: p.x, y: fy, z: p.z, rad: 2.3 * run.sizeMult, dmg: p.dmg * 0.38, life: 2.5, tick: 0.08, blue: false });
         }
         projectiles.splice(i, 1);
         continue;
       }
-      if (p.boom && p.life < p.maxLife * 0.54) {
-        const bx = run.x - p.x, bz = run.z - p.z, bl = Math.hypot(bx, bz) || 1;
-        const retSpd = p.chainsaw ? 34 : 28;
-        p.vx += ((bx / bl) * retSpd - p.vx) * Math.min(1, 6.5 * dt);
-        p.vz += ((bz / bl) * retSpd - p.vz) * Math.min(1, 6.5 * dt);
-      }
       const prevX = p.x, prevZ = p.z;
       p.x += p.vx * dt; p.z += p.vz * dt;
+      // Parabolic lob arc for Grenade Launcher & Metal of Honor!
+      if (p.isGrenade && p.maxLife > 0) {
+        const frac = 1 - Math.max(0, p.life / p.maxLife);
+        const startY = p.baseY !== undefined ? p.baseY : (run.y + 1.0);
+        p.y = Math.max(0.25, startY * (1 - frac) + 0.35 * frac + 4 * (p.arcHeight || 3.4) * frac * (1 - frac));
+      }
 
       // Test projectile segment against intact Gated Store Security Shutters BEFORE generic wall-stop!
       let hitShutter = null, bestShutterHit = null;
@@ -4289,31 +4741,13 @@
         const hx = bestShutterHit.hx, hz = bestShutterHit.hz;
         const fy = mall.sampleFloor(hx, hz, p.y)[0];
         damageShutter(hitShutter, p.dmg, hx, p.y, hz);
-        if (p.explosive) {
-          SFX.boom(); run.shake = Math.min(1, run.shake + 0.28);
-          damageInRadius(hx, fy, hz, (p.smallBlast ? 3.5 : 5.1) * run.sizeMult, p.dmg, p.kb, true, hitShutter);
-          spawnParticles(hx, p.y, hz, [1.0, 0.45, 0.12], 12, 12);
+        if (p.isGrenade || p.isFireball) {
+          detonateGrenade(p, hx, fy, hz, hitShutter);
           projectiles.splice(i, 1);
           continue;
-        }
-        if (p.molotov) {
-          SFX.boom();
-          firePools.push({
-            x: hx, y: fy, z: hz,
-            rad: (p.blueNapalm ? 6.0 : 4.1) * run.sizeMult,
-            dmg: p.dmg * (p.blueNapalm ? 0.80 : 0.58),
-            life: p.blueNapalm ? 5.0 : 3.5, tick: 0.05, blue: p.blueNapalm
-          });
-          projectiles.splice(i, 1);
-          continue;
-        }
-        if (p.pierceExplode) {
-          SFX.boom();
-          damageInRadius(hx, fy, hz, 4.4 * run.sizeMult, p.dmg * 0.65, p.kb * 0.8, false, hitShutter);
-          spawnParticles(hx, p.y, hz, [1.0, 0.34, 0.44], 10, 12);
         }
         if (p.leavesEmbers) {
-          firePools.push({ x: hx, y: fy, z: hz, rad: 2.4 * run.sizeMult, dmg: p.dmg * 0.40, life: 2.5, tick: 0.10, blue: false });
+          firePools.push({ x: hx, y: fy, z: hz, rad: 2.3 * run.sizeMult, dmg: p.dmg * 0.38, life: 2.5, tick: 0.10, blue: false });
         }
         if (p.pierce > 0) {
           p.pierce--;
@@ -4328,18 +4762,8 @@
       const [rx, rz] = mall.resolveWalls(p.x, p.z, p.y - 0.8, 0.14, p.ignoreWall || null, true);
       if (Math.abs(rx - p.x) > 0.04 || Math.abs(rz - p.z) > 0.04) {
         const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
-        if (p.explosive || p.pierceExplode) {
-          SFX.boom(); run.shake = Math.min(1, run.shake + 0.25);
-          damageInRadius(p.x, fy, p.z, (p.smallBlast ? 3.4 : 5.0) * run.sizeMult, p.dmg, p.kb);
-          spawnParticles(p.x, p.y, p.z, [1.0, 0.45, 0.12], 12, 11);
-        }
-        if (p.molotov) {
-          firePools.push({
-            x: p.x, y: fy, z: p.z,
-            rad: (p.blueNapalm ? 5.8 : 3.9) * run.sizeMult,
-            dmg: p.dmg * (p.blueNapalm ? 0.78 : 0.56),
-            life: p.blueNapalm ? 5.0 : 3.5, tick: 0.05, blue: p.blueNapalm
-          });
+        if (p.isGrenade || p.isFireball) {
+          detonateGrenade(p, p.x, fy, p.z);
         }
         projectiles.splice(i, 1);
         continue;
@@ -4348,29 +4772,14 @@
       if (hit) {
         p.lastHit = hit;
         const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
-        if (p.explosive) {
-          SFX.boom(); run.shake = Math.min(1, run.shake + 0.28);
-          damageInRadius(p.x, fy, p.z, (p.smallBlast ? 3.5 : 5.1) * run.sizeMult, p.dmg, p.kb);
-          spawnParticles(p.x, p.y, p.z, [1.0, 0.45, 0.12], 12, 12);
-          projectiles.splice(i, 1);
-        } else if (p.molotov) {
-          SFX.boom();
-          firePools.push({
-            x: p.x, y: fy, z: p.z,
-            rad: (p.blueNapalm ? 6.0 : 4.1) * run.sizeMult,
-            dmg: p.dmg * (p.blueNapalm ? 0.80 : 0.58),
-            life: p.blueNapalm ? 5.0 : 3.5, tick: 0.05, blue: p.blueNapalm
-          });
+        if (p.isGrenade || p.isFireball) {
+          detonateGrenade(p, p.x, fy, p.z);
           projectiles.splice(i, 1);
         } else {
           const sp = Math.hypot(p.vx, p.vz) || 1;
-          damageZombie(hit, p.dmg, (p.vx / sp) * p.kb, (p.vz / sp) * p.kb);
-          if (p.chainLightning) triggerChainLightning(hit, p.dmg * 0.65, 3);
-          if (p.pierceExplode) {
-            SFX.boom();
-            damageInRadius(hit.x, hit.y, hit.z, 4.4 * run.sizeMult, p.dmg * 0.65, p.kb * 0.8, false);
-            spawnParticles(hit.x, hit.y + 1.0, hit.z, [1.0, 0.34, 0.44], 10, 12);
-          }
+          const kbDir = p.isHoover ? -1 : 1;
+          damageZombie(hit, p.dmg, kbDir * (p.vx / sp) * p.kb, kbDir * (p.vz / sp) * p.kb);
+          if (p.burnDmg > 0 && hit.hp > 0) applyBurn(hit, p.burnDmg, p.burnDur || 2.8);
           if (p.leavesEmbers && Math.random() < 0.45) {
             firePools.push({ x: hit.x, y: hit.y, z: hit.z, rad: 2.3 * run.sizeMult, dmg: p.dmg * 0.38, life: 2.4, tick: 0.10, blue: false });
           }
@@ -4390,7 +4799,7 @@
       }
     }
 
-    // Fire & Blue Napalm Pools Tick
+    // Fire / Ember Pools Tick
     for (let i = firePools.length - 1; i >= 0; i--) {
       const fp = firePools[i];
       fp.life -= dt;
@@ -4398,17 +4807,21 @@
       fp.tick -= dt;
       if (fp.tick <= 0) {
         fp.tick = 0.28;
-        damageInRadius(fp.x, fp.y, fp.z, fp.rad, fp.dmg, 1.5);
+        damageInRadius(fp.x, fp.y, fp.z, fp.rad, fp.dmg, 1.5, true, null, { dps: fp.dmg * 0.65, dur: 2.0 });
       }
     }
 
-    // Lightning Arcs Tick
+    // Melee Punch Arcs & Lightning Arcs Tick
+    for (let i = meleeArcs.length - 1; i >= 0; i--) {
+      meleeArcs[i].life -= dt;
+      if (meleeArcs[i].life <= 0) meleeArcs.splice(i, 1);
+    }
     for (let i = lightningArcs.length - 1; i >= 0; i--) {
       lightningArcs[i].life -= dt;
       if (lightningArcs[i].life <= 0) lightningArcs.splice(i, 1);
     }
 
-    // XP Gems Tick
+    // XP Gems Tick (XP level-up picks a weapon, item, or HackJob — slot-aware!)
     const magSq = run.pickupRad * run.pickupRad;
     for (let i = xpGems.length - 1; i >= 0; i--) {
       const g = xpGems[i];
@@ -4440,7 +4853,7 @@
       }
     }
 
-    // Store Chests, 2F Overlook Kiosk Chests & Miniboss Supply Crates pickup!
+    // Store Chests (mostly instant slot-free Small Stackable Pickups, rare draft!), 2F Kiosk Chests & Miniboss/Breach 3-Choice Crates!
     for (const c of crates) {
       if (c.opened) continue;
       if (Math.abs(run.y - c.y) < 2.2 && Math.hypot(run.x - c.x, run.z - c.z) < 2.3) {
@@ -4448,9 +4861,18 @@
         run.cratesOpened++;
         SFX.crate();
         spawnParticles(c.x, c.y + 1.0, c.z, c.isBoss ? [1, 0.82, 0.16] : [0.22, 0.92, 1], 18, 10);
+        if (!c.isBoss && !c.isBreach && Math.random() < CHEST_LOOT_CONFIG.pickupChance) {
+          const pk = PICKUPS[Math.floor(Math.random() * PICKUPS.length)];
+          const rar = rollRarity(CHEST_LOOT_CONFIG.rarityLuckBonus);
+          const res = applyPickup(pk.id, rar);
+          const rInfo = RARITY[rar] || RARITY.common;
+          addFloatText(c.x, c.y + 1.6, c.z, `+${pk.name} (x${res.count})`, rInfo.hex, true, 1.15);
+          showBanner(`${c.label}: ${rInfo.name.toUpperCase()} ${pk.name.toUpperCase()} x${res.count} — ${pk.desc}`, 3.0);
+          continue;
+        }
         openDraft('crate',
-          c.isBreach ? 'BREACH SUPPLY CRATE!' : (c.isBoss ? 'MINIBOSS SUPPLY CRATE!' : `${c.label} CHEST!`),
-          c.isBreach ? 'BREACH REWARD — PICK 1 OF 3' : (c.isBoss ? 'MINIBOSS REWARD — PICK 1 OF 3' : (c.is2F ? '2F MEZZANINE RAID — PICK 1 OF 3' : 'STORE RAID SUCCESS — PICK 1 OF 3'))
+          c.isBreach ? 'BREACH SUPPLY CRATE!' : (c.isBoss ? 'MINIBOSS SUPPLY CRATE!' : `${c.label} JACKPOT CHEST!`),
+          c.isBreach ? 'BREACH REWARD — PICK 1 OF 3' : (c.isBoss ? 'MINIBOSS REWARD — PICK 1 OF 3' : (c.is2F ? '2F MEZZANINE JACKPOT — PICK 1 OF 3' : 'RARE STORE DRAFT — PICK 1 OF 3'))
         );
         return;
       }
@@ -4734,19 +5156,47 @@
       pushBox(run.x + pEyeFwdX - pEyeSideX, py + 1.68 * sy, run.z + pEyeFwdZ - pEyeSideZ, 0.11, 0.12 * sy, 0.05, fy, 0, 0.07, 0.09, 0.13, -1);
       pushBox(run.x, py + 2.08 * sy, run.z, 0.74, 0.34 * sy, 0.74, fy, 0, ac[0], ac[1], ac[2], 1);
 
+      // Visual flair on player body for Chastity Belt, HUNKY SUIT, Red Hat & NanoTech!
+      const hasChastity = !!getEquippedWeapon('chastity_belt');
+      const hasHunkySuit = getItemLevel('hunky_suit') >= 1;
+      const hasRedHat = getItemLevel('red_hat') >= 1;
+      if (hasChastity) {
+        // Riveted metallic Chastity Belt + golden padlock emblem around waist!
+        pushBox(run.x, py + 0.58 * sy, run.z, 0.86, 0.20 * sy, 0.58, fy, 0, 0.74, 0.78, 0.86, MAT_METAL);
+        pushBox(run.x + sinFy * 0.32, py + 0.56 * sy, run.z + cosFy * 0.32, 0.22, 0.24 * sy, 0.14, fy, 0, 1.0, 0.84, 0.18, MAT_METAL);
+      }
+      if (hasHunkySuit) {
+        // Buff padded pink-and-gold HUNKY SUIT shoulder pads & chest crest!
+        pushBox(run.x + cosFy * 0.44, py + 1.24 * sy, run.z - sinFy * 0.44, 0.34, 0.28 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, 1);
+        pushBox(run.x - cosFy * 0.44, py + 1.24 * sy, run.z + sinFy * 0.44, 0.34, 0.28 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, 1);
+        pushBox(run.x + sinFy * 0.27, py + 0.98 * sy, run.z + cosFy * 0.27, 0.46, 0.40 * sy, 0.12, fy, 0, 1.0, 0.82, 0.20, MAT_METAL);
+      }
+      if (hasRedHat) {
+        // Bright Red Hat cap sitting proudly atop the survivor!
+        pushBox(run.x, py + 2.26 * sy, run.z, 1.06, 0.10 * sy, 1.06, fy, 0, 0.86, 0.14, 0.16, 1);
+        pushBox(run.x, py + 2.46 * sy, run.z, 0.64, 0.34 * sy, 0.64, fy, 0, 0.94, 0.20, 0.22, 1);
+      }
+      if (run.shield > 0.5) {
+        // NanoTech shimmering hexagonal cyan shield halo!
+        const shPulse = 1.0 + Math.sin(nowSec * 6.5) * 0.05;
+        pushBox(run.x, py + 0.95 * sy, run.z, 1.72 * shPulse, 0.10, 1.72 * shPulse, nowSec * 1.6, 0, 0.22, 0.88, 1.0, -0.45);
+        pushBox(run.x, py + 0.95 * sy, run.z, 1.72 * shPulse, 0.10, 1.72 * shPulse, nowSec * 1.6 + 0.785, 0, 0.48, 0.96, 1.0, -0.35);
+      }
+
       // 2a) Dual-Wielding Hands + Distinct 3D Weapon Models + 3rd Gut Arm (Trikimbo) + 4-Arm Goro Rig!
       const skinCol = [0.96, 0.80, 0.66];
       const sleeveCol = [r0 * 0.90 + ac[0] * 0.10, g0 * 0.90 + ac[1] * 0.10, b0 * 0.90 + ac[2] * 0.10];
-      const hasBrass = getItemLevel('brass_knuckles') >= 1;
       const hasGoro = getItemLevel('guns_goro') >= 1;
       const hasTrikimbo = !hasGoro && getItemLevel('guns_trikimbo') >= 1;
 
       const draw3DWeaponAt = (w, armKey) => {
         if (!w) return;
         const m = ARM_MOUNTS[armKey] || ARM_MOUNTS.right;
-        const hx = run.x + sinFy * m.lf + cosFy * m.lr;
+        const af = run.armFlashes && run.armFlashes[armKey];
+        const punchThrust = (w.baseId === 'brass_knuckles' && af && af.burst > 0) ? af.burst * 0.48 : 0;
+        const hx = run.x + sinFy * (m.lf + punchThrust) + cosFy * m.lr;
         const hy = py + m.lu * sy;
-        const hz = run.z + cosFy * m.lf - sinFy * m.lr;
+        const hz = run.z + cosFy * (m.lf + punchThrust) - sinFy * m.lr;
         const wp = (lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, ryOff = 0, rzOff = 0) => {
           pushBox(
             hx + sinFy * lf + cosFy * lr,
@@ -4767,71 +5217,70 @@
             wp(0, 0.02, 0.84, 0.20, 0.18, 0.22, [1.0, 0.40 * glowPulse, 0.08], MAT_UNLIT); // Dragon's Breath fiery choke
             wp(0, 0.11, 0.42, 0.08, 0.06, 0.62, [1.0, 0.68, 0.14], MAT_UNLIT);
           }
-        } else if (bid === 'rifle') {
-          wp(0, -0.04, -0.14, 0.13, 0.16, 0.38, [0.52, 0.26, 0.10]); // rifle stock
-          wp(0,  0.02,  0.52, 0.13, 0.13, 1.44, [0.28, 0.32, 0.38], MAT_METAL); // long sniper barrel
-          wp(0,  0.15,  0.22, 0.11, 0.10, 0.50, [0.10, 0.13, 0.20], MAT_METAL); // telescopic scope
-          wp(0,  0.15,  0.48, 0.08, 0.08, 0.06, [0.22, 0.88, 1.0], MAT_UNLIT); // blue scope lens
+        } else if (bid === 'pistol') {
+          wp(0, -0.09, -0.02, 0.10, 0.21, 0.12, ev ? [0.52, 0.18, 0.08] : [0.22, 0.26, 0.32]); // grip
+          wp(0,  0.05,  0.22, ev ? 0.16 : 0.11, ev ? 0.16 : 0.12, ev ? 0.56 : 0.44, ev ? [0.96, 0.42, 0.10] : [0.72, 0.78, 0.86], MAT_METAL); // slide
           if (ev) {
-            wp(0, 0.02, 1.24, 0.22, 0.18, 0.26, [1.0, 0.26, 0.40], MAT_UNLIT); // .50 cal Anti-Materiel brake
-            wp(0, 0.02, 0.72, 0.18, 0.06, 0.80, [1.0, 0.42, 0.54], MAT_UNLIT);
+            wp(0, 0.05, 0.56, 0.22, 0.22, 0.22, [1.0, 0.52 * glowPulse, 0.08], MAT_UNLIT, nowSec * 8); // Pistol +PP fireball muzzle
           }
+        } else if (bid === 'brass_knuckles') {
+          wp(0, 0.00, 0.12, 0.26, 0.14, 0.14, [1.0, 0.84, 0.18], MAT_METAL); // golden knuckles bar
+          wp(0, 0.02, 0.20, 0.28, 0.08, 0.06, [1.0, 0.94, 0.42], MAT_UNLIT); // shiny knuckle studs
+        } else if (bid === 'sniper') {
+          wp(0, -0.04, -0.14, 0.13, 0.16, 0.38, [0.26, 0.30, 0.36]); // stock
+          wp(0,  0.15,  0.22, 0.11, 0.10, 0.50, [0.10, 0.13, 0.20], MAT_METAL); // telescopic scope
+          wp(0,  0.15,  0.48, 0.08, 0.08, 0.06, [0.22, 0.88, 1.0], MAT_UNLIT); // cyan lens
+          if (ev) {
+            // Double Barrel Barrette: twin side-by-side heavy .50 cal barrels!
+            wp(-0.10, 0.02, 0.54, 0.10, 0.11, 1.48, [0.34, 0.38, 0.46], MAT_METAL);
+            wp( 0.10, 0.02, 0.54, 0.10, 0.11, 1.48, [0.34, 0.38, 0.46], MAT_METAL);
+            wp( 0.00, 0.02, 1.28, 0.30, 0.16, 0.22, [1.0, 0.28, 0.38], MAT_UNLIT); // twin brake
+          } else {
+            wp(0, 0.02, 0.52, 0.12, 0.12, 1.44, [0.28, 0.32, 0.38], MAT_METAL); // single sniper barrel
+          }
+        } else if (bid === 'ar') {
+          wp(0, -0.03, -0.12, 0.12, 0.15, 0.34, [0.22, 0.26, 0.32]); // tactical stock
+          wp(0,  0.03,  0.24, 0.15, 0.17, 0.58, [0.30, 0.35, 0.42], MAT_METAL); // receiver
+          wp(0, -0.15,  0.28, 0.09, 0.28, 0.14, [0.16, 0.19, 0.24], MAT_METAL); // curved mag
+          wp(0,  0.04,  0.70, 0.09, 0.09, 0.48, [0.46, 0.50, 0.56], MAT_METAL); // barrel
+          wp(0,  0.14,  0.22, 0.08, 0.08, 0.28, [0.14, 0.18, 0.24], MAT_METAL); // top sight
         } else if (bid === 'smg') {
           wp(0,  0.02,  0.18, 0.17, 0.18, 0.54, [0.24, 0.28, 0.34], MAT_METAL); // compact boxy receiver
           wp(0, -0.18,  0.22, 0.10, 0.32, 0.12, [0.18, 0.21, 0.26], MAT_METAL); // extended stick mag
           wp(0,  0.03,  0.54, 0.09, 0.09, 0.26, [0.46, 0.50, 0.56], MAT_METAL); // short barrel
+        } else if (bid === 'grenade_launcher') {
+          wp(0, -0.04, -0.10, 0.14, 0.16, 0.30, ev ? [0.58, 0.32, 0.12] : [0.30, 0.48, 0.14]); // stock
+          wp(0,  0.04,  0.24, 0.26, 0.26, 0.32, ev ? [0.34, 0.38, 0.44] : [0.40, 0.62, 0.16], MAT_METAL); // drum / receiver
+          wp(0,  0.05,  0.58, 0.20, 0.20, 0.52, [0.36, 0.40, 0.46], MAT_METAL); // wide launcher tube
           if (ev) {
-            wp(-0.09, 0.03, 0.56, 0.08, 0.08, 0.34, [1.0, 0.88, 0.22], MAT_UNLIT); // twin-taped barrels
-            wp( 0.09, 0.03, 0.56, 0.08, 0.08, 0.34, [1.0, 0.88, 0.22], MAT_UNLIT);
-            wp( 0.00, 0.03, 0.26, 0.22, 0.21, 0.14, [0.98, 0.82, 0.18]); // yellow tape wrap
+            wp(0, 0.05, 0.86, 0.24, 0.24, 0.12, [1.0, 0.84, 0.20], MAT_UNLIT, nowSec * 10); // Metal of Honor star collar
           }
-        } else if (bid === 'revolver') {
-          wp(0, -0.10, -0.02, 0.11, 0.22, 0.13, [0.54, 0.28, 0.10]); // grip
-          wp(0,  0.03,  0.14, 0.18, 0.18, 0.20, ev ? [1.0, 0.84, 0.20] : [0.80, 0.84, 0.90], MAT_METAL); // cylinder
-          wp(0,  0.06,  0.40, 0.10, 0.11, 0.52, [0.76, 0.82, 0.88], MAT_METAL); // chrome barrel
+        } else if (bid === 'flame_thrower') {
+          wp(0, -0.02,  0.16, 0.24, 0.24, 0.46, ev ? [0.54, 0.22, 0.88] : [0.86, 0.18, 0.16]); // tank body
+          wp(0,  0.04,  0.58, 0.14, 0.14, 0.48, [0.44, 0.48, 0.54], MAT_METAL); // nozzle pipe
           if (ev) {
-            wp(0, 0.06, 0.44, 0.16, 0.06, 0.56, [0.22, 0.96, 1.0], MAT_UNLIT); // Volt-Fanner cyan rail coils
-          }
-        } else if (bid === 'baton') {
-          wp(0, 0.00, 0.02, 0.12, 0.12, 0.26, [0.14, 0.17, 0.22]); // handle
-          wp(0, 0.02, 0.38, 0.12, 0.12, ev ? 0.92 : 0.72, [0.34, 0.38, 0.46], MAT_METAL); // baton shaft
-          wp(0, 0.02, ev ? 0.88 : 0.76, ev ? 0.24 : 0.16, ev ? 0.24 : 0.16, ev ? 0.24 : 0.18, [0.34, 0.90, 1.0], MAT_UNLIT, nowSec * 6);
-        } else if (bid === 'hatchet') {
-          wp(0, 0.00, 0.24, 0.10, 0.12, 0.62, [0.66, 0.36, 0.14]); // wood haft
-          if (ev) {
-            wp(0, 0.02, 0.22, 0.22, 0.22, 0.34, [0.96, 0.20, 0.26]); // Chainsaw Boomerang body
-            wp(0, 0.02, 0.60, 0.09, 0.22, 0.54, [0.86, 0.90, 0.96], MAT_METAL); // toothed saw bar
-            wp(0, 0.02, 0.86, 0.13, 0.18, 0.10, [1.0, 0.82, 0.18], MAT_UNLIT);
+            wp(0, 0.04, 0.86, 0.32, 0.30, 0.22, [0.76, 0.34, 1.0], MAT_UNLIT); // Horde Hoover vacuum funnel
+            wp(0, 0.04, 0.96, 0.20, 0.20, 0.10, [1.0, 0.56 * glowPulse, 0.12], MAT_UNLIT, nowSec * 12);
           } else {
-            wp(0, 0.04, 0.56, 0.08, 0.34, 0.26, [0.84, 0.88, 0.94], MAT_METAL); // steel axe blade
+            wp(0, 0.04, 0.86, 0.16, 0.16, 0.16, [1.0, 0.54 * glowPulse, 0.10], MAT_UNLIT, nowSec * 10); // pilot flame
           }
-        } else if (bid === 'nailgun') {
-          wp(0,  0.04,  0.22, 0.22, 0.24, 0.56, [0.98, 0.78, 0.12]); // bright yellow pneumatic body
-          wp(0, -0.14,  0.26, 0.12, 0.26, 0.18, [0.46, 0.50, 0.58], MAT_METAL); // nail rack
-          wp(0,  0.04,  0.56, 0.12, 0.12, 0.20, [0.66, 0.70, 0.76], MAT_METAL); // nozzle
-          if (ev) {
-            wp(0, 0.04, 0.68, 0.22, 0.22, 0.32, [1.0, 0.44, 0.12], MAT_UNLIT); // Rebar Gatling glowing cluster
-          }
-        } else if (bid === 'molotov') {
-          if (ev) {
-            wp(0, 0.04, 0.24, 0.24, 0.22, 0.58, [0.10, 0.76, 0.94]); // Napalm Super-Soaker tank
-            wp(0, 0.16, 0.22, 0.18, 0.14, 0.32, [1.0, 0.46, 0.10]); // orange top tank
-            wp(0, 0.04, 0.58, 0.14, 0.14, 0.18, [0.22, 0.88, 1.0], MAT_UNLIT); // blue napalm tip
-          } else {
-            wp(0, 0.00, 0.24, 0.18, 0.32, 0.18, [0.14, 0.66, 0.26]); // green bottle
-            wp(0, 0.18, 0.24, 0.10, 0.12, 0.10, [0.20, 0.78, 0.34]); // neck
-            wp(0, 0.28, 0.24, 0.14, 0.16, 0.14, [1.0, 0.54 * glowPulse, 0.10], MAT_UNLIT, nowSec * 10); // flickering rag flame
-          }
+        } else if (bid === 'chastity_belt') {
+          // Handheld golden padlock charm echoing the defensive waist aura!
+          wp(0, 0.00, 0.16, 0.18, 0.22, 0.14, [1.0, 0.84, 0.18], MAT_METAL);
+          wp(0, 0.14, 0.16, 0.12, 0.10, 0.08, [0.84, 0.88, 0.94], MAT_METAL);
         }
       };
 
       const drawArmSegment = (armKey, shoulderLr, shoulderLu, shoulderLf, weaponObj, isMuscular = false) => {
         const m = ARM_MOUNTS[armKey];
+        const af = run.armFlashes && run.armFlashes[armKey];
+        const punchThrust = (weaponObj && weaponObj.baseId === 'brass_knuckles' && af && af.burst > 0) ? af.burst * 0.48 : 0;
+        const handLf = m.lf + punchThrust;
         const midLr = (shoulderLr + m.lr) * 0.5;
         const midLu = (shoulderLu + m.lu) * 0.5;
-        const midLf = (shoulderLf + m.lf) * 0.5;
+        const midLf = (shoulderLf + handLf) * 0.5;
         const armThick = isMuscular ? 0.22 : 0.18;
-        const armLen = Math.max(0.42, Math.hypot(m.lr - shoulderLr, m.lf - shoulderLf) + 0.14);
+        const armLen = Math.max(0.42, Math.hypot(m.lr - shoulderLr, handLf - shoulderLf) + 0.14);
         const col = isMuscular ? [0.88, 0.68, 0.52] : sleeveCol;
         // Upper arm / forearm reaching forward to hand
         pushBox(
@@ -4840,21 +5289,13 @@
           run.z + cosFy * midLf - sinFy * midLr,
           armThick, armThick * sy, armLen, fy, 0, col[0], col[1], col[2], 1
         );
-        // Hand / fist (with shiny golden Brass Knuckles accent when equipped!)
+        // Hand / fist
         pushBox(
-          run.x + sinFy * m.lf + cosFy * m.lr,
+          run.x + sinFy * handLf + cosFy * m.lr,
           py + m.lu * sy,
-          run.z + cosFy * m.lf - sinFy * m.lr,
+          run.z + cosFy * handLf - sinFy * m.lr,
           0.19, 0.18 * sy, 0.19, fy, 0, skinCol[0], skinCol[1], skinCol[2], 1
         );
-        if (hasBrass) {
-          pushBox(
-            run.x + sinFy * (m.lf + 0.08) + cosFy * m.lr,
-            py + m.lu * sy,
-            run.z + cosFy * (m.lf + 0.08) - sinFy * m.lr,
-            0.22, 0.10 * sy, 0.10, fy, 0, 1.0, 0.82, 0.16, MAT_METAL
-          );
-        }
         draw3DWeaponAt(weaponObj, armKey);
       };
 
@@ -4868,7 +5309,7 @@
         pushBox(run.x + sinFy * 0.18 - cosFy * 0.48, py + 0.94 * sy, run.z + cosFy * 0.18 + sinFy * 0.48,
           0.18, 0.44 * sy, 0.20, fy, 0.18, sleeveCol[0], sleeveCol[1], sleeveCol[2], 1);
         pushBox(run.x + sinFy * 0.22 - cosFy * 0.50, py + 0.68 * sy, run.z + cosFy * 0.22 + sinFy * 0.50,
-          0.18, 0.17 * sy, 0.18, fy, 0, hasBrass ? 1.0 : skinCol[0], hasBrass ? 0.82 : skinCol[1], hasBrass ? 0.16 : skinCol[2], hasBrass ? MAT_METAL : 1);
+          0.18, 0.17 * sy, 0.18, fy, 0, skinCol[0], skinCol[1], skinCol[2], 1);
       }
 
       // Guns Goro: 2 Lower Left & Right Arms directly underneath the main arms (NO gut arm!)
@@ -4894,7 +5335,7 @@
         for (const armKey of ['right', 'left', 'gut', 'lowerRight', 'lowerLeft']) {
           const af = run.armFlashes[armKey];
           const aw = activeArmWeapon[armKey];
-          if (!af || af.burst <= 0.04 || !aw) continue;
+          if (!af || af.burst <= 0.04 || !aw || aw.baseId === 'brass_knuckles') continue;
           const [tipX, tipY, tipZ] = getArmBarrelPos(armKey, aw.baseId, aw.evolved, py);
           const mb = af.burst;
           const ms = af.scale;
@@ -4944,11 +5385,12 @@
           ? Math.atan2(z.kx, z.kz)
           : Math.atan2(run.x - z.x, run.z - z.z);
         const f = z.flash;
-        const br = z.col[0] + (1 - z.col[0]) * f;
+        const burnTint = z.burnTimer > 0 ? 0.35 : 0;
+        const br = Math.min(1, z.col[0] + (1 - z.col[0]) * f + burnTint);
         const bg = z.col[1] + (1 - z.col[1]) * f;
-        const bb = z.col[2] + (1 - z.col[2]) * f;
+        const bb = Math.max(0, z.col[2] + (1 - z.col[2]) * f - burnTint * 0.5);
         // Grounded undead sage-olive [0.42, 0.62, 0.38] flashing white on hit
-        const hr = 0.42 + 0.58 * f, hg = 0.62 + 0.38 * f, hb = 0.38 + 0.62 * f;
+        const hr = Math.min(1, 0.42 + 0.58 * f + burnTint * 0.6), hg = 0.62 + 0.38 * f, hb = Math.max(0, 0.38 + 0.62 * f - burnTint * 0.4);
         const distManh = Math.abs(z.x - run.x) + Math.abs(z.z - run.z);
 
         // Subtle dark contact shadow disc under nearby zombies & bosses (projects onto floor below while airborne!)
@@ -5023,24 +5465,77 @@
           big ? 1.0 : 0.22, big ? 0.82 : 0.98, big ? 0.18 : 0.68, -1);
       }
 
-      // 6) Projectiles, Tesla Riot Pole Orbiting Arc Coils, Fire/Napalm Pools, Floor 1 Splat Decals, Shock Ring
+      // 6) Projectiles, GOD'S GIFT Babies, Melee Arcs, Pickup Passives, Ember Pools, Splat Decals, Chastity Aura
       for (let i = 0; i < projectiles.length; i++) {
         const p = projectiles[i];
         const sz = p.rad * 1.75;
-        pushBox(p.x, p.y, p.z, p.chainsaw ? sz * 1.35 : sz, p.boom ? sz * 0.26 : sz, sz, nowSec * (p.chainsaw ? 18 : 10), 0, p.col[0], p.col[1], p.col[2], -1);
-      }
-      for (const w of run.weapons) {
-        if (!w.data.hasArcCoils) continue;
-        const rad = 4.6 * w.sizeBonus * run.sizeMult;
-        for (let c = 0; c < 4; c++) {
-          const a = run.orbitAngle + c * (Math.PI * 0.5);
-          const cx = run.x + Math.cos(a) * rad, cz = run.z + Math.sin(a) * rad;
-          pushBox(cx, run.y + 1.0, cz, 0.65, 1.25, 0.65, -a, 0, 0.42, 0.92, 1.0, -1);
-          pushBox(cx, run.y + 1.65, cz, 0.90, 0.25, 0.90, nowSec * 8, 0, 1.0, 0.92, 0.32, -1);
+        if (p.isStar) {
+          // Spinning Chinese throwing star (crossed flat blades!)
+          const spin = nowSec * 22 + i;
+          pushBox(p.x, p.y, p.z, sz * 1.35, sz * 0.16, sz * 0.34, spin, 0, p.col[0], p.col[1], p.col[2], -1);
+          pushBox(p.x, p.y, p.z, sz * 0.34, sz * 0.16, sz * 1.35, spin, 0, p.col[0], p.col[1], p.col[2], -1);
+        } else if (p.isFireball) {
+          // Blazing Pistol +PP fireball core + outer flame halo!
+          pushBox(p.x, p.y, p.z, sz * 1.25, sz * 1.25, sz * 1.25, nowSec * 12 + i, 0.5, 1.0, 0.36, 0.06, -0.82);
+          pushBox(p.x, p.y, p.z, sz * 0.78, sz * 0.78, sz * 0.78, -nowSec * 15, 0.3, 1.0, 0.92, 0.28, -1);
+        } else {
+          pushBox(p.x, p.y, p.z, sz, p.isFlamePuff ? sz * 0.72 : sz, sz, nowSec * 10, 0, p.col[0], p.col[1], p.col[2], p.isFlamePuff ? -0.82 : -1);
         }
       }
+      // GOD'S GIFT Diaper Baby Companions (crawling cartoon baby with glowing golden halo & tiny pistol!)
+      for (const b of BABIES) {
+        const sb = Math.sin(b.yaw), cb = Math.cos(b.yaw);
+        const waddle = Math.sin(b.phase) * 0.14;
+        const bounce = Math.abs(Math.sin(b.phase)) * 0.05;
+        // Contact shadow
+        pushBox(b.x, b.y + 0.04, b.z, 0.72, 0.02, 0.72, 0.785, 0, 0.05, 0.07, 0.12, -0.40);
+        // Crawling white cartoon diaper body
+        pushBox(b.x - sb * 0.06, b.y + 0.24 + bounce, b.z - cb * 0.06, 0.44, 0.30, 0.50, b.yaw, waddle, 0.96, 0.98, 1.0, 1);
+        // Little peach baby head facing aim yaw
+        pushBox(b.x + sb * 0.22, b.y + 0.48 + bounce, b.z + cb * 0.22, 0.42, 0.40, 0.42, b.yaw, waddle * 0.5, 0.98, 0.82, 0.68, 1);
+        // Cute cartoon eyes + sky-blue pacifier
+        pushBox(b.x + sb * 0.43 + cb * 0.09, b.y + 0.51 + bounce, b.z + cb * 0.43 - sb * 0.09, 0.07, 0.07, 0.04, b.yaw, 0, 0.07, 0.09, 0.13, -1);
+        pushBox(b.x + sb * 0.43 - cb * 0.09, b.y + 0.51 + bounce, b.z + cb * 0.43 + sb * 0.09, 0.07, 0.07, 0.04, b.yaw, 0, 0.07, 0.09, 0.13, -1);
+        pushBox(b.x + sb * 0.45, b.y + 0.40 + bounce, b.z + cb * 0.45, 0.12, 0.10, 0.08, b.yaw, 0, 0.22, 0.76, 0.98, 1);
+        // Glowing golden halo hovering above head!
+        pushBox(b.x + sb * 0.20, b.y + 0.84 + Math.sin(nowSec * 5 + b.slotIdx) * 0.04, b.z + cb * 0.20, 0.44, 0.06, 0.44, nowSec * 2.5, 0, 1.0, 0.88, 0.22, MAT_UNLIT);
+        // Tiny cartoon pistol held out front + muzzle flash
+        pushBox(b.x + sb * 0.48 + cb * 0.18, b.y + 0.42 + bounce, b.z + cb * 0.48 - sb * 0.18, 0.10, 0.11, 0.34, b.yaw, 0, 0.45, 0.50, 0.58, MAT_METAL);
+        if (b.flash > 0.1) {
+          pushBox(b.x + sb * 0.72 + cb * 0.18, b.y + 0.43 + bounce, b.z + cb * 0.72 - sb * 0.18, 0.24, 0.24, 0.24, nowSec * 24, 0, 1.0, 0.86, 0.26, -1);
+        }
+      }
+      // Brass Knuckles Melee Punch Arcs
+      for (const ma of meleeArcs) {
+        const t = ma.life / ma.maxLife;
+        const segs = 5;
+        for (let k = 0; k < segs; k++) {
+          const frac = (k / (segs - 1)) - 0.5;
+          const a = ma.yaw + frac * ma.arcHalf * 2;
+          const r = ma.reach * (0.72 + (1 - t) * 0.28);
+          pushBox(ma.x + Math.sin(a) * r, ma.y, ma.z + Math.cos(a) * r,
+            ma.finisher ? 0.65 : 0.48, ma.finisher ? 0.32 : 0.22, 0.32, a, 0, ma.col[0], ma.col[1], ma.col[2], -t * 0.85);
+        }
+      }
+      // Tiny Orbiting Fork(s) (slot-free pickup!)
+      const forkStacksR = run.pickups.orbiting_fork || 0;
+      if (forkStacksR > 0) {
+        const fkDef = getPickupDef('orbiting_fork');
+        const forkCnt = Math.min(4, 1 + Math.floor((forkStacksR - 1) / 3));
+        for (let f = 0; f < forkCnt; f++) {
+          const a = run.orbitAngle * 1.15 + f * (Math.PI * 2 / forkCnt);
+          const fx = run.x + Math.cos(a) * fkDef.orbitRad;
+          const fz = run.z + Math.sin(a) * fkDef.orbitRad;
+          pushBox(fx, run.y + 1.05, fz, 0.16, 0.10, 0.68, -a + Math.PI * 0.5, 0, 0.90, 0.94, 0.98, MAT_METAL);
+        }
+      }
+      // Mini Mouse-Traps (slot-free pickup!)
+      for (const tr of mouseTraps) {
+        pushBox(tr.x, tr.y + 0.08, tr.z, 0.58, 0.10, 0.42, 0.3, 0, 0.82, 0.52, 0.16, 1);
+        pushBox(tr.x, tr.y + 0.16, tr.z, 0.22, 0.10, 0.22, 0.7, 0, 1.0, 0.88, 0.24, -1);
+      }
       for (const fp of firePools) {
-        const col = fp.blue ? [0.16, 0.78, 1.0] : [1.0, 0.40, 0.08];
+        const col = [1.0, 0.40, 0.08];
         pushBox(fp.x, fp.y + 0.12, fp.z, fp.rad * 1.75, 0.14, fp.rad * 1.75, nowSec * 2.2, 0, col[0], col[1], col[2], -0.78);
       }
       // 6b) Flat Olive-Green Cartoon Floor 1 Splat Decals (~7s fade)
@@ -5057,8 +5552,8 @@
       }
       if (run.auraFlash > 0.02) {
         const aw = run.weapons.find(w => w.data.isAura);
-        const rad = aw ? aw.data.range * aw.sizeBonus * run.sizeMult : 5.8;
-        pushBox(run.x, run.y + 0.22, run.z, rad * 1.9, 0.14, rad * 1.9, nowSec * 4, 0, 0.32, 0.86, 1.0, -run.auraFlash * 0.65);
+        const rad = aw ? aw.data.range * aw.sizeBonus * run.sizeMult : 4.4;
+        pushBox(run.x, run.y + 0.22, run.z, rad * 1.9, 0.14, rad * 1.9, nowSec * 4, 0, 0.90, 0.86, 0.42, -run.auraFlash * 0.65);
       }
 
       // 7) Particles
@@ -5464,7 +5959,17 @@
   function updateHudAndMinimap() {
     document.getElementById('hudLevel').textContent = `LV ${run.level}`;
     document.getElementById('hudHpFill').style.width = `${Math.max(0, (run.hp / run.maxHp) * 100)}%`;
-    document.getElementById('hudHpText').textContent = `${Math.ceil(run.hp)} / ${Math.ceil(run.maxHp)} HP`;
+    const shFill = document.getElementById('hudShieldFill');
+    if (shFill) {
+      if (run.shieldMax > 0 && run.shield > 0) {
+        shFill.classList.remove('hidden');
+        shFill.style.width = `${Math.min(100, (run.shield / run.shieldMax) * 100)}%`;
+      } else {
+        shFill.classList.add('hidden');
+      }
+    }
+    const shTxt = run.shieldMax > 0 ? ` • ${Math.ceil(run.shield)}/${Math.ceil(run.shieldMax)} SHD` : '';
+    document.getElementById('hudHpText').textContent = `${Math.ceil(run.hp)} / ${Math.ceil(run.maxHp)} HP${shTxt}`;
     document.getElementById('hudXpFill').style.width = `${Math.min(100, (run.xp / run.xpNext) * 100)}%`;
     document.getElementById('hudXpText').textContent = `${Math.floor(run.xp)} / ${Math.floor(run.xpNext)} XP`;
     document.getElementById('hudKills').textContent = run.kills;
@@ -5728,7 +6233,9 @@
     CHARACTERS.forEach(c => {
       const selected = c.id === selectedCharId;
       const w = WEAPONS[c.weapon];
-      const cat = ITEMS.find(it => it.id === w.catalyst);
+      const rec = getHackjobForWeapon(c.weapon);
+      const cat = rec ? getItemDef(rec.catalyst) : null;
+      const resDef = rec ? getHackjobResultDef(rec) : null;
       const card = document.createElement('button');
       card.className = `toon-card cursor-pointer text-left rounded-2xl p-4 flex flex-col justify-between ${
         selected ? 'bg-[#1d2744] ring-4 ring-amber-400' : 'bg-[#121728]/95 opacity-90 hover:opacity-100'
@@ -5747,10 +6254,10 @@
           <div class="flex items-center gap-2">
             ${iconHtml(w.icon, 'w-7 h-7')}
             <span class="text-xs font-black text-amber-400">+</span>
-            ${iconHtml(cat.icon, 'w-7 h-7')}
+            ${cat ? iconHtml(cat.icon, 'w-7 h-7') : ''}
             <div class="text-xs leading-tight min-w-0">
               <div class="font-black text-white truncate">${w.name}</div>
-              <div class="text-[10px] text-amber-300 truncate">+ ${cat.name} → ${w.hackjob.name}</div>
+              <div class="text-[10px] text-amber-300 truncate">${cat && resDef ? `+ ${cat.name} → ${resDef.name}` : ''}</div>
             </div>
           </div>
           <div class="text-[11px] leading-snug"><span class="font-black text-amber-300">${c.buffName}:</span> <span class="text-slate-200">${c.buffDesc}</span></div>
@@ -5882,6 +6389,101 @@
     renderScene(now / 1000);
     requestAnimationFrame(frame);
   }
+
+  // Debug & Automated Verification Helpers
+  function debugGetLoadout() {
+    if (!run) return null;
+    return {
+      weapons: run.weapons.map(w => ({
+        baseId: w.baseId,
+        id: w.evolved ? w.data.id : w.baseId,
+        name: w.data.name,
+        level: w.level,
+        evolved: !!w.evolved
+      })),
+      items: run.items.map(eq => ({
+        id: eq.id,
+        name: getItemDef(eq.id)?.name || eq.id,
+        level: eq.level,
+        isHackJob: !!eq.isHackJob
+      })),
+      pickups: Object.entries(run.pickups || {}).map(([id, count]) => ({
+        id,
+        name: getPickupDef(id)?.name || id,
+        count
+      })),
+      babies: BABIES.length,
+      weaponSlots: { used: run.weapons.length, max: MAX_WEAPONS },
+      itemSlots: { used: run.items.length, max: MAX_ITEMS },
+      stats: {
+        hp: run.hp, maxHp: run.maxHp,
+        shield: run.shield, shieldMax: run.shieldMax,
+        armor: run.armor, thorns: run.thorns,
+        hunkyRegen: run.hunkyRegen,
+        dmgMult: run.dmgMult, atkSpd: run.atkSpd, speed: run.speed,
+        critChance: run.critChance, luck: run.luck, pickupRad: run.pickupRad,
+        kbMult: run.kbMult, xpMult: run.xpMult
+      }
+    };
+  }
+
+  function debugGrantWeapon(id, level = 1, opts = {}) {
+    if (!run || !WEAPONS[id]) return null;
+    let ew = getEquippedWeapon(id);
+    if (!ew) {
+      ew = makeWeaponEntry(id, 1.0);
+      if (run.weapons.length < MAX_WEAPONS) {
+        run.weapons.push(ew);
+      } else if (opts && opts.replaceSlot !== undefined) {
+        run.weapons[opts.replaceSlot] = ew;
+      } else {
+        return null;
+      }
+    }
+    const targetLv = Math.max(1, level | 0);
+    while (ew.level < targetLv) {
+      ew.level++;
+      ew.dmgBonus += 0.20;
+      ew.cdMult = Math.max(0.28, ew.cdMult * 0.94);
+      ew.sizeBonus += 0.08;
+    }
+    refreshHudInventory();
+    return ew;
+  }
+
+  function debugGrantItem(id, level = 1, mult = 1.0) {
+    const def = getItemDef(id);
+    if (!run || !def) return null;
+    let eq = getEquippedItem(id);
+    const targetLv = Math.max(1, level | 0);
+    if (!eq) {
+      if (run.items.length >= MAX_ITEMS) return null;
+      eq = { id, level: 1, isHackJob: !!def.isHackJob };
+      run.items.push(eq);
+      applyItemStats(id, mult, true);
+    }
+    while (eq.level < targetLv) {
+      eq.level++;
+      applyItemStats(id, mult, false);
+    }
+    refreshHudInventory();
+    return eq;
+  }
+
+  function debugForceHackjob(idOrWeapon, catalystId = null) {
+    if (!run) return null;
+    const rec = catalystId
+      ? HACKJOBS.find(r => r.weapon === idOrWeapon && r.catalyst === catalystId)
+      : HACKJOBS.find(r => r.id === idOrWeapon || r.resultId === idOrWeapon || r.weapon === idOrWeapon);
+    if (!rec) return null;
+    const ok = executeHackjob(rec, { force: true });
+    return ok ? debugGetLoadout() : null;
+  }
+
+  function debugGrantPickup(id, rarity = 'common') {
+    return applyPickup(id, rarity);
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
@@ -5889,6 +6491,9 @@
     getRun: () => run,
     getCrates: () => crates,
     getZombies: () => zombies,
+    getProjectiles: () => projectiles,
+    getBabies: () => BABIES,
+    getMouseTraps: () => mouseTraps,
     getFloatTexts: () => floatTexts,
     getSplatDecals: () => splatDecals,
     getXpGems: () => xpGems,
@@ -5898,11 +6503,28 @@
     spawnMiniboss,
     tickGame,
     triggerHop,
+    fireWeapon,
     applyItemStats,
     damageZombie,
+    getReadyHackJobs,
+    openDraft,
+    selectDraft,
+    grantWeapon: debugGrantWeapon,
+    grantItem: debugGrantItem,
+    forceHackjob: debugForceHackjob,
+    getLoadout: debugGetLoadout,
+    grantPickup: debugGrantPickup,
     SFX,
+    WEAPONS,
+    EVOLVED_WEAPONS,
     ITEMS,
-    ITEM_HACKJOBS,
+    HACKJOB_ITEMS,
+    HACKJOBS,
+    PICKUPS,
+    GODS_GIFT_CONFIG,
+    HUNKY_SUIT_CONFIG,
+    NANOTECH_CONFIG,
+    CHEST_LOOT_CONFIG,
     CHARACTERS
   };
 

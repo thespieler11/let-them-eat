@@ -20,6 +20,7 @@ namespace LetThemEat.Combat
         public Vector3 Position;
         public bool Opened;
         public bool IsBossCrate;
+        public bool ForceDraft;
         public string Label;
         public GameObject Visual;
     }
@@ -150,7 +151,7 @@ namespace LetThemEat.Combat
             }
         }
 
-        public void SpawnCrate(Vector3 pos, bool isBossCrate, string label)
+        public void SpawnCrate(Vector3 pos, bool isBossCrate, string label, bool forceDraft = false)
         {
             // Strictly keep Food Courts loot-free!
             if (_mall != null && _mall.IsPointInFoodCourt(pos, 0.5f))
@@ -179,7 +180,7 @@ namespace LetThemEat.Combat
             Destroy(beam.GetComponent<Collider>());
             beam.GetComponent<MeshRenderer>().sharedMaterial = new Material(shader) { color = new Color(boxCol.r, boxCol.g, boxCol.b, 0.55f) };
 
-            Crates.Add(new LootCrate { Position = pos, Opened = false, IsBossCrate = isBossCrate, Label = label, Visual = root });
+            Crates.Add(new LootCrate { Position = pos, Opened = false, IsBossCrate = isBossCrate, ForceDraft = forceDraft || isBossCrate, Label = label, Visual = root });
         }
 
         private Vector3 NudgeOutsideFoodCourt(Vector3 pos)

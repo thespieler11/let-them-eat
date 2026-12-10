@@ -21,7 +21,6 @@ namespace LetThemEat.Core
         NewWeapon,
         UpgradeWeapon,
         HackJobEvolution,
-        ItemHackJob,
         StatTome,
         PassiveItem,
         UpgradeItem
@@ -44,8 +43,8 @@ namespace LetThemEat.Core
 
     /// <summary>
     /// Top-level game loop controller for Let. Them. Eat.
-    /// Handles Character Select, Procedural Mall runs, XP Level-Ups, Miniboss/Store Supply Crates,
-    /// and Survivor.io-style HACKJOB weapon evolutions!
+    /// Handles Character Select, Procedural Mall runs, XP Level-Ups, Miniboss Supply Crates,
+    /// Store Chest Small Stackable Pickups ("Snacks & Trinkets"), and the 9 authoritative HACKJOB evolutions!
     /// </summary>
     public class GameManager : MonoBehaviour
     {
@@ -67,6 +66,10 @@ namespace LetThemEat.Core
         public string BannerText { get; private set; } = "";
         public float BannerTimer { get; private set; }
 
+        public string LastPickupToast { get; private set; } = "";
+        public float LastPickupToastTimer { get; private set; }
+        public Color LastPickupToastColor { get; private set; } = Color.white;
+
         private Camera _mainCam;
 
         public void WireSystems(Camera cam, MallGenerator mall, PlayerController player,
@@ -79,24 +82,24 @@ namespace LetThemEat.Core
             Weapons = weapons;
             Loot = loot;
             Database = GameDatabase.EnsureLoaded();
-            MallSeed = Random.Range(1000, 99999);
+            MallSeed = UnityEngine.Random.Range(1000, 99999);
 
             Horde.OnZombieKilled += (pos, xp, isBoss) => Loot.SpawnXpGem(pos, xp);
             Horde.OnBossCrateDropped += (pos, bossName) =>
             {
-                Loot.SpawnCrate(pos, true, $"{bossName} Supply Crate");
+                Loot.SpawnCrate(pos, true, $"{bossName} Supply Crate", forceDraft: true);
                 ShowBanner("SUPPLY CRATE DROPPED! Grab it for Weapons, Items, or a HACKJOB!", 4.5f);
             };
             Horde.OnAnnouncement += msg => ShowBanner(msg, 4.0f);
             Loot.OnLevelUp += OpenLevelUpDraft;
-            Loot.OnCrateCollected += OpenCrateDraft;
+            Loot.OnCrateCollected += HandleCrateCollected;
             Loot.OnRiskShrineActivated += shrine =>
             {
                 Horde.SpawnAnchorAmbush(shrine.Position, shrine.StoreName);
                 Vector3 bonusPos = shrine.Position + Vector3.right * 2f;
                 Vector2 safeXZ = Mall.ResolveWallsXZ(bonusPos.x, bonusPos.z, 0.8f, shrine.Position.y);
                 float safeY = Mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, shrine.Position.y);
-                Loot.SpawnCrate(new Vector3(safeXZ.x, safeY, safeXZ.y), false, $"{shrine.StoreName} Shrine Bonus");
+                Loot.SpawnCrate(new Vector3(safeXZ.x, safeY, safeXZ.y), false, $"{shrine.StoreName} Shrine Bonus", forceDraft: true);
             };
 
             Mall.Generate(MallSeed);
@@ -104,7 +107,7 @@ namespace LetThemEat.Core
 
         public void RerollMallSeed()
         {
-            MallSeed = Random.Range(1000, 99999);
+            MallSeed = UnityEngine.Random.Range(1000, 99999);
             Mall.Generate(MallSeed);
         }
 
@@ -113,11 +116,13 @@ namespace LetThemEat.Core
             SelectedCharacter = characterId;
             var ch = Database.GetCharacter(characterId);
             Stats.Initialize(ch, Database);
+            LastPickupToast = "";
+            LastPickupToastTimer = 0f;
 
             Mall.Generate(MallSeed);
             Player.Initialize(Stats, Mall, _mainCam);
             Horde.Initialize(Mall, Player, Stats);
-            Weapons.Initialize(Player, Stats, Horde, Mall);
+            Weapons.Initialize(Player, Stats, Horde, Mall, Database);
             Loot.Initialize(Mall, Player, Stats);
 
             State = GameState.Playing;
@@ -137,9 +142,57 @@ namespace LetThemEat.Core
             BannerTimer = duration;
         }
 
+        // --- Debug / Parity Helpers ---
+        public void DebugGrantWeapon(WeaponId id, Rarity rarity = Rarity.Common)
+        {
+            if (Database == null) return;
+            Stats.AddOrUpgradeWeapon(Database.GetWeapon(id), rarity);
+            Player?.SyncArmRigIfNeeded();
+        }
+
+        public void DebugGrantItem(ItemId id, Rarity rarity = Rarity.Common)
+        {
+            if (Database == null) return;
+            Stats.AddOrUpgradeItem(Database.GetItem(id), rarity, Database);
+            Player?.SyncArmRigIfNeeded();
+        }
+
+        public bool DebugForceHackJob(WeaponId weaponId)
+        {
+            if (Database == null) return false;
+            var recipe = Database.GetHackJobForWeapon(weaponId);
+            if (recipe == null) return false;
+            if (!Stats.HasWeapon(weaponId) && Stats.HasOpenWeaponSlot)
+                Stats.AddOrUpgradeWeapon(Database.GetWeapon(weaponId), Rarity.Common);
+            var w = Stats.GetEquippedWeapon(weaponId);
+            if (w != null && w.Level < recipe.requiredWeaponLevel)
+                w.Level = recipe.requiredWeaponLevel;
+            if (!Stats.HasItem(recipe.catalystItemId) && Stats.HasOpenItemSlot)
+                Stats.AddOrUpgradeItem(Database.GetItem(recipe.catalystItemId), Rarity.Common, Database);
+            var cat = Stats.GetEquippedItem(recipe.catalystItemId);
+            if (cat != null && cat.Level < recipe.requiredCatalystLevel)
+                cat.Level = recipe.requiredCatalystLevel;
+
+            bool ok = Stats.ForgeHackJob(recipe, Database);
+            if (ok) Player?.SyncArmRigIfNeeded();
+            return ok;
+        }
+
+        public string DebugGrantPickup(PickupId id, Rarity rarity = Rarity.Common)
+        {
+            if (Database == null) return "";
+            var p = Database.GetPickup(id);
+            string toast = Stats.AddPickup(p, rarity);
+            LastPickupToast = toast;
+            LastPickupToastTimer = 3.2f;
+            LastPickupToastColor = RarityColors.GetColor(rarity);
+            return toast;
+        }
+
         private void Update()
         {
             if (BannerTimer > 0f) BannerTimer -= Time.unscaledDeltaTime;
+            if (LastPickupToastTimer > 0f) LastPickupToastTimer = Mathf.Max(0f, LastPickupToastTimer - Time.unscaledDeltaTime);
 
             if (State == GameState.CharacterSelect)
             {
@@ -175,39 +228,24 @@ namespace LetThemEat.Core
             }
         }
 
-        private DraftChoice MakeHackJobCard(EquippedWeapon readyW)
+        private DraftChoice MakeHackJobCard(HackJobRecipe recipe)
         {
-            var cat = Database.GetItem(readyW.Data.catalystItem);
+            var w = Database.GetWeapon(recipe.weaponId);
+            var cat = Database.GetItem(recipe.catalystItemId);
+            bool isItemResult = recipe.resultKind == HackJobResultKind.Item;
             return new DraftChoice
             {
                 Kind = DraftCardKind.HackJobEvolution,
-                Title = $"{readyW.Data.hackJobName} Lv.1",
-                Subtitle = "WEAPON HACKJOB EVOLUTION!",
-                Description = readyW.Data.hackJobDescription,
-                RecipeHint = $"Consumes {cat.displayName} (+1 free item slot) • Starts Lv.1!",
+                Title = $"{recipe.resultName} Lv.1",
+                Subtitle = isItemResult ? "WEAPON+ITEM → ITEM HACKJOB!" : "WEAPON HACKJOB EVOLUTION!",
+                Description = recipe.resultDescription,
+                RecipeHint = isItemResult
+                    ? $"Consumes {w.displayName} + {cat.displayName} (+1 free weapon slot) • Starts Lv.1!"
+                    : $"Consumes {cat.displayName} (+1 free item slot) • Starts Lv.1!",
                 Rarity = Rarity.OhWow,
-                AccentColor = readyW.Data.hackJobColor,
-                WeaponId = readyW.Data.id,
-                ItemId = cat.id,
-                HasItemIcon = true
-            };
-        }
-
-        private DraftChoice MakeItemHackJobCard(ItemHackJobRecipe recipe)
-        {
-            var res = Database.GetItem(recipe.resultItem);
-            var ingA = Database.GetItem(recipe.ingredientA);
-            var ingB = Database.GetItem(recipe.ingredientB);
-            return new DraftChoice
-            {
-                Kind = DraftCardKind.ItemHackJob,
-                Title = $"{res.displayName} Lv.1",
-                Subtitle = "ITEM + ITEM HACKJOB!",
-                Description = res.description,
-                RecipeHint = $"Consumes {ingA.displayName} + {ingB.displayName} (+1 free slot)!",
-                Rarity = Rarity.OhWow,
-                AccentColor = res.iconColor,
-                ItemId = res.id,
+                AccentColor = recipe.resultColor,
+                WeaponId = recipe.weaponId,
+                ItemId = isItemResult ? recipe.resultItemId : recipe.catalystItemId,
                 HasItemIcon = true
             };
         }
@@ -216,13 +254,14 @@ namespace LetThemEat.Core
         {
             var cat = Database.GetItem(pick.catalystItem);
             string rarLabel = RarityColors.GetLabel(rar);
+            string kindTag = pick.hackJobResultKind == HackJobResultKind.Item ? " [ITEM]" : "";
             return new DraftChoice
             {
                 Kind = DraftCardKind.NewWeapon,
                 Title = pick.displayName,
                 Subtitle = isCrate ? $"{rarLabel} • NEW CRATE WEAPON" : $"{rarLabel} • NEW WEAPON ({Stats.Weapons.Count + 1}/{RunStats.MaxWeaponSlots})",
                 Description = pick.description,
-                RecipeHint = $"HackJob w/ {cat.displayName} -> {pick.hackJobName}",
+                RecipeHint = $"HackJob w/ {cat.displayName} -> {pick.hackJobName}{kindTag}",
                 Rarity = rar,
                 AccentColor = RarityColors.GetColor(rar),
                 WeaponId = pick.id
@@ -233,9 +272,10 @@ namespace LetThemEat.Core
         {
             var cat = Database.GetItem(eq.Data.catalystItem);
             string rarLabel = RarityColors.GetLabel(rar);
+            string reqCat = eq.Data.requiredItemLevel > 1 ? $" Lv.{eq.Data.requiredItemLevel}+" : "";
             string hint = eq.IsHackJob
                 ? "HACKJOB OVERCLOCK!"
-                : $"HackJob at Lv.{eq.Data.requiredWeaponLevel} + {cat.displayName} ({(Stats.GetItemLevel(cat.id) > 0 ? "OWNED!" : "NEED ITEM")})";
+                : $"HackJob at Lv.{eq.Data.requiredWeaponLevel} + {cat.displayName}{reqCat} ({(Stats.GetItemLevel(cat.id) >= eq.Data.requiredItemLevel ? "READY!" : (Stats.HasItem(cat.id) ? "OWNED" : "NEED ITEM"))})";
             return new DraftChoice
             {
                 Kind = DraftCardKind.UpgradeWeapon,
@@ -254,23 +294,17 @@ namespace LetThemEat.Core
             if (item.isHackJobItem)
                 return "EVOLVED HACKJOB ITEM — Permanent & Levelable!";
 
-            var hints = new List<string>(2);
-            if (item.isHackJobCatalyst)
+            var recipe = Database.GetHackJobForCatalyst(item.id);
+            if (recipe != null)
             {
-                var pairW = Database.GetWeapon(item.pairsWithWeapon);
-                hints.Add($"Weapon HJ: +{pairW.displayName} -> {pairW.hackJobName}");
+                var pairW = Database.GetWeapon(recipe.weaponId);
+                string kindTag = recipe.resultKind == HackJobResultKind.Item ? " [ITEM]" : " [WEAPON]";
+                string lvNote = recipe.requiredCatalystLevel > 1
+                    ? $" (Lv.{recipe.requiredWeaponLevel}+ & Lv.{recipe.requiredCatalystLevel}+)"
+                    : $" (Weapon Lv.{recipe.requiredWeaponLevel}+)";
+                return $"HackJob{lvNote}: +{pairW.displayName} -> {recipe.resultName}{kindTag}";
             }
-            var itemRecipe = Database.GetItemHackJobRecipeFor(item.id);
-            if (itemRecipe != null)
-            {
-                bool isA = itemRecipe.ingredientA == item.id;
-                ItemId partnerId = isA ? itemRecipe.ingredientB : itemRecipe.ingredientA;
-                int reqLv = Mathf.Max(itemRecipe.requiredItemALevel, itemRecipe.requiredItemBLevel);
-                var partner = Database.GetItem(partnerId);
-                var result = Database.GetItem(itemRecipe.resultItem);
-                hints.Add($"Item HJ (Lv.{reqLv}+): +{partner.displayName} -> {result.displayName}");
-            }
-            return hints.Count > 0 ? string.Join(" | ", hints) : "";
+            return "";
         }
 
         private DraftChoice MakeNewItemCard(ItemData item, Rarity rar, bool highlightCatalyst)
@@ -320,23 +354,45 @@ namespace LetThemEat.Core
             BuildSlotAwareDraft(Stats.Luck, isCrate: false, isBossCrate: false);
         }
 
+        private void HandleCrateCollected(LootCrate crate)
+        {
+            // Store chests & gated-store vault chests mostly grant instant slot-free Small Stackable Pickups!
+            // Remaining rare chance opens a slot-aware weapon/item/upgrade draft.
+            // Miniboss supply crates & risk shrine crates ALWAYS open a 3-choice draft.
+            if (!crate.IsBossCrate && !crate.ForceDraft && UnityEngine.Random.value < Database.ChestSmallPickupChance)
+            {
+                var pickup = Database.RollRandomPickup();
+                if (pickup != null)
+                {
+                    Rarity rar = Database.RollRarity(Stats.Luck + 0.15f);
+                    string summary = Stats.AddPickup(pickup, rar);
+                    LastPickupToast = $"CHEST SNACK: {summary}";
+                    LastPickupToastTimer = 3.2f;
+                    LastPickupToastColor = RarityColors.GetColor(rar);
+                    return;
+                }
+            }
+
+            OpenCrateDraft(crate);
+        }
+
         private void OpenCrateDraft(LootCrate crate)
         {
             State = GameState.Drafting;
             DraftHeader = crate.IsBossCrate
                 ? "MINIBOSS SUPPLY CRATE — ORDER UP!"
-                : $"STORE CHEST ({crate.Label.ToUpper()}) — PICK YOUR LOOT!";
+                : $"STORE CHEST ({crate.Label.ToUpper()}) — RARE DRAFT!";
             float luckBoost = Stats.Luck + (crate.IsBossCrate ? 0.55f : 0.25f);
             BuildSlotAwareDraft(luckBoost, isCrate: true, isBossCrate: crate.IsBossCrate);
         }
 
         /// <summary>
         /// Strictly slot-aware draft builder enforcing Max 2 Weapons & Max 4 Items:
-        /// - Surfaces ready Weapon HackJobs & Item+Item HackJobs first.
+        /// - Surfaces ready HackJobs (both Weapon->Weapon and Weapon+Item->Item) first.
         /// - NEVER offers unowned weapons at 2/2 weapons.
         /// - NEVER offers unowned items at 4/4 items (and never offers evolved HackJob items as unowned base drops).
-        /// - At 2/2 weapons & 4/4 items, 100% of non-HackJob cards upgrade currently equipped weapons & items
-        ///   with cheeky 5-tier rarities (Common / Decent / Good / Nice / Oh wow.).
+        /// - If the player has 0 weapons (e.g. just consumed their only weapon for HUNKY SUIT/NanoTech/God's Gift/Guns Goro),
+        ///   guarantees a weapon offer so they can re-arm immediately.
         /// </summary>
         private void BuildSlotAwareDraft(float luckBonus, bool isCrate, bool isBossCrate)
         {
@@ -345,23 +401,34 @@ namespace LetThemEat.Core
             var usedWeapons = new HashSet<WeaponId>();
             var usedItems = new HashSet<ItemId>();
 
-            // 1. Always surface ready Weapon HackJobs & Item+Item HackJobs first!
-            var readyWeaponHjs = Stats.GetReadyHackJobs();
-            var readyItemHjs = Stats.GetReadyItemHackJobs(Database);
-
-            if (readyWeaponHjs.Count > 0)
+            // 1. Always surface ready HackJobs (Weapon->Weapon & Weapon+Item->Item) first!
+            var readyHjs = Stats.GetReadyHackJobs(Database);
+            for (int i = 0; i < readyHjs.Count && ActiveChoices.Count < 2; i++)
             {
-                ActiveChoices.Add(MakeHackJobCard(readyWeaponHjs[0]));
-                usedWeapons.Add(readyWeaponHjs[0].Data.id);
-            }
-            if (readyItemHjs.Count > 0 && ActiveChoices.Count < 2)
-            {
-                ActiveChoices.Add(MakeItemHackJobCard(readyItemHjs[0]));
-                usedItems.Add(readyItemHjs[0].resultItem);
+                var r = readyHjs[i];
+                ActiveChoices.Add(MakeHackJobCard(r));
+                usedWeapons.Add(r.weaponId);
+                if (r.resultKind == HackJobResultKind.Item)
+                    usedItems.Add(r.resultItemId);
             }
 
             bool canAddWeapon = Stats.HasOpenWeaponSlot;
             bool canAddItem = Stats.HasOpenItemSlot;
+
+            // If player is unarmed after forging a Weapon+Item->Item HackJob, guarantee a fresh weapon choice!
+            if (Stats.Weapons.Count == 0 && canAddWeapon && ActiveChoices.Count < 3)
+            {
+                var allW = new List<WeaponData>();
+                for (int i = 0; i < Database.Weapons.Count; i++)
+                    if (!usedWeapons.Contains(Database.Weapons[i].id))
+                        allW.Add(Database.Weapons[i]);
+                if (allW.Count > 0)
+                {
+                    var pick = allW[UnityEngine.Random.Range(0, allW.Count)];
+                    usedWeapons.Add(pick.id);
+                    ActiveChoices.Add(MakeNewWeaponCard(pick, Database.RollRarity(luckBonus), isCrate));
+                }
+            }
 
             // 2. If 2/2 weapons AND 4/4 items, 100% of remaining cards upgrade equipped weapons & items!
             if (!canAddWeapon && !canAddItem)
@@ -411,15 +478,19 @@ namespace LetThemEat.Core
             {
                 Rarity rar = Database.RollRarity(luckBonus);
 
-                // On crates (high chance) or level-ups (moderate chance), surface a needed Weapon HackJob catalyst if an item slot is open!
-                if (!offeredCatalyst && canAddItem && UnityEngine.Random.value < (isCrate ? 0.60f : 0.25f))
+                // On crates (high chance) or level-ups (moderate chance), surface a needed HackJob catalyst if an item slot is open!
+                if (!offeredCatalyst && canAddItem && UnityEngine.Random.value < (isCrate ? 0.60f : 0.28f))
                 {
                     var neededCats = new List<ItemData>();
                     for (int i = 0; i < Stats.Weapons.Count; i++)
                     {
                         var eq = Stats.Weapons[i];
-                        if (!eq.IsHackJob && !Stats.HasItem(eq.Data.catalystItem) && !usedItems.Contains(eq.Data.catalystItem))
-                            neededCats.Add(Database.GetItem(eq.Data.catalystItem));
+                        var recipe = Database.GetHackJobForWeapon(eq.Data.id);
+                        if (recipe == null || eq.IsHackJob) continue;
+                        if (recipe.resultKind == HackJobResultKind.Item && Stats.HasItem(recipe.resultItemId)) continue;
+                        if (recipe.catalystItemId == ItemId.GunsTrikimbo && Stats.HasGunsGoro) continue;
+                        if (!Stats.HasItem(recipe.catalystItemId) && !usedItems.Contains(recipe.catalystItemId))
+                            neededCats.Add(Database.GetItem(recipe.catalystItemId));
                     }
                     if (neededCats.Count > 0)
                     {
@@ -467,7 +538,6 @@ namespace LetThemEat.Core
 
                 float roll = UnityEngine.Random.value;
 
-                // Roll priority tuned for crates vs level-ups while strictly respecting slot caps
                 if (unownedWeapons.Count > 0 && roll < (isCrate ? (isBossCrate ? 0.42f : 0.28f) : 0.26f))
                 {
                     var pick = unownedWeapons[UnityEngine.Random.Range(0, unownedWeapons.Count)];
@@ -548,17 +618,20 @@ namespace LetThemEat.Core
             switch (c.Kind)
             {
                 case DraftCardKind.HackJobEvolution:
-                    Stats.ForgeHackJob(c.WeaponId);
-                    ShowBanner($"HACKJOB FORGED: {c.Title.ToUpper()}! (+1 FREE ITEM SLOT!)", 4.5f);
-                    break;
-                case DraftCardKind.ItemHackJob:
-                    var recipe = Database.GetItemHackJobByResult(c.ItemId);
-                    if (recipe != null && Stats.ForgeItemHackJob(recipe, Database))
-                        ShowBanner($"ITEM HACKJOB FORGED: {c.Title.ToUpper()}! (+1 FREE ITEM SLOT!)", 4.5f);
+                    var recipe = Database.GetHackJobForWeapon(c.WeaponId);
+                    if (recipe != null && Stats.ForgeHackJob(recipe, Database))
+                    {
+                        string slotNote = recipe.resultKind == HackJobResultKind.Item
+                            ? "(+1 FREE WEAPON SLOT!)"
+                            : "(+1 FREE ITEM SLOT!)";
+                        ShowBanner($"HACKJOB FORGED: {c.Title.ToUpper()}! {slotNote}", 4.5f);
+                        Player?.SyncArmRigIfNeeded();
+                    }
                     break;
                 case DraftCardKind.NewWeapon:
                 case DraftCardKind.UpgradeWeapon:
                     Stats.AddOrUpgradeWeapon(Database.GetWeapon(c.WeaponId), c.Rarity);
+                    Player?.SyncArmRigIfNeeded();
                     break;
                 case DraftCardKind.StatTome:
                     Stats.ApplyTome(c.TomeId, c.Rarity);
@@ -566,12 +639,21 @@ namespace LetThemEat.Core
                 case DraftCardKind.PassiveItem:
                 case DraftCardKind.UpgradeItem:
                     var item = Database.GetItem(c.ItemId);
-                    if (Stats.AddOrUpgradeItem(item, c.Rarity) && item.id == ItemId.VipMallPass)
+                    int babiesBefore = Stats.GodsGiftBabyCount;
+                    if (Stats.AddOrUpgradeItem(item, c.Rarity, Database))
                     {
-                        Stats.Level += 2;
-                        Stats.ApplyLevelUpCharacterPassive();
-                        Stats.ApplyLevelUpCharacterPassive();
+                        if (item.id == ItemId.VipMallPass)
+                        {
+                            Stats.Level += 2;
+                            Stats.ApplyLevelUpCharacterPassive();
+                            Stats.ApplyLevelUpCharacterPassive();
+                        }
+                        else if (item.id == ItemId.GodsGift && Stats.GodsGiftBabyCount > babiesBefore)
+                        {
+                            ShowBanner($"LUCKY! GOD'S GIFT ADDED BABY #{Stats.GodsGiftBabyCount}!", 4.0f);
+                        }
                     }
+                    Player?.SyncArmRigIfNeeded();
                     break;
             }
             ActiveChoices.Clear();

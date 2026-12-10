@@ -55,7 +55,7 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebProt
 - **Floor 1 (`Y = 0`):**
   - **Grand Court Atrium & Center Fountain:** Central skylight hub anchored by 4 two-story support columns and a centerpiece **`5.6 × 5.6` Grand Court Center Fountain** (stone border rim **`0.85u`**, shimmering translucent blue water basin, and center jet pillar). The rim blocks normal walking — players can **mild-hop straight over it** with `Space` to buy breathing room, while regular zombies clumsily **hobble and stumble over the rim** at reduced speed rather than getting cheesed! Survivors spawn cleanly outside the fountain rim.
   - **4 Randomized Concourse Wings (N/S/E/W):** Variable-length hallways lined with **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.) and **4–6 low decorative concourse planters/benches (`0.78u`)** that players can cleanly mild-hop over while regular zombies awkwardly stumble and clamber across them behind you.
-  - **Doorway Funnel Risk/Reward:** Every inline store holds a glowing cyan **Store Chest** tucked in the back. Ducking inside funnels the chasing horde straight through the storefront doorway — blast through, hop over concourse planters or the fountain rim, or slide out!
+  - **Doorway Funnel Risk/Reward:** Every inline store holds a glowing cyan **Store Chest** tucked in the back (rolling mostly slot-free **Small Stackable Pickups** with a rare chance of a weapon/item/upgrade, while XP level-ups still draft weapons/items and Minibosses drop 3-choice crates). Ducking inside funnels the chasing horde straight through the storefront doorway — blast through, hop over concourse planters or the fountain rim, or slide out!
 - **Floor 2 (`Y = 4.6`):**
   - **Wrap-Around Mezzanine Balcony Ring & Glass Railings (`0.92u`):** Overlooks the entire Grand Court, housing **2F North & South Overlook Kiosk** chests. Inner atrium edges are lined with **`0.92u` glass balcony railings** (with clean gaps at the 4 escalator landings) so players cannot accidentally walk off Floor 2 — bailing straight down to Floor 1 requires a deliberate `Space` hop over the railing.
   - **4 Criss-Cross Sloped Escalators:** Connect Floor 1 ↔ Floor 2 along `+Z`, `-Z`, `+X`, and `-X`. Players can slide down escalators for safe, massive speed boosts or deliberately hop over upper railings to break pursuit at the cost of tactical **2F Fall Damage**; zombies also climb escalators to corner campers.
@@ -74,39 +74,42 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebProt
   - **`Shift` / `Ctrl`** — Slope-boosted Escalator Slide (safe high-speed 2F → 1F descent).
   - **`F`** *(or clickable HUD prompt in WebPrototype)* — Breach nearby closed **Double Glass Mall Door** to unleash the banging exterior horde and trigger escalating Breach Spawner rewards.
 - **2nd-Floor Fall Damage (`drop >= 3.2u`):**
-  - Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`, typically `drop ≈ 5.8–6.0u`) deals tactical **Fall Damage** (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, roughly **`18–20` HP** before sneaker cushioning), paired with a heavy landing thud SFX, camera shake, and red **`-XX FALL!`** warning.
-  - **High-Stakes Trade-Off:** Because health does **not** regenerate passively and Food Court healing (`8–10` finite meals) is strictly limited, jumping a 2F railing is a genuine emergency cost compared to sliding safely down an escalator!
+  - Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`, typically `drop ≈ 5.8–6.0u`) deals tactical **Fall Damage** (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, roughly **`18–20` HP** before cushioning), paired with a heavy landing thud SFX, camera shake, and red **`-XX FALL!`** warning.
+  - **High-Stakes Trade-Off:** Because health does **not** regenerate passively (with the sole deliberate user-approved exception of the slow-ticking **`HUNKY SUIT`** HackJob item) and Food Court healing (`8–10` finite meals) is strictly limited, jumping a 2F railing is a genuine emergency cost compared to sliding safely down an escalator!
   - **Zero Damage on Ground Hops:** Normal flat-ground hops and hopping over the Grand Court Fountain rim (`0.85u`) or concourse planters (`0.78u`) take **zero** fall damage.
-- **Cushioned Footwear & Grounded Mobility Items:**
-  - **`Bouncy Mall Sneakers`** *(Hardware Hatchet catalyst)* — `+14%` Move Speed, `+10%` Hop Height, and **`-25%` Fall Damage** (cushioned soles).
-  - **`Nitro Cart Wheels`** — `+35%` Airborne Damage, `+20%` Slide Boost, and **`-30%` Fall Damage**.
-  - **`Turbo Heelys`** *(Item+Item HackJob: `Bouncy Mall Sneakers Lv. 2+` + `Neon Energy Slushie Lv. 2+`)* — Blazing speed (`+25%` Move Speed), **`-50%` Fall Damage**, `+35%` Airborne Damage, and **`+1` short mid-air hop** (fast, cushioned, and grounded).
+- **Grounded Mobility & Cushioning:**
+  - **`Nitro Cart Wheels`** — `+35%` Airborne Damage, `+20%` Slide Boost, and **`-30%` Fall Damage** (cushioned landing).
+  - **`Sneaker Lace`** *(slot-free chest pickup)* — small unlimited-stacking Move Speed% bonus from Store Chests.
 
 ---
 
 ## 4. Playable Survivors
 | Survivor | Role | Starting Weapon | Unique Passive |
 |---|---|---|---|
-| **Chef Buck** | The Line Cook | Pump Shotgun | *Order Up!* — +2.5% Attack Speed & +2% Knockback per level |
-| **Sgt. Slaw** | Mall Cop Deluxe | Shock Baton | *Mall Security* — +2.5% Armor & +4 Thorns/lv; taking a hit triggers a riot knockback blast |
-| **Vex 'Sixer'** | Arcade Rat | Six-Shooter Revolver | *Crit Happens* — +2.5% Crit Chance & +4% Crit Damage per level |
-| **Skater Tina** | Food Court Roller | Hardware Hatchet | *Meals on Wheels* — Builds momentum speed while moving/sliding; converts speed into bonus Damage |
+| **Chef Buck** | The Line Cook | **Shotgun** | *Order Up!* — +2.5% Attack Speed & +2% Knockback per level |
+| **Sgt. Slaw** | Mall Cop Deluxe | **AR** | *Mall Security* — +2.5% Armor & +4 Thorns/lv; taking a hit triggers a riot knockback blast |
+| **Vex 'Sixer'** | Arcade Rat | **Pistol** | *Crit Happens* — +2.5% Crit Chance & +4% Crit Damage per level |
+| **Skater Tina** | Food Court Roller | **Brass Knuckles** | *Meals on Wheels* — Builds momentum speed while moving/sliding; converts speed into bonus Damage |
 
 ---
 
-## 5. Loadout Caps, Cheeky Rarities & All 13 HackJob Evolutions (8 Weapon + 5 Item)
+## 5. Loadout Caps, Cheeky Rarities, 9 Weapons, 9 HackJobs & Small Stackable Pickups
 
-### Strict Permanent Loadout Caps & Slot-Aware Chests
+### Strict Permanent Loadout Caps, Slot-Aware Drafts & Chests
 - **Loadout Caps:** Every survivor equips at most **2 Weapons (`2/2`)** and **4 Items (`4/4`)** (tracked live on HUD as `WEAPONS X/2` and `ITEMS X/4`).
-- **Permanent Until HackJob'd:** Once picked, weapons and items are **permanent** — the ONLY way to free an occupied item slot is by **forging a HackJob** (which consumes its catalyst/ingredient item(s) and opens a slot for fresh synergies!).
-- **Levelable Items:** Equipped items now level up (`Lv.1`, `Lv.2`, `Lv.3`...) just like weapons, with rarity multipliers scaling their stat gains cleanly.
-- **Smart Slot-Aware Chest & Draft Pool:** Store Chests, Supply Crates, and Level-Up drafts **only** roll options the player can actually equip or upgrade:
+- **Permanent Until HackJob'd:** Once picked, weapons and items are **permanent** — the ONLY way to free an occupied slot is by **forging a HackJob** (which consumes its catalyst item — and, for `weapon + item → ITEM` HackJobs, also consumes the base weapon to free a weapon slot!).
+- **Levelable Items:** Equipped items level up (`Lv.1`, `Lv.2`, `Lv.3`...) just like weapons, with rarity multipliers scaling their stat gains cleanly.
+- **Loot Sources (XP Level-Up vs. Miniboss Crate vs. Store Chests):**
+  - **XP Level-Up (Zombie Kills):** Still lets the player draft a **weapon or item** (or upgrade / ready HackJob), strictly slot-aware.
+  - **Minibosses & Breach/Shrine Crates:** Still drop **3-choice Supply Crates** (weapons, items, upgrades, and ready HackJobs).
+  - **Store Chests (Inline Stores, 2F Kiosks, 3× Gated-Store Chests):** Roll **mostly slot-free Small Stackable Pickups ("Snacks & Trinkets")**, with a remaining rare chance to roll a weapon/item/upgrade following slot-aware rules. **ZERO chests** ever spawn in Food Courts.
+- **Smart Slot-Aware Draft Pool:** Level-Up drafts, Supply Crates, and rare chest gear rolls **only** offer options the player can actually equip or upgrade:
   - **`< 2` Weapons:** Can roll unowned weapons, upgrades for owned weapons, unowned items (if `< 4` items), upgrades for owned items, and ready HackJobs.
   - **`2/2` Weapons & `< 4` Items:** **Never** rolls unowned weapons — only upgrades for your 2 equipped weapons, new items for open item slots, upgrades for equipped items, and ready HackJobs.
-  - **`2/2` Weapons & `4/4` Items:** **Never** rolls unowned weapons or unowned items — **100%** of cards offer level upgrades across the 5 rarity tiers for your currently equipped weapons & items (plus any ready HackJob, which frees an item slot when forged!).
+  - **`2/2` Weapons & `4/4` Items:** **Never** rolls unowned weapons or unowned items — **100%** of cards offer level upgrades across the 5 rarity tiers for your currently equipped weapons & items (plus any ready HackJob, which consumes its catalyst and frees a slot when forged!).
 
 ### Cheeky 5-Tier Rarity System (Exact Colors & Labels)
-Used for **all** weapon and item upgrades across chests and level-ups:
+Used for **all** weapon/item upgrades and rarity-scaled Small Stackable Pickups:
 
 | Tier | Color | Exact Label | Stat Multiplier |
 |---|---|---|---|
@@ -116,50 +119,74 @@ Used for **all** weapon and item upgrades across chests and level-ups:
 | 4 | Purple (`#c084fc`) | **`Nice`** | `2.25x` |
 | 5 | Orange (`#fb923c`) | **`Oh wow.`** *(exact string with period!)* | `3.0x` |
 
-### Weapon HackJob Evolutions (8 Recipes)
-**Evolution Rule:** Reach **Weapon Lv. 3+** while owning its compatible **Catalyst Item (Lv. 1+)**. Your next Store Chest, Miniboss Supply Crate, or Level-Up guarantees the fiery golden **`HACKJOB EVOLUTION!`** card in **Slot 1**.
-- **Catalyst Consumption:** Forging a Weapon HackJob **consumes the catalyst item** from your equipped item slots, **freeing up 1 item slot** (any Max HP already gained stays or folds in cleanly).
-- **Level 1 Reset & Continued Scaling:** The resulting HackJob weapon **starts at Level 1** with strong evolved base power (shredding harder than a Lv. 3 base weapon) and can then be upgraded to `Lv. 2`, `Lv. 3+` via `Common` / `Decent` / `Good` / `Nice` / `Oh wow.` rolls!
+### 9 Base Weapons (`Lv. 1+` — Authoritative Roster)
+All weapon stats live in data tables (`GameData.cs`/`GameDatabase.cs` in Unity, `WEAPONS` in WebGL2) — never hard-coded magic numbers:
 
-| # | Grounded Weapon | Catalyst Item *(Consumed)* | **HACKJOB Weapon (Starts Lv. 1)** | Signature Effect |
-|---|---|---|---|---|
-| 1 | **Pump Shotgun** | **Silver Spraypaint** *(+28 Max HP; no instant heal)* | **Dragon's Breath Shotgun** | Duct-taped aerosol igniter firing piercing magnesium blasts + flaming ember puddles |
-| 2 | **Six-Shooter Revolver** | **12V Car Battery** *(+15% Attack Speed)* | **Volt-Fanner Rail Revolver** | Jumper-cabled .357 fanning 5× ricocheting slugs + chain lightning arcs |
-| 3 | **Shock Baton** | **Heavy-Duty Duct Tape** *(+22% Area & +18% Knockback)* | **Tesla Riot Pole** | Three batons taped to a broomstick — huge shock rings + 4 orbiting arc coils |
-| 4 | **Hardware Hatchet** | **Bouncy Mall Sneakers** *(+14% Speed, +10% Hop Height, -25% Fall Dmg)* | **Chainsaw Boomerang** | Wide shredding storm of zip-tied mini-chainsaws ripping through hallways |
-| 5 | **9mm SMG** | **Taped Double-Mag** *(+1 Projectile Count)* | **Twin-Taped Bullet Hose** | Two SMGs taped side-by-side unleashing twin torrents of piercing lead |
-| 6 | **Hunting Rifle** | **Cracked Binoculars** *(+14% Crit & +25% Crit Dmg)* | **Anti-Materiel Mall Cannon** | Corridor-piercing explosive .50-cal blasts detonating on every hit |
-| 7 | **Framing Nail Gun** | **Rusty Prybar** *(+18% Damage & +30% Boss Dmg)* | **Rebar Gatling Nailer** | Overpressurized compressor launching explosive boss-shredding rebar salvos |
-| 8 | **Molotov Cocktail** | **Lighter Fluid Can** *(+35% Pickup Radius & 18% Burn Proc)* | **Napalm Super-Soaker** | Pressurized blue-flame napalm carpeting corridors in giant inferno pools |
+| # | Weapon | Behaviour (Data-Driven) |
+|---|---|---|
+| 1 | **Shotgun** | Cone of 6 pellets, short range, slow fire |
+| 2 | **Pistol** | Single shot, fast, accurate, low damage |
+| 3 | **Brass Knuckles** | Melee punch combo, short range, high DPS, hits arc in front |
+| 4 | **Sniper** | Slow, huge damage, pierces 1 zombie |
+| 5 | **AR** | Medium-rate full-auto, steady |
+| 6 | **SMG** | Very fast, low damage, spread |
+| 7 | **Grenade Launcher** | Lobbed grenade, AoE explosion |
+| 8 | **Flame Thrower** | Short cone, continuous burn DoT |
+| 9 | **Chastity Belt** | Defensive aura weapon: damaging ring close around player + knockback of touchers |
 
-### Item + Item HackJob Evolutions (5 Recipes)
-**Evolution Rule:** When **both** compatible equipped items reach their recipe level requirement (**`Lv. 2+`** for standard recipes, or **`Lv. 3+` / `Lv. 3+`** for **`Guns Goro`**), a **HackJob Item** card becomes available — **consuming BOTH base items** (freeing **1 net item slot!**) and equipping the resulting permanent, levelable **HackJob Item at Level 1**:
+### All 9 HackJob Evolutions (5 Weapon Results + 4 Item Results)
+**Evolution Rules:**
+- Reach **Weapon `Lv. 3+`** while owning its matching **Catalyst Item (`Lv. 1+`)** — **except `Guns Goro`**, which requires **both** **`Brass Knuckles` (weapon) `Lv. 3+`** AND **`Guns Trikimbo` (item) `Lv. 3+`**. Your next draft / Supply Crate surfaces the fiery golden **`HACKJOB EVOLUTION!`** card in **Slot 1**.
+- **Rule for `Weapon + Catalyst → WEAPON` (5 recipes):** The base weapon is **replaced in-place** by the evolved HackJob weapon at **`Lv. 1`** (strong evolved base power, upgradeable via rarity rolls) and the **catalyst item is consumed** (freeing 1 item slot).
+- **Rule for `Weapon + Catalyst → ITEM` (4 recipes — `HUNKY SUIT`, `NanoTech`, `GOD'S GIFT`, `Guns Goro`):** **BOTH** the base weapon is **consumed** (freeing its weapon slot!) **AND** the catalyst item is **consumed** (freeing its item slot!). The resulting permanent, levelable **HackJob Item** equips at **`Lv. 1`** into 1 item slot (always guaranteed to fit because the catalyst slot was freed).
 
-| # | Base Item A | Base Item B | **HACKJOB Item (Starts Lv. 1)** | Lv. 1 Signature Effect |
-|---|---|---|---|---|
-| 1 | **Silver Spraypaint** *(Lv. 2+)* | **Lighter Fluid Can** *(Lv. 2+)* | **Chrome Inferno Inhaler** | `+60 Max HP` *(no instant heal)*, fiery blast on kill & damage |
-| 2 | **12V Car Battery** *(Lv. 2+)* | **Heavy-Duty Duct Tape** *(Lv. 2+)* | **Overcharged Taser Rig** | `+28% Atk Speed`, `+25% Size/Area`, chain-lightning arcs |
-| 3 | **Bouncy Mall Sneakers** *(Lv. 2+)* | **Neon Energy Slushie** *(Lv. 2+)* | **Turbo Heelys** | `+25% Speed`, `-50% Fall Damage`, `+35% Airborne Damage`, `+1 Short Mid-Air Hop` |
-| 4 | **Taped Double-Mag** *(Lv. 2+)* | **Cracked Binoculars** *(Lv. 2+)* | **Duct-Tape Aimbot Scope** | `+2 Projectiles`, `+22% Crit Chance`, `+45% Crit Damage` |
-| 5 | **Guns Trikimbo** *(Lv. 3+)* | **Brass Knuckles** *(Lv. 3+)* | **Guns Goro** | Replaces gut arm with **lower Left & Right Goro arms** firing live duplicates of BOTH equipped weapons (`+10%` extra-arm dmg/lv) |
+| # | Base Weapon (`Lv. 3+`) | Catalyst Item *(Consumed)* | **HACKJOB Result (`Lv. 1`)** | Result Type | Signature Behaviour |
+|---|---|---|---|---|---|
+| 1 | **Shotgun** | **Silver Spraypaint** | **Dragon's Breath Shotgun** | **WEAPON** | Pellets ignite zombies in a burning cone; spraypaint consumed; starts Lv. 1 |
+| 2 | **Pistol** | **Gunpowder** | **Pistol +PP** | **WEAPON** | Large, slower fireball projectiles with a small AoE blast |
+| 3 | **Sniper** | **Extra Finger** | **Double Barrel Barrette** | **WEAPON** | Higher damage, pierces 3 zombies, alternates two barrels |
+| 4 | **Grenade Launcher** | **Blackwater Contract** | **Metal of Honor** | **WEAPON** | China Lake launcher; grenade bursts into Chinese throwing stars flying in all directions |
+| 5 | **Flame Thrower** | **Vacuum** | **Horde Hoover** | **WEAPON** | Flame cone that **PULLS** zombies toward the player while burning them |
+| 6 | **SMG** | **Bong** | **HUNKY SUIT** | **ITEM** | Slowly regenerates HP (`≈0.5 HP/s` at Lv. 1, scaling w/ rarity) + decent armor (damage reduction). **Deliberate user-approved exception** to the zero-passive-regen rule — still NO lifesteal; Food Courts remain the primary heal |
+| 7 | **Chastity Belt** | **Bed Bugs** | **NanoTech** | **ITEM** | Damage-absorbing shield + thorns damaging touching zombies |
+| 8 | **AR** | **Red Hat** | **GOD'S GIFT** | **ITEM** | Cartoon diaper **BABY companion** (silly, not gross) that crawls slowly after the player and shoots a pistol slowly at nearby zombies; Lv/rarity upgrades boost crawl speed, fire rate & damage, and **lucky upgrades** add extra independent babies (`babyCount = 1` + chance-based extras scaling w/ Lv/rarity/Luck, cap `~4`; tunable). Icon: baby with halo + pistol |
+| 9 | **Brass Knuckles** *(weapon, `Lv. 3+`)* | **Guns Trikimbo** *(item, `Lv. 3+`)* | **Guns Goro** | **ITEM** | 4 arms: replaces gut arm with a lower pair of arms copying **BOTH** equipped weapons. Consumes Brass Knuckles weapon (weapon slot freed) & Trikimbo item |
+
+### 9 Catalyst Items (`ItemId` — Slot-Aware with Tiny Passive Stats)
+Each catalyst item grants a small standalone passive stat so it is never dead weight before forging its HackJob, respects `4/4` slot-aware drafts, and has a distinct icon (inline SVG in WebGL2, procedural 64×64 in `IconGenerator.cs`):
+1. **Silver Spraypaint** *(Shotgun catalyst)* — metallic spray can + crinkled brown paper bag icon gag (+Max HP, no instant heal).
+2. **Gunpowder** *(Pistol catalyst)* — black powder keg/pouch icon.
+3. **Extra Finger** *(Sniper catalyst)* — spare cartoon finger icon (silly, not gory).
+4. **Red Hat** *(AR catalyst)* — red hat icon (tiny passive, e.g. small luck).
+5. **Bong** *(SMG catalyst)* — cartoon glass bong icon.
+6. **Blackwater Contract** *(Grenade Launcher catalyst)* — paper contract with pen + `"BW"` stamp icon.
+7. **Vacuum** *(Flame Thrower catalyst)* — upright vacuum cleaner icon.
+8. **Bed Bugs** *(Chastity Belt catalyst)* — jar of cartoon bugs icon.
+9. **Guns Trikimbo** *(Brass Knuckles weapon catalyst)* — crude *MW2* Xbox 360 game box parody icon; 3rd gut arm copying an equipped weapon.
 
 ### Dual-Wielding Hands, `Guns Trikimbo` (3rd Gut Arm) & `Guns Goro` (4 Arms!)
-- **Dual-Wielding 3D Hands:** Weapon Slot 1 (`weapons[0]`) is visibly held in the survivor's **Right Hand** and Weapon Slot 2 (`weapons[1]`) in the **Left Hand** — even absurd pairings like a Pump Shotgun in one hand and a scoped Hunting Rifle in the other! Distinct 3D weapon silhouettes (with fiery/electric HackJob accents when evolved) fire projectiles and muzzle flashes strictly from each hand's **own 3D barrel position**.
-- **`Guns Trikimbo` (`Good` / Blue):**
+- **Dual-Wielding 3D Hands:** Weapon Slot 1 (`weapons[0]`) is visibly held in the survivor's **Right Hand** and Weapon Slot 2 (`weapons[1]`) in the **Left Hand** — even absurd pairings like a **Shotgun** in one hand and a **Sniper** or **Flame Thrower** in the other! Distinct 3D weapon silhouettes (with fiery/glowing HackJob accents when evolved) fire projectiles and muzzle flashes strictly from each hand's **own 3D barrel position**.
+- **`Guns Trikimbo` (`Good` / Blue Item):**
   - **3D Visual:** Sprouts a **3rd arm straight out of the survivor's gut/belly**, holding and firing a copied 3D weapon from its gut-arm barrel (`+8%` bonus extra-arm damage per level on an independent shot timer).
   - **Exact Copy & Scaling Logic (`getTrikimboTarget()`):**
     1. Copies **Weapon 1 (`weapons[0]`)** and scales with it while Weapon 1 is **not evolved**.
     2. If Weapon 1 **is evolved** and Weapon 2 (`weapons[1]`) exists and is **not evolved**, switches to copying **Weapon 2** (the non-evolved weapon) and scales with it.
     3. If **both** weapons are evolved, copies the **evolution of Weapon 2 (`weapons[1]`)** and scales with it (if only 1 weapon exists and is evolved, copies Weapon 1).
-- **`Brass Knuckles` (`Decent` / Green):** `+12% All Weapon Damage`, `+18% Knockback`, and `+4 Thorns` per level (golden brass-knuckles icon).
-- **`Guns Goro` (`Guns Trikimbo Lv. 3+` + `Brass Knuckles Lv. 3+`):** High-commitment Item+Item HackJob requiring both items at `Lv. 3+`. Consumes both items (freeing 1 net item slot!), equips permanent levelable `Guns Goro` at `Lv. 1` (`+10%` extra-arm damage/lv), removes the gut arm, and sprouts a **second set of Left & Right arms directly underneath the main arms (Mortal Kombat Goro style!)**: Lower-Right duplicates Slot 1 (including HackJob evolution) and Lower-Left duplicates Slot 2 (including HackJob evolution, or Slot 1 if single-weapon), firing all **4 barrels** simultaneously!
+- **`Guns Goro` (`Brass Knuckles` weapon `Lv. 3+` + `Guns Trikimbo` item `Lv. 3+` → ITEM):** High-commitment `Weapon + Item → ITEM` HackJob requiring `Lv. 3+` on **both** the **Brass Knuckles weapon** and the **Guns Trikimbo item**. Consumes the Brass Knuckles weapon (freeing its weapon slot so you can draft a fresh second gun!) AND consumes Guns Trikimbo, equipping permanent levelable `Guns Goro` at `Lv. 1` (`+10%` extra-arm damage/lv) in 1 item slot. Removes the gut arm and sprouts a **second set of Left & Right arms directly underneath the main arms (Mortal Kombat Goro style!)**: Lower-Right duplicates Slot 1 (including HackJob evolution) and Lower-Left duplicates Slot 2 (including HackJob evolution, or Slot 1 if single-weapon), firing all **4 barrels** simultaneously!
 
 > **Signature Comedy Icon Gags (Canonical — Always Preserve!):**
 > - **Silver Spraypaint:** Metallic silver spray can with a **crinkled brown paper bag tucked right behind it** (plus silver mist puff — *"Witness me!"*).
 > - **Guns Trikimbo:** **Crudely drawn parody of the *Call of Duty: Modern Warfare 2* Xbox 360 game box** (bright lime-green Xbox 360 top banner, wonky white plastic box outline, crude blocky soldier in dusty tan, hand-scrawled `"MW2"` / `"360"` comic text).
 > - **Guns Goro:** Cheeky **4-armed Goro-style torso brandishing 4 smoking guns** (`IconGenerator.cs` & inline SVGs in `WebPrototype/index.html`).
 
-**Supporting Pool:** 8 Utility Mall Items (*Neon Energy Slushie*, *Mall Coupon Book*, *Berry Blast Smoothie*, *Nitro Cart Wheels* [`+35%` Airborne Dmg, `+20%` Slide Boost, `-30%` Fall Dmg], *THE GOLDEN BUFFET*, *VIP Mall Pass*, *Guns Trikimbo*, *Brass Knuckles*) + 7 Stat Tomes (*Lead Seasoning*, *Trigger Finger*, *Second Helping*, *Mall Walker*, *Buffet Plate*, *Hoover*, *Chef's Kiss*).
+### Small Stackable Pickups ("Snacks & Trinkets" — Slot-Free Chest Loot)
+- **Chests ONLY (No Slots):** Come exclusively from **Store Chests** (inline store chests, 2F overlook kiosks, and 3× gated-store chests; zero in Food Courts). They are **neither weapons nor items**, consume **zero** loadout slots, apply **instantly**, and stack **unlimited** (displayed as compact counted icons on the HUD, e.g. `Snack Crumbs x7`).
+- **Tiny Stat Stacks (≈`+1–3%` per stack, rarity-scaled, data-driven in `GameDatabase` / `PICKUPS`):**
+  - **Snack Crumbs** (`+dmg%`) · **Sneaker Lace** (`+move speed%`) · **Lucky Penny** (`+luck%`) · **Rubber Band** (`+attack speed%`) · **Mall Map Scrap** (`+pickup radius`) · **Band-Aid Box** (`+max HP` small, **NO instant heal**) · **Shiny Button** (`+crit chance`) · **Gum Wad** (`+knockback`).
+- **Mild Weapon-Like Passives (Still Slot-Free, Weak & Tunable):**
+  - **Tiny Orbiting Fork** (small orbiting damage) · **Party Popper** (occasional free small burst) · **Mini Mouse-Trap** (random trap dropped under player).
+
+**Supporting Pool:** 6 Non-HackJob Utility Mall Items (*Neon Energy Slushie*, *Mall Coupon Book*, *Berry Blast Smoothie*, *Nitro Cart Wheels* [`+35%` Airborne Dmg, `+20%` Slide Boost, `-30%` Fall Dmg], *THE GOLDEN BUFFET*, *VIP Mall Pass*) + 9 Catalyst Items + 7 Stat Tomes (*Lead Seasoning*, *Trigger Finger*, *Second Helping*, *Mall Walker*, *Buffet Plate*, *Hoover*, *Chef's Kiss*) + Small Stackable Pickups (`PICKUPS`).
 
 ---
 
@@ -184,10 +211,11 @@ At every dead-end concourse exit of the mall (**East & West wing dead ends**, pl
 
 ---
 
-## Gated / Shuttered High-Value Stores (Security Shutters & 3× Loot Jackpots)
+## Gated / Shuttered High-Value Stores (Destructible Security Shutters & 3× Chest Jackpots — NOT Charge Shrines)
 To create tense mid-run twin-stick decision-making inside the concourses, **2–3 inline stores per procedural mall** (minimum 2 guaranteed) spawn as high-value **Gated Stores** sealed behind heavy steel security shutters:
 - **Gated Store Roster:** Special inline shops — **`GUNS & AMMO`**, **`PAWN & FIREARMS`**, and **`SURPLUS ARMORY`** — stand out with crisp `StoreLightStyle.BrightWhite` tactical interior lighting, bold amber/black hazard-stripe marquee accents, and a heavy corrugated steel **Security Shutter (`360 HP`)** blocking the entrance.
-- **3× Supply Chest Jackpot:** Inside every gated store wait **3× Supply Chests** (triple normal inline store loot!) — immediately visible on the Mall Radar (an amber shutter bar guarding 3 cyan chest dots) and peeking behind the storefront slats.
+- **NOT Charge Shrines (Clarification):** Shuttered stores are **destructible barriers guarding extra chests/crates** — they are **NOT** stand-in-circle charge shrines (*Megabonk* is stylistic inspiration only). Keep them as shootable `360 HP` steel gates holding **3× Supply Chests**!
+- **3× Supply Chest Jackpot:** Inside every gated store wait **3× Supply Chests** (triple normal inline store loot — rolling Small Stackable Pickups + rare weapon/item/upgrade chances) — immediately visible on the Mall Radar (an amber shutter bar guarding 3 cyan chest dots) and peeking behind the storefront slats.
 - **Exposed-Back Twin-Stick Breaching:** Unlike Double Glass Mall Doors (`[F]` to breach), security shutters must be **shot or blasted out** using manual twin-stick gunfire, melee shockwaves, or explosives. Cracking a `360 HP` steel gate forces players to aim into the storefront while exposing their back to the chasing mall horde — rewarded with sharp metallic clang audio, bright spark bursts, hit-flash / progressive shutter damage visuals, a live **Shutter HP Bar**, and a heavy metallic crash when the gate finally blows open.
 - **Unity 6 & WebGL2 Implementation Symbols:**
   - **Unity 6:** `MallGenerator.Shutters`, `StoreShutterInfo`, `StoreRoomInfo.IsGatedStore` & `BonusChestPositions`, `MallGenerator.DamageShutterAt(...)`, and `AudioSynth.PlayClang()` / `AudioSynth.PlayShutterBreak()`.
@@ -195,12 +223,13 @@ To create tense mid-run twin-stick decision-making inside the concourses, **2–
 
 ---
 
-## Health & Food Court Healing Rules (Zero Passive Regen & Finite Food Zones)
+## Health & Food Court Healing Rules (Zero Passive Regen — `HUNKY SUIT` Exception — & Finite Food Zones)
 To give every brawl, Anchor Risk Shrine ambush, breached glass entrance, and shutter siege lasting spatial tension, healing in *Let. Them. Eat.* is strictly tied to trekking back to the mall's dedicated **Food Courts**:
-- **No Passive Health Regeneration (For Now) & Strictly Food-Only Healing:**
-  - Survivors have **zero passive HP regeneration** over time, **zero lifesteal/kill-healing**, and **zero free instant heals** from items or tomes.
+- **No Passive Health Regeneration & Strictly Food-Only Healing (With One Deliberate Exception):**
+  - By default, survivors have **zero passive HP regeneration** over time, **zero lifesteal/kill-healing**, and **zero free instant heals** from items, pickups, or tomes.
+  - **Deliberate User-Approved Exception — `HUNKY SUIT` (`SMG + Bong` → ITEM HackJob):** Forging **`HUNKY SUIT`** grants very slow passive HP regeneration (`≈0.5 HP/s` at Lv. 1, scaling with rarity) alongside decent armor (damage reduction). This is the **sole deliberate user-approved exception** to the zero-passive-regen rule — there is still **zero lifesteal**, and Food Courts remain the primary heal!
   - Legacy `VampireSmoothie` (*Berry Vampire Smoothie*) is re-themed to **`Berry Blast Smoothie`** (`+14% Attack Speed & +10% Move Speed` per level — no kill-healing).
-  - Max HP upgrades (**Silver Spraypaint**, **Chrome Inferno Inhaler**, **Buffet Plate Tome** / `ThiccTome`) raise your **Max HP ceiling** without granting instant free HP healing, making every Food Court meal even more impactful.
+  - Max HP upgrades (**Silver Spraypaint**, **Band-Aid Box** small chest pickup, **Buffet Plate Tome** / `ThiccTome`) raise your **Max HP ceiling** without granting instant free HP healing, making every Food Court meal even more impactful.
 - **Dedicated Food Courts (1F & 2F) — Strictly NO LOOT:**
   - Every procedural mall generates **2 dedicated Food Court zones** — **1 on Floor 1** (a warm `2900K`-lit dining court alcove with cafeteria tables & counters) and **1 on Floor 2** (an upper mezzanine balcony terrace).
   - Strictly **ZERO Store Chests**, **ZERO Kiosks**, and **ZERO Anchor Risk Shrines** spawn inside any Food Court (and the old inline loot shop `FOOD COURT GRILL` is renamed to `COFFEE ROASTERS` so Food Court branding belongs exclusively to the no-loot healing zones).
@@ -249,13 +278,13 @@ We intentionally pinned the full implementation so the team can riff on it and n
 1. **Unlock Condition:** How does a player crack open `"EMPLOYEES ONLY"` during a run?
    - *Option A:* Drops a **Mall Manager Keycard** after clearing at least one **Anchor Risk Shrine** Miniboss.
    - *Option B:* Shoot/break 3 hidden electrical breaker boxes on Floor 2 balconies to kill the magnetic door lock.
-   - *Option C:* Secret interaction — slide into the door at max escalator momentum (or while holding *Rusty Prybar*) to pop the latch.
+   - *Option C:* Secret interaction — slide into the door at max escalator momentum (or while punching it with *Brass Knuckles*) to pop the latch.
 2. **Atmosphere & Geometry Shift:**
    - Instant visual/audio snap from sunlit skylight terrazzo → **buzzing 60Hz fluorescent hum**, damp mono-yellow carpet, low acoustic ceiling tiles, and tight shifting drywall mazes (`MallGenerator` sub-arena or seamless warp zone).
 3. **Gameplay Loop Inside:**
    - Is it a **60-second Greed Vault** (grab cursed/overpowered loot and sprint back to the exit door before the lights cut out), an **endless infinite-scaling overtime zone**, or a **secret Boss Floor** (*The Night Shift Manager*)?
 4. **Exclusive Backrooms Rewards:**
-   - Could it hide a **9th Secret "Forbidden" HackJob**, a **Cursed Catalyst** (huge power + weird drawback, like *Flickering Fluorescent Tube* or *Stolen Master Keyring*), or permanent meta-unlocks?
+   - Could it hide a **10th Secret "Forbidden" HackJob**, a **Cursed Catalyst** (huge power + weird drawback, like *Flickering Fluorescent Tube* or *Stolen Master Keyring*), or permanent meta-unlocks?
 5. **Escape / Return Mechanic:**
    - Do you fight back to the original `"EMPLOYEES ONLY"` door, find a randomly placed **Fire Exit** with a screeching alarm that spawns a mega-horde on exit, or drop down a laundry chute back into the Grand Court fountain?
 

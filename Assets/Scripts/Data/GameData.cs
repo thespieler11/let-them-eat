@@ -14,14 +14,28 @@ namespace LetThemEat.Data
 
     public enum WeaponId
     {
-        PumpShotgun,
-        SixShooter,
-        ShockBaton,
-        HardwareHatchet,
-        SubmachineGun,
-        HuntingRifle,
-        NailGun,
-        MolotovCocktail
+        Shotgun,
+        Pistol,
+        BrassKnuckles,
+        Sniper,
+        AR,
+        SMG,
+        GrenadeLauncher,
+        FlameThrower,
+        ChastityBelt
+    }
+
+    public enum WeaponBehaviorKind
+    {
+        Shotgun,
+        Pistol,
+        MeleeArc,
+        Sniper,
+        AutoRifle,
+        Smg,
+        GrenadeLauncher,
+        FlameCone,
+        DefensiveAura
     }
 
     public enum CharacterId
@@ -34,32 +48,51 @@ namespace LetThemEat.Data
 
     public enum ItemId
     {
-        // --- 8 HackJob Catalyst Items (1 paired with each Grounded Weapon!) ---
-        SilverSpraypaint,   // + Pump Shotgun     -> Dragon's Breath Shotgun (HP boost; spray can + brown paper bag!)
-        CarBattery,         // + Six-Shooter      -> Volt-Fanner Rail Revolver (Attack Speed)
-        DuctTape,           // + Shock Baton      -> Tesla Riot Pole (Area / Size & Knockback)
-        BouncySneakers,     // + Hardware Hatchet -> Chainsaw Boomerang (Extra Jump & Move Speed)
-        DoubleStackMag,     // + 9mm SMG          -> Twin-Taped Bullet Hose (+1 Projectile Count)
-        CrackedBinoculars,  // + Hunting Rifle    -> Anti-Materiel Mall Cannon (Crit Chance & Crit Damage)
-        RustyCrowbar,       // + Framing Nail Gun -> Rebar Gatling Nailer (Damage & Elite/Boss Damage)
-        LighterFluid,       // + Molotov Cocktail -> Napalm Super-Soaker (Pickup Radius & Burn Blast Proc)
+        // --- 9 HackJob Catalyst Items (1 paired with each Weapon!) ---
+        SilverSpraypaint,   // + Shotgun          -> Dragon's Breath Shotgun (weapon)
+        Gunpowder,          // + Pistol           -> Pistol +PP (weapon)
+        ExtraFinger,        // + Sniper           -> Double Barrel Barrette (weapon)
+        RedHat,             // + AR               -> GOD'S GIFT (ITEM)
+        Bong,               // + SMG              -> HUNKY SUIT (ITEM)
+        BlackwaterContract, // + Grenade Launcher -> Metal of Honor (weapon)
+        Vacuum,             // + Flame Thrower    -> Horde Hoover (weapon)
+        BedBugs,            // + Chastity Belt    -> NanoTech (ITEM)
+        GunsTrikimbo,       // + Brass Knuckles   -> Guns Goro (ITEM) (3rd gut arm; MW2 Xbox 360 box!)
 
-        // --- Utility & Cheeky Mall Bonus Items ---
+        // --- 6 Non-HackJob Utility Items ---
         EnergySlushie,
         CouponBook,
-        VampireSmoothie,
+        BerryBlastSmoothie,
         NitroCartWheels,
         GoldenBuffet,
         VipMallPass,
-        GunsTrikimbo,       // 3rd gut arm copying weapon (crudely drawn MW2 Xbox 360 box!)
-        BrassKnuckles,      // +12% Damage, +18% Knockback, +4 Thorns (pairs w/ Guns Trikimbo Lv.3+ -> Guns Goro!)
 
-        // --- 5 Item + Item HackJob Evolved Items ---
-        ChromeInfernoInhaler, // SilverSpraypaint + LighterFluid (Lv.2+)
-        OverchargedTaserRig,  // CarBattery + DuctTape (Lv.2+)
-        TurboHeelys,          // BouncySneakers + EnergySlushie (Lv.2+)
-        DuctTapeAimbotScope,  // DoubleStackMag + CrackedBinoculars (Lv.2+)
-        GunsGoro              // GunsTrikimbo (Lv.3+) + BrassKnuckles (Lv.3+) -> 4 Arms!
+        // --- 4 Weapon + Catalyst -> ITEM HackJob Results ---
+        HunkySuit,          // SMG + Bong
+        NanoTech,           // Chastity Belt + Bed Bugs
+        GodsGift,           // AR + Red Hat
+        GunsGoro            // Brass Knuckles (weapon Lv3+) + Guns Trikimbo (item Lv3+)
+    }
+
+    public enum HackJobResultKind
+    {
+        Weapon,
+        Item
+    }
+
+    public enum PickupId
+    {
+        SnackCrumbs,
+        SneakerLace,
+        LuckyPenny,
+        RubberBand,
+        MallMapScrap,
+        BandAidBox,
+        ShinyButton,
+        GumWad,
+        TinyOrbitingFork,
+        PartyPopper,
+        MiniMouseTrap
     }
 
     public enum StatTomeId
@@ -130,7 +163,7 @@ namespace LetThemEat.Data
         public float baseMaxHp = 120f;
         public float baseMoveSpeed = 10.5f;
         public float baseArmor = 0f;
-        public int baseExtraJumps = 1;
+        public int baseExtraJumps = 0;
         public float baseCritChance = 0.08f;
     }
 
@@ -138,6 +171,7 @@ namespace LetThemEat.Data
     public class WeaponData : ScriptableObject
     {
         public WeaponId id;
+        public WeaponBehaviorKind behavior;
         public string displayName;
         [TextArea] public string description;
         public Color tintColor = Color.yellow;
@@ -150,17 +184,36 @@ namespace LetThemEat.Data
         public int baseProjectiles = 1;
         public int baseBounces = 0;
         public int basePierce = 0;
+        public float spreadAngle = 0f;
+        public float explosionRadius = 0f;
+        public float burnDps = 0f;
+        public float burnDuration = 0f;
+        public float pullStrength = 0f;
+        public int starBurstCount = 0;
         public bool isAura;
-        public bool isBoomerang;
-        public bool isMolotov;
 
-        [Header("HackJob Evolution (Survivor.io Style)")]
+        [Header("HackJob Evolution (Weapon + Catalyst)")]
         public ItemId catalystItem;
         public int requiredWeaponLevel = 3;
         public int requiredItemLevel = 1;
+        public HackJobResultKind hackJobResultKind = HackJobResultKind.Weapon;
+        public ItemId hackJobResultItem;
         public string hackJobName;
         [TextArea] public string hackJobDescription;
         public Color hackJobColor = new Color(1f, 0.42f, 0.12f);
+
+        [Header("Weapon HackJob Tunables")]
+        public float hackJobDamageMult = 1.35f;
+        public float hackJobCooldownMult = 0.82f;
+        public float hackJobProjectileSpeedMult = 1.0f;
+        public float hackJobRangeMult = 1.15f;
+        public int hackJobPierce = 0;
+        public float hackJobSpreadAngle = 0f;
+        public float hackJobExplosionRadius = 0f;
+        public float hackJobBurnDps = 0f;
+        public float hackJobBurnDuration = 0f;
+        public float hackJobPullStrength = 0f;
+        public int hackJobStarBurstCount = 0;
     }
 
     [CreateAssetMenu(menuName = "LetThemEat/Item Data")]
@@ -174,16 +227,40 @@ namespace LetThemEat.Data
         public bool isHackJobCatalyst;
         public WeaponId pairsWithWeapon;
         public bool isHackJobItem;
+
+        // Data-driven effect tunables
+        public float primaryValue;
+        public float secondaryValue;
+        public float tertiaryValue;
     }
 
     [Serializable]
-    public class ItemHackJobRecipe
+    public class HackJobRecipe
     {
-        public ItemId ingredientA;
-        public ItemId ingredientB;
-        public ItemId resultItem;
-        public int requiredItemALevel = 2;
-        public int requiredItemBLevel = 2;
+        public WeaponId weaponId;
+        public ItemId catalystItemId;
+        public int requiredWeaponLevel = 3;
+        public int requiredCatalystLevel = 1;
+        public HackJobResultKind resultKind = HackJobResultKind.Weapon;
+        public ItemId resultItemId;
+        public string resultName;
+        public string resultDescription;
+        public Color resultColor = new Color(1f, 0.42f, 0.12f);
+    }
+
+    [Serializable]
+    public class PickupData
+    {
+        public PickupId id;
+        public string displayName;
+        public string shortEffect;
+        public string description;
+        public Color iconColor = Color.white;
+        public float baseValue;
+        public float secondaryValue;
+        public float tertiaryValue;
+        public bool isPassiveEffect;
+        public float dropWeight = 1f;
     }
 
     [Serializable]
