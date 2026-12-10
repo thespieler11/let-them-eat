@@ -25,6 +25,20 @@ namespace LetThemEat.Core
         }
     }
 
+    public class EquippedItem
+    {
+        public ItemData Data;
+        public int Level = 1;
+
+        public bool IsHackJob => Data != null && Data.isHackJobItem;
+
+        public EquippedItem(ItemData data, int level = 1)
+        {
+            Data = data;
+            Level = level;
+        }
+    }
+
     public class RunStats
     {
         public CharacterData Character;
@@ -64,10 +78,21 @@ namespace LetThemEat.Core
         public int VampireHealPerKills = 0;
         public int VampireKillCounter = 0;
         public float SkaterMomentumSpeed = 0f;
+        public float ExtraArmDamageBonus = 0f;
 
-        public const int MaxWeaponSlots = 4;
+        public const int MaxWeaponSlots = 2;
+        public const int MaxItemSlots = 4;
         public readonly List<EquippedWeapon> Weapons = new List<EquippedWeapon>();
+        public readonly List<EquippedItem> EquippedItems = new List<EquippedItem>();
         public readonly Dictionary<ItemId, int> Items = new Dictionary<ItemId, int>();
+
+        public bool HasOpenWeaponSlot => Weapons.Count < MaxWeaponSlots;
+        public bool HasOpenItemSlot => EquippedItems.Count < MaxItemSlots;
+        public int TrikimboLevel => GetItemLevel(ItemId.GunsTrikimbo);
+        public int GunsGoroLevel => GetItemLevel(ItemId.GunsGoro);
+        public bool HasGunsGoro => GunsGoroLevel > 0;
+        public bool HasGunsTrikimbo => TrikimboLevel > 0 && !HasGunsGoro;
+        public float ExtraArmDamageMult => 1f + ExtraArmDamageBonus;
 
         public void Initialize(CharacterData character, GameDatabase db)
         {
@@ -108,15 +133,72 @@ namespace LetThemEat.Core
             VampireHealPerKills = 0;
             VampireKillCounter = 0;
             SkaterMomentumSpeed = 0f;
+            ExtraArmDamageBonus = 0f;
 
             Weapons.Clear();
+            EquippedItems.Clear();
             Items.Clear();
             AddOrUpgradeWeapon(db.GetWeapon(character.startingWeapon), Rarity.Common);
         }
 
+        /// <summary>
+        /// Exact Guns Trikimbo 3rd-gut-arm target copy logic:
+        /// - Copies Weapon 1 (Weapons[0]) while Weapon 1 is NOT evolved.
+        /// - If Weapon 1 IS evolved and Weapon 2 (Weapons[1]) exists and is NOT evolved -> copies Weapon 2.
+        /// - If BOTH weapons are evolved -> copies the evolution of Weapon 2 (Weapons[1]).
+        /// - If only 1 weapon exists and is evolved -> copies Weapon 1.
+        /// </summary>
+        public EquippedWeapon GetTrikimboTarget()
+        {
+            if (Weapons.Count == 0) return null;
+            var w0 = Weapons[0];
+            if (!w0.IsHackJob) return w0;
+            if (Weapons.Count > 1) return Weapons[1];
+            return w0;
+        }
+
+        public EquippedWeapon GetGoroLowerRightTarget()
+        {
+            return Weapons.Count > 0 ? Weapons[0] : null;
+        }
+
+        public EquippedWeapon GetGoroLowerLeftTarget()
+        {
+            if (Weapons.Count > 1) return Weapons[1];
+            return Weapons.Count > 0 ? Weapons[0] : null;
+        }
+
         public float EffectiveMoveSpeed => MoveSpeed + SkaterMomentumSpeed;
 
-        public int GetItemLevel(ItemId id) => Items.TryGetValue(id, out int lv) ? lv : 0;
+        public bool HasItem(ItemId id) => GetEquippedItem(id) != null;
+
+        public EquippedItem GetEquippedItem(ItemId id)
+        {
+            for (int i = 0; i < EquippedItems.Count; i++)
+                if (EquippedItems[i].Data.id == id) return EquippedItems[i];
+            return null;
+        }
+
+        public int GetItemLevel(ItemId id)
+        {
+            var eq = GetEquippedItem(id);
+            return eq != null ? eq.Level : 0;
+        }
+
+        private bool ConsumeItem(ItemId id)
+        {
+            for (int i = 0; i < EquippedItems.Count; i++)
+            {
+                if (EquippedItems[i].Data.id == id)
+                {
+                    EquippedItems.RemoveAt(i);
+                    Items.Remove(id);
+                    return true;
+                }
+            }
+            Items.Remove(id);
+            return false;
+        }
 
         /// <summary>
         /// Checks if an equipped weapon meets its HackJob evolution requirements:
@@ -136,17 +218,65 @@ namespace LetThemEat.Core
             return ready;
         }
 
+        /// <summary>
+        /// Forges a Weapon HackJob: CONSUMES the catalyst item (freeing 1 item slot; stats already gained remain!)
+        /// and resets the evolved HackJob weapon to Level 1 with strong evolved base power.
+        /// </summary>
         public void ForgeHackJob(WeaponId id)
         {
             var w = GetEquippedWeapon(id);
-            if (w == null || w.IsHackJob) return;
+            if (w == null || w.IsHackJob || !CanForgeHackJob(w)) return;
+
+            ConsumeItem(w.Data.catalystItem);
+
             w.IsHackJob = true;
-            w.Level++;
-            w.DamageBonus += 0.65f;
-            w.CooldownMult *= 0.72f;
-            w.SizeBonus += 0.25f;
+            w.Level = 1; // Starts at Lv.1 as a freshly forged HackJob weapon!
+            w.DamageBonus = Mathf.Max(w.DamageBonus + 0.65f, 2.15f);
+            w.CooldownMult = Mathf.Max(0.24f, w.CooldownMult * 0.72f);
+            w.SizeBonus = Mathf.Max(w.SizeBonus + 0.25f, 1.35f);
             w.BonusProjectiles += 2;
             HackJobsForged++;
+        }
+
+        /// <summary>
+        /// Checks if an Item + Item HackJob recipe can be forged (both base items meet their per-recipe required levels and result not yet equipped).
+        /// </summary>
+        public bool CanForgeItemHackJob(ItemHackJobRecipe recipe)
+        {
+            if (recipe == null) return false;
+            if (HasItem(recipe.resultItem)) return false;
+            return GetItemLevel(recipe.ingredientA) >= recipe.requiredItemALevel
+                && GetItemLevel(recipe.ingredientB) >= recipe.requiredItemBLevel;
+        }
+
+        public List<ItemHackJobRecipe> GetReadyItemHackJobs(GameDatabase db)
+        {
+            var ready = new List<ItemHackJobRecipe>();
+            if (db == null) return ready;
+            for (int i = 0; i < db.ItemHackJobs.Count; i++)
+                if (CanForgeItemHackJob(db.ItemHackJobs[i])) ready.Add(db.ItemHackJobs[i]);
+            return ready;
+        }
+
+        /// <summary>
+        /// Forges an Item + Item HackJob: CONSUMES BOTH base items (freeing 1 net item slot!)
+        /// and equips the resulting HackJob Item at Level 1 with strong evolved power.
+        /// </summary>
+        public bool ForgeItemHackJob(ItemHackJobRecipe recipe, GameDatabase db)
+        {
+            if (db == null || !CanForgeItemHackJob(recipe)) return false;
+
+            ConsumeItem(recipe.ingredientA);
+            ConsumeItem(recipe.ingredientB);
+
+            var resultData = db.GetItem(recipe.resultItem);
+            if (resultData == null) return false;
+
+            EquippedItems.Add(new EquippedItem(resultData, 1));
+            Items[resultData.id] = 1;
+            ApplyItemEffects(resultData.id, 1f, isInitialForge: true);
+            HackJobsForged++;
+            return true;
         }
 
         public float ComputeDamageMultiplier(bool isAirborne, bool isEliteOrBoss)
@@ -203,8 +333,8 @@ namespace LetThemEat.Core
             existing.DamageBonus += 0.20f * m;
             existing.CooldownMult = Mathf.Max(0.24f, existing.CooldownMult * (1f - 0.055f * Mathf.Min(m, 2f)));
             existing.SizeBonus += 0.07f * m;
-            if (rarity >= Rarity.Rare || existing.Level % 2 == 0) existing.BonusProjectiles += 1;
-            if (rarity >= Rarity.Epic && data.baseBounces > 0) existing.BonusBounces += 1;
+            if (rarity >= Rarity.Good || existing.Level % 2 == 0) existing.BonusProjectiles += 1;
+            if (rarity >= Rarity.Nice && data.baseBounces > 0) existing.BonusBounces += 1;
         }
 
         public void ApplyTome(StatTomeId tome, Rarity rarity)
@@ -214,7 +344,7 @@ namespace LetThemEat.Core
             {
                 case StatTomeId.LeadTome:          DamageMult += 0.15f * m; break;
                 case StatTomeId.TriggerFingerTome: AttackSpeedMult += 0.13f * m; break;
-                case StatTomeId.QuantityTome:      BonusProjectiles += (rarity >= Rarity.Epic ? 2 : 1); break;
+                case StatTomeId.QuantityTome:      BonusProjectiles += (rarity >= Rarity.Nice ? 2 : 1); break;
                 case StatTomeId.CardioTome:        MoveSpeed += 0.80f * m; SlideBoost += 0.10f * m; break;
                 case StatTomeId.ThiccTome:
                     float hpAdd = 24f * m;
@@ -227,67 +357,174 @@ namespace LetThemEat.Core
             }
         }
 
-        public void AddItem(ItemData item)
-        {
-            if (Items.ContainsKey(item.id)) Items[item.id]++;
-            else Items[item.id] = 1;
+        public bool AddItem(ItemData item) => AddOrUpgradeItem(item, item != null ? item.rarity : Rarity.Common);
 
-            switch (item.id)
+        public bool AddOrUpgradeItem(ItemData item, Rarity rarity)
+        {
+            if (item == null) return false;
+            var existing = GetEquippedItem(item.id);
+            if (existing == null)
+            {
+                if (EquippedItems.Count >= MaxItemSlots) return false;
+                existing = new EquippedItem(item, 1);
+                EquippedItems.Add(existing);
+                Items[item.id] = 1;
+            }
+            else
+            {
+                existing.Level++;
+                Items[item.id] = existing.Level;
+            }
+
+            float m = RarityColors.GetMultiplier(rarity);
+            ApplyItemEffects(item.id, m, isInitialForge: false);
+            return true;
+        }
+
+        private void ApplyItemEffects(ItemId id, float m, bool isInitialForge)
+        {
+            switch (id)
             {
                 case ItemId.SilverSpraypaint:
-                    MaxHp += 28f;
-                    CurrentHp = Mathf.Min(MaxHp, CurrentHp + 35f);
+                    MaxHp += 28f * m;
+                    CurrentHp = Mathf.Min(MaxHp, CurrentHp + 35f * m);
                     break;
                 case ItemId.CarBattery:
-                    AttackSpeedMult += 0.15f;
+                    AttackSpeedMult += 0.15f * m;
                     break;
                 case ItemId.DuctTape:
-                    SizeMult += 0.22f;
-                    KnockbackMult += 0.18f;
+                    SizeMult += 0.18f * m;
+                    KnockbackMult += 0.16f * m;
                     break;
                 case ItemId.BouncySneakers:
-                    ExtraJumps += 1;
-                    MoveSpeed *= 1.10f;
+                    ExtraJumps += (m >= 2.25f ? 2 : 1);
+                    MoveSpeed += 0.95f * m;
                     break;
                 case ItemId.DoubleStackMag:
-                    BonusProjectiles += 1;
+                    BonusProjectiles += (m >= 2.25f ? 2 : 1);
                     break;
                 case ItemId.CrackedBinoculars:
-                    CritChance += 0.14f;
-                    CritDamage += 0.25f;
+                    CritChance += 0.10f * m;
+                    CritDamage += 0.22f * m;
                     break;
                 case ItemId.RustyCrowbar:
-                    DamageMult += 0.18f;
-                    EliteDamageMult += 0.30f;
+                    DamageMult += 0.15f * m;
+                    EliteDamageMult += 0.25f * m;
                     break;
                 case ItemId.LighterFluid:
-                    PickupRadius *= 1.35f;
-                    DeepFryerProcChance = Mathf.Min(0.85f, DeepFryerProcChance + 0.18f);
+                    PickupRadius += 1.4f * m;
+                    DeepFryerProcChance = Mathf.Min(0.88f, DeepFryerProcChance + 0.14f * m);
                     break;
                 case ItemId.EnergySlushie:
-                    MoveSpeed *= 1.12f;
-                    SlideBoost += 0.18f;
+                    MoveSpeed += 1.05f * m;
+                    SlideBoost += 0.16f * m;
                     break;
                 case ItemId.CouponBook:
-                    XpGainMult += 0.22f;
-                    GoldGainMult += 0.22f;
+                    XpGainMult += 0.20f * m;
+                    GoldGainMult += 0.20f * m;
                     break;
                 case ItemId.VampireSmoothie:
-                    VampireHealPerKills += 2;
+                    VampireHealPerKills += Mathf.Max(1, Mathf.RoundToInt(2f * m));
                     break;
                 case ItemId.NitroCartWheels:
-                    AirborneDamageBonus += 0.35f;
+                    AirborneDamageBonus += 0.28f * m;
                     ExtraJumps += 1;
                     break;
                 case ItemId.GoldenBuffet:
-                    BonusProjectiles += 2;
-                    DamageMult += 0.28f;
-                    AttackSpeedMult += 0.22f;
+                    BonusProjectiles += (m >= 2.25f ? 2 : 1);
+                    DamageMult += 0.22f * m;
+                    AttackSpeedMult += 0.18f * m;
                     break;
                 case ItemId.VipMallPass:
-                    Luck += 0.35f;
-                    DamageMult += 0.15f;
-                    MoveSpeed *= 1.12f;
+                    Luck += 0.28f * m;
+                    DamageMult += 0.14f * m;
+                    MoveSpeed += 0.95f * m;
+                    break;
+
+                // --- 4 ITEM + ITEM HACKJOB EVOLVED ITEMS ---
+                case ItemId.ChromeInfernoInhaler:
+                    if (isInitialForge)
+                    {
+                        MaxHp += 60f;
+                        CurrentHp = MaxHp;
+                        DamageMult += 0.24f;
+                        DeepFryerProcChance = Mathf.Min(0.92f, DeepFryerProcChance + 0.35f);
+                    }
+                    else
+                    {
+                        float hpGain = 36f * m;
+                        MaxHp += hpGain;
+                        CurrentHp = Mathf.Min(MaxHp, CurrentHp + hpGain + 30f);
+                        DamageMult += 0.16f * m;
+                        DeepFryerProcChance = Mathf.Min(0.95f, DeepFryerProcChance + 0.12f * m);
+                    }
+                    break;
+                case ItemId.OverchargedTaserRig:
+                    if (isInitialForge)
+                    {
+                        AttackSpeedMult += 0.28f;
+                        SizeMult += 0.25f;
+                        KnockbackMult += 0.20f;
+                        MicrowaveChainChance = Mathf.Min(0.92f, MicrowaveChainChance + 0.45f);
+                    }
+                    else
+                    {
+                        AttackSpeedMult += 0.16f * m;
+                        SizeMult += 0.14f * m;
+                        KnockbackMult += 0.12f * m;
+                        MicrowaveChainChance = Mathf.Min(0.95f, MicrowaveChainChance + 0.14f * m);
+                    }
+                    break;
+                case ItemId.TurboHeelys:
+                    if (isInitialForge)
+                    {
+                        ExtraJumps += 2;
+                        MoveSpeed *= 1.25f;
+                        AirborneDamageBonus += 0.35f;
+                        SlideBoost += 0.25f;
+                    }
+                    else
+                    {
+                        ExtraJumps += (m >= 1.75f ? 1 : 0);
+                        MoveSpeed += 1.15f * m;
+                        AirborneDamageBonus += 0.22f * m;
+                        SlideBoost += 0.16f * m;
+                    }
+                    break;
+                case ItemId.DuctTapeAimbotScope:
+                    if (isInitialForge)
+                    {
+                        BonusProjectiles += 2;
+                        CritChance += 0.22f;
+                        CritDamage += 0.45f;
+                    }
+                    else
+                    {
+                        BonusProjectiles += (m >= 2.25f ? 2 : 1);
+                        CritChance += 0.10f * m;
+                        CritDamage += 0.24f * m;
+                    }
+                    break;
+                case ItemId.GunsTrikimbo:
+                    ExtraArmDamageBonus += 0.08f * m;
+                    break;
+                case ItemId.BrassKnuckles:
+                    DamageMult += 0.12f * m;
+                    KnockbackMult += 0.18f * m;
+                    Thorns += 4f * m;
+                    break;
+                case ItemId.GunsGoro:
+                    if (isInitialForge)
+                    {
+                        ExtraArmDamageBonus = Mathf.Max(ExtraArmDamageBonus, 0.10f);
+                        DamageMult += 0.12f;
+                        KnockbackMult += 0.18f;
+                    }
+                    else
+                    {
+                        ExtraArmDamageBonus += 0.10f * m;
+                        DamageMult += 0.06f * m;
+                    }
                     break;
             }
         }

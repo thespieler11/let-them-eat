@@ -21,8 +21,10 @@ namespace LetThemEat.Core
         NewWeapon,
         UpgradeWeapon,
         HackJobEvolution,
+        ItemHackJob,
         StatTome,
-        PassiveItem
+        PassiveItem,
+        UpgradeItem
     }
 
     public struct DraftChoice
@@ -179,14 +181,134 @@ namespace LetThemEat.Core
             return new DraftChoice
             {
                 Kind = DraftCardKind.HackJobEvolution,
-                Title = readyW.Data.hackJobName,
-                Subtitle = "HACKJOB EVOLUTION!",
+                Title = $"{readyW.Data.hackJobName} Lv.1",
+                Subtitle = "WEAPON HACKJOB EVOLUTION!",
                 Description = readyW.Data.hackJobDescription,
-                RecipeHint = $"{readyW.Data.displayName} + {cat.displayName}",
-                Rarity = Rarity.Legendary,
+                RecipeHint = $"Consumes {cat.displayName} (+1 free item slot) • Starts Lv.1!",
+                Rarity = Rarity.OhWow,
                 AccentColor = readyW.Data.hackJobColor,
                 WeaponId = readyW.Data.id,
                 ItemId = cat.id,
+                HasItemIcon = true
+            };
+        }
+
+        private DraftChoice MakeItemHackJobCard(ItemHackJobRecipe recipe)
+        {
+            var res = Database.GetItem(recipe.resultItem);
+            var ingA = Database.GetItem(recipe.ingredientA);
+            var ingB = Database.GetItem(recipe.ingredientB);
+            return new DraftChoice
+            {
+                Kind = DraftCardKind.ItemHackJob,
+                Title = $"{res.displayName} Lv.1",
+                Subtitle = "ITEM + ITEM HACKJOB!",
+                Description = res.description,
+                RecipeHint = $"Consumes {ingA.displayName} + {ingB.displayName} (+1 free slot)!",
+                Rarity = Rarity.OhWow,
+                AccentColor = res.iconColor,
+                ItemId = res.id,
+                HasItemIcon = true
+            };
+        }
+
+        private DraftChoice MakeNewWeaponCard(WeaponData pick, Rarity rar, bool isCrate)
+        {
+            var cat = Database.GetItem(pick.catalystItem);
+            string rarLabel = RarityColors.GetLabel(rar);
+            return new DraftChoice
+            {
+                Kind = DraftCardKind.NewWeapon,
+                Title = pick.displayName,
+                Subtitle = isCrate ? $"{rarLabel} • NEW CRATE WEAPON" : $"{rarLabel} • NEW WEAPON ({Stats.Weapons.Count + 1}/{RunStats.MaxWeaponSlots})",
+                Description = pick.description,
+                RecipeHint = $"HackJob w/ {cat.displayName} -> {pick.hackJobName}",
+                Rarity = rar,
+                AccentColor = RarityColors.GetColor(rar),
+                WeaponId = pick.id
+            };
+        }
+
+        private DraftChoice MakeUpgradeWeaponCard(EquippedWeapon eq, Rarity rar)
+        {
+            var cat = Database.GetItem(eq.Data.catalystItem);
+            string rarLabel = RarityColors.GetLabel(rar);
+            string hint = eq.IsHackJob
+                ? "HACKJOB OVERCLOCK!"
+                : $"HackJob at Lv.{eq.Data.requiredWeaponLevel} + {cat.displayName} ({(Stats.GetItemLevel(cat.id) > 0 ? "OWNED!" : "NEED ITEM")})";
+            return new DraftChoice
+            {
+                Kind = DraftCardKind.UpgradeWeapon,
+                Title = $"{eq.ActiveName} Lv.{eq.Level + 1}",
+                Subtitle = $"{rarLabel} • WEAPON UPGRADE",
+                Description = $"Boosts Damage, Fire Rate & Size ({RarityColors.GetMultiplier(rar):0.00}x {rarLabel} scaling).",
+                RecipeHint = hint,
+                Rarity = rar,
+                AccentColor = RarityColors.GetColor(rar),
+                WeaponId = eq.Data.id
+            };
+        }
+
+        private string BuildItemRecipeHint(ItemData item)
+        {
+            if (item.isHackJobItem)
+                return "EVOLVED HACKJOB ITEM — Permanent & Levelable!";
+
+            var hints = new List<string>(2);
+            if (item.isHackJobCatalyst)
+            {
+                var pairW = Database.GetWeapon(item.pairsWithWeapon);
+                hints.Add($"Weapon HJ: +{pairW.displayName} -> {pairW.hackJobName}");
+            }
+            var itemRecipe = Database.GetItemHackJobRecipeFor(item.id);
+            if (itemRecipe != null)
+            {
+                bool isA = itemRecipe.ingredientA == item.id;
+                ItemId partnerId = isA ? itemRecipe.ingredientB : itemRecipe.ingredientA;
+                int reqLv = Mathf.Max(itemRecipe.requiredItemALevel, itemRecipe.requiredItemBLevel);
+                var partner = Database.GetItem(partnerId);
+                var result = Database.GetItem(itemRecipe.resultItem);
+                hints.Add($"Item HJ (Lv.{reqLv}+): +{partner.displayName} -> {result.displayName}");
+            }
+            return hints.Count > 0 ? string.Join(" | ", hints) : "";
+        }
+
+        private DraftChoice MakeNewItemCard(ItemData item, Rarity rar, bool highlightCatalyst)
+        {
+            string rarLabel = RarityColors.GetLabel(rar);
+            string sub = highlightCatalyst
+                ? $"{rarLabel} • HACKJOB CATALYST ({Stats.EquippedItems.Count + 1}/{RunStats.MaxItemSlots})"
+                : $"{rarLabel} • NEW ITEM ({Stats.EquippedItems.Count + 1}/{RunStats.MaxItemSlots})";
+            return new DraftChoice
+            {
+                Kind = DraftCardKind.PassiveItem,
+                Title = $"{item.displayName} Lv.1",
+                Subtitle = sub,
+                Description = $"{item.description} ({RarityColors.GetMultiplier(rar):0.00}x {rarLabel})",
+                RecipeHint = BuildItemRecipeHint(item),
+                Rarity = rar,
+                AccentColor = RarityColors.GetColor(rar),
+                ItemId = item.id,
+                HasItemIcon = true
+            };
+        }
+
+        private DraftChoice MakeUpgradeItemCard(EquippedItem eq, Rarity rar)
+        {
+            string rarLabel = RarityColors.GetLabel(rar);
+            string sub = eq.IsHackJob
+                ? $"{rarLabel} • HACKJOB ITEM UPGRADE"
+                : $"{rarLabel} • ITEM UPGRADE";
+            return new DraftChoice
+            {
+                Kind = DraftCardKind.UpgradeItem,
+                Title = $"{eq.Data.displayName} Lv.{eq.Level + 1}",
+                Subtitle = sub,
+                Description = $"{eq.Data.description} ({RarityColors.GetMultiplier(rar):0.00}x {rarLabel})",
+                RecipeHint = BuildItemRecipeHint(eq.Data),
+                Rarity = rar,
+                AccentColor = RarityColors.GetColor(rar),
+                ItemId = eq.Data.id,
                 HasItemIcon = true
             };
         }
@@ -195,81 +317,7 @@ namespace LetThemEat.Core
         {
             State = GameState.Drafting;
             DraftHeader = $"LEVEL {Stats.Level}! — PICK YOUR UPGRADE";
-            ActiveChoices.Clear();
-
-            // If any HackJob Evolution is ready, guarantee it in Slot 1!
-            var readyHackJobs = Stats.GetReadyHackJobs();
-            int startSlot = 0;
-            if (readyHackJobs.Count > 0)
-            {
-                ActiveChoices.Add(MakeHackJobCard(readyHackJobs[0]));
-                startSlot = 1;
-            }
-
-            for (int i = startSlot; i < 3; i++)
-            {
-                Rarity rar = Database.RollRarity(Stats.Luck);
-                float roll = Random.value;
-
-                if (roll < 0.25f && Stats.Weapons.Count < RunStats.MaxWeaponSlots)
-                {
-                    var pool = new List<WeaponData>();
-                    foreach (var w in Database.Weapons)
-                        if (!Stats.HasWeapon(w.id)) pool.Add(w);
-                    if (pool.Count > 0)
-                    {
-                        var pick = pool[Random.Range(0, pool.Count)];
-                        var cat = Database.GetItem(pick.catalystItem);
-                        ActiveChoices.Add(new DraftChoice
-                        {
-                            Kind = DraftCardKind.NewWeapon,
-                            Title = pick.displayName,
-                            Subtitle = "NEW GROUNDED WEAPON",
-                            Description = pick.description,
-                            RecipeHint = $"HackJob w/ {cat.displayName} -> {pick.hackJobName}",
-                            Rarity = Rarity.Rare,
-                            AccentColor = pick.tintColor,
-                            WeaponId = pick.id
-                        });
-                        continue;
-                    }
-                }
-
-                if (roll < 0.62f && Stats.Weapons.Count > 0)
-                {
-                    var eq = Stats.Weapons[Random.Range(0, Stats.Weapons.Count)];
-                    var cat = Database.GetItem(eq.Data.catalystItem);
-                    string hint = eq.IsHackJob
-                        ? "HACKJOB OVERCLOCK!"
-                        : $"HackJob at Lv.{eq.Data.requiredWeaponLevel} + {cat.displayName} ({(Stats.GetItemLevel(cat.id) > 0 ? "OWNED!" : "NEED ITEM")})";
-                    ActiveChoices.Add(new DraftChoice
-                    {
-                        Kind = DraftCardKind.UpgradeWeapon,
-                        Title = $"{eq.ActiveName} Lv.{eq.Level + 1}",
-                        Subtitle = $"{rar.ToString().ToUpper()} WEAPON UPGRADE",
-                        Description = $"Boosts Damage, Fire Rate & Size ({RarityColors.GetMultiplier(rar):0.0}x rarity scaling).",
-                        RecipeHint = hint,
-                        Rarity = rar,
-                        AccentColor = RarityColors.GetColor(rar),
-                        WeaponId = eq.Data.id
-                    });
-                }
-                else
-                {
-                    var tome = Database.Tomes[Random.Range(0, Database.Tomes.Count)];
-                    ActiveChoices.Add(new DraftChoice
-                    {
-                        Kind = DraftCardKind.StatTome,
-                        Title = tome.displayName,
-                        Subtitle = $"{rar.ToString().ToUpper()} TOME",
-                        Description = tome.description,
-                        RecipeHint = "",
-                        Rarity = rar,
-                        AccentColor = RarityColors.GetColor(rar),
-                        TomeId = tome.id
-                    });
-                }
-            }
+            BuildSlotAwareDraft(Stats.Luck, isCrate: false, isBossCrate: false);
         }
 
         private void OpenCrateDraft(LootCrate crate)
@@ -278,98 +326,218 @@ namespace LetThemEat.Core
             DraftHeader = crate.IsBossCrate
                 ? "MINIBOSS SUPPLY CRATE — ORDER UP!"
                 : $"STORE CHEST ({crate.Label.ToUpper()}) — PICK YOUR LOOT!";
+            float luckBoost = Stats.Luck + (crate.IsBossCrate ? 0.55f : 0.25f);
+            BuildSlotAwareDraft(luckBoost, isCrate: true, isBossCrate: crate.IsBossCrate);
+        }
+
+        /// <summary>
+        /// Strictly slot-aware draft builder enforcing Max 2 Weapons & Max 4 Items:
+        /// - Surfaces ready Weapon HackJobs & Item+Item HackJobs first.
+        /// - NEVER offers unowned weapons at 2/2 weapons.
+        /// - NEVER offers unowned items at 4/4 items (and never offers evolved HackJob items as unowned base drops).
+        /// - At 2/2 weapons & 4/4 items, 100% of non-HackJob cards upgrade currently equipped weapons & items
+        ///   with cheeky 5-tier rarities (Common / Decent / Good / Nice / Oh wow.).
+        /// </summary>
+        private void BuildSlotAwareDraft(float luckBonus, bool isCrate, bool isBossCrate)
+        {
             ActiveChoices.Clear();
 
-            float luckBoost = Stats.Luck + (crate.IsBossCrate ? 0.55f : 0.25f);
-            int startSlot = 0;
+            var usedWeapons = new HashSet<WeaponId>();
+            var usedItems = new HashSet<ItemId>();
 
-            // Survivor.io style: Crates ALWAYS surface a ready HACKJOB first!
-            var readyHackJobs = Stats.GetReadyHackJobs();
-            if (readyHackJobs.Count > 0)
+            // 1. Always surface ready Weapon HackJobs & Item+Item HackJobs first!
+            var readyWeaponHjs = Stats.GetReadyHackJobs();
+            var readyItemHjs = Stats.GetReadyItemHackJobs(Database);
+
+            if (readyWeaponHjs.Count > 0)
             {
-                ActiveChoices.Add(MakeHackJobCard(readyHackJobs[0]));
-                startSlot = 1;
+                ActiveChoices.Add(MakeHackJobCard(readyWeaponHjs[0]));
+                usedWeapons.Add(readyWeaponHjs[0].Data.id);
+            }
+            if (readyItemHjs.Count > 0 && ActiveChoices.Count < 2)
+            {
+                ActiveChoices.Add(MakeItemHackJobCard(readyItemHjs[0]));
+                usedItems.Add(readyItemHjs[0].resultItem);
             }
 
-            for (int i = startSlot; i < 3; i++)
+            bool canAddWeapon = Stats.HasOpenWeaponSlot;
+            bool canAddItem = Stats.HasOpenItemSlot;
+
+            // 2. If 2/2 weapons AND 4/4 items, 100% of remaining cards upgrade equipped weapons & items!
+            if (!canAddWeapon && !canAddItem)
             {
-                // Offer a compatible HackJob Catalyst item for one of the player's weapons with high chance!
-                if (i == startSlot && Random.value < 0.60f)
+                var upgradePool = new List<(bool isWeapon, int index)>(Stats.Weapons.Count + Stats.EquippedItems.Count);
+                for (int i = 0; i < Stats.Weapons.Count; i++)
+                    if (!usedWeapons.Contains(Stats.Weapons[i].Data.id))
+                        upgradePool.Add((true, i));
+                for (int i = 0; i < Stats.EquippedItems.Count; i++)
+                    if (!usedItems.Contains(Stats.EquippedItems[i].Data.id))
+                        upgradePool.Add((false, i));
+
+                ShuffleList(upgradePool);
+                int cursor = 0;
+                while (ActiveChoices.Count < 3)
+                {
+                    Rarity rar = Database.RollRarity(luckBonus);
+                    if (cursor < upgradePool.Count)
+                    {
+                        var pick = upgradePool[cursor++];
+                        if (pick.isWeapon)
+                            ActiveChoices.Add(MakeUpgradeWeaponCard(Stats.Weapons[pick.index], rar));
+                        else
+                            ActiveChoices.Add(MakeUpgradeItemCard(Stats.EquippedItems[pick.index], rar));
+                    }
+                    else if (Stats.Weapons.Count > 0)
+                    {
+                        var eq = Stats.Weapons[UnityEngine.Random.Range(0, Stats.Weapons.Count)];
+                        ActiveChoices.Add(MakeUpgradeWeaponCard(eq, rar));
+                    }
+                    else if (Stats.EquippedItems.Count > 0)
+                    {
+                        var eq = Stats.EquippedItems[UnityEngine.Random.Range(0, Stats.EquippedItems.Count)];
+                        ActiveChoices.Add(MakeUpgradeItemCard(eq, rar));
+                    }
+                    else
+                    {
+                        break;
+                    }
+                }
+                return;
+            }
+
+            // 3. Open weapon and/or item slots remain: build strict slot-aware cards
+            bool offeredCatalyst = false;
+            while (ActiveChoices.Count < 3)
+            {
+                Rarity rar = Database.RollRarity(luckBonus);
+
+                // On crates (high chance) or level-ups (moderate chance), surface a needed Weapon HackJob catalyst if an item slot is open!
+                if (!offeredCatalyst && canAddItem && UnityEngine.Random.value < (isCrate ? 0.60f : 0.25f))
                 {
                     var neededCats = new List<ItemData>();
-                    foreach (var eq in Stats.Weapons)
+                    for (int i = 0; i < Stats.Weapons.Count; i++)
                     {
-                        if (!eq.IsHackJob && Stats.GetItemLevel(eq.Data.catalystItem) == 0)
+                        var eq = Stats.Weapons[i];
+                        if (!eq.IsHackJob && !Stats.HasItem(eq.Data.catalystItem) && !usedItems.Contains(eq.Data.catalystItem))
                             neededCats.Add(Database.GetItem(eq.Data.catalystItem));
                     }
                     if (neededCats.Count > 0)
                     {
-                        var cat = neededCats[Random.Range(0, neededCats.Count)];
-                        var pairW = Database.GetWeapon(cat.pairsWithWeapon);
-                        ActiveChoices.Add(new DraftChoice
-                        {
-                            Kind = DraftCardKind.PassiveItem,
-                            Title = cat.displayName,
-                            Subtitle = "HACKJOB CATALYST ITEM",
-                            Description = cat.description,
-                            RecipeHint = $"Pairs w/ {pairW.displayName} -> {pairW.hackJobName}!",
-                            Rarity = cat.rarity,
-                            AccentColor = RarityColors.GetColor(cat.rarity),
-                            ItemId = cat.id,
-                            HasItemIcon = true
-                        });
+                        var cat = neededCats[UnityEngine.Random.Range(0, neededCats.Count)];
+                        usedItems.Add(cat.id);
+                        offeredCatalyst = true;
+                        ActiveChoices.Add(MakeNewItemCard(cat, rar, highlightCatalyst: true));
                         continue;
                     }
                 }
 
-                // Offer a new grounded weapon if slots remain
-                if (i == 1 && Stats.Weapons.Count < RunStats.MaxWeaponSlots && Random.value < (crate.IsBossCrate ? 0.65f : 0.40f))
+                // Collect available unowned weapons (ONLY if < 2 weapons) and unowned base items (ONLY if < 4 items)
+                var unownedWeapons = new List<WeaponData>();
+                if (canAddWeapon)
                 {
-                    var pool = new List<WeaponData>();
-                    foreach (var w in Database.Weapons)
-                        if (!Stats.HasWeapon(w.id)) pool.Add(w);
-                    if (pool.Count > 0)
+                    for (int i = 0; i < Database.Weapons.Count; i++)
                     {
-                        var pick = pool[Random.Range(0, pool.Count)];
-                        var cat = Database.GetItem(pick.catalystItem);
-                        ActiveChoices.Add(new DraftChoice
-                        {
-                            Kind = DraftCardKind.NewWeapon,
-                            Title = pick.displayName,
-                            Subtitle = "CRATE WEAPON",
-                            Description = pick.description,
-                            RecipeHint = $"HackJob w/ {cat.displayName} -> {pick.hackJobName}",
-                            Rarity = Rarity.Epic,
-                            AccentColor = pick.tintColor,
-                            WeaponId = pick.id
-                        });
-                        continue;
+                        var w = Database.Weapons[i];
+                        if (!Stats.HasWeapon(w.id) && !usedWeapons.Contains(w.id))
+                            unownedWeapons.Add(w);
                     }
                 }
 
-                Rarity targetRar = Database.RollRarity(luckBoost);
-                var candidates = new List<ItemData>();
-                foreach (var it in Database.Items)
-                    if (it.rarity == targetRar || (targetRar == Rarity.Uncommon && it.rarity == Rarity.Common))
-                        candidates.Add(it);
-                if (candidates.Count == 0) candidates.AddRange(Database.Items);
-
-                var item = candidates[Random.Range(0, candidates.Count)];
-                string hint = item.isHackJobCatalyst
-                    ? $"HackJob Catalyst: + {Database.GetWeapon(item.pairsWithWeapon).displayName} -> {Database.GetWeapon(item.pairsWithWeapon).hackJobName}"
-                    : "";
-                ActiveChoices.Add(new DraftChoice
+                var unownedItems = new List<ItemData>();
+                if (canAddItem)
                 {
-                    Kind = DraftCardKind.PassiveItem,
-                    Title = item.displayName,
-                    Subtitle = $"{item.rarity.ToString().ToUpper()} ITEM",
-                    Description = item.description,
-                    RecipeHint = hint,
-                    Rarity = item.rarity,
-                    AccentColor = RarityColors.GetColor(item.rarity),
-                    ItemId = item.id,
-                    HasItemIcon = true
-                });
+                    for (int i = 0; i < Database.Items.Count; i++)
+                    {
+                        var it = Database.Items[i];
+                        if (it.id == ItemId.GunsTrikimbo && Stats.HasGunsGoro) continue;
+                        if (!it.isHackJobItem && !Stats.HasItem(it.id) && !usedItems.Contains(it.id))
+                            unownedItems.Add(it);
+                    }
+                }
+
+                var upgradeableWeapons = new List<EquippedWeapon>();
+                for (int i = 0; i < Stats.Weapons.Count; i++)
+                    if (!usedWeapons.Contains(Stats.Weapons[i].Data.id))
+                        upgradeableWeapons.Add(Stats.Weapons[i]);
+
+                var upgradeableItems = new List<EquippedItem>();
+                for (int i = 0; i < Stats.EquippedItems.Count; i++)
+                    if (!usedItems.Contains(Stats.EquippedItems[i].Data.id))
+                        upgradeableItems.Add(Stats.EquippedItems[i]);
+
+                float roll = UnityEngine.Random.value;
+
+                // Roll priority tuned for crates vs level-ups while strictly respecting slot caps
+                if (unownedWeapons.Count > 0 && roll < (isCrate ? (isBossCrate ? 0.42f : 0.28f) : 0.26f))
+                {
+                    var pick = unownedWeapons[UnityEngine.Random.Range(0, unownedWeapons.Count)];
+                    usedWeapons.Add(pick.id);
+                    ActiveChoices.Add(MakeNewWeaponCard(pick, rar, isCrate));
+                    continue;
+                }
+
+                if (unownedItems.Count > 0 && roll < (isCrate ? 0.72f : 0.56f))
+                {
+                    var pick = unownedItems[UnityEngine.Random.Range(0, unownedItems.Count)];
+                    usedItems.Add(pick.id);
+                    ActiveChoices.Add(MakeNewItemCard(pick, rar, highlightCatalyst: false));
+                    continue;
+                }
+
+                if (upgradeableWeapons.Count > 0 && (roll < 0.84f || upgradeableItems.Count == 0))
+                {
+                    var eq = upgradeableWeapons[UnityEngine.Random.Range(0, upgradeableWeapons.Count)];
+                    usedWeapons.Add(eq.Data.id);
+                    ActiveChoices.Add(MakeUpgradeWeaponCard(eq, rar));
+                    continue;
+                }
+
+                if (upgradeableItems.Count > 0)
+                {
+                    var eq = upgradeableItems[UnityEngine.Random.Range(0, upgradeableItems.Count)];
+                    usedItems.Add(eq.Data.id);
+                    ActiveChoices.Add(MakeUpgradeItemCard(eq, rar));
+                    continue;
+                }
+
+                // Clean fallbacks (never violate 2/2 or 4/4 caps)
+                if (unownedItems.Count > 0)
+                {
+                    var pick = unownedItems[UnityEngine.Random.Range(0, unownedItems.Count)];
+                    usedItems.Add(pick.id);
+                    ActiveChoices.Add(MakeNewItemCard(pick, rar, highlightCatalyst: false));
+                }
+                else if (unownedWeapons.Count > 0)
+                {
+                    var pick = unownedWeapons[UnityEngine.Random.Range(0, unownedWeapons.Count)];
+                    usedWeapons.Add(pick.id);
+                    ActiveChoices.Add(MakeNewWeaponCard(pick, rar, isCrate));
+                }
+                else if (Stats.Weapons.Count > 0)
+                {
+                    var eq = Stats.Weapons[UnityEngine.Random.Range(0, Stats.Weapons.Count)];
+                    ActiveChoices.Add(MakeUpgradeWeaponCard(eq, rar));
+                }
+                else if (Stats.EquippedItems.Count > 0)
+                {
+                    var eq = Stats.EquippedItems[UnityEngine.Random.Range(0, Stats.EquippedItems.Count)];
+                    ActiveChoices.Add(MakeUpgradeItemCard(eq, rar));
+                }
+                else
+                {
+                    break;
+                }
+            }
+        }
+
+        private static void ShuffleList<T>(List<T> list)
+        {
+            for (int i = list.Count - 1; i > 0; i--)
+            {
+                int j = UnityEngine.Random.Range(0, i + 1);
+                T tmp = list[i];
+                list[i] = list[j];
+                list[j] = tmp;
             }
         }
 
@@ -381,7 +549,12 @@ namespace LetThemEat.Core
             {
                 case DraftCardKind.HackJobEvolution:
                     Stats.ForgeHackJob(c.WeaponId);
-                    ShowBanner($"HACKJOB FORGED: {c.Title.ToUpper()}! LET. THEM. EAT!", 4.5f);
+                    ShowBanner($"HACKJOB FORGED: {c.Title.ToUpper()}! (+1 FREE ITEM SLOT!)", 4.5f);
+                    break;
+                case DraftCardKind.ItemHackJob:
+                    var recipe = Database.GetItemHackJobByResult(c.ItemId);
+                    if (recipe != null && Stats.ForgeItemHackJob(recipe, Database))
+                        ShowBanner($"ITEM HACKJOB FORGED: {c.Title.ToUpper()}! (+1 FREE ITEM SLOT!)", 4.5f);
                     break;
                 case DraftCardKind.NewWeapon:
                 case DraftCardKind.UpgradeWeapon:
@@ -391,9 +564,9 @@ namespace LetThemEat.Core
                     Stats.ApplyTome(c.TomeId, c.Rarity);
                     break;
                 case DraftCardKind.PassiveItem:
+                case DraftCardKind.UpgradeItem:
                     var item = Database.GetItem(c.ItemId);
-                    Stats.AddItem(item);
-                    if (item.id == ItemId.VipMallPass)
+                    if (Stats.AddOrUpgradeItem(item, c.Rarity) && item.id == ItemId.VipMallPass)
                     {
                         Stats.Level += 2;
                         Stats.ApplyLevelUpCharacterPassive();

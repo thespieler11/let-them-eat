@@ -69,6 +69,27 @@ namespace LetThemEat.Mall
         public Vector3 RiskShrinePosition;
         public int FloorLevel;
         public StoreLightStyle LightStyle;
+        public bool IsGatedStore;
+        public List<Vector3> BonusChestPositions;
+    }
+
+    public class StoreShutterInfo
+    {
+        public string StoreName;
+        public float MinX, MaxX, MinZ, MaxZ;
+        public Vector3 Center;
+        public float Hp;
+        public float MaxHp;
+        public bool Broken;
+        public int WallIndex;
+        public GameObject VisualRoot;
+        public float HitFlash;
+
+        // Visual feedback state for impact shake & spark flash recovery
+        public Vector3 BaseVisualPos;
+        public Vector3 BaseVisualScale = Vector3.one;
+        public List<MeshRenderer> SlatRenderers;
+        public List<Color> SlatBaseColors;
     }
 
     public class GlassDoorInfo
@@ -95,12 +116,14 @@ namespace LetThemEat.Mall
     /// - Floor 2 (Y = 4.6): Wrap-around upper mezzanine balcony walkways overlooking the Grand Court,
     ///   connected by 4 criss-cross brushed-steel escalators (amazing for Megabonk slide boosts & tactical drops!)
     /// - Large Anchor Department Stores (SEARS-style) at wing ends containing High-Risk Ambush Shrines!
+    /// - Gated / Shuttered High-Value Gun Stores with destructible steel security shutters & 3x Supply Chests!
     /// - 4 Dead-End Double Glass Mall Doors with exterior vestibules & banging hordes (openable with [F]!).
     /// - Pinned hook: locked yellow "EMPLOYEES ONLY" maintenance door reserved for the future Backrooms area.
     /// </summary>
     public class MallGenerator : MonoBehaviour
     {
         public const float SecondFloorY = 4.6f;
+        public const float DefaultShutterMaxHp = 360f;
 
         public int Seed { get; private set; }
         public float HalfExtent { get; private set; } = 74f;
@@ -108,9 +131,13 @@ namespace LetThemEat.Mall
         public readonly List<WallBox> Walls = new List<WallBox>();
         public readonly List<RampVolume> Ramps = new List<RampVolume>();
         public readonly List<StoreRoomInfo> Stores = new List<StoreRoomInfo>();
+        public readonly List<StoreShutterInfo> Shutters = new List<StoreShutterInfo>();
         public readonly List<GlassDoorInfo> GlassDoors = new List<GlassDoorInfo>();
         public readonly List<Vector3> ZombieSpawnPoints = new List<Vector3>();
         public Vector3 BackroomsDoorPosition { get; private set; }
+
+        public StoreShutterInfo LastHitShutter { get; private set; }
+        public float LastHitShutterTimer { get; private set; }
 
         public int BreachedDoorCount
         {
@@ -135,12 +162,19 @@ namespace LetThemEat.Mall
         private static readonly Color MallPlasterWallColor  = new Color(0.82f, 0.83f, 0.85f);
         private static readonly Color DarkGraniteBaseboard  = new Color(0.18f, 0.20f, 0.24f);
         private static readonly Color CeilingFixtureWhite   = new Color(0.96f, 0.985f, 1.00f);
+        private static readonly Color HazardAmberColor      = new Color(1.00f, 0.70f, 0.10f);
+        private static readonly Color HazardBlackColor      = new Color(0.11f, 0.12f, 0.14f);
 
         private static readonly string[] InlineStoreNames =
         {
             "HARDWARE DEPOT", "SPORTING GOODS", "SNEAKER PALACE", "ARCADE 99",
             "PAINT & AUTO", "FOOD COURT GRILL", "OPTICAL OUTLET", "SURPLUS GEAR",
             "MALL PHARMACY", "CAMPING WORLD", "WORKBENCH PLUS", "SKATE SHOP"
+        };
+
+        private static readonly string[] GatedStoreNames =
+        {
+            "GUNS & AMMO", "PAWN & FIREARMS", "SURPLUS ARMORY"
         };
 
         private static readonly string[] AnchorStoreNames =
@@ -158,6 +192,13 @@ namespace LetThemEat.Mall
             new Color(1.00f, 0.52f, 0.16f)
         };
 
+        private struct InlineStoreSlot
+        {
+            public float MinX, MaxX, MinZ, MaxZ;
+            public int DoorSide;
+            public int WingId;
+        }
+
         public void Generate(int seed)
         {
             Seed = seed;
@@ -168,8 +209,11 @@ namespace LetThemEat.Mall
             Walls.Clear();
             Ramps.Clear();
             Stores.Clear();
+            Shutters.Clear();
             GlassDoors.Clear();
             ZombieSpawnPoints.Clear();
+            LastHitShutter = null;
+            LastHitShutterTimer = 0f;
 
             _litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _floorShader = Shader.Find("LetThemEat/RealisticMallFloorURP");
@@ -257,16 +301,61 @@ namespace LetThemEat.Mall
             // Glowing bright-white ceiling fixture trim bars along concourses & Grand Court mezzanine perimeter
             BuildConcourseCeilingFixtures(atr, wingHalfW, northLen, southLen, eastLen, westLen);
 
-            // 4. Enterable Inline Stores along Concourses
+            // 4. Enterable Inline Stores along Concourses (designate 2-3 Gated Gun/Armory Stores spread across wings!)
+            var inlineSlots = new List<InlineStoreSlot>();
+            CollectWingStoresZ(atr + 5f, northLen - 2f,  wingHalfW, +1, 0, rng, inlineSlots);
+            CollectWingStoresZ(atr + 5f, northLen - 2f, -wingHalfW, -1, 0, rng, inlineSlots);
+            CollectWingStoresZ(-(southLen - 2f), -(atr + 5f),  wingHalfW, +1, 1, rng, inlineSlots);
+            CollectWingStoresZ(-(southLen - 2f), -(atr + 5f), -wingHalfW, -1, 1, rng, inlineSlots);
+            CollectWingStoresX(atr + 5f, eastLen - 2f,   wingHalfW, +1, 2, rng, inlineSlots);
+            CollectWingStoresX(atr + 5f, eastLen - 2f,  -wingHalfW, -1, 2, rng, inlineSlots);
+            CollectWingStoresX(-(westLen - 2f), -(atr + 5f),   wingHalfW, +1, 3, rng, inlineSlots);
+            CollectWingStoresX(-(westLen - 2f), -(atr + 5f),  -wingHalfW, -1, 3, rng, inlineSlots);
+
+            int gatedTarget = Mathf.Min(inlineSlots.Count, rng.Next(2, 4)); // Guaranteed 2 or 3 gated stores
+            var gatedIndices = new HashSet<int>();
+            var usedWings = new HashSet<int>();
+            var candidateOrder = new List<int>(inlineSlots.Count);
+            for (int i = 0; i < inlineSlots.Count; i++) candidateOrder.Add(i);
+            for (int i = candidateOrder.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(0, i + 1);
+                int tmp = candidateOrder[i];
+                candidateOrder[i] = candidateOrder[j];
+                candidateOrder[j] = tmp;
+            }
+            // First pass: pick from distinct concourse wings so gated stores are spread around the mall
+            for (int i = 0; i < candidateOrder.Count && gatedIndices.Count < gatedTarget; i++)
+            {
+                int slotIdx = candidateOrder[i];
+                if (usedWings.Add(inlineSlots[slotIdx].WingId))
+                    gatedIndices.Add(slotIdx);
+            }
+            // Fallback pass if needed
+            for (int i = 0; i < candidateOrder.Count && gatedIndices.Count < gatedTarget; i++)
+            {
+                gatedIndices.Add(candidateOrder[i]);
+            }
+
+            // Shuffle GatedStoreNames so each gated store gets a distinct iconic firearm/armory name
+            var shuffledGatedNames = new List<string>(GatedStoreNames);
+            for (int i = shuffledGatedNames.Count - 1; i > 0; i--)
+            {
+                int j = rng.Next(0, i + 1);
+                string tmp = shuffledGatedNames[i];
+                shuffledGatedNames[i] = shuffledGatedNames[j];
+                shuffledGatedNames[j] = tmp;
+            }
+
             int idx = 0;
-            BuildWingStoresZ(atr + 5f, northLen - 2f,  wingHalfW, +1, rng, ref idx);
-            BuildWingStoresZ(atr + 5f, northLen - 2f, -wingHalfW, -1, rng, ref idx);
-            BuildWingStoresZ(-(southLen - 2f), -(atr + 5f),  wingHalfW, +1, rng, ref idx);
-            BuildWingStoresZ(-(southLen - 2f), -(atr + 5f), -wingHalfW, -1, rng, ref idx);
-            BuildWingStoresX(atr + 5f, eastLen - 2f,   wingHalfW, +1, rng, ref idx);
-            BuildWingStoresX(atr + 5f, eastLen - 2f,  -wingHalfW, -1, rng, ref idx);
-            BuildWingStoresX(-(westLen - 2f), -(atr + 5f),   wingHalfW, +1, rng, ref idx);
-            BuildWingStoresX(-(westLen - 2f), -(atr + 5f),  -wingHalfW, -1, rng, ref idx);
+            int gatedBuilt = 0;
+            for (int i = 0; i < inlineSlots.Count; i++)
+            {
+                var slot = inlineSlots[i];
+                bool isGated = gatedIndices.Contains(i);
+                string gatedName = isGated ? shuffledGatedNames[gatedBuilt++ % shuffledGatedNames.Count] : null;
+                BuildInlineStore(slot.MinX, slot.MaxX, slot.MinZ, slot.MaxZ, slot.DoorSide, rng, ref idx, isGated, gatedName);
+            }
 
             // 5. TWO MASSIVE ANCHOR DEPARTMENT STORES (SEARS-Style!) at North & South Wing Ends with RISK SHRINES + Side Double Glass Exits!
             BuildAnchorDepartmentStore(-14f, 14f, northLen, northLen + 20f, doorSide: 2, AnchorStoreNames[rng.Next(0, 2)], new Color(0.20f, 0.58f, 0.98f), glassExitSide: +1, glassExitName: "NORTH ANCHOR EXIT", lightStyle: StoreLightStyle.BrightWhite);
@@ -674,7 +763,7 @@ namespace LetThemEat.Mall
             return mat;
         }
 
-        private GameObject CreateLocalBox(string name, Transform parent, Vector3 localPos, Vector3 localScale, Color color, float emissiveStrength = 0f)
+        private GameObject CreateLocalBox(string name, Transform parent, Vector3 localPos, Vector3 localScale, Color color, float emissiveStrength = 0f, float smoothness = 0.25f, float metallic = 0f)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
             go.name = name;
@@ -686,6 +775,8 @@ namespace LetThemEat.Mall
             var mat = new Material(_litShader);
             mat.color = color;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+            if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", metallic);
             if (emissiveStrength > 0f)
             {
                 if (mat.HasProperty("_EmissiveStrength")) mat.SetFloat("_EmissiveStrength", emissiveStrength);
@@ -699,7 +790,7 @@ namespace LetThemEat.Mall
             return go;
         }
 
-        private void BuildWingStoresZ(float zStart, float zEnd, float wallX, int dirX, System.Random rng, ref int idx)
+        private void CollectWingStoresZ(float zStart, float zEnd, float wallX, int dirX, int wingId, System.Random rng, List<InlineStoreSlot> slots)
         {
             float cursor = zStart;
             while (cursor + 10f < zEnd)
@@ -707,12 +798,20 @@ namespace LetThemEat.Mall
                 float len = Mathf.Min(zEnd - cursor, rng.Next(10, 14));
                 float depth = rng.Next(9, 13);
                 float xA = wallX, xB = wallX + dirX * depth;
-                BuildInlineStore(Mathf.Min(xA, xB), Mathf.Max(xA, xB), cursor + 0.5f, cursor + len - 0.5f, dirX > 0 ? 0 : 1, rng, ref idx);
+                slots.Add(new InlineStoreSlot
+                {
+                    MinX = Mathf.Min(xA, xB),
+                    MaxX = Mathf.Max(xA, xB),
+                    MinZ = cursor + 0.5f,
+                    MaxZ = cursor + len - 0.5f,
+                    DoorSide = dirX > 0 ? 0 : 1,
+                    WingId = wingId
+                });
                 cursor += len;
             }
         }
 
-        private void BuildWingStoresX(float xStart, float xEnd, float wallZ, int dirZ, System.Random rng, ref int idx)
+        private void CollectWingStoresX(float xStart, float xEnd, float wallZ, int dirZ, int wingId, System.Random rng, List<InlineStoreSlot> slots)
         {
             float cursor = xStart;
             while (cursor + 10f < xEnd)
@@ -720,16 +819,28 @@ namespace LetThemEat.Mall
                 float len = Mathf.Min(xEnd - cursor, rng.Next(10, 14));
                 float depth = rng.Next(9, 13);
                 float zA = wallZ, zB = wallZ + dirZ * depth;
-                BuildInlineStore(cursor + 0.5f, cursor + len - 0.5f, Mathf.Min(zA, zB), Mathf.Max(zA, zB), dirZ > 0 ? 2 : 3, rng, ref idx);
+                slots.Add(new InlineStoreSlot
+                {
+                    MinX = cursor + 0.5f,
+                    MaxX = cursor + len - 0.5f,
+                    MinZ = Mathf.Min(zA, zB),
+                    MaxZ = Mathf.Max(zA, zB),
+                    DoorSide = dirZ > 0 ? 2 : 3,
+                    WingId = wingId
+                });
                 cursor += len;
             }
         }
 
-        private void BuildInlineStore(float minX, float maxX, float minZ, float maxZ, int doorSide, System.Random rng, ref int idx)
+        private void BuildInlineStore(float minX, float maxX, float minZ, float maxZ, int doorSide, System.Random rng, ref int idx, bool isGated = false, string gatedStoreName = null)
         {
-            Color theme = NeonColors[idx % NeonColors.Length];
-            string storeName = InlineStoreNames[(idx + rng.Next(0, InlineStoreNames.Length)) % InlineStoreNames.Length];
-            StoreLightStyle lightStyle = ((idx + (Seed & 1)) % 2 == 0) ? StoreLightStyle.WarmWhite : StoreLightStyle.BrightWhite;
+            Color theme = isGated ? HazardAmberColor : NeonColors[idx % NeonColors.Length];
+            string storeName = isGated && !string.IsNullOrEmpty(gatedStoreName)
+                ? gatedStoreName
+                : InlineStoreNames[(idx + rng.Next(0, InlineStoreNames.Length)) % InlineStoreNames.Length];
+            StoreLightStyle lightStyle = isGated
+                ? StoreLightStyle.BrightWhite
+                : (((idx + (Seed & 1)) % 2 == 0) ? StoreLightStyle.WarmWhite : StoreLightStyle.BrightWhite);
             idx++;
 
             float t = 0.7f, h = 4.5f, doorW = 4.2f;
@@ -745,7 +856,7 @@ namespace LetThemEat.Mall
                 ? new Color(0.44f, 0.37f, 0.29f)
                 : new Color(0.44f, 0.47f, 0.52f);
             float tileScale = lightStyle == StoreLightStyle.WarmWhite ? 0.78f : 0.70f;
-            Color storeFloor = Color.Lerp(baseTile, theme, 0.10f);
+            Color storeFloor = Color.Lerp(baseTile, theme, isGated ? 0.08f : 0.10f);
 
             CreateFloorBox("StoreFloor",
                 new Vector3(midX, 0.03f, midZ),
@@ -753,10 +864,14 @@ namespace LetThemEat.Mall
                 storeFloor, lightColor, smoothness: 0.89f, tileScale: tileScale, ceilingStripIntensity: 0.78f, groutColor: groutCol);
 
             // Real Unity Point Light + glowing interior ceiling light strip meshes matching store color temperature
-            CreateStorePointLight($"{storeName}_StoreLight", new Vector3(midX, 3.6f, midZ), lightColor, range: 14f, intensity: 1.8f);
+            CreateStorePointLight($"{storeName}_StoreLight", new Vector3(midX, 3.6f, midZ), lightColor, range: 14f, intensity: isGated ? 2.1f : 1.8f);
             BuildStoreCeilingLightStrips(minX + t + 0.25f, maxX - t - 0.25f, minZ + t + 0.25f, maxZ - t - 0.25f, h - 0.16f, lightColor, isAnchor: false);
 
             Vector3 doorPos, chestPos;
+            List<Vector3> bonusChests = isGated ? new List<Vector3>(2) : null;
+            float latZ = Mathf.Clamp((maxZ - minZ) * 0.5f - 2.15f, 1.4f, 2.5f);
+            float latX = Mathf.Clamp((maxX - minX) * 0.5f - 2.15f, 1.4f, 2.5f);
+
             if (doorSide == 0)
             {
                 AddWallBox(minX, minX + t, minZ, midZ - doorW * 0.5f, 0f, h, wallCol, true);
@@ -764,8 +879,22 @@ namespace LetThemEat.Mall
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
-                CreateBox("NeonSign", new Vector3(minX - 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme, 0.85f);
-                doorPos = new Vector3(minX, 0f, midZ); chestPos = new Vector3(maxX - 2.5f, 0f, midZ);
+                if (isGated)
+                {
+                    BuildGatedHazardHeader(new Vector3(minX - 0.14f, h + 0.48f, midZ), maxZ - minZ - 0.5f, alongZ: true);
+                    BuildSecurityShutter(storeName, minX, minX + t, midZ - doorW * 0.5f, midZ + doorW * 0.5f, h, alongZ: true);
+                }
+                else
+                {
+                    CreateBox("NeonSign", new Vector3(minX - 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme, 0.85f);
+                }
+                doorPos = new Vector3(minX, 0f, midZ);
+                chestPos = new Vector3(maxX - 2.5f, 0f, midZ);
+                if (isGated)
+                {
+                    bonusChests.Add(new Vector3(maxX - 4.0f, 0f, midZ - latZ));
+                    bonusChests.Add(new Vector3(maxX - 4.0f, 0f, midZ + latZ));
+                }
             }
             else if (doorSide == 1)
             {
@@ -774,8 +903,22 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
-                CreateBox("NeonSign", new Vector3(maxX + 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme, 0.85f);
-                doorPos = new Vector3(maxX, 0f, midZ); chestPos = new Vector3(minX + 2.5f, 0f, midZ);
+                if (isGated)
+                {
+                    BuildGatedHazardHeader(new Vector3(maxX + 0.14f, h + 0.48f, midZ), maxZ - minZ - 0.5f, alongZ: true);
+                    BuildSecurityShutter(storeName, maxX - t, maxX, midZ - doorW * 0.5f, midZ + doorW * 0.5f, h, alongZ: true);
+                }
+                else
+                {
+                    CreateBox("NeonSign", new Vector3(maxX + 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme, 0.85f);
+                }
+                doorPos = new Vector3(maxX, 0f, midZ);
+                chestPos = new Vector3(minX + 2.5f, 0f, midZ);
+                if (isGated)
+                {
+                    bonusChests.Add(new Vector3(minX + 4.0f, 0f, midZ - latZ));
+                    bonusChests.Add(new Vector3(minX + 4.0f, 0f, midZ + latZ));
+                }
             }
             else if (doorSide == 2)
             {
@@ -784,8 +927,22 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
-                CreateBox("NeonSign", new Vector3(midX, h + 0.45f, minZ - 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme, 0.85f);
-                doorPos = new Vector3(midX, 0f, minZ); chestPos = new Vector3(midX, 0f, maxZ - 2.5f);
+                if (isGated)
+                {
+                    BuildGatedHazardHeader(new Vector3(midX, h + 0.48f, minZ - 0.14f), maxX - minX - 0.5f, alongZ: false);
+                    BuildSecurityShutter(storeName, midX - doorW * 0.5f, midX + doorW * 0.5f, minZ, minZ + t, h, alongZ: false);
+                }
+                else
+                {
+                    CreateBox("NeonSign", new Vector3(midX, h + 0.45f, minZ - 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme, 0.85f);
+                }
+                doorPos = new Vector3(midX, 0f, minZ);
+                chestPos = new Vector3(midX, 0f, maxZ - 2.5f);
+                if (isGated)
+                {
+                    bonusChests.Add(new Vector3(midX - latX, 0f, maxZ - 4.0f));
+                    bonusChests.Add(new Vector3(midX + latX, 0f, maxZ - 4.0f));
+                }
             }
             else
             {
@@ -794,8 +951,22 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
-                CreateBox("NeonSign", new Vector3(midX, h + 0.45f, maxZ + 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme, 0.85f);
-                doorPos = new Vector3(midX, 0f, maxZ); chestPos = new Vector3(midX, 0f, minZ + 2.5f);
+                if (isGated)
+                {
+                    BuildGatedHazardHeader(new Vector3(midX, h + 0.48f, maxZ + 0.14f), maxX - minX - 0.5f, alongZ: false);
+                    BuildSecurityShutter(storeName, midX - doorW * 0.5f, midX + doorW * 0.5f, maxZ - t, maxZ, h, alongZ: false);
+                }
+                else
+                {
+                    CreateBox("NeonSign", new Vector3(midX, h + 0.45f, maxZ + 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme, 0.85f);
+                }
+                doorPos = new Vector3(midX, 0f, maxZ);
+                chestPos = new Vector3(midX, 0f, minZ + 2.5f);
+                if (isGated)
+                {
+                    bonusChests.Add(new Vector3(midX - latX, 0f, minZ + 4.0f));
+                    bonusChests.Add(new Vector3(midX + latX, 0f, minZ + 4.0f));
+                }
             }
 
             Stores.Add(new StoreRoomInfo
@@ -806,8 +977,265 @@ namespace LetThemEat.Mall
                 DoorwayPosition = doorPos,
                 ThemeColor = theme,
                 FloorLevel = 1,
-                LightStyle = lightStyle
+                LightStyle = lightStyle,
+                IsGatedStore = isGated,
+                BonusChestPositions = bonusChests
             });
+        }
+
+        private void BuildGatedHazardHeader(Vector3 center, float span, bool alongZ)
+        {
+            // Dark gunmetal backing signboard
+            Vector3 backScale = alongZ ? new Vector3(0.46f, 1.02f, span) : new Vector3(span, 1.02f, 0.46f);
+            CreateBox("GatedHeaderBacking", center, backScale, HazardBlackColor, smoothness: 0.42f, metallic: 0.55f);
+
+            // Top & bottom glowing amber hazard rails
+            Vector3 railScale = alongZ ? new Vector3(0.52f, 0.18f, span + 0.08f) : new Vector3(span + 0.08f, 0.18f, 0.52f);
+            CreateBox("GatedHeaderTopRail", center + Vector3.up * 0.42f, railScale, HazardAmberColor, emissiveStrength: 1.05f, smoothness: 0.50f);
+            CreateBox("GatedHeaderBotRail", center - Vector3.up * 0.42f, railScale, HazardAmberColor, emissiveStrength: 1.05f, smoothness: 0.50f);
+
+            // Alternating amber/black hazard blocks across the signboard face
+            int stripes = Mathf.Max(5, Mathf.FloorToInt(span / 1.15f));
+            float step = span / stripes;
+            for (int i = 0; i < stripes; i++)
+            {
+                if (i % 2 != 0) continue;
+                float offset = -span * 0.5f + (i + 0.5f) * step;
+                Vector3 stripePos = alongZ
+                    ? new Vector3(center.x, center.y, center.z + offset)
+                    : new Vector3(center.x + offset, center.y, center.z);
+                Vector3 stripeScale = alongZ
+                    ? new Vector3(0.54f, 0.56f, step * 0.72f)
+                    : new Vector3(step * 0.72f, 0.56f, 0.54f);
+                CreateBox("GatedHazardBlock", stripePos, stripeScale, HazardAmberColor, emissiveStrength: 0.90f, smoothness: 0.45f);
+            }
+        }
+
+        private void BuildSecurityShutter(string storeName, float minX, float maxX, float minZ, float maxZ, float height, bool alongZ)
+        {
+            int wallIndex = Walls.Count;
+            Walls.Add(new WallBox
+            {
+                MinX = minX,
+                MaxX = maxX,
+                MinZ = minZ,
+                MaxZ = maxZ,
+                MinY = 0f,
+                MaxY = height,
+                IsStoreWall = true
+            });
+
+            float cx = (minX + maxX) * 0.5f;
+            float cz = (minZ + maxZ) * 0.5f;
+            float doorSpan = alongZ ? (maxZ - minZ) : (maxX - minX);
+            float wallThick = alongZ ? (maxX - minX) : (maxZ - minZ);
+
+            // Permanent overhead steel shutter roll-box housing (stays mounted after breach)
+            Vector3 hoodPos = new Vector3(cx, height - 0.24f, cz);
+            Vector3 hoodScale = alongZ
+                ? new Vector3(wallThick + 0.16f, 0.50f, doorSpan + 0.24f)
+                : new Vector3(doorSpan + 0.24f, 0.50f, wallThick + 0.16f);
+            CreateBox($"{storeName}_ShutterHood", hoodPos, hoodScale, new Color(0.20f, 0.22f, 0.26f), smoothness: 0.55f, metallic: 0.80f);
+
+            // Destructible shutter visual root (corrugated steel slats + side tracks)
+            var visualRoot = new GameObject($"{storeName}_SecurityShutter");
+            visualRoot.transform.SetParent(_mallRoot.transform, false);
+            Vector3 basePos = new Vector3(cx, 0f, cz);
+            visualRoot.transform.position = basePos;
+
+            var slatRenderers = new List<MeshRenderer>(16);
+            var slatBaseColors = new List<Color>(16);
+
+            Color trackSteel = new Color(0.18f, 0.20f, 0.24f);
+            Color slatLight = new Color(0.58f, 0.62f, 0.68f);
+            Color slatDark  = new Color(0.42f, 0.46f, 0.52f);
+
+            // Left & right vertical steel side guide tracks
+            float trackOffset = doorSpan * 0.5f - 0.11f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 trackLocal = alongZ
+                    ? new Vector3(0f, (height - 0.46f) * 0.5f, side * trackOffset)
+                    : new Vector3(side * trackOffset, (height - 0.46f) * 0.5f, 0f);
+                Vector3 trackScale = alongZ
+                    ? new Vector3(wallThick * 0.78f, height - 0.46f, 0.22f)
+                    : new Vector3(0.22f, height - 0.46f, wallThick * 0.78f);
+                var trk = CreateLocalBox("ShutterSideTrack", visualRoot.transform, trackLocal, trackScale, trackSteel, 0f, smoothness: 0.60f, metallic: 0.85f);
+                slatRenderers.Add(trk.GetComponent<MeshRenderer>());
+                slatBaseColors.Add(trackSteel);
+            }
+
+            // Corrugated horizontal steel slats filling the doorway
+            const int slatCount = 9;
+            float usableH = height - 0.54f;
+            float slatStep = usableH / slatCount;
+            float slatSpan = doorSpan - 0.28f;
+            for (int i = 0; i < slatCount; i++)
+            {
+                float y = 0.22f + i * slatStep + slatStep * 0.42f;
+                bool isHazardBand = (i == 3);
+                Color col = isHazardBand ? HazardAmberColor : (i % 2 == 0 ? slatLight : slatDark);
+                float depth = (i % 2 == 0) ? wallThick * 0.46f : wallThick * 0.34f;
+                float emissive = isHazardBand ? 0.55f : 0f;
+
+                Vector3 slatScale = alongZ
+                    ? new Vector3(depth, slatStep * 0.84f, slatSpan)
+                    : new Vector3(slatSpan, slatStep * 0.84f, depth);
+                var slat = CreateLocalBox($"ShutterSlat_{i}", visualRoot.transform, new Vector3(0f, y, 0f), slatScale, col, emissive, smoothness: 0.62f, metallic: isHazardBand ? 0.35f : 0.86f);
+                slatRenderers.Add(slat.GetComponent<MeshRenderer>());
+                slatBaseColors.Add(col);
+            }
+
+            // Heavy bottom steel lock bar
+            Vector3 botScale = alongZ
+                ? new Vector3(wallThick * 0.66f, 0.24f, slatSpan)
+                : new Vector3(slatSpan, 0.24f, wallThick * 0.66f);
+            var botBar = CreateLocalBox("ShutterBottomLockBar", visualRoot.transform, new Vector3(0f, 0.12f, 0f), botScale, HazardBlackColor, 0f, smoothness: 0.55f, metallic: 0.82f);
+            slatRenderers.Add(botBar.GetComponent<MeshRenderer>());
+            slatBaseColors.Add(HazardBlackColor);
+
+            Shutters.Add(new StoreShutterInfo
+            {
+                StoreName = storeName,
+                MinX = minX,
+                MaxX = maxX,
+                MinZ = minZ,
+                MaxZ = maxZ,
+                Center = new Vector3(cx, 1.4f, cz),
+                Hp = DefaultShutterMaxHp,
+                MaxHp = DefaultShutterMaxHp,
+                Broken = false,
+                WallIndex = wallIndex,
+                VisualRoot = visualRoot,
+                HitFlash = 0f,
+                BaseVisualPos = basePos,
+                BaseVisualScale = Vector3.one,
+                SlatRenderers = slatRenderers,
+                SlatBaseColors = slatBaseColors
+            });
+        }
+
+        private void Update()
+        {
+            float dt = Mathf.Min(Time.deltaTime, 0.05f);
+
+            if (LastHitShutterTimer > 0f)
+            {
+                LastHitShutterTimer = Mathf.Max(0f, LastHitShutterTimer - dt);
+                if (LastHitShutter != null && LastHitShutter.Broken)
+                    LastHitShutterTimer = 0f;
+            }
+
+            for (int i = 0; i < Shutters.Count; i++)
+            {
+                var s = Shutters[i];
+                if (s.Broken || s.VisualRoot == null || s.HitFlash <= 0f) continue;
+
+                s.HitFlash = Mathf.Max(0f, s.HitFlash - dt * 5.5f);
+                float f = s.HitFlash;
+
+                if (f > 0.001f)
+                {
+                    float jitter = f * 0.075f;
+                    s.VisualRoot.transform.position = s.BaseVisualPos + new Vector3(
+                        UnityEngine.Random.Range(-jitter, jitter),
+                        UnityEngine.Random.Range(-jitter * 0.4f, jitter * 0.4f),
+                        UnityEngine.Random.Range(-jitter, jitter));
+                    s.VisualRoot.transform.localScale = new Vector3(
+                        s.BaseVisualScale.x * (1f + f * 0.03f),
+                        s.BaseVisualScale.y * (1f - f * 0.015f),
+                        s.BaseVisualScale.z * (1f + f * 0.03f));
+                }
+                else
+                {
+                    s.VisualRoot.transform.position = s.BaseVisualPos;
+                    s.VisualRoot.transform.localScale = s.BaseVisualScale;
+                }
+
+                ApplyShutterFlash(s, f);
+            }
+        }
+
+        private static void ApplyShutterFlash(StoreShutterInfo s, float flash)
+        {
+            if (s.SlatRenderers == null || s.SlatBaseColors == null) return;
+            Color sparkTint = new Color(1.00f, 0.92f, 0.65f);
+            int count = Mathf.Min(s.SlatRenderers.Count, s.SlatBaseColors.Count);
+            for (int i = 0; i < count; i++)
+            {
+                var mr = s.SlatRenderers[i];
+                if (mr == null || mr.sharedMaterial == null) continue;
+                Color c = Color.Lerp(s.SlatBaseColors[i], sparkTint, flash * 0.72f);
+                var mat = mr.sharedMaterial;
+                mat.color = c;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+            }
+        }
+
+        public bool DamageShutterAt(Vector3 point, float radius, float dmg, out StoreShutterInfo hitShutter, out bool justBroke)
+        {
+            hitShutter = null;
+            justBroke = false;
+            if (dmg <= 0f || point.y < -0.5f || point.y > 4.6f) return false;
+
+            float r = Mathf.Max(0.12f, radius);
+            float rSq = r * r;
+
+            for (int i = 0; i < Shutters.Count; i++)
+            {
+                var s = Shutters[i];
+                if (s.Broken) continue;
+
+                float nearestX = Mathf.Clamp(point.x, s.MinX, s.MaxX);
+                float nearestZ = Mathf.Clamp(point.z, s.MinZ, s.MaxZ);
+                float dx = point.x - nearestX;
+                float dz = point.z - nearestZ;
+                if (dx * dx + dz * dz > rSq) continue;
+
+                s.Hp = Mathf.Max(0f, s.Hp - dmg);
+                s.HitFlash = 1f;
+                LastHitShutter = s;
+                LastHitShutterTimer = 3.5f;
+                hitShutter = s;
+
+                if (s.VisualRoot != null)
+                {
+                    s.VisualRoot.transform.position = s.BaseVisualPos + new Vector3(
+                        UnityEngine.Random.Range(-0.08f, 0.08f),
+                        UnityEngine.Random.Range(-0.03f, 0.03f),
+                        UnityEngine.Random.Range(-0.08f, 0.08f));
+                    s.VisualRoot.transform.localScale = new Vector3(
+                        s.BaseVisualScale.x * 1.03f,
+                        s.BaseVisualScale.y * 0.985f,
+                        s.BaseVisualScale.z * 1.03f);
+                    ApplyShutterFlash(s, 1f);
+                }
+
+                if (s.Hp <= 0f)
+                {
+                    s.Broken = true;
+                    justBroke = true;
+                    LastHitShutterTimer = 0f;
+
+                    if (s.WallIndex >= 0 && s.WallIndex < Walls.Count)
+                    {
+                        var w = Walls[s.WallIndex];
+                        w.MinY = -1000f;
+                        w.MaxY = -999f;
+                        Walls[s.WallIndex] = w;
+                    }
+
+                    if (s.VisualRoot != null)
+                    {
+                        Destroy(s.VisualRoot);
+                        s.VisualRoot = null;
+                    }
+                }
+
+                return true;
+            }
+
+            return false;
         }
 
         private static Color GetStoreLightColor(StoreLightStyle style)

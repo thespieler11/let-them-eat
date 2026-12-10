@@ -12,6 +12,7 @@ namespace LetThemEat.Data
         public readonly List<CharacterData> Characters = new List<CharacterData>();
         public readonly List<WeaponData> Weapons = new List<WeaponData>();
         public readonly List<ItemData> Items = new List<ItemData>();
+        public readonly List<ItemHackJobRecipe> ItemHackJobs = new List<ItemHackJobRecipe>();
         public readonly List<StatTomeData> Tomes = new List<StatTomeData>();
 
         private readonly Dictionary<CharacterId, CharacterData> _charMap = new Dictionary<CharacterId, CharacterData>();
@@ -34,18 +35,38 @@ namespace LetThemEat.Data
         public WeaponData GetWeapon(WeaponId id) => _weaponMap[id];
         public ItemData GetItem(ItemId id) => _itemMap[id];
 
+        public ItemHackJobRecipe GetItemHackJobRecipeFor(ItemId id)
+        {
+            for (int i = 0; i < ItemHackJobs.Count; i++)
+            {
+                if (ItemHackJobs[i].ingredientA == id || ItemHackJobs[i].ingredientB == id)
+                    return ItemHackJobs[i];
+            }
+            return null;
+        }
+
+        public ItemHackJobRecipe GetItemHackJobByResult(ItemId resultId)
+        {
+            for (int i = 0; i < ItemHackJobs.Count; i++)
+            {
+                if (ItemHackJobs[i].resultItem == resultId)
+                    return ItemHackJobs[i];
+            }
+            return null;
+        }
+
         public Rarity RollRarity(float luckBonus)
         {
-            float roll = Random.value * 100f;
-            float leg = Mathf.Clamp(3f + luckBonus * 14f, 3f, 25f);
-            float epic = Mathf.Clamp(11f + luckBonus * 18f, 11f, 35f);
-            float rare = Mathf.Clamp(24f + luckBonus * 12f, 24f, 40f);
-            float uncom = 30f;
+            float roll = UnityEngine.Random.value * 100f;
+            float ohWow  = Mathf.Clamp(3f + luckBonus * 14f, 3f, 25f);
+            float nice   = Mathf.Clamp(11f + luckBonus * 18f, 11f, 35f);
+            float good   = Mathf.Clamp(24f + luckBonus * 12f, 24f, 40f);
+            float decent = 30f;
 
-            if (roll < leg) return Rarity.Legendary;
-            if (roll < leg + epic) return Rarity.Epic;
-            if (roll < leg + epic + rare) return Rarity.Rare;
-            if (roll < leg + epic + rare + uncom) return Rarity.Uncommon;
+            if (roll < ohWow) return Rarity.OhWow;
+            if (roll < ohWow + nice) return Rarity.Nice;
+            if (roll < ohWow + nice + good) return Rarity.Good;
+            if (roll < ohWow + nice + good + decent) return Rarity.Decent;
             return Rarity.Common;
         }
 
@@ -148,31 +169,61 @@ namespace LetThemEat.Data
 
             AddCatalyst(ItemId.BouncySneakers, "Bouncy Mall Sneakers",
                 "+1 Extra Mid-Air Jump & +10% Move Speed! Leap right over zombie doorway traps.",
-                Rarity.Common, new Color(0.36f, 0.80f, 1.00f), WeaponId.HardwareHatchet);
+                Rarity.Decent, new Color(0.36f, 0.80f, 1.00f), WeaponId.HardwareHatchet);
 
             AddCatalyst(ItemId.DoubleStackMag, "Taped Double-Mag",
                 "+1 Projectile Count to EVERY weapon! Two mags taped upside-down for speed.",
-                Rarity.Rare, new Color(0.98f, 0.74f, 0.20f), WeaponId.SubmachineGun);
+                Rarity.Good, new Color(0.98f, 0.74f, 0.20f), WeaponId.SubmachineGun);
 
             AddCatalyst(ItemId.CrackedBinoculars, "Cracked Binoculars",
                 "+14% Crit Chance & +25% Crit Damage. Taped straight onto the receiver.",
-                Rarity.Rare, new Color(0.96f, 0.40f, 0.56f), WeaponId.HuntingRifle);
+                Rarity.Good, new Color(0.96f, 0.40f, 0.56f), WeaponId.HuntingRifle);
 
             AddCatalyst(ItemId.RustyCrowbar, "Rusty Prybar",
                 "+18% All Weapon Damage & +30% Damage to Mall Cops & Minibosses.",
-                Rarity.Rare, new Color(0.92f, 0.28f, 0.24f), WeaponId.NailGun);
+                Rarity.Good, new Color(0.92f, 0.28f, 0.24f), WeaponId.NailGun);
 
             AddCatalyst(ItemId.LighterFluid, "Lighter Fluid Can",
                 "+35% Pickup Radius & 18% chance on hit to ignite a fiery grease blast!",
-                Rarity.Common, new Color(1.00f, 0.82f, 0.16f), WeaponId.MolotovCocktail);
+                Rarity.Decent, new Color(1.00f, 0.82f, 0.16f), WeaponId.MolotovCocktail);
 
             // --- BONUS UTILITY MALL ITEMS ---
             AddItem(ItemId.EnergySlushie, "Neon Energy Slushie", "+12% Move Speed & stronger ramp slide boost.", Rarity.Common, new Color(0.20f, 0.95f, 0.78f));
-            AddItem(ItemId.CouponBook, "Mall Coupon Book", "+22% XP & Gold Gain.", Rarity.Common, new Color(0.98f, 0.82f, 0.24f));
-            AddItem(ItemId.VampireSmoothie, "Berry Vampire Smoothie", "Heal 2 HP every 8 zombies fed lead.", Rarity.Rare, new Color(0.84f, 0.18f, 0.46f));
-            AddItem(ItemId.NitroCartWheels, "Nitro Cart Wheels", "+35% Damage while airborne & +1 Extra Jump.", Rarity.Epic, new Color(0.24f, 0.92f, 1.00f));
-            AddItem(ItemId.GoldenBuffet, "THE GOLDEN BUFFET", "+2 Projectiles, +28% Damage & +22% Attack Speed!", Rarity.Legendary, new Color(1.00f, 0.84f, 0.16f));
-            AddItem(ItemId.VipMallPass, "VIP Mall Pass", "+2 Instant Levels, +35% Luck, +15% Damage & Move Speed!", Rarity.Legendary, new Color(1.00f, 0.72f, 0.20f));
+            AddItem(ItemId.CouponBook, "Mall Coupon Book", "+22% XP & Gold Gain.", Rarity.Decent, new Color(0.98f, 0.82f, 0.24f));
+            AddItem(ItemId.VampireSmoothie, "Berry Vampire Smoothie", "Heal 2 HP every 8 zombies fed lead.", Rarity.Good, new Color(0.84f, 0.18f, 0.46f));
+            AddItem(ItemId.NitroCartWheels, "Nitro Cart Wheels", "+35% Damage while airborne & +1 Extra Jump.", Rarity.Nice, new Color(0.24f, 0.92f, 1.00f));
+            AddItem(ItemId.GoldenBuffet, "THE GOLDEN BUFFET", "+2 Projectiles, +28% Damage & +22% Attack Speed!", Rarity.OhWow, new Color(1.00f, 0.84f, 0.16f));
+            AddItem(ItemId.VipMallPass, "VIP Mall Pass", "+2 Instant Levels, +35% Luck, +15% Damage & Move Speed!", Rarity.OhWow, new Color(1.00f, 0.72f, 0.20f));
+            AddItem(ItemId.GunsTrikimbo, "Guns Trikimbo",
+                "Sprouts a 3rd gut arm visibly holding & firing a live copy of your weapon (+8% extra-arm dmg/lv)!",
+                Rarity.Good, new Color(0.45f, 0.88f, 0.22f));
+            AddItem(ItemId.BrassKnuckles, "Brass Knuckles",
+                "+12% All Weapon Damage, +18% Knockback & +4 Thorns. Heavy mall-brawler brass!",
+                Rarity.Decent, new Color(0.95f, 0.78f, 0.22f));
+
+            // --- 5 ITEM + ITEM HACKJOB EVOLVED ITEMS ---
+            AddHackJobItem(ItemId.ChromeInfernoInhaler, "Chrome Inferno Inhaler",
+                "HACKJOB ITEM: +60 Max HP, full heal, +24% Damage & roaring fiery blasts on hit!",
+                new Color(1.00f, 0.45f, 0.14f));
+            AddHackJobItem(ItemId.OverchargedTaserRig, "Overcharged Taser Rig",
+                "HACKJOB ITEM: +28% Atk Speed, +25% Size/Area & high-voltage chain-lightning arcs!",
+                new Color(0.24f, 0.90f, 1.00f));
+            AddHackJobItem(ItemId.TurboHeelys, "Turbo Heelys",
+                "HACKJOB ITEM: +2 Extra Jumps, +25% Move Speed & +35% Airborne Damage!",
+                new Color(0.28f, 0.96f, 0.74f));
+            AddHackJobItem(ItemId.DuctTapeAimbotScope, "Duct-Tape Aimbot Scope",
+                "HACKJOB ITEM: +2 Projectiles, +22% Crit Chance & +45% Crit Damage!",
+                new Color(0.98f, 0.36f, 0.54f));
+            AddHackJobItem(ItemId.GunsGoro, "Guns Goro",
+                "HACKJOB ITEM: Sprouts lower Left & Right Goro arms copying BOTH hands simultaneously (+10% extra-arm dmg/lv)!",
+                new Color(1.00f, 0.56f, 0.16f));
+
+            // --- 5 ITEM + ITEM HACKJOB RECIPES ---
+            ItemHackJobs.Add(new ItemHackJobRecipe { ingredientA = ItemId.SilverSpraypaint, ingredientB = ItemId.LighterFluid, resultItem = ItemId.ChromeInfernoInhaler, requiredItemALevel = 2, requiredItemBLevel = 2 });
+            ItemHackJobs.Add(new ItemHackJobRecipe { ingredientA = ItemId.CarBattery, ingredientB = ItemId.DuctTape, resultItem = ItemId.OverchargedTaserRig, requiredItemALevel = 2, requiredItemBLevel = 2 });
+            ItemHackJobs.Add(new ItemHackJobRecipe { ingredientA = ItemId.BouncySneakers, ingredientB = ItemId.EnergySlushie, resultItem = ItemId.TurboHeelys, requiredItemALevel = 2, requiredItemBLevel = 2 });
+            ItemHackJobs.Add(new ItemHackJobRecipe { ingredientA = ItemId.DoubleStackMag, ingredientB = ItemId.CrackedBinoculars, resultItem = ItemId.DuctTapeAimbotScope, requiredItemALevel = 2, requiredItemBLevel = 2 });
+            ItemHackJobs.Add(new ItemHackJobRecipe { ingredientA = ItemId.GunsTrikimbo, ingredientB = ItemId.BrassKnuckles, resultItem = ItemId.GunsGoro, requiredItemALevel = 3, requiredItemBLevel = 3 });
 
             // --- 7 STAT TOMES ---
             Tomes.Add(new StatTomeData { id = StatTomeId.LeadTome, displayName = "Lead Seasoning Tome", description = "Boosts all weapon Damage.", color = new Color(1.0f, 0.38f, 0.25f) });
@@ -219,6 +270,7 @@ namespace LetThemEat.Data
             item.id = id; item.displayName = name; item.description = desc;
             item.rarity = rarity; item.iconColor = color;
             item.isHackJobCatalyst = true; item.pairsWithWeapon = pairsWith;
+            item.isHackJobItem = false;
             Items.Add(item);
             _itemMap[id] = item;
         }
@@ -229,6 +281,18 @@ namespace LetThemEat.Data
             item.id = id; item.displayName = name; item.description = desc;
             item.rarity = rarity; item.iconColor = color;
             item.isHackJobCatalyst = false;
+            item.isHackJobItem = false;
+            Items.Add(item);
+            _itemMap[id] = item;
+        }
+
+        private void AddHackJobItem(ItemId id, string name, string desc, Color color)
+        {
+            var item = ScriptableObject.CreateInstance<ItemData>();
+            item.id = id; item.displayName = name; item.description = desc;
+            item.rarity = Rarity.OhWow; item.iconColor = color;
+            item.isHackJobCatalyst = false;
+            item.isHackJobItem = true;
             Items.Add(item);
             _itemMap[id] = item;
         }

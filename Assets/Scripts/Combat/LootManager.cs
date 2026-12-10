@@ -83,6 +83,13 @@ namespace LetThemEat.Combat
             {
                 var store = mall.Stores[i];
                 SpawnCrate(store.ChestPosition, false, $"{store.StoreName} Chest");
+                if (store.BonusChestPositions != null)
+                {
+                    for (int b = 0; b < store.BonusChestPositions.Count; b++)
+                    {
+                        SpawnCrate(store.BonusChestPositions[b], false, $"{store.StoreName} Vault Chest #{b + 2}");
+                    }
+                }
                 if (store.HasRiskShrine)
                 {
                     SpawnRiskShrine(store.RiskShrinePosition, store.StoreName);

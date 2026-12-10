@@ -53,16 +53,33 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
 - **4 Dead-End Double Glass Mall Doors & Escalating Breach Challenge (`MallGenerator.GlassDoors`, `OpenGlassDoor(int index)`, `HordeManager`):** Located at the East & West wing dead ends plus two exterior side mall vestibules. Each set features translucent tinted double glass panels, metallic frames, horizontal aluminum push-bars, an exterior vestibule pocket, and **12–16 visibly banging zombies** pressed against the outside glass (with subtle rattle). Pressing **`[F]`** nearby (or clicking the WebPrototype HUD prompt) bursts the panels open, unleashes the banging horde, turns the vestibule into a permanent **Active Breach Spawner**, increments `doorsBreached` (`0/4`→`4/4`), scales challenge (**`+45%` spawn rate**, **`+95` max active zombie cap**, higher Jogger/Mall Cop ratio, periodic breach surges), and rewards **`+25%` XP Gain**, **`+15%` Luck**, plus an immediate **Breach Supply Crate** drop (via `OnBossCrateDropped` in Unity). HUD tracks `DOORS BREACHED: X/4`; Radar shows closed doors in sky-blue/white and breached doors in pulsing crimson.
 - **Pinned Secret Backrooms Hook:** A locked yellow `"EMPLOYEES ONLY"` maintenance door sits cleanly on the side wall near the West wing (`MallGenerator.BackroomsDoorPosition`, clear of the West dead-end Double Glass Doors). See `DESIGN_NOTES.md` before building out its interior.
 
+### Gated / Shuttered High-Value Stores (Security Shutters & 3× Loot Jackpots)
+- **High-Value Inline Stores (`2–3` per procedural mall, minimum `2`):** Special inline shops — **`GUNS & AMMO`**, **`PAWN & FIREARMS`**, and **`SURPLUS ARMORY`** — spawn with `StoreLightStyle.BrightWhite` tactical lighting, amber/black hazard-stripe marquee accents, and a heavy corrugated steel **Security Shutter (`360 HP`)** sealing the doorway.
+- **3× Supply Chest Jackpot:** Each gated store houses **3× Supply Chests** (triple normal store loot), visible on the Mall Radar (amber bar across the entrance framing 3 cyan chest dots) and peeking behind the storefront slats.
+- **Twin-Stick Vulnerability Loop:** Players must shoot or blast out the shutter with twin-stick aimed gunfire/explosives, exposing their back to the mall horde while cracking the `360 HP` gate open (metallic clang feedback, spark bursts, progressive shutter damage / hit-flash, and a live on-screen Shutter HP Bar).
+- **Unity 6 & WebGL2 Symbols:**
+  - **Unity 6:** `MallGenerator.Shutters` (`List<StoreShutterInfo>`), `StoreShutterInfo`, `StoreRoomInfo.IsGatedStore` & `BonusChestPositions`, `MallGenerator.DamageShutterAt(...)` (plus `LastHitShutter`/`LastHitShutterTimer` for `GameHUD`), and `AudioSynth.PlayClang()` / `AudioSynth.PlayShutterBreak()`.
+  - **WebGL2 (`WebPrototype/index.html`):** `mall.shutters` and `SFX.clang()` / `SFX.shutterBreak()`.
+
 ### Elevated Camera & Twin-Stick Controls (`PlayerController.cs`)
 - **Camera:** High elevated view (`48°` pitch), rotatable via `Q`/`E` or Right-Mouse drag.
 - **Move (Left Stick):** `WASD` relative to camera yaw.
 - **Aim & Shoot (Right Stick):** Mouse cursor raycasts onto the player's current floor plane (`Y = player.y + 0.8f`) with a rotating 3D floor reticle; hold **Left Mouse Button** to fire strictly toward the reticle. **Arrow Keys** also work as pure twin-stick aim+fire. *(WebPrototype additionally provides an `[AUTO-FIRE: OFF]` toggle defaulting to OFF.)*
 - **Mobility & Interact:** `Space` = Jump / Multi-Jump; `Shift` / `Ctrl` = Slope-boosted Escalator Slide; **`F`** = Breach nearby closed Double Glass Mall Door (also clickable HUD prompt in `WebPrototype/index.html`).
 
-### Grounded Weapons + HackJob Evolutions (`GameDatabase.cs`, `WeaponSystem.cs`)
-- **Unlock Rule:** Own a base weapon at **Lv. 3+** AND its matching **Catalyst Item at Lv. 1+**.
-- **Guaranteed Draft:** Once eligible, the fiery golden **HACKJOB EVOLUTION!** card is guaranteed in **Slot 1** of Store Chests, Miniboss Supply Crates, and Level-Ups.
-- **Tone & Humor Note:** Keep item flavor punchy and irreverent — e.g., **Silver Spraypaint** (`+28 Max HP & heal 35 HP`, catalyst for *Dragon's Breath Shotgun*) has a custom cartoon icon of a metallic silver spray can with a **crinkled brown paper bag** tucked behind it (`IconGenerator.cs` & inline SVG in `WebPrototype/index.html`). Keep that gag intact!
+### Loadout Caps, Cheeky Rarities, Dual-Wielding & HackJob Evolutions (`GameData.cs`, `GameDatabase.cs`, `RunStats.cs`, `GameManager.cs`, `PlayerController.cs`, `WeaponSystem.cs`, `IconGenerator.cs`)
+- **Strict Permanent Loadout Caps:** Survivors equip at most **2 Weapons** (`MaxWeaponSlots = 2` in Unity / `MAX_WEAPONS = 2` in WebGL2) and **4 Items** (`MaxItemSlots = 4` / `MAX_ITEMS = 4`), displayed on HUD as `WEAPONS X/2` and `ITEMS X/4`. Picked weapons and items are **permanent unless HackJob'd**.
+- **Dual-Wielding 3D Hands:** Weapon Slot 1 (`weapons[0]`) is visibly held in the survivor's **Right Hand** and Weapon Slot 2 (`weapons[1]`) in the **Left Hand** with distinct per-weapon 3D silhouettes (plus glowing HackJob accents when evolved). Each weapon fires projectiles and muzzle flashes from its **own hand's 3D barrel position**.
+- **Cheeky 5-Tier Rarity System (`Rarity { Common, Decent, Good, Nice, OhWow }`):** Replaces legacy `Uncommon`/`Rare`/`Epic`/`Legendary` everywhere across chests and level-ups:
+  - White `#f1f5f9`: **`Common`** (`1.0x`) · Green `#4ade80`: **`Decent`** (`1.35x`) · Blue `#38bdf8`: **`Good`** (`1.75x`) · Purple `#c084fc`: **`Nice`** (`2.25x`) · Orange `#fb923c`: **`Oh wow.`** (`3.0x` — exact string with period!).
+- **Weapon HackJobs (8 recipes) — Catalyst Consumption + Lv. 1 Reset:** Reach **Weapon Lv. 3+** + matching **Catalyst Item Lv. 1+** to guarantee the golden **HACKJOB EVOLUTION!** card in **Slot 1**. Forging **consumes the catalyst item** (freeing 1 item slot!) and **resets the HackJob weapon to Lv. 1** (with strong evolved base power, then upgradeable via rarity rolls).
+- **Item + Item HackJobs (5 recipes):** Each `ItemHackJobRecipe` specifies per-ingredient requirements (`requiredItemALevel` / `requiredItemBLevel` — `Lv. 2+` standard, **`Lv. 3+` / `Lv. 3+` for `Guns Goro`**). Forging **consumes BOTH base items** (freeing **1 net item slot!**) and equips the permanent, levelable **HackJob Item at Lv. 1**: *Chrome Inferno Inhaler* (`Silver Spraypaint` + `Lighter Fluid Can`), *Overcharged Taser Rig* (`12V Car Battery` + `Heavy-Duty Duct Tape`), *Turbo Heelys* (`Bouncy Mall Sneakers` + `Neon Energy Slushie`), *Duct-Tape Aimbot Scope* (`Taped Double-Mag` + `Cracked Binoculars`), and **`Guns Goro`** (`Guns Trikimbo Lv. 3+` + `Brass Knuckles Lv. 3+`).
+- **Extra-Arm Items — `Guns Trikimbo`, `Brass Knuckles` & `Guns Goro`:**
+  - **`Guns Trikimbo` (`Good` / Blue):** Sprouts a **3rd arm from the survivor's gut**, firing a live-scaling duplicate (`+8%` extra-arm dmg/lv) from the gut barrel. Copy logic (`getTrikimboTarget()`): copies Slot 1 while non-evolved → switches to Slot 2 if Slot 1 is evolved & Slot 2 is non-evolved → copies Slot 2's evolution if both are evolved (or Slot 1 if only 1 weapon equipped).
+  - **`Brass Knuckles` (`Decent` / Green):** `+12% All Weapon Damage`, `+18% Knockback`, `+4 Thorns` per level (golden brass-knuckles icon).
+  - **`Guns Goro` (`Guns Trikimbo Lv. 3+` + `Brass Knuckles Lv. 3+`):** Replaces the gut arm with **lower Left & Right arms (Mortal Kombat Goro style!)** firing live-scaling duplicates of BOTH equipped weapons (Lower-Right = Slot 1, Lower-Left = Slot 2 or Slot 1 if single-weapon; `+10%` extra-arm dmg/lv) from all 4 barrels simultaneously.
+- **Smart Slot-Aware Chests & Levelable Items:** Equipped items level up (`EquippedItem` levels) scaled by rarity multipliers. Chests & drafts NEVER offer unowned weapons at `2/2` or unowned items at `4/4`; at `2/2` & `4/4`, 100% of cards roll rarity-scaled upgrades for equipped weapons/items (plus any ready HackJob).
+- **Canonical Icon Gags (Preserve!):** Keep **Silver Spraypaint** rendered as a metallic silver spray can with a **crinkled brown paper bag** tucked behind it, **Guns Trikimbo** rendered as a **crudely drawn *Call of Duty: Modern Warfare 2* Xbox 360 game box parody** (lime-green top banner, wonky white plastic case, blocky dusty-tan soldier, scrawled `"MW2"`/`"360"`), and **Guns Goro** as a cheeky 4-armed Goro-style torso brandishing 4 smoking guns (`IconGenerator.cs` & inline SVGs in `WebPrototype/index.html`).
 
 ---
 
@@ -80,7 +97,10 @@ LetThemEat/
 │   └── HANDOFFS/
 │       ├── 001-initial-architecture.md # Architecture handoff from Antigravity -> Grok
 │       ├── 002-art-direction-megabonk-zombieville.md # Art Bible & ToonMallURP handoff
-│       └── 003-realistic-glossy-mall-lighting.md     # Glossy mall tiles & per-store lighting
+│       ├── 003-realistic-glossy-mall-lighting.md     # Glossy mall tiles & per-store lighting
+│       ├── 004-gated-stores-security-shutters.md     # Gated gun stores & 360 HP security shutters
+│       ├── 005-loadout-caps-hackjob-slots-rarities.md # 2/2 & 4/4 caps, HackJob consumption & cheeky rarities
+│       └── 006-dual-wield-trikimbo-guns-goro.md      # Dual-wielding hands, Guns Trikimbo & 4-arm Guns Goro
 ├── .github/
 │   ├── ISSUE_TEMPLATE/agent-task.md    # Structured agent task issue template
 │   └── PULL_REQUEST_TEMPLATE.md        # PR template with agent routing & verification

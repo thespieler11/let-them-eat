@@ -1,6 +1,7 @@
 using UnityEngine;
 using LetThemEat.Core;
 using LetThemEat.Data;
+using LetThemEat.Mall;
 
 namespace LetThemEat.UI
 {
@@ -18,6 +19,8 @@ namespace LetThemEat.UI
         private GUIStyle _smallStyle;
         private GUIStyle _hintStyle;
         private GUIStyle _centerStyle;
+        private GUIStyle _shutterStyle;
+        private GUIStyle _rarityPillStyle;
 
         public void Initialize(GameManager gm)
         {
@@ -44,6 +47,12 @@ namespace LetThemEat.UI
 
             _centerStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
             _centerStyle.normal.textColor = Color.white;
+
+            _shutterStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _shutterStyle.normal.textColor = new Color(1f, 0.84f, 0.26f);
+
+            _rarityPillStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
+            _rarityPillStyle.normal.textColor = Color.white;
         }
 
         private void OnGUI()
@@ -154,32 +163,62 @@ namespace LetThemEat.UI
                 GUI.Label(new Rect(w * 0.5f - 285, 112, 570, 30), _gm.BannerText, _centerStyle);
             }
 
-            // Bottom-Left Weapons & Catalyst Icons Bar
-            DrawRect(new Rect(14, Screen.height - 108, 560, 94), new Color(0.06f, 0.08f, 0.13f, 0.86f));
-            string weaponLine = "ARSENAL: ";
-            for (int i = 0; i < s.Weapons.Count; i++)
-            {
-                var eq = s.Weapons[i];
-                string tag = eq.IsHackJob ? "★HACKJOB" : $"Lv.{eq.Level}";
-                weaponLine += $"[{eq.ActiveName} {tag}]  ";
-            }
-            GUI.Label(new Rect(24, Screen.height - 102, 540, 38), weaponLine, _boldStyle);
+            // Gated Store Security Shutter HP Bar (when recently hit or within 10 units of an intact shutter)
+            DrawActiveShutterBar(w);
 
-            float ix = 24;
-            foreach (var kv in s.Items)
+            // Bottom-Left Permanent Loadout Panel: WEAPONS X/2 & ITEMS X/4
+            float panelY = Screen.height - 122f;
+            DrawRect(new Rect(14, panelY, 566, 108), new Color(0.06f, 0.08f, 0.13f, 0.88f));
+
+            // Weapons row (X/2 slots)
+            GUI.Label(new Rect(24, panelY + 6, 118, 20),
+                $"WEAPONS {s.Weapons.Count}/{RunStats.MaxWeaponSlots}", _hintStyle);
+            for (int slot = 0; slot < RunStats.MaxWeaponSlots; slot++)
             {
-                var tex = IconGenerator.GetItemIcon(kv.Key);
-                GUI.DrawTexture(new Rect(ix, Screen.height - 56, 36, 36), tex);
-                GUI.Label(new Rect(ix + 22, Screen.height - 34, 24, 18), $"x{kv.Value}", _hintStyle);
-                ix += 44;
-                if (ix > 530) break;
+                Rect wr = new Rect(144 + slot * 212, panelY + 6, 204, 34);
+                if (slot < s.Weapons.Count)
+                {
+                    var eq = s.Weapons[slot];
+                    DrawRect(wr, eq.IsHackJob ? new Color(0.24f, 0.13f, 0.05f, 0.95f) : new Color(0.12f, 0.15f, 0.22f, 0.95f));
+                    DrawRect(new Rect(wr.x, wr.y, 4, wr.height), eq.ActiveColor);
+                    string tag = eq.IsHackJob ? $"★HJ Lv.{eq.Level}" : $"Lv.{eq.Level}";
+                    GUI.Label(new Rect(wr.x + 8, wr.y + 7, wr.width - 12, 22), $"{eq.ActiveName}  {tag}", _smallStyle);
+                }
+                else
+                {
+                    DrawRect(wr, new Color(0.09f, 0.11f, 0.16f, 0.65f));
+                    GUI.Label(new Rect(wr.x + 8, wr.y + 7, wr.width - 16, 22), "[ EMPTY WEAPON SLOT ]", _smallStyle);
+                }
+            }
+
+            // Items row (X/4 slots)
+            GUI.Label(new Rect(24, panelY + 54, 118, 20),
+                $"ITEMS {s.EquippedItems.Count}/{RunStats.MaxItemSlots}", _hintStyle);
+            for (int slot = 0; slot < RunStats.MaxItemSlots; slot++)
+            {
+                Rect ir = new Rect(144 + slot * 106, panelY + 46, 98, 52);
+                if (slot < s.EquippedItems.Count)
+                {
+                    var eq = s.EquippedItems[slot];
+                    DrawRect(ir, eq.IsHackJob ? new Color(0.26f, 0.14f, 0.05f, 0.96f) : new Color(0.12f, 0.15f, 0.22f, 0.95f));
+                    if (eq.IsHackJob) DrawRect(new Rect(ir.x, ir.y, ir.width, 3), new Color(0.984f, 0.573f, 0.235f));
+                    var tex = IconGenerator.GetItemIcon(eq.Data.id);
+                    GUI.DrawTexture(new Rect(ir.x + 6, ir.y + 8, 36, 36), tex);
+                    string lvTxt = eq.IsHackJob ? $"★Lv.{eq.Level}" : $"Lv.{eq.Level}";
+                    GUI.Label(new Rect(ir.x + 46, ir.y + 15, 48, 22), lvTxt, _hintStyle);
+                }
+                else
+                {
+                    DrawRect(ir, new Color(0.09f, 0.11f, 0.16f, 0.65f));
+                    GUI.Label(new Rect(ir.x + 12, ir.y + 15, ir.width - 24, 22), "EMPTY", _smallStyle);
+                }
             }
 
             // Bottom-Right Twin-Stick Controls Strip
-            float ctrlW = Mathf.Clamp(w - 600f, 280f, 460f);
+            float ctrlW = Mathf.Clamp(w - 606f, 280f, 460f);
             float ctrlH = ctrlW < 380f ? 52f : 40f;
             float ctrlX = w - ctrlW - 14f;
-            float ctrlY = ctrlX < 582f ? Screen.height - 108f - ctrlH - 8f : Screen.height - ctrlH - 14f;
+            float ctrlY = ctrlX < 588f ? Screen.height - 122f - ctrlH - 8f : Screen.height - ctrlH - 14f;
             DrawRect(new Rect(ctrlX, ctrlY, ctrlW, ctrlH), new Color(0.06f, 0.08f, 0.13f, 0.80f));
             GUI.Label(new Rect(ctrlX + 10f, ctrlY + 4f, ctrlW - 20f, ctrlH - 8f),
                 "WASD Move | Mouse Aim + Left-Click Shoot (or Arrow Keys Twin-Stick) | Space Multi-Jump | Shift/Ctrl Escalator Slide | Q/E Rotate Camera",
@@ -187,6 +226,54 @@ namespace LetThemEat.UI
 
             // Top-Right Procedural Mall Minimap
             DrawMinimap(new Rect(w - 178, 14, 164, 164));
+        }
+
+        private void DrawActiveShutterBar(float screenW)
+        {
+            var mall = _gm.Mall;
+            if (mall == null || mall.Shutters == null || mall.Shutters.Count == 0) return;
+
+            StoreShutterInfo activeShutter = null;
+            if (mall.LastHitShutter != null && !mall.LastHitShutter.Broken && mall.LastHitShutterTimer > 0f)
+            {
+                activeShutter = mall.LastHitShutter;
+            }
+            else if (_gm.Player != null)
+            {
+                Vector3 pPos = _gm.Player.transform.position;
+                float bestDistSq = 10f * 10f;
+                for (int i = 0; i < mall.Shutters.Count; i++)
+                {
+                    var sh = mall.Shutters[i];
+                    if (sh.Broken) continue;
+                    float dx = pPos.x - sh.Center.x;
+                    float dz = pPos.z - sh.Center.z;
+                    float dSq = dx * dx + dz * dz;
+                    if (dSq <= bestDistSq && Mathf.Abs(pPos.y - sh.Center.y) < 3.5f)
+                    {
+                        bestDistSq = dSq;
+                        activeShutter = sh;
+                    }
+                }
+            }
+
+            if (activeShutter == null) return;
+
+            float barW = 500f;
+            float barH = 48f;
+            float barX = screenW * 0.5f - barW * 0.5f;
+            float barY = 56f;
+            if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0) barY = 106f;
+            if (_gm.BannerTimer > 0f) barY = Mathf.Max(barY, 150f);
+
+            DrawRect(new Rect(barX, barY, barW, barH), new Color(0.11f, 0.08f, 0.03f, 0.92f));
+            DrawRect(new Rect(barX, barY, barW, 3f), new Color(1.00f, 0.72f, 0.12f, 1f));
+            GUI.Label(new Rect(barX + 8f, barY + 4f, barW - 16f, 20f),
+                $"{activeShutter.StoreName} SHUTTER — SHOOT TO BREACH (3x CHESTS)", _shutterStyle);
+            DrawBar(new Rect(barX + 14f, barY + 26f, barW - 28f, 16f),
+                activeShutter.Hp / Mathf.Max(1f, activeShutter.MaxHp),
+                new Color(1.00f, 0.68f, 0.12f),
+                $"{Mathf.CeilToInt(activeShutter.Hp)} / {Mathf.CeilToInt(activeShutter.MaxHp)} HP");
         }
 
         private void DrawMinimap(Rect mapRect)
@@ -199,9 +286,28 @@ namespace LetThemEat.UI
 
             foreach (var wall in _gm.Mall.Walls)
             {
+                if (!wall.BlocksAtHeight(0.5f)) continue;
                 float x0 = toX(wall.MinX), x1 = toX(wall.MaxX);
                 float y0 = toY(wall.MaxZ), y1 = toY(wall.MinZ);
                 DrawRect(new Rect(x0, y0, Mathf.Max(2f, x1 - x0), Mathf.Max(2f, y1 - y0)), new Color(0.45f, 0.50f, 0.60f, 0.9f));
+            }
+
+            // Intact Gated Store Security Shutters (bright amber bars across doorways)
+            if (_gm.Mall.Shutters != null)
+            {
+                Color shutterCol = new Color(1.00f, 0.72f, 0.10f, 1f);
+                for (int i = 0; i < _gm.Mall.Shutters.Count; i++)
+                {
+                    var sh = _gm.Mall.Shutters[i];
+                    if (sh.Broken) continue;
+                    float sx0 = toX(sh.MinX), sx1 = toX(sh.MaxX);
+                    float sy0 = toY(sh.MaxZ), sy1 = toY(sh.MinZ);
+                    float rw = Mathf.Max(3.5f, sx1 - sx0);
+                    float rh = Mathf.Max(3.5f, sy1 - sy0);
+                    float rx = (sx0 + sx1 - rw) * 0.5f;
+                    float ry = (sy0 + sy1 - rh) * 0.5f;
+                    DrawRect(new Rect(rx, ry, rw, rh), shutterCol);
+                }
             }
 
             foreach (var c in _gm.Loot.Crates)
@@ -250,10 +356,13 @@ namespace LetThemEat.UI
         {
             float w = Screen.width, h = Screen.height;
             DrawRect(new Rect(0, 0, w, h), new Color(0.03f, 0.04f, 0.08f, 0.80f));
-            GUI.Label(new Rect(0, h * 0.12f, w, 40), _gm.DraftHeader, _titleStyle);
+            GUI.Label(new Rect(0, h * 0.10f, w, 40), _gm.DraftHeader, _titleStyle);
+            GUI.Label(new Rect(0, h * 0.10f + 40f, w, 24),
+                $"WEAPONS {_gm.Stats.Weapons.Count}/{RunStats.MaxWeaponSlots}   •   ITEMS {_gm.Stats.EquippedItems.Count}/{RunStats.MaxItemSlots}",
+                _centerStyle);
 
             int n = _gm.ActiveChoices.Count;
-            float cardW = 262f, cardH = 265f;
+            float cardW = 272f, cardH = 280f;
             float totalW = n * cardW + (n - 1) * 18f;
             float startX = (w - totalW) * 0.5f;
             float startY = h * 0.24f;
@@ -261,15 +370,25 @@ namespace LetThemEat.UI
             for (int i = 0; i < n; i++)
             {
                 var c = _gm.ActiveChoices[i];
-                bool isHj = c.Kind == DraftCardKind.HackJobEvolution;
+                bool isHj = c.Kind == DraftCardKind.HackJobEvolution || c.Kind == DraftCardKind.ItemHackJob;
+                Color rarCol = RarityColors.GetColor(c.Rarity);
+                string rarLabel = RarityColors.GetLabel(c.Rarity);
                 Rect r = new Rect(startX + i * (cardW + 18f), startY, cardW, cardH);
 
                 DrawRect(r, isHj ? new Color(0.24f, 0.13f, 0.05f, 0.98f) : new Color(0.11f, 0.13f, 0.20f, 0.97f));
-                DrawRect(new Rect(r.x, r.y, r.width, isHj ? 12f : 9f), c.AccentColor);
+                DrawRect(new Rect(r.x, r.y, r.width, isHj ? 12f : 9f), isHj ? c.AccentColor : rarCol);
 
-                GUI.Label(new Rect(r.x + 12, r.y + 18, r.width - 24, 22), $"[{i + 1}] {c.Subtitle}", isHj ? _hintStyle : _smallStyle);
+                // Cheeky rarity pill in top-right corner of card
+                Rect pill = new Rect(r.xMax - 84f, r.y + 16f, 74f, 20f);
+                DrawRect(pill, new Color(rarCol.r * 0.22f, rarCol.g * 0.22f, rarCol.b * 0.22f, 0.95f));
+                Color prevContent = GUI.contentColor;
+                GUI.contentColor = rarCol;
+                GUI.Label(pill, rarLabel, _rarityPillStyle);
+                GUI.contentColor = prevContent;
 
-                float titleY = r.y + 44;
+                GUI.Label(new Rect(r.x + 12, r.y + 16, r.width - 102, 24), $"[{i + 1}] {c.Subtitle}", isHj ? _hintStyle : _smallStyle);
+
+                float titleY = r.y + 46;
                 if (c.HasItemIcon)
                 {
                     GUI.DrawTexture(new Rect(r.x + 12, titleY, 48, 48), IconGenerator.GetItemIcon(c.ItemId));
@@ -280,16 +399,16 @@ namespace LetThemEat.UI
                     GUI.Label(new Rect(r.x + 12, titleY, r.width - 24, 42), c.Title, _boldStyle);
                 }
 
-                GUI.Label(new Rect(r.x + 12, r.y + 100, r.width - 24, 72), c.Description, _smallStyle);
+                GUI.Label(new Rect(r.x + 12, r.y + 102, r.width - 24, 72), c.Description, _smallStyle);
 
                 if (!string.IsNullOrEmpty(c.RecipeHint))
                 {
-                    DrawRect(new Rect(r.x + 10, r.y + 174, r.width - 20, 34), new Color(0.06f, 0.07f, 0.12f, 0.92f));
-                    GUI.Label(new Rect(r.x + 14, r.y + 177, r.width - 28, 30), c.RecipeHint, _hintStyle);
+                    DrawRect(new Rect(r.x + 10, r.y + 178, r.width - 20, 40), new Color(0.06f, 0.07f, 0.12f, 0.92f));
+                    GUI.Label(new Rect(r.x + 14, r.y + 181, r.width - 28, 34), c.RecipeHint, _hintStyle);
                 }
 
                 string btnTxt = isHj ? $"FORGE HACKJOB! ({i + 1})" : $"SERVE IT UP ({i + 1})";
-                if (GUI.Button(new Rect(r.x + 16, r.y + r.height - 42, r.width - 32, 32), btnTxt))
+                if (GUI.Button(new Rect(r.x + 16, r.y + r.height - 44, r.width - 32, 32), btnTxt))
                 {
                     _gm.SelectDraftChoice(i);
                 }

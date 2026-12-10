@@ -27,6 +27,7 @@ namespace LetThemEat.Combat
         public bool ChainLightningOnHit;
         public bool BlueFire;
         public int LastHitIdx;
+        public int LastShutterWallIdx;
         public Color Color;
     }
 
@@ -67,6 +68,9 @@ namespace LetThemEat.Combat
         private float _orbitAngle;
         private float _auraFlash;
         private float _auraOrbitTick;
+        private float _trikimboTimer;
+        private float _goroRightTimer;
+        private float _goroLeftTimer;
 
         public void Initialize(PlayerController player, RunStats stats, HordeManager horde, MallGenerator mall)
         {
@@ -74,6 +78,9 @@ namespace LetThemEat.Combat
             _stats = stats;
             _horde = horde;
             _mall = mall;
+            _trikimboTimer = 0f;
+            _goroRightTimer = 0f;
+            _goroLeftTimer = 0f;
 
             for (int i = 0; i < MaxProjectiles; i++) _projs[i].Active = false;
             for (int i = 0; i < MaxFirePools; i++) _pools[i].Active = false;
@@ -96,6 +103,7 @@ namespace LetThemEat.Combat
             _orbitAngle += dt * 4.4f;
             if (_auraFlash > 0f) _auraFlash = Mathf.Max(0f, _auraFlash - dt * 3f);
 
+            // Main Dual-Wielding Arms: Slot 0 = Right Hand, Slot 1 = Left Hand
             for (int i = 0; i < _stats.Weapons.Count; i++)
             {
                 var w = _stats.Weapons[i];
@@ -112,7 +120,9 @@ namespace LetThemEat.Combat
                         {
                             float a = _orbitAngle + c * (Mathf.PI * 0.5f);
                             Vector3 opos = _player.transform.position + new Vector3(Mathf.Cos(a) * orbRad, 0.8f, Mathf.Sin(a) * orbRad);
-                            _horde.DamageInRadius(opos, 1.85f * _stats.SizeMult, w.Data.baseDamage * w.DamageBonus * 0.8f, 7.5f);
+                            float coilDmg = w.Data.baseDamage * w.DamageBonus * 0.8f;
+                            _horde.DamageInRadius(opos, 1.85f * _stats.SizeMult, coilDmg, 7.5f);
+                            TryDamageShutter(opos, 1.85f * _stats.SizeMult, coilDmg);
                         }
                     }
                 }
@@ -122,8 +132,20 @@ namespace LetThemEat.Combat
                 {
                     float cd = (w.Data.baseCooldown * w.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
                     w.Timer = Mathf.Max(0.08f, cd);
-                    FireWeapon(w);
+                    int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
+                    FireWeapon(w, armIdx, 1f, playSound: true);
                 }
+            }
+
+            // Extra-Arm Firing: Guns Goro (4 Arms!) OR Guns Trikimbo (3rd Gut Arm!)
+            if (_stats.HasGunsGoro)
+            {
+                TickExtraArm(ref _goroRightTimer, _stats.GetGoroLowerRightTarget(), PlayerController.ArmGoroRight, _stats.ExtraArmDamageMult, dt);
+                TickExtraArm(ref _goroLeftTimer, _stats.GetGoroLowerLeftTarget(), PlayerController.ArmGoroLeft, _stats.ExtraArmDamageMult, dt);
+            }
+            else if (_stats.HasGunsTrikimbo)
+            {
+                TickExtraArm(ref _trikimboTimer, _stats.GetTrikimboTarget(), PlayerController.ArmGutTrikimbo, _stats.ExtraArmDamageMult, dt);
             }
 
             UpdateProjectiles(dt);
@@ -131,10 +153,22 @@ namespace LetThemEat.Combat
             RenderProjectiles();
         }
 
-        private void FireWeapon(EquippedWeapon w)
+        private void TickExtraArm(ref float timer, EquippedWeapon copiedWeapon, int armIndex, float damageScale, float dt)
         {
-            Vector3 origin = _player.transform.position + Vector3.up * 1.15f;
-            float dmg = w.Data.baseDamage * w.DamageBonus;
+            if (copiedWeapon == null) return;
+            timer -= dt;
+            if (timer <= 0f && (_player.IsFiring || copiedWeapon.Data.isAura))
+            {
+                float cd = (copiedWeapon.Data.baseCooldown * copiedWeapon.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
+                timer = Mathf.Max(0.08f, cd);
+                FireWeapon(copiedWeapon, armIndex, damageScale, playSound: false);
+            }
+        }
+
+        private void FireWeapon(EquippedWeapon w, int armIndex, float damageScale = 1f, bool playSound = true)
+        {
+            Vector3 origin = _player.GetArmBarrelWorldPosition(armIndex);
+            float dmg = w.Data.baseDamage * w.DamageBonus * damageScale;
             float size = w.Data.baseSize * w.SizeBonus * _stats.SizeMult;
             int count = Mathf.Max(1, w.Data.baseProjectiles + w.BonusProjectiles + _stats.BonusProjectiles);
             bool hj = w.IsHackJob;
@@ -143,10 +177,15 @@ namespace LetThemEat.Combat
             if (w.Data.isAura)
             {
                 float radius = w.Data.baseRange * size * (hj ? 1.45f : 1f);
-                _horde.DamageInRadius(_player.transform.position, radius, dmg * (hj ? 1.35f : 1f), w.Data.baseKnockback * (hj ? 1.4f : 1f));
+                float auraDmg = dmg * (hj ? 1.35f : 1f);
+                _horde.DamageInRadius(_player.transform.position, radius, auraDmg, w.Data.baseKnockback * (hj ? 1.4f : 1f));
+                TryDamageShutter(_player.transform.position, radius, auraDmg);
+                _player.TriggerArmMuzzleFlash(armIndex, col);
                 _auraFlash = 1f;
                 return;
             }
+
+            _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.62f, 0.14f));
 
             // Twin-Stick Shooter: weapons fire strictly along the player's manually aimed direction!
             Vector3 aimDir = _player.AimDirection;
@@ -158,7 +197,7 @@ namespace LetThemEat.Combat
             {
                 case WeaponId.PumpShotgun:
                     // Base: Grounded 12-gauge buckshot | HackJob: DRAGON'S BREATH SHOTGUN!
-                    AudioSynth.Instance?.PlayShot(true);
+                    if (playSound) AudioSynth.Instance?.PlayShot(true);
                     int pellets = hj ? count + 3 : count;
                     float spread = hj ? 52f : 36f;
                     for (int i = 0; i < pellets; i++)
@@ -173,7 +212,7 @@ namespace LetThemEat.Combat
 
                 case WeaponId.SixShooter:
                     // Base: .357 Revolver | HackJob: VOLT-FANNER RAIL REVOLVER!
-                    AudioSynth.Instance?.PlayShot(false);
+                    if (playSound) AudioSynth.Instance?.PlayShot(false);
                     int shots = hj ? count + 2 : count;
                     for (int i = 0; i < shots; i++)
                     {
@@ -187,7 +226,7 @@ namespace LetThemEat.Combat
 
                 case WeaponId.HardwareHatchet:
                     // Base: Spinning Hardware Hatchet | HackJob: CHAINSAW BOOMERANG!
-                    AudioSynth.Instance?.PlayShot(false);
+                    if (playSound) AudioSynth.Instance?.PlayShot(false);
                     int axes = hj ? count + 2 : count;
                     for (int i = 0; i < axes; i++)
                     {
@@ -200,7 +239,7 @@ namespace LetThemEat.Combat
 
                 case WeaponId.SubmachineGun:
                     // Base: 9mm SMG | HackJob: TWIN-TAPED BULLET HOSE!
-                    AudioSynth.Instance?.PlayShot(false);
+                    if (playSound) AudioSynth.Instance?.PlayShot(false);
                     int rounds = hj ? count * 2 : count;
                     for (int i = 0; i < rounds; i++)
                     {
@@ -213,7 +252,7 @@ namespace LetThemEat.Combat
 
                 case WeaponId.HuntingRifle:
                     // Base: High-Caliber Hunting Rifle | HackJob: ANTI-MATERIEL MALL CANNON!
-                    AudioSynth.Instance?.PlayShot(true);
+                    if (playSound) AudioSynth.Instance?.PlayShot(true);
                     for (int i = 0; i < count; i++)
                     {
                         Vector3 dir = Quaternion.Euler(0f, (i - (count - 1) * 0.5f) * 5f, 0f) * aimDir;
@@ -225,7 +264,7 @@ namespace LetThemEat.Combat
 
                 case WeaponId.NailGun:
                     // Base: Framing Nail Gun | HackJob: REBAR GATLING NAILER!
-                    AudioSynth.Instance?.PlayShot(false);
+                    if (playSound) AudioSynth.Instance?.PlayShot(false);
                     int nails = hj ? count + 2 : count;
                     for (int i = 0; i < nails; i++)
                     {
@@ -238,7 +277,7 @@ namespace LetThemEat.Combat
 
                 case WeaponId.MolotovCocktail:
                     // Base: Molotov Cocktail | HackJob: NAPALM SUPER-SOAKER!
-                    AudioSynth.Instance?.PlayShot(false);
+                    if (playSound) AudioSynth.Instance?.PlayShot(false);
                     int bottles = hj ? count + 2 : count;
                     for (int i = 0; i < bottles; i++)
                     {
@@ -277,6 +316,7 @@ namespace LetThemEat.Combat
                     ChainLightningOnHit = chainOnHit,
                     BlueFire = blueFire,
                     LastHitIdx = -1,
+                    LastShutterWallIdx = -1,
                     Color = col
                 };
                 return;
@@ -306,13 +346,61 @@ namespace LetThemEat.Combat
 
                 p.Position += p.Velocity * dt;
 
-                Vector2 res = _mall.ResolveWallsXZ(p.Position.x, p.Position.z, 0.1f);
-                if (Mathf.Abs(res.x - p.Position.x) > 0.05f || Mathf.Abs(res.y - p.Position.z) > 0.05f)
+                // Destructible Gated Store Security Shutters (checked BEFORE generic wall-stop!)
+                bool passingPiercedShutter = false;
+                if (_mall != null && p.LastShutterWallIdx >= 0 && _mall.Shutters != null)
                 {
+                    float passRad = Mathf.Max(p.Radius, 0.28f) + 0.12f;
+                    float passRadSq = passRad * passRad;
+                    for (int sIdx = 0; sIdx < _mall.Shutters.Count; sIdx++)
+                    {
+                        var sh = _mall.Shutters[sIdx];
+                        if (sh.Broken || sh.WallIndex != p.LastShutterWallIdx) continue;
+                        float nx = Mathf.Clamp(p.Position.x, sh.MinX, sh.MaxX);
+                        float nz = Mathf.Clamp(p.Position.z, sh.MinZ, sh.MaxZ);
+                        float dx = p.Position.x - nx;
+                        float dz = p.Position.z - nz;
+                        if (dx * dx + dz * dz <= passRadSq)
+                        {
+                            passingPiercedShutter = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!passingPiercedShutter && _mall != null &&
+                    _mall.DamageShutterAt(p.Position, Mathf.Max(p.Radius, 0.28f), ComputeShutterDamage(p.Damage), out var hitShutter, out bool shutterBroke))
+                {
+                    AudioSynth.Instance?.PlayClang();
+                    if (shutterBroke)
+                    {
+                        AudioSynth.Instance?.PlayShutterBreak();
+                        _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.55f);
+                    }
                     if (p.IsExplosive) Explode(p.Position, 4.2f * _stats.SizeMult, p.Damage * 0.8f, p.Knockback);
                     if (p.IsMolotov) SpawnFirePool(p.Position, (p.BlueFire ? 5.0f : 3.6f) * _stats.SizeMult, p.Damage * 0.6f, p.BlueFire);
-                    p.Active = false;
-                    continue;
+
+                    if (p.IsMolotov || p.PierceLeft <= 0)
+                    {
+                        p.Active = false;
+                        continue;
+                    }
+
+                    p.PierceLeft--;
+                    if (hitShutter != null) p.LastShutterWallIdx = hitShutter.WallIndex;
+                    passingPiercedShutter = !shutterBroke;
+                }
+
+                if (!passingPiercedShutter)
+                {
+                    Vector2 res = _mall.ResolveWallsXZ(p.Position.x, p.Position.z, 0.1f);
+                    if (Mathf.Abs(res.x - p.Position.x) > 0.05f || Mathf.Abs(res.y - p.Position.z) > 0.05f)
+                    {
+                        if (p.IsExplosive) Explode(p.Position, 4.2f * _stats.SizeMult, p.Damage * 0.8f, p.Knockback);
+                        if (p.IsMolotov) SpawnFirePool(p.Position, (p.BlueFire ? 5.0f : 3.6f) * _stats.SizeMult, p.Damage * 0.6f, p.BlueFire);
+                        p.Active = false;
+                        continue;
+                    }
                 }
 
                 int hit = _horde.FindNearestZombie(p.Position, p.Radius + 0.75f, p.LastHitIdx);
@@ -368,11 +456,34 @@ namespace LetThemEat.Combat
             }
         }
 
+        private float ComputeShutterDamage(float baseDmg)
+        {
+            if (_stats == null || _player == null) return baseDmg;
+            bool isCrit = UnityEngine.Random.value < _stats.CritChance;
+            float mult = _stats.ComputeDamageMultiplier(!_player.IsGrounded, false);
+            return baseDmg * mult * (isCrit ? _stats.CritDamage : 1f);
+        }
+
+        private void TryDamageShutter(Vector3 pos, float rad, float baseDmg)
+        {
+            if (_mall == null) return;
+            if (_mall.DamageShutterAt(pos, rad, ComputeShutterDamage(baseDmg), out _, out bool justBroke))
+            {
+                AudioSynth.Instance?.PlayClang();
+                if (justBroke)
+                {
+                    AudioSynth.Instance?.PlayShutterBreak();
+                    _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.55f);
+                }
+            }
+        }
+
         private void Explode(Vector3 pos, float rad, float dmg, float kb)
         {
             AudioSynth.Instance?.PlayExplosion();
             _player.ScreenShake = Mathf.Min(1.1f, _player.ScreenShake + 0.30f);
             _horde.DamageInRadius(pos, rad, dmg, kb, false);
+            TryDamageShutter(pos, rad, dmg);
         }
 
         private void SpawnFirePool(Vector3 pos, float rad, float dmgPerTick, bool blueNapalm)

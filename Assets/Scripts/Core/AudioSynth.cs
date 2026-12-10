@@ -21,8 +21,11 @@ namespace LetThemEat.Core
         private AudioClip _crateClip;
         private AudioClip _bossClip;
         private AudioClip _explosionClip;
+        private AudioClip _clangClip;
+        private AudioClip _shutterBreakClip;
         private float _lastXpTime;
         private float _lastSplatTime;
+        private float _lastClangTime;
 
         private void Awake()
         {
@@ -40,6 +43,8 @@ namespace LetThemEat.Core
             _crateClip = MakeArpeggio(new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.085f, 0.45f);
             _bossClip = MakeSweep(0.45f, 140f, 55f, 0.75f, true);
             _explosionClip = MakeNoiseBurst(0.28f, 0.85f, 95f);
+            _clangClip = MakeMetallicClang(0.14f, 0.58f);
+            _shutterBreakClip = MakeShutterCrash(0.42f, 0.88f);
         }
 
         public void PlayShot(bool heavy = false)
@@ -62,6 +67,20 @@ namespace LetThemEat.Core
             _lastXpTime = Time.unscaledTime;
             _source.pitch = Random.Range(0.95f, 1.35f);
             _source.PlayOneShot(_xpClip, 0.22f);
+        }
+
+        public void PlayClang()
+        {
+            if (Time.unscaledTime - _lastClangTime < 0.04f) return;
+            _lastClangTime = Time.unscaledTime;
+            _source.pitch = Random.Range(0.90f, 1.24f);
+            _source.PlayOneShot(_clangClip, 0.48f);
+        }
+
+        public void PlayShutterBreak()
+        {
+            _source.pitch = Random.Range(0.92f, 1.06f);
+            _source.PlayOneShot(_shutterBreakClip, 0.78f);
         }
 
         public void PlayJump() => _source.PlayOneShot(_jumpClip, 0.35f);
@@ -146,6 +165,51 @@ namespace LetThemEat.Core
                 }
             }
             var clip = AudioClip.Create("arp", total, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeMetallicClang(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                p1 += 2f * Mathf.PI * Mathf.Lerp(1520f, 1380f, t) / sr;
+                p2 += 2f * Mathf.PI * 2380f / sr;
+                p3 += 2f * Mathf.PI * 3810f / sr;
+                float env = Mathf.Pow(1f - t, 3.0f);
+                float click = t < 0.08f ? (Random.value * 2f - 1f) * (1f - t / 0.08f) * 0.65f : 0f;
+                float ring = Mathf.Sin(p1) * 0.45f + Mathf.Sin(p2) * 0.35f + Mathf.Sin(p3) * 0.25f;
+                data[i] = Mathf.Clamp((ring + click) * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("clang", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeShutterCrash(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pBass = 0f, pMid = 0f, pHigh = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                pBass += 2f * Mathf.PI * Mathf.Lerp(175f, 46f, t) / sr;
+                pMid += 2f * Mathf.PI * Mathf.Lerp(820f, 440f, t) / sr;
+                pHigh += 2f * Mathf.PI * Mathf.Lerp(1920f, 1180f, t) / sr;
+                float rattle = 0.65f + 0.35f * Mathf.Abs(Mathf.Sin(t * 28f * Mathf.PI));
+                float env = Mathf.Pow(1f - t, 1.55f) * rattle;
+                float noise = (Random.value * 2f - 1f) * 0.55f;
+                float metal = Mathf.Sin(pBass) * 0.55f + Mathf.Sin(pMid) * 0.32f + Mathf.Sin(pHigh) * 0.24f;
+                data[i] = Mathf.Clamp((metal + noise) * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("shutter_crash", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

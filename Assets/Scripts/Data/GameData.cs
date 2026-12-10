@@ -6,10 +6,10 @@ namespace LetThemEat.Data
     public enum Rarity
     {
         Common,
-        Uncommon,
-        Rare,
-        Epic,
-        Legendary
+        Decent,
+        Good,
+        Nice,
+        OhWow
     }
 
     public enum WeaponId
@@ -50,7 +50,16 @@ namespace LetThemEat.Data
         VampireSmoothie,
         NitroCartWheels,
         GoldenBuffet,
-        VipMallPass
+        VipMallPass,
+        GunsTrikimbo,       // 3rd gut arm copying weapon (crudely drawn MW2 Xbox 360 box!)
+        BrassKnuckles,      // +12% Damage, +18% Knockback, +4 Thorns (pairs w/ Guns Trikimbo Lv.3+ -> Guns Goro!)
+
+        // --- 5 Item + Item HackJob Evolved Items ---
+        ChromeInfernoInhaler, // SilverSpraypaint + LighterFluid (Lv.2+)
+        OverchargedTaserRig,  // CarBattery + DuctTape (Lv.2+)
+        TurboHeelys,          // BouncySneakers + EnergySlushie (Lv.2+)
+        DuctTapeAimbotScope,  // DoubleStackMag + CrackedBinoculars (Lv.2+)
+        GunsGoro              // GunsTrikimbo (Lv.3+) + BrassKnuckles (Lv.3+) -> 4 Arms!
     }
 
     public enum StatTomeId
@@ -70,12 +79,25 @@ namespace LetThemEat.Data
         {
             switch (r)
             {
-                case Rarity.Common:    return new Color(0.56f, 0.85f, 0.45f);
-                case Rarity.Uncommon:  return new Color(0.32f, 0.72f, 1.00f);
-                case Rarity.Rare:      return new Color(0.68f, 0.42f, 1.00f);
-                case Rarity.Epic:      return new Color(1.00f, 0.34f, 0.56f);
-                case Rarity.Legendary: return new Color(1.00f, 0.80f, 0.18f);
-                default:               return Color.white;
+                case Rarity.Common: return new Color(0.945f, 0.961f, 0.976f); // White  #f1f5f9
+                case Rarity.Decent: return new Color(0.290f, 0.871f, 0.502f); // Green  #4ade80
+                case Rarity.Good:   return new Color(0.220f, 0.741f, 0.973f); // Blue   #38bdf8
+                case Rarity.Nice:   return new Color(0.753f, 0.518f, 0.988f); // Purple #c084fc
+                case Rarity.OhWow:  return new Color(0.984f, 0.573f, 0.235f); // Orange #fb923c
+                default:            return new Color(0.945f, 0.961f, 0.976f);
+            }
+        }
+
+        public static string GetLabel(Rarity r)
+        {
+            switch (r)
+            {
+                case Rarity.Common: return "Common";
+                case Rarity.Decent: return "Decent";
+                case Rarity.Good:   return "Good";
+                case Rarity.Nice:   return "Nice";
+                case Rarity.OhWow:  return "Oh wow.";
+                default:            return "Common";
             }
         }
 
@@ -83,12 +105,12 @@ namespace LetThemEat.Data
         {
             switch (r)
             {
-                case Rarity.Common:    return 1.0f;
-                case Rarity.Uncommon:  return 1.35f;
-                case Rarity.Rare:      return 1.75f;
-                case Rarity.Epic:      return 2.25f;
-                case Rarity.Legendary: return 3.0f;
-                default:               return 1.0f;
+                case Rarity.Common: return 1.0f;
+                case Rarity.Decent: return 1.35f;
+                case Rarity.Good:   return 1.75f;
+                case Rarity.Nice:   return 2.25f;
+                case Rarity.OhWow:  return 3.0f;
+                default:            return 1.0f;
             }
         }
     }
@@ -151,6 +173,17 @@ namespace LetThemEat.Data
         public Color iconColor = Color.white;
         public bool isHackJobCatalyst;
         public WeaponId pairsWithWeapon;
+        public bool isHackJobItem;
+    }
+
+    [Serializable]
+    public class ItemHackJobRecipe
+    {
+        public ItemId ingredientA;
+        public ItemId ingredientB;
+        public ItemId resultItem;
+        public int requiredItemALevel = 2;
+        public int requiredItemBLevel = 2;
     }
 
     [Serializable]
