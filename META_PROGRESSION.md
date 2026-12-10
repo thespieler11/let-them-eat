@@ -47,7 +47,10 @@ Design for it now, build after bones & map (but do the `Players[]` refactor duri
 - Security room lobby shows 1–4 chairs/slots; each player picks a survivor at the locker.
 - Engineering implication: refactor "the player" into a `Players[]` list early (camera, HUD split-in-corners, drafts, nav targeting nearest player). **Do this refactor during the bones & map work, even before co-op ships**, so we don't have to rewrite later.
 
-## Open questions for the user
-1. Co-op count: 2 or up to 4? Local only at first?
-2. Shared vs per-player XP/level-ups?
-3. Do downed players revive via ally, or via a "Security Room respawn" at the next cleared room?
+## Co-op decisions (user-confirmed 2026-12-10)
+1. **Max 2 players** (local couch co-op, 1 screen, 2 controllers). Steam Remote Play Together = bonus.
+2. **XP / level-ups are SHARED** (one team XP bar and level). **Host's choice** on level-up drafts: the host (P1) makes the draft pick for the team. (Reading of the user's note — confirm if they meant host picks the *mode* instead.) Each player still has their own 2 weapons / 4 items / small pickups; drafts offer choices relevant to the player being upgraded (alternating or host-assigned — tunable).
+3. **Revive = spend Mall Bucks.** A downed/dead player is revived by paying the *same* Mall Bucks used for Storefront Rentals/unlocks in the security room. The price is **cheap but real** (tunable, e.g. a small base cost that rises slightly per revive in the same run). Spending it is deliberately a **progress detriment** (less money to unlock things), so reviving has a meaningful cost. Money is deducted from the persistent account balance at the moment of revive (no revive if balance too low). If both players are down and no one can/will pay, the run ends.
+   - UX: downed player shows a "REVIVE — 🪙 N" prompt at their body (either player can confirm / host confirms); revive restores partial HP, brief invulnerability.
+   - Food Courts still heal each player separately; no passive regen (except Hunky Suit).
+
