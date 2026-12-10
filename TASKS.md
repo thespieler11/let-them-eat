@@ -94,3 +94,4 @@
    - Meta-progression + Security Room hub + couch co-op — design draft in `META_PROGRESSION.md` (Mall Bucks, Storefront Rentals that get deluxe per level, Codex station, survivor unlocks, challenges, couch co-op; needs `Players[]` refactor during bones & map work).
    - **Local couch co-op is a CORE PILLAR** (user-confirmed); Steam Remote Play Together is a bonus. Players[] refactor must happen during bones & map.
    - Co-op decisions: max 2 local players; shared XP (host picks level-ups); revive costs Mall Bucks (NOT cheap — a real progress detriment). See META_PROGRESSION.md.
+   - Co-op: weapons/items/pickups are a SHARED team loadout (same for both players); per-player = position, HP, aim mode, Segway, revive state.
