@@ -36,9 +36,9 @@ These rules apply automatically to every task in this repository so development 
 - Never bury balance or feel numbers as scattered magic numbers inside combat loops or UI code.
 - Keep tunable values cleanly structured in **`Assets/Scripts/Data/GameDatabase.cs`** / **`GameData.cs`** ScriptableObjects (and matching config tables in `WebPrototype/index.html`):
   - Weapon & HackJob damage, fire cooldowns, projectile speed, pierce, knockback, area
-  - Survivor base HP, move speed, jump count, passive scaling
+  - Survivor base HP, move speed, hop height / jump count (`0` extra jumps by default), fall-damage resistance, passive scaling
   - Enemy & miniboss HP, speed, damage, breach spawn scaling
-  - Security shutter HP (`360 HP`), Food Court heal values (`+25` / `+35` / `+40` / `+50 HP`), and cheeky rarity multipliers (`1.0x` → `3.0x`)
+  - Security shutter HP (`360 HP`), Food Court heal values (`+25` / `+35` / `+40` / `+50 HP`), low obstacle heights (`0.78u` planters, `0.85u` fountain rim, `0.92u` 2F railings), 2F fall-damage threshold (`drop >= 3.2u`, ~`18–20` HP before cushioning), and cheeky rarity multipliers (`1.0x` → `3.0x`)
 
 ---
 
@@ -56,7 +56,10 @@ Always read `DESIGN_NOTES.md` and `AGENTS.md` before making architectural or gam
 5. **Zero Passive HP Regen & Finite Food Court Healing:**
    - Survivors have **zero passive HP regen**, **zero lifesteal/kill-healing**, and **zero free instant heals** from Max HP items or tomes.
    - The 2 dedicated **Food Courts** (`1F` & `2F`) must have **strictly ZERO Store Chests / ZERO Risk Shrines** and stock finite one-time food pickups that are **never wasted at full HP** (`HP < MaxHP` check) and vanish permanently once eaten.
-6. **Manual Twin-Stick Aiming:** Keep elevated `48°` camera + manual 360° aiming & firing (`WASD` move, mouse cursor / arrow keys / right-stick aim+fire, `Q`/`E`/RMB camera yaw, `Space` multi-jump, `Shift`/`Ctrl` escalator slide, `F` to breach Double Glass Mall Doors).
+6. **Manual Twin-Stick Aiming & Grounded Mild Hop / 2F Fall Damage:**
+   - Keep elevated `48°` camera + manual 360° aiming & firing (`WASD` move, mouse cursor / arrow keys / right-stick aim+fire, `Q`/`E`/RMB camera yaw, `Shift`/`Ctrl` escalator slide, `F` to breach Double Glass Mall Doors).
+   - **Mild Grounded Hop (`Space`):** Single low hop (~`1.38` units apex; `0` extra jumps by default on all 4 survivors) tuned to vault low mall obstacles — **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2nd-floor balcony railings (`0.92u`)** — never floaty multi-jump moon physics. Keep player spawns clear of the Grand Court Fountain rim.
+   - **2nd-Floor Fall Damage:** Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`) deals tactical Fall Damage (~`18–20` HP before sneaker cushioning — meaningful under zero passive regen & finite Food Court healing). Normal flat hops and fountain/planter hops MUST deal `0` fall damage. Mobility footwear stays grounded & cushioned: **Bouncy Mall Sneakers** (`+14%` Move Speed, `+10%` Hop Height, `-25%` Fall Damage), **Nitro Cart Wheels** (`+35%` Airborne Damage, `+20%` Slide Boost, `-30%` Fall Damage), and **Turbo Heelys** (blazing speed, `-50%` Fall Damage, `+35%` Airborne Damage, `+1` short mid-air hop).
 7. **Preserve Signature Comedy & Hooks:** Keep canonical icon gags intact (**Silver Spraypaint** with crinkled brown paper bag, **Guns Trikimbo** crude *MW2* Xbox 360 box parody, **Guns Goro** 4-armed smoking-guns torso) and never strip unrelated comments or `TODO(Backrooms)` hooks.
 
 ---

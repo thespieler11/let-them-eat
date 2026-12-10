@@ -163,6 +163,8 @@ namespace LetThemEat.Mall
         private GameObject _mallRoot;
         private Shader _litShader;
         private Shader _floorShader;
+        private Transform _fountainWaterTransform;
+        private Transform _fountainJetTransform;
 
         // Realistic shopping mall architectural & color-temperature lighting palette
         private static readonly Color BrightWhiteLightColor = new Color(0.941f, 0.969f, 1.000f); // #F0F7FF (6000K crisp retail)
@@ -225,6 +227,8 @@ namespace LetThemEat.Mall
             ZombieSpawnPoints.Clear();
             LastHitShutter = null;
             LastHitShutterTimer = 0f;
+            _fountainWaterTransform = null;
+            _fountainJetTransform = null;
 
             _litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _floorShader = Shader.Find("LetThemEat/RealisticMallFloorURP");
@@ -250,6 +254,9 @@ namespace LetThemEat.Mall
                 new Vector3(11f, 0.05f, 11f),
                 new Color(0.54f, 0.60f, 0.64f), BrightWhiteLightColor, smoothness: 0.92f, tileScale: 0.75f, ceilingStripIntensity: 0.80f,
                 groutColor: new Color(0.32f, 0.36f, 0.40f));
+
+            // Grand Court Center Fountain at (0, 0) — low stone border rim (MaxY = 0.85f) that players can walk around OR mild-hop right over!
+            BuildGrandCourtFountain();
 
             // 4 Grand Court Support Columns spanning both stories (architectural plaster + dark granite baseboards)
             for (int i = 0; i < 4; i++)
@@ -289,10 +296,13 @@ namespace LetThemEat.Mall
 
             // 4 Wide Sloped Brushed-Steel Escalators with sleek handrails connecting Floor 1 <-> Floor 2!
             Color escalatorRailTrim = new Color(0.76f, 0.78f, 0.82f);
-            BuildEscalator(5.5f, 16f, -15f, -3f, 2, escalatorRailTrim);   // Ascends +Z to North Balcony
-            BuildEscalator(-16f, -5.5f, 3f, 15f, 3, escalatorRailTrim);   // Ascends -Z to South Balcony
-            BuildEscalator(3f, 15f, 5.5f, 16f, 0, escalatorRailTrim);     // Ascends +X to East Balcony
-            BuildEscalator(-15f, -3f, -16f, -5.5f, 1, escalatorRailTrim); // Ascends -X to West Balcony
+            BuildEscalator(5.5f, 16f, -15f, -3f, 2, escalatorRailTrim);   // Ascends +Z to East Balcony
+            BuildEscalator(-16f, -5.5f, 3f, 15f, 3, escalatorRailTrim);   // Ascends -Z to West Balcony
+            BuildEscalator(3f, 15f, 5.5f, 16f, 0, escalatorRailTrim);     // Ascends +X to North/East Balcony
+            BuildEscalator(-15f, -3f, -16f, -5.5f, 1, escalatorRailTrim); // Ascends -X to South/West Balcony
+
+            // 2F Inner Glass Balcony Railings along atrium edges (gaps at escalator landings; hop over to drop to 1F!)
+            BuildUpperBalconyRailings();
 
             // 3. Four Randomized Concourse Wings (Floor 1)
             float wingHalfW = 7.6f;
@@ -308,6 +318,9 @@ namespace LetThemEat.Mall
             CreateFloorBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(5.8f, 0.04f, southLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
             CreateFloorBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 5.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
             CreateFloorBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 5.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+
+            // 4 Low Hoppable Mall Planters/Benches centered along the wide concourses (clear of doorways, Food Courts & escalators)
+            BuildConcoursePlanters();
 
             // Glowing bright-white ceiling fixture trim bars along concourses & Grand Court mezzanine perimeter
             BuildConcourseCeilingFixtures(atr, wingHalfW, northLen, southLen, eastLen, westLen);
@@ -1164,6 +1177,18 @@ namespace LetThemEat.Mall
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
 
+            if (_fountainWaterTransform != null)
+            {
+                float waveY = 0.28f + Mathf.Sin(Time.time * 2.4f) * 0.025f;
+                var wp = _fountainWaterTransform.position;
+                _fountainWaterTransform.position = new Vector3(wp.x, waveY, wp.z);
+            }
+            if (_fountainJetTransform != null)
+            {
+                float pulse = 1f + Mathf.Sin(Time.time * 6.5f) * 0.08f;
+                _fountainJetTransform.localScale = new Vector3(0.32f, 1.35f * pulse, 0.32f);
+            }
+
             if (LastHitShutterTimer > 0f)
             {
                 LastHitShutterTimer = Mathf.Max(0f, LastHitShutterTimer - dt);
@@ -1716,6 +1741,215 @@ namespace LetThemEat.Mall
             CreateBox("CafeteriaStoolPostL", floorPos + new Vector3(-stoolOff, 0.22f, 0f), new Vector3(0.09f, 0.40f, 0.09f), legCol, metallic: 0.6f);
             CreateBox("CafeteriaStoolR", floorPos + new Vector3(stoolOff, 0.44f, 0f), new Vector3(0.36f, 0.09f, 0.36f), seatCol, smoothness: 0.45f);
             CreateBox("CafeteriaStoolPostR", floorPos + new Vector3(stoolOff, 0.22f, 0f), new Vector3(0.09f, 0.40f, 0.09f), legCol, metallic: 0.6f);
+        }
+
+        private void BuildGrandCourtFountain()
+        {
+            // 5.6 x 5.6 square outer stone border rim (MinY = 0f, MaxY = 0.85f) centered at (0, 0)
+            const float half = 2.8f;
+            const float rimT = 0.56f;
+            const float rimH = 0.85f;
+            float innerHalf = half - rimT; // 2.24f
+
+            Color stoneRim = new Color(0.84f, 0.81f, 0.75f);
+            Color stoneCap = new Color(0.90f, 0.88f, 0.84f);
+            Color basinFloor = new Color(0.11f, 0.30f, 0.42f);
+            Color aquaGlow = new Color(0.24f, 0.84f, 1.00f);
+
+            // 4 Hoppable stone rim WallBoxes (walk around OR mild-hop straight over!)
+            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = innerHalf, MaxZ = half, MinY = 0f, MaxY = rimH, IsStoreWall = false });
+            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = -half, MaxZ = -innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false });
+            Walls.Add(new WallBox { MinX = innerHalf, MaxX = half, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false });
+            Walls.Add(new WallBox { MinX = -half, MaxX = -innerHalf, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false });
+
+            // Center stone jet pedestal (also low enough at 0.85f to hop straight over if vaulting across!)
+            Walls.Add(new WallBox { MinX = -0.42f, MaxX = 0.42f, MinZ = -0.42f, MaxZ = 0.42f, MinY = 0f, MaxY = rimH, IsStoreWall = false });
+
+            // Visual stone rim segments + polished overhanging coping lips
+            float rimMid = half - rimT * 0.5f;
+            CreateBox("FountainRimN", new Vector3(0f, rimH * 0.5f, rimMid), new Vector3(half * 2f, rimH, rimT), stoneRim, smoothness: 0.48f);
+            CreateBox("FountainRimS", new Vector3(0f, rimH * 0.5f, -rimMid), new Vector3(half * 2f, rimH, rimT), stoneRim, smoothness: 0.48f);
+            CreateBox("FountainRimE", new Vector3(rimMid, rimH * 0.5f, 0f), new Vector3(rimT, rimH, innerHalf * 2f), stoneRim, smoothness: 0.48f);
+            CreateBox("FountainRimW", new Vector3(-rimMid, rimH * 0.5f, 0f), new Vector3(rimT, rimH, innerHalf * 2f), stoneRim, smoothness: 0.48f);
+
+            // Polished stone coping top caps
+            float capY = rimH - 0.03f;
+            CreateBox("FountainCapN", new Vector3(0f, capY, rimMid), new Vector3(half * 2f + 0.14f, 0.08f, rimT + 0.14f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainCapS", new Vector3(0f, capY, -rimMid), new Vector3(half * 2f + 0.14f, 0.08f, rimT + 0.14f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainCapE", new Vector3(rimMid, capY, 0f), new Vector3(rimT + 0.14f, 0.08f, innerHalf * 2f + 0.14f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainCapW", new Vector3(-rimMid, capY, 0f), new Vector3(rimT + 0.14f, 0.08f, innerHalf * 2f + 0.14f), stoneCap, smoothness: 0.72f);
+
+            // Dark granite outer toe-kick base skirt
+            CreateBox("FountainBaseN", new Vector3(0f, 0.10f, half + 0.03f), new Vector3(half * 2f + 0.12f, 0.20f, 0.08f), DarkGraniteBaseboard, smoothness: 0.70f);
+            CreateBox("FountainBaseS", new Vector3(0f, 0.10f, -half - 0.03f), new Vector3(half * 2f + 0.12f, 0.20f, 0.08f), DarkGraniteBaseboard, smoothness: 0.70f);
+            CreateBox("FountainBaseE", new Vector3(half + 0.03f, 0.10f, 0f), new Vector3(0.08f, 0.20f, half * 2f + 0.12f), DarkGraniteBaseboard, smoothness: 0.70f);
+            CreateBox("FountainBaseW", new Vector3(-half - 0.03f, 0.10f, 0f), new Vector3(0.08f, 0.20f, half * 2f + 0.12f), DarkGraniteBaseboard, smoothness: 0.70f);
+
+            // Deep slate-blue tiled basin floor + underwater aqua rim accent strips
+            CreateBox("FountainBasinFloor", new Vector3(0f, 0.09f, 0f), new Vector3(innerHalf * 2f + 0.06f, 0.08f, innerHalf * 2f + 0.06f), basinFloor, smoothness: 0.85f);
+            CreateBox("FountainLightRingN", new Vector3(0f, 0.20f, innerHalf - 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.08f), aquaGlow, emissiveStrength: 1.05f);
+            CreateBox("FountainLightRingS", new Vector3(0f, 0.20f, -innerHalf + 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.08f), aquaGlow, emissiveStrength: 1.05f);
+            CreateBox("FountainLightRingE", new Vector3(innerHalf - 0.06f, 0.20f, 0f), new Vector3(0.08f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: 1.05f);
+            CreateBox("FountainLightRingW", new Vector3(-innerHalf + 0.06f, 0.20f, 0f), new Vector3(0.08f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: 1.05f);
+
+            // Shimmering translucent blue water basin at Y = 0.28f
+            Material waterMat = CreateGlassMaterial(new Color(0.14f, 0.68f, 0.96f, 0.56f));
+            var waterGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            waterGo.name = "GrandCourtFountainWater";
+            waterGo.transform.SetParent(_mallRoot.transform, false);
+            waterGo.transform.position = new Vector3(0f, 0.28f, 0f);
+            waterGo.transform.localScale = new Vector3(innerHalf * 2f + 0.04f, 0.14f, innerHalf * 2f + 0.04f);
+            var waterCol = waterGo.GetComponent<Collider>();
+            if (waterCol != null) Destroy(waterCol);
+            waterGo.GetComponent<MeshRenderer>().sharedMaterial = waterMat;
+            _fountainWaterTransform = waterGo.transform;
+
+            // Center tiered stone pillar & shimmering aqua water jet plume
+            CreateBox("FountainCenterPedestal", new Vector3(0f, 0.425f, 0f), new Vector3(0.84f, 0.85f, 0.84f), stoneRim, smoothness: 0.56f);
+            CreateBox("FountainCenterTier", new Vector3(0f, 0.96f, 0f), new Vector3(0.56f, 0.22f, 0.56f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainNozzle", new Vector3(0f, 1.14f, 0f), new Vector3(0.24f, 0.16f, 0.24f), new Color(0.70f, 0.74f, 0.78f), smoothness: 0.75f, metallic: 0.82f);
+
+            var jetGo = CreateBox("FountainCenterJetPlume", new Vector3(0f, 1.85f, 0f), new Vector3(0.32f, 1.35f, 0.32f), new Color(0.56f, 0.92f, 1.00f), emissiveStrength: 0.95f, smoothness: 0.92f);
+            _fountainJetTransform = jetGo.transform;
+            CreateBox("FountainSprayCrown", new Vector3(0f, 2.55f, 0f), new Vector3(0.76f, 0.24f, 0.76f), new Color(0.80f, 0.96f, 1.00f), emissiveStrength: 0.85f, smoothness: 0.90f);
+        }
+
+        private void BuildConcoursePlanters()
+        {
+            // 4 Low Hoppable Mall Planters/Benches (MinY = 0f, MaxY = 0.78f) centered in the 4 wide concourses
+            // Placed at +/-28.5 along each concourse centerline: completely clear of doorways (+/-7.6), Food Courts, escalators (<=16), and wing-end exits (>=38)!
+            BuildPlanterBench(new Vector3(0f, 0f, 28.5f), alongZ: true);
+            BuildPlanterBench(new Vector3(0f, 0f, -28.5f), alongZ: true);
+            BuildPlanterBench(new Vector3(28.5f, 0f, 0f), alongZ: false);
+            BuildPlanterBench(new Vector3(-28.5f, 0f, 0f), alongZ: false);
+        }
+
+        private void BuildPlanterBench(Vector3 center, bool alongZ)
+        {
+            const float maxY = 0.78f;
+            float sizeX = alongZ ? 1.6f : 4.6f;
+            float sizeZ = alongZ ? 4.6f : 1.6f;
+
+            Walls.Add(new WallBox
+            {
+                MinX = center.x - sizeX * 0.5f,
+                MaxX = center.x + sizeX * 0.5f,
+                MinZ = center.z - sizeZ * 0.5f,
+                MaxZ = center.z + sizeZ * 0.5f,
+                MinY = 0f,
+                MaxY = maxY,
+                IsStoreWall = false
+            });
+
+            Color curbStone = new Color(0.80f, 0.77f, 0.71f);
+            Color woodBench = new Color(0.60f, 0.38f, 0.20f);
+            Color soilDark  = new Color(0.24f, 0.17f, 0.12f);
+            Color shrubMain = new Color(0.18f, 0.56f, 0.28f);
+            Color shrubHi   = new Color(0.28f, 0.72f, 0.36f);
+
+            // Stone planter body & dark granite toe-kick
+            CreateBox("MallPlanterBase", new Vector3(center.x, 0.09f, center.z), new Vector3(sizeX + 0.06f, 0.18f, sizeZ + 0.06f), DarkGraniteBaseboard, smoothness: 0.68f);
+            CreateBox("MallPlanterCurb", new Vector3(center.x, 0.39f, center.z), new Vector3(sizeX * 0.76f, 0.72f, sizeZ * 0.96f), curbStone, smoothness: 0.45f);
+            CreateBox("MallPlanterSoil", new Vector3(center.x, 0.72f, center.z), new Vector3(sizeX * 0.64f, 0.08f, sizeZ * 0.86f), soilDark, smoothness: 0.12f);
+
+            // Warm wooden mall bench slats running along both long sides at seating height (Y = 0.44f)
+            float seatOffset = (alongZ ? sizeX : sizeZ) * 0.5f - 0.16f;
+            float seatLen = (alongZ ? sizeZ : sizeX) - 0.30f;
+            for (int side = -1; side <= 1; side += 2)
+            {
+                Vector3 seatPos = alongZ
+                    ? new Vector3(center.x + side * seatOffset, 0.44f, center.z)
+                    : new Vector3(center.x, 0.44f, center.z + side * seatOffset);
+                Vector3 seatScale = alongZ
+                    ? new Vector3(0.36f, 0.10f, seatLen)
+                    : new Vector3(seatLen, 0.10f, 0.36f);
+                CreateBox("MallBenchSeat", seatPos, seatScale, woodBench, smoothness: 0.42f);
+            }
+
+            // Compact stylized low greenery bushes tucked cleanly along the planter spine (stays low & vaultable!)
+            for (int i = -1; i <= 1; i++)
+            {
+                float off = i * 1.25f;
+                Vector3 shrubPos = alongZ
+                    ? new Vector3(center.x, 0.88f, center.z + off)
+                    : new Vector3(center.x + off, 0.88f, center.z);
+                float h = (i == 0) ? 0.34f : 0.26f;
+                float w = (i == 0) ? 0.86f : 0.72f;
+                CreateBox("MallPlanterShrub", shrubPos, new Vector3(w, h, w), i == 0 ? shrubHi : shrubMain, smoothness: 0.20f);
+            }
+        }
+
+        private void BuildUpperBalconyRailings()
+        {
+            // 2F Inner Glass Balcony Railings (MinY = SecondFloorY, MaxY = SecondFloorY + 0.92f)
+            // Protect every exposed inner atrium edge while leaving generous open gaps at all 4 escalator landings!
+            const float thick = 0.28f;
+            Material glassMat = CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
+
+            // North Balcony inner edge (Z = 16): gap X in [10, 16] for Escalator 3 (+X) high landing
+            BuildGlassBalconyRailing(-16.0f, 10.0f, 16.0f, 16.0f + thick, alongX: true, glassMat);
+
+            // South Balcony inner edge (Z = -16): gap X in [-16, -10] for Escalator 4 (-X) high landing
+            BuildGlassBalconyRailing(-10.0f, 16.0f, -16.0f - thick, -16.0f, alongX: true, glassMat);
+
+            // East Balcony inner edge (X = 16): gaps Z in [-8.5, -2.0] (Escalator 1 top) and Z in [5.5, 16.0] (Escalator 3 top open exit)
+            BuildGlassBalconyRailing(16.0f, 16.0f + thick, -16.0f, -8.5f, alongX: false, glassMat);
+            BuildGlassBalconyRailing(16.0f, 16.0f + thick, -2.0f, 5.5f, alongX: false, glassMat);
+
+            // West Balcony inner edge (X = -16): gaps Z in [-16.0, -5.5] (Escalator 4 top open exit) and Z in [2.0, 8.5] (Escalator 2 top)
+            BuildGlassBalconyRailing(-16.0f - thick, -16.0f, -5.5f, 2.0f, alongX: false, glassMat);
+            BuildGlassBalconyRailing(-16.0f - thick, -16.0f, 8.5f, 16.0f, alongX: false, glassMat);
+        }
+
+        private void BuildGlassBalconyRailing(float minX, float maxX, float minZ, float maxZ, bool alongX, Material glassMat)
+        {
+            const float railH = 0.92f;
+            float baseY = SecondFloorY;
+
+            Walls.Add(new WallBox
+            {
+                MinX = minX,
+                MaxX = maxX,
+                MinZ = minZ,
+                MaxZ = maxZ,
+                MinY = baseY,
+                MaxY = baseY + railH,
+                IsStoreWall = false
+            });
+
+            float cx = (minX + maxX) * 0.5f;
+            float cz = (minZ + maxZ) * 0.5f;
+            float span = alongX ? (maxX - minX) : (maxZ - minZ);
+            Color brushedSteel = new Color(0.76f, 0.80f, 0.86f);
+            Color darkChannel  = new Color(0.24f, 0.27f, 0.32f);
+
+            // Bottom steel mounting shoe channel
+            Vector3 shoeScale = alongX ? new Vector3(span, 0.10f, 0.22f) : new Vector3(0.22f, 0.10f, span);
+            CreateBox("BalconyRailBaseShoe", new Vector3(cx, baseY + 0.05f, cz), shoeScale, darkChannel, smoothness: 0.58f, metallic: 0.78f);
+
+            // Translucent tempered glass panel
+            var pane = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            pane.name = "BalconyGlassPanel";
+            pane.transform.SetParent(_mallRoot.transform, false);
+            pane.transform.position = new Vector3(cx, baseY + 0.47f, cz);
+            pane.transform.localScale = alongX ? new Vector3(span - 0.08f, 0.74f, 0.08f) : new Vector3(0.08f, 0.74f, span - 0.08f);
+            var paneCol = pane.GetComponent<Collider>();
+            if (paneCol != null) Destroy(paneCol);
+            pane.GetComponent<MeshRenderer>().sharedMaterial = glassMat;
+
+            // Polished chrome top handrail bar at SecondFloorY + 0.88f
+            Vector3 topScale = alongX ? new Vector3(span + 0.06f, 0.08f, 0.18f) : new Vector3(0.18f, 0.08f, span + 0.06f);
+            CreateBox("BalconyTopHandrail", new Vector3(cx, baseY + railH - 0.04f, cz), topScale, brushedSteel, smoothness: 0.82f, metallic: 0.88f);
+
+            // Vertical brushed-steel stanchion posts at segment ends and evenly spaced intervals
+            int postSegments = Mathf.Max(1, Mathf.RoundToInt(span / 3.4f));
+            for (int i = 0; i <= postSegments; i++)
+            {
+                float frac = i / (float)postSegments;
+                float px = alongX ? Mathf.Lerp(minX + 0.07f, maxX - 0.07f, frac) : cx;
+                float pz = alongX ? cz : Mathf.Lerp(minZ + 0.07f, maxZ - 0.07f, frac);
+                CreateBox("BalconyStanchion", new Vector3(px, baseY + railH * 0.48f, pz), new Vector3(0.12f, railH - 0.04f, 0.12f), brushedSteel, smoothness: 0.76f, metallic: 0.85f);
+            }
         }
     }
 }

@@ -7,7 +7,7 @@
 
 ## 1. Pillars & Tone
 - **Realistic Glossy 90s Megamall × Stylized Arcade Chaos:** Polished porcelain/terrazzo concourse floors reflecting bright-white 6000K overhead lighting, clean architectural plaster walls with dark granite baseboards, distinct Warm White vs. Bright White per-store interiors spilling onto glossy tiles, and charming Megabonk × Zombieville 3D stylized survivors & zombies popping sharply against an evening twilight exterior.
-- **Kinetic 3D Movement (Megabonk DNA):** Multi-jumping over doorway swarms, slope-boosted escalator slides, and tactical balcony drops from Floor 2 down to Floor 1.
+- **Grounded 3D Movement & Verticality:** Crisp single **Mild Hop (`Space`)** vaulting over low mall obstacles (Grand Court fountain rim, concourse planters/benches, and 2F glass railings), slope-boosted escalator slides, and tactical Floor 2 → Floor 1 balcony drops carrying real **Fall Damage** risk.
 - **Skillful Twin-Stick Gunplay:** Manual 360° aiming and firing from an elevated overhead perspective so positioning, kiting, and doorway choke-points feel crisp and deliberate.
 - **Jury-Rigged "HackJob" Escalation (Survivor.io DNA):** Start with grounded hardware/mall-armory weapons; duct-tape mall catalysts onto them to evolve absurd, screen-melting contraptions.
 
@@ -53,26 +53,34 @@ Our visual identity hinges on a deliberate **Realistic Environment × Stylized C
 ## 2. 2-Story Procedural Megamall (Woodfield Mall / Mall of America Vibe)
 Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebPrototype/index.html`):
 - **Floor 1 (`Y = 0`):**
-  - **Grand Court Atrium:** Central skylight hub with fountain pad and 4 two-story support columns — high visibility, wide kiting lanes.
-  - **4 Randomized Concourse Wings (N/S/E/W):** Variable-length hallways lined with **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.).
-  - **Doorway Funnel Risk/Reward:** Every inline store holds a glowing cyan **Store Chest** tucked in the back. Ducking inside funnels the chasing horde straight through the storefront doorway — blast through, multi-jump over heads, or slide out!
+  - **Grand Court Atrium & Center Fountain:** Central skylight hub anchored by 4 two-story support columns and a centerpiece **`5.6 × 5.6` Grand Court Center Fountain** (stone border rim **`0.85u`**, shimmering translucent blue water basin, and center jet pillar). The rim blocks normal walking and routes zombies around it, while players can **mild-hop straight over it** with `Space`! Survivors spawn cleanly outside the fountain rim.
+  - **4 Randomized Concourse Wings (N/S/E/W):** Variable-length hallways lined with **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.) and **4–6 low decorative concourse planters/benches (`0.78u`)** that block grounded walking (and kite zombies around) while letting survivors hop right over them.
+  - **Doorway Funnel Risk/Reward:** Every inline store holds a glowing cyan **Store Chest** tucked in the back. Ducking inside funnels the chasing horde straight through the storefront doorway — blast through, hop over concourse planters or the fountain rim, or slide out!
 - **Floor 2 (`Y = 4.6`):**
-  - **Wrap-Around Mezzanine Balcony Ring:** Overlooks the entire Grand Court, housing **2F North & South Overlook Kiosk** chests.
-  - **4 Criss-Cross Sloped Escalators:** Connect Floor 1 ↔ Floor 2 along `+Z`, `-Z`, `+X`, and `-X`. Players can slide down escalators for massive Megabonk speed boosts or leap off upper railings to break pursuit; zombies also climb escalators to corner campers.
+  - **Wrap-Around Mezzanine Balcony Ring & Glass Railings (`0.92u`):** Overlooks the entire Grand Court, housing **2F North & South Overlook Kiosk** chests. Inner atrium edges are lined with **`0.92u` glass balcony railings** (with clean gaps at the 4 escalator landings) so players cannot accidentally walk off Floor 2 — bailing straight down to Floor 1 requires a deliberate `Space` hop over the railing.
+  - **4 Criss-Cross Sloped Escalators:** Connect Floor 1 ↔ Floor 2 along `+Z`, `-Z`, `+X`, and `-X`. Players can slide down escalators for safe, massive speed boosts or deliberately hop over upper railings to break pursuit at the cost of tactical **2F Fall Damage**; zombies also climb escalators to corner campers.
 - **Mall Radar (HUD):** Displays `1F` / `2F` floor badge, `DOORS BREACHED: X/4` tracker, inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), dedicated Food Court zones with bright green finite food markers (vanishing permanently once eaten), and the locked West-wing Backrooms door (yellow).
 
 ---
 
-## 3. Camera & Twin-Stick Controls
+## 3. Camera, Twin-Stick Controls & Grounded Hop Movement
 - **Elevated Above-Player Camera:** Angled ~`48°` pitch above the survivor so both stories, escalator sightlines, and incoming doorways stay readable. Rotate yaw freely with **`Q` / `E`** or **Right-Mouse Drag**.
 - **Controls:**
   - **`WASD`** — Move relative to camera yaw (Left Stick).
   - **Mouse Cursor + Hold Left-Click** — Raycasts onto the player's active floor plane (`Y = player.y + 0.8`) with a glowing 3D floor reticle and fires strictly toward your aim point (Right Stick).
   - **Arrow Keys** — Classic keyboard twin-stick aim + fire.
   - **`[AUTO-FIRE: OFF]` Toggle** *(WebPrototype HUD)* — Defaults to **OFF** for pure manual twin-stick play; optional toggle for relaxed one-handed playtesting.
-  - **`Space`** — Jump / Mid-Air Multi-Jump.
-  - **`Shift` / `Ctrl`** — Slope-boosted Escalator Slide.
+  - **`Space` — Mild Grounded Hop:** Single low, crisp hop (~`1.38` units apex; `vy = 8.8`, gravity `28`, `0` extra jumps by default on all 4 survivors) engineered to vault low mall obstacles cleanly — the **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2nd-floor balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics.
+  - **`Shift` / `Ctrl`** — Slope-boosted Escalator Slide (safe high-speed 2F → 1F descent).
   - **`F`** *(or clickable HUD prompt in WebPrototype)* — Breach nearby closed **Double Glass Mall Door** to unleash the banging exterior horde and trigger escalating Breach Spawner rewards.
+- **2nd-Floor Fall Damage (`drop >= 3.2u`):**
+  - Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`, typically `drop ≈ 5.8–6.0u`) deals tactical **Fall Damage** (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, roughly **`18–20` HP** before sneaker cushioning), paired with a heavy landing thud SFX, camera shake, and red **`-XX FALL!`** warning.
+  - **High-Stakes Trade-Off:** Because health does **not** regenerate passively and Food Court healing (`8–10` finite meals) is strictly limited, jumping a 2F railing is a genuine emergency cost compared to sliding safely down an escalator!
+  - **Zero Damage on Ground Hops:** Normal flat-ground hops and hopping over the Grand Court Fountain rim (`0.85u`) or concourse planters (`0.78u`) take **zero** fall damage.
+- **Cushioned Footwear & Grounded Mobility Items:**
+  - **`Bouncy Mall Sneakers`** *(Hardware Hatchet catalyst)* — `+14%` Move Speed, `+10%` Hop Height, and **`-25%` Fall Damage** (cushioned soles).
+  - **`Nitro Cart Wheels`** — `+35%` Airborne Damage, `+20%` Slide Boost, and **`-30%` Fall Damage**.
+  - **`Turbo Heelys`** *(Item+Item HackJob: `Bouncy Mall Sneakers Lv. 2+` + `Neon Energy Slushie Lv. 2+`)* — Blazing speed (`+25%` Move Speed), **`-50%` Fall Damage**, `+35%` Airborne Damage, and **`+1` short mid-air hop** (fast, cushioned, and grounded).
 
 ---
 
@@ -118,7 +126,7 @@ Used for **all** weapon and item upgrades across chests and level-ups:
 | 1 | **Pump Shotgun** | **Silver Spraypaint** *(+28 Max HP; no instant heal)* | **Dragon's Breath Shotgun** | Duct-taped aerosol igniter firing piercing magnesium blasts + flaming ember puddles |
 | 2 | **Six-Shooter Revolver** | **12V Car Battery** *(+15% Attack Speed)* | **Volt-Fanner Rail Revolver** | Jumper-cabled .357 fanning 5× ricocheting slugs + chain lightning arcs |
 | 3 | **Shock Baton** | **Heavy-Duty Duct Tape** *(+22% Area & +18% Knockback)* | **Tesla Riot Pole** | Three batons taped to a broomstick — huge shock rings + 4 orbiting arc coils |
-| 4 | **Hardware Hatchet** | **Bouncy Mall Sneakers** *(+1 Extra Jump & +10% Speed)* | **Chainsaw Boomerang** | Wide shredding storm of zip-tied mini-chainsaws ripping through hallways |
+| 4 | **Hardware Hatchet** | **Bouncy Mall Sneakers** *(+14% Speed, +10% Hop Height, -25% Fall Dmg)* | **Chainsaw Boomerang** | Wide shredding storm of zip-tied mini-chainsaws ripping through hallways |
 | 5 | **9mm SMG** | **Taped Double-Mag** *(+1 Projectile Count)* | **Twin-Taped Bullet Hose** | Two SMGs taped side-by-side unleashing twin torrents of piercing lead |
 | 6 | **Hunting Rifle** | **Cracked Binoculars** *(+14% Crit & +25% Crit Dmg)* | **Anti-Materiel Mall Cannon** | Corridor-piercing explosive .50-cal blasts detonating on every hit |
 | 7 | **Framing Nail Gun** | **Rusty Prybar** *(+18% Damage & +30% Boss Dmg)* | **Rebar Gatling Nailer** | Overpressurized compressor launching explosive boss-shredding rebar salvos |
@@ -131,7 +139,7 @@ Used for **all** weapon and item upgrades across chests and level-ups:
 |---|---|---|---|---|
 | 1 | **Silver Spraypaint** *(Lv. 2+)* | **Lighter Fluid Can** *(Lv. 2+)* | **Chrome Inferno Inhaler** | `+60 Max HP` *(no instant heal)*, fiery blast on kill & damage |
 | 2 | **12V Car Battery** *(Lv. 2+)* | **Heavy-Duty Duct Tape** *(Lv. 2+)* | **Overcharged Taser Rig** | `+28% Atk Speed`, `+25% Size/Area`, chain-lightning arcs |
-| 3 | **Bouncy Mall Sneakers** *(Lv. 2+)* | **Neon Energy Slushie** *(Lv. 2+)* | **Turbo Heelys** | `+2 Extra Jumps`, `+25% Speed`, `+35% Airborne Damage` |
+| 3 | **Bouncy Mall Sneakers** *(Lv. 2+)* | **Neon Energy Slushie** *(Lv. 2+)* | **Turbo Heelys** | `+25% Speed`, `-50% Fall Damage`, `+35% Airborne Damage`, `+1 Short Mid-Air Hop` |
 | 4 | **Taped Double-Mag** *(Lv. 2+)* | **Cracked Binoculars** *(Lv. 2+)* | **Duct-Tape Aimbot Scope** | `+2 Projectiles`, `+22% Crit Chance`, `+45% Crit Damage` |
 | 5 | **Guns Trikimbo** *(Lv. 3+)* | **Brass Knuckles** *(Lv. 3+)* | **Guns Goro** | Replaces gut arm with **lower Left & Right Goro arms** firing live duplicates of BOTH equipped weapons (`+10%` extra-arm dmg/lv) |
 
@@ -151,7 +159,7 @@ Used for **all** weapon and item upgrades across chests and level-ups:
 > - **Guns Trikimbo:** **Crudely drawn parody of the *Call of Duty: Modern Warfare 2* Xbox 360 game box** (bright lime-green Xbox 360 top banner, wonky white plastic box outline, crude blocky soldier in dusty tan, hand-scrawled `"MW2"` / `"360"` comic text).
 > - **Guns Goro:** Cheeky **4-armed Goro-style torso brandishing 4 smoking guns** (`IconGenerator.cs` & inline SVGs in `WebPrototype/index.html`).
 
-**Supporting Pool:** 8 Utility Mall Items (*Neon Energy Slushie*, *Mall Coupon Book*, *Berry Blast Smoothie*, *Nitro Cart Wheels*, *THE GOLDEN BUFFET*, *VIP Mall Pass*, *Guns Trikimbo*, *Brass Knuckles*) + 7 Stat Tomes (*Lead Seasoning*, *Trigger Finger*, *Second Helping*, *Mall Walker*, *Buffet Plate*, *Hoover*, *Chef's Kiss*).
+**Supporting Pool:** 8 Utility Mall Items (*Neon Energy Slushie*, *Mall Coupon Book*, *Berry Blast Smoothie*, *Nitro Cart Wheels* [`+35%` Airborne Dmg, `+20%` Slide Boost, `-30%` Fall Dmg], *THE GOLDEN BUFFET*, *VIP Mall Pass*, *Guns Trikimbo*, *Brass Knuckles*) + 7 Stat Tomes (*Lead Seasoning*, *Trigger Finger*, *Second Helping*, *Mall Walker*, *Buffet Plate*, *Hoover*, *Chef's Kiss*).
 
 ---
 

@@ -72,7 +72,9 @@ namespace LetThemEat.Core
         public float SlideBoost = 1f;
         public int BonusProjectiles = 0;
         public int BonusBounces = 0;
-        public int ExtraJumps = 1;
+        public int ExtraJumps = 0;
+        public float FallDamageResist = 0f;
+        public float JumpBoost = 0f;
         public float DeepFryerProcChance = 0f;
         public float MicrowaveChainChance = 0f;
         public float SkaterMomentumSpeed = 0f;
@@ -126,6 +128,8 @@ namespace LetThemEat.Core
             BonusProjectiles = 0;
             BonusBounces = 0;
             ExtraJumps = character.baseExtraJumps;
+            FallDamageResist = 0f;
+            JumpBoost = 0f;
             DeepFryerProcChance = 0f;
             MicrowaveChainChance = 0f;
             SkaterMomentumSpeed = 0f;
@@ -391,8 +395,9 @@ namespace LetThemEat.Core
                     KnockbackMult += 0.16f * m;
                     break;
                 case ItemId.BouncySneakers:
-                    ExtraJumps += (m >= 2.25f ? 2 : 1);
-                    MoveSpeed += 0.95f * m;
+                    MoveSpeed += (Character != null ? Character.baseMoveSpeed : 10f) * 0.14f * m;
+                    JumpBoost = Mathf.Clamp(JumpBoost + 0.10f * m, 0f, 0.45f);
+                    FallDamageResist = Mathf.Clamp(FallDamageResist + 0.25f * m, 0f, 0.75f);
                     break;
                 case ItemId.DoubleStackMag:
                     BonusProjectiles += (m >= 2.25f ? 2 : 1);
@@ -422,8 +427,9 @@ namespace LetThemEat.Core
                     MoveSpeed += (Character != null ? Character.baseMoveSpeed : 10f) * 0.10f * m;
                     break;
                 case ItemId.NitroCartWheels:
-                    AirborneDamageBonus += 0.28f * m;
-                    ExtraJumps += 1;
+                    AirborneDamageBonus += 0.35f * m;
+                    SlideBoost += 0.20f * m;
+                    FallDamageResist = Mathf.Clamp(FallDamageResist + 0.30f * m, 0f, 0.75f);
                     break;
                 case ItemId.GoldenBuffet:
                     BonusProjectiles += (m >= 2.25f ? 2 : 1);
@@ -471,17 +477,21 @@ namespace LetThemEat.Core
                 case ItemId.TurboHeelys:
                     if (isInitialForge)
                     {
-                        ExtraJumps += 2;
+                        ExtraJumps = Mathf.Max(ExtraJumps, 1);
                         MoveSpeed *= 1.25f;
                         AirborneDamageBonus += 0.35f;
                         SlideBoost += 0.25f;
+                        FallDamageResist = Mathf.Clamp(FallDamageResist + 0.50f, 0f, 0.75f);
+                        JumpBoost = Mathf.Clamp(JumpBoost + 0.12f, 0f, 0.45f);
                     }
                     else
                     {
-                        ExtraJumps += (m >= 1.75f ? 1 : 0);
-                        MoveSpeed += 1.15f * m;
+                        ExtraJumps = Mathf.Max(ExtraJumps, 1);
+                        MoveSpeed += 1.25f * m;
                         AirborneDamageBonus += 0.22f * m;
                         SlideBoost += 0.16f * m;
+                        FallDamageResist = Mathf.Clamp(FallDamageResist + 0.12f * m, 0f, 0.75f);
+                        JumpBoost = Mathf.Clamp(JumpBoost + 0.05f * m, 0f, 0.45f);
                     }
                     break;
                 case ItemId.DuctTapeAimbotScope:

@@ -8,7 +8,7 @@ Welcome, AI collaborator (Antigravity, Grok Bot, or future agent). Read this fil
 
 ## 1. Project Vision
 **Let. Them. Eat.** is a bright, cheeky, low-poly **3D zombie roguelite** combining:
-- **Megabonk-style 3D movement & verticality** (multi-jumping over doorway swarms, slope-boosted escalator sliding, 2nd-story balcony drop-escapes),
+- **Grounded 3D movement & verticality** (crisp mild-hop vaulting over the Grand Court fountain rim, concourse planters/benches, and 2F balcony railings, slope-boosted escalator sliding, and tactical 2nd-story balcony drop-escapes with fall damage),
 - **Classic Twin-Stick Shooter aiming** (high elevated camera, manual 360° aiming & firing), and
 - **Survivor.io-style "HackJob" weapon evolutions** (grounded everyday weapons duct-taped with mall catalysts into ridiculous over-the-top contraptions),
 all set inside a glossy, brightly lit, procedurally generated **2-story American Megamall** inspired by **Woodfield Mall** and **Mall of America**.
@@ -47,8 +47,8 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
 - **Rule:** Never introduce broken prefab references or mandatory external binary assets that break pressing Play from `GameBootstrap`.
 
 ### 2-Story Procedural Megamall (`MallGenerator.cs` + `MallNavGrid.cs`)
-- **Floor 1 (`Y = 0`):** Glossy marble/terrazzo Grand Court Atrium + 4 randomized concourse wings + enterable inline stores with neon signs, distinct `WarmWhite`/`BrightWhite` interior lighting spilling onto the concourse tiles, and Store Chests (raiding a store funnels chasing zombies through the doorway!).
-- **Floor 2 (`Y = 4.6f`):** Full wrap-around mezzanine balcony ring overlooking the Grand Court, connected by **4 wide criss-cross sloped escalators** (`+Z`, `-Z`, `+X`, `-X`) plus **2F North/South Overlook Kiosks**. Both players and zombies traverse escalators; players can jump off balconies down to Floor 1.
+- **Floor 1 (`Y = 0`):** Glossy marble/terrazzo Grand Court Atrium anchored by the hoppable **`5.6 × 5.6` Grand Court Center Fountain** (`0.85u` stone border rim + shimmering blue water basin + center jet pillar; player spawns clear of rim) + 4 randomized concourse wings with **4–6 low decorative planters/benches (`0.78u`)** + enterable inline stores with neon signs, distinct `WarmWhite`/`BrightWhite` interior lighting spilling onto the concourse tiles, and Store Chests (raiding a store funnels chasing zombies through the doorway!).
+- **Floor 2 (`Y = 4.6f`):** Full wrap-around mezzanine balcony ring overlooking the Grand Court, lined with **`0.92u` inner glass balcony railings** (with gaps at the 4 escalator landings so players cannot accidentally walk off Floor 2), connected by **4 wide criss-cross sloped escalators** (`+Z`, `-Z`, `+X`, `-X`) plus **2F North/South Overlook Kiosks**. Both players and zombies traverse escalators; players can deliberately mild-hop over 2F railings to drop to Floor 1 at the cost of tactical Fall Damage.
 - **2 SEARS-Style Anchor Department Stores (North & South wing ends):** Massive interiors with display pillars, a Store Chest, and a glowing crimson **Anchor Risk Shrine**. Walking into a Risk Shrine triggers a 24-zombie elite ambush + Miniboss for massive loot!
 - **4 Dead-End Double Glass Mall Doors & Escalating Breach Challenge (`MallGenerator.GlassDoors`, `OpenGlassDoor(int index)`, `HordeManager`):** Located at the East & West wing dead ends plus two exterior side mall vestibules. Each set features translucent tinted double glass panels, metallic frames, horizontal aluminum push-bars, an exterior vestibule pocket, and **12–16 visibly banging zombies** pressed against the outside glass (with subtle rattle). Pressing **`[F]`** nearby (or clicking the WebPrototype HUD prompt) bursts the panels open, unleashes the banging horde, turns the vestibule into a permanent **Active Breach Spawner**, increments `doorsBreached` (`0/4`→`4/4`), scales challenge (**`+45%` spawn rate**, **`+95` max active zombie cap**, higher Jogger/Mall Cop ratio, periodic breach surges), and rewards **`+25%` XP Gain**, **`+15%` Luck**, plus an immediate **Breach Supply Crate** drop (via `OnBossCrateDropped` in Unity). HUD tracks `DOORS BREACHED: X/4`; Radar shows closed doors in sky-blue/white and breached doors in pulsing crimson.
 - **Pinned Secret Backrooms Hook:** A locked yellow `"EMPLOYEES ONLY"` maintenance door sits cleanly on the side wall near the West wing (`MallGenerator.BackroomsDoorPosition`, clear of the West dead-end Double Glass Doors). See `DESIGN_NOTES.md` before building out its interior.
@@ -74,11 +74,16 @@ All new Unity shaders, procedural mall props, store rooms, enemy variants, VFX, 
   - **Unity 6:** `MallGenerator.FoodCourts` (`List<FoodCourtZone>`), `FoodCourtZone`, `LootManager.FoodPickups` (`List<FoodPickup>`), `FoodPickup`, and `AudioSynth.PlayChomp()`.
   - **WebGL2 (`WebPrototype/index.html`):** `mall.foodCourts`, `mall.foodPickups`, and `SFX.chomp()`.
 
-### Elevated Camera & Twin-Stick Controls (`PlayerController.cs`)
+### Elevated Camera, Twin-Stick Controls & Grounded Mild Hop (`PlayerController.cs`)
 - **Camera:** High elevated view (`48°` pitch), rotatable via `Q`/`E` or Right-Mouse drag.
 - **Move (Left Stick):** `WASD` relative to camera yaw.
 - **Aim & Shoot (Right Stick):** Mouse cursor raycasts onto the player's current floor plane (`Y = player.y + 0.8f`) with a rotating 3D floor reticle; hold **Left Mouse Button** to fire strictly toward the reticle. **Arrow Keys** also work as pure twin-stick aim+fire. *(WebPrototype additionally provides an `[AUTO-FIRE: OFF]` toggle defaulting to OFF.)*
-- **Mobility & Interact:** `Space` = Jump / Multi-Jump; `Shift` / `Ctrl` = Slope-boosted Escalator Slide; **`F`** = Breach nearby closed Double Glass Mall Door (also clickable HUD prompt in `WebPrototype/index.html`).
+- **Mild Grounded Hop (`Space`) & Interact:** `Space` performs a crisp, single low hop (~`1.38` units apex; `Velocity.y = 8.8f` / `vy = 8.8`, gravity `28f`, `baseExtraJumps = 0` on all 4 survivors) designed to vault low mall obstacles — **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2F glass balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics. `Shift` / `Ctrl` = Slope-boosted Escalator Slide; **`F`** = Breach nearby closed Double Glass Mall Door (also clickable HUD prompt in `WebPrototype/index.html`).
+- **2nd-Floor Fall Damage (`drop >= 3.2u`):** Tracks airborne peak (`_airPeakY` / `run.airPeakY`) and computes `drop = airPeakY - floorY` on landing. Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`) deals tactical Fall Damage (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, ~`18–20` HP before sneaker cushioning — meaningful under zero passive regen & finite Food Court healing!), triggers `AudioSynth.PlayLandThud()` / `SFX.thud()` + camera shake + red `-XX FALL!` warning (`LastFallDamageText` / `LastFallDamageTimer`). Normal flat hops and fountain/planter hops take **zero** fall damage.
+- **Grounded Footwear & Cushioned Mobility (`RunStats.FallDamageResist` clamped `0..0.75f`, `RunStats.JumpBoost`):**
+  - **`Bouncy Mall Sneakers`:** `+14%` Move Speed, `+10%` Hop Height, `-25%` Fall Damage (cushioned soles).
+  - **`Nitro Cart Wheels`:** `+35%` Airborne Damage, `+20%` Slide Boost, `-30%` Fall Damage.
+  - **`Turbo Heelys`:** Blazing speed (`+25%` Move Speed), `-50%` Fall Damage, `+35%` Airborne Damage, and `+1` short mid-air hop.
 
 ### Loadout Caps, Cheeky Rarities, Dual-Wielding & HackJob Evolutions (`GameData.cs`, `GameDatabase.cs`, `RunStats.cs`, `GameManager.cs`, `PlayerController.cs`, `WeaponSystem.cs`, `IconGenerator.cs`)
 - **Strict Permanent Loadout Caps:** Survivors equip at most **2 Weapons** (`MaxWeaponSlots = 2` in Unity / `MAX_WEAPONS = 2` in WebGL2) and **4 Items** (`MaxItemSlots = 4` / `MAX_ITEMS = 4`), displayed on HUD as `WEAPONS X/2` and `ITEMS X/4`. Picked weapons and items are **permanent unless HackJob'd**.
@@ -114,7 +119,8 @@ LetThemEat/
 │       ├── 004-gated-stores-security-shutters.md     # Gated gun stores & 360 HP security shutters
 │       ├── 005-loadout-caps-hackjob-slots-rarities.md # 2/2 & 4/4 caps, HackJob consumption & cheeky rarities
 │       ├── 006-dual-wield-trikimbo-guns-goro.md      # Dual-wielding hands, Guns Trikimbo & 4-arm Guns Goro
-│       └── 007-food-courts-finite-healing.md         # No-loot Food Courts (1F/2F), finite food & zero passive regen
+│       ├── 007-food-courts-finite-healing.md         # No-loot Food Courts (1F/2F), finite food & zero passive regen
+│       └── 008-mild-hop-fountain-fall-damage.md      # Mild hop, hoppable fountain/planters/2F railings & 2F fall damage
 ├── .github/
 │   ├── ISSUE_TEMPLATE/agent-task.md    # Structured agent task issue template
 │   └── PULL_REQUEST_TEMPLATE.md        # PR template with agent routing & verification
@@ -127,16 +133,16 @@ LetThemEat/
 │       ├── Core/
 │       │   ├── GameBootstrap.cs        # Zero-setup runtime scene builder
 │       │   ├── GameManager.cs          # Run loop, upgrades, HackJobs, Risk Shrines
-│       │   ├── RunStats.cs             # Player stats, inventory, synergies
-│       │   └── AudioSynth.cs           # Procedural PCM sound effects (incl. PlayChomp)
+│       │   ├── RunStats.cs             # Player stats, inventory, synergies, FallDamageResist
+│       │   └── AudioSynth.cs           # Procedural PCM sound effects (incl. PlayChomp, PlayLandThud)
 │       ├── Data/
 │       │   ├── GameData.cs             # Enums & ScriptableObject data definitions
 │       │   └── GameDatabase.cs         # 4 Characters, 8 Weapons/HackJobs, Items, Tomes
 │       ├── Mall/
-│       │   ├── MallGenerator.cs        # 2-story procedural mall, per-store lighting, anchors, no-loot Food Courts, Backrooms door
+│       │   ├── MallGenerator.cs        # 2-story procedural mall, fountain/planters/2F railings, anchors, Food Courts, Backrooms door
 │       │   └── MallNavGrid.cs          # Floor 1 BFS flow-field pathfinding
 │       ├── Player/
-│       │   └── PlayerController.cs     # Twin-stick aim, camera, multi-jump, slide
+│       │   └── PlayerController.cs     # Twin-stick aim, camera, mild hop, 2F fall damage, slide
 │       ├── Horde/
 │       │   └── HordeManager.cs         # GPU-instanced 1,000+ zombies, 2F chase, ambushes
 │       ├── Combat/

@@ -120,7 +120,7 @@ namespace LetThemEat.UI
             }
 
             GUI.Label(new Rect(0, btnY + 54, w, 46),
-                "WASD Move | Mouse Aim + Left-Click Shoot (or Arrow Keys Twin-Stick) | Space Multi-Jump | Shift/Ctrl Escalator Slide | Q/E Rotate Camera",
+                "WASD Move | Mouse Aim + Click (or Arrows) | SPACE Hop (Vault low walls & 2F railings — watch fall dmg!) | Shift/Ctrl Slide | Q/E Rotate",
                 _centerStyle);
         }
 
@@ -142,7 +142,7 @@ namespace LetThemEat.UI
             GUI.Label(new Rect(24, 92, 265, 22),
                 $"Kills: {s.Kills}  |  Horde: {_gm.Horde.AliveCount}  |  HackJobs: {s.HackJobsForged}", _smallStyle);
 
-            // Food Court Zone Indicator Badge & Food Heal Toast beneath Top-Left Stats Panel
+            // Food Court Zone Indicator Badge, Food Heal Toast & Fall Damage Warning beneath Top-Left Stats Panel
             float statusY = 138f;
             bool inFoodCourt = _gm.Mall != null && _gm.Player != null &&
                 _gm.Mall.TryGetFoodCourtAt(_gm.Player.transform.position, out var activeFoodCourt);
@@ -181,6 +181,18 @@ namespace LetThemEat.UI
                 Color prevCol = GUI.contentColor;
                 GUI.contentColor = new Color(0.55f, 1.00f, 0.62f);
                 GUI.Label(new Rect(24, statusY + 3, 265, 20), _gm.Loot.LastFoodEatenMessage, _hintStyle);
+                GUI.contentColor = prevCol;
+                statusY += 30f;
+            }
+
+            if (_gm.Player != null && _gm.Player.LastFallDamageTimer > 0f)
+            {
+                float alpha = Mathf.Clamp01(_gm.Player.LastFallDamageTimer / 0.4f);
+                DrawRect(new Rect(14, statusY, 285, 28), new Color(0.42f, 0.05f, 0.07f, 0.94f * alpha));
+                DrawRect(new Rect(14, statusY, 5, 28), new Color(1.00f, 0.22f, 0.24f, alpha));
+                Color prevCol = GUI.contentColor;
+                GUI.contentColor = new Color(1.00f, 0.44f, 0.44f, alpha);
+                GUI.Label(new Rect(26, statusY + 4, 265, 22), _gm.Player.LastFallDamageText, _boldStyle);
                 GUI.contentColor = prevCol;
             }
 
@@ -257,13 +269,13 @@ namespace LetThemEat.UI
             }
 
             // Bottom-Right Twin-Stick Controls Strip
-            float ctrlW = Mathf.Clamp(w - 606f, 280f, 460f);
-            float ctrlH = ctrlW < 380f ? 52f : 40f;
+            float ctrlW = Mathf.Clamp(w - 606f, 280f, 470f);
+            float ctrlH = ctrlW < 420f ? 54f : 44f;
             float ctrlX = w - ctrlW - 14f;
             float ctrlY = ctrlX < 588f ? Screen.height - 122f - ctrlH - 8f : Screen.height - ctrlH - 14f;
             DrawRect(new Rect(ctrlX, ctrlY, ctrlW, ctrlH), new Color(0.06f, 0.08f, 0.13f, 0.80f));
             GUI.Label(new Rect(ctrlX + 10f, ctrlY + 4f, ctrlW - 20f, ctrlH - 8f),
-                "WASD Move | Mouse Aim + Left-Click Shoot (or Arrow Keys Twin-Stick) | Space Multi-Jump | Shift/Ctrl Escalator Slide | Q/E Rotate Camera",
+                "WASD Move | Mouse Aim + Click (or Arrows) | SPACE Hop (Vault low walls & 2F railings — watch fall dmg!) | Shift/Ctrl Slide | Q/E Rotate",
                 _smallStyle);
 
             // Top-Right Procedural Mall Minimap

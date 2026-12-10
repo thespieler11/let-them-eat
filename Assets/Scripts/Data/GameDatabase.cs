@@ -77,25 +77,25 @@ namespace LetThemEat.Data
                 "Grabbed the mall sporting-goods 12-gauge after the Food Court ran out of brisket.",
                 WeaponId.PumpShotgun, "Order Up!", "+2.5% Attack Speed & +2% Knockback per level.",
                 new Color(0.96f, 0.94f, 0.88f), new Color(0.95f, 0.28f, 0.22f),
-                125f, 10.8f, 0.04f, 1, 0.08f);
+                125f, 10.8f, 0.04f, 0, 0.08f);
 
             AddChar(CharacterId.SargeantSlaw, "Sgt. Slaw", "Mall Cop Deluxe",
                 "His Segway broke, so now he patrols on pure spite, donuts, and Kevlar.",
                 WeaponId.ShockBaton, "Mall Security", "+2.5% Armor & +4 Thorns/lv. Taking a hit triggers a riot knockback blast.",
                 new Color(0.20f, 0.44f, 0.88f), new Color(1.00f, 0.82f, 0.16f),
-                165f, 9.6f, 0.14f, 1, 0.06f);
+                165f, 9.6f, 0.14f, 0, 0.06f);
 
             AddChar(CharacterId.VexSixShooter, "Vex 'Sixer'", "Arcade Rat",
                 "Beat every light-gun cabinet in the arcade, then traded his tickets for a real .357.",
                 WeaponId.SixShooter, "Crit Happens", "+2.5% Crit Chance & +4% Crit Damage per level.",
                 new Color(0.75f, 0.22f, 0.92f), new Color(0.18f, 0.96f, 0.88f),
-                100f, 11.6f, 0.0f, 1, 0.18f);
+                100f, 11.6f, 0.0f, 0, 0.18f);
 
             AddChar(CharacterId.SkaterTina, "Skater Tina", "Food Court Roller",
                 "Never takes off her skates. Raided the hardware store for hatchets and duct tape.",
                 WeaponId.HardwareHatchet, "Meals on Wheels", "Builds bonus speed while moving/sliding. Gain extra Damage directly from current Speed!",
                 new Color(1.00f, 0.42f, 0.66f), new Color(0.98f, 0.88f, 0.25f),
-                108f, 12.4f, 0.0f, 2, 0.10f);
+                108f, 12.4f, 0.0f, 0, 0.10f);
 
             // --- 8 GROUNDED WEAPONS + THEIR HACKJOB EVOLUTIONS ---
             AddWeapon(WeaponId.PumpShotgun, "Pump Shotgun",
@@ -168,7 +168,7 @@ namespace LetThemEat.Data
                 Rarity.Common, new Color(0.76f, 0.80f, 0.86f), WeaponId.ShockBaton);
 
             AddCatalyst(ItemId.BouncySneakers, "Bouncy Mall Sneakers",
-                "+1 Extra Mid-Air Jump & +10% Move Speed! Leap right over zombie doorway traps.",
+                "+14% Move Speed, +10% Hop Height & -25% Fall Damage! Vault fountain rims & balconies with ease.",
                 Rarity.Decent, new Color(0.36f, 0.80f, 1.00f), WeaponId.HardwareHatchet);
 
             AddCatalyst(ItemId.DoubleStackMag, "Taped Double-Mag",
@@ -191,7 +191,7 @@ namespace LetThemEat.Data
             AddItem(ItemId.EnergySlushie, "Neon Energy Slushie", "+12% Move Speed & stronger ramp slide boost.", Rarity.Common, new Color(0.20f, 0.95f, 0.78f));
             AddItem(ItemId.CouponBook, "Mall Coupon Book", "+22% XP & Gold Gain.", Rarity.Decent, new Color(0.98f, 0.82f, 0.24f));
             AddItem(ItemId.VampireSmoothie, "Berry Blast Smoothie", "+14% Attack Speed & +10% Move Speed per level. Pure sugar-rush octane!", Rarity.Good, new Color(0.84f, 0.18f, 0.46f));
-            AddItem(ItemId.NitroCartWheels, "Nitro Cart Wheels", "+35% Damage while airborne & +1 Extra Jump.", Rarity.Nice, new Color(0.24f, 0.92f, 1.00f));
+            AddItem(ItemId.NitroCartWheels, "Nitro Cart Wheels", "+35% Airborne Damage, +20% Slide Boost & -30% Fall Damage. Built for daring 2F drops!", Rarity.Nice, new Color(0.24f, 0.92f, 1.00f));
             AddItem(ItemId.GoldenBuffet, "THE GOLDEN BUFFET", "+2 Projectiles, +28% Damage & +22% Attack Speed!", Rarity.OhWow, new Color(1.00f, 0.84f, 0.16f));
             AddItem(ItemId.VipMallPass, "VIP Mall Pass", "+2 Instant Levels, +35% Luck, +15% Damage & Move Speed!", Rarity.OhWow, new Color(1.00f, 0.72f, 0.20f));
             AddItem(ItemId.GunsTrikimbo, "Guns Trikimbo",
@@ -209,7 +209,7 @@ namespace LetThemEat.Data
                 "HACKJOB ITEM: +28% Atk Speed, +25% Size/Area & high-voltage chain-lightning arcs!",
                 new Color(0.24f, 0.90f, 1.00f));
             AddHackJobItem(ItemId.TurboHeelys, "Turbo Heelys",
-                "HACKJOB ITEM: +2 Extra Jumps, +25% Move Speed & +35% Airborne Damage!",
+                "HACKJOB ITEM: Blazing +25% Move Speed, -50% Fall Damage, +35% Airborne Damage & +1 short mid-air hop!",
                 new Color(0.28f, 0.96f, 0.74f));
             AddHackJobItem(ItemId.DuctTapeAimbotScope, "Duct-Tape Aimbot Scope",
                 "HACKJOB ITEM: +2 Projectiles, +22% Crit Chance & +45% Crit Damage!",

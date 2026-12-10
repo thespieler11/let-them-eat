@@ -11,7 +11,7 @@ namespace LetThemEat.Player
     /// - WASD moves relative to camera (Left Stick)
     /// - Mouse cursor raycasts onto player's floor plane (or Arrow Keys) to aim 360 degrees (Right Stick)
     /// - Left-Click Hold (or Arrow Keys) fires weapons strictly in your aimed direction!
-    /// - Space = Jump / Multi-Jump | Shift/Ctrl = Slope-Boosted Slide down 2-story escalators!
+    /// - Space = Mild Hop (Vault low walls & 2F railings — watch fall dmg!) | Shift/Ctrl = Slope-Boosted Slide down 2-story escalators!
     /// </summary>
     public class PlayerController : MonoBehaviour
     {
@@ -28,6 +28,8 @@ namespace LetThemEat.Player
         public float CameraPitch { get; private set; } = 48f; // High elevated above-player view!
         public float InvulnTimer { get; private set; }
         public float ScreenShake { get; set; }
+        public string LastFallDamageText { get; private set; } = "";
+        public float LastFallDamageTimer { get; private set; }
 
         public const int ArmRightMain = 0;
         public const int ArmLeftMain = 1;
@@ -37,6 +39,8 @@ namespace LetThemEat.Player
         private const int ArmCount = 5;
 
         private int _jumpsUsed;
+        private float _airPeakY;
+        private bool _wasAirborne;
         private float _slideTimer;
         private Vector3 _slideDir;
         private Transform _visualRoot;
@@ -54,12 +58,18 @@ namespace LetThemEat.Player
             Stats = stats;
             Mall = mall;
             _cam = cam;
-            transform.position = new Vector3(0f, 0.2f, 0f);
+            transform.position = new Vector3(0f, 0.2f, 5.0f);
             Velocity = Vector3.zero;
             AimDirection = Vector3.forward;
             CameraYaw = 0f;
             CameraPitch = 48f;
             InvulnTimer = 0f;
+            IsGrounded = true;
+            _jumpsUsed = 0;
+            _airPeakY = 0.2f;
+            _wasAirborne = false;
+            LastFallDamageText = "";
+            LastFallDamageTimer = 0f;
             _lastRigSignature = int.MinValue;
             for (int i = 0; i < ArmCount; i++) _muzzleFlashTimers[i] = 0f;
 
@@ -373,6 +383,7 @@ namespace LetThemEat.Player
         {
             if (Stats == null || Mall == null) return;
             if (InvulnTimer > 0f) InvulnTimer -= dt;
+            if (LastFallDamageTimer > 0f) LastFallDamageTimer = Mathf.Max(0f, LastFallDamageTimer - dt);
 
             SyncArmRigIfNeeded();
 
@@ -473,18 +484,22 @@ namespace LetThemEat.Player
                 Velocity.z = Mathf.Lerp(Velocity.z, moveInput.z * spd, Mathf.Clamp01(accel * dt));
             }
 
-            // Jump & Multi-Jump
+            // Crisp, grounded Mild Hop (single hop by default; TurboHeelys adds +1 short mid-air hop)
             if (Input.GetKeyDown(KeyCode.Space))
             {
                 if (IsGrounded || _jumpsUsed < Stats.ExtraJumps)
                 {
-                    Velocity.y = 12.2f;
+                    float hopScale = Mathf.Sqrt(1f + Mathf.Clamp(Stats.JumpBoost, 0f, 0.45f));
+                    Velocity.y = (IsGrounded ? 8.8f : 7.6f) * hopScale;
                     if (!IsGrounded) _jumpsUsed++;
                     IsGrounded = false;
+                    _wasAirborne = true;
+                    _airPeakY = Mathf.Max(_airPeakY, transform.position.y);
                     AudioSynth.Instance?.PlayJump();
                 }
             }
 
+            bool wasGroundedBeforeStep = IsGrounded;
             Velocity.y -= 28f * dt;
 
             Vector3 pos = transform.position;
@@ -496,12 +511,32 @@ namespace LetThemEat.Player
 
             float floorY = Mall.SampleFloorHeight(pos.x, pos.z, out Vector3 floorNormal, pos.y);
             pos.y += Velocity.y * dt;
-            if (pos.y <= floorY)
+
+            // Keep downhill escalator walking/sliding smoothly glued to the ramp without triggering false airtime
+            bool snapToEscalatorSlope = wasGroundedBeforeStep && Velocity.y <= 0f && floorNormal.y < 0.99f && pos.y > floorY && (pos.y - floorY) <= 0.45f;
+            if (pos.y <= floorY || snapToEscalatorSlope)
             {
+                if (_wasAirborne && !snapToEscalatorSlope)
+                {
+                    float drop = _airPeakY - floorY;
+                    if (drop >= 3.2f)
+                    {
+                        float resist = Mathf.Clamp(Stats.FallDamageResist, 0f, 0.75f);
+                        float fallDmg = Mathf.Max(6f, (12f + (drop - 3.2f) * 3.2f) * (1f - resist));
+                        Stats.CurrentHp = Mathf.Max(0f, Stats.CurrentHp - fallDmg);
+                        AudioSynth.Instance?.PlayLandThud();
+                        ScreenShake = Mathf.Min(1.2f, ScreenShake + 0.55f);
+                        LastFallDamageText = $"-{Mathf.CeilToInt(fallDmg)} FALL DAMAGE!";
+                        LastFallDamageTimer = 1.65f;
+                    }
+                }
+
                 pos.y = floorY;
                 Velocity.y = 0f;
                 IsGrounded = true;
                 _jumpsUsed = 0;
+                _wasAirborne = false;
+                _airPeakY = floorY;
 
                 if (IsSliding && floorNormal.y < 0.99f)
                 {
@@ -512,6 +547,15 @@ namespace LetThemEat.Player
             }
             else
             {
+                if (!_wasAirborne)
+                {
+                    _wasAirborne = true;
+                    _airPeakY = pos.y;
+                }
+                else if (pos.y > _airPeakY)
+                {
+                    _airPeakY = pos.y;
+                }
                 IsGrounded = false;
             }
             transform.position = pos;

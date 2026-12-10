@@ -24,6 +24,7 @@ namespace LetThemEat.Core
         private AudioClip _clangClip;
         private AudioClip _shutterBreakClip;
         private AudioClip _chompClip;
+        private AudioClip _landThudClip;
         private float _lastXpTime;
         private float _lastSplatTime;
         private float _lastClangTime;
@@ -47,6 +48,7 @@ namespace LetThemEat.Core
             _clangClip = MakeMetallicClang(0.14f, 0.58f);
             _shutterBreakClip = MakeShutterCrash(0.42f, 0.88f);
             _chompClip = MakeChomp(0.26f, 0.72f);
+            _landThudClip = MakeLandThud(0.24f, 0.90f);
         }
 
         public void PlayShot(bool heavy = false)
@@ -89,6 +91,12 @@ namespace LetThemEat.Core
         {
             _source.pitch = UnityEngine.Random.Range(0.94f, 1.12f);
             _source.PlayOneShot(_chompClip, 0.65f);
+        }
+
+        public void PlayLandThud()
+        {
+            _source.pitch = UnityEngine.Random.Range(0.86f, 1.02f);
+            _source.PlayOneShot(_landThudClip, 0.85f);
         }
 
         public void PlayJump() => _source.PlayOneShot(_jumpClip, 0.35f);
@@ -259,6 +267,46 @@ namespace LetThemEat.Core
             }
 
             var clip = AudioClip.Create("chomp", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeLandThud(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pSub = 0f;
+            float pCrunch = 0f;
+            float lpNoise = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float attack = Mathf.Clamp01(t / 0.012f);
+
+                // Heavy sub-bass floor impact drop (118Hz -> 30Hz)
+                float subFreq = Mathf.Lerp(118f, 30f, Mathf.Pow(t, 0.55f));
+                pSub += 2f * Mathf.PI * subFreq / sr;
+                float subEnv = Mathf.Pow(1f - t, 2.0f) * attack;
+                float sub = Mathf.Sin(pSub) * 0.72f + Mathf.Sin(pSub * 2f) * 0.18f;
+
+                // Muffled low-pass body impact noise
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lpNoise += 0.14f * (raw - lpNoise);
+                float noiseEnv = Mathf.Pow(1f - t, 2.6f) * attack;
+
+                // Brief bone-jarring boot-slam crunch on touchdown (first 22% of clip)
+                float crunchEnv = t < 0.22f ? Mathf.Pow(1f - t / 0.22f, 1.4f) * attack : 0f;
+                float crunchFreq = Mathf.Lerp(220f, 72f, Mathf.Clamp01(t / 0.22f));
+                pCrunch += 2f * Mathf.PI * crunchFreq / sr;
+                float crunch = (Mathf.Sign(Mathf.Sin(pCrunch)) * 0.35f + lpNoise * 0.65f) * crunchEnv;
+
+                float sig = sub * subEnv + lpNoise * 0.65f * noiseEnv + crunch * 0.55f;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("land_thud", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

@@ -148,7 +148,7 @@
     <!-- Bottom Right: Twin-Stick Controls Hint -->
     <div class="absolute bottom-3 right-3 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl px-3 py-2 text-[11px] text-slate-300 shadow-xl hidden sm:block">
       <div><span class="font-black text-amber-300">WASD</span> Move • <span class="font-black text-cyan-300">MOUSE + LMB</span> Aim &amp; Shoot (or <span class="font-black text-cyan-300">ARROWS</span>)</div>
-      <div><span class="font-black text-amber-300">SPACE</span> Multi-Jump (<span id="hudJumps">2</span>x) • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-sky-300">F</span> Breach Glass Doors • <span class="font-black text-amber-300">Q/E</span> Cam</div>
+      <div><span class="font-black text-amber-300">SPACE</span> <span id="hudJumps">Hop</span> • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-sky-300">F</span> Breach Glass Doors • <span class="font-black text-amber-300">Q/E</span> Cam</div>
       <div class="text-rose-300 font-semibold mt-0.5">Raid 2F Kiosks, Risk Shrines &amp; Glass Doors — forge Lv.3+ HACKJOBS!</div>
     </div>
   </div>
@@ -179,7 +179,7 @@
         </button>
       </div>
       <p class="text-xs text-slate-300 mt-3 text-center">
-        WASD Move • Mouse Aim + Hold Left-Click (or Arrow Keys) to Shoot • Space Jump / Vault 2F Railings • Shift Slide • Right-Drag / Q,E Camera
+        WASD Move • Mouse Aim + Hold Left-Click (or Arrow Keys) to Shoot • Space Hop (Vault Fountain, Planters &amp; 2F Railings — watch the 2F drop!) • Shift Slide • Right-Drag / Q,E Camera
       </p>
     </div>
   </div>
@@ -403,13 +403,13 @@
     { id: 'spraypaint',   icon: 'spraypaint',   name: 'Silver Spraypaint',    rarity: 'common', catalystFor: 'shotgun',  desc: '+28 Max HP. (Comes with a trusty brown paper bag. Witness me! Heal up at Food Courts.)' },
     { id: 'battery',      icon: 'battery',      name: '12V Car Battery',      rarity: 'decent', catalystFor: 'revolver', desc: '+14% Attack Speed & +8% Crit Chance across all weapons.' },
     { id: 'ducttape',     icon: 'ducttape',     name: 'Heavy-Duty Duct Tape', rarity: 'common', catalystFor: 'baton',    desc: '+18% Weapon Size/Blast Radius & +16% Knockback.' },
-    { id: 'sneakers',     icon: 'sneakers',     name: 'Bouncy Mall Sneakers', rarity: 'common', catalystFor: 'hatchet',  desc: '+1 Extra Mid-Air Jump & +7% Move Speed! Vault 2F railings!' },
+    { id: 'sneakers',     icon: 'sneakers',     name: 'Bouncy Mall Sneakers', rarity: 'common', catalystFor: 'hatchet',  desc: '+14% Move Speed, +10% snappier Hop impulse & -25% Fall Damage (cushioned soles!).' },
     { id: 'doublemag',    icon: 'doublemag',    name: 'Taped Double-Mag',     rarity: 'good',   catalystFor: 'smg',      desc: '+1 Projectile Count to EVERY weapon & +8% Attack Speed!' },
     { id: 'binoculars',   icon: 'binoculars',   name: 'Cracked Binoculars',   rarity: 'decent', catalystFor: 'rifle',    desc: '+14% Crit Chance & +20% Crit Damage.' },
     { id: 'prybar',       icon: 'prybar',       name: 'Rusty Prybar',         rarity: 'good',   catalystFor: 'nailgun',  desc: '+28% Damage to Mall Cops & Minibosses, plus +13% Base Damage.' },
     { id: 'lighterfluid', icon: 'lighterfluid', name: 'Lighter Fluid Can',    rarity: 'decent', catalystFor: 'molotov',  desc: '+15% All Weapon Damage & +16% Fire/Explosion Radius.' },
     // BONUS MALL ITEMS
-    { id: 'slushie',   icon: 'slushie',   name: 'Neon Energy Slushie',    rarity: 'common', desc: '+9% Move Speed & stronger escalator slide momentum.' },
+    { id: 'slushie',   icon: 'slushie',   name: 'Neon Energy Slushie',    rarity: 'common', desc: '+10% Move Speed, faster Slide speed, +15% Airborne Damage & -30% Fall Damage!' },
     { id: 'coupons',   icon: 'coupons',   name: 'Mall Coupon Book',       rarity: 'common', desc: '+22% XP Gain from every zombie fed lead.' },
     { id: 'magnet',    icon: 'magnet',    name: 'Security Tag Magnet',    rarity: 'common', desc: '+2.2 XP Vacuum Pickup Radius.' },
     { id: 'fryer',     icon: 'fryer',     name: 'Deep Fryer Oil',         rarity: 'good',   desc: '18% chance on hit to explode zombies in sizzling grease AoE!' },
@@ -436,7 +436,7 @@
     {
       id: 'turbo_heelys', icon: 'turbo_heelys', name: 'Turbo Heelys',
       ingredients: ['sneakers', 'slushie'], reqLevels: [2, 2], isHackJob: true,
-      desc: 'Lv.1: +2 Extra Jumps, +25% Move Speed & +35% Airborne Damage! Levels up with rarity boosts.'
+      desc: 'Lv.1: +25% Move Speed, +35% Airborne Damage, -50% Fall Damage & 1 crisp mid-air hop! Levels up with rarity boosts.'
     },
     {
       id: 'aimbot_scope', icon: 'aimbot_scope', name: 'Duct-Tape Aimbot Scope',
@@ -461,7 +461,7 @@
       weapon: 'shotgun', buffName: 'Order Up!',
       buffDesc: '+2.5% Attack Speed & +2% Knockback per level.',
       primary: [0.96, 0.94, 0.88], accent: [0.96, 0.28, 0.22], accentHex: '#f54738',
-      hp: 130, speed: 11.2, armor: 0.04, extraJumps: 1, crit: 0.08
+      hp: 130, speed: 11.2, armor: 0.04, extraJumps: 0, crit: 0.08
     },
     {
       id: 'slaw', name: 'Sgt. Slaw', title: 'Mall Cop Deluxe',
@@ -469,7 +469,7 @@
       weapon: 'baton', buffName: 'Mall Security',
       buffDesc: '+2.5% Armor & +4 Thorns/lv. Getting hit triggers a knockback shock blast!',
       primary: [0.22, 0.45, 0.88], accent: [1.0, 0.82, 0.16], accentHex: '#ffd129',
-      hp: 170, speed: 10.2, armor: 0.14, extraJumps: 1, crit: 0.06
+      hp: 170, speed: 10.2, armor: 0.14, extraJumps: 0, crit: 0.06
     },
     {
       id: 'vex', name: "Vex 'Sixer'", title: 'Arcade Rat',
@@ -477,15 +477,15 @@
       weapon: 'revolver', buffName: 'Crit Happens',
       buffDesc: '+2.5% Crit Chance & +4% Crit Damage every level.',
       primary: [0.72, 0.22, 0.92], accent: [0.18, 0.96, 0.88], accentHex: '#2ef5e0',
-      hp: 105, speed: 12.0, armor: 0.0, extraJumps: 1, crit: 0.18
+      hp: 105, speed: 12.0, armor: 0.0, extraJumps: 0, crit: 0.18
     },
     {
       id: 'tina', name: 'Skater Tina', title: 'Food Court Roller',
-      bio: 'Never takes off her skates. Jumps off 2F railings and slides down escalators at Mach 1.',
+      bio: 'Never takes off her skates. Hops fountain rims, vaults 2F railings, and slides down escalators at Mach 1.',
       weapon: 'hatchet', buffName: 'Meals on Wheels',
       buffDesc: 'Speed ramps up while moving/sliding & directly boosts Weapon Damage!',
       primary: [1.0, 0.42, 0.66], accent: [0.98, 0.88, 0.24], accentHex: '#fae03d',
-      hp: 112, speed: 12.6, armor: 0.0, extraJumps: 2, crit: 0.10
+      hp: 112, speed: 12.6, armor: 0.0, extraJumps: 0, crit: 0.10
     }
   ];
 
@@ -553,6 +553,11 @@
     },
     thump() {
       this.tone(94, 42, 0.09, 'triangle', 0.052);
+    },
+    thud() {
+      this.tone(128, 34, 0.22, 'sawtooth', 0.13);
+      this.tone(86, 28, 0.26, 'triangle', 0.14);
+      setTimeout(() => this.tone(210, 62, 0.08, 'square', 0.065), 25);
     },
     clang() {
       const now = performance.now();
@@ -665,6 +670,8 @@
       this.shrines = [];     // { id, name, x, y, z, triggered }
       this.glassDoors = [];  // 4 Dead-End Double Glass Mall Doors + banging horde + breach spawners
       this.backroomsDoor = null; // { x, y, z }
+      this.fountain = null;      // Grand Court Center Fountain (hoppable 0.85 stone rim + shimmering water basin)
+      this.planters = [];        // Low concourse stone planters & benches (hoppable 0.78 height)
       this.escalatorBases = [];
       this.escalatorTops = [];
       this.spawnPoints = [];
@@ -693,6 +700,8 @@
       this.shrines = [];
       this.glassDoors = [];
       this.backroomsDoor = null;
+      this.fountain = null;
+      this.planters = [];
       this.escalatorBases = [];
       this.escalatorTops = [];
       this.spawnPoints = [];
@@ -708,6 +717,9 @@
       this.visuals.push({ x: 0, y: 0.012, z: 0, sx: mezOuter * 2, sy: 0.024, sz: mezOuter * 2, ry: 0, rz: 0, col: [0.80, 0.79, 0.75], mat: MAT_GLOSSY_TILE });
       this.visuals.push({ x: 0, y: 0.022, z: 0, sx: 15, sy: 0.024, sz: 15, ry: 0, rz: 0, col: [0.36, 0.50, 0.58], mat: MAT_GLOSSY_TILE });
       this.visuals.push({ x: 0, y: 0.032, z: 0, sx: 5.2, sy: 0.024, sz: 5.2, ry: 0.785, rz: 0, col: [0.78, 0.66, 0.38], mat: MAT_GLOSSY_TILE });
+
+      // Grand Court Center Fountain (5.6 x 5.6 stone rim at 0..0.85 + shimmering water basin at y=0.25!)
+      this.addGrandCourtFountain();
 
       // 4 Tall Grand Court Atrium Columns supporting the 2F Mezzanine (neutral stone + brushed steel collars + bright-white skylight fixtures)
       for (const sx of [-wellHalf, wellHalf]) {
@@ -757,14 +769,14 @@
       this.visuals.push({ x:  mezOuter - 0.58, y: covY2, z: 0, sx: 0.20, sy: 0.16, sz: mezOuter * 2 - 2.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
       this.visuals.push({ x: -mezOuter + 0.58, y: covY2, z: 0, sx: 0.20, sy: 0.16, sz: mezOuter * 2 - 2.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
 
-      // 2F Inner Overlook GLASS Balcony Railings (exact height 0.92 so players can easily JUMP/VAULT right off Floor 2 down to Floor 1!)
+      // 2F Inner Overlook GLASS Balcony Railings (exact height 0.92 so players can easily mild-hop/vault right off Floor 2 down to Floor 1!)
       // Leave clean 4.2-wide landing openings for all 4 criss-cross escalators!
       const addGlassRail = (minX, maxX, minZ, maxZ) => {
         const sx = maxX - minX, sz = maxZ - minZ;
         if (sx < 0.2 || sz < 0.2) return;
         const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
-        // Exact same collision footprint as before (height 0.92 on Floor 2)
-        this.walls.push({ minX, maxX, minZ, maxZ, minY: FLOOR2_Y, maxY: FLOOR2_Y + 0.92, col: BRUSHED_STEEL, floor: 2 });
+        // Exact collision footprint (minY = 4.6, maxY = 5.52, height 0.92 on Floor 2 — blocks walking, cleanly hopped!)
+        this.walls.push({ minX, maxX, minZ, maxZ, minY: FLOOR2_Y, maxY: FLOOR2_Y + 0.92, col: BRUSHED_STEEL, floor: 2, isLowObstacle: true, isRailing2F: true });
         const alongX = sx >= sz;
         const span = alongX ? sx : sz;
         // Brushed stainless base shoe & sleek top handrail bar
@@ -952,6 +964,9 @@
       // 8) TWO DEDICATED FOOD COURT FINITE HEALING ZONES (1F East/South & 2F Upper Mezzanine — STRICTLY NO LOOT!)
       this.addFoodCourts(rng);
 
+      // 9) LOW HOPPABLE CONCOURSE PLANTERS & BENCHES (maxY = 0.78 — blocks grounded walking, cleanly hopped with Space!)
+      this.addConcoursePlanters();
+
       // Outer Mall Containment Walls
       this.addWall(-ext, ext, ext - 1.2, ext + 1.2, 0, 8.0, [0.46, 0.50, 0.58], 0);
       this.addWall(-ext, ext, -ext - 1.2, -ext + 1.2, 0, 8.0, [0.46, 0.50, 0.58], 0);
@@ -959,6 +974,128 @@
       this.addWall(-ext - 1.2, -ext + 1.2, -ext, ext, 0, 8.0, [0.46, 0.50, 0.58], 0);
 
       this.buildNavGrid();
+    }
+
+    addGrandCourtFountain() {
+      const half = 2.8;    // 5.6 x 5.6 square fountain footprint centered at (0, 0)
+      const rimT = 0.56;   // Walkable/hoppable limestone rim thickness
+      const inner = half - rimT; // 2.24 -> 4.48 x 4.48 shimmering water basin inside
+      const rimH = 0.85;   // Exact hoppable border height (minY = 0, maxY = 0.85)
+      const waterY = 0.25;
+      const stoneCol = [0.85, 0.83, 0.78];
+      const capCol = [0.92, 0.90, 0.85];
+
+      const rims = [
+        { minX: -half,  maxX:  half,  minZ:  inner, maxZ:  half  }, // North rim
+        { minX: -half,  maxX:  half,  minZ: -half,  maxZ: -inner }, // South rim
+        { minX:  inner, maxX:  half,  minZ: -inner, maxZ:  inner }, // East rim
+        { minX: -half,  maxX: -inner, minZ: -inner, maxZ:  inner }  // West rim
+      ];
+
+      for (const r of rims) {
+        const sx = r.maxX - r.minX, sz = r.maxZ - r.minZ;
+        const cx = (r.minX + r.maxX) * 0.5, cz = (r.minZ + r.maxZ) * 0.5;
+        this.walls.push({
+          minX: r.minX, maxX: r.maxX, minZ: r.minZ, maxZ: r.maxZ,
+          minY: 0, maxY: rimH, col: stoneCol, floor: 1,
+          isLowObstacle: true, isFountainRim: true
+        });
+        // Walkable stone rim top ledge when hopped onto
+        this.ramps.push({ minX: r.minX, maxX: r.maxX, minZ: r.minZ, maxZ: r.maxZ, lowY: rimH, highY: rimH, dir: 'flat' });
+        // Main limestone rim block + dark granite base kickplate + lighter overhanging cap ledge
+        this.visuals.push({ x: cx, y: rimH * 0.5, z: cz, sx, sy: rimH, sz, ry: 0, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL });
+        this.visuals.push({ x: cx, y: 0.11, z: cz, sx: sx + 0.06, sy: 0.22, sz: sz + 0.06, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: cx, y: rimH - 0.04, z: cz, sx: sx + 0.08, sy: 0.09, sz: sz + 0.08, ry: 0, rz: 0, col: capCol, mat: MAT_GLOSSY_TILE });
+      }
+
+      // 4 decorative corner stone plinth accents (flush at 0.85 so corners remain equally hoppable!)
+      for (const sx of [-1, 1]) {
+        for (const sz of [-1, 1]) {
+          const cx = sx * (half - rimT * 0.5);
+          const cz = sz * (half - rimT * 0.5);
+          this.visuals.push({ x: cx, y: rimH * 0.5 + 0.01, z: cz, sx: 0.68, sy: rimH + 0.02, sz: 0.68, ry: 0, rz: 0, col: capCol, mat: MAT_ARCH_WALL });
+        }
+      }
+
+      // Walkable ankle-deep mosaic basin floor inside the fountain rim
+      this.ramps.push({ minX: -inner, maxX: inner, minZ: -inner, maxZ: inner, lowY: 0.10, highY: 0.10, dir: 'flat' });
+      this.visuals.push({
+        x: 0, y: 0.055, z: 0, sx: inner * 2 + 0.08, sy: 0.11, sz: inner * 2 + 0.08,
+        ry: 0, rz: 0, col: [0.11, 0.36, 0.50], mat: MAT_GLOSSY_TILE
+      });
+      // Recessed subtle aqua basin cove glow strip
+      this.visuals.push({
+        x: 0, y: 0.14, z: 0, sx: inner * 2 - 0.36, sy: 0.04, sz: inner * 2 - 0.36,
+        ry: 0, rz: 0, col: [0.18, 0.68, 0.88], mat: MAT_UNLIT
+      });
+      // Low decorative central tiered stone nozzle (visual-only so hopping straight across never snags!)
+      this.visuals.push({ x: 0, y: 0.24, z: 0, sx: 1.05, sy: 0.38, sz: 1.05, ry: 0.785, rz: 0, col: capCol, mat: MAT_ARCH_WALL });
+      this.visuals.push({ x: 0, y: 0.48, z: 0, sx: 0.54, sy: 0.24, sz: 0.54, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+
+      // Translucent shimmering blue water basin surface at y = 0.25 (layered with animated ripples in renderScene!)
+      this.glassVisuals.push({
+        x: 0, y: waterY, z: 0, sx: inner * 2 + 0.04, sy: 0.14, sz: inner * 2 + 0.04,
+        ry: 0, rz: 0, col: [0.18, 0.76, 0.98], mat: MAT_GLASS - 0.46
+      });
+
+      this.fountain = { cx: 0, cz: 0, half, inner, rimH, waterY };
+    }
+
+    addConcoursePlanters() {
+      const h = 0.78; // Hoppable low obstacle height (minY = 0, maxY = 0.78)
+      const stoneCol = [0.83, 0.81, 0.76];
+      const capCol = [0.90, 0.88, 0.83];
+      const woodCol = [0.60, 0.39, 0.22];
+      const soilCol = [0.24, 0.17, 0.12];
+      const leafColA = [0.20, 0.56, 0.28];
+      const leafColB = [0.28, 0.68, 0.34];
+
+      // 6 well-spaced concourse planters & mall benches leaving >= 6.0 units clear on BOTH sides of every concourse!
+      const specs = [
+        { x:   0.0, z:  27.5, sx: 3.0, sz: 1.8, kind: 'planter', name: 'NORTH PLANTER' },
+        { x:   0.0, z: -27.5, sx: 3.0, sz: 1.8, kind: 'planter', name: 'SOUTH PLANTER' },
+        { x:  27.0, z:   0.0, sx: 1.8, sz: 3.2, kind: 'bench',   name: 'EAST BENCH' },
+        { x:  34.5, z:   0.0, sx: 1.8, sz: 2.8, kind: 'planter', name: 'EAST PLANTER' },
+        { x: -27.0, z:   0.0, sx: 1.8, sz: 3.2, kind: 'bench',   name: 'WEST BENCH' },
+        { x: -34.5, z:   0.0, sx: 1.8, sz: 2.8, kind: 'planter', name: 'WEST PLANTER' }
+      ];
+
+      for (const sp of specs) {
+        const minX = sp.x - sp.sx * 0.5, maxX = sp.x + sp.sx * 0.5;
+        const minZ = sp.z - sp.sz * 0.5, maxZ = sp.z + sp.sz * 0.5;
+        this.walls.push({
+          minX, maxX, minZ, maxZ, minY: 0, maxY: h,
+          col: stoneCol, floor: 1, isLowObstacle: true, isPlanter: true
+        });
+        // Walkable top when hopped onto
+        this.ramps.push({ minX, maxX, minZ, maxZ, lowY: h, highY: h, dir: 'flat' });
+        this.planters.push({ ...sp, minX, maxX, minZ, maxZ, maxY: h });
+
+        // Dark granite kickplate + architectural stone base
+        this.visuals.push({ x: sp.x, y: 0.10, z: sp.z, sx: sp.sx + 0.08, sy: 0.20, sz: sp.sz + 0.08, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        if (sp.kind === 'planter') {
+          // 90s Mall Stone Planter with recessed soil bed, warm wood bench lip & low manicured greenery!
+          this.visuals.push({ x: sp.x, y: h * 0.5, z: sp.z, sx: sp.sx, sy: h, sz: sp.sz, ry: 0, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL });
+          this.visuals.push({ x: sp.x, y: h - 0.04, z: sp.z, sx: sp.sx + 0.10, sy: 0.09, sz: sp.sz + 0.10, ry: 0, rz: 0, col: capCol, mat: MAT_GLOSSY_TILE });
+          this.visuals.push({ x: sp.x, y: h + 0.01, z: sp.z, sx: sp.sx - 0.36, sy: 0.05, sz: sp.sz - 0.36, ry: 0, rz: 0, col: soilCol, mat: MAT_MATTE_FLOOR });
+          // Low decorative boxwood shrubs (visual-only, crisp low profile so sightlines & hops stay clean!)
+          const alongX = sp.sx >= sp.sz;
+          const offsets = alongX ? [[-0.78, 0], [0, 0], [0.78, 0]] : [[0, -0.72], [0, 0], [0, 0.72]];
+          offsets.forEach(([ox, oz], idx) => {
+            const bushH = idx === 1 ? 0.34 : 0.24;
+            this.visuals.push({
+              x: sp.x + ox, y: h + bushH * 0.5, z: sp.z + oz,
+              sx: 0.62, sy: bushH, sz: 0.62, ry: idx === 1 ? 0.785 : 0.22, rz: 0,
+              col: idx === 1 ? leafColB : leafColA, mat: MAT_TOON
+            });
+          });
+        } else {
+          // Modern Mall Stone-and-Oak Bench (solid stone plinth + warm timber slatted seat + brushed steel center divider!)
+          this.visuals.push({ x: sp.x, y: 0.34, z: sp.z, sx: sp.sx - 0.18, sy: 0.52, sz: sp.sz - 0.24, ry: 0, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL });
+          this.visuals.push({ x: sp.x, y: h - 0.08, z: sp.z, sx: sp.sx, sy: 0.16, sz: sp.sz, ry: 0, rz: 0, col: woodCol, mat: MAT_WARM_TILE });
+          this.visuals.push({ x: sp.x, y: h + 0.04, z: sp.z, sx: sp.sx + 0.04, sy: 0.08, sz: 0.14, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+        }
+      }
     }
 
     addEscalator(minX, maxX, minZ, maxZ, dir, accent) {
@@ -1421,6 +1558,14 @@
         for (const eb of this.escalatorBases) enqueueWorld(eb.x, eb.z);
       } else {
         enqueueWorld(px, pz);
+        // If player hopped inside the Grand Court fountain basin (surrounded by 1F rim walls),
+        // also seed the 4 outside edges so zombies flow cleanly around the mall right up to the fountain!
+        if (Math.abs(px) < 3.2 && Math.abs(pz) < 3.2) {
+          enqueueWorld(0, 4.2);
+          enqueueWorld(0, -4.2);
+          enqueueWorld(4.2, 0);
+          enqueueWorld(-4.2, 0);
+        }
       }
 
       while (head < tail) {
@@ -1461,16 +1606,17 @@
       return [this.flowX[idx], this.flowZ[idx]];
     }
 
-    resolveWalls(x, z, y, r, ignoreWall = null) {
+    resolveWalls(x, z, y, r, ignoreWall = null, ignoreLow = false) {
       const lim = this.halfExtent - 1.5 - r;
       if (x < -lim) x = -lim; else if (x > lim) x = lim;
       if (z < -lim) z = -lim; else if (z > lim) z = lim;
       const walls = this.walls;
       for (let i = 0; i < walls.length; i++) {
         const w = walls[i];
-        if (w.disabled || w === ignoreWall) continue;
-        // Vertical overlap check — allows walking cleanly under Floor 2 AND vaulting OVER 2F railings!
-        if (y + 1.8 <= w.minY || y + 0.14 >= w.maxY) continue;
+        if (w.disabled || w === ignoreWall || (ignoreLow && w.isLowObstacle)) continue;
+        // Vertical overlap check — walks cleanly under Floor 2, blocks grounded walking on low obstacles
+        // (2F railings < 5.45, fountain rims < 0.78, planters < 0.71), and lets mild hops vault right over!
+        if (y + 1.8 <= w.minY || y + 0.07 >= w.maxY) continue;
         if (x + r <= w.minX || x - r >= w.maxX || z + r <= w.minZ || z - r >= w.maxZ) continue;
         const nx = Math.max(w.minX, Math.min(x, w.maxX));
         const nz = Math.max(w.minZ, Math.min(z, w.maxZ));
@@ -2245,10 +2391,10 @@
   function makeNewRun(charObj) {
     return {
       char: charObj,
-      x: 0, y: 0.1, z: 0, vx: 0, vy: 0, vz: 0,
-      facingYaw: 0, aimYaw: 0, aimX: 0, aimY: 0.8, aimZ: -8,
+      x: 0, y: 0.1, z: 4.8, vx: 0, vy: 0, vz: 0,
+      facingYaw: 0, aimYaw: 0, aimX: 0, aimY: 0.8, aimZ: -3.2,
       camYaw: 0, camPitch: 0.84, // ~48° elevated above-player twin-stick camera!
-      grounded: true, jumpsUsed: 0, sliding: false, slideTimer: 0,
+      grounded: true, jumpsUsed: 0, airPeakY: 0.1, sliding: false, slideTimer: 0,
       invuln: 0, shake: 0, auraFlash: 0, muzzleFlash: 0, muzzleBurst: 0, muzzleScale: 1.0, muzzlePos: [0, 1.05, 0],
       armFlashes: {
         right: { burst: 0, scale: 1 }, left: { burst: 0, scale: 1 },
@@ -2267,6 +2413,7 @@
       pickupRad: 5.0, xpMult: 1, luck: 0,
       eliteDmgMult: 1, airDmgBonus: 0, slideBoost: 1,
       bonusProjs: 0, bonusBounces: 0, extraJumps: charObj.extraJumps,
+      jumpBoost: 0, fallDmgRed: 0, lastFallDmg: 0,
       fryerChance: 0, microwaveChance: 0, fireKillChance: 0, taserChance: 0, foodEaten: 0,
       weapons: [{
         baseId: charObj.weapon, data: WEAPONS[charObj.weapon], evolved: false,
@@ -2326,7 +2473,7 @@
       crates.push({ x: k.x, y: k.y, z: k.z, isBoss: false, is2F: true, opened: false, label: k.name });
     }
 
-    mall.rebuildFlow(0, 0, 0);
+    mall.rebuildFlow(run.x, run.y, run.z);
     spawnHordeBurst(34, false);
 
     gameState = 'playing';
@@ -2947,12 +3094,21 @@
       }
       case 'battery':      run.atkSpd += 0.14 * m; run.critChance += 0.08 * m; break;
       case 'ducttape':     run.sizeMult += 0.18 * m; run.kbMult += 0.16 * m; break;
-      case 'sneakers':     run.extraJumps += (m >= 2.25 ? 2 : 1); run.speed *= (1 + 0.07 * Math.min(m, 2.2)); break;
+      case 'sneakers':
+        run.speed *= (1 + 0.14 * Math.min(m, 2.0));
+        run.jumpBoost = Math.min(0.28, run.jumpBoost + 0.10 * Math.min(m, 1.5));
+        run.fallDmgRed = Math.min(0.75, run.fallDmgRed + 0.25 * Math.min(m, 1.4));
+        break;
       case 'doublemag':    run.bonusProjs += (m >= 2.25 ? 2 : 1); run.atkSpd += 0.08 * m; break;
       case 'binoculars':   run.critChance += 0.14 * m; run.critDmg += 0.20 * m; break;
       case 'prybar':       run.eliteDmgMult += 0.28 * m; run.dmgMult += 0.13 * m; break;
       case 'lighterfluid': run.dmgMult += 0.15 * m; run.sizeMult += 0.16 * m; break;
-      case 'slushie':      run.speed *= (1 + 0.09 * Math.min(m, 2.2)); run.slideBoost += 0.18 * m; break;
+      case 'slushie':
+        run.speed *= (1 + 0.10 * Math.min(m, 2.0));
+        run.slideBoost += 0.22 * m;
+        run.airDmgBonus += 0.15 * m;
+        run.fallDmgRed = Math.min(0.75, run.fallDmgRed + 0.30 * Math.min(m, 1.4));
+        break;
       case 'coupons':      run.xpMult += 0.22 * m; break;
       case 'magnet':       run.pickupRad += 2.2 * m; break;
       case 'fryer':        run.fryerChance = Math.min(0.90, run.fryerChance + 0.18 * m); break;
@@ -2994,11 +3150,15 @@
         break;
       case 'turbo_heelys':
         if (isFirstEquip) {
-          run.extraJumps += 2; run.speed *= 1.25; run.airDmgBonus += 0.35;
+          run.extraJumps = Math.max(run.extraJumps, 1);
+          run.speed *= 1.25;
+          run.airDmgBonus += 0.35;
+          run.fallDmgRed = Math.min(0.80, Math.max(run.fallDmgRed, 0.50));
+          run.jumpBoost = Math.min(0.28, Math.max(run.jumpBoost, 0.10));
         } else {
-          if (m >= 2.25) run.extraJumps += 1;
           run.speed *= (1 + 0.08 * Math.min(m, 2.0));
           run.airDmgBonus += 0.22 * m;
+          run.fallDmgRed = Math.min(0.80, run.fallDmgRed + 0.08 * m);
         }
         break;
       case 'aimbot_scope':
@@ -3482,7 +3642,7 @@
       iCards.push(`<span class="px-2 py-0.5 rounded-lg bg-slate-950/55 border border-dashed border-slate-700 text-[10px] font-bold text-slate-500 flex items-center">EMPTY SLOT</span>`);
     }
     iWrap.innerHTML = iHeader + iCards.join('');
-    document.getElementById('hudJumps').textContent = run.extraJumps + 1;
+    document.getElementById('hudJumps').textContent = run.extraJumps > 0 ? `Hop (+${run.extraJumps} Air)` : 'Hop';
   }
 
   // =========================================================================
@@ -3558,18 +3718,40 @@
       run.vz += (moveZ * spd - run.vz) * Math.min(1, acc * dt);
     }
 
-    run.vy -= 29 * dt;
+    const wasGrounded = run.grounded;
+    const prevVy = run.vy;
+    run.vy -= 28 * dt;
+    const nextY = run.y + 0.5 * (prevVy + run.vy) * dt;
     run.x += run.vx * dt;
     run.z += run.vz * dt;
-    [run.x, run.z] = mall.resolveWalls(run.x, run.z, run.y, 0.55);
+    const checkY = Math.max(run.y, nextY);
+    [run.x, run.z] = mall.resolveWalls(run.x, run.z, checkY, 0.55);
 
-    const [floorY, slopeX, slopeZ] = mall.sampleFloor(run.x, run.z, run.y);
-    run.y += run.vy * dt;
-    if (run.y <= floorY) {
+    const [floorY, slopeX, slopeZ] = mall.sampleFloor(run.x, run.z, checkY);
+    run.y = nextY;
+    // Keep grounded smoothly while walking/sliding down escalator ramps so riding down never triggers fall damage
+    const stickEscalator = wasGrounded && prevVy <= 0 && (slopeX !== 0 || slopeZ !== 0) && run.y > floorY && (run.y - floorY) <= 0.48;
+    if (run.y <= floorY || stickEscalator) {
+      if (!wasGrounded && !stickEscalator) {
+        const drop = run.airPeakY - floorY;
+        if (drop >= 3.2) {
+          const rawFall = Math.round(12 + (drop - 3.2) * 3.2);
+          const red = Math.min(0.80, run.fallDmgRed || 0);
+          const fallDmg = Math.max(6, Math.round(rawFall * (1 - red)));
+          run.lastFallDmg = fallDmg;
+          run.hp = Math.max(0, run.hp - fallDmg);
+          run.shake = Math.min(1.3, run.shake + 0.55);
+          SFX.thud();
+          spawnParticles(run.x, floorY + 0.18, run.z, [0.88, 0.84, 0.76], 14, 9.5);
+          spawnParticles(run.x, floorY + 0.25, run.z, [0.98, 0.45, 0.18], 8, 7.5);
+          addFloatText(run.x, floorY + 1.85, run.z, `-${fallDmg} FALL!`, '#ff5a26', true);
+        }
+      }
       run.y = floorY;
       run.vy = 0;
       run.grounded = true;
       run.jumpsUsed = 0;
+      run.airPeakY = floorY;
       // Megabonk-style downhill escalator slide turbo boost!
       if (run.sliding && (slopeX !== 0 || slopeZ !== 0)) {
         run.vx += slopeX * 32 * dt;
@@ -3577,6 +3759,7 @@
       }
     } else {
       run.grounded = false;
+      run.airPeakY = Math.max(wasGrounded ? checkY : run.airPeakY, run.y);
     }
 
     // TWIN-STICK AIMING: Arrow keys OR Mouse Raycast onto player's horizontal plane (Y = run.y + 0.8)
@@ -3984,7 +4167,7 @@
         }
       }
 
-      const [rx, rz] = mall.resolveWalls(p.x, p.z, p.y - 0.8, 0.14, p.ignoreWall || null);
+      const [rx, rz] = mall.resolveWalls(p.x, p.z, p.y - 0.8, 0.14, p.ignoreWall || null, true);
       if (Math.abs(rx - p.x) > 0.04 || Math.abs(rz - p.z) > 0.04) {
         const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
         if (p.explosive || p.pierceExplode) {
@@ -4738,10 +4921,28 @@
       }
     }
 
-    // 8) Translucent Reflective Architectural Glass (2F Mezzanine Balcony Railings, Escalator Glass, Double Glass Mall Doors)
+    // 8) Translucent Reflective Architectural Glass (2F Mezzanine Balcony Railings, Escalator Glass, Fountain Water & Double Glass Doors)
     for (let i = 0; i < mall.glassVisuals.length; i++) {
       const gv = mall.glassVisuals[i];
       pushBox(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, gv.col[0], gv.col[1], gv.col[2], gv.mat);
+    }
+    if (mall.fountain) {
+      const fn = mall.fountain;
+      // Animated shimmering surface ripples across the blue fountain basin
+      const ripA = 1.65 + Math.sin(nowSec * 3.1) * 0.45;
+      const ripB = 2.75 + Math.cos(nowSec * 2.4) * 0.40;
+      pushBox(fn.cx, fn.waterY + 0.075, fn.cz, ripA, 0.025, ripA, nowSec * 0.25, 0, 0.56, 0.92, 1.0, -0.32);
+      pushBox(fn.cx, fn.waterY + 0.065, fn.cz, ripB, 0.020, ripB, -nowSec * 0.18, 0, 0.40, 0.86, 1.0, -0.22);
+      // Sparkling central water plume & dancing water droplets
+      const jetH = 0.72 + Math.sin(nowSec * 8.5) * 0.12;
+      pushBox(fn.cx, 0.60 + jetH * 0.5, fn.cz, 0.22, jetH, 0.22, nowSec * 2.2, 0, 0.68, 0.94, 1.0, -0.58);
+      for (let d = 0; d < 4; d++) {
+        const a = nowSec * 2.6 + d * (Math.PI * 0.5);
+        const dropT = (nowSec * 2.2 + d * 0.25) % 1.0;
+        const dr = 0.22 + dropT * 0.95;
+        const dy = 0.62 + 0.78 * (1 - (2 * dropT - 1) * (2 * dropT - 1));
+        pushBox(fn.cx + Math.cos(a) * dr, dy, fn.cz + Math.sin(a) * dr, 0.12, 0.12, 0.12, a, 0, 0.78, 0.96, 1.0, -0.72);
+      }
     }
     for (const d of mall.glassDoors) {
       const pw = d.doorW * 0.5 - 0.06;
@@ -5150,9 +5351,26 @@
     // Mall Walls (1F)
     mapCtx.fillStyle = '#5c6985';
     for (const w of mall.walls) {
-      if (w.minY > 1.5 || w.disabled || w.isShutter) continue;
+      if (w.minY > 1.5 || w.disabled || w.isShutter || w.isFountainRim || w.isPlanter) continue;
       const x0 = toX(w.minX), y0 = toY(w.minZ);
       mapCtx.fillRect(x0, y0, Math.max(1.4, toX(w.maxX) - x0), Math.max(1.4, toY(w.maxZ) - y0));
+    }
+
+    // Grand Court Center Fountain (blue water basin + pale stone rim) & Low Planters/Benches
+    if (mall.fountain) {
+      const fn = mall.fountain;
+      const fx0 = toX(-fn.half), fy0 = toY(-fn.half);
+      const fw = toX(fn.half) - fx0, fh = toY(fn.half) - fy0;
+      mapCtx.fillStyle = 'rgba(56, 189, 248, 0.58)';
+      mapCtx.fillRect(fx0, fy0, fw, fh);
+      mapCtx.strokeStyle = '#cbd5e1';
+      mapCtx.lineWidth = 1.4;
+      mapCtx.strokeRect(fx0, fy0, fw, fh);
+    }
+    for (const pl of mall.planters) {
+      const px0 = toX(pl.minX), py0 = toY(pl.minZ);
+      mapCtx.fillStyle = pl.kind === 'planter' ? 'rgba(74, 222, 128, 0.55)' : 'rgba(217, 160, 102, 0.65)';
+      mapCtx.fillRect(px0, py0, Math.max(2.0, toX(pl.maxX) - px0), Math.max(2.0, toY(pl.maxZ) - py0));
     }
 
     // Intact Gated Store Security Shutters (crisp amber bar across doorway!)
@@ -5376,18 +5594,27 @@
     if (gameState === 'playing') tryBreachNearbyDoor();
   };
 
+  function triggerHop() {
+    if (!run || gameState !== 'playing') return false;
+    if (run.grounded || run.jumpsUsed < run.extraJumps) {
+      const baseHop = 8.8 * (1 + (run.jumpBoost || 0));
+      run.vy = run.grounded ? baseHop : baseHop * 0.85;
+      if (!run.grounded) run.jumpsUsed++;
+      run.grounded = false;
+      run.airPeakY = Math.max(run.airPeakY, run.y);
+      SFX.jump();
+      return true;
+    }
+    return false;
+  }
+
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       if (gameState === 'playing') e.preventDefault();
     }
-    if (gameState === 'playing' && e.code === 'Space') {
-      if (run.grounded || run.jumpsUsed < run.extraJumps) {
-        run.vy = 12.6;
-        if (!run.grounded) run.jumpsUsed++;
-        run.grounded = false;
-        SFX.jump();
-      }
+    if (gameState === 'playing' && e.code === 'Space' && !e.repeat) {
+      triggerHop();
     }
     if (gameState === 'playing' && e.code === 'KeyF') {
       tryBreachNearbyDoor();
@@ -5461,11 +5688,13 @@
     getGameState: () => gameState,
     startRun,
     tickGame,
+    triggerHop,
     applyItemStats,
     damageZombie,
     SFX,
     ITEMS,
-    ITEM_HACKJOBS
+    ITEM_HACKJOBS,
+    CHARACTERS
   };
 
   requestAnimationFrame(frame);
