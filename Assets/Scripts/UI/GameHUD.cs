@@ -201,6 +201,7 @@ namespace LetThemEat.UI
                 case GameState.Paused:          DrawGameplayHUD(); DrawPauseModal(); break;
                 case GameState.Drafting:        DrawGameplayHUD(); DrawDraftModal(); break;
                 case GameState.GameOver:        DrawGameOver(); break;
+                case GameState.Victory:         DrawVictory(); break;
             }
         }
 
@@ -256,9 +257,10 @@ namespace LetThemEat.UI
             const float topY = 14f;
             const float barH = 42f;
 
-            // Top-left: Selected Survivor mini-portrait badge
+            // Top-left: Selected Survivor mini-portrait badge + Shift Tier
             var curChar = _gm.Database != null ? _gm.Database.GetCharacter(_gm.SelectedCharacter) : null;
-            float leftW = 196f;
+            int shiftTier = _gm.Meta != null ? _gm.Meta.ShiftTier : 1;
+            float leftW = 204f;
             Rect charBadge = new Rect(padX, topY, leftW, barH);
             DrawChunkyBox(charBadge, ColCream, 4f, 4f);
             Texture2D curPort = GetCharacterPortrait(curChar);
@@ -271,7 +273,7 @@ namespace LetThemEat.UI
             DrawInkLabel(new Rect(thumbR.xMax + 6f, charBadge.y + 4f, leftW - 50f, 18f),
                 curChar != null ? curChar.displayName.ToUpper() : "SURVIVOR", _badgeStyle, ColInk);
             DrawInkLabel(new Rect(thumbR.xMax + 6f, charBadge.y + 21f, leftW - 50f, 16f),
-                "CONTROL ROOM", _microBadgeStyle, new Color(0.28f, 0.25f, 0.36f));
+                $"SHIFT TIER {shiftTier}", _microBadgeStyle, new Color(0.28f, 0.25f, 0.36f));
             if (GUI.Button(charBadge, GUIContent.none, _invisibleBtnStyle))
             {
                 _gm.OpenLobbyModal(_gm.ActiveLobbyModal == LobbyStationKind.Lockers ? LobbyStationKind.None : LobbyStationKind.Lockers);
@@ -774,7 +776,7 @@ namespace LetThemEat.UI
                     $"{Mathf.CeilToInt(pct)}%", _badgeStyle, blink ? Color.white : ColInk);
             }
 
-            // --- TOP-RIGHT: Single Score Pill (MM:SS  ☠ N — pulses crimson-violet in 10:00 OVERTIME!) + Compact Chunky Minimap ---
+            // --- TOP-RIGHT: Compact Stage Pill + Score Pill (MM:SS ☠ N) + Minimap + Meals Remaining Chip ---
             int mins = Mathf.FloorToInt(s.ElapsedTime / 60f);
             int secs = Mathf.FloorToInt(s.ElapsedTime % 60f);
             bool isOvertime = _gm.Horde != null && _gm.Horde.IsOvertime;
@@ -794,11 +796,31 @@ namespace LetThemEat.UI
                 DrawInkLabel(scoreRect, $"{mins:00}:{secs:00}  \u2620 {s.Kills}", _pillStyle, ColInk);
             }
 
+            // Compact Stage Indicator pill cleanly tucked to the left of Score Pill
+            var biome = _gm.CurrentBiome;
+            string stgShort = biome != null && !string.IsNullOrEmpty(biome.shortName) ? biome.shortName : "MALL";
+            string stgLabel = $"STG {_gm.CurrentStageIndex}/4 \u2022 {stgShort}";
+            float stgW = Mathf.Clamp(stgLabel.Length * 7.8f + 22f, 120f, 186f);
+            if (scoreRect.x - stgW - 10f > 268f)
+            {
+                Color stgFill = biome != null ? biome.accentColor : ColCyan;
+                Rect stgRect = new Rect(scoreRect.x - stgW - 8f, 18f, stgW, 32f);
+                DrawChunkyBox(stgRect, stgFill, 3f, 4f);
+                DrawInkLabel(stgRect, stgLabel, _microBadgeStyle, ColInk);
+            }
+
             const float mapSize = 124f;
             Rect mapRect = new Rect(w - mapSize - 18f, scoreRect.yMax + 10f, mapSize, mapSize);
             DrawMinimap(mapRect);
 
-            // --- TOP-CENTER (Contextual ONLY): Boss/Mastermind HP Bar, Active Shutter Bar, Brief Toast ---
+            // Compact Food Court Meals Remaining chip cleanly under the minimap (Spec 021 §4 non-respawning meal scarcity!)
+            Rect mealsRect = new Rect(mapRect.x, mapRect.yMax + 6f, mapSize, 22f);
+            Color mealsFill = s.FoodMealsRemaining <= 0 ? ColRed : (s.FoodMealsRemaining <= 3 ? ColOrange : ColCream);
+            DrawChunkyBox(mealsRect, mealsFill, 3f, 3f, 0.96f, false);
+            DrawInkLabel(mealsRect, $"MEALS {s.FoodMealsRemaining}/{s.FoodMealsMax}", _microBadgeStyle,
+                s.FoodMealsRemaining <= 0 ? Color.white : ColInk);
+
+            // --- TOP-CENTER (Contextual ONLY): Boss/StageBoss/Mastermind HP Bar, Active Shutter Bar, Brief Toast ---
             float centerTopY = 16f;
             if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0 &&
                 _gm.Horde.ActiveBossIndex < _gm.Horde.Zombies.Length)
@@ -808,9 +830,14 @@ namespace LetThemEat.UI
                 if (bw >= 200f)
                 {
                     float bx = (w - bw) * 0.5f;
-                    Color barCol = boss.IsMastermind ? new Color(0.84f, 0.16f, 0.92f) : ColRed;
+                    Color barCol = boss.IsStageBoss
+                        ? new Color(0.96f, 0.16f, 0.24f)
+                        : (boss.IsMastermind ? new Color(0.84f, 0.16f, 0.92f) : ColRed);
+                    string bossTitle = boss.IsStageBoss
+                        ? $"STAGE {_gm.CurrentStageIndex} BOSS \u2022 {boss.DisplayName.ToUpper()}"
+                        : boss.DisplayName.ToUpper();
                     DrawOutlinedLabel(new Rect(bx, centerTopY - 2f, bw, 22f),
-                        boss.DisplayName.ToUpper(), _badgeStyle, ColGold, ColInk, 2);
+                        bossTitle, _badgeStyle, boss.IsStageBoss ? ColGold : ColGold, ColInk, 2);
                     DrawChunkyBar(new Rect(bx, centerTopY + 20f, bw, 26f),
                         boss.Hp / Mathf.Max(1f, boss.MaxHp), barCol,
                         $"{Mathf.CeilToInt(boss.Hp)} HP", _barLabelStyle);
@@ -1116,7 +1143,26 @@ namespace LetThemEat.UI
                     prompt = _gm.Segways.InteractPrompt.ToUpper();
                 }
             }
-            // Priority 2: Closed Glass Mall Entrance Door
+            // Priority 2: Heavy Steel Stage Exit Door (Call Stage Boss / Enter Next Stage!)
+            else if (_gm.IsNearStageExitDoor)
+            {
+                if (_gm.ExitDoorState == StageExitState.Ready)
+                {
+                    prompt = "[F] CALL STAGE BOSS";
+                    fill = ColGold;
+                }
+                else if (_gm.ExitDoorState == StageExitState.BossActive)
+                {
+                    prompt = "DEFEAT STAGE BOSS!";
+                    fill = ColRed;
+                }
+                else if (_gm.ExitDoorState == StageExitState.Unlocked && _gm.CurrentStageIndex < 4)
+                {
+                    prompt = $"[F] ENTER STAGE {_gm.CurrentStageIndex + 1}";
+                    fill = ColGreen;
+                }
+            }
+            // Priority 3: Closed Glass Mall Entrance Door
             else if (_gm.Horde != null && _gm.Horde.NearestClosedDoorIndex >= 0)
             {
                 prompt = "[F] BREACH";
@@ -1125,7 +1171,7 @@ namespace LetThemEat.UI
 
             if (string.IsNullOrEmpty(prompt)) return;
 
-            float pw = Mathf.Clamp(prompt.Length * 11f + 34f, 148f, 240f);
+            float pw = Mathf.Clamp(prompt.Length * 11f + 34f, 168f, 290f);
             Rect pr = new Rect((screenW - pw) * 0.5f, screenH - 76f, pw, 38f);
             DrawChunkyBox(pr, fill, 4f, 5f);
             DrawInkLabel(pr, prompt, _pillStyle, fill == ColRed ? Color.white : ColInk);
@@ -1332,6 +1378,18 @@ namespace LetThemEat.UI
                 var bp = _gm.Horde.Zombies[_gm.Horde.ActiveBossIndex].Position;
                 DrawRect(new Rect(ToX(bp.x) - 4.5f, ToY(bp.z) - 4.5f, 9f, 9f), ColInk);
                 DrawRect(new Rect(ToX(bp.x) - 3.5f, ToY(bp.z) - 3.5f, 7f, 7f), ColRed);
+            }
+
+            // Heavy Steel Stage Exit Door pulsing beacon marker on minimap (Spec 021 §3)
+            {
+                var exitPos = _gm.Mall.StageExitDoorPos;
+                float ex = ToX(exitPos.x), ey = ToY(exitPos.z);
+                float ep = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.0f);
+                Color exitCol = _gm.ExitDoorState == StageExitState.BossActive
+                    ? Color.Lerp(ColRed, ColOrange, ep)
+                    : (_gm.ExitDoorState == StageExitState.Unlocked ? ColGreen : Color.Lerp(ColGreen, ColGold, ep));
+                DrawRect(new Rect(ex - 4.5f, ey - 4.5f, 9f, 9f), ColInk);
+                DrawRect(new Rect(ex - 3.5f, ey - 3.5f, 7f, 7f), exitCol);
             }
 
             // Player dot with crisp ink outline
@@ -1546,6 +1604,68 @@ namespace LetThemEat.UI
                 _gm.StartRun(_gm.SelectedCharacter);
             }
             if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, 48f), "LOBBY", ColCreamWarm, ColInk, _btnBigStyle))
+            {
+                _gm.ReturnToCharacterSelect();
+            }
+        }
+
+        // =====================================================================
+        // 5B. VICTORY / SHIFT COMPLETE MODAL (Stage 4 Cleared — Spec 021)
+        // =====================================================================
+        private void DrawVictory()
+        {
+            float w = Screen.width, h = Screen.height;
+            DrawRect(new Rect(0, 0, w, h), new Color(0.04f, 0.14f, 0.08f, 0.80f));
+
+            var s = _gm.Stats;
+            float totalTime = s != null ? Mathf.Max(s.TotalRunElapsedTime, s.ElapsedTime) : 0f;
+            int mins = Mathf.FloorToInt(totalTime / 60f);
+            int secs = Mathf.FloorToInt(totalTime % 60f);
+            int kills = s != null ? s.Kills : 0;
+            int bucksEarned = s != null ? s.MallBucksEarned : 0;
+            int shiftTier = _gm.Meta != null ? _gm.Meta.ShiftTier : 1;
+
+            float boxW = Mathf.Min(560f, w - 36f);
+            float boxH = 368f;
+            float bx = (w - boxW) * 0.5f;
+            float by = (h - boxH) * 0.5f;
+
+            DrawChunkyBox(new Rect(bx, by, boxW, boxH), ColCream, 4f, 8f);
+            DrawRect(new Rect(bx + 4f, by + 4f, boxW - 8f, 14f), ColGreen);
+            DrawRect(new Rect(bx + 4f, by + 18f, boxW - 8f, 3f), ColInk);
+
+            DrawOutlinedLabel(new Rect(bx, by + 26f, boxW, 48f), "SHIFT COMPLETE!", _headerStyle, ColGold, ColInk, 3);
+
+            // Shift Tier Unlock Celebration Pill
+            float tierW = Mathf.Min(360f, boxW - 44f);
+            Rect tierR = new Rect(bx + (boxW - tierW) * 0.5f, by + 80f, tierW, 30f);
+            DrawChunkyBox(tierR, _gm.UnlockedNewShiftTierThisRun ? ColGold : ColCyan, 3f, 3f);
+            string tierTxt = _gm.UnlockedNewShiftTierThisRun
+                ? $"SHIFT TIER {shiftTier} UNLOCKED!  +${_gm.VictoryPayoutBucks} BONUS"
+                : $"ALL 4 MALL BIOMES CLEARED  \u2022  SHIFT TIER {shiftTier}";
+            DrawInkLabel(tierR, tierTxt, _badgeStyle, ColInk);
+
+            // 4 chunky stat tiles (Total Time, Kills, Stages, Total Mall Bucks)
+            float pad = 22f;
+            float tileGap = 10f;
+            float tileW = (boxW - pad * 2f - tileGap * 3f) * 0.25f;
+            float tileY = by + 126f;
+            float tileH = 114f;
+
+            DrawStatTile(new Rect(bx + pad, tileY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap), tileY, tileW, tileH), "KILLS", $"{kills}", ColRed);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, tileY, tileW, tileH), "STAGES", "4/4", ColGreen);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, tileY, tileW, tileH), "BUCKS", $"+${bucksEarned}", ColBucks);
+
+            // NEW RUN! / LOBBY buttons
+            float btnW = (boxW - pad * 2f - 14f) * 0.5f;
+            float btnY = by + boxH - 74f;
+            if (DrawChunkyButton(new Rect(bx + pad, btnY, btnW, 50f), "NEW RUN!", ColGreen, ColInk, _btnBigStyle))
+            {
+                _gm.RerollMallSeed();
+                _gm.StartRun(_gm.SelectedCharacter);
+            }
+            if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, 50f), "LOBBY", ColGold, ColInk, _btnBigStyle))
             {
                 _gm.ReturnToCharacterSelect();
             }

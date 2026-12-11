@@ -66,6 +66,7 @@ namespace LetThemEat.Combat
         public event Action<LootCrate> OnCrateCollected;
         public event Action<RiskShrine> OnRiskShrineActivated;
         public event Action<Vector3> OnChestSegwaySpawned;
+        public event Action<FoodPickup> OnFoodEaten;
 
         private MallGenerator _mall;
         private PlayerController _player;
@@ -81,7 +82,7 @@ namespace LetThemEat.Combat
         private int _totalCoinsSpawned;
         private int _totalCoinsCollected;
 
-        public void Initialize(MallGenerator mall, PlayerController player, RunStats stats)
+        public void Initialize(MallGenerator mall, PlayerController player, RunStats stats, int maxFoodMealsToSpawn = -1)
         {
             _mall = mall;
             _player = player;
@@ -137,20 +138,39 @@ namespace LetThemEat.Combat
                 }
             }
 
-            // Spawn finite one-time 3D food tray pickups inside every Food Court zone
-            int foodIndex = 0;
-            if (mall.FoodCourts != null)
+            // Spawn ONLY remaining un-eaten Food Court meals across this stage's Food Courts (Spec 021 §4: meals NEVER respawn across stages!)
+            int mealBudget = maxFoodMealsToSpawn >= 0
+                ? maxFoodMealsToSpawn
+                : (_stats != null ? Mathf.Max(0, _stats.FoodMealsRemaining) : RunStats.BaseFoodMealsPerRun);
+
+            if (mealBudget > 0 && mall.FoodCourts != null && mall.FoodCourts.Count > 0)
             {
+                // Round-robin interleave across all Food Courts so remaining meals spread cleanly across 1F & 2F
+                var interleaved = new List<Vector3>(24);
+                int maxPerCourt = 0;
                 for (int z = 0; z < mall.FoodCourts.Count; z++)
                 {
                     var fc = mall.FoodCourts[z];
-                    if (fc.FoodPositions == null) continue;
-                    for (int p = 0; p < fc.FoodPositions.Count; p++)
+                    if (fc.FoodPositions != null && fc.FoodPositions.Count > maxPerCourt)
+                        maxPerCourt = fc.FoodPositions.Count;
+                }
+                for (int p = 0; p < maxPerCourt; p++)
+                {
+                    for (int z = 0; z < mall.FoodCourts.Count; z++)
                     {
-                        int menuKind = ((foodIndex + mall.Seed) % 4 + 4) % 4;
-                        SpawnFoodPickup(fc.FoodPositions[p], menuKind);
-                        foodIndex++;
+                        var fc = mall.FoodCourts[z];
+                        if (fc.FoodPositions != null && p < fc.FoodPositions.Count)
+                        {
+                            interleaved.Add(fc.FoodPositions[p]);
+                        }
                     }
+                }
+
+                int toSpawn = Mathf.Min(mealBudget, interleaved.Count);
+                for (int i = 0; i < toSpawn; i++)
+                {
+                    int menuKind = ((i + mall.Seed) % 4 + 4) % 4;
+                    SpawnFoodPickup(interleaved[i], menuKind);
                 }
             }
         }
@@ -624,9 +644,11 @@ namespace LetThemEat.Combat
                         f.Visual = null;
                     }
                     _stats.CurrentHp = Mathf.Min(_stats.MaxHp, _stats.CurrentHp + f.HealAmount);
+                    _stats.ConsumeFoodMeal();
                     AudioSynth.Instance?.PlayChomp();
-                    LastFoodEatenMessage = $"+{Mathf.RoundToInt(f.HealAmount)} HP — {f.Label.ToUpper()}!";
+                    LastFoodEatenMessage = $"+{Mathf.RoundToInt(f.HealAmount)} HP — {f.Label.ToUpper()}! ({_stats.FoodMealsRemaining} LEFT)";
                     LastFoodEatenTimer = 2.5f;
+                    OnFoodEaten?.Invoke(f);
                 }
             }
         }

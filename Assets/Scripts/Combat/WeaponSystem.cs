@@ -558,6 +558,7 @@ namespace LetThemEat.Combat
                     // Base: 6-pellet buckshot cone | HackJob: Dragon's Breath Shotgun (burning cone + ember pools!)
                     _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.70f, 0.16f));
                     EjectShellCasing(origin - aimDir * 0.25f, aimRight, isShotgunHull: true);
+                    SpawnVfxPuff(origin + aimDir * 0.28f, aimDir * 4.2f + Vector3.up * 0.8f, hj ? 0.56f : 0.38f, 0.14f, hj ? new Color(1.00f, 0.44f, 0.10f) : new Color(1.00f, 0.92f, 0.62f));
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
                     int pellets = hj ? count + 2 : count;
                     float spread = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
@@ -657,6 +658,7 @@ namespace LetThemEat.Combat
                     // Base: slow huge dmg pierces 1 | HackJob: Double Barrel Barrette (more dmg, pierces 3, alternates two barrels!)
                     _player.TriggerArmMuzzleFlash(armIndex, hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.70f, 0.96f, 1.00f));
                     EjectShellCasing(origin - aimDir * 0.35f, aimRight, isShotgunHull: false);
+                    SpawnVfxPuff(origin + aimDir * 0.36f, aimDir * 6.0f, hj ? 0.52f : 0.38f, 0.16f, hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.84f, 0.98f, 1.00f));
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
 
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);

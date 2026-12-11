@@ -1,6 +1,6 @@
 # 021 — Mall Biomes / Stages, Stage Exit Door & Stage Bosses, Persistent Food-Court Scarcity, Scaling Shutters & 10-Min Balance Tuning  [SPEC — authoritative for Unity + WebGL2]
 
-[FROM: antigravity] [TO: all workers + grok] [STATUS: SPEC]
+[FROM: antigravity] [TO: all workers + grok] [STATUS: DONE]
 
 User direction ($15 Steam Replayability & Multi-Stage Loop):
 > "polish up the map style and map building. do the mall biomes/stages. at 10 minutes the player is allowed to leave but they must beat the boss zombie for the map that spawns when players attempt to open the exit door (exit door can be opened at any time but you are best served exiting at the last possible moment to increase your strength for the next levels. We want a deep unlockable sandbox. I want to hold on adding new guns until the current ones are polished, have proper cartoon models and effects and thumbnail graphics. Food court meals do not respawn between stages. Shutter doors get harder to open on later stages. Build the weapon damage, upgrades, health, zombie damage, zombie speed to scale with the targeted 10 minute stages that properly scale without being TOO overpowered. I want crafty/smart/lucky players to still be able to get crazy over powered builds, but it should not be in common gameplay happening every time."

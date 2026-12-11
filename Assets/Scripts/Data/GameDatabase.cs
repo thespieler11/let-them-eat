@@ -46,6 +46,7 @@ namespace LetThemEat.Data
         public readonly List<StatTomeData> Tomes = new List<StatTomeData>();
         public readonly List<StorefrontUpgradeData> Storefronts = new List<StorefrontUpgradeData>();
         public readonly List<ShiftChallengeData> ShiftChallenges = new List<ShiftChallengeData>();
+        public readonly List<StageBiomeConfig> StageBiomes = new List<StageBiomeConfig>();
 
         private readonly Dictionary<CharacterId, CharacterData> _charMap = new Dictionary<CharacterId, CharacterData>();
         private readonly Dictionary<WeaponId, WeaponData> _weaponMap = new Dictionary<WeaponId, WeaponData>();
@@ -57,6 +58,7 @@ namespace LetThemEat.Data
         private readonly Dictionary<StorefrontId, StorefrontUpgradeData> _storefrontById = new Dictionary<StorefrontId, StorefrontUpgradeData>();
         private readonly Dictionary<string, StorefrontUpgradeData> _storefrontByKey = new Dictionary<string, StorefrontUpgradeData>();
         private readonly Dictionary<string, ShiftChallengeData> _challengeById = new Dictionary<string, ShiftChallengeData>();
+        private readonly Dictionary<MallBiomeType, StageBiomeConfig> _biomeByType = new Dictionary<MallBiomeType, StageBiomeConfig>();
 
         public static GameDatabase Instance { get; private set; }
 
@@ -74,6 +76,19 @@ namespace LetThemEat.Data
         public WeaponData GetWeapon(WeaponId id) => _weaponMap[id];
         public ItemData GetItem(ItemId id) => _itemMap[id];
         public PickupData GetPickup(PickupId id) => _pickupMap[id];
+
+        public StageBiomeConfig GetStageBiome(int stageIndex)
+        {
+            if (StageBiomes.Count == 0) return new StageBiomeConfig();
+            int idx = Mathf.Clamp(stageIndex - 1, 0, StageBiomes.Count - 1);
+            return StageBiomes[idx];
+        }
+
+        public StageBiomeConfig GetStageBiome(MallBiomeType type)
+        {
+            if (_biomeByType.TryGetValue(type, out var b)) return b;
+            return GetStageBiome(1);
+        }
 
         public StorefrontUpgradeData GetStorefront(StorefrontId id)
         {
@@ -123,12 +138,15 @@ namespace LetThemEat.Data
 
         public Rarity RollRarity(float luckBonus)
         {
-            float roll = UnityEngine.Random.value * 100f;
-            float ohWow  = Mathf.Clamp(3f + luckBonus * 14f, 3f, 25f);
-            float nice   = Mathf.Clamp(11f + luckBonus * 18f, 11f, 35f);
-            float good   = Mathf.Clamp(24f + luckBonus * 12f, 24f, 40f);
-            float decent = 30f;
+            // Spec 021 §5: Base odds 68% Common / 22% Decent / 7% Good / 2.5% Nice / 0.5% OhWow,
+            // scaling meaningfully with Luck (Pawn Shop, Lucky Penny, breached doors) so smart/lucky builds can pop off.
+            float luck = Mathf.Max(0f, luckBonus);
+            float ohWow  = Mathf.Clamp(0.5f + luck * 9.5f, 0.5f, 18f);
+            float nice   = Mathf.Clamp(2.5f + luck * 15.0f, 2.5f, 28f);
+            float good   = Mathf.Clamp(7.0f + luck * 20.0f, 7.0f, 34f);
+            float decent = Mathf.Clamp(22.0f + luck * 8.0f, 22.0f, 32f);
 
+            float roll = UnityEngine.Random.value * 100f;
             if (roll < ohWow) return Rarity.OhWow;
             if (roll < ohWow + nice) return Rarity.Nice;
             if (roll < ohWow + nice + good) return Rarity.Good;
@@ -480,6 +498,182 @@ namespace LetThemEat.Data
             AddShiftChallenge("breach_all_4", "Full Black Friday", "Breach All 4 Exterior Doors", 4, 150);
             AddShiftChallenge("forge_any_hackjob", "Mall Tinkerer", "Forge Any HackJob", 1, 100);
             AddShiftChallenge("park_3_segways", "Valet Patrol", "Park 3 Segways", 3, 90);
+
+            // --- 4 DISTINCT MALL BIOMES / STAGES (Spec 021) ---
+            PopulateStageBiomes();
+        }
+
+        private void PopulateStageBiomes()
+        {
+            StageBiomes.Clear();
+            _biomeByType.Clear();
+
+            // Stage 1 — Classic 90s Mall (Willamette Plaza)
+            AddStageBiome(new StageBiomeConfig
+            {
+                stageIndex = 1,
+                biomeType = MallBiomeType.ClassicMall,
+                biomeKey = "CLASSIC_MALL",
+                displayName = "Classic 90s Mall",
+                shortName = "WILLAMETTE",
+                subtitle = "Willamette Plaza",
+                shutterMaxHp = 360f,
+                zombieHpMult = 1.0f,
+                zombieDamageMult = 1.0f,
+                zombieSpeedMult = 1.0f,
+                stageBossName = "THE MALL MANAGER",
+                stageBossTitle = "Megaphone Enforcer",
+                stageBossBaseHp = 1850f,
+                stageBossDamage = 28f,
+                stageBossScale = 2.95f,
+                stageBossColor = new Color(0.18f, 0.24f, 0.44f),
+                floorTint = new Color(0.941f, 0.949f, 0.961f),
+                atriumInlayTint = new Color(0.965f, 0.960f, 0.942f),
+                runnerNsTint = new Color(0.955f, 0.950f, 0.942f),
+                runnerEwTint = new Color(0.940f, 0.955f, 0.968f),
+                wallTint = new Color(0.86f, 0.87f, 0.89f),
+                lightTint = new Color(0.955f, 0.978f, 1.000f),
+                ambientTint = new Color(0.44f, 0.47f, 0.52f),
+                directionalLightColor = new Color(0.97f, 0.985f, 1.00f),
+                directionalLightIntensity = 1.22f,
+                ceilingFixtureColor = new Color(0.96f, 0.985f, 1.00f),
+                accentColor = new Color(0.24f, 0.84f, 1.00f),
+                floorSmoothness = 0.68f,
+                ceilingStripIntensity = 0.66f,
+                shutterSlatLight = new Color(0.58f, 0.62f, 0.68f),
+                shutterSlatDark = new Color(0.42f, 0.46f, 0.52f),
+                shutterHazardColor = new Color(1.00f, 0.70f, 0.10f),
+                exteriorSkyColor = new Color(0.44f, 0.78f, 1.00f),
+                exteriorHorizonColor = new Color(0.74f, 0.91f, 1.00f),
+                exteriorLightIntensity = 3.1f
+            });
+
+            // Stage 2 — Black Friday Night Mall
+            AddStageBiome(new StageBiomeConfig
+            {
+                stageIndex = 2,
+                biomeType = MallBiomeType.BlackFriday,
+                biomeKey = "BLACK_FRIDAY",
+                displayName = "Black Friday Night Mall",
+                shortName = "BLACK FRIDAY",
+                subtitle = "Midnight Doorbuster",
+                shutterMaxHp = 560f,
+                zombieHpMult = 1.55f,
+                zombieDamageMult = 1.25f,
+                zombieSpeedMult = 1.12f,
+                stageBossName = "BLACK FRIDAY MEGA-SANTA",
+                stageBossTitle = "Gift-Bomb Juggernaut",
+                stageBossBaseHp = 2650f,
+                stageBossDamage = 36f,
+                stageBossScale = 3.20f,
+                stageBossColor = new Color(0.88f, 0.14f, 0.16f),
+                floorTint = new Color(0.88f, 0.90f, 0.95f),
+                atriumInlayTint = new Color(0.92f, 0.88f, 0.86f),
+                runnerNsTint = new Color(0.90f, 0.82f, 0.84f),
+                runnerEwTint = new Color(0.86f, 0.88f, 0.95f),
+                wallTint = new Color(0.76f, 0.78f, 0.85f),
+                lightTint = new Color(0.76f, 0.86f, 1.00f),
+                ambientTint = new Color(0.30f, 0.36f, 0.48f),
+                directionalLightColor = new Color(0.78f, 0.86f, 1.00f),
+                directionalLightIntensity = 1.08f,
+                ceilingFixtureColor = new Color(1.00f, 0.90f, 0.68f),
+                accentColor = new Color(0.92f, 0.16f, 0.22f),
+                floorSmoothness = 0.72f,
+                ceilingStripIntensity = 0.62f,
+                shutterSlatLight = new Color(0.54f, 0.50f, 0.56f),
+                shutterSlatDark = new Color(0.36f, 0.34f, 0.42f),
+                shutterHazardColor = new Color(0.96f, 0.20f, 0.24f),
+                exteriorSkyColor = new Color(0.10f, 0.16f, 0.34f),
+                exteriorHorizonColor = new Color(0.20f, 0.28f, 0.50f),
+                exteriorLightIntensity = 1.85f
+            });
+
+            // Stage 3 — Abandoned / Flooded Dead Mall
+            AddStageBiome(new StageBiomeConfig
+            {
+                stageIndex = 3,
+                biomeType = MallBiomeType.FloodedMall,
+                biomeKey = "FLOODED_MALL",
+                displayName = "Abandoned Flooded Mall",
+                shortName = "FLOODED",
+                subtitle = "Dead Mall Concourse",
+                shutterMaxHp = 820f,
+                zombieHpMult = 2.35f,
+                zombieDamageMult = 1.55f,
+                zombieSpeedMult = 1.24f,
+                stageBossName = "MAINTENANCE COLOSSUS",
+                stageBossTitle = "Hazmat Boiler Giant",
+                stageBossBaseHp = 3750f,
+                stageBossDamage = 46f,
+                stageBossScale = 3.35f,
+                stageBossColor = new Color(0.84f, 0.66f, 0.14f),
+                floorTint = new Color(0.82f, 0.87f, 0.86f),
+                atriumInlayTint = new Color(0.78f, 0.84f, 0.82f),
+                runnerNsTint = new Color(0.76f, 0.83f, 0.81f),
+                runnerEwTint = new Color(0.74f, 0.84f, 0.85f),
+                wallTint = new Color(0.68f, 0.75f, 0.74f),
+                lightTint = new Color(0.60f, 0.92f, 0.88f),
+                ambientTint = new Color(0.24f, 0.36f, 0.38f),
+                directionalLightColor = new Color(0.66f, 0.90f, 0.88f),
+                directionalLightIntensity = 0.94f,
+                ceilingFixtureColor = new Color(0.56f, 0.96f, 0.90f),
+                accentColor = new Color(0.22f, 0.88f, 0.78f),
+                floorSmoothness = 0.74f,
+                ceilingStripIntensity = 0.54f,
+                shutterSlatLight = new Color(0.46f, 0.52f, 0.50f),
+                shutterSlatDark = new Color(0.30f, 0.36f, 0.34f),
+                shutterHazardColor = new Color(0.86f, 0.58f, 0.12f),
+                exteriorSkyColor = new Color(0.18f, 0.28f, 0.32f),
+                exteriorHorizonColor = new Color(0.32f, 0.44f, 0.46f),
+                exteriorLightIntensity = 1.55f
+            });
+
+            // Stage 4 — Employees-Only Backrooms Wing
+            AddStageBiome(new StageBiomeConfig
+            {
+                stageIndex = 4,
+                biomeType = MallBiomeType.BackroomsWing,
+                biomeKey = "BACKROOMS_WING",
+                displayName = "Backrooms Wing",
+                shortName = "BACKROOMS",
+                subtitle = "Employees Only — Level B1",
+                shutterMaxHp = 1150f,
+                zombieHpMult = 3.40f,
+                zombieDamageMult = 1.95f,
+                zombieSpeedMult = 1.36f,
+                stageBossName = "THE SHIFT WARDEN",
+                stageBossTitle = "Armored Security Overlord",
+                stageBossBaseHp = 5200f,
+                stageBossDamage = 58f,
+                stageBossScale = 3.55f,
+                stageBossColor = new Color(0.22f, 0.26f, 0.32f),
+                floorTint = new Color(0.84f, 0.78f, 0.48f),
+                atriumInlayTint = new Color(0.88f, 0.80f, 0.44f),
+                runnerNsTint = new Color(0.80f, 0.73f, 0.42f),
+                runnerEwTint = new Color(0.82f, 0.75f, 0.44f),
+                wallTint = new Color(0.86f, 0.78f, 0.44f),
+                lightTint = new Color(1.00f, 0.92f, 0.56f),
+                ambientTint = new Color(0.46f, 0.41f, 0.22f),
+                directionalLightColor = new Color(1.00f, 0.90f, 0.58f),
+                directionalLightIntensity = 1.06f,
+                ceilingFixtureColor = new Color(1.00f, 0.94f, 0.62f),
+                accentColor = new Color(1.00f, 0.78f, 0.16f),
+                floorSmoothness = 0.54f,
+                ceilingStripIntensity = 0.72f,
+                shutterSlatLight = new Color(0.34f, 0.38f, 0.44f),
+                shutterSlatDark = new Color(0.20f, 0.23f, 0.28f),
+                shutterHazardColor = new Color(1.00f, 0.76f, 0.10f),
+                exteriorSkyColor = new Color(0.26f, 0.22f, 0.10f),
+                exteriorHorizonColor = new Color(0.44f, 0.38f, 0.16f),
+                exteriorLightIntensity = 1.40f
+            });
+        }
+
+        private void AddStageBiome(StageBiomeConfig cfg)
+        {
+            if (cfg == null) return;
+            StageBiomes.Add(cfg);
+            _biomeByType[cfg.biomeType] = cfg;
         }
 
         private void AddStorefront(StorefrontId id, string key, string name, string perkShort, string perkDesc,

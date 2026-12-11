@@ -17,7 +17,11 @@ namespace LetThemEat.Horde
         BossBigChomp,
         BossManagerKaren,
         BossJanitorJuggernaut,
-        Mastermind
+        Mastermind,
+        StageBossMallManager,
+        StageBossMegaSanta,
+        StageBossMaintenanceColossus,
+        StageBossShiftWarden
     }
 
     public struct ZombieUnit
@@ -25,6 +29,8 @@ namespace LetThemEat.Horde
         public bool Alive;
         public ZombieKind Kind;
         public bool IsBoss;
+        public bool IsStageBoss;
+        public int StageBossStageIndex;
         public bool IsMastermind;
         public bool IsMastermindBuffed;
         public Vector3 Position;
@@ -131,19 +137,40 @@ namespace LetThemEat.Horde
             public bool IsZombie;
         }
 
+        private struct BossHazardEffect
+        {
+            public bool Active;
+            public bool IsGiftBomb;
+            public bool RequiresGrounded;
+            public Vector3 Position;
+            public float Radius;
+            public float MaxRadius;
+            public float Damage;
+            public float Knockback;
+            public float Age;
+            public float Duration;
+            public bool DealtDamage;
+            public Color Color;
+        }
+
         public const int MaxZombies = 1200;
         public const int MaxSplats = 48;
         public const int MaxBloodParticles = 280;
         public const int MaxBloodDecals = 500;
         public const int MaxBloodFootprints = 320;
+        public const int MaxBossHazards = 24;
         private const float BloodMergeRadius = 2.4f;
         private const float BloodMaxPuddleRadius = 3.65f;
 
         public readonly ZombieUnit[] Zombies = new ZombieUnit[MaxZombies];
         public RomeroZombieConfig RomeroCfg { get; private set; } = new RomeroZombieConfig();
         public PacingConfig PacingCfg { get; private set; } = new PacingConfig();
+        public StageBiomeConfig ActiveBiome { get; private set; }
         public int AliveCount { get; private set; }
         public int ActiveBossIndex { get; private set; } = -1;
+        public int ActiveStageBossIndex { get; private set; } = -1;
+        public bool IsStageBossAlive => ActiveStageBossIndex >= 0 && ActiveStageBossIndex < MaxZombies && Zombies[ActiveStageBossIndex].Alive;
+        public string ActiveStageBossName => IsStageBossAlive ? Zombies[ActiveStageBossIndex].DisplayName : (ActiveBiome != null ? ActiveBiome.stageBossName : "THE MALL MANAGER");
         public int ActiveMastermindCount { get; private set; }
         public int BuffedZombieCount { get; private set; }
         public int DoorsBreached { get; private set; }
@@ -151,8 +178,13 @@ namespace LetThemEat.Horde
         public bool IsUsingCC0ZombieModels { get; private set; }
         public bool IsOvertime => _stats != null && PacingCfg != null && _stats.ElapsedTime >= PacingCfg.targetRunDurationSec;
 
+        public float StageHpMult => ActiveBiome != null ? ActiveBiome.zombieHpMult : 1.0f;
+        public float StageDamageMult => ActiveBiome != null ? ActiveBiome.zombieDamageMult : 1.0f;
+        public float StageSpeedMult => ActiveBiome != null ? ActiveBiome.zombieSpeedMult : 1.0f;
+
         public event Action<Vector3, int, bool> OnZombieKilled; // pos, xpValue, isBoss
         public event Action<Vector3, string> OnBossCrateDropped;
+        public event Action<Vector3, string, int> OnStageBossDefeated; // pos, bossName, stageIndex
         public event Action<string> OnAnnouncement;
         public event Action<Vector3> OnFloor2Splat;
         public event Action<int, int> OnDoorBreached; // doorsBreached, totalDoors
@@ -208,6 +240,12 @@ namespace LetThemEat.Horde
         private MaterialPropertyBlock _footprintMpb;
         private int _footprintCursor;
 
+        // Pooled Stage Boss shockwave rings & explosive gift-box blasts (spec 021)
+        private readonly BossHazardEffect[] _bossHazards = new BossHazardEffect[MaxBossHazards];
+        private readonly Matrix4x4[] _hazardCubeMatrices = new Matrix4x4[MaxBossHazards * 2];
+        private readonly Vector4[] _hazardCubeColors = new Vector4[MaxBossHazards * 2];
+        private MaterialPropertyBlock _hazardMpb;
+
         // Player bloody boot tracking
         private int _playerBloodySteps;
         private Vector3 _playerLastFootPos;
@@ -236,7 +274,7 @@ namespace LetThemEat.Horde
         private float _nextMastermindTimer;
         private readonly float[] _lastRamTimes = new float[MaxZombies];
 
-        public void Initialize(MallGenerator mall, PlayerController player, RunStats stats, RomeroZombieConfig romeroCfg = null, PacingConfig pacingCfg = null)
+        public void Initialize(MallGenerator mall, PlayerController player, RunStats stats, RomeroZombieConfig romeroCfg = null, PacingConfig pacingCfg = null, StageBiomeConfig biomeConfig = null)
         {
             _mall = mall;
             _player = player;
@@ -244,6 +282,7 @@ namespace LetThemEat.Horde
             var db = GameDatabase.EnsureLoaded();
             RomeroCfg = romeroCfg ?? db.RomeroZombies ?? new RomeroZombieConfig();
             PacingCfg = pacingCfg ?? db.Pacing ?? new PacingConfig();
+            ActiveBiome = biomeConfig ?? (mall != null && mall.ActiveBiome != null ? mall.ActiveBiome : db.GetStageBiome(stats != null ? stats.CurrentStageIndex : 1));
             float navCell = (mall != null && mall.ScaleConfig != null) ? mall.ScaleConfig.navGridCellSize : 4.5f;
             _navGrid = new MallNavGrid(mall, navCell);
             _navGrid.RebuildFlowField(player != null ? player.transform.position : Vector3.zero);
@@ -251,12 +290,14 @@ namespace LetThemEat.Horde
             for (int i = 0; i < MaxZombies; i++)
             {
                 Zombies[i].Alive = false;
+                Zombies[i].IsStageBoss = false;
                 _lastRamTimes[i] = -10f;
             }
             for (int i = 0; i < MaxSplats; i++) _splats[i].Active = false;
             for (int i = 0; i < MaxBloodParticles; i++) _bloodParticles[i].Active = false;
             for (int i = 0; i < MaxBloodDecals; i++) _bloodDecals[i].Active = false;
             for (int i = 0; i < MaxBloodFootprints; i++) _bloodFootprints[i].Active = false;
+            for (int i = 0; i < MaxBossHazards; i++) _bossHazards[i].Active = false;
             _splatWriteCursor = 0;
             _bloodDecalCursor = 0;
             _footprintCursor = 0;
@@ -266,6 +307,7 @@ namespace LetThemEat.Horde
             _playerFootInit = false;
             AliveCount = 0;
             ActiveBossIndex = -1;
+            ActiveStageBossIndex = -1;
             ActiveMastermindCount = 0;
             BuffedZombieCount = 0;
             DoorsBreached = 0;
@@ -323,8 +365,8 @@ namespace LetThemEat.Horde
                 ElapsedSec = elapsed,
                 Overtime = elapsed >= pc.targetRunDurationSec,
                 XpDropChance = pc.ComputeXpDropChance(elapsed, AliveCount),
-                SpeedMult = pc.ComputeSpeedMult(elapsed),
-                HpMult = pc.ComputeHpMult(elapsed),
+                SpeedMult = pc.ComputeSpeedMult(elapsed) * StageSpeedMult,
+                HpMult = pc.ComputeHpMult(elapsed) * StageHpMult,
                 MastermindCount = ActiveMastermindCount,
                 BuffedZombieCount = BuffedZombieCount
             };
@@ -360,6 +402,14 @@ namespace LetThemEat.Horde
                     return cfg.minibossSpeedMin;
                 case ZombieKind.Mastermind:
                     return Mathf.Lerp(cfg.minibossSpeedMin, cfg.minibossSpeedMax, 0.65f);
+                case ZombieKind.StageBossMallManager:
+                    return Mathf.Lerp(cfg.minibossSpeedMin, cfg.minibossSpeedMax, 0.72f);
+                case ZombieKind.StageBossMegaSanta:
+                    return Mathf.Lerp(cfg.minibossSpeedMin, cfg.minibossSpeedMax, 0.58f);
+                case ZombieKind.StageBossMaintenanceColossus:
+                    return Mathf.Lerp(cfg.minibossSpeedMin, cfg.minibossSpeedMax, 0.46f);
+                case ZombieKind.StageBossShiftWarden:
+                    return Mathf.Lerp(cfg.minibossSpeedMin, cfg.minibossSpeedMax, 0.85f);
                 default:
                     return UnityEngine.Random.Range(cfg.shamblerSpeedMin, cfg.shamblerSpeedMax);
             }
@@ -378,7 +428,7 @@ namespace LetThemEat.Horde
             float maxS = 0f;
             float sumS = 0f;
             int active = 0;
-            float paceSpeedMult = PacingCfg != null && _stats != null ? PacingCfg.ComputeSpeedMult(_stats.ElapsedTime) : 1f;
+            float paceSpeedMult = (PacingCfg != null && _stats != null ? PacingCfg.ComputeSpeedMult(_stats.ElapsedTime) : 1f) * StageSpeedMult;
 
             for (int i = 0; i < MaxZombies; i++)
             {
@@ -738,6 +788,7 @@ namespace LetThemEat.Horde
             _bloodPartMpb = new MaterialPropertyBlock();
             _bloodDecalMpb = new MaterialPropertyBlock();
             _footprintMpb = new MaterialPropertyBlock();
+            _hazardMpb = new MaterialPropertyBlock();
         }
 
         /// <summary>
@@ -859,6 +910,7 @@ namespace LetThemEat.Horde
             RebuildSpatialHash();
             UpdateMastermindAuras();
             UpdateZombies(dt);
+            UpdateBossHazards(dt);
             UpdatePlayerBloodyFootprints(dt);
             UpdateSplats(dt);
             UpdateBloodVfx(dt);
@@ -944,9 +996,8 @@ namespace LetThemEat.Horde
             AudioSynth.Instance?.PlayBossSpawn();
             _player.ScreenShake = Mathf.Min(1.1f, _player.ScreenShake + 0.50f);
 
-            // Unleash the packed banging horde straight across the 24u threshold into the mall!
-            float mins = _stats.ElapsedTime / 60f;
-            float hpScale = 1f + mins * 0.46f + DoorsBreached * 0.10f;
+            // Unleash the packed banging horde straight across the 34u threshold into the mall!
+            float hpScale = ComputeCurrentHpScale();
             for (int i = 0; i < _bangingHorde.Count && AliveCount < MaxZombies - 2; i++)
             {
                 if (_bangingHorde[i].DoorIndex != doorIndex) continue;
@@ -968,7 +1019,7 @@ namespace LetThemEat.Horde
         {
             float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
             float baseHp = PacingCfg != null ? PacingCfg.ComputeHpMult(elapsed) : (1f + (elapsed / 60f) * 0.24f);
-            return baseHp + DoorsBreached * 0.08f;
+            return (baseHp + DoorsBreached * 0.08f) * StageHpMult;
         }
 
         private void SpawnBreachSurges(float mins)
@@ -986,7 +1037,7 @@ namespace LetThemEat.Horde
 
                 for (int k = 0; k < perOpenDoor && AliveCount < MaxZombies - 4; k++)
                 {
-                    // Spawn zombies out in the sunlit daytime parking lot and shamble INWARD into the mall!
+                    // Spawn zombies out in the parking lot and shamble INWARD into the mall!
                     float lat = UnityEngine.Random.Range(-door.DoorWidth * 0.44f, door.DoorWidth * 0.44f);
                     float outDist = UnityEngine.Random.Range(4.5f, 14.0f);
                     Vector3 pos = door.DoorCenter + outward * outDist + tangent * lat;
@@ -1012,6 +1063,7 @@ namespace LetThemEat.Horde
                 Alive = true,
                 Kind = kind,
                 IsBoss = false,
+                IsStageBoss = false,
                 IsMastermind = false,
                 Position = new Vector3(pos.x, 0f, pos.z),
                 KnockVel = burstVel,
@@ -1023,17 +1075,18 @@ namespace LetThemEat.Horde
             };
             z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
             z.Speed = RollRomeroSpeed(kind);
+            float dmgMult = StageDamageMult;
 
             switch (kind)
             {
                 case ZombieKind.MallCop:
-                    z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
+                    z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
                     break;
                 case ZombieKind.Jogger:
-                    z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
+                    z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
                     break;
                 default:
-                    z.MaxHp = 26f * hpScale; z.Radius = 0.52f; z.Damage = 10f; z.Scale = 1.0f;
+                    z.MaxHp = 26f * hpScale; z.Radius = 0.52f; z.Damage = 10f * dmgMult; z.Scale = 1.0f;
                     break;
             }
             z.Hp = z.MaxHp;
@@ -1080,11 +1133,13 @@ namespace LetThemEat.Horde
             else if (r < biterChance) kind = ZombieKind.AnkleBiter;
 
             float hpScale = ComputeCurrentHpScale();
+            float dmgMult = StageDamageMult;
             var z = new ZombieUnit
             {
                 Alive = true,
                 Kind = kind,
                 IsBoss = false,
+                IsStageBoss = false,
                 IsMastermind = false,
                 Position = spawnPos,
                 WobblePhase = UnityEngine.Random.value * 6.28f,
@@ -1098,19 +1153,19 @@ namespace LetThemEat.Horde
             switch (kind)
             {
                 case ZombieKind.Shambler:
-                    z.MaxHp = 26f * hpScale; z.Radius = 0.52f; z.Damage = 10f; z.Scale = 1.0f;
+                    z.MaxHp = 26f * hpScale; z.Radius = 0.52f; z.Damage = 10f * dmgMult; z.Scale = 1.0f;
                     z.BodyColor = PickRetroMallCloth();
                     break;
                 case ZombieKind.Jogger:
-                    z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
+                    z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
                     z.BodyColor = new Color(0.56f, 0.22f, 0.28f); // Grounded burgundy retro windbreaker
                     break;
                 case ZombieKind.MallCop:
-                    z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
+                    z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
                     z.BodyColor = new Color(0.18f, 0.26f, 0.44f); // Navy mall cop uniform
                     break;
                 case ZombieKind.AnkleBiter:
-                    z.MaxHp = 14f * hpScale; z.Radius = 0.38f; z.Damage = 7f; z.Scale = 0.68f;
+                    z.MaxHp = 14f * hpScale; z.Radius = 0.38f; z.Damage = 7f * dmgMult; z.Scale = 0.68f;
                     z.BodyColor = new Color(0.62f, 0.48f, 0.22f); // Faded mustard mall hoodie
                     break;
             }
@@ -1127,11 +1182,13 @@ namespace LetThemEat.Horde
             int pick = _bossCycle % 3;
             _bossCycle++;
             float hpScale = ComputeCurrentHpScale() * 1.15f;
+            float dmgMult = StageDamageMult;
 
             var z = new ZombieUnit
             {
                 Alive = true,
                 IsBoss = true,
+                IsStageBoss = false,
                 IsMastermind = false,
                 Position = overrideSpawnPos ?? PickSpawnPosition(),
                 WobblePhase = 0f,
@@ -1145,21 +1202,21 @@ namespace LetThemEat.Horde
             {
                 z.Kind = ZombieKind.BossBigChomp;
                 z.DisplayName = "BIG CHOMP — Food Court Glutton";
-                z.MaxHp = 620f * hpScale; z.Radius = 1.45f; z.Damage = 24f; z.Scale = 2.45f;
+                z.MaxHp = 620f * hpScale; z.Radius = 1.45f; z.Damage = 24f * dmgMult; z.Scale = 2.45f;
                 z.BodyColor = new Color(0.72f, 0.34f, 0.18f); // Burnt food-court apron orange
             }
             else if (pick == 1)
             {
                 z.Kind = ZombieKind.BossManagerKaren;
                 z.DisplayName = "MANAGER KAREN — Mega-Screamer";
-                z.MaxHp = 520f * hpScale; z.Radius = 1.25f; z.Damage = 20f; z.Scale = 2.20f;
+                z.MaxHp = 520f * hpScale; z.Radius = 1.25f; z.Damage = 20f * dmgMult; z.Scale = 2.20f;
                 z.BodyColor = new Color(0.58f, 0.20f, 0.38f); // Deep plum manager blazer
             }
             else
             {
                 z.Kind = ZombieKind.BossJanitorJuggernaut;
                 z.DisplayName = "JANITOR JUGGERNAUT — Floor Buffer";
-                z.MaxHp = 840f * hpScale; z.Radius = 1.55f; z.Damage = 28f; z.Scale = 2.60f;
+                z.MaxHp = 840f * hpScale; z.Radius = 1.55f; z.Damage = 28f * dmgMult; z.Scale = 2.60f;
                 z.BodyColor = new Color(0.22f, 0.42f, 0.44f); // Industrial slate-teal coveralls
             }
 
@@ -1167,11 +1224,245 @@ namespace LetThemEat.Horde
             z.Hp = z.MaxHp;
             Zombies[slot] = z;
             AliveCount++;
-            ActiveBossIndex = slot;
+            if (!IsStageBossAlive) ActiveBossIndex = slot;
             AudioSynth.Instance?.PlayBossSpawn();
             if (announce)
             {
                 OnAnnouncement?.Invoke($"MINIBOSS ARRIVED: {z.DisplayName}! Kill for Supply Crate!");
+            }
+        }
+
+        /// <summary>
+        /// Spawns the active biome's Stage Boss (Spec 021 §2 & §3) when the player pulls the Stage Exit Door lever:
+        /// Stage 1: THE MALL MANAGER | Stage 2: BLACK FRIDAY MEGA-SANTA | Stage 3: MAINTENANCE COLOSSUS | Stage 4: THE SHIFT WARDEN
+        /// </summary>
+        public int SpawnStageBoss(StageBiomeConfig biome = null, Vector3? overrideSpawnPos = null)
+        {
+            if (IsStageBossAlive) return ActiveStageBossIndex;
+
+            var cfg = biome ?? ActiveBiome ?? GameDatabase.EnsureLoaded().GetStageBiome(1);
+            int slot = FindFreeSlot();
+            if (slot < 0)
+            {
+                for (int i = 0; i < MaxZombies; i++)
+                {
+                    if (Zombies[i].Alive && !Zombies[i].IsBoss)
+                    {
+                        Zombies[i].Alive = false;
+                        AliveCount = Mathf.Max(0, AliveCount - 1);
+                        slot = i;
+                        break;
+                    }
+                }
+            }
+            if (slot < 0) return -1;
+
+            ZombieKind bossKind;
+            switch (cfg.biomeType)
+            {
+                case MallBiomeType.BlackFriday:   bossKind = ZombieKind.StageBossMegaSanta; break;
+                case MallBiomeType.FloodedMall:   bossKind = ZombieKind.StageBossMaintenanceColossus; break;
+                case MallBiomeType.BackroomsWing: bossKind = ZombieKind.StageBossShiftWarden; break;
+                default:                          bossKind = ZombieKind.StageBossMallManager; break;
+            }
+
+            Vector3 spawnPos;
+            if (overrideSpawnPos.HasValue)
+            {
+                spawnPos = overrideSpawnPos.Value;
+            }
+            else if (_mall != null)
+            {
+                Vector3 raw = _mall.StageExitDoorPos + _mall.StageExitDoorNormal * 9.5f;
+                Vector2 res = _mall.ResolveWallsXZ(raw.x, raw.z, 1.8f, 0f);
+                float fy = _mall.SampleFloorHeight(res.x, res.y, out _, 0f);
+                spawnPos = new Vector3(res.x, fy, res.y);
+            }
+            else
+            {
+                spawnPos = PickSpawnPosition();
+            }
+
+            float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
+            float timeHpScale = PacingCfg != null ? (0.85f + 0.55f * PacingCfg.ComputeHpMult(elapsed)) : 1.0f;
+
+            var z = new ZombieUnit
+            {
+                Alive = true,
+                Kind = bossKind,
+                IsBoss = true,
+                IsStageBoss = true,
+                StageBossStageIndex = cfg.stageIndex,
+                IsMastermind = false,
+                IsMastermindBuffed = false,
+                DisplayName = $"{cfg.stageBossName} — {cfg.stageBossTitle}",
+                Position = spawnPos,
+                MaxHp = cfg.stageBossBaseHp * timeHpScale,
+                Radius = 1.72f,
+                Damage = cfg.stageBossDamage,
+                Scale = cfg.stageBossScale,
+                WobblePhase = 0f,
+                FlankAngle = 0f,
+                FlankPhase = UnityEngine.Random.value * 6.28f,
+                NextFootSide = 1,
+                AbilityTimer = 2.6f,
+                BodyColor = cfg.stageBossColor
+            };
+            z.Speed = RollRomeroSpeed(bossKind);
+            z.Hp = z.MaxHp;
+
+            Zombies[slot] = z;
+            AliveCount++;
+            ActiveStageBossIndex = slot;
+            ActiveBossIndex = slot;
+
+            AudioSynth.Instance?.PlayStageBossHorn();
+            if (_player != null)
+            {
+                _player.ScreenShake = Mathf.Min(1.1f, _player.ScreenShake + 0.55f);
+            }
+            OnAnnouncement?.Invoke($"STAGE {cfg.stageIndex} BOSS: {cfg.stageBossName} HAS ARRIVED!");
+            return slot;
+        }
+
+        public bool DebugKillStageBoss()
+        {
+            if (!IsStageBossAlive) return false;
+            int idx = ActiveStageBossIndex;
+            return DamageZombie(idx, Zombies[idx].MaxHp * 5f, Vector3.zero, canProcItems: false);
+        }
+
+        private void SpawnBossShockwave(Vector3 center, float maxRadius, float damage, float knockback, Color color, bool requiresGrounded, float duration = 0.65f)
+        {
+            int slot = -1;
+            for (int i = 0; i < MaxBossHazards; i++)
+            {
+                if (!_bossHazards[i].Active) { slot = i; break; }
+            }
+            if (slot < 0) slot = 0;
+
+            _bossHazards[slot] = new BossHazardEffect
+            {
+                Active = true,
+                IsGiftBomb = false,
+                RequiresGrounded = requiresGrounded,
+                Position = new Vector3(center.x, center.y + 0.08f, center.z),
+                Radius = 1.2f,
+                MaxRadius = maxRadius,
+                Damage = damage,
+                Knockback = knockback,
+                Age = 0f,
+                Duration = duration,
+                DealtDamage = false,
+                Color = color
+            };
+            AudioSynth.Instance?.PlayBossShockwave();
+            if (_player != null)
+            {
+                _player.ScreenShake = Mathf.Min(1.0f, _player.ScreenShake + 0.32f);
+            }
+        }
+
+        private void SpawnMegaSantaGiftBombs(Vector3 bossPos, float damage)
+        {
+            if (_player == null) return;
+            Vector3 pPos = _player.transform.position;
+            Color giftRed = new Color(0.96f, 0.16f, 0.22f);
+
+            for (int k = 0; k < 3; k++)
+            {
+                int slot = -1;
+                for (int i = 0; i < MaxBossHazards; i++)
+                {
+                    if (!_bossHazards[i].Active) { slot = i; break; }
+                }
+                if (slot < 0) break;
+
+                float ang = (k / 3f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.4f, 0.4f);
+                float dist = (k == 0) ? UnityEngine.Random.Range(0.4f, 2.2f) : UnityEngine.Random.Range(3.2f, 6.2f);
+                Vector3 raw = pPos + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist);
+                if (_mall != null)
+                {
+                    Vector2 res = _mall.ResolveWallsXZ(raw.x, raw.z, 0.8f, pPos.y);
+                    float fy = _mall.SampleFloorHeight(res.x, res.y, out _, pPos.y);
+                    raw = new Vector3(res.x, fy, res.y);
+                }
+
+                _bossHazards[slot] = new BossHazardEffect
+                {
+                    Active = true,
+                    IsGiftBomb = true,
+                    RequiresGrounded = false,
+                    Position = raw,
+                    Radius = 0.75f,
+                    MaxRadius = 4.6f,
+                    Damage = damage,
+                    Knockback = 13.5f,
+                    Age = 0f,
+                    Duration = 1.15f + k * 0.12f,
+                    DealtDamage = false,
+                    Color = giftRed
+                };
+            }
+            AudioSynth.Instance?.PlayBossSpawn();
+        }
+
+        private void UpdateBossHazards(float dt)
+        {
+            if (_player == null) return;
+            Vector3 pPos = _player.transform.position;
+
+            for (int i = 0; i < MaxBossHazards; i++)
+            {
+                if (!_bossHazards[i].Active) continue;
+                ref var h = ref _bossHazards[i];
+                h.Age += dt;
+                float u = Mathf.Clamp01(h.Age / Mathf.Max(0.05f, h.Duration));
+
+                if (h.IsGiftBomb)
+                {
+                    // Pulsing explosive gift box that detonates at end of fuse!
+                    if (h.Age >= h.Duration)
+                    {
+                        AudioSynth.Instance?.PlayExplosion();
+                        _player.ScreenShake = Mathf.Min(1.0f, _player.ScreenShake + 0.36f);
+                        float dx = pPos.x - h.Position.x;
+                        float dz = pPos.z - h.Position.z;
+                        if (Mathf.Abs(pPos.y - h.Position.y) < 2.8f && dx * dx + dz * dz <= h.MaxRadius * h.MaxRadius)
+                        {
+                            Vector3 push = new Vector3(dx, 0f, dz);
+                            _player.TryTakeDamage(h.Damage, push, out _);
+                        }
+                        // Convert into brief expanding blast ring visual
+                        h.IsGiftBomb = false;
+                        h.Age = 0f;
+                        h.Duration = 0.28f;
+                        h.Radius = h.MaxRadius * 0.45f;
+                        h.DealtDamage = true;
+                        h.Color = new Color(1.00f, 0.54f, 0.12f);
+                    }
+                }
+                else
+                {
+                    h.Radius = Mathf.Lerp(1.2f, h.MaxRadius, u);
+                    if (!h.DealtDamage && (!h.RequiresGrounded || _player.IsGrounded) && Mathf.Abs(pPos.y - h.Position.y) < 2.4f)
+                    {
+                        float dx = pPos.x - h.Position.x;
+                        float dz = pPos.z - h.Position.z;
+                        float dist = Mathf.Sqrt(dx * dx + dz * dz);
+                        if (Mathf.Abs(dist - h.Radius) < 1.35f)
+                        {
+                            h.DealtDamage = true;
+                            Vector3 push = dist > 0.01f ? new Vector3(dx / dist, 0f, dz / dist) : Vector3.forward;
+                            _player.TryTakeDamage(h.Damage, push * h.Knockback, out _);
+                        }
+                    }
+
+                    if (h.Age >= h.Duration)
+                    {
+                        h.Active = false;
+                    }
+                }
             }
         }
 
@@ -1206,6 +1497,7 @@ namespace LetThemEat.Horde
                 Alive = true,
                 Kind = ZombieKind.Mastermind,
                 IsBoss = true,
+                IsStageBoss = false,
                 IsMastermind = true,
                 IsMastermindBuffed = false,
                 DisplayName = _overtimeMastermindsSpawned > 1
@@ -1214,7 +1506,7 @@ namespace LetThemEat.Horde
                 Position = overrideSpawnPos ?? PickSpawnPosition(),
                 MaxHp = 1150f * hpScale,
                 Radius = 1.62f,
-                Damage = 32f,
+                Damage = 32f * StageDamageMult,
                 Scale = 2.85f,
                 WobblePhase = 0f,
                 FlankAngle = 0f,
@@ -1228,7 +1520,7 @@ namespace LetThemEat.Horde
 
             Zombies[slot] = z;
             AliveCount++;
-            ActiveBossIndex = slot;
+            if (!IsStageBossAlive) ActiveBossIndex = slot;
             UpdateMastermindAuras();
 
             AudioSynth.Instance?.PlayMastermindHorn();
@@ -1246,6 +1538,7 @@ namespace LetThemEat.Horde
 
             float mins = _stats.ElapsedTime / 60f;
             float hpScale = ComputeCurrentHpScale() * 1.1f;
+            float dmgMult = StageDamageMult;
             const int ambushCount = 28;
 
             for (int i = 0; i < ambushCount && AliveCount < MaxZombies - 2; i++)
@@ -1272,6 +1565,7 @@ namespace LetThemEat.Horde
                     Alive = true,
                     Kind = kind,
                     IsBoss = false,
+                    IsStageBoss = false,
                     IsMastermind = false,
                     Position = new Vector3(resolved.x, floorY, resolved.y),
                     WobblePhase = UnityEngine.Random.value * 6.28f,
@@ -1285,15 +1579,15 @@ namespace LetThemEat.Horde
                 switch (kind)
                 {
                     case ZombieKind.MallCop:
-                        z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
+                        z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
                         z.BodyColor = new Color(0.18f, 0.26f, 0.44f); // Navy mall cop uniform
                         break;
                     case ZombieKind.Jogger:
-                        z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
+                        z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
                         z.BodyColor = new Color(0.56f, 0.22f, 0.28f); // Burgundy retro tracksuit
                         break;
                     default:
-                        z.MaxHp = 14f * hpScale; z.Radius = 0.38f; z.Damage = 7f; z.Scale = 0.68f;
+                        z.MaxHp = 14f * hpScale; z.Radius = 0.38f; z.Damage = 7f * dmgMult; z.Scale = 0.68f;
                         z.BodyColor = new Color(0.62f, 0.48f, 0.22f); // Faded mustard mall hoodie
                         break;
                 }
@@ -1584,7 +1878,7 @@ namespace LetThemEat.Horde
             float shambleFreq = RomeroCfg != null ? RomeroCfg.shamblingFreqScale : 1.65f;
 
             float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
-            float paceSpeedMult = PacingCfg != null ? PacingCfg.ComputeSpeedMult(elapsed) : 1.0f;
+            float paceSpeedMult = (PacingCfg != null ? PacingCfg.ComputeSpeedMult(elapsed) : 1.0f) * StageSpeedMult;
             float flankMax = PacingCfg != null ? PacingCfg.flankAngleMaxRad : 0.85f;
             float flankMinDist = PacingCfg != null ? PacingCfg.flankMinDist : 4.5f;
             float flankDrift = PacingCfg != null ? PacingCfg.flankDriftSpeed : 0.55f;
@@ -1634,7 +1928,7 @@ namespace LetThemEat.Horde
                         moveDir.x * sRot + moveDir.y * cRot);
                 }
 
-                // Speed multipliers: 10-min pacing + Mastermind aura (+45%) + bosses/stumble
+                // Speed multipliers: 10-min pacing * Stage multiplier + Mastermind aura (+45%) + bosses/stumble
                 float speedMult = paceSpeedMult;
                 if (z.IsMastermindBuffed)
                 {
@@ -1645,8 +1939,45 @@ namespace LetThemEat.Horde
                     z.AbilityTimer -= dt;
                     if (z.AbilityTimer <= 0f)
                     {
-                        z.AbilityTimer = z.IsMastermind ? 3.8f : 4.6f;
-                        z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * (z.IsMastermind ? 8.5f : 7.5f);
+                        if (z.IsStageBoss)
+                        {
+                            switch (z.Kind)
+                            {
+                                case ZombieKind.StageBossMallManager:
+                                    // Megaphone shockwave roar!
+                                    z.AbilityTimer = 4.4f;
+                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 8.0f;
+                                    SpawnBossShockwave(z.Position, 11.0f, z.Damage * 0.72f, 12.5f, new Color(1.00f, 0.78f, 0.16f), requiresGrounded: false, duration: 0.62f);
+                                    break;
+                                case ZombieKind.StageBossMegaSanta:
+                                    // Festive explosive gift-box blasts!
+                                    z.AbilityTimer = 4.2f;
+                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 6.5f;
+                                    SpawnMegaSantaGiftBombs(z.Position, z.Damage * 0.85f);
+                                    break;
+                                case ZombieKind.StageBossMaintenanceColossus:
+                                    // Heavy boiler ground-slam shockwave (hoppable!)
+                                    z.AbilityTimer = 4.6f;
+                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 7.2f;
+                                    SpawnBossShockwave(z.Position, 13.0f, z.Damage * 0.80f, 15.0f, new Color(0.24f, 0.94f, 0.84f), requiresGrounded: true, duration: 0.72f);
+                                    break;
+                                case ZombieKind.StageBossShiftWarden:
+                                    // Armored overlord vault-shockwave + lunge!
+                                    z.AbilityTimer = 3.8f;
+                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 10.5f;
+                                    SpawnBossShockwave(z.Position, 12.0f, z.Damage * 0.82f, 14.0f, new Color(1.00f, 0.86f, 0.22f), requiresGrounded: false, duration: 0.60f);
+                                    break;
+                                default:
+                                    z.AbilityTimer = 4.4f;
+                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 8.0f;
+                                    break;
+                            }
+                        }
+                        else
+                        {
+                            z.AbilityTimer = z.IsMastermind ? 3.8f : 4.6f;
+                            z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * (z.IsMastermind ? 8.5f : 7.5f);
+                        }
                     }
                 }
                 else if (z.FallingFrom2F)
@@ -1918,11 +2249,14 @@ namespace LetThemEat.Horde
                 Vector3 deathPos = z.Position;
                 float deathScale = z.Scale;
                 bool wasBoss = z.IsBoss;
+                bool wasStageBoss = z.IsStageBoss;
+                int stageBossStageIdx = z.StageBossStageIndex;
                 bool wasMastermind = z.IsMastermind;
                 string bossName = z.DisplayName;
-                int xp = wasMastermind ? 65 : (wasBoss ? 45 : (z.Kind == ZombieKind.MallCop ? 10 : 4));
+                int xp = wasStageBoss ? 95 : (wasMastermind ? 65 : (wasBoss ? 45 : (z.Kind == ZombieKind.MallCop ? 10 : 4)));
 
                 z.Alive = false;
+                z.IsStageBoss = false;
                 z.IsMastermind = false;
                 z.IsMastermindBuffed = false;
                 AliveCount--;
@@ -1948,28 +2282,41 @@ namespace LetThemEat.Horde
                     DamageInRadius(deathPos, 6.5f, dmg * 1.1f, 5f, false);
                 }
 
+                if (wasStageBoss)
+                {
+                    if (ActiveStageBossIndex == idx) ActiveStageBossIndex = -1;
+                    _stats.StageBossKills++;
+                    OnStageBossDefeated?.Invoke(deathPos, bossName, stageBossStageIdx);
+                }
+
                 if (wasBoss)
                 {
                     if (ActiveBossIndex == idx)
                     {
-                        ActiveBossIndex = -1;
-                        for (int b = 0; b < MaxZombies; b++)
+                        ActiveBossIndex = IsStageBossAlive ? ActiveStageBossIndex : -1;
+                        if (ActiveBossIndex < 0)
                         {
-                            if (Zombies[b].Alive && Zombies[b].IsBoss)
+                            for (int b = 0; b < MaxZombies; b++)
                             {
-                                ActiveBossIndex = b;
-                                break;
+                                if (Zombies[b].Alive && Zombies[b].IsBoss)
+                                {
+                                    ActiveBossIndex = b;
+                                    break;
+                                }
                             }
                         }
                     }
                     _stats.MinibossKills++;
-                    OnBossCrateDropped?.Invoke(deathPos, bossName);
+                    if (!wasStageBoss || stageBossStageIdx < 4)
+                    {
+                        OnBossCrateDropped?.Invoke(deathPos, bossName);
+                    }
                 }
                 if (wasMastermind)
                 {
                     UpdateMastermindAuras();
                 }
-                OnZombieKilled?.Invoke(deathPos, xp, wasBoss || wasMastermind);
+                OnZombieKilled?.Invoke(deathPos, xp, wasBoss || wasMastermind || wasStageBoss);
                 return true;
             }
             return false;
@@ -2696,7 +3043,53 @@ namespace LetThemEat.Horde
                 _bloodPartMpb.SetVectorArray("_BaseColor", _bloodPartColors);
                 Graphics.RenderMeshInstanced(rpBp, _cubeMesh, 0, _bloodPartMatrices, bloodPartBatch);
             }
+
+            // Render Stage Boss shockwave rings & pulsing Black Friday Mega-Santa gift-box bombs (Spec 021)
+            int giftBatch = 0;
+            for (int i = 0; i < MaxBossHazards; i++)
+            {
+                if (!_bossHazards[i].Active) continue;
+                ref var h = ref _bossHazards[i];
+                if (h.IsGiftBomb)
+                {
+                    float u = Mathf.Clamp01(h.Age / Mathf.Max(0.05f, h.Duration));
+                    float warnPulse = 0.5f + 0.5f * Mathf.Sin(Time.time * (10f + u * 22f));
+                    float sz = 0.85f + warnPulse * 0.22f;
+                    Vector3 boxPos = h.Position + Vector3.up * (sz * 0.5f);
+                    if (giftBatch + 2 <= _hazardCubeMatrices.Length)
+                    {
+                        _hazardCubeMatrices[giftBatch] = Matrix4x4.TRS(boxPos, Quaternion.Euler(0f, Time.time * 90f + i * 35f, 0f), new Vector3(sz, sz, sz));
+                        _hazardCubeColors[giftBatch] = Color.Lerp(h.Color, Color.white, warnPulse * 0.45f);
+                        giftBatch++;
+                        _hazardCubeMatrices[giftBatch] = Matrix4x4.TRS(boxPos, Quaternion.Euler(0f, Time.time * 90f + i * 35f, 0f), new Vector3(sz * 1.08f, sz * 1.06f, sz * 0.22f));
+                        _hazardCubeColors[giftBatch] = new Color(1.00f, 0.84f, 0.18f);
+                        giftBatch++;
+                    }
+                    // Telegraph blast radius ring on floor
+                    if (_auraRingMesh != null && _mastermindAuraMat != null)
+                    {
+                        _mastermindAuraMat.color = new Color(1.00f, 0.24f, 0.16f, 0.85f);
+                        if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", new Color(1.00f, 0.24f, 0.16f, 0.85f));
+                        Matrix4x4 rMtx = Matrix4x4.TRS(new Vector3(h.Position.x, h.Position.y + 0.06f, h.Position.z), Quaternion.identity, new Vector3(h.MaxRadius, 1f, h.MaxRadius));
+                        Graphics.DrawMesh(_auraRingMesh, rMtx, _mastermindAuraMat, 0);
+                    }
+                }
+                else if (_auraRingMesh != null && _mastermindAuraMat != null)
+                {
+                    _mastermindAuraMat.color = h.Color;
+                    if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", h.Color);
+                    Matrix4x4 rMtx = Matrix4x4.TRS(new Vector3(h.Position.x, h.Position.y + 0.08f, h.Position.z), Quaternion.identity, new Vector3(h.Radius, 1f, h.Radius));
+                    Graphics.DrawMesh(_auraRingMesh, rMtx, _mastermindAuraMat, 0);
+                }
+            }
+            if (giftBatch > 0 && _cubeMesh != null && _hazardMpb != null)
+            {
+                var rpHaz = new RenderParams(_instancedMat) { matProps = _hazardMpb };
+                _hazardMpb.SetVectorArray("_BaseColor", _hazardCubeColors);
+                Graphics.RenderMeshInstanced(rpHaz, _cubeMesh, 0, _hazardCubeMatrices, giftBatch);
+            }
         }
     }
 }
+
 

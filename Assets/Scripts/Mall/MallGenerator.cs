@@ -243,6 +243,10 @@ namespace LetThemEat.Mall
         private const float Walkway2FWidth = 5.2f;
 
         public int Seed { get; private set; }
+        public StageBiomeConfig ActiveBiome { get; private set; }
+        public MallBiomeType BiomeType => ActiveBiome != null ? ActiveBiome.biomeType : MallBiomeType.ClassicMall;
+        public int StageIndex => ActiveBiome != null ? ActiveBiome.stageIndex : 1;
+        public float CurrentShutterMaxHp => ActiveBiome != null ? ActiveBiome.shutterMaxHp : DefaultShutterMaxHp;
         public MallLayoutType LayoutType { get; private set; } = MallLayoutType.LongSpine;
         public StoreShapeCounts ShapeCounts { get; private set; }
         public int BathroomCount => Bathrooms.Count;
@@ -277,6 +281,11 @@ namespace LetThemEat.Mall
         public readonly List<Rect> WalkableRectZones = new List<Rect>();
         public readonly List<Rect> Floor2OverhangZones = new List<Rect>();
         public Vector3 BackroomsDoorPosition { get; private set; }
+
+        // Distinct Heavy Steel Stage Exit Door (Spec 021 — separate from the 4 exterior zombie-flood glass doors!)
+        public Vector3 StageExitDoorPos { get; private set; }
+        public Vector3 StageExitDoorNormal { get; private set; } = Vector3.back;
+        public StageExitState ExitDoorState { get; private set; } = StageExitState.Ready;
 
         // Physically attached Security / Control Room off the Grand Court South-East perimeter (spec 020)
         public Vector3 ControlRoomOrigin { get; private set; }
@@ -317,6 +326,18 @@ namespace LetThemEat.Mall
         private Material _pitchBlackVoidMat;
         private Transform _fountainWaterTransform;
         private Transform _fountainJetTransform;
+        private MeshRenderer _stageExitBeaconRenderer;
+        private MeshRenderer _stageExitPortalRenderer;
+        private Light _stageExitLight;
+        private Transform _stageExitLeftLeaf;
+        private Transform _stageExitRightLeaf;
+        private Vector3 _stageExitLeftClosedPos;
+        private Vector3 _stageExitRightClosedPos;
+        private readonly List<Light> _flickerLights = new List<Light>();
+        private readonly List<float> _flickerBaseIntensities = new List<float>();
+        private readonly List<MeshRenderer> _flickerFixtures = new List<MeshRenderer>();
+        private readonly List<MeshRenderer> _stringLightRenderers = new List<MeshRenderer>();
+        private readonly List<Color> _stringLightBaseColors = new List<Color>();
         private StoreShapeCounts _shapeCounts;
         private int _nextPhysicsPropId = 1;
         private int _controlRoomDoorWallIndex = -1;
@@ -333,6 +354,16 @@ namespace LetThemEat.Mall
         private static readonly Color CeilingFixtureWhite   = new Color(0.96f, 0.985f, 1.00f);
         private static readonly Color HazardAmberColor      = new Color(1.00f, 0.70f, 0.10f);
         private static readonly Color HazardBlackColor      = new Color(0.11f, 0.12f, 0.14f);
+
+        private Color BiomeFloorColor => ActiveBiome != null ? ActiveBiome.floorTint : MallTerrazzoColor;
+        private Color BiomeAtriumInlayColor => ActiveBiome != null ? ActiveBiome.atriumInlayTint : GrandCourtInlayColor;
+        private Color BiomeRunnerNsColor => ActiveBiome != null ? ActiveBiome.runnerNsTint : new Color(0.955f, 0.950f, 0.942f);
+        private Color BiomeRunnerEwColor => ActiveBiome != null ? ActiveBiome.runnerEwTint : new Color(0.940f, 0.955f, 0.968f);
+        private Color BiomeWallColor => ActiveBiome != null ? ActiveBiome.wallTint : MallPlasterWallColor;
+        private Color BiomeLightColor => ActiveBiome != null ? ActiveBiome.lightTint : BrightWhiteLightColor;
+        private Color BiomeCeilingFixtureColor => ActiveBiome != null ? ActiveBiome.ceilingFixtureColor : CeilingFixtureWhite;
+        private float BiomeFloorSmoothness => ActiveBiome != null ? ActiveBiome.floorSmoothness : 0.68f;
+        private float BiomeCeilingStripIntensity => ActiveBiome != null ? ActiveBiome.ceilingStripIntensity : 0.66f;
 
         private static readonly StoreArchetype[] InlineArchetypes =
         {
@@ -446,11 +477,13 @@ namespace LetThemEat.Mall
             }
         }
 
-        public void Generate(int seed, MallScaleConfig scaleConfig = null, MallLayoutType? layoutOverride = null)
+        public void Generate(int seed, MallScaleConfig scaleConfig = null, MallLayoutType? layoutOverride = null, StageBiomeConfig biomeConfig = null)
         {
             Seed = seed;
+            ActiveBiome = biomeConfig ?? GameDatabase.EnsureLoaded().GetStageBiome(1);
+            ExitDoorState = StageExitState.Ready;
             if (_mallRoot != null) Destroy(_mallRoot);
-            _mallRoot = new GameObject($"Procedural2StoryMall_Seed_{seed}");
+            _mallRoot = new GameObject($"Procedural2StoryMall_Stage{StageIndex}_{BiomeType}_Seed_{seed}");
             _mallRoot.transform.SetParent(transform, false);
             _physicsPropsRoot = new GameObject("FoodCourtPhysicsProps").transform;
             _physicsPropsRoot.SetParent(_mallRoot.transform, false);
@@ -474,6 +507,11 @@ namespace LetThemEat.Mall
             InteriorZones.Clear();
             WalkableRectZones.Clear();
             Floor2OverhangZones.Clear();
+            _flickerLights.Clear();
+            _flickerBaseIntensities.Clear();
+            _flickerFixtures.Clear();
+            _stringLightRenderers.Clear();
+            _stringLightBaseColors.Clear();
             Floor2WalkwayCount = 0;
             _nextPhysicsPropId = 1;
             _controlRoomDoorWallIndex = -1;
@@ -485,6 +523,11 @@ namespace LetThemEat.Mall
             LastHitShutterTimer = 0f;
             _fountainWaterTransform = null;
             _fountainJetTransform = null;
+            _stageExitBeaconRenderer = null;
+            _stageExitPortalRenderer = null;
+            _stageExitLight = null;
+            _stageExitLeftLeaf = null;
+            _stageExitRightLeaf = null;
             for (int i = 0; i < _trashPuffs.Length; i++)
             {
                 _trashPuffs[i].Active = false;
@@ -496,6 +539,8 @@ namespace LetThemEat.Mall
             _sharedGlassRailingMat = CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
             _pitchBlackVoidMat = CreatePitchBlackVoidMaterial();
             var rng = new System.Random(seed);
+
+            ApplyBiomeLighting();
 
             LayoutType = layoutOverride.HasValue ? layoutOverride.Value : (MallLayoutType)rng.Next(0, 3);
 
@@ -526,11 +571,11 @@ namespace LetThemEat.Mall
             // 0. Pitch-Black Exterior Void Floor Skirt & Outer Perimeter Void Curtains (pure #000000 outside the mall!)
             BuildExteriorBlackVoidShell();
 
-            // 1. Floor 1 Grand Court Slab (Extruded pillowed medium-gloss white ceramic tiles — strictly inside mall footprint!)
+            // 1. Floor 1 Grand Court Slab (Extruded pillowed medium-gloss white ceramic tiles on Stage 1; biome-tinted on Stages 2-4!)
             CreateFloorBox("MallGroundFloor_GrandCourt",
                 new Vector3(0f, -0.5f, 0f),
                 new Vector3(MezOuter * 2f + 1.2f, 1f, MezOuter * 2f + 1.2f),
-                MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f,
+                BiomeFloorColor, BiomeLightColor, smoothness: BiomeFloorSmoothness, tileScale: 0.55f, ceilingStripIntensity: BiomeCeilingStripIntensity,
                 groutColor: new Color(0.24f, 0.26f, 0.30f));
 
             // Grand Court Atrium Center Tile (Warm bright ivory-white ceramic inlay + centerpiece pad)
@@ -540,16 +585,17 @@ namespace LetThemEat.Mall
             CreateFloorBox("GrandCourtTile",
                 new Vector3(0f, 0.02f, 0f),
                 new Vector3(WellHalf * 2f + 10f, 0.05f, WellHalf * 2f + 10f),
-                GrandCourtInlayColor, new Color(0.99f, 0.985f, 0.97f), smoothness: 0.70f, tileScale: 0.48f, ceilingStripIntensity: 0.70f,
+                BiomeAtriumInlayColor, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.48f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.04f,
                 groutColor: new Color(0.26f, 0.25f, 0.24f));
             CreateFloorBox("GrandCourtFountainPad",
                 new Vector3(0f, 0.04f, 0f),
                 new Vector3(20f, 0.05f, 20f),
-                new Color(0.86f, 0.89f, 0.93f), BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.66f, ceilingStripIntensity: 0.72f,
+                Color.Lerp(BiomeFloorColor, new Color(0.86f, 0.89f, 0.93f), 0.45f), BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.66f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.06f,
                 groutColor: new Color(0.24f, 0.27f, 0.31f));
 
-            // Grand Court Center Fountain at (0, 0) — hoppable low stone rim (MaxY = 0.85f)
-            BuildGrandCourtFountain();
+            // Grand Court Centerpiece at (0, 0) — always keeps hoppable low 0.85u base rim!
+            // Stage 1: Classic Fountain | Stage 2: Giant Lit Christmas Tree | Stage 3: Flooded Mossy Basin | Stage 4: Backrooms Sodium Pylon Hub
+            BuildGrandCourtCenterpiece();
 
             // 4 Grand Court Support Columns at the mezzanine inner corners (clear of open atrium & outer-edge escalators)
             float colOff = WellHalf + 1.4f;
@@ -558,16 +604,16 @@ namespace LetThemEat.Mall
             {
                 float sx = (i % 2 == 0 ? -1f : 1f) * colOff;
                 float sz = (i < 2 ? -1f : 1f) * colOff;
-                AddWallBox(sx - 1.25f, sx + 1.25f, sz - 1.25f, sz + 1.25f, 0f, colTop, MallPlasterWallColor, false);
+                AddWallBox(sx - 1.25f, sx + 1.25f, sz - 1.25f, sz + 1.25f, 0f, colTop, BiomeWallColor, false);
             }
 
             // 2. FULL 2ND-STORY MEZZANINE RING OVERLOOKING THE GRAND COURT (16u-wide balconies, Y = 14.5!)
-            BuildUpperDeck("UpperDeckNorth", -MezOuter, MezOuter, WellHalf, MezOuter, MallTerrazzoColor);
-            BuildUpperDeck("UpperDeckSouth", -MezOuter, MezOuter, -MezOuter, -WellHalf, MallTerrazzoColor);
-            BuildUpperDeck("UpperDeckEast", WellHalf, MezOuter, -WellHalf, WellHalf, MallTerrazzoColor);
-            BuildUpperDeck("UpperDeckWest", -MezOuter, -WellHalf, -WellHalf, WellHalf, MallTerrazzoColor);
+            BuildUpperDeck("UpperDeckNorth", -MezOuter, MezOuter, WellHalf, MezOuter, BiomeFloorColor);
+            BuildUpperDeck("UpperDeckSouth", -MezOuter, MezOuter, -MezOuter, -WellHalf, BiomeFloorColor);
+            BuildUpperDeck("UpperDeckEast", WellHalf, MezOuter, -WellHalf, WellHalf, BiomeFloorColor);
+            BuildUpperDeck("UpperDeckWest", -MezOuter, -WellHalf, -WellHalf, WellHalf, BiomeFloorColor);
 
-            // Grand Court 2F mezzanine inner soffit bright-white cove light bars (tracked in UpperFloorOccluders)
+            // Grand Court 2F mezzanine inner soffit cove light bars (tracked in UpperFloorOccluders)
             BuildAtriumCoveLights();
 
             // Upper floor chests perched on the 2nd-story balconies!
@@ -615,7 +661,7 @@ namespace LetThemEat.Mall
             // 3. FLEXIBLE PROCEDURAL MALL ARCHETYPE (LongSpine / HMall / AsymCross)
             //    Each layout guarantees >= 2 Large Circular Rotundas (R=24.5-25.5),
             //    5.2u 2F Corridor-Perimeter & Rotunda Ring Balcony Walkways, secondary outer-edge escalators,
-            //    attached Control Room doorway off Grand Court SE wall, and ALL 4 full-width 34u daytime exterior doors!
+            //    attached Control Room doorway off Grand Court SE wall, and ALL 4 full-width 34u exterior doors!
             var inlineSlots = new List<InlineStoreSlot>();
             if (LayoutType == MallLayoutType.HMall)
             {
@@ -674,6 +720,12 @@ namespace LetThemEat.Mall
             // 4. Allocate Branching Dead-End Mall Bathrooms, Vending Nooks, Gated Armory & Dynamic Inline Stores
             PopulateSlotsWithRooms(inlineSlots, rng);
 
+            // 5. Distinct Heavy Steel STAGE EXIT DOOR on the Grand Court North-West perimeter wall (Spec 021 §3)
+            BuildStageExitDoor();
+
+            // 6. Biome-Specific Atmospheric Decor Pass (Black Friday banners/lights, Flooded puddles/flicker, Backrooms sodium ducts/grid)
+            BuildBiomeSpecificDecor(rng);
+
             // 2F mezzanine zombie spawn points (valid across all 3 layouts!)
             ZombieSpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
             ZombieSpawnPoints.Add(new Vector3(-mezMid, Floor2Y, -mezMid));
@@ -686,6 +738,82 @@ namespace LetThemEat.Mall
             PopulateCommonSegwaySpawnPoints(mezMid);
 
             ShapeCounts = _shapeCounts;
+        }
+
+        private void ApplyBiomeLighting()
+        {
+            var b = ActiveBiome ?? GameDatabase.EnsureLoaded().GetStageBiome(1);
+            RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
+            RenderSettings.ambientLight = b.ambientTint;
+            RenderSettings.fogColor = Color.black; // Pure pitch-black exterior void invariant!
+
+            var lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i] != null && lights[i].type == LightType.Directional)
+                {
+                    lights[i].color = b.directionalLightColor;
+                    lights[i].intensity = b.directionalLightIntensity;
+                }
+            }
+        }
+
+        public void SetStageExitDoorState(StageExitState state)
+        {
+            ExitDoorState = state;
+            ApplyStageExitDoorVisuals();
+        }
+
+        private void ApplyStageExitDoorVisuals()
+        {
+            Color beaconCol;
+            float openOffset = 0f;
+            switch (ExitDoorState)
+            {
+                case StageExitState.BossActive:
+                    beaconCol = new Color(1.00f, 0.22f, 0.16f);
+                    openOffset = 0f;
+                    break;
+                case StageExitState.Unlocked:
+                    beaconCol = new Color(0.18f, 1.00f, 0.44f);
+                    openOffset = 1.95f;
+                    break;
+                default: // Ready
+                    beaconCol = new Color(0.98f, 0.82f, 0.18f);
+                    openOffset = 0f;
+                    break;
+            }
+
+            if (_stageExitBeaconRenderer != null && _stageExitBeaconRenderer.sharedMaterial != null)
+            {
+                var mat = _stageExitBeaconRenderer.sharedMaterial;
+                mat.color = beaconCol;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", beaconCol);
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", beaconCol * 1.65f);
+            }
+            if (_stageExitPortalRenderer != null && _stageExitPortalRenderer.sharedMaterial != null)
+            {
+                Color pCol = ExitDoorState == StageExitState.Unlocked
+                    ? new Color(0.24f, 1.00f, 0.56f)
+                    : new Color(0.06f, 0.07f, 0.09f);
+                var pMat = _stageExitPortalRenderer.sharedMaterial;
+                pMat.color = pCol;
+                if (pMat.HasProperty("_BaseColor")) pMat.SetColor("_BaseColor", pCol);
+                if (pMat.HasProperty("_EmissionColor")) pMat.SetColor("_EmissionColor", ExitDoorState == StageExitState.Unlocked ? pCol * 2.1f : Color.black);
+            }
+            if (_stageExitLight != null)
+            {
+                _stageExitLight.color = beaconCol;
+                _stageExitLight.intensity = ExitDoorState == StageExitState.Unlocked ? 3.2f : 2.2f;
+            }
+            if (_stageExitLeftLeaf != null)
+            {
+                _stageExitLeftLeaf.localPosition = _stageExitLeftClosedPos + new Vector3(-openOffset, 0f, 0f);
+            }
+            if (_stageExitRightLeaf != null)
+            {
+                _stageExitRightLeaf.localPosition = _stageExitRightClosedPos + new Vector3(openOffset, 0f, 0f);
+            }
         }
 
         public void SetControlRoomDoorOpen(bool open)
@@ -799,19 +927,19 @@ namespace LetThemEat.Mall
             InteriorZones.Add(zoneE); WalkableRectZones.Add(zoneE);
             InteriorZones.Add(zoneW); WalkableRectZones.Add(zoneW);
 
-            // Extruded pillowed medium-gloss white ceramic tile corridor floor slabs (strictly interior — black void outside!)
-            CreateFloorBox("CorridorFloorN", new Vector3(0f, -0.5f, (atr + northLen) * 0.5f), new Vector3(wingHalfW * 2f + 1.0f, 1f, northLen - atr + 1.0f), MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f, groutColor: new Color(0.24f, 0.26f, 0.30f));
-            CreateFloorBox("CorridorFloorS", new Vector3(0f, -0.5f, -(atr + southLen) * 0.5f), new Vector3(wingHalfW * 2f + 1.0f, 1f, southLen - atr + 1.0f), MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f, groutColor: new Color(0.24f, 0.26f, 0.30f));
-            CreateFloorBox("CorridorFloorE", new Vector3((atr + eastLen) * 0.5f, -0.5f, 0f), new Vector3(eastLen - atr + 1.0f, 1f, wingHalfW * 2f + 1.0f), MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f, groutColor: new Color(0.24f, 0.26f, 0.30f));
-            CreateFloorBox("CorridorFloorW", new Vector3(-(atr + westLen) * 0.5f, -0.5f, 0f), new Vector3(westLen - atr + 1.0f, 1f, wingHalfW * 2f + 1.0f), MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f, groutColor: new Color(0.24f, 0.26f, 0.30f));
+            // Extruded pillowed medium-gloss white ceramic tile corridor floor slabs (biome-tinted on Stages 2-4!)
+            CreateFloorBox("CorridorFloorN", new Vector3(0f, -0.5f, (atr + northLen) * 0.5f), new Vector3(wingHalfW * 2f + 1.0f, 1f, northLen - atr + 1.0f), BiomeFloorColor, BiomeLightColor, smoothness: BiomeFloorSmoothness, tileScale: 0.55f, ceilingStripIntensity: BiomeCeilingStripIntensity, groutColor: new Color(0.24f, 0.26f, 0.30f));
+            CreateFloorBox("CorridorFloorS", new Vector3(0f, -0.5f, -(atr + southLen) * 0.5f), new Vector3(wingHalfW * 2f + 1.0f, 1f, southLen - atr + 1.0f), BiomeFloorColor, BiomeLightColor, smoothness: BiomeFloorSmoothness, tileScale: 0.55f, ceilingStripIntensity: BiomeCeilingStripIntensity, groutColor: new Color(0.24f, 0.26f, 0.30f));
+            CreateFloorBox("CorridorFloorE", new Vector3((atr + eastLen) * 0.5f, -0.5f, 0f), new Vector3(eastLen - atr + 1.0f, 1f, wingHalfW * 2f + 1.0f), BiomeFloorColor, BiomeLightColor, smoothness: BiomeFloorSmoothness, tileScale: 0.55f, ceilingStripIntensity: BiomeCeilingStripIntensity, groutColor: new Color(0.24f, 0.26f, 0.30f));
+            CreateFloorBox("CorridorFloorW", new Vector3(-(atr + westLen) * 0.5f, -0.5f, 0f), new Vector3(westLen - atr + 1.0f, 1f, wingHalfW * 2f + 1.0f), BiomeFloorColor, BiomeLightColor, smoothness: BiomeFloorSmoothness, tileScale: 0.55f, ceilingStripIntensity: BiomeCeilingStripIntensity, groutColor: new Color(0.24f, 0.26f, 0.30f));
 
-            // Medium-gloss pillowed white ceramic corridor centerpiece runners
-            Color nsRunnerCol = new Color(0.955f, 0.950f, 0.942f);
-            Color ewRunnerCol = new Color(0.940f, 0.955f, 0.968f);
-            CreateFloorBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(11.8f, 0.04f, northLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
-            CreateFloorBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(11.8f, 0.04f, southLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
-            CreateFloorBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 11.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
-            CreateFloorBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 11.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            // Medium-gloss pillowed ceramic corridor centerpiece runners
+            Color nsRunnerCol = BiomeRunnerNsColor;
+            Color ewRunnerCol = BiomeRunnerEwColor;
+            CreateFloorBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(11.8f, 0.04f, northLen - atr), nsRunnerCol, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.58f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.02f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(11.8f, 0.04f, southLen - atr), nsRunnerCol, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.58f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.02f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 11.8f), ewRunnerCol, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.58f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.02f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 11.8f), ewRunnerCol, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.58f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.02f, groutColor: new Color(0.25f, 0.26f, 0.29f));
 
             // Ceiling fixtures along all 4 corridors
             float trimY = Floor2Y - 0.82f;
@@ -956,7 +1084,7 @@ namespace LetThemEat.Mall
             // Seal Grand Court transitions & remaining corridor flanks (full Floor 1 height up to Floor2Y!)
             const float sealT = 1.0f;
             float sealH = Floor2Y - 0.3f;
-            Color wallCol = MallPlasterWallColor;
+            Color wallCol = BiomeWallColor;
             AddWallBox(wingHalfW, atr + 1.0f, atr, atr + 4.2f, 0f, sealH, wallCol, false);
             AddWallBox(-atr - 1.0f, -wingHalfW, atr, atr + 4.2f, 0f, sealH, wallCol, false);
             // South-East Grand Court wall splits cleanly around the physically attached Control Room PATROL doorway!
@@ -982,7 +1110,7 @@ namespace LetThemEat.Mall
             SealCorridorSideX(-westLen, -atr, wingHalfW, +1, inlineSlots, skipPosMin[3], skipPosMax[3], sealT, sealH, wallCol);
             SealCorridorSideX(-westLen, -atr, -wingHalfW, -1, inlineSlots, skipNegMin[3], skipNegMax[3], sealT, sealH, wallCol);
 
-            // ALL 4 CORRIDOR DEAD-ENDS ALWAYS GET A FULL-WIDTH (34u) COMMERCIAL GLASS ENTRANCE BANK + LIGHT-TIGHT DAYTIME EXTERIOR!
+            // ALL 4 CORRIDOR DEAD-ENDS ALWAYS GET A FULL-WIDTH (34u) COMMERCIAL GLASS ENTRANCE BANK + LIGHT-TIGHT EXTERIOR!
             BuildFullWidthCorridorEntrance("NORTH PLAZA ENTRANCE", new Vector3(0f, 0f, northLen), Vector3.back, doorSpan, rng);
             BuildFullWidthCorridorEntrance("SOUTH PLAZA ENTRANCE", new Vector3(0f, 0f, -southLen), Vector3.forward, doorSpan, rng);
             BuildFullWidthCorridorEntrance("EAST PLAZA ENTRANCE",  new Vector3(eastLen, 0f, 0f), Vector3.left, doorSpan, rng);
@@ -1028,7 +1156,7 @@ namespace LetThemEat.Mall
             // MEGA-SCALE H-SHAPE MALL WITH 2 GRAND INTERSECTION CIRCULAR ROTUNDAS (R=25.5)!
             // Two long parallel N-S concourses at westLegX = -112 and eastLegX = +112 (each 34u wide),
             // meeting the East-West crossbar at two spacious R=25.5 Circular Rotundas (-112,0) and (+112,0)!
-            // All 4 full-width 34u daytime exterior doors sit at the 4 outer ends of the H-legs!
+            // All 4 full-width 34u exterior doors sit at the 4 outer ends of the H-legs!
             const float legX = 112f;
             const float rotR = 25.5f;
             float westInnerX = -legX + wingHalfW; // -95
@@ -1050,18 +1178,18 @@ namespace LetThemEat.Mall
             InteriorZones.Add(zoneWestLeg);  WalkableRectZones.Add(zoneWestLeg);
             InteriorZones.Add(zoneEastLeg);  WalkableRectZones.Add(zoneEastLeg);
 
-            // Extruded pillowed white ceramic floor slabs strictly over H-Mall concourses (pitch-black void outside!)
-            CreateFloorBox("HMallFloor_Crossbar", new Vector3(0f, -0.5f, 0f), new Vector3((legX + wingHalfW) * 2f + 1.0f, 1f, wingHalfW * 2f + 1.0f), MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f, groutColor: new Color(0.24f, 0.26f, 0.30f));
-            CreateFloorBox("HMallFloor_WestLeg", new Vector3(-legX, -0.5f, (wNorthLen - wSouthLen) * 0.5f), new Vector3(wingHalfW * 2f + 1.0f, 1f, wNorthLen + wSouthLen + 1.0f), MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f, groutColor: new Color(0.24f, 0.26f, 0.30f));
-            CreateFloorBox("HMallFloor_EastLeg", new Vector3(legX, -0.5f, (eNorthLen - eSouthLen) * 0.5f), new Vector3(wingHalfW * 2f + 1.0f, 1f, eNorthLen + eSouthLen + 1.0f), MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f, groutColor: new Color(0.24f, 0.26f, 0.30f));
+            // Extruded pillowed ceramic floor slabs strictly over H-Mall concourses (pitch-black void outside!)
+            CreateFloorBox("HMallFloor_Crossbar", new Vector3(0f, -0.5f, 0f), new Vector3((legX + wingHalfW) * 2f + 1.0f, 1f, wingHalfW * 2f + 1.0f), BiomeFloorColor, BiomeLightColor, smoothness: BiomeFloorSmoothness, tileScale: 0.55f, ceilingStripIntensity: BiomeCeilingStripIntensity, groutColor: new Color(0.24f, 0.26f, 0.30f));
+            CreateFloorBox("HMallFloor_WestLeg", new Vector3(-legX, -0.5f, (wNorthLen - wSouthLen) * 0.5f), new Vector3(wingHalfW * 2f + 1.0f, 1f, wNorthLen + wSouthLen + 1.0f), BiomeFloorColor, BiomeLightColor, smoothness: BiomeFloorSmoothness, tileScale: 0.55f, ceilingStripIntensity: BiomeCeilingStripIntensity, groutColor: new Color(0.24f, 0.26f, 0.30f));
+            CreateFloorBox("HMallFloor_EastLeg", new Vector3(legX, -0.5f, (eNorthLen - eSouthLen) * 0.5f), new Vector3(wingHalfW * 2f + 1.0f, 1f, eNorthLen + eSouthLen + 1.0f), BiomeFloorColor, BiomeLightColor, smoothness: BiomeFloorSmoothness, tileScale: 0.55f, ceilingStripIntensity: BiomeCeilingStripIntensity, groutColor: new Color(0.24f, 0.26f, 0.30f));
 
             // Medium-gloss pillowed ceramic runners along the East-West crossbar & both N-S concourses
-            Color nsRunnerCol = new Color(0.955f, 0.950f, 0.942f);
-            Color ewRunnerCol = new Color(0.940f, 0.955f, 0.968f);
-            CreateFloorBox("RunnerCrossbarE", new Vector3((atr + crossbarJoinX) * 0.5f, 0.02f, 0f), new Vector3(crossbarJoinX - atr, 0.04f, 11.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
-            CreateFloorBox("RunnerCrossbarW", new Vector3(-(atr + crossbarJoinX) * 0.5f, 0.02f, 0f), new Vector3(crossbarJoinX - atr, 0.04f, 11.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
-            CreateFloorBox("RunnerEastConcourse", new Vector3(legX, 0.02f, (eNorthLen - eSouthLen) * 0.5f), new Vector3(11.8f, 0.04f, eNorthLen + eSouthLen), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
-            CreateFloorBox("RunnerWestConcourse", new Vector3(-legX, 0.02f, (wNorthLen - wSouthLen) * 0.5f), new Vector3(11.8f, 0.04f, wNorthLen + wSouthLen), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            Color nsRunnerCol = BiomeRunnerNsColor;
+            Color ewRunnerCol = BiomeRunnerEwColor;
+            CreateFloorBox("RunnerCrossbarE", new Vector3((atr + crossbarJoinX) * 0.5f, 0.02f, 0f), new Vector3(crossbarJoinX - atr, 0.04f, 11.8f), ewRunnerCol, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.58f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.02f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerCrossbarW", new Vector3(-(atr + crossbarJoinX) * 0.5f, 0.02f, 0f), new Vector3(crossbarJoinX - atr, 0.04f, 11.8f), ewRunnerCol, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.58f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.02f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerEastConcourse", new Vector3(legX, 0.02f, (eNorthLen - eSouthLen) * 0.5f), new Vector3(11.8f, 0.04f, eNorthLen + eSouthLen), nsRunnerCol, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.58f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.02f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerWestConcourse", new Vector3(-legX, 0.02f, (wNorthLen - wSouthLen) * 0.5f), new Vector3(11.8f, 0.04f, wNorthLen + wSouthLen), nsRunnerCol, BiomeLightColor, smoothness: Mathf.Min(0.72f, BiomeFloorSmoothness + 0.02f), tileScale: 0.58f, ceilingStripIntensity: BiomeCeilingStripIntensity + 0.02f, groutColor: new Color(0.25f, 0.26f, 0.29f));
 
             // 2 LARGE CIRCULAR ROTUNDAS at the East (+112, 0) & West (-112, 0) H-Mall T-Intersections!
             bool eastIsFood = rng.Next(0, 2) == 0;
@@ -1131,7 +1259,7 @@ namespace LetThemEat.Mall
             // Seal Grand Court North & South solid perimeter walls (South splits cleanly for attached Control Room PATROL door!)
             const float sealT = 1.0f;
             float sealH = Floor2Y - 0.3f;
-            Color wallCol = MallPlasterWallColor;
+            Color wallCol = BiomeWallColor;
             AddWallBox(-atr - 1.0f, atr + 1.0f, atr, atr + 1.4f, 0f, sealH + 4.0f, wallCol, false);
             BuildGrandCourtSouthWallWithControlRoomPortal(-atr - 1.0f, atr + 1.0f, -atr - 1.4f, -atr, sealH + 4.0f, wallCol);
             CreatePitchBlackVoidBox("HMallGrandCourtVoidN", new Vector3(0f, sealH * 0.5f, atr + 2.0f), new Vector3(atr * 2f + 4f, sealH + 6f, 1.0f));
@@ -1624,13 +1752,23 @@ namespace LetThemEat.Mall
             float span = zMax - zMin;
             if (span < 2f) return;
             float midZ = (zMin + zMax) * 0.5f;
+            Color fixCol = BiomeCeilingFixtureColor;
+            bool isFlooded = BiomeType == MallBiomeType.FloodedMall;
+            float trimGlow = isFlooded ? 0.85f : 1.40f;
+            int idx = 0;
             for (int side = -1; side <= 1; side += 2)
             {
                 float x = centerX + side * (wingHalfW - 0.24f);
-                CreateBox("ConcourseCeilingTrimZ", new Vector3(x, y, midZ), new Vector3(width, height, span), CeilingFixtureWhite, 1.40f);
+                CreateBox("ConcourseCeilingTrimZ", new Vector3(x, y, midZ), new Vector3(width, height, span), fixCol, trimGlow);
                 for (float z = zMin + 4.5f; z <= zMax - 3.0f; z += 9.5f)
                 {
-                    CreateBox("ConcourseLightSconceZ", new Vector3(centerX + side * (wingHalfW - 1.25f), y + 0.14f, z), new Vector3(1.85f, 0.14f, 0.32f), CeilingFixtureWhite, 1.45f);
+                    var sconce = CreateBox("ConcourseLightSconceZ", new Vector3(centerX + side * (wingHalfW - 1.25f), y + 0.14f, z), new Vector3(1.85f, 0.14f, 0.32f), fixCol, isFlooded ? 1.05f : 1.45f);
+                    if (isFlooded && (idx % 3 == 0))
+                    {
+                        var mr = sconce.GetComponent<MeshRenderer>();
+                        if (mr != null) _flickerFixtures.Add(mr);
+                    }
+                    idx++;
                 }
             }
         }
@@ -1640,13 +1778,23 @@ namespace LetThemEat.Mall
             float span = xMax - xMin;
             if (span < 2f) return;
             float midX = (xMin + xMax) * 0.5f;
+            Color fixCol = BiomeCeilingFixtureColor;
+            bool isFlooded = BiomeType == MallBiomeType.FloodedMall;
+            float trimGlow = isFlooded ? 0.85f : 1.40f;
+            int idx = 0;
             for (int side = -1; side <= 1; side += 2)
             {
                 float z = centerZ + side * (wingHalfW - 0.24f);
-                CreateBox("ConcourseCeilingTrimX", new Vector3(midX, y, z), new Vector3(span, height, width), CeilingFixtureWhite, 1.40f);
+                CreateBox("ConcourseCeilingTrimX", new Vector3(midX, y, z), new Vector3(span, height, width), fixCol, trimGlow);
                 for (float x = xMin + 4.5f; x <= xMax - 3.0f; x += 9.5f)
                 {
-                    CreateBox("ConcourseLightSconceX", new Vector3(x, y + 0.14f, centerZ + side * (wingHalfW - 1.25f)), new Vector3(0.32f, 0.14f, 1.85f), CeilingFixtureWhite, 1.45f);
+                    var sconce = CreateBox("ConcourseLightSconceX", new Vector3(x, y + 0.14f, centerZ + side * (wingHalfW - 1.25f)), new Vector3(0.32f, 0.14f, 1.85f), fixCol, isFlooded ? 1.05f : 1.45f);
+                    if (isFlooded && (idx % 3 == 0))
+                    {
+                        var mr = sconce.GetComponent<MeshRenderer>();
+                        if (mr != null) _flickerFixtures.Add(mr);
+                    }
+                    idx++;
                 }
             }
         }
@@ -1660,8 +1808,9 @@ namespace LetThemEat.Mall
 
             Vector3 center = new Vector3((minX + maxX) * 0.5f, Floor2Y - 0.28f, (minZ + maxZ) * 0.5f);
             Vector3 scale = new Vector3(maxX - minX, 0.56f, maxZ - minZ);
+            Color deckCol = (color == MallTerrazzoColor) ? BiomeFloorColor : color;
             var go = CreateFloorBox(label, center, scale,
-                color, BrightWhiteLightColor, smoothness: 0.66f, tileScale: 0.62f, ceilingStripIntensity: 0.60f);
+                deckCol, BiomeLightColor, smoothness: Mathf.Min(0.70f, BiomeFloorSmoothness), tileScale: 0.62f, ceilingStripIntensity: BiomeCeilingStripIntensity);
 
             var mr = go.GetComponent<MeshRenderer>();
             if (mr != null)
@@ -2051,20 +2200,25 @@ namespace LetThemEat.Mall
                 CreateLocalBox($"TreeCrownB_{tr}", extRoot, new Vector3(tx, 7.2f, 40.8f), new Vector3(2.8f, 2.2f, 2.6f), leafLight);
             }
 
-            // 6. Bright SUNNY DAYTIME SKY BACKDROP + Puffy White Clouds + Warm Golden Sun Disc strictly inside box!
-            Color daySkyBlue = new Color(0.44f, 0.78f, 1.00f);
-            Color dayHorizonBlue = new Color(0.74f, 0.91f, 1.00f);
-            Color cloudWhite = new Color(0.99f, 0.99f, 1.00f);
-            Color sunGold = new Color(1.00f, 0.95f, 0.62f);
+            // 6. Biome-aware Exterior Sky Backdrop + Clouds/Moon/Sun strictly inside light-tight box!
+            Color daySkyBlue = ActiveBiome != null ? ActiveBiome.exteriorSkyColor : new Color(0.44f, 0.78f, 1.00f);
+            Color dayHorizonBlue = ActiveBiome != null ? ActiveBiome.exteriorHorizonColor : new Color(0.74f, 0.91f, 1.00f);
+            Color cloudWhite = BiomeType == MallBiomeType.ClassicMall
+                ? new Color(0.99f, 0.99f, 1.00f)
+                : Color.Lerp(dayHorizonBlue, Color.white, 0.45f);
+            Color sunGold = BiomeType == MallBiomeType.BlackFriday
+                ? new Color(0.86f, 0.92f, 1.00f)   // Crisp Black Friday moon glow
+                : (BiomeType == MallBiomeType.BackroomsWing ? new Color(1.00f, 0.84f, 0.34f) : new Color(1.00f, 0.95f, 0.62f));
+            float skyEmissive = BiomeType == MallBiomeType.ClassicMall ? 0.95f : 0.62f;
 
-            CreateLocalBox("DaytimeSkyBackdrop", extRoot, new Vector3(0f, 17.0f, 44.0f), new Vector3(boxW - 0.6f, 34f, 0.4f), daySkyBlue, 0.95f);
-            CreateLocalBox("DaytimeHorizonBand", extRoot, new Vector3(0f, 5.5f, 43.7f), new Vector3(boxW - 0.6f, 9.5f, 0.35f), dayHorizonBlue, 0.92f);
-            CreateLocalBox("DaytimeCloudL", extRoot, new Vector3(-14f, 17.5f, 43.1f), new Vector3(11f, 3.0f, 0.5f), cloudWhite, 0.98f);
-            CreateLocalBox("DaytimeCloudM", extRoot, new Vector3(1f, 20.5f, 43.1f), new Vector3(14f, 3.6f, 0.5f), cloudWhite, 0.98f);
-            CreateLocalBox("DaytimeCloudR", extRoot, new Vector3(16f, 16.0f, 43.1f), new Vector3(9.5f, 2.6f, 0.5f), cloudWhite, 0.98f);
-            CreateLocalBox("DaytimeSunDisc", extRoot, new Vector3(12f, 22.5f, 42.9f), new Vector3(4.4f, 4.4f, 0.5f), sunGold, 1.45f);
+            CreateLocalBox("DaytimeSkyBackdrop", extRoot, new Vector3(0f, 17.0f, 44.0f), new Vector3(boxW - 0.6f, 34f, 0.4f), daySkyBlue, skyEmissive);
+            CreateLocalBox("DaytimeHorizonBand", extRoot, new Vector3(0f, 5.5f, 43.7f), new Vector3(boxW - 0.6f, 9.5f, 0.35f), dayHorizonBlue, skyEmissive * 0.95f);
+            CreateLocalBox("DaytimeCloudL", extRoot, new Vector3(-14f, 17.5f, 43.1f), new Vector3(11f, 3.0f, 0.5f), cloudWhite, skyEmissive);
+            CreateLocalBox("DaytimeCloudM", extRoot, new Vector3(1f, 20.5f, 43.1f), new Vector3(14f, 3.6f, 0.5f), cloudWhite, skyEmissive);
+            CreateLocalBox("DaytimeCloudR", extRoot, new Vector3(16f, 16.0f, 43.1f), new Vector3(9.5f, 2.6f, 0.5f), cloudWhite, skyEmissive);
+            CreateLocalBox("DaytimeSunDisc", extRoot, new Vector3(12f, 22.5f, 42.9f), new Vector3(4.4f, 4.4f, 0.5f), sunGold, 1.35f);
 
-            // 7. Light-Tight PITCH-BLACK OUTER SHELL boxing the daytime backdrop so zero bright sky bleeds outside!
+            // 7. Light-Tight PITCH-BLACK OUTER SHELL boxing the exterior backdrop so zero bright sky bleeds outside!
             CreatePitchBlackVoidBox("DaytimeBoxVoidBack", new Vector3(0f, 18.0f, 45.2f), new Vector3(boxW + 6f, 40f, 1.4f), extRoot);
             CreatePitchBlackVoidBox("DaytimeBoxVoidLeft", new Vector3(-halfBoxW - 0.5f, 18.0f, 22.8f), new Vector3(1.6f, 40f, 46.5f), extRoot);
             CreatePitchBlackVoidBox("DaytimeBoxVoidRight", new Vector3(halfBoxW + 0.5f, 18.0f, 22.8f), new Vector3(1.6f, 40f, 46.5f), extRoot);
@@ -2073,9 +2227,13 @@ namespace LetThemEat.Mall
             CreatePitchBlackVoidBox("DoorWingBlinderL", new Vector3(-doorWidth * 0.5f - 8.5f, 14.0f, 0.6f), new Vector3(14.5f, 30f, 1.2f), extRoot);
             CreatePitchBlackVoidBox("DoorWingBlinderR", new Vector3(doorWidth * 0.5f + 8.5f, 14.0f, 0.6f), new Vector3(14.5f, 30f, 1.2f), extRoot);
 
-            // Warm bright daytime sunlight pool right outside the entrance glass so sunlight spills into the mall vestibule!
+            // Biome exterior light pool right outside the entrance glass
+            float extIntensity = ActiveBiome != null ? ActiveBiome.exteriorLightIntensity : 3.1f;
+            Color extLightCol = BiomeType == MallBiomeType.ClassicMall
+                ? new Color(1.00f, 0.97f, 0.88f)
+                : BiomeLightColor;
             CreateStorePointLight($"{doorName}_DaytimeSunlight", doorCenter + outward * 9.5f + Vector3.up * 8.5f,
-                new Color(1.00f, 0.97f, 0.88f), range: 48f, intensity: 3.1f);
+                extLightCol, range: 48f, intensity: extIntensity);
         }
 
         private void BuildParkedCartoonCar(Transform parent, Vector3 localPos, float localYaw, Color bodyColor)
@@ -3561,8 +3719,10 @@ namespace LetThemEat.Mall
             var slatBaseColors = new List<Color>(16);
 
             Color trackSteel = new Color(0.18f, 0.20f, 0.24f);
-            Color slatLight = new Color(0.58f, 0.62f, 0.68f);
-            Color slatDark  = new Color(0.42f, 0.46f, 0.52f);
+            Color slatLight = ActiveBiome != null ? ActiveBiome.shutterSlatLight : new Color(0.58f, 0.62f, 0.68f);
+            Color slatDark  = ActiveBiome != null ? ActiveBiome.shutterSlatDark : new Color(0.42f, 0.46f, 0.52f);
+            Color hazardCol = ActiveBiome != null ? ActiveBiome.shutterHazardColor : HazardAmberColor;
+            bool isVaultSteel = BiomeType == MallBiomeType.BackroomsWing;
 
             // Left & right vertical steel side guide tracks
             float trackOffset = doorSpan * 0.5f - 0.11f;
@@ -3587,17 +3747,32 @@ namespace LetThemEat.Mall
             for (int i = 0; i < slatCount; i++)
             {
                 float y = 0.22f + i * slatStep + slatStep * 0.42f;
-                bool isHazardBand = (i == 3);
-                Color col = isHazardBand ? HazardAmberColor : (i % 2 == 0 ? slatLight : slatDark);
+                bool isHazardBand = (i == 3) || (isVaultSteel && i == 6);
+                Color col = isHazardBand ? hazardCol : (i % 2 == 0 ? slatLight : slatDark);
                 float depth = (i % 2 == 0) ? wallThick * 0.46f : wallThick * 0.34f;
                 float emissive = isHazardBand ? 0.55f : 0f;
 
                 Vector3 slatScale = alongZ
                     ? new Vector3(depth, slatStep * 0.84f, slatSpan)
                     : new Vector3(slatSpan, slatStep * 0.84f, depth);
-                var slat = CreateLocalBox($"ShutterSlat_{i}", visualRoot.transform, new Vector3(0f, y, 0f), slatScale, col, emissive, smoothness: 0.62f, metallic: isHazardBand ? 0.35f : 0.86f);
+                var slat = CreateLocalBox($"ShutterSlat_{i}", visualRoot.transform, new Vector3(0f, y, 0f), slatScale, col, emissive, smoothness: 0.62f, metallic: isHazardBand ? 0.35f : 0.88f);
                 slatRenderers.Add(slat.GetComponent<MeshRenderer>());
                 slatBaseColors.Add(col);
+            }
+
+            // Stage 4 Backrooms Wing: reinforced vault-steel vertical locking ribs & center security seal
+            if (isVaultSteel)
+            {
+                Color ribSteel = new Color(0.16f, 0.19f, 0.24f);
+                for (int r = -1; r <= 1; r++)
+                {
+                    float off = r * (slatSpan * 0.28f);
+                    Vector3 ribLocal = alongZ ? new Vector3(0f, usableH * 0.5f, off) : new Vector3(off, usableH * 0.5f, 0f);
+                    Vector3 ribScale = alongZ ? new Vector3(wallThick * 0.72f, usableH * 0.94f, 0.26f) : new Vector3(0.26f, usableH * 0.94f, wallThick * 0.72f);
+                    var rib = CreateLocalBox($"VaultRib_{r + 1}", visualRoot.transform, ribLocal, ribScale, ribSteel, 0f, smoothness: 0.68f, metallic: 0.92f);
+                    slatRenderers.Add(rib.GetComponent<MeshRenderer>());
+                    slatBaseColors.Add(ribSteel);
+                }
             }
 
             // Heavy bottom steel lock bar
@@ -3608,6 +3783,7 @@ namespace LetThemEat.Mall
             slatRenderers.Add(botBar.GetComponent<MeshRenderer>());
             slatBaseColors.Add(HazardBlackColor);
 
+            float stageShutterHp = CurrentShutterMaxHp;
             Shutters.Add(new StoreShutterInfo
             {
                 StoreName = storeName,
@@ -3616,8 +3792,8 @@ namespace LetThemEat.Mall
                 MinZ = minZ,
                 MaxZ = maxZ,
                 Center = new Vector3(cx, 1.4f, cz),
-                Hp = DefaultShutterMaxHp,
-                MaxHp = DefaultShutterMaxHp,
+                Hp = stageShutterHp,
+                MaxHp = stageShutterHp,
                 Broken = false,
                 WallIndex = wallIndex,
                 VisualRoot = visualRoot,
@@ -3632,17 +3808,80 @@ namespace LetThemEat.Mall
         private void Update()
         {
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
+            float now = Time.time;
 
             if (_fountainWaterTransform != null)
             {
-                float waveY = 0.28f + Mathf.Sin(Time.time * 2.4f) * 0.025f;
+                float waveY = 0.28f + Mathf.Sin(now * 2.4f) * 0.025f;
                 var wp = _fountainWaterTransform.position;
                 _fountainWaterTransform.position = new Vector3(wp.x, waveY, wp.z);
             }
             if (_fountainJetTransform != null)
             {
-                float pulse = 1f + Mathf.Sin(Time.time * 6.5f) * 0.08f;
+                float pulse = 1f + Mathf.Sin(now * 6.5f) * 0.08f;
                 _fountainJetTransform.localScale = new Vector3(0.32f, 1.35f * pulse, 0.32f);
+            }
+
+            // Stage Exit Door pulsing beacon animation (green/gold Ready -> crimson BossActive -> radiant emerald Unlocked!)
+            if (_stageExitBeaconRenderer != null && _stageExitBeaconRenderer.sharedMaterial != null)
+            {
+                float speed = ExitDoorState == StageExitState.BossActive ? 8.5f : 3.6f;
+                float p = 0.65f + 0.35f * Mathf.Sin(now * speed);
+                Color col;
+                if (ExitDoorState == StageExitState.BossActive)
+                    col = Color.Lerp(new Color(0.95f, 0.16f, 0.14f), new Color(1.00f, 0.62f, 0.12f), p);
+                else if (ExitDoorState == StageExitState.Unlocked)
+                    col = Color.Lerp(new Color(0.16f, 0.92f, 0.40f), new Color(0.60f, 1.00f, 0.68f), p);
+                else
+                    col = Color.Lerp(new Color(0.24f, 0.92f, 0.44f), new Color(1.00f, 0.84f, 0.20f), p);
+
+                var mat = _stageExitBeaconRenderer.sharedMaterial;
+                mat.color = col;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", col * (1.25f + p * 0.85f));
+                if (_stageExitLight != null)
+                {
+                    _stageExitLight.color = col;
+                    _stageExitLight.intensity = (ExitDoorState == StageExitState.Unlocked ? 2.6f : 1.7f) + p * 1.1f;
+                }
+            }
+
+            // Stage 2 Black Friday twinkling holiday string lights
+            if (_stringLightRenderers.Count > 0)
+            {
+                int sc = Mathf.Min(_stringLightRenderers.Count, _stringLightBaseColors.Count);
+                for (int i = 0; i < sc; i++)
+                {
+                    var mr = _stringLightRenderers[i];
+                    if (mr == null || mr.sharedMaterial == null) continue;
+                    float tw = 0.55f + 0.45f * Mathf.Sin(now * 4.2f + i * 1.37f);
+                    Color baseC = _stringLightBaseColors[i];
+                    Color c = baseC * (0.75f + tw * 0.55f);
+                    var mat = mr.sharedMaterial;
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", c * 1.6f);
+                }
+            }
+
+            // Stage 3 Flooded Mall dim flickering teal fluorescent bays
+            if (_flickerLights.Count > 0 || _flickerFixtures.Count > 0)
+            {
+                for (int i = 0; i < _flickerLights.Count && i < _flickerBaseIntensities.Count; i++)
+                {
+                    var l = _flickerLights[i];
+                    if (l == null) continue;
+                    float wave = Mathf.Sin(now * (7.5f + (i % 5) * 2.1f) + i * 2.7f);
+                    float dip = wave > 0.82f ? 0.22f : (0.80f + 0.20f * Mathf.Sin(now * 2.3f + i));
+                    l.intensity = _flickerBaseIntensities[i] * dip;
+                }
+                for (int i = 0; i < _flickerFixtures.Count; i++)
+                {
+                    var mr = _flickerFixtures[i];
+                    if (mr == null || mr.sharedMaterial == null) continue;
+                    float wave = Mathf.Sin(now * (9.2f + (i % 4) * 2.7f) + i * 3.1f);
+                    float glow = wave > 0.85f ? 0.20f : 1.15f;
+                    var mat = mr.sharedMaterial;
+                    if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", BiomeCeilingFixtureColor * glow);
+                }
             }
 
             if (LastHitShutterTimer > 0f)
@@ -4654,7 +4893,395 @@ namespace LetThemEat.Mall
             CreateBox("CafeteriaStoolPostR", floorPos + new Vector3(stoolOff, 0.22f, 0f), new Vector3(0.09f, 0.40f, 0.09f), legCol, metallic: 0.6f);
         }
 
-        private void BuildGrandCourtFountain()
+        private void BuildGrandCourtCenterpiece()
+        {
+            switch (BiomeType)
+            {
+                case MallBiomeType.BlackFriday:
+                    BuildGrandCourtChristmasTree();
+                    break;
+                case MallBiomeType.FloodedMall:
+                    BuildGrandCourtFountain(isFlooded: true);
+                    break;
+                case MallBiomeType.BackroomsWing:
+                    BuildGrandCourtBackroomsHub();
+                    break;
+                default:
+                    BuildGrandCourtFountain(isFlooded: false);
+                    break;
+            }
+        }
+
+        private void BuildGrandCourtChristmasTree()
+        {
+            // Stage 2 Black Friday Centerpiece: Giant glowing Christmas tree inside a hoppable 0.85u base rim!
+            const float half = 5.0f;
+            const float rimT = 0.72f;
+            const float rimH = 0.85f;
+            float innerHalf = half - rimT;
+
+            Color festiveRed = new Color(0.78f, 0.12f, 0.16f);
+            Color festiveGold = new Color(0.96f, 0.78f, 0.18f);
+            Color pineDark = new Color(0.08f, 0.36f, 0.18f);
+            Color pineMid = new Color(0.12f, 0.48f, 0.22f);
+            Color trunkBrown = new Color(0.38f, 0.22f, 0.11f);
+
+            // Exact same hoppable 0.85u low obstacle base rim so players can vault cleanly over!
+            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = innerHalf, MaxZ = half, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = -half, MaxZ = -innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = innerHalf, MaxX = half, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -half, MaxX = -innerHalf, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -0.85f, MaxX = 0.85f, MinZ = -0.85f, MaxZ = 0.85f, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+
+            float rimMid = half - rimT * 0.5f;
+            CreateBox("TreeRimN", new Vector3(0f, rimH * 0.5f, rimMid), new Vector3(half * 2f, rimH, rimT), festiveRed, smoothness: 0.45f);
+            CreateBox("TreeRimS", new Vector3(0f, rimH * 0.5f, -rimMid), new Vector3(half * 2f, rimH, rimT), festiveRed, smoothness: 0.45f);
+            CreateBox("TreeRimE", new Vector3(rimMid, rimH * 0.5f, 0f), new Vector3(rimT, rimH, innerHalf * 2f), festiveRed, smoothness: 0.45f);
+            CreateBox("TreeRimW", new Vector3(-rimMid, rimH * 0.5f, 0f), new Vector3(rimT, rimH, innerHalf * 2f), festiveRed, smoothness: 0.45f);
+
+            float capY = rimH - 0.03f;
+            CreateBox("TreeCapN", new Vector3(0f, capY, rimMid), new Vector3(half * 2f + 0.16f, 0.08f, rimT + 0.16f), festiveGold, 0.35f, smoothness: 0.72f, metallic: 0.55f);
+            CreateBox("TreeCapS", new Vector3(0f, capY, -rimMid), new Vector3(half * 2f + 0.16f, 0.08f, rimT + 0.16f), festiveGold, 0.35f, smoothness: 0.72f, metallic: 0.55f);
+            CreateBox("TreeCapE", new Vector3(rimMid, capY, 0f), new Vector3(rimT + 0.16f, 0.08f, innerHalf * 2f + 0.16f), festiveGold, 0.35f, smoothness: 0.72f, metallic: 0.55f);
+            CreateBox("TreeCapW", new Vector3(-rimMid, capY, 0f), new Vector3(rimT + 0.16f, 0.08f, innerHalf * 2f + 0.16f), festiveGold, 0.35f, smoothness: 0.72f, metallic: 0.55f);
+
+            // Velvet red tree skirt floor & trunk
+            CreateBox("TreeSkirtFloor", new Vector3(0f, 0.09f, 0f), new Vector3(innerHalf * 2f + 0.06f, 0.10f, innerHalf * 2f + 0.06f), new Color(0.54f, 0.08f, 0.12f));
+            CreateBox("TreeTrunk", new Vector3(0f, 1.35f, 0f), new Vector3(1.55f, 2.5f, 1.55f), trunkBrown);
+
+            // Giant stacked evergreen foliage tiers rising ~13.8u tall in the Grand Court atrium!
+            float[] tierWidths = { 7.4f, 6.1f, 4.9f, 3.7f, 2.5f, 1.35f };
+            float[] tierYs     = { 2.5f, 4.4f, 6.3f, 8.2f, 10.0f, 11.7f };
+            Color[] bulbPalette =
+            {
+                new Color(1.00f, 0.24f, 0.24f),
+                new Color(1.00f, 0.84f, 0.18f),
+                new Color(0.22f, 0.88f, 1.00f),
+                new Color(0.32f, 0.96f, 0.42f)
+            };
+            for (int t = 0; t < tierWidths.Length; t++)
+            {
+                float w = tierWidths[t];
+                float y = tierYs[t];
+                CreateBox($"ChristmasTreeTier_{t}", new Vector3(0f, y, 0f), new Vector3(w, 2.05f, w), (t % 2 == 0) ? pineDark : pineMid, smoothness: 0.18f);
+
+                // Glowing twinkling ornament bulbs around all 4 edges of each tier
+                float halfEdge = w * 0.5f + 0.12f;
+                for (int side = 0; side < 4; side++)
+                {
+                    float a = side * 90f * Mathf.Deg2Rad;
+                    float bx = Mathf.Cos(a) * halfEdge;
+                    float bz = Mathf.Sin(a) * halfEdge;
+                    Color bc = bulbPalette[(t + side) % bulbPalette.Length];
+                    var bulb = CreateBox($"TreeBulb_{t}_{side}", new Vector3(bx, y - 0.15f, bz), Vector3.one * 0.44f, bc, 1.65f);
+                    var mr = bulb.GetComponent<MeshRenderer>();
+                    if (mr != null)
+                    {
+                        _stringLightRenderers.Add(mr);
+                        _stringLightBaseColors.Add(bc);
+                    }
+                }
+            }
+
+            // Radiant golden Christmas Star topper
+            CreateBox("TreeStarCore", new Vector3(0f, 13.35f, 0f), new Vector3(1.15f, 1.15f, 1.15f), festiveGold, 2.2f);
+            CreateBox("TreeStarCrossH", new Vector3(0f, 13.35f, 0f), new Vector3(2.2f, 0.36f, 0.36f), festiveGold, 2.2f);
+            CreateBox("TreeStarCrossV", new Vector3(0f, 13.35f, 0f), new Vector3(0.36f, 2.2f, 0.36f), festiveGold, 2.2f);
+
+            // Giant wrapped Black Friday gift boxes nestled inside the rim
+            Vector3[] giftOffs = { new Vector3(-2.3f, 0.62f, 2.1f), new Vector3(2.2f, 0.56f, 2.2f), new Vector3(-2.1f, 0.58f, -2.2f), new Vector3(2.3f, 0.65f, -2.0f) };
+            Color[] giftCols = { festiveRed, new Color(0.18f, 0.62f, 0.96f), festiveGold, new Color(0.24f, 0.78f, 0.36f) };
+            for (int g = 0; g < giftOffs.Length; g++)
+            {
+                CreateBox($"TreeGiftBox_{g}", giftOffs[g], new Vector3(1.25f, 1.05f, 1.25f), giftCols[g], smoothness: 0.45f);
+                CreateBox($"TreeGiftRibbon_{g}", giftOffs[g] + new Vector3(0f, 0.04f, 0f), new Vector3(1.30f, 1.08f, 0.22f), festiveGold, 0.45f);
+            }
+
+            CreateStorePointLight("ChristmasTreeGlow", new Vector3(0f, 8.8f, 0f), new Color(1.00f, 0.86f, 0.54f), range: 46f, intensity: 3.1f);
+        }
+
+        private void BuildGrandCourtBackroomsHub()
+        {
+            // Stage 4 Backrooms Wing Centerpiece: Humming sodium-yellow industrial HVAC pylon inside hoppable 0.85u curb!
+            const float half = 5.0f;
+            const float rimT = 0.72f;
+            const float rimH = 0.85f;
+            float innerHalf = half - rimT;
+
+            Color curbConcrete = new Color(0.46f, 0.44f, 0.34f);
+            Color sodiumYellow = new Color(1.00f, 0.88f, 0.36f);
+            Color ductSteel = new Color(0.40f, 0.42f, 0.44f);
+
+            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = innerHalf, MaxZ = half, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = -half, MaxZ = -innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = innerHalf, MaxX = half, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -half, MaxX = -innerHalf, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -1.2f, MaxX = 1.2f, MinZ = -1.2f, MaxZ = 1.2f, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+
+            float rimMid = half - rimT * 0.5f;
+            CreateBox("BackroomsHubRimN", new Vector3(0f, rimH * 0.5f, rimMid), new Vector3(half * 2f, rimH, rimT), curbConcrete);
+            CreateBox("BackroomsHubRimS", new Vector3(0f, rimH * 0.5f, -rimMid), new Vector3(half * 2f, rimH, rimT), curbConcrete);
+            CreateBox("BackroomsHubRimE", new Vector3(rimMid, rimH * 0.5f, 0f), new Vector3(rimT, rimH, innerHalf * 2f), curbConcrete);
+            CreateBox("BackroomsHubRimW", new Vector3(-rimMid, rimH * 0.5f, 0f), new Vector3(rimT, rimH, innerHalf * 2f), curbConcrete);
+
+            float capY = rimH - 0.03f;
+            CreateBox("BackroomsHazardCapN", new Vector3(0f, capY, rimMid), new Vector3(half * 2f + 0.14f, 0.08f, rimT + 0.14f), HazardAmberColor, 0.45f);
+            CreateBox("BackroomsHazardCapS", new Vector3(0f, capY, -rimMid), new Vector3(half * 2f + 0.14f, 0.08f, rimT + 0.14f), HazardAmberColor, 0.45f);
+
+            // Grated concrete pit floor + central buzzing fluorescent utility column
+            CreateBox("BackroomsHubPit", new Vector3(0f, 0.08f, 0f), new Vector3(innerHalf * 2f, 0.08f, innerHalf * 2f), new Color(0.24f, 0.23f, 0.18f));
+            CreateBox("BackroomsCorePylon", new Vector3(0f, 6.8f, 0f), new Vector3(2.4f, 13.6f, 2.4f), ductSteel, smoothness: 0.45f, metallic: 0.78f);
+            CreateBox("BackroomsCoreLampA", new Vector3(0f, 5.2f, 1.28f), new Vector3(1.6f, 4.2f, 0.12f), sodiumYellow, 1.55f);
+            CreateBox("BackroomsCoreLampB", new Vector3(0f, 5.2f, -1.28f), new Vector3(1.6f, 4.2f, 0.12f), sodiumYellow, 1.55f);
+            CreateBox("BackroomsCoreLampC", new Vector3(1.28f, 5.2f, 0f), new Vector3(0.12f, 4.2f, 1.6f), sodiumYellow, 1.55f);
+            CreateBox("BackroomsCoreLampD", new Vector3(-1.28f, 5.2f, 0f), new Vector3(0.12f, 4.2f, 1.6f), sodiumYellow, 1.55f);
+            CreateStorePointLight("BackroomsCoreSodium", new Vector3(0f, 7.5f, 0f), sodiumYellow, range: 44f, intensity: 2.6f);
+        }
+
+        private void BuildStageExitDoor()
+        {
+            // Heavy illuminated steel Stage Exit Bulkhead on the Grand Court North-West perimeter wall!
+            // Separate from all 4 exterior zombie-flood glass doors AND from the SE Control Room PATROL door,
+            // reachable in all 3 procedural mall layouts (LongSpine, HMall, AsymCross)!
+            float doorX = -Mathf.Clamp(WingHalfW + 11.5f, WingHalfW + 8.5f, MezOuter - 9.0f);
+            float doorZ = MezOuter - 0.35f;
+            StageExitDoorPos = new Vector3(doorX, 0f, doorZ);
+            StageExitDoorNormal = Vector3.back;
+
+            var root = new GameObject("StageExitBulkheadDoor").transform;
+            root.SetParent(_mallRoot.transform, false);
+            root.position = StageExitDoorPos;
+            // Local +Z faces South (inward into Grand Court)
+            root.rotation = Quaternion.LookRotation(StageExitDoorNormal, Vector3.up);
+
+            Color armorSteel = new Color(0.24f, 0.27f, 0.32f);
+            Color leafSteel = new Color(0.36f, 0.40f, 0.46f);
+            Color trimGold = new Color(0.98f, 0.80f, 0.18f);
+            Color exitGreen = new Color(0.22f, 0.96f, 0.44f);
+
+            // Outer heavy steel bulkhead surround frame (5.4u wide x 5.0u tall)
+            CreateLocalBox("ExitFrameL", root, new Vector3(-2.65f, 2.5f, 0.18f), new Vector3(0.55f, 5.0f, 0.72f), armorSteel, 0f, 0.60f, 0.84f);
+            CreateLocalBox("ExitFrameR", root, new Vector3(2.65f, 2.5f, 0.18f), new Vector3(0.55f, 5.0f, 0.72f), armorSteel, 0f, 0.60f, 0.84f);
+            CreateLocalBox("ExitHeader", root, new Vector3(0f, 5.15f, 0.22f), new Vector3(5.95f, 0.72f, 0.82f), armorSteel, 0f, 0.60f, 0.84f);
+
+            // Diagonal hazard trim bars flanking the steel jambs
+            CreateLocalBox("ExitHazardL", root, new Vector3(-2.65f, 1.55f, 0.56f), new Vector3(0.42f, 2.6f, 0.08f), trimGold, 0.55f);
+            CreateLocalBox("ExitHazardR", root, new Vector3(2.65f, 1.55f, 0.56f), new Vector3(0.42f, 2.6f, 0.08f), trimGold, 0.55f);
+
+            // Glowing overhead STAGE EXIT beacon bar + tall light spire so players spot it immediately!
+            var beaconGo = CreateLocalBox("StageExitBeaconBar", root, new Vector3(0f, 5.78f, 0.34f), new Vector3(5.2f, 0.58f, 0.32f), exitGreen, 1.55f);
+            _stageExitBeaconRenderer = beaconGo.GetComponent<MeshRenderer>();
+            CreateLocalBox("StageExitBeaconPillar", root, new Vector3(0f, 8.6f, 0.30f), new Vector3(0.32f, 5.4f, 0.32f), trimGold, 1.15f);
+
+            // Dark / glowing interior bulkhead portal backdrop behind sliding blast doors
+            var portalGo = CreateLocalBox("StageExitPortalBacking", root, new Vector3(0f, 2.35f, -0.02f), new Vector3(4.6f, 4.6f, 0.12f), new Color(0.06f, 0.07f, 0.09f), 0f);
+            _stageExitPortalRenderer = portalGo.GetComponent<MeshRenderer>();
+
+            // Twin heavy armored sliding blast door leaves
+            var leftLeaf = CreateLocalBox("StageExitLeftLeaf", root, new Vector3(-1.16f, 2.35f, 0.18f), new Vector3(2.26f, 4.58f, 0.26f), leafSteel, 0f, 0.65f, 0.86f);
+            var rightLeaf = CreateLocalBox("StageExitRightLeaf", root, new Vector3(1.16f, 2.35f, 0.18f), new Vector3(2.26f, 4.58f, 0.26f), leafSteel, 0f, 0.65f, 0.86f);
+            CreateLocalBox("ExitLeftStripe", leftLeaf.transform, new Vector3(0f, 0f, 0.56f), new Vector3(0.86f, 0.12f, 0.10f), trimGold, 0.5f);
+            CreateLocalBox("ExitRightStripe", rightLeaf.transform, new Vector3(0f, 0f, 0.56f), new Vector3(0.86f, 0.12f, 0.10f), trimGold, 0.5f);
+            _stageExitLeftLeaf = leftLeaf.transform;
+            _stageExitRightLeaf = rightLeaf.transform;
+            _stageExitLeftClosedPos = _stageExitLeftLeaf.localPosition;
+            _stageExitRightClosedPos = _stageExitRightLeaf.localPosition;
+
+            // Side manual Boss-Call Lever Console pedestal right next to the door
+            CreateLocalBox("ExitLeverConsole", root, new Vector3(3.45f, 0.85f, 0.52f), new Vector3(0.68f, 1.70f, 0.56f), armorSteel, 0f, 0.55f, 0.80f);
+            CreateLocalBox("ExitLeverHandle", root, new Vector3(3.45f, 1.55f, 0.82f), new Vector3(0.14f, 0.58f, 0.14f), new Color(0.98f, 0.22f, 0.22f), 0.95f);
+
+            // Dedicated Stage Exit beacon point light
+            var lGo = new GameObject("StageExitBeaconLight");
+            lGo.transform.SetParent(root, false);
+            lGo.transform.localPosition = new Vector3(0f, 4.2f, 2.8f);
+            _stageExitLight = lGo.AddComponent<Light>();
+            _stageExitLight.type = LightType.Point;
+            _stageExitLight.color = exitGreen;
+            _stageExitLight.range = 24f;
+            _stageExitLight.intensity = 2.4f;
+            _stageExitLight.shadows = LightShadows.None;
+
+            ApplyStageExitDoorVisuals();
+        }
+
+        private void BuildBiomeSpecificDecor(System.Random rng)
+        {
+            if (BiomeType == MallBiomeType.BlackFriday)
+            {
+                // Stage 2: Festive crimson & gold mall banners + flash-sale signs + twinkling string lights!
+                Color crimson = new Color(0.86f, 0.12f, 0.18f);
+                Color gold = new Color(1.00f, 0.80f, 0.18f);
+                Color[] twCols = { new Color(1.00f, 0.24f, 0.24f), new Color(1.00f, 0.86f, 0.20f), new Color(0.24f, 0.96f, 0.44f), new Color(0.24f, 0.86f, 1.00f) };
+
+                // Hanging crimson & gold banners around the Grand Court 2F balustrade soffit
+                for (int i = -2; i <= 2; i++)
+                {
+                    float p = i * 9.5f;
+                    Color bCol = (i % 2 == 0) ? crimson : gold;
+                    Color trimCol = (i % 2 == 0) ? gold : crimson;
+                    CreateBox($"BFBannerN_{i}", new Vector3(p, Floor2Y - 2.6f, WellHalf + 0.35f), new Vector3(2.2f, 4.4f, 0.14f), bCol, 0.28f);
+                    CreateBox($"BFBannerNTrim_{i}", new Vector3(p, Floor2Y - 4.7f, WellHalf + 0.35f), new Vector3(2.3f, 0.32f, 0.16f), trimCol, 0.65f);
+                    CreateBox($"BFBannerS_{i}", new Vector3(p, Floor2Y - 2.6f, -WellHalf - 0.35f), new Vector3(2.2f, 4.4f, 0.14f), bCol, 0.28f);
+                    CreateBox($"BFBannerE_{i}", new Vector3(WellHalf + 0.35f, Floor2Y - 2.6f, p), new Vector3(0.14f, 4.4f, 2.2f), bCol, 0.28f);
+                    CreateBox($"BFBannerW_{i}", new Vector3(-WellHalf - 0.35f, Floor2Y - 2.6f, p), new Vector3(0.14f, 4.4f, 2.2f), bCol, 0.28f);
+                }
+
+                // Overhead concourse flash-sale crimson/gold arch banners & twinkling string light bulbs
+                float[] wingStops = { 54f, 96f, 138f };
+                int bulbIdx = 0;
+                for (int k = 0; k < wingStops.Length; k++)
+                {
+                    float d = wingStops[k];
+                    if (IsPointInsideMallInterior(0f, d, -1f))
+                    {
+                        CreateBox($"BFArchBannerN_{k}", new Vector3(0f, Floor2Y - 1.6f, d), new Vector3(14f, 1.45f, 0.22f), crimson, 0.45f);
+                        CreateBox($"BFArchTrimN_{k}", new Vector3(0f, Floor2Y - 2.35f, d), new Vector3(14.2f, 0.22f, 0.26f), gold, 0.85f);
+                    }
+                    if (IsPointInsideMallInterior(0f, -d, -1f))
+                    {
+                        CreateBox($"BFArchBannerS_{k}", new Vector3(0f, Floor2Y - 1.6f, -d), new Vector3(14f, 1.45f, 0.22f), crimson, 0.45f);
+                    }
+                    if (IsPointInsideMallInterior(d, 0f, -1f))
+                    {
+                        CreateBox($"BFArchBannerE_{k}", new Vector3(d, Floor2Y - 1.6f, 0f), new Vector3(0.22f, 1.45f, 14f), crimson, 0.45f);
+                    }
+                    if (IsPointInsideMallInterior(-d, 0f, -1f))
+                    {
+                        CreateBox($"BFArchBannerW_{k}", new Vector3(-d, Floor2Y - 1.6f, 0f), new Vector3(0.22f, 1.45f, 14f), crimson, 0.45f);
+                    }
+                }
+
+                // Twinkling string lights ringing the Grand Court atrium soffit
+                for (int s = 0; s < 24; s++)
+                {
+                    float frac = (s / 24f);
+                    float perim = frac * 4f;
+                    int edge = Mathf.FloorToInt(perim) % 4;
+                    float u = (perim - Mathf.Floor(perim)) * 2f - 1f;
+                    float span = WellHalf - 0.6f;
+                    Vector3 bp = edge == 0 ? new Vector3(u * span, Floor2Y - 0.72f, span)
+                        : (edge == 1 ? new Vector3(span, Floor2Y - 0.72f, -u * span)
+                        : (edge == 2 ? new Vector3(-u * span, Floor2Y - 0.72f, -span)
+                        : new Vector3(-span, Floor2Y - 0.72f, u * span)));
+                    Color c = twCols[bulbIdx++ % twCols.Length];
+                    var bulb = CreateBox($"BFStringBulb_{s}", bp, Vector3.one * 0.42f, c, 1.65f);
+                    var mr = bulb.GetComponent<MeshRenderer>();
+                    if (mr != null)
+                    {
+                        _stringLightRenderers.Add(mr);
+                        _stringLightBaseColors.Add(c);
+                    }
+                }
+            }
+            else if (BiomeType == MallBiomeType.FloodedMall)
+            {
+                // Stage 3: Shallow reflective water puddles across Grand Court & concourses + dim flickering teal fluorescent bays!
+                Material puddleMat = CreateGlassMaterial(new Color(0.14f, 0.58f, 0.62f, 0.46f));
+                if (puddleMat.HasProperty("_Smoothness")) puddleMat.SetFloat("_Smoothness", 0.96f);
+
+                int puddleCount = 26;
+                for (int i = 0; i < puddleCount; i++)
+                {
+                    float px = (float)(rng.NextDouble() * 2.0 - 1.0) * (HalfExtent * 0.68f);
+                    float pz = (float)(rng.NextDouble() * 2.0 - 1.0) * (HalfExtent * 0.68f);
+                    if (i < 6)
+                    {
+                        // Guarantee several reflective puddles right in the Grand Court atrium!
+                        float ang = (i / 6f) * Mathf.PI * 2f + 0.35f;
+                        float rad = 11.5f + (float)rng.NextDouble() * 14f;
+                        px = Mathf.Cos(ang) * rad;
+                        pz = Mathf.Sin(ang) * rad;
+                    }
+                    if (!IsPointInsideMallInterior(px, pz, -2.5f)) continue;
+                    float sx = 4.2f + (float)rng.NextDouble() * 6.5f;
+                    float sz = 3.8f + (float)rng.NextDouble() * 6.0f;
+
+                    var puddle = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                    puddle.name = $"FloodedPuddle_{i}";
+                    puddle.transform.SetParent(_mallRoot.transform, false);
+                    puddle.transform.position = new Vector3(px, 0.032f, pz);
+                    puddle.transform.localScale = new Vector3(sx, 0.012f, sz);
+                    var col = puddle.GetComponent<Collider>();
+                    if (col != null) Destroy(col);
+                    puddle.GetComponent<MeshRenderer>().sharedMaterial = puddleMat;
+                }
+
+                // Dim flickering cool-teal fluorescent bay lights around Grand Court & main wings
+                Vector3[] bayPos =
+                {
+                    new Vector3(-16f, 9.5f, 16f), new Vector3(16f, 9.5f, -16f),
+                    new Vector3(0f, 9.5f, 74f), new Vector3(0f, 9.5f, -74f),
+                    new Vector3(74f, 9.5f, 0f), new Vector3(-74f, 9.5f, 0f)
+                };
+                Color tealFluoro = new Color(0.36f, 0.96f, 0.90f);
+                for (int b = 0; b < bayPos.Length; b++)
+                {
+                    var lGo = new GameObject($"FloodedFlickerLight_{b}");
+                    lGo.transform.SetParent(_mallRoot.transform, false);
+                    lGo.transform.position = bayPos[b];
+                    var l = lGo.AddComponent<Light>();
+                    l.type = LightType.Point;
+                    l.color = tealFluoro;
+                    l.range = 36f;
+                    l.intensity = 1.9f;
+                    l.shadows = LightShadows.None;
+                    _flickerLights.Add(l);
+                    _flickerBaseIntensities.Add(1.9f);
+                }
+            }
+            else if (BiomeType == MallBiomeType.BackroomsWing)
+            {
+                // Stage 4: Industrial sodium-yellow fluorescent ceiling grid + humming overhead galvanized HVAC air ducts!
+                Color ductMetal = new Color(0.46f, 0.48f, 0.46f);
+                Color sodiumGlow = new Color(1.00f, 0.94f, 0.58f);
+                float ductY = Floor2Y - 1.35f;
+
+                // Overhead HVAC ducts running cleanly along Grand Court perimeter & corridors (strictly overhead!)
+                CreateBox("BackroomsDuctGrandN", new Vector3(0f, ductY, WellHalf - 2.4f), new Vector3(WellHalf * 2f - 4f, 0.92f, 1.35f), ductMetal, smoothness: 0.50f, metallic: 0.72f);
+                CreateBox("BackroomsDuctGrandS", new Vector3(0f, ductY, -WellHalf + 2.4f), new Vector3(WellHalf * 2f - 4f, 0.92f, 1.35f), ductMetal, smoothness: 0.50f, metallic: 0.72f);
+                CreateBox("BackroomsDuctGrandE", new Vector3(WellHalf - 2.4f, ductY, 0f), new Vector3(1.35f, 0.92f, WellHalf * 2f - 4f), ductMetal, smoothness: 0.50f, metallic: 0.72f);
+                CreateBox("BackroomsDuctGrandW", new Vector3(-WellHalf + 2.4f, ductY, 0f), new Vector3(1.35f, 0.92f, WellHalf * 2f - 4f), ductMetal, smoothness: 0.50f, metallic: 0.72f);
+
+                // Overhead sodium-yellow industrial fluorescent light panels across the Grand Court atrium & wings
+                for (int gx = -1; gx <= 1; gx++)
+                {
+                    for (int gz = -1; gz <= 1; gz++)
+                    {
+                        if (gx == 0 && gz == 0) continue;
+                        CreateBox($"BackroomsFluoroGrid_{gx}_{gz}", new Vector3(gx * 13.5f, Floor2Y - 0.55f, gz * 13.5f), new Vector3(4.2f, 0.16f, 1.4f), sodiumGlow, 1.45f);
+                    }
+                }
+
+                float[] ductSteps = { 62f, 108f, 152f };
+                for (int k = 0; k < ductSteps.Length; k++)
+                {
+                    float d = ductSteps[k];
+                    if (IsPointInsideMallInterior(0f, d, -1f))
+                    {
+                        CreateBox($"BackroomsDuctN_{k}", new Vector3(0f, ductY, d), new Vector3(1.45f, 0.95f, 22f), ductMetal, smoothness: 0.50f, metallic: 0.72f);
+                        CreateBox($"BackroomsFluoroN_{k}", new Vector3(0f, ductY - 0.56f, d), new Vector3(3.6f, 0.14f, 1.2f), sodiumGlow, 1.40f);
+                    }
+                    if (IsPointInsideMallInterior(0f, -d, -1f))
+                    {
+                        CreateBox($"BackroomsDuctS_{k}", new Vector3(0f, ductY, -d), new Vector3(1.45f, 0.95f, 22f), ductMetal, smoothness: 0.50f, metallic: 0.72f);
+                        CreateBox($"BackroomsFluoroS_{k}", new Vector3(0f, ductY - 0.56f, -d), new Vector3(3.6f, 0.14f, 1.2f), sodiumGlow, 1.40f);
+                    }
+                    if (IsPointInsideMallInterior(d, 0f, -1f))
+                    {
+                        CreateBox($"BackroomsDuctE_{k}", new Vector3(d, ductY, 0f), new Vector3(22f, 0.95f, 1.45f), ductMetal, smoothness: 0.50f, metallic: 0.72f);
+                        CreateBox($"BackroomsFluoroE_{k}", new Vector3(d, ductY - 0.56f, 0f), new Vector3(1.2f, 0.14f, 3.6f), sodiumGlow, 1.40f);
+                    }
+                    if (IsPointInsideMallInterior(-d, 0f, -1f))
+                    {
+                        CreateBox($"BackroomsDuctW_{k}", new Vector3(-d, ductY, 0f), new Vector3(22f, 0.95f, 1.45f), ductMetal, smoothness: 0.50f, metallic: 0.72f);
+                        CreateBox($"BackroomsFluoroW_{k}", new Vector3(-d, ductY - 0.56f, 0f), new Vector3(1.2f, 0.14f, 3.6f), sodiumGlow, 1.40f);
+                    }
+                }
+            }
+        }
+
+        private void BuildGrandCourtFountain(bool isFlooded = false)
         {
             // 10.0 x 10.0 grand centerpiece fountain (scaled horizontally for wellHalf=25; keeps hoppable rimH = 0.85f!)
             const float half = 5.0f;
@@ -4662,10 +5289,10 @@ namespace LetThemEat.Mall
             const float rimH = 0.85f;
             float innerHalf = half - rimT;
 
-            Color stoneRim = new Color(0.84f, 0.81f, 0.75f);
-            Color stoneCap = new Color(0.90f, 0.88f, 0.84f);
-            Color basinFloor = new Color(0.11f, 0.30f, 0.42f);
-            Color aquaGlow = new Color(0.24f, 0.84f, 1.00f);
+            Color stoneRim = isFlooded ? new Color(0.54f, 0.60f, 0.54f) : new Color(0.84f, 0.81f, 0.75f);
+            Color stoneCap = isFlooded ? new Color(0.46f, 0.56f, 0.44f) : new Color(0.90f, 0.88f, 0.84f);
+            Color basinFloor = isFlooded ? new Color(0.08f, 0.22f, 0.20f) : new Color(0.11f, 0.30f, 0.42f);
+            Color aquaGlow = isFlooded ? new Color(0.16f, 0.62f, 0.54f) : new Color(0.24f, 0.84f, 1.00f);
 
             // 4 Hoppable stone rim WallBoxes (walk around OR mild-hop straight over!)
             Walls.Add(new WallBox { MinX = -half, MaxX = half, MinZ = innerHalf, MaxZ = half, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
@@ -4698,13 +5325,14 @@ namespace LetThemEat.Mall
 
             // Deep slate-blue tiled basin floor + underwater aqua rim accent strips
             CreateBox("FountainBasinFloor", new Vector3(0f, 0.09f, 0f), new Vector3(innerHalf * 2f + 0.06f, 0.08f, innerHalf * 2f + 0.06f), basinFloor, smoothness: 0.85f);
-            CreateBox("FountainLightRingN", new Vector3(0f, 0.20f, innerHalf - 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.09f), aquaGlow, emissiveStrength: 1.05f);
-            CreateBox("FountainLightRingS", new Vector3(0f, 0.20f, -innerHalf + 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.09f), aquaGlow, emissiveStrength: 1.05f);
-            CreateBox("FountainLightRingE", new Vector3(innerHalf - 0.06f, 0.20f, 0f), new Vector3(0.09f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: 1.05f);
-            CreateBox("FountainLightRingW", new Vector3(-innerHalf + 0.06f, 0.20f, 0f), new Vector3(0.09f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: 1.05f);
+            float glowStr = isFlooded ? 0.35f : 1.05f;
+            CreateBox("FountainLightRingN", new Vector3(0f, 0.20f, innerHalf - 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.09f), aquaGlow, emissiveStrength: glowStr);
+            CreateBox("FountainLightRingS", new Vector3(0f, 0.20f, -innerHalf + 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.09f), aquaGlow, emissiveStrength: glowStr);
+            CreateBox("FountainLightRingE", new Vector3(innerHalf - 0.06f, 0.20f, 0f), new Vector3(0.09f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: glowStr);
+            CreateBox("FountainLightRingW", new Vector3(-innerHalf + 0.06f, 0.20f, 0f), new Vector3(0.09f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: glowStr);
 
-            // Shimmering translucent blue water basin at Y = 0.28f
-            Material waterMat = CreateGlassMaterial(new Color(0.14f, 0.68f, 0.96f, 0.56f));
+            // Shimmering translucent water basin at Y = 0.28f
+            Material waterMat = CreateGlassMaterial(isFlooded ? new Color(0.10f, 0.44f, 0.40f, 0.66f) : new Color(0.14f, 0.68f, 0.96f, 0.56f));
             var waterGo = GameObject.CreatePrimitive(PrimitiveType.Cube);
             waterGo.name = "GrandCourtFountainWater";
             waterGo.transform.SetParent(_mallRoot.transform, false);
@@ -4715,14 +5343,25 @@ namespace LetThemEat.Mall
             waterGo.GetComponent<MeshRenderer>().sharedMaterial = waterMat;
             _fountainWaterTransform = waterGo.transform;
 
-            // Center tiered stone pillar & shimmering aqua water jet plume
+            // Center tiered stone pillar & shimmering water jet plume (or mossy overgrown nozzle on FloodedMall!)
             CreateBox("FountainCenterPedestal", new Vector3(0f, 0.425f, 0f), new Vector3(1.10f, 0.85f, 1.10f), stoneRim, smoothness: 0.56f);
             CreateBox("FountainCenterTier", new Vector3(0f, 0.98f, 0f), new Vector3(0.74f, 0.26f, 0.74f), stoneCap, smoothness: 0.72f);
             CreateBox("FountainNozzle", new Vector3(0f, 1.20f, 0f), new Vector3(0.30f, 0.20f, 0.30f), new Color(0.70f, 0.74f, 0.78f), smoothness: 0.75f, metallic: 0.82f);
 
-            var jetGo = CreateBox("FountainCenterJetPlume", new Vector3(0f, 2.20f, 0f), new Vector3(0.42f, 1.85f, 0.42f), new Color(0.56f, 0.92f, 1.00f), emissiveStrength: 0.95f, smoothness: 0.92f);
-            _fountainJetTransform = jetGo.transform;
-            CreateBox("FountainSprayCrown", new Vector3(0f, 3.15f, 0f), new Vector3(1.05f, 0.30f, 1.05f), new Color(0.80f, 0.96f, 1.00f), emissiveStrength: 0.85f, smoothness: 0.90f);
+            if (isFlooded)
+            {
+                // Mossy overgrown clumps draping over the broken dead-mall fountain!
+                Color mossDark = new Color(0.12f, 0.36f, 0.18f);
+                CreateBox("FloodedFountainMossA", new Vector3(0f, 1.28f, 0f), new Vector3(0.95f, 0.34f, 0.95f), mossDark);
+                CreateBox("FloodedFountainMossB", new Vector3(-2.6f, 0.92f, 4.4f), new Vector3(1.8f, 0.28f, 1.0f), mossDark);
+                CreateBox("FloodedFountainMossC", new Vector3(2.8f, 0.92f, -4.4f), new Vector3(1.6f, 0.26f, 1.0f), mossDark);
+            }
+            else
+            {
+                var jetGo = CreateBox("FountainCenterJetPlume", new Vector3(0f, 2.20f, 0f), new Vector3(0.42f, 1.85f, 0.42f), new Color(0.56f, 0.92f, 1.00f), emissiveStrength: 0.95f, smoothness: 0.92f);
+                _fountainJetTransform = jetGo.transform;
+                CreateBox("FountainSprayCrown", new Vector3(0f, 3.15f, 0f), new Vector3(1.05f, 0.30f, 1.05f), new Color(0.80f, 0.96f, 1.00f), emissiveStrength: 0.85f, smoothness: 0.90f);
+            }
         }
 
         private bool IsNearAnyRotunda(float x, float z, float extraMargin)
@@ -4771,11 +5410,14 @@ namespace LetThemEat.Mall
                 IsLowObstacle = true
             });
 
-            Color curbStone = new Color(0.80f, 0.77f, 0.71f);
-            Color woodBench = new Color(0.60f, 0.38f, 0.20f);
+            bool isFlooded = BiomeType == MallBiomeType.FloodedMall;
+            bool isBlackFriday = BiomeType == MallBiomeType.BlackFriday;
+
+            Color curbStone = isFlooded ? new Color(0.52f, 0.58f, 0.50f) : new Color(0.80f, 0.77f, 0.71f);
+            Color woodBench = isFlooded ? new Color(0.36f, 0.30f, 0.22f) : new Color(0.60f, 0.38f, 0.20f);
             Color soilDark  = new Color(0.24f, 0.17f, 0.12f);
-            Color shrubMain = new Color(0.18f, 0.56f, 0.28f);
-            Color shrubHi   = new Color(0.28f, 0.72f, 0.36f);
+            Color shrubMain = isFlooded ? new Color(0.14f, 0.42f, 0.22f) : new Color(0.18f, 0.56f, 0.28f);
+            Color shrubHi   = isFlooded ? new Color(0.24f, 0.58f, 0.26f) : new Color(0.28f, 0.72f, 0.36f);
 
             // Stone planter body & dark granite toe-kick
             CreateBox("MallPlanterBase", new Vector3(center.x, 0.09f, center.z), new Vector3(sizeX + 0.08f, 0.18f, sizeZ + 0.08f), DarkGraniteBaseboard, smoothness: 0.68f);
@@ -4796,16 +5438,27 @@ namespace LetThemEat.Mall
                 CreateBox("MallBenchSeat", seatPos, seatScale, woodBench, smoothness: 0.42f);
             }
 
-            // Compact stylized low greenery bushes tucked cleanly along the planter spine (stays low & vaultable!)
+            // Compact stylized low greenery bushes tucked cleanly along the planter spine (overgrown & mossy on FloodedMall!)
             for (int i = -1; i <= 1; i++)
             {
                 float off = i * 1.75f;
                 Vector3 shrubPos = alongZ
-                    ? new Vector3(center.x, 0.88f, center.z + off)
-                    : new Vector3(center.x + off, 0.88f, center.z);
-                float h = (i == 0) ? 0.36f : 0.28f;
-                float w = (i == 0) ? 1.05f : 0.86f;
+                    ? new Vector3(center.x, isFlooded ? 0.98f : 0.88f, center.z + off)
+                    : new Vector3(center.x + off, isFlooded ? 0.98f : 0.88f, center.z);
+                float h = ((i == 0) ? 0.36f : 0.28f) * (isFlooded ? 1.65f : 1.0f);
+                float w = ((i == 0) ? 1.05f : 0.86f) * (isFlooded ? 1.32f : 1.0f);
                 CreateBox("MallPlanterShrub", shrubPos, new Vector3(w, h, w), i == 0 ? shrubHi : shrubMain, smoothness: 0.20f);
+                if (isFlooded)
+                {
+                    // Draping moss vine over the planter curb
+                    Vector3 vinePos = shrubPos + (alongZ ? new Vector3(0.68f * (i == 0 ? 1f : -1f), -0.45f, 0f) : new Vector3(0f, -0.45f, 0.68f * (i == 0 ? 1f : -1f)));
+                    CreateBox("FloodedPlanterMossVine", vinePos, new Vector3(0.42f, 0.56f, 0.42f), new Color(0.16f, 0.44f, 0.20f));
+                }
+                else if (isBlackFriday && i == 0)
+                {
+                    // Festive crimson & gold bow topper on Black Friday planters
+                    CreateBox("BFPlanterRibbon", shrubPos + Vector3.up * 0.24f, new Vector3(0.55f, 0.20f, 0.55f), new Color(0.92f, 0.14f, 0.18f), 0.55f);
+                }
             }
         }
 

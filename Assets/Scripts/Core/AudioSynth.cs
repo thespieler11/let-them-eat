@@ -36,6 +36,11 @@ namespace LetThemEat.Core
         private AudioClip _propClatterClip;
         private AudioClip _mastermindHornClip;
         private AudioClip _doorSlamClip;
+        private AudioClip _stageBossHornClip;
+        private AudioClip _stageExitUnlockClip;
+        private AudioClip _stageAdvanceClip;
+        private AudioClip _victoryFanfareClip;
+        private AudioClip _bossShockwaveClip;
         private AudioSource _segwayHumSource;
         private float _lastXpTime;
         private float _lastCoinClinkTime;
@@ -78,6 +83,11 @@ namespace LetThemEat.Core
             _propClatterClip = MakePropClatter(0.19f, 0.60f);
             _mastermindHornClip = MakeMastermindHorn(1.05f, 0.88f);
             _doorSlamClip = MakeDoorSlam(0.32f, 0.84f);
+            _stageBossHornClip = MakeStageBossHorn(1.15f, 0.92f);
+            _stageExitUnlockClip = MakeArpeggio(new[] { 440f, 554.37f, 659.25f, 880f, 1108.73f }, 0.08f, 0.52f);
+            _stageAdvanceClip = MakeArpeggio(new[] { 329.63f, 440f, 554.37f, 659.25f }, 0.10f, 0.55f);
+            _victoryFanfareClip = MakeArpeggio(new[] { 523.25f, 659.25f, 783.99f, 1046.5f, 783.99f, 1046.5f, 1318.5f }, 0.11f, 0.62f);
+            _bossShockwaveClip = MakeNoiseBurst(0.36f, 0.92f, 68f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -214,6 +224,41 @@ namespace LetThemEat.Core
             if (_doorSlamClip == null || _source == null) return;
             _source.pitch = UnityEngine.Random.Range(0.94f, 1.05f);
             _source.PlayOneShot(_doorSlamClip, 0.82f);
+        }
+
+        public void PlayStageBossHorn()
+        {
+            if (_stageBossHornClip == null || _source == null) return;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_stageBossHornClip, 0.92f);
+        }
+
+        public void PlayStageExitUnlock()
+        {
+            if (_stageExitUnlockClip == null || _source == null) return;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_stageExitUnlockClip, 0.72f);
+        }
+
+        public void PlayStageAdvance()
+        {
+            if (_stageAdvanceClip == null || _source == null) return;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_stageAdvanceClip, 0.72f);
+        }
+
+        public void PlayVictoryFanfare()
+        {
+            if (_victoryFanfareClip == null || _source == null) return;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_victoryFanfareClip, 0.85f);
+        }
+
+        public void PlayBossShockwave()
+        {
+            if (_bossShockwaveClip == null || _source == null) return;
+            _source.pitch = UnityEngine.Random.Range(0.82f, 0.98f);
+            _source.PlayOneShot(_bossShockwaveClip, 0.80f);
         }
 
         public void UpdateSegwayHum(bool mounted, float speedRatio, float dt)
@@ -768,6 +813,36 @@ namespace LetThemEat.Core
                 data[i] = Mathf.Clamp(sig * env * amp, -1f, 1f);
             }
             var clip = AudioClip.Create("door_slam", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeStageBossHorn(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float attack = Mathf.Clamp01(t / 0.045f);
+                float release = t > 0.72f ? Mathf.Pow(1f - (t - 0.72f) / 0.28f, 1.3f) : 1f;
+                float env = attack * release;
+
+                // Two-stage brass mall PA klaxon + deep sub-horn for Stage Boss arrival
+                float fBase = t < 0.38f ? Mathf.Lerp(110f, 98f, t / 0.38f) : Mathf.Lerp(130f, 82f, (t - 0.38f) / 0.62f);
+                float fFifth = fBase * 1.498f;
+                float fKlaxon = 420f + Mathf.Sin(t * 28f * Mathf.PI) * 55f;
+                p1 += 2f * Mathf.PI * fBase / sr;
+                p2 += 2f * Mathf.PI * fFifth / sr;
+                p3 += 2f * Mathf.PI * fKlaxon / sr;
+
+                float sig = Mathf.Sin(p1) * 0.48f + Mathf.Sign(Mathf.Sin(p1)) * 0.16f
+                    + Mathf.Sin(p2) * 0.24f + Mathf.Sin(p3) * 0.14f;
+                data[i] = Mathf.Clamp(sig * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("stage_boss_horn", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

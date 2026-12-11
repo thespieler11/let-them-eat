@@ -769,7 +769,97 @@ namespace LetThemEat.Data
         public int PortraitCount;
         public int TotalLifetimeKills;
         public string[] CompletedChallenges;
+        public int ShiftTier;
+    }
+
+    /// <summary>
+    /// 4 Distinct Mall Biomes / Stages (Spec 021):
+    /// Stage 1: Classic 90s Mall (Willamette Plaza)
+    /// Stage 2: Black Friday Night Mall
+    /// Stage 3: Abandoned / Flooded Dead Mall
+    /// Stage 4: Employees-Only Backrooms Wing
+    /// </summary>
+    public enum MallBiomeType
+    {
+        ClassicMall = 0,
+        BlackFriday = 1,
+        FloodedMall = 2,
+        BackroomsWing = 3
+    }
+
+    /// <summary>
+    /// On-demand Stage Exit Door state machine (Spec 021):
+    /// Ready -> press [F] to call Stage Boss -> BossActive -> defeat Stage Boss -> Unlocked -> [F] enter Stage N+1.
+    /// </summary>
+    public enum StageExitState
+    {
+        Ready = 0,
+        BossActive = 1,
+        Unlocked = 2
+    }
+
+    [Serializable]
+    public class StageBiomeConfig
+    {
+        public int stageIndex = 1;
+        public MallBiomeType biomeType = MallBiomeType.ClassicMall;
+        public string biomeKey = "CLASSIC_MALL";
+        public string displayName = "Classic 90s Mall";
+        public string shortName = "WILLAMETTE";
+        public string subtitle = "Willamette Plaza";
+
+        // Per-stage scaling (Spec 021 §2 & §5)
+        public float shutterMaxHp = 360f;
+        public float zombieHpMult = 1.0f;
+        public float zombieDamageMult = 1.0f;
+        public float zombieSpeedMult = 1.0f;
+
+        // Stage Boss identity & combat tunables
+        public string stageBossName = "THE MALL MANAGER";
+        public string stageBossTitle = "Megaphone Enforcer";
+        public float stageBossBaseHp = 1850f;
+        public float stageBossDamage = 28f;
+        public float stageBossScale = 2.95f;
+        public Color stageBossColor = new Color(0.18f, 0.24f, 0.44f);
+
+        // Biome visual & lighting identity
+        public Color floorTint = new Color(0.941f, 0.949f, 0.961f);
+        public Color atriumInlayTint = new Color(0.965f, 0.960f, 0.942f);
+        public Color runnerNsTint = new Color(0.955f, 0.950f, 0.942f);
+        public Color runnerEwTint = new Color(0.940f, 0.955f, 0.968f);
+        public Color wallTint = new Color(0.86f, 0.87f, 0.89f);
+        public Color lightTint = new Color(0.955f, 0.978f, 1.000f);
+        public Color ambientTint = new Color(0.44f, 0.47f, 0.52f);
+        public Color directionalLightColor = new Color(0.97f, 0.985f, 1.00f);
+        public float directionalLightIntensity = 1.22f;
+        public Color ceilingFixtureColor = new Color(0.96f, 0.985f, 1.00f);
+        public Color accentColor = new Color(0.24f, 0.84f, 1.00f);
+        public float floorSmoothness = 0.68f;
+        public float ceilingStripIntensity = 0.66f;
+        public Color shutterSlatLight = new Color(0.58f, 0.62f, 0.68f);
+        public Color shutterSlatDark = new Color(0.42f, 0.46f, 0.52f);
+        public Color shutterHazardColor = new Color(1.00f, 0.70f, 0.10f);
+        public Color exteriorSkyColor = new Color(0.44f, 0.78f, 1.00f);
+        public Color exteriorHorizonColor = new Color(0.74f, 0.91f, 1.00f);
+        public float exteriorLightIntensity = 3.1f;
+    }
+
+    public struct StageDebugState
+    {
+        public int StageIndex;
+        public MallBiomeType BiomeType;
+        public string BiomeName;
+        public string BiomeKey;
+        public float ShutterHp;
+        public StageExitState ExitDoorState;
+        public string ExitDoorStateName;
+        public bool StageBossAlive;
+        public string StageBossName;
+        public int FoodMealsRemaining;
+        public int ShiftTier;
+        public Vector3 StageExitDoorPos;
     }
 }
+
 
 

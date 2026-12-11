@@ -15,7 +15,8 @@ namespace LetThemEat.Core
         Playing,
         Paused,
         Drafting,
-        GameOver
+        GameOver,
+        Victory
     }
 
     public enum DraftCardKind
@@ -45,7 +46,8 @@ namespace LetThemEat.Core
 
     /// <summary>
     /// Top-level game loop controller for Let. Them. Eat.
-    /// Handles Character Select, Procedural Mall runs, XP Level-Ups, Miniboss Supply Crates,
+    /// Handles Character Select, 4-Stage Procedural Mall Biomes, On-Demand Stage Exit Bosses,
+    /// Non-Respawning Food Court Meals across stages, XP Level-Ups, Miniboss Supply Crates,
     /// Store Chest Small Stackable Pickups ("Snacks & Trinkets"), Mall Cop Segways, Auto/Manual control styles,
     /// and the 9 authoritative HACKJOB evolutions!
     /// </summary>
@@ -71,6 +73,14 @@ namespace LetThemEat.Core
         public int MallSeed = 1998;
         public string DraftHeader { get; private set; } = "";
         public readonly List<DraftChoice> ActiveChoices = new List<DraftChoice>();
+
+        // 4-Stage Mall Biome & Stage Exit Door State (Spec 021)
+        public int CurrentStageIndex => Stats != null ? Stats.CurrentStageIndex : 1;
+        public StageBiomeConfig CurrentBiome => Database != null ? Database.GetStageBiome(CurrentStageIndex) : null;
+        public StageExitState ExitDoorState { get; private set; } = StageExitState.Ready;
+        public bool IsNearStageExitDoor { get; private set; }
+        public bool UnlockedNewShiftTierThisRun { get; private set; }
+        public int VictoryPayoutBucks { get; private set; }
 
         public LobbyStationKind ActiveLobbyModal { get; private set; } = LobbyStationKind.None;
         public string LobbyStatusToast { get; private set; } = "";
@@ -152,6 +162,7 @@ namespace LetThemEat.Core
                 Loot.SpawnCrate(pos, true, $"{bossName} Supply Crate", forceDraft: true);
                 ShowBanner("SUPPLY CRATE DROPPED! Grab it for Weapons, Items, or a HACKJOB!", 4.5f);
             };
+            Horde.OnStageBossDefeated += HandleStageBossDefeated;
             Horde.OnAnnouncement += msg => ShowBanner(msg, 4.0f);
             Loot.OnLevelUp += OpenLevelUpDraft;
             Loot.OnCrateCollected += HandleCrateCollected;
@@ -176,10 +187,57 @@ namespace LetThemEat.Core
             EnterLobby();
         }
 
+        private void HandleStageBossDefeated(Vector3 deathPos, string bossName, int stageIdx)
+        {
+            if (Meta != null)
+            {
+                int bossBucks = Meta.RecordStageBossKillBucks(stageIdx);
+                if (Stats != null) Stats.MallBucksEarned += bossBucks;
+            }
+
+            if (stageIdx >= 4 || CurrentStageIndex >= 4)
+            {
+                // Stage 4 THE SHIFT WARDEN defeated -> SHIFT COMPLETE / VICTORY!
+                ExitDoorState = StageExitState.Unlocked;
+                Mall?.SetStageExitDoorState(StageExitState.Unlocked);
+                if (Stats != null)
+                {
+                    Stats.StagesCleared = 4;
+                    Stats.RunVictory = true;
+                }
+                if (Meta != null)
+                {
+                    VictoryPayoutBucks = Meta.RecordStageVictory(4, out bool unlockedTier);
+                    UnlockedNewShiftTierThisRun = unlockedTier;
+                    if (Stats != null) Stats.MallBucksEarned += VictoryPayoutBucks;
+                }
+                State = GameState.Victory;
+                AudioSynth.Instance?.PlayVictoryFanfare();
+                AudioSynth.Instance?.StopSegwayHum();
+                Player?.HideAimVisuals();
+                Cursor.lockState = CursorLockMode.None;
+                Cursor.visible = true;
+                ShowBanner("SHIFT COMPLETE! THE SHIFT WARDEN HAS FALLEN!", 5.0f);
+                return;
+            }
+
+            ExitDoorState = StageExitState.Unlocked;
+            Mall?.SetStageExitDoorState(StageExitState.Unlocked);
+            AudioSynth.Instance?.PlayStageExitUnlock();
+            ShowBanner($"STAGE {CurrentStageIndex} BOSS DEFEATED! STAGE EXIT UNLOCKED — [F] ENTER STAGE {CurrentStageIndex + 1}!", 5.0f);
+        }
+
         private void PrepareLiveMallForLobby()
         {
-            Mall.Generate(MallSeed, Database.MallScale);
+            var stage1Biome = Database.GetStageBiome(1);
+            ExitDoorState = StageExitState.Ready;
+            IsNearStageExitDoor = false;
+            UnlockedNewShiftTierThisRun = false;
+            VictoryPayoutBucks = 0;
+
+            Mall.Generate(MallSeed, Database.MallScale, null, stage1Biome);
             Mall.SetControlRoomDoorOpen(false);
+            Mall.SetStageExitDoorState(StageExitState.Ready);
             var ch = Database.GetCharacter(SelectedCharacter);
             Stats.Initialize(ch, Database, Meta);
             if (Stats.PharmacyBonusFoodItems > 0)
@@ -193,9 +251,9 @@ namespace LetThemEat.Core
             Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
             Player.SetVisualActive(false);
 
-            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing);
+            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing, stage1Biome);
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
-            Loot.Initialize(Mall, Player, Stats);
+            Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
             Lobby?.AttachToMall(Mall);
             _liveMallReady = true;
@@ -308,9 +366,13 @@ namespace LetThemEat.Core
             ActiveLobbyModal = LobbyStationKind.None;
             Meta?.RecordRunStarted();
 
-            bool seamlessFromControlRoom = (State == GameState.CharacterSelect) && _liveMallReady && Lobby != null && Mall != null;
+            bool seamlessFromControlRoom = (State == GameState.CharacterSelect) && _liveMallReady && Lobby != null && Mall != null && Mall.StageIndex == 1;
 
             Stats.Initialize(ch, Database, Meta);
+            ExitDoorState = StageExitState.Ready;
+            IsNearStageExitDoor = false;
+            UnlockedNewShiftTierThisRun = false;
+            VictoryPayoutBucks = 0;
             LastPickupToast = "";
             LastPickupToastTimer = 0f;
             ControlToastText = "";
@@ -324,6 +386,7 @@ namespace LetThemEat.Core
                 Vector3 handoffPos = Lobby.PlayerWorldPos;
                 float handoffYaw = Lobby.PlayerYaw;
                 Mall.SetControlRoomDoorOpen(true);
+                Mall.SetStageExitDoorState(StageExitState.Ready);
                 Lobby.HandOffToLivePlayer();
 
                 Player.Initialize(Stats, Mall, _mainCam, Database.Camera,
@@ -337,14 +400,16 @@ namespace LetThemEat.Core
                 AudioSynth.Instance?.PlayCrateOpen();
 
                 State = GameState.Playing;
-                ShowBanner("PATROL DOOR OPEN — STEP OUT INTO THE MALL!", 3.2f);
+                ShowBanner("STAGE 1: WILLAMETTE PLAZA — STEP OUT INTO THE MALL!", 3.2f);
                 return;
             }
 
-            // Full reset path (e.g., Try Again from Game Over)
+            // Full reset path (e.g., Try Again from Game Over / Victory)
+            var stage1Biome = Database.GetStageBiome(1);
             Lobby?.ExitLobby();
-            Mall.Generate(MallSeed, Database.MallScale);
+            Mall.Generate(MallSeed, Database.MallScale, null, stage1Biome);
             Mall.SetControlRoomDoorOpen(false);
+            Mall.SetStageExitDoorState(StageExitState.Ready);
             Lobby?.AttachToMall(Mall);
             if (Stats.PharmacyBonusFoodItems > 0)
             {
@@ -353,14 +418,89 @@ namespace LetThemEat.Core
             Player.Initialize(Stats, Mall, _mainCam, Database.Camera);
             Player.SetVisualActive(true);
             Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
-            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing);
+            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing, stage1Biome);
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
-            Loot.Initialize(Mall, Player, Stats);
+            Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
             _liveMallReady = true;
 
             State = GameState.Playing;
-            ShowBanner($"PATROL ACTIVE — {ch.displayName} enters Mall #{MallSeed}!", 3.2f);
+            ShowBanner($"STAGE 1: {stage1Biome.displayName.ToUpper()} — {ch.displayName} ON PATROL!", 3.2f);
+        }
+
+        public bool TriggerStageExitBoss()
+        {
+            if (Database == null || Mall == null || Horde == null) return false;
+            if (ExitDoorState == StageExitState.Unlocked) return false;
+            if (Horde.IsStageBossAlive) return false;
+
+            var biome = CurrentBiome ?? Database.GetStageBiome(CurrentStageIndex);
+            ExitDoorState = StageExitState.BossActive;
+            Mall.SetStageExitDoorState(StageExitState.BossActive);
+
+            Vector3 raw = Mall.StageExitDoorPos + Mall.StageExitDoorNormal * 9.5f;
+            Vector2 safeXZ = Mall.ResolveWallsXZ(raw.x, raw.z, 1.8f, 0f);
+            float safeY = Mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, 0f);
+            int slot = Horde.SpawnStageBoss(biome, new Vector3(safeXZ.x, safeY, safeXZ.y));
+            return slot >= 0;
+        }
+
+        /// <summary>
+        /// Advances the live run into Stage 1..4 (Spec 021), preserving full loadout (weapons, levels, HackJobs,
+        /// items, pickups, character level, HP, shield) AND the non-respawning FoodMealsRemaining budget!
+        /// </summary>
+        public bool AdvanceToStage(int targetStageIndex)
+        {
+            if (Database == null || Mall == null || Player == null || Horde == null || Weapons == null || Loot == null)
+                return false;
+
+            int nextStage = Mathf.Clamp(targetStageIndex, 1, 4);
+            var nextBiome = Database.GetStageBiome(nextStage);
+
+            if (nextStage > Stats.CurrentStageIndex && Meta != null)
+            {
+                int stageBonus = Meta.RecordStageVictory(Stats.CurrentStageIndex, out _);
+                Stats.MallBucksEarned += stageBonus;
+                Stats.StagesCleared = Mathf.Max(Stats.StagesCleared, Stats.CurrentStageIndex);
+            }
+
+            Stats.CurrentStageIndex = nextStage;
+            Stats.ElapsedTime = 0f; // Fresh 0:00 -> 10:00 stage timer for the new biome!
+            ExitDoorState = StageExitState.Ready;
+            IsNearStageExitDoor = false;
+            _wasMountedOnSegway = false;
+            AudioSynth.Instance?.StopSegwayHum();
+
+            // Roll a fresh mall seed in the target biome!
+            MallSeed = UnityEngine.Random.Range(1000, 99999);
+            Lobby?.ExitLobby();
+            Mall.Generate(MallSeed, Database.MallScale, null, nextBiome);
+            Mall.SetControlRoomDoorOpen(false);
+            Mall.SetStageExitDoorState(StageExitState.Ready);
+            Lobby?.AttachToMall(Mall);
+
+            if (Stats.PharmacyBonusFoodItems > 0)
+            {
+                ApplyPharmacyBonusFoodPositions(Mall, Stats.PharmacyBonusFoodItems);
+            }
+
+            // Re-initialize live runtime systems while preserving Stats (loadout, HP, FoodMealsRemaining!)
+            Player.Initialize(Stats, Mall, _mainCam, Database.Camera);
+            Player.SetVisualActive(true);
+            Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
+            Player.SyncArmRigIfNeeded();
+
+            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing, nextBiome);
+            Weapons.Initialize(Player, Stats, Horde, Mall, Database);
+            // CRITICAL Spec 021 §4: spawn ONLY remaining un-eaten meals (NEVER respawn consumed meals across stages!)
+            Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
+            Segways?.Initialize(Mall, Player, Horde, Database);
+            _liveMallReady = true;
+
+            State = GameState.Playing;
+            AudioSynth.Instance?.PlayStageAdvance();
+            ShowBanner($"STAGE {nextStage}/4: {nextBiome.displayName.ToUpper()} — {nextBiome.subtitle.ToUpper()}!", 4.2f);
+            return true;
         }
 
         private static void ApplyPharmacyBonusFoodPositions(MallGenerator mall, int extraPerFoodCourt)
@@ -650,10 +790,12 @@ namespace LetThemEat.Core
         {
             MallSeed = customSeed.HasValue ? customSeed.Value : UnityEngine.Random.Range(1000, 99999);
             var scaleCfg = Database != null ? Database.MallScale : null;
+            var biome = CurrentBiome;
             if (Mall != null)
             {
-                Mall.Generate(MallSeed, scaleCfg, layoutType);
+                Mall.Generate(MallSeed, scaleCfg, layoutType, biome);
                 Mall.SetControlRoomDoorOpen(false);
+                Mall.SetStageExitDoorState(ExitDoorState);
                 Lobby?.AttachToMall(Mall);
             }
 
@@ -662,9 +804,9 @@ namespace LetThemEat.Core
                 Player?.Initialize(Stats, Mall, _mainCam, Database.Camera);
                 Player?.SetVisualActive(true);
                 Player?.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
-                Horde?.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing);
+                Horde?.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing, biome);
                 Weapons?.Initialize(Player, Stats, Horde, Mall, Database);
-                Loot?.Initialize(Mall, Player, Stats);
+                Loot?.Initialize(Mall, Player, Stats, Stats != null ? Stats.FoodMealsRemaining : -1);
                 Segways?.Initialize(Mall, Player, Horde, Database);
             }
 
@@ -796,7 +938,8 @@ namespace LetThemEat.Core
                 UsingCC0Models = cc0Models,
                 PortraitCount = portraitCount,
                 TotalLifetimeKills = Meta != null ? Meta.TotalKills : 0,
-                CompletedChallenges = Meta != null ? Meta.GetCompletedChallengesArray() : System.Array.Empty<string>()
+                CompletedChallenges = Meta != null ? Meta.GetCompletedChallengesArray() : System.Array.Empty<string>(),
+                ShiftTier = Meta != null ? Meta.ShiftTier : 1
             };
         }
 
@@ -852,6 +995,40 @@ namespace LetThemEat.Core
         public int DebugSpawnMastermind()
         {
             return Horde != null ? Horde.SpawnMastermind() : -1;
+        }
+
+        public StageDebugState DebugGetStageState()
+        {
+            var biome = CurrentBiome ?? (Database != null ? Database.GetStageBiome(1) : new StageBiomeConfig());
+            float shutterHp = Mall != null ? Mall.CurrentShutterMaxHp : biome.shutterMaxHp;
+            string doorStateName = ExitDoorState == StageExitState.Unlocked
+                ? "UNLOCKED"
+                : (ExitDoorState == StageExitState.BossActive ? "BOSS_ACTIVE" : "READY");
+            return new StageDebugState
+            {
+                StageIndex = CurrentStageIndex,
+                BiomeType = biome.biomeType,
+                BiomeName = biome.displayName,
+                BiomeKey = biome.biomeKey,
+                ShutterHp = shutterHp,
+                ExitDoorState = ExitDoorState,
+                ExitDoorStateName = doorStateName,
+                StageBossAlive = Horde != null && Horde.IsStageBossAlive,
+                StageBossName = Horde != null ? Horde.ActiveStageBossName : biome.stageBossName,
+                FoodMealsRemaining = Stats != null ? Stats.FoodMealsRemaining : 0,
+                ShiftTier = Meta != null ? Meta.ShiftTier : 1,
+                StageExitDoorPos = Mall != null ? Mall.StageExitDoorPos : Vector3.zero
+            };
+        }
+
+        public bool DebugTriggerStageExitBoss()
+        {
+            return TriggerStageExitBoss();
+        }
+
+        public bool DebugAdvanceToStage(int stageIndex)
+        {
+            return AdvanceToStage(stageIndex);
         }
 
         private void Update()
@@ -931,6 +1108,7 @@ namespace LetThemEat.Core
 
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             Stats.ElapsedTime += dt;
+            Stats.TotalRunElapsedTime += dt;
 
             // Animate the physically attached Control Room PATROL door & SLAM IT SHUT once player exits into Grand Court!
             if (Lobby != null)
@@ -958,7 +1136,35 @@ namespace LetThemEat.Core
             }
             _wasMountedOnSegway = mountedNow;
 
-            Horde.Tick(dt, Segways != null && Segways.ConsumedInteractThisFrame);
+            bool interactConsumed = Segways != null && Segways.ConsumedInteractThisFrame;
+
+            // Stage Exit Door proximity & on-demand [F] Boss Call / Stage Transition (Spec 021 §3)
+            IsNearStageExitDoor = false;
+            if (Mall != null && Player != null)
+            {
+                Vector3 pPos = Player.transform.position;
+                Vector3 exitPos = Mall.StageExitDoorPos;
+                float dx = pPos.x - exitPos.x;
+                float dz = pPos.z - exitPos.z;
+                if (Mathf.Abs(pPos.y - exitPos.y) < 2.4f && (dx * dx + dz * dz) < 5.4f * 5.4f)
+                {
+                    IsNearStageExitDoor = true;
+                    if (!interactConsumed && ControlInput.InteractDown)
+                    {
+                        if (ExitDoorState == StageExitState.Ready)
+                        {
+                            if (TriggerStageExitBoss()) interactConsumed = true;
+                        }
+                        else if (ExitDoorState == StageExitState.Unlocked && CurrentStageIndex < 4)
+                        {
+                            AdvanceToStage(CurrentStageIndex + 1);
+                            return;
+                        }
+                    }
+                }
+            }
+
+            Horde.Tick(dt, interactConsumed);
             Weapons.Tick(dt);
             Mall?.TickPhysicsProps(dt);
             Loot.Tick(dt);

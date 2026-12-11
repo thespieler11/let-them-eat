@@ -27,6 +27,9 @@ namespace LetThemEat.Core
             public int mallBucks = StartingMallBucks;
             public int totalKills = 0;
             public int totalRuns = 0;
+            public int shiftTier = 1;
+            public int highestStageCleared = 0;
+            public int totalVictories = 0;
             public int[] storefrontLevels = new int[StorefrontCount];
             public List<string> unlockedCodexHackJobs = new List<string>();
             public List<string> completedChallenges = new List<string>();
@@ -37,6 +40,9 @@ namespace LetThemEat.Core
         public int MallBucks { get; private set; } = StartingMallBucks;
         public int TotalKills { get; private set; }
         public int TotalRuns { get; private set; }
+        public int ShiftTier { get; private set; } = 1;
+        public int HighestStageCleared { get; private set; }
+        public int TotalVictories { get; private set; }
 
         private readonly int[] _storefrontLevels = new int[StorefrontCount];
         private readonly HashSet<string> _codexHackJobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -90,6 +96,9 @@ namespace LetThemEat.Core
                 MallBucks = Mathf.Max(0, payload.mallBucks);
                 TotalKills = Mathf.Max(0, payload.totalKills);
                 TotalRuns = Mathf.Max(0, payload.totalRuns);
+                ShiftTier = Mathf.Max(1, payload.shiftTier);
+                HighestStageCleared = Mathf.Max(0, payload.highestStageCleared);
+                TotalVictories = Mathf.Max(0, payload.totalVictories);
 
                 if (payload.storefrontLevels != null)
                 {
@@ -144,6 +153,9 @@ namespace LetThemEat.Core
             MallBucks = StartingMallBucks;
             TotalKills = 0;
             TotalRuns = 0;
+            ShiftTier = 1;
+            HighestStageCleared = 0;
+            TotalVictories = 0;
             for (int i = 0; i < StorefrontCount; i++) _storefrontLevels[i] = 0;
             _codexHackJobs.Clear();
             _codexOrdered.Clear();
@@ -159,6 +171,9 @@ namespace LetThemEat.Core
                 mallBucks = MallBucks,
                 totalKills = TotalKills,
                 totalRuns = TotalRuns,
+                shiftTier = ShiftTier,
+                highestStageCleared = HighestStageCleared,
+                totalVictories = TotalVictories,
                 storefrontLevels = new int[StorefrontCount],
                 unlockedCodexHackJobs = new List<string>(_codexOrdered),
                 completedChallenges = new List<string>(_completedChallenges),
@@ -287,6 +302,40 @@ namespace LetThemEat.Core
             Save();
             OnChanged?.Invoke();
             return reward;
+        }
+
+        public int RecordStageBossKillBucks(int stageIndex)
+        {
+            int reward = 60 + Mathf.Max(1, stageIndex) * 35;
+            MallBucks += reward;
+            Save();
+            OnChanged?.Invoke();
+            return reward;
+        }
+
+        public int RecordStageVictory(int clearedStageIndex, out bool unlockedNewTier)
+        {
+            unlockedNewTier = false;
+            int clamped = Mathf.Clamp(clearedStageIndex, 1, 4);
+            if (clamped > HighestStageCleared) HighestStageCleared = clamped;
+
+            int payout;
+            if (clamped >= 4)
+            {
+                TotalVictories++;
+                ShiftTier = Mathf.Max(1, ShiftTier) + 1;
+                unlockedNewTier = true;
+                payout = 350 + (ShiftTier - 1) * 100;
+            }
+            else
+            {
+                payout = 75 * clamped;
+            }
+
+            MallBucks += payout;
+            Save();
+            OnChanged?.Invoke();
+            return payout;
         }
 
         public bool TryBuyStorefrontUpgrade(StorefrontId id, GameDatabase db, out string statusMessage)

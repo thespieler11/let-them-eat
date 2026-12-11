@@ -57,6 +57,16 @@ namespace LetThemEat.Core
         public int SegwaysParked = 0;
         public int PharmacyBonusFoodItems = 0;
         public float ElapsedTime = 0f;
+        public float TotalRunElapsedTime = 0f;
+
+        // Multi-stage progression & non-respawning Food Court meal budget (Spec 021)
+        public const int BaseFoodMealsPerRun = 9;
+        public int CurrentStageIndex = 1;
+        public int StagesCleared = 0;
+        public int StageBossKills = 0;
+        public int FoodMealsMax = BaseFoodMealsPerRun;
+        public int FoodMealsRemaining = BaseFoodMealsPerRun;
+        public bool RunVictory = false;
 
         public float MaxHp;
         public float CurrentHp;
@@ -146,6 +156,13 @@ namespace LetThemEat.Core
             SegwaysParked = 0;
             PharmacyBonusFoodItems = meta != null ? meta.PharmacyBonusFoodItems : 0;
             ElapsedTime = 0f;
+            TotalRunElapsedTime = 0f;
+            CurrentStageIndex = 1;
+            StagesCleared = 0;
+            StageBossKills = 0;
+            FoodMealsMax = BaseFoodMealsPerRun + PharmacyBonusFoodItems;
+            FoodMealsRemaining = FoodMealsMax;
+            RunVictory = false;
 
             float metaHpBonus = meta != null ? meta.MaxHpBonus : 0f;
             float metaSpeedMult = meta != null ? (1f + meta.MoveSpeedBonusMult) : 1f;
@@ -389,6 +406,13 @@ namespace LetThemEat.Core
             return null;
         }
 
+        public bool ConsumeFoodMeal()
+        {
+            if (FoodMealsRemaining <= 0) return false;
+            FoodMealsRemaining = Mathf.Max(0, FoodMealsRemaining - 1);
+            return true;
+        }
+
         public void AddOrUpgradeWeapon(WeaponData data, Rarity rarity)
         {
             if (data == null) return;
@@ -399,12 +423,50 @@ namespace LetThemEat.Core
                 return;
             }
 
-            float m = RarityColors.GetMultiplier(rarity);
+            // Spec 021 §5: Modest, steady base weapon level-ups (+12.5-15% dmg/lv for Common/Decent)
+            // while Blue (Good) / Purple (Nice) / Orange ("Oh wow.") rolls feel genuinely transformative!
             existing.Level++;
-            existing.DamageBonus += 0.20f * m;
-            existing.CooldownMult = Mathf.Max(0.24f, existing.CooldownMult * (1f - 0.05f * Mathf.Min(m, 2f)));
-            existing.SizeBonus += 0.06f * m;
-            if ((rarity >= Rarity.Good || existing.Level % 2 == 0) &&
+            float dmgGain;
+            float cdReduction;
+            float sizeGain;
+            switch (rarity)
+            {
+                case Rarity.Common:
+                    dmgGain = 0.125f;
+                    cdReduction = 0.035f;
+                    sizeGain = 0.035f;
+                    break;
+                case Rarity.Decent:
+                    dmgGain = 0.150f;
+                    cdReduction = 0.045f;
+                    sizeGain = 0.045f;
+                    break;
+                case Rarity.Good:
+                    dmgGain = 0.210f;
+                    cdReduction = 0.060f;
+                    sizeGain = 0.060f;
+                    break;
+                case Rarity.Nice:
+                    dmgGain = 0.290f;
+                    cdReduction = 0.080f;
+                    sizeGain = 0.080f;
+                    break;
+                case Rarity.OhWow:
+                    dmgGain = 0.400f;
+                    cdReduction = 0.105f;
+                    sizeGain = 0.105f;
+                    break;
+                default:
+                    dmgGain = 0.130f;
+                    cdReduction = 0.035f;
+                    sizeGain = 0.035f;
+                    break;
+            }
+
+            existing.DamageBonus += dmgGain;
+            existing.CooldownMult = Mathf.Max(0.28f, existing.CooldownMult * (1f - cdReduction));
+            existing.SizeBonus += sizeGain;
+            if ((rarity >= Rarity.Nice || existing.Level % 4 == 0) &&
                 data.behavior != WeaponBehaviorKind.MeleeArc &&
                 data.behavior != WeaponBehaviorKind.DefensiveAura &&
                 data.behavior != WeaponBehaviorKind.FlameCone)
@@ -419,17 +481,17 @@ namespace LetThemEat.Core
             float m = RarityColors.GetMultiplier(rarity);
             switch (tome)
             {
-                case StatTomeId.LeadTome:          DamageMult += 0.15f * m; break;
-                case StatTomeId.TriggerFingerTome: AttackSpeedMult += 0.13f * m; break;
-                case StatTomeId.QuantityTome:      BonusProjectiles += (rarity >= Rarity.Nice ? 2 : 1); break;
-                case StatTomeId.CardioTome:        MoveSpeed += 0.80f * m; SlideBoost += 0.10f * m; break;
+                case StatTomeId.LeadTome:          DamageMult += 0.11f * m; break;
+                case StatTomeId.TriggerFingerTome: AttackSpeedMult += 0.10f * m; break;
+                case StatTomeId.QuantityTome:      BonusProjectiles += (rarity >= Rarity.OhWow ? 2 : 1); break;
+                case StatTomeId.CardioTome:        MoveSpeed += 0.65f * m; SlideBoost += 0.08f * m; break;
                 case StatTomeId.ThiccTome:
-                    float hpAdd = 24f * m;
+                    float hpAdd = 20f * m;
                     MaxHp += hpAdd;
-                    Armor = Mathf.Min(0.75f, Armor + 0.03f * m);
+                    Armor = Mathf.Min(0.70f, Armor + 0.025f * m);
                     break;
-                case StatTomeId.MagnetTome:        PickupRadius += 1.7f * m; XpGainMult += 0.14f * m; break;
-                case StatTomeId.CritTome:          CritChance += 0.08f * m; CritDamage += 0.20f * m; break;
+                case StatTomeId.MagnetTome:        PickupRadius += 1.4f * m; XpGainMult += 0.12f * m; break;
+                case StatTomeId.CritTome:          CritChance += 0.06f * m; CritDamage += 0.16f * m; break;
             }
         }
 
