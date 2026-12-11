@@ -88,18 +88,21 @@ namespace LetThemEat.Horde
         {
             public bool Active;
             public Vector3 Position;
-            public float ScaleX;
-            public float ScaleZ;
+            public float Radius;
+            public float TargetRadius;
+            public float Aspect;
             public float Age;
-            public float Lifetime;
             public float Yaw;
+            public int MergeCount;
             public Color Color;
         }
 
         public const int MaxZombies = 1200;
         public const int MaxSplats = 48;
         public const int MaxBloodParticles = 240;
-        public const int MaxBloodDecals = 160;
+        public const int MaxBloodDecals = 450;
+        private const float BloodMergeRadius = 2.2f;
+        private const float BloodMaxPuddleRadius = 3.45f;
         public readonly ZombieUnit[] Zombies = new ZombieUnit[MaxZombies];
         public RomeroZombieConfig RomeroCfg { get; private set; } = new RomeroZombieConfig();
         public int AliveCount { get; private set; }
@@ -120,6 +123,7 @@ namespace LetThemEat.Horde
         private Mesh _cubeMesh;
         private Mesh _splatMesh;
         private Material _instancedMat;
+        private Material _bloodDecalMat;
         private readonly Matrix4x4[] _bodyMatrices = new Matrix4x4[1023];
         private readonly Matrix4x4[] _headMatrices = new Matrix4x4[1023];
         private readonly Matrix4x4[] _armLMatrices = new Matrix4x4[1023];
@@ -136,15 +140,15 @@ namespace LetThemEat.Horde
         private MaterialPropertyBlock _splatMpb;
         private int _splatWriteCursor;
 
-        // Pooled cartoon crimson blood droplet bursts & lingering floor blood splatter decals (spec 016)
+        // Pooled cartoon crimson blood droplet bursts & persistent growing floor blood puddles (spec 018)
         private readonly BloodParticle[] _bloodParticles = new BloodParticle[MaxBloodParticles];
         private readonly Matrix4x4[] _bloodPartMatrices = new Matrix4x4[MaxBloodParticles];
         private readonly Vector4[] _bloodPartColors = new Vector4[MaxBloodParticles];
         private MaterialPropertyBlock _bloodPartMpb;
 
         private readonly BloodDecal[] _bloodDecals = new BloodDecal[MaxBloodDecals];
-        private readonly Matrix4x4[] _bloodDecalMatrices = new Matrix4x4[MaxBloodDecals];
-        private readonly Vector4[] _bloodDecalColors = new Vector4[MaxBloodDecals];
+        private readonly Matrix4x4[] _bloodDecalMatrices = new Matrix4x4[1023];
+        private readonly Vector4[] _bloodDecalColors = new Vector4[1023];
         private MaterialPropertyBlock _bloodDecalMpb;
         private int _bloodDecalCursor;
         private int _totalBloodDecalsSpawned;
@@ -261,10 +265,13 @@ namespace LetThemEat.Horde
         {
             var samples = new List<Vector3>(Mathf.Max(1, maxSamples));
             int active = 0;
+            float maxRad = 0f;
             for (int i = 0; i < MaxBloodDecals; i++)
             {
                 if (!_bloodDecals[i].Active) continue;
                 active++;
+                float r = Mathf.Max(_bloodDecals[i].Radius, _bloodDecals[i].TargetRadius);
+                if (r > maxRad) maxRad = r;
                 if (samples.Count < maxSamples) samples.Add(_bloodDecals[i].Position);
             }
             return new BloodDecalsDebugState
@@ -272,6 +279,8 @@ namespace LetThemEat.Horde
                 ActiveCount = active,
                 TotalSpawned = _totalBloodDecalsSpawned,
                 MaxPoolSize = MaxBloodDecals,
+                Persistent = true,
+                MaxRadius = maxRad,
                 SamplePositions = samples.ToArray()
             };
         }
@@ -334,6 +343,13 @@ namespace LetThemEat.Horde
             var shader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _instancedMat = new Material(shader);
             _instancedMat.enableInstancing = true;
+
+            var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? shader;
+            _bloodDecalMat = new Material(litShader);
+            _bloodDecalMat.enableInstancing = true;
+            if (_bloodDecalMat.HasProperty("_Smoothness")) _bloodDecalMat.SetFloat("_Smoothness", 0.90f);
+            if (_bloodDecalMat.HasProperty("_Metallic")) _bloodDecalMat.SetFloat("_Metallic", 0.08f);
+
             _bodyMpb = new MaterialPropertyBlock();
             _headMpb = new MaterialPropertyBlock();
             _splatMpb = new MaterialPropertyBlock();
@@ -487,7 +503,7 @@ namespace LetThemEat.Horde
             // Loud shatter/alarm audio + punchy screen shake
             AudioSynth.Instance?.PlayExplosion();
             AudioSynth.Instance?.PlayBossSpawn();
-            _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.55f);
+            _player.ScreenShake = Mathf.Min(1.1f, _player.ScreenShake + 0.50f);
 
             // Unleash the packed banging horde straight across the 24u threshold into the mall!
             float mins = _stats.ElapsedTime / 60f;
@@ -784,10 +800,32 @@ namespace LetThemEat.Horde
             float minR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMin : 24f;
             float maxR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMax : 44f;
 
-            // Occasional 2F balcony spawn when player is on Floor 2 OR fighting in/near Grand Court (feeds RailingDivers!)
+            // Occasional 2F balcony / corridor-walkway / rotunda-balcony spawn when player is on Floor 2 OR below (feeds RailingDivers!)
             bool nearAtrium = Mathf.Abs(pPos.x) < mezOuter + 6f && Mathf.Abs(pPos.z) < mezOuter + 6f;
-            if (playerOnFloor2 || (nearAtrium && UnityEngine.Random.value < 0.16f))
+            if (playerOnFloor2 || ((nearAtrium || (_mall != null && _mall.Floor2SpawnPoints.Count > 0)) && UnityEngine.Random.value < 0.18f))
             {
+                // Prefer nearby 2F corridor/rotunda walkway spawn points when available!
+                if (_mall != null && _mall.Floor2SpawnPoints.Count > 0 && UnityEngine.Random.value < 0.65f)
+                {
+                    int bestF2 = -1;
+                    float bestF2Score = float.MaxValue;
+                    for (int k = 0; k < _mall.Floor2SpawnPoints.Count; k++)
+                    {
+                        Vector3 pt = _mall.Floor2SpawnPoints[k];
+                        float dx = pt.x - pPos.x;
+                        float dz = pt.z - pPos.z;
+                        float dSq = dx * dx + dz * dz;
+                        if (dSq < 13f * 13f || dSq > 58f * 58f) continue;
+                        float sc = dSq * UnityEngine.Random.Range(0.75f, 1.35f);
+                        if (sc < bestF2Score)
+                        {
+                            bestF2Score = sc;
+                            bestF2 = k;
+                        }
+                    }
+                    if (bestF2 >= 0) return _mall.Floor2SpawnPoints[bestF2];
+                }
+
                 for (int tries = 0; tries < 6; tries++)
                 {
                     int side = UnityEngine.Random.Range(0, 4);
@@ -901,25 +939,68 @@ namespace LetThemEat.Horde
 
         private Vector2 ComputeAtriumDiveDir(Vector3 pos, Vector2 moveDir)
         {
-            Vector2 inward;
-            float wellHalf = _mall != null ? _mall.WellHalf : 18.0f;
-            float edge = wellHalf - 0.8f;
-            float span = wellHalf - 0.2f;
-            float ax = Mathf.Abs(pos.x);
-            float az = Mathf.Abs(pos.z);
-            if (ax >= edge && az < span)
-                inward = new Vector2(-Mathf.Sign(pos.x), 0f);
-            else if (az >= edge && ax < span)
-                inward = new Vector2(0f, -Mathf.Sign(pos.z));
-            else
+            // 1. If on a Circular Rotunda 2F perimeter ring balcony, dive radially inward toward rotunda center!
+            if (_mall != null && _mall.Rotundas != null)
             {
-                inward = new Vector2(-pos.x, -pos.z);
-                if (inward.sqrMagnitude > 0.001f) inward.Normalize();
-                else inward = Vector2.down;
+                for (int r = 0; r < _mall.Rotundas.Count; r++)
+                {
+                    var rot = _mall.Rotundas[r];
+                    float dx = rot.Center.x - pos.x;
+                    float dz = rot.Center.z - pos.z;
+                    float distSq = dx * dx + dz * dz;
+                    float maxR = rot.Radius + 2.5f;
+                    if (distSq <= maxR * maxR && distSq > 1.0f)
+                    {
+                        Vector2 radIn = new Vector2(dx, dz).normalized;
+                        Vector2 mix = radIn * 0.80f + moveDir * 0.20f;
+                        return mix.sqrMagnitude > 0.001f ? mix.normalized : radIn;
+                    }
+                }
             }
 
-            Vector2 blended = inward * 0.75f + moveDir * 0.25f;
-            return blended.sqrMagnitude > 0.001f ? blended.normalized : inward;
+            // 2. If on Grand Court 2F mezzanine, dive inward toward central atrium well
+            float wellHalf = _mall != null ? _mall.WellHalf : 18.0f;
+            float mezOuter = _mall != null ? _mall.MezOuter : 31.0f;
+            float ax = Mathf.Abs(pos.x);
+            float az = Mathf.Abs(pos.z);
+            if (ax <= mezOuter + 1.5f && az <= mezOuter + 1.5f)
+            {
+                Vector2 inward;
+                float edge = wellHalf - 0.8f;
+                float span = wellHalf - 0.2f;
+                if (ax >= edge && az < span)
+                    inward = new Vector2(-Mathf.Sign(pos.x), 0f);
+                else if (az >= edge && ax < span)
+                    inward = new Vector2(0f, -Mathf.Sign(pos.z));
+                else
+                {
+                    inward = new Vector2(-pos.x, -pos.z);
+                    if (inward.sqrMagnitude > 0.001f) inward.Normalize();
+                    else inward = Vector2.down;
+                }
+                Vector2 blended = inward * 0.75f + moveDir * 0.25f;
+                return blended.sqrMagnitude > 0.001f ? blended.normalized : inward;
+            }
+
+            // 3. Otherwise on a 2F corridor-perimeter balcony walkway: dive inward toward the open corridor centerline!
+            Vector2 corridorIn = moveDir.sqrMagnitude > 0.001f ? moveDir.normalized : Vector2.down;
+            if (_mall != null)
+            {
+                // Probe 2.2u left/right/up/down for the drop-off into open Floor 1 well
+                Vector2[] dirs = { Vector2.right, Vector2.left, Vector2.up, Vector2.down };
+                for (int d = 0; d < dirs.Length; d++)
+                {
+                    float tx = pos.x + dirs[d].x * 2.4f;
+                    float tz = pos.z + dirs[d].y * 2.4f;
+                    if (!_mall.IsWalkableOnFloor2(tx, tz) && _mall.IsPointInsideMallInterior(tx, tz, -0.5f))
+                    {
+                        corridorIn = dirs[d];
+                        break;
+                    }
+                }
+            }
+            Vector2 cBlend = corridorIn * 0.80f + moveDir * 0.20f;
+            return cBlend.sqrMagnitude > 0.001f ? cBlend.normalized : corridorIn;
         }
 
         private void UpdateZombies(float dt)
@@ -940,18 +1021,19 @@ namespace LetThemEat.Horde
                 if (z.StumbleCooldown > 0f) z.StumbleCooldown = Mathf.Max(0f, z.StumbleCooldown - dt);
                 z.WobblePhase += dt * (z.Speed * (z.FallingFrom2F ? 4.8f : shambleFreq));
 
-                // Flow-field steering around mall walls & into store doors + direct pursuit when close
+                // 2-Floor Flow-field steering around mall walls, 2F walkways, rotundas & store doors
                 Vector3 toPlayer = pPos - z.Position;
                 float distToPlayer = new Vector2(toPlayer.x, toPlayer.z).magnitude;
+                bool sameFloor = Mathf.Abs(pPos.y - z.Position.y) < 3.0f;
 
                 Vector2 moveDir;
-                if (distToPlayer < 6.5f)
+                if (distToPlayer < 6.5f && sameFloor)
                 {
                     moveDir = distToPlayer > 0.01f ? new Vector2(toPlayer.x / distToPlayer, toPlayer.z / distToPlayer) : Vector2.zero;
                 }
                 else
                 {
-                    Vector2 flow = _navGrid.SampleFlow(z.Position.x, z.Position.z);
+                    Vector2 flow = _navGrid.SampleFlow(z.Position.x, z.Position.z, z.Position.y);
                     if (flow.sqrMagnitude < 0.01f)
                         moveDir = distToPlayer > 0.01f ? new Vector2(toPlayer.x / distToPlayer, toPlayer.z / distToPlayer) : Vector2.zero;
                     else
@@ -986,6 +1068,13 @@ namespace LetThemEat.Horde
                 z.Position.z += (moveDir.y * z.Speed * speedMult + sep.y + z.KnockVel.z) * dt;
                 float knockDrag = z.FallingFrom2F ? 1.6f : 9f;
                 z.KnockVel = Vector3.Lerp(z.KnockVel, Vector3.zero, Mathf.Clamp01(knockDrag * dt));
+
+                // Shambling Romero zombies gently bump & tip Food Court chairs/tables/trash cans without getting stuck!
+                if (!z.FallingFrom2F && _mall != null && _mall.PhysicsProps.Count > 0)
+                {
+                    Vector3 zVel = new Vector3(moveDir.x * z.Speed + z.KnockVel.x, 0f, moveDir.y * z.Speed + z.KnockVel.z);
+                    _mall.TryZombieBumpPhysicsProps(z.Position, zVel, z.Radius, z.IsBoss ? 2.2f : 1.0f);
+                }
 
                 bool ignoreLowObstacles = !z.IsBoss && z.StumbleTimer > 0f;
                 bool ignoreRailings = !z.IsBoss && z.FallingFrom2F;
@@ -1327,24 +1416,87 @@ namespace LetThemEat.Horde
         private void SpawnBloodDecal(Vector3 pos, float sizeScale)
         {
             float floorY = _mall != null ? _mall.SampleFloorHeight(pos.x, pos.z, out _, pos.y) : pos.y;
-            float baseR = Mathf.Clamp(sizeScale * UnityEngine.Random.Range(0.82f, 1.24f), 0.36f, 2.45f);
-            float tint = UnityEngine.Random.Range(-0.06f, 0.07f);
-            _bloodDecals[_bloodDecalCursor] = new BloodDecal
+            float baseR = Mathf.Clamp(sizeScale * UnityEngine.Random.Range(0.76f, 1.16f), 0.42f, 2.20f);
+            float targetY = floorY + 0.022f;
+
+            // Merge into an existing nearby puddle within ~2.2u on the same floor to grow glossy crimson pools!
+            int mergeIdx = -1;
+            float bestDistSq = BloodMergeRadius * BloodMergeRadius;
+            for (int i = 0; i < MaxBloodDecals; i++)
+            {
+                if (!_bloodDecals[i].Active) continue;
+                if (Mathf.Abs(_bloodDecals[i].Position.y - targetY) > 0.85f) continue;
+                float dx = _bloodDecals[i].Position.x - pos.x;
+                float dz = _bloodDecals[i].Position.z - pos.z;
+                float dSq = dx * dx + dz * dz;
+                if (dSq <= bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    mergeIdx = i;
+                }
+            }
+
+            if (mergeIdx >= 0)
+            {
+                ref var existing = ref _bloodDecals[mergeIdx];
+                float curR = existing.TargetRadius;
+                float grown = Mathf.Sqrt(curR * curR + baseR * baseR * 0.68f);
+                existing.TargetRadius = Mathf.Min(BloodMaxPuddleRadius, Mathf.Max(curR + 0.14f, grown));
+                existing.MergeCount++;
+                // Gently shift puddle center toward fresh splatter & deepen its glossy dark-crimson tone
+                existing.Position = new Vector3(
+                    Mathf.Lerp(existing.Position.x, pos.x, 0.12f),
+                    targetY,
+                    Mathf.Lerp(existing.Position.z, pos.z, 0.12f));
+                float deepFrac = Mathf.Clamp01(existing.MergeCount / 8f);
+                existing.Color = Color.Lerp(existing.Color, new Color(0.46f, 0.025f, 0.055f, 1f), deepFrac * 0.35f);
+                _totalBloodDecalsSpawned++;
+                return;
+            }
+
+            // Allocate an unused slot first; if completely full, recycle the smallest tiny droplet
+            int slot = -1;
+            for (int i = 0; i < MaxBloodDecals; i++)
+            {
+                int cand = (_bloodDecalCursor + i) % MaxBloodDecals;
+                if (!_bloodDecals[cand].Active)
+                {
+                    slot = cand;
+                    break;
+                }
+            }
+            if (slot < 0)
+            {
+                slot = _bloodDecalCursor;
+                float smallestR = float.MaxValue;
+                for (int i = 0; i < MaxBloodDecals; i++)
+                {
+                    if (_bloodDecals[i].TargetRadius < smallestR)
+                    {
+                        smallestR = _bloodDecals[i].TargetRadius;
+                        slot = i;
+                    }
+                }
+            }
+
+            float tint = UnityEngine.Random.Range(-0.05f, 0.06f);
+            _bloodDecals[slot] = new BloodDecal
             {
                 Active = true,
-                Position = new Vector3(pos.x, floorY + 0.024f, pos.z),
-                ScaleX = baseR,
-                ScaleZ = baseR * UnityEngine.Random.Range(0.74f, 1.18f),
+                Position = new Vector3(pos.x, targetY, pos.z),
+                Radius = baseR * 0.55f,
+                TargetRadius = baseR,
+                Aspect = UnityEngine.Random.Range(0.78f, 1.18f),
                 Age = 0f,
-                Lifetime = 14.0f,
                 Yaw = UnityEngine.Random.Range(0f, 360f),
+                MergeCount = 0,
                 Color = new Color(
                     Mathf.Clamp01(0.68f + tint),
-                    Mathf.Clamp01(0.05f + Mathf.Max(0f, tint * 0.2f)),
-                    Mathf.Clamp01(0.09f + Mathf.Max(0f, tint * 0.2f)),
+                    Mathf.Clamp01(0.04f + Mathf.Max(0f, tint * 0.18f)),
+                    Mathf.Clamp01(0.08f + Mathf.Max(0f, tint * 0.18f)),
                     1f)
             };
-            _bloodDecalCursor = (_bloodDecalCursor + 1) % MaxBloodDecals;
+            _bloodDecalCursor = (slot + 1) % MaxBloodDecals;
             _totalBloodDecalsSpawned++;
         }
 
@@ -1368,12 +1520,17 @@ namespace LetThemEat.Horde
                 }
             }
 
+            // Persistent blood puddles NEVER fade out during a run — only smoothly expand when merged!
+            float growAlpha = Mathf.Clamp01(dt * 8.5f);
             for (int i = 0; i < MaxBloodDecals; i++)
             {
                 if (!_bloodDecals[i].Active) continue;
-                _bloodDecals[i].Age += dt;
-                if (_bloodDecals[i].Age >= _bloodDecals[i].Lifetime)
-                    _bloodDecals[i].Active = false;
+                ref var bd = ref _bloodDecals[i];
+                bd.Age += dt;
+                if (bd.Radius < bd.TargetRadius)
+                {
+                    bd.Radius = Mathf.Lerp(bd.Radius, bd.TargetRadius, growAlpha);
+                }
             }
         }
 
@@ -1595,30 +1752,51 @@ namespace LetThemEat.Horde
                 Graphics.RenderMeshInstanced(rpSplat, _splatMesh, 0, _splatMatrices, splatBatch);
             }
 
-            // Render pooled crimson cartoon floor blood splatter decals on the glossy white mall tiles (~14s fade)
+            // Render persistent glossy crimson blood puddles (wet dark-crimson core + crimson rim, zero auto-fade!)
             int bloodDecalBatch = 0;
+            Material bloodMat = _bloodDecalMat != null ? _bloodDecalMat : _instancedMat;
             for (int i = 0; i < MaxBloodDecals; i++)
             {
                 if (!_bloodDecals[i].Active) continue;
                 ref var bd = ref _bloodDecals[i];
 
-                float lifeFrac = Mathf.Clamp01(bd.Age / Mathf.Max(0.01f, bd.Lifetime));
-                float pop = Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(bd.Age / 0.08f));
-                float fade = lifeFrac < 0.78f ? 1f : Mathf.Clamp01(1f - (lifeFrac - 0.78f) / 0.22f);
-                float sx = bd.ScaleX * pop * Mathf.Lerp(0.18f, 1f, fade);
-                float sz = bd.ScaleZ * pop * Mathf.Lerp(0.18f, 1f, fade);
+                float pop = Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(bd.Age / 0.08f));
+                float sx = bd.Radius * pop;
+                float sz = bd.Radius * bd.Aspect * pop;
+                Quaternion rot = Quaternion.Euler(0f, bd.Yaw, 0f);
 
+                // Outer richer crimson rim
                 _bloodDecalMatrices[bloodDecalBatch] = Matrix4x4.TRS(
                     bd.Position,
-                    Quaternion.Euler(0f, bd.Yaw, 0f),
-                    new Vector3(sx, 0.020f, sz));
-                _bloodDecalColors[bloodDecalBatch] = Color.Lerp(new Color(0.42f, 0.04f, 0.07f), bd.Color, fade);
+                    rot,
+                    new Vector3(sx, 0.018f, sz));
+                _bloodDecalColors[bloodDecalBatch] = bd.Color;
                 bloodDecalBatch++;
+
+                // Glossy wet dark-crimson inner core (grows deeper as nearby kills merge into the puddle!)
+                if (bd.Radius >= 0.62f && bloodDecalBatch < 1023)
+                {
+                    float coreScale = Mathf.Lerp(0.56f, 0.76f, Mathf.Clamp01(bd.MergeCount / 6f));
+                    _bloodDecalMatrices[bloodDecalBatch] = Matrix4x4.TRS(
+                        bd.Position + new Vector3(0f, 0.005f, 0f),
+                        rot,
+                        new Vector3(sx * coreScale, 0.018f, sz * coreScale));
+                    _bloodDecalColors[bloodDecalBatch] = new Color(0.34f, 0.015f, 0.035f, 1f);
+                    bloodDecalBatch++;
+                }
+
+                if (bloodDecalBatch >= 1021 && _splatMesh != null)
+                {
+                    var rpFlush = new RenderParams(bloodMat) { matProps = _bloodDecalMpb };
+                    _bloodDecalMpb.SetVectorArray("_BaseColor", _bloodDecalColors);
+                    Graphics.RenderMeshInstanced(rpFlush, _splatMesh, 0, _bloodDecalMatrices, bloodDecalBatch);
+                    bloodDecalBatch = 0;
+                }
             }
 
             if (bloodDecalBatch > 0 && _splatMesh != null)
             {
-                var rpBlood = new RenderParams(_instancedMat) { matProps = _bloodDecalMpb };
+                var rpBlood = new RenderParams(bloodMat) { matProps = _bloodDecalMpb };
                 _bloodDecalMpb.SetVectorArray("_BaseColor", _bloodDecalColors);
                 Graphics.RenderMeshInstanced(rpBlood, _splatMesh, 0, _bloodDecalMatrices, bloodDecalBatch);
             }

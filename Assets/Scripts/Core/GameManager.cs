@@ -399,8 +399,22 @@ namespace LetThemEat.Core
                 LayoutType = layout,
                 LayoutTypeName = MallLayoutNames.GetName(layout),
                 StoreShapeCounts = Mall != null ? Mall.ShapeCounts : default,
-                BathroomCount = Mall != null ? Mall.BathroomCount : 0
+                BathroomCount = Mall != null ? Mall.BathroomCount : 0,
+                RotundaCount = Mall != null ? Mall.RotundaCount : 0,
+                Rotundas = Mall != null ? Mall.BuildRotundasDebugInfo() : System.Array.Empty<RotundaDebugInfo>(),
+                PhysicsPropCount = Mall != null ? Mall.PhysicsPropCount : 0,
+                Floor2WalkwayCount = Mall != null ? Mall.Floor2WalkwayCount : 0
             };
+        }
+
+        public PhysicsPropDebugInfo[] DebugGetPhysicsProps()
+        {
+            return Mall != null ? Mall.BuildPhysicsPropsDebugInfo() : System.Array.Empty<PhysicsPropDebugInfo>();
+        }
+
+        public int DebugBlastPhysicsProps(float x, float z, float radius = 12f, float force = 16f)
+        {
+            return Mall != null ? Mall.DebugBlastPhysicsProps(x, z, radius, force) : 0;
         }
 
         public MallDimensionsDebugState DebugRerollMallWithLayout(MallLayoutType layoutType, int? customSeed = null)
@@ -473,6 +487,8 @@ namespace LetThemEat.Core
                 ActiveCount = 0,
                 TotalSpawned = 0,
                 MaxPoolSize = HordeManager.MaxBloodDecals,
+                Persistent = true,
+                MaxRadius = 0f,
                 SamplePositions = System.Array.Empty<Vector3>()
             };
         }
@@ -575,6 +591,7 @@ namespace LetThemEat.Core
             Segways?.TickPostPlayer(dt);
             Horde.Tick(dt, Segways != null && Segways.ConsumedInteractThisFrame);
             Weapons.Tick(dt);
+            Mall?.TickPhysicsProps(dt);
             Loot.Tick(dt);
 
             if (Stats.CurrentHp <= 0f)

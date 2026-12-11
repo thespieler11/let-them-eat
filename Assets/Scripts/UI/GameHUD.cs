@@ -734,9 +734,36 @@ namespace LetThemEat.UI
                 for (int i = 0; i < _gm.Mall.FoodCourts.Count; i++)
                 {
                     var fc = _gm.Mall.FoodCourts[i];
+                    if (fc.IsCircular) continue;
                     float fx0 = ToX(fc.BoundsXZ.xMin), fx1 = ToX(fc.BoundsXZ.xMax);
                     float fy0 = ToY(fc.BoundsXZ.yMax), fy1 = ToY(fc.BoundsXZ.yMin);
                     DrawRect(new Rect(fx0, fy0, Mathf.Max(3f, fx1 - fx0), Mathf.Max(3f, fy1 - fy0)), fcTint);
+                }
+            }
+
+            // Large Circular Rotundas (circular hubs on minimap: warm green-gold for Food Court, cyan-lavender for Shop!)
+            if (_gm.Mall.Rotundas != null && _gm.Mall.Rotundas.Count > 0)
+            {
+                Color foodRotCol = new Color(0.24f, 0.90f, 0.48f, 0.36f);
+                Color shopRotCol = new Color(0.46f, 0.78f, 1.00f, 0.32f);
+                for (int i = 0; i < _gm.Mall.Rotundas.Count; i++)
+                {
+                    var rot = _gm.Mall.Rotundas[i];
+                    float rcx = ToX(rot.Center.x);
+                    float rcy = ToY(rot.Center.z);
+                    float pixR = Mathf.Max(4f, (rot.Radius / (half * 2f)) * (mapSize - 10f));
+                    Color fill = rot.HasFoodCourt ? foodRotCol : shopRotCol;
+                    const int bands = 10;
+                    for (int b = 0; b < bands; b++)
+                    {
+                        float t0 = (b / (float)bands) * 2f - 1f;
+                        float t1 = ((b + 1) / (float)bands) * 2f - 1f;
+                        float tm = (t0 + t1) * 0.5f;
+                        float halfW = Mathf.Sqrt(Mathf.Max(0f, 1f - tm * tm)) * pixR;
+                        float yTop = rcy + t0 * pixR;
+                        float hBand = Mathf.Max(1f, (t1 - t0) * pixR + 0.35f);
+                        DrawRect(new Rect(rcx - halfW, yTop, halfW * 2f, hBand), fill);
+                    }
                 }
             }
 

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using LetThemEat.Core;
 using LetThemEat.Data;
 
 namespace LetThemEat.Mall
@@ -149,7 +150,39 @@ namespace LetThemEat.Mall
         public string ZoneName;
         public Rect BoundsXZ;
         public float FloorY;
+        public bool IsCircular;
+        public Vector3 Center;
+        public float Radius;
         public List<Vector3> FoodPositions;
+    }
+
+    public struct CircularRotunda
+    {
+        public string Id;
+        public RotundaType Type;
+        public Vector3 Center;
+        public float Radius;
+        public float InnerWellRadius;
+        public float WallHeight;
+        public bool HasFoodCourt;
+    }
+
+    public class PhysicsProp
+    {
+        public int Id;
+        public PhysicsPropKind Kind;
+        public Vector3 Position;
+        public Vector3 Velocity;
+        public Quaternion Orientation;
+        public Vector3 AngularVelocity; // degrees/sec
+        public float Mass;
+        public float Radius;
+        public float HalfHeight;
+        public float FloorY;
+        public bool Flipped;
+        public Transform Root;
+        public Transform LidPivot;
+        public float TrashPuffCooldown;
     }
 
     public struct SegwaySpawnPoint
@@ -194,26 +227,30 @@ namespace LetThemEat.Mall
     /// <summary>
     /// Procedurally generates a Dead Rising 1 (Willamette Parkview) inspired 2-STORY Mega-Mall (HalfExtent = 196)
     /// across 3 flexible procedural mall archetypes (LongSpine, HMall, AsymCross) with:
-    /// - Floor 1: Chunky beveled glossy white ceramic tile Grand Court Atrium (36x36 open well) + flexible concourses
-    ///   plus branching dead-end Mall Bathrooms (Restrooms) and vending nooks!
+    /// - Floor 1: Extruded pillowed medium-gloss white ceramic tile Grand Court Atrium + flexible concourses
+    ///   + Large Circular Rotunda Rooms (ShopRotunda & FoodCourtRotunda) + Bathrooms + Vending Nooks!
     /// - 4 ALWAYS-PRESENT full-width (24u) commercial glass entrance banks at all 4 outer concourse ends with visible
     ///   sunlit DAYTIME exterior parking lots and a STRICT ONE-WAY player/Segway threshold blocker.
-    /// - Floor 2 (Y = 8.8): Wrap-around 13u-wide upper mezzanine balcony walkways overlooking the Grand Court,
-    ///   connected by 4 outer-edge brushed-steel escalators.
-    /// - 2 Massive SEARS-style Anchor Department Stores branching off corridor sides with crimson Risk Shrines.
-    /// - 4 Dynamic Store Shapes (LShape, RecessedEntry, WideFlagship, DeepAisle) with walkable free-standing
-    ///   gondola shelves, checkout counters + chunky retro cash registers, store-themed islands, and StoreOccluders cutaway.
-    /// - 2 Dedicated No-Loot Food Court Healing Zones (1F dining alcove + 2F balcony terrace) with finite food.
+    /// - Floor 2 (Y = 8.8): Grand Court mezzanine + corridor-perimeter 4u balcony catwalks + curved circular
+    ///   rotunda 2F ring balconies lined with hoppable 0.92u glass railings + secondary outer-edge escalators!
+    /// - Kitchen-Counter Food Courts ringed by 3-5 fast-food vendor stalls (cash registers, tray stacks,
+    ///   sneeze-guards, enterable employee kitchens with sizzling grills, hoods, fridges & fryers) + chaotic
+    ///   3D physics tables, colorful chairs & swinging-lid garbage cans in the dining center!
     /// </summary>
     public class MallGenerator : MonoBehaviour
     {
         public const float SecondFloorY = 8.8f;
         public const float DefaultShutterMaxHp = 360f;
+        public const int MaxPhysicsProps = 54;
+        private const float Walkway2FWidth = 4.0f;
 
         public int Seed { get; private set; }
         public MallLayoutType LayoutType { get; private set; } = MallLayoutType.LongSpine;
         public StoreShapeCounts ShapeCounts { get; private set; }
         public int BathroomCount => Bathrooms.Count;
+        public int RotundaCount => Rotundas.Count;
+        public int PhysicsPropCount => PhysicsProps.Count;
+        public int Floor2WalkwayCount { get; private set; }
         public MallScaleConfig ScaleConfig { get; private set; } = new MallScaleConfig();
         public float HalfExtent { get; private set; } = 196f;
         public float CorridorLength { get; private set; } = 176f;
@@ -227,15 +264,19 @@ namespace LetThemEat.Mall
         public readonly List<RampVolume> Ramps = new List<RampVolume>();
         public readonly List<StoreRoomInfo> Stores = new List<StoreRoomInfo>();
         public readonly List<BathroomZone> Bathrooms = new List<BathroomZone>();
+        public readonly List<CircularRotunda> Rotundas = new List<CircularRotunda>();
+        public readonly List<PhysicsProp> PhysicsProps = new List<PhysicsProp>();
         public readonly List<StoreShutterInfo> Shutters = new List<StoreShutterInfo>();
         public readonly List<GlassDoorInfo> GlassDoors = new List<GlassDoorInfo>();
         public readonly List<FoodCourtZone> FoodCourts = new List<FoodCourtZone>();
         public readonly List<Vector3> ZombieSpawnPoints = new List<Vector3>();
+        public readonly List<Vector3> Floor2SpawnPoints = new List<Vector3>();
         public readonly List<SegwaySpawnPoint> SegwaySpawnPoints = new List<SegwaySpawnPoint>();
         public readonly List<OccluderGroup> EscalatorOccluders = new List<OccluderGroup>();
         public readonly List<OccluderGroup> UpperFloorOccluders = new List<OccluderGroup>();
         public readonly List<StoreOccluderPiece> StoreOccluders = new List<StoreOccluderPiece>();
         public readonly List<Rect> InteriorZones = new List<Rect>();
+        public readonly List<Rect> Floor2OverhangZones = new List<Rect>();
         public Vector3 BackroomsDoorPosition { get; private set; }
 
         public StoreShutterInfo LastHitShutter { get; private set; }
@@ -252,18 +293,31 @@ namespace LetThemEat.Mall
             }
         }
 
+        private struct TrashPuff
+        {
+            public bool Active;
+            public Transform Transform;
+            public Vector3 Velocity;
+            public Vector3 Spin;
+            public float Life;
+        }
+
         private GameObject _mallRoot;
+        private Transform _physicsPropsRoot;
         private Shader _litShader;
         private Shader _floorShader;
+        private Material _sharedGlassRailingMat;
         private Transform _fountainWaterTransform;
         private Transform _fountainJetTransform;
         private StoreShapeCounts _shapeCounts;
+        private int _nextPhysicsPropId = 1;
         private readonly HashSet<string> _occludedStoreIdSet = new HashSet<string>();
+        private readonly TrashPuff[] _trashPuffs = new TrashPuff[28];
 
-        // Glossy white beveled mall architectural & lighting palette (spec 016)
+        // Medium-gloss extruded pillowed white ceramic mall palette (spec 018)
         private static readonly Color BrightWhiteLightColor = new Color(0.955f, 0.978f, 1.000f); // 6000K crisp retail
         private static readonly Color WarmWhiteLightColor   = new Color(1.000f, 0.900f, 0.725f); // 2900K cozy boutique
-        private static readonly Color MallTerrazzoColor     = new Color(0.949f, 0.957f, 0.969f); // #f2f4f7 glossy white ceramic
+        private static readonly Color MallTerrazzoColor     = new Color(0.941f, 0.949f, 0.961f); // #f0f2f5 satin white ceramic
         private static readonly Color GrandCourtInlayColor  = new Color(0.965f, 0.960f, 0.942f); // Warm ivory-white ceramic atrium
         private static readonly Color MallPlasterWallColor  = new Color(0.86f, 0.87f, 0.89f);
         private static readonly Color DarkGraniteBaseboard  = new Color(0.18f, 0.20f, 0.24f);
@@ -389,21 +443,29 @@ namespace LetThemEat.Mall
             if (_mallRoot != null) Destroy(_mallRoot);
             _mallRoot = new GameObject($"Procedural2StoryMall_Seed_{seed}");
             _mallRoot.transform.SetParent(transform, false);
+            _physicsPropsRoot = new GameObject("FoodCourtPhysicsProps").transform;
+            _physicsPropsRoot.SetParent(_mallRoot.transform, false);
 
             Walls.Clear();
             PlayerOnlyWalls.Clear();
             Ramps.Clear();
             Stores.Clear();
             Bathrooms.Clear();
+            Rotundas.Clear();
+            PhysicsProps.Clear();
             Shutters.Clear();
             GlassDoors.Clear();
             FoodCourts.Clear();
             ZombieSpawnPoints.Clear();
+            Floor2SpawnPoints.Clear();
             SegwaySpawnPoints.Clear();
             EscalatorOccluders.Clear();
             UpperFloorOccluders.Clear();
             StoreOccluders.Clear();
             InteriorZones.Clear();
+            Floor2OverhangZones.Clear();
+            Floor2WalkwayCount = 0;
+            _nextPhysicsPropId = 1;
             _shapeCounts = default;
             ShapeCounts = default;
             _occludedStoreIdSet.Clear();
@@ -411,9 +473,15 @@ namespace LetThemEat.Mall
             LastHitShutterTimer = 0f;
             _fountainWaterTransform = null;
             _fountainJetTransform = null;
+            for (int i = 0; i < _trashPuffs.Length; i++)
+            {
+                _trashPuffs[i].Active = false;
+                _trashPuffs[i].Transform = null;
+            }
 
             _litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _floorShader = Shader.Find("LetThemEat/RealisticMallFloorURP");
+            _sharedGlassRailingMat = CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
             var rng = new System.Random(seed);
 
             LayoutType = layoutOverride.HasValue ? layoutOverride.Value : (MallLayoutType)rng.Next(0, 3);
@@ -428,25 +496,25 @@ namespace LetThemEat.Mall
             float atr = MezOuter;
             float doorSpan = WingHalfW * 2f; // Full corridor width = 24.0u!
 
-            // 1. Floor 1 Ground Slab (Chunky beveled glossy white ceramic tiles across the sprawling footprint)
+            // 1. Floor 1 Ground Slab (Extruded pillowed medium-gloss white ceramic tiles across the sprawling footprint)
             CreateFloorBox("MallGroundFloor",
                 new Vector3(0f, -0.5f, 0f),
                 new Vector3(HalfExtent * 2f + 16f, 1f, HalfExtent * 2f + 16f),
-                MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.93f, tileScale: 0.52f, ceilingStripIntensity: 0.84f,
-                groutColor: new Color(0.34f, 0.36f, 0.40f));
+                MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.68f, tileScale: 0.55f, ceilingStripIntensity: 0.66f,
+                groutColor: new Color(0.24f, 0.26f, 0.30f));
 
-            // Grand Court Atrium Center Tile (Warm bright ivory-white ceramic inlay + glossy centerpiece pad)
+            // Grand Court Atrium Center Tile (Warm bright ivory-white ceramic inlay + centerpiece pad)
             InteriorZones.Add(new Rect(-MezOuter, -MezOuter, MezOuter * 2f, MezOuter * 2f));
             CreateFloorBox("GrandCourtTile",
                 new Vector3(0f, 0.02f, 0f),
                 new Vector3(WellHalf * 2f + 8f, 0.05f, WellHalf * 2f + 8f),
-                GrandCourtInlayColor, new Color(0.99f, 0.985f, 0.97f), smoothness: 0.94f, tileScale: 0.45f, ceilingStripIntensity: 0.88f,
-                groutColor: new Color(0.38f, 0.37f, 0.35f));
+                GrandCourtInlayColor, new Color(0.99f, 0.985f, 0.97f), smoothness: 0.70f, tileScale: 0.48f, ceilingStripIntensity: 0.70f,
+                groutColor: new Color(0.26f, 0.25f, 0.24f));
             CreateFloorBox("GrandCourtFountainPad",
                 new Vector3(0f, 0.04f, 0f),
                 new Vector3(16f, 0.05f, 16f),
-                new Color(0.84f, 0.88f, 0.92f), BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.68f, ceilingStripIntensity: 0.90f,
-                groutColor: new Color(0.32f, 0.36f, 0.40f));
+                new Color(0.86f, 0.89f, 0.93f), BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.66f, ceilingStripIntensity: 0.72f,
+                groutColor: new Color(0.24f, 0.27f, 0.31f));
 
             // Grand Court Center Fountain at (0, 0) — hoppable low stone rim (MaxY = 0.85f)
             BuildGrandCourtFountain();
@@ -509,10 +577,13 @@ namespace LetThemEat.Mall
             // 2F Inner Glass Balcony Railings along atrium edges (open gaps at all 4 escalator landings)
             BuildUpperBalconyRailings(escW);
 
-            // Dedicated Floor 2 Upper Balcony Terrace Food Court (NO LOOT — finite healing food pickups only!)
+            // Dedicated Floor 2 Upper Balcony Terrace Food Court (NO LOOT — counters + employee kitchens + physics bistro tables!)
             BuildFloor2BalconyFoodCourt(rng);
 
             // 3. FLEXIBLE PROCEDURAL MALL ARCHETYPE (LongSpine / HMall / AsymCross)
+            //    Each layout guarantees >= 2 Large Circular Rotundas (1 FoodCourtRotunda + 1 ShopRotunda),
+            //    2F Corridor-Perimeter & Rotunda Ring Balcony Walkways, secondary outer-edge escalators,
+            //    and ALL 4 full-width 24u daytime exterior doors!
             var inlineSlots = new List<InlineStoreSlot>();
             if (LayoutType == MallLayoutType.HMall)
             {
@@ -553,12 +624,16 @@ namespace LetThemEat.Mall
                 BuildCrossFamilyLayout(atr, WingHalfW, doorSpan, varied[0], varied[1], varied[2], varied[3], rng, inlineSlots);
             }
 
-            // 4. Allocate 1F NO-LOOT Food Court, Branching Dead-End Mall Bathrooms, Vending Nooks, Gated Armory & Dynamic Inline Stores
+            // 4. Allocate Branching Dead-End Mall Bathrooms, Vending Nooks, Gated Armory & Dynamic Inline Stores
             PopulateSlotsWithRooms(inlineSlots, rng);
 
             // 2F mezzanine zombie spawn points (valid across all 3 layouts!)
             ZombieSpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
             ZombieSpawnPoints.Add(new Vector3(-mezMid, Floor2Y, -mezMid));
+            Floor2SpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
+            Floor2SpawnPoints.Add(new Vector3(-mezMid, Floor2Y, -mezMid));
+            Floor2SpawnPoints.Add(new Vector3(mezMid, Floor2Y, -mezMid));
+            Floor2SpawnPoints.Add(new Vector3(-mezMid, Floor2Y, mezMid));
 
             // 2F & Grand Court Segway spawn points (valid across all 3 layouts!)
             PopulateCommonSegwaySpawnPoints(mezMid);
@@ -583,16 +658,13 @@ namespace LetThemEat.Mall
             InteriorZones.Add(new Rect(atr, -wingHalfW, eastLen - atr, wingHalfW * 2f));
             InteriorZones.Add(new Rect(-westLen, -wingHalfW, westLen - atr, wingHalfW * 2f));
 
-            // Glossy white ceramic corridor centerpiece runners
-            Color nsRunnerCol = new Color(0.96f, 0.955f, 0.945f);
-            Color ewRunnerCol = new Color(0.945f, 0.96f, 0.975f);
-            CreateFloorBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(9.2f, 0.04f, northLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.60f, ceilingStripIntensity: 0.88f, groutColor: new Color(0.36f, 0.37f, 0.40f));
-            CreateFloorBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(9.2f, 0.04f, southLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.60f, ceilingStripIntensity: 0.88f, groutColor: new Color(0.36f, 0.37f, 0.40f));
-            CreateFloorBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 9.2f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.60f, ceilingStripIntensity: 0.88f, groutColor: new Color(0.36f, 0.37f, 0.40f));
-            CreateFloorBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 9.2f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.60f, ceilingStripIntensity: 0.88f, groutColor: new Color(0.36f, 0.37f, 0.40f));
-
-            // Hoppable Mall Planters/Benches spaced cleanly down all 4 corridors according to each wing's length
-            BuildCrossPlanters(northLen, southLen, eastLen, westLen);
+            // Medium-gloss pillowed white ceramic corridor centerpiece runners
+            Color nsRunnerCol = new Color(0.955f, 0.950f, 0.942f);
+            Color ewRunnerCol = new Color(0.940f, 0.955f, 0.968f);
+            CreateFloorBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(9.2f, 0.04f, northLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(9.2f, 0.04f, southLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 9.2f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 9.2f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
 
             // Ceiling fixtures along all 4 corridors
             float trimY = Floor2Y - 0.82f;
@@ -601,25 +673,84 @@ namespace LetThemEat.Mall
             BuildConcourseWingLightsX(0f, atr + 3.5f, eastLen - 1.5f, wingHalfW, trimY, 0.30f, 0.18f);
             BuildConcourseWingLightsX(0f, -(westLen - 1.5f), -(atr + 3.5f), wingHalfW, trimY, 0.30f, 0.18f);
 
-            // Pick the 2 longest wings for the 2 side-branched SEARS-style Anchor Department Stores!
             // Wing indices: 0 = North (+Z), 1 = South (-Z), 2 = East (+X), 3 = West (-X)
             float[] wingLens = { northLen, southLen, eastLen, westLen };
             int[] order = { 0, 1, 2, 3 };
             System.Array.Sort(order, (a, b) => wingLens[b].CompareTo(wingLens[a]));
-            int anchorWingA = order[0];
-            int anchorWingB = order[1];
 
-            // Anchor skip intervals per wing/side (default empty: min > max)
-            float skipNE0 = 9999f, skipNE1 = -9999f;
-            float skipSW0 = 9999f, skipSW1 = -9999f;
-            float skipEN0 = 9999f, skipEN1 = -9999f;
-            float skipWS0 = 9999f, skipWS1 = -9999f;
+            // Place 2 LARGE CIRCULAR ROTUNDAS on the 2 longest wings (1 FoodCourtRotunda + 1 ShopRotunda!)
+            // and 2 SEARS-style Anchor Department Stores on the other 2 wings — zero overlap!
+            int rotWing0 = order[0];
+            int rotWing1 = order[1];
+            int anchorWingA = order[2];
+            int anchorWingB = order[3];
 
+            bool firstIsFoodCourt = rng.Next(0, 2) == 0;
+            RotundaType rotType0 = firstIsFoodCourt ? RotundaType.FoodCourtRotunda : RotundaType.ShopRotunda;
+            RotundaType rotType1 = firstIsFoodCourt ? RotundaType.ShopRotunda : RotundaType.FoodCourtRotunda;
+
+            // Per-wing flank skip intervals (side +1 and side -1)
+            float[] skipPosMin = { 9999f, 9999f, 9999f, 9999f };
+            float[] skipPosMax = { -9999f, -9999f, -9999f, -9999f };
+            float[] skipNegMin = { 9999f, 9999f, 9999f, 9999f };
+            float[] skipNegMax = { -9999f, -9999f, -9999f, -9999f };
+            // Rotunda coordinate intervals along each wing for 2F walkway cutouts & planter avoidance
+            float[] rotCoordMin = { 9999f, 9999f, 9999f, 9999f };
+            float[] rotCoordMax = { -9999f, -9999f, -9999f, -9999f };
+
+            void PlaceRotundaOnWing(int wingIdx, RotundaType rType, float radius, string rotId)
+            {
+                float wLen = wingLens[wingIdx];
+                float d = Mathf.Clamp((atr + wLen) * 0.49f, atr + radius + 14f, wLen - radius - 14f);
+                Vector3 center;
+                float[] portalDegs;
+                float sMin, sMax;
+
+                if (wingIdx == 0) // North (+Z)
+                {
+                    center = new Vector3(0f, 0f, d);
+                    portalDegs = new[] { 90f, 270f };
+                    sMin = d - radius - 1.2f; sMax = d + radius + 1.2f;
+                }
+                else if (wingIdx == 1) // South (-Z)
+                {
+                    center = new Vector3(0f, 0f, -d);
+                    portalDegs = new[] { 90f, 270f };
+                    sMin = -d - radius - 1.2f; sMax = -d + radius + 1.2f;
+                }
+                else if (wingIdx == 2) // East (+X)
+                {
+                    center = new Vector3(d, 0f, 0f);
+                    portalDegs = new[] { 0f, 180f };
+                    sMin = d - radius - 1.2f; sMax = d + radius + 1.2f;
+                }
+                else // West (-X)
+                {
+                    center = new Vector3(-d, 0f, 0f);
+                    portalDegs = new[] { 0f, 180f };
+                    sMin = -d - radius - 1.2f; sMax = -d + radius + 1.2f;
+                }
+
+                skipPosMin[wingIdx] = sMin; skipPosMax[wingIdx] = sMax;
+                skipNegMin[wingIdx] = sMin; skipNegMax[wingIdx] = sMax;
+                rotCoordMin[wingIdx] = (wingIdx == 1 || wingIdx == 3) ? (-d - radius + 1.0f) : (d - radius + 1.0f);
+                rotCoordMax[wingIdx] = (wingIdx == 1 || wingIdx == 3) ? (-d + radius - 1.0f) : (d + radius - 1.0f);
+
+                BuildCircularRotunda(rotId, rType, center, radius, portalDegs, rng);
+            }
+
+            PlaceRotundaOnWing(rotWing0, rotType0, 20.0f, "rotunda_0");
+            PlaceRotundaOnWing(rotWing1, rotType1, 19.5f, "rotunda_1");
+
+            // Place 2 side-branched SEARS-style Anchor Department Stores on the other 2 wings
             void PlaceAnchorOnWing(int wingIdx, int anchorSlotNum)
             {
                 float wLen = wingLens[wingIdx];
-                float anchorSpan = Mathf.Min(42f, Mathf.Max(32f, (wLen - atr - 24f) * 0.65f));
-                float centerDist = Mathf.Clamp(atr + 16f + anchorSpan * 0.5f, atr + 14f + anchorSpan * 0.5f, wLen - 18f - anchorSpan * 0.5f);
+                float anchorSpan = Mathf.Clamp(wLen - atr - 26f, 28f, 38f);
+                float centerDist = Mathf.Clamp(
+                    (atr + 10f + wLen - 16f) * 0.5f,
+                    atr + 10f + anchorSpan * 0.5f,
+                    wLen - 16f - anchorSpan * 0.5f);
                 float aMin = centerDist - anchorSpan * 0.5f;
                 float aMax = centerDist + anchorSpan * 0.5f;
                 string anchorName = anchorSlotNum == 0 ? AnchorStoreNames[rng.Next(0, 2)] : AnchorStoreNames[2 + rng.Next(0, 2)];
@@ -628,25 +759,25 @@ namespace LetThemEat.Mall
 
                 if (wingIdx == 0) // North wing, East side (+X)
                 {
-                    skipNE0 = aMin; skipNE1 = aMax;
+                    skipPosMin[0] = aMin; skipPosMax[0] = aMax;
                     BuildSideAnchorDepartmentStore(wingHalfW, wingHalfW + 40f, aMin, aMax, doorSide: 0, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}");
                     TryAddSegwaySpawnPoint(new Vector3(7.2f, 0f, centerDist), -90f, $"{anchorName} Entrance");
                 }
                 else if (wingIdx == 1) // South wing, West side (-X)
                 {
-                    skipSW0 = -aMax; skipSW1 = -aMin;
+                    skipNegMin[1] = -aMax; skipNegMax[1] = -aMin;
                     BuildSideAnchorDepartmentStore(-(wingHalfW + 40f), -wingHalfW, -aMax, -aMin, doorSide: 1, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}");
                     TryAddSegwaySpawnPoint(new Vector3(-7.2f, 0f, -centerDist), 90f, $"{anchorName} Entrance");
                 }
                 else if (wingIdx == 2) // East wing, North side (+Z)
                 {
-                    skipEN0 = aMin; skipEN1 = aMax;
+                    skipPosMin[2] = aMin; skipPosMax[2] = aMax;
                     BuildSideAnchorDepartmentStore(aMin, aMax, wingHalfW, wingHalfW + 40f, doorSide: 2, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}");
                     TryAddSegwaySpawnPoint(new Vector3(centerDist, 0f, 7.2f), 180f, $"{anchorName} Entrance");
                 }
                 else // West wing, South side (-Z)
                 {
-                    skipWS0 = -aMax; skipWS1 = -aMin;
+                    skipNegMin[3] = -aMax; skipNegMax[3] = -aMin;
                     BuildSideAnchorDepartmentStore(-aMax, -aMin, -(wingHalfW + 40f), -wingHalfW, doorSide: 3, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}");
                     TryAddSegwaySpawnPoint(new Vector3(-centerDist, 0f, -7.2f), 0f, $"{anchorName} Entrance");
                 }
@@ -655,18 +786,24 @@ namespace LetThemEat.Mall
             PlaceAnchorOnWing(anchorWingA, 0);
             PlaceAnchorOnWing(anchorWingB, 1);
 
-            // Collect inline store slots along all 4 wings (respecting anchor cutouts & junction corner safety!)
-            CollectFlankSlotsZ(atr + 4f, northLen - 2f, wingHalfW, +1, 0, skipNE0, skipNE1, rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
-            CollectFlankSlotsZ(atr + 4f, northLen - 2f, -wingHalfW, -1, 0, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+            // Hoppable Mall Planters/Benches spaced cleanly down all 4 corridors (skipping inside Circular Rotundas!)
+            BuildCrossPlanters(northLen, southLen, eastLen, westLen);
 
-            CollectFlankSlotsZ(-(southLen - 2f), -(atr + 4f), wingHalfW, +1, 1, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
-            CollectFlankSlotsZ(-(southLen - 2f), -(atr + 4f), -wingHalfW, -1, 1, skipSW0, skipSW1, rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+            // 2ND-FLOOR PERIMETER BALCONY WALKWAYS hugging BOTH outer edges of all 4 corridors + 3 secondary outer-edge escalators!
+            BuildCrossCorridor2FWalkwaysAndEscalators(atr, wingHalfW, northLen, southLen, eastLen, westLen, rotCoordMin, rotCoordMax, rotWing0, rotWing1);
 
-            CollectFlankSlotsX(atr + 4f, eastLen - 2f, wingHalfW, +1, 2, skipEN0, skipEN1, rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
-            CollectFlankSlotsX(atr + 4f, eastLen - 2f, -wingHalfW, -1, 2, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+            // Collect inline store slots along all 4 wings (respecting rotunda & anchor cutouts!)
+            CollectFlankSlotsZ(atr + 4f, northLen - 2f, wingHalfW, +1, 0, skipPosMin[0], skipPosMax[0], rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+            CollectFlankSlotsZ(atr + 4f, northLen - 2f, -wingHalfW, -1, 0, skipNegMin[0], skipNegMax[0], rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
 
-            CollectFlankSlotsX(-(westLen - 2f), -(atr + 4f), wingHalfW, +1, 3, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
-            CollectFlankSlotsX(-(westLen - 2f), -(atr + 4f), -wingHalfW, -1, 3, skipWS0, skipWS1, rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+            CollectFlankSlotsZ(-(southLen - 2f), -(atr + 4f), wingHalfW, +1, 1, skipPosMin[1], skipPosMax[1], rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+            CollectFlankSlotsZ(-(southLen - 2f), -(atr + 4f), -wingHalfW, -1, 1, skipNegMin[1], skipNegMax[1], rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+
+            CollectFlankSlotsX(atr + 4f, eastLen - 2f, wingHalfW, +1, 2, skipPosMin[2], skipPosMax[2], rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+            CollectFlankSlotsX(atr + 4f, eastLen - 2f, -wingHalfW, -1, 2, skipNegMin[2], skipNegMax[2], rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+
+            CollectFlankSlotsX(-(westLen - 2f), -(atr + 4f), wingHalfW, +1, 3, skipPosMin[3], skipPosMax[3], rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
+            CollectFlankSlotsX(-(westLen - 2f), -(atr + 4f), -wingHalfW, -1, 3, skipNegMin[3], skipNegMax[3], rng, inlineSlots, cornerSafeAbsMin: atr + 18f);
 
             // Seal Grand Court transitions & remaining corridor flanks
             const float sealT = 1.0f;
@@ -681,15 +818,15 @@ namespace LetThemEat.Mall
             AddWallBox(-atr - 4.2f, -atr + 1.0f, wingHalfW, atr + 1.0f, 0f, sealH, wallCol, false);
             AddWallBox(-atr - 4.2f, -atr + 1.0f, -atr - 1.0f, -wingHalfW, 0f, sealH, wallCol, false);
 
-            SealCorridorSideZ(atr, northLen, wingHalfW, +1, inlineSlots, skipNE0, skipNE1, sealT, sealH, wallCol);
-            SealCorridorSideZ(atr, northLen, -wingHalfW, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideZ(-southLen, -atr, wingHalfW, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideZ(-southLen, -atr, -wingHalfW, -1, inlineSlots, skipSW0, skipSW1, sealT, sealH, wallCol);
+            SealCorridorSideZ(atr, northLen, wingHalfW, +1, inlineSlots, skipPosMin[0], skipPosMax[0], sealT, sealH, wallCol);
+            SealCorridorSideZ(atr, northLen, -wingHalfW, -1, inlineSlots, skipNegMin[0], skipNegMax[0], sealT, sealH, wallCol);
+            SealCorridorSideZ(-southLen, -atr, wingHalfW, +1, inlineSlots, skipPosMin[1], skipPosMax[1], sealT, sealH, wallCol);
+            SealCorridorSideZ(-southLen, -atr, -wingHalfW, -1, inlineSlots, skipNegMin[1], skipNegMax[1], sealT, sealH, wallCol);
 
-            SealCorridorSideX(atr, eastLen, wingHalfW, +1, inlineSlots, skipEN0, skipEN1, sealT, sealH, wallCol);
-            SealCorridorSideX(atr, eastLen, -wingHalfW, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideX(-westLen, -atr, wingHalfW, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideX(-westLen, -atr, -wingHalfW, -1, inlineSlots, skipWS0, skipWS1, sealT, sealH, wallCol);
+            SealCorridorSideX(atr, eastLen, wingHalfW, +1, inlineSlots, skipPosMin[2], skipPosMax[2], sealT, sealH, wallCol);
+            SealCorridorSideX(atr, eastLen, -wingHalfW, -1, inlineSlots, skipNegMin[2], skipNegMax[2], sealT, sealH, wallCol);
+            SealCorridorSideX(-westLen, -atr, wingHalfW, +1, inlineSlots, skipPosMin[3], skipPosMax[3], sealT, sealH, wallCol);
+            SealCorridorSideX(-westLen, -atr, -wingHalfW, -1, inlineSlots, skipNegMin[3], skipNegMax[3], sealT, sealH, wallCol);
 
             // ALL 4 CORRIDOR DEAD-ENDS ALWAYS GET A FULL-WIDTH (24u) COMMERCIAL GLASS ENTRANCE BANK + DAYTIME EXTERIOR!
             BuildFullWidthCorridorEntrance("NORTH PLAZA ENTRANCE", new Vector3(0f, 0f, northLen), Vector3.back, doorSpan, rng);
@@ -710,16 +847,16 @@ namespace LetThemEat.Mall
             ZombieSpawnPoints.Add(new Vector3(0f, 0f, -Mathf.Lerp(atr + 10f, southLen - 12f, 0.55f)));
             ZombieSpawnPoints.Add(new Vector3(Mathf.Lerp(atr + 10f, eastLen - 12f, 0.55f), 0f, 0f));
             ZombieSpawnPoints.Add(new Vector3(-Mathf.Lerp(atr + 10f, westLen - 12f, 0.55f), 0f, 0f));
-            ZombieSpawnPoints.Add(new Vector3(0f, 0f, 54f));
-            ZombieSpawnPoints.Add(new Vector3(0f, 0f, -54f));
-            ZombieSpawnPoints.Add(new Vector3(54f, 0f, 0f));
-            ZombieSpawnPoints.Add(new Vector3(-54f, 0f, 0f));
+            ZombieSpawnPoints.Add(new Vector3(0f, 0f, 44f));
+            ZombieSpawnPoints.Add(new Vector3(0f, 0f, -44f));
+            ZombieSpawnPoints.Add(new Vector3(44f, 0f, 0f));
+            ZombieSpawnPoints.Add(new Vector3(-44f, 0f, 0f));
 
-            // Segway stations along all 4 corridors
-            TryAddSegwaySpawnPoint(new Vector3(-6.8f, 0f, Mathf.Min(48f, northLen * 0.45f)), 160f, "North Wing Mid Security");
-            TryAddSegwaySpawnPoint(new Vector3(6.8f, 0f, -Mathf.Min(48f, southLen * 0.45f)), -20f, "South Wing Mid Security");
-            TryAddSegwaySpawnPoint(new Vector3(Mathf.Min(56f, eastLen * 0.48f), 0f, 6.4f), -110f, "East Wing Mid Security");
-            TryAddSegwaySpawnPoint(new Vector3(-Mathf.Min(56f, westLen * 0.48f), 0f, -6.4f), 70f, "West Wing Mid Security");
+            // Segway stations along all 4 corridors (automatically skipped inside Food Courts!)
+            TryAddSegwaySpawnPoint(new Vector3(-6.8f, 0f, Mathf.Min(44f, northLen * 0.42f)), 160f, "North Wing Mid Security");
+            TryAddSegwaySpawnPoint(new Vector3(6.8f, 0f, -Mathf.Min(44f, southLen * 0.42f)), -20f, "South Wing Mid Security");
+            TryAddSegwaySpawnPoint(new Vector3(Mathf.Min(46f, eastLen * 0.42f), 0f, 6.4f), -110f, "East Wing Mid Security");
+            TryAddSegwaySpawnPoint(new Vector3(-Mathf.Min(46f, westLen * 0.42f), 0f, -6.4f), 70f, "West Wing Mid Security");
 
             TryAddSegwaySpawnPoint(new Vector3(-7.0f, 0f, northLen - 12f), 175f, "North Plaza Entrance Security");
             TryAddSegwaySpawnPoint(new Vector3(7.0f, 0f, -(southLen - 12f)), 5f, "South Plaza Entrance Security");
@@ -734,15 +871,17 @@ namespace LetThemEat.Mall
             System.Random rng,
             List<InlineStoreSlot> inlineSlots)
         {
-            // H-SHAPE MEGA-MALL:
+            // H-SHAPE MEGA-MALL WITH 2 GRAND INTERSECTION CIRCULAR ROTUNDAS!
             // Two long parallel N-S concourses at westLegX = -84 and eastLegX = +84 (each 24u wide),
-            // joined by the central East-West Grand Court crossbar bridge (z in [-12, +12])!
+            // meeting the East-West crossbar at two spacious R=20.5 Circular Rotundas (-84,0) and (+84,0)!
             // All 4 full-width 24u daytime exterior doors sit at the 4 outer ends of the H-legs!
             const float legX = 84f;
+            const float rotR = 20.5f;
             float westInnerX = -legX + wingHalfW; // -72
             float westOuterX = -legX - wingHalfW; // -96
             float eastInnerX = legX - wingHalfW;  // +72
             float eastOuterX = legX + wingHalfW;  // +96
+            float crossbarJoinX = legX - rotR + 1.0f; // ~64.5
 
             float wNorthLen = 136f + rng.Next(0, 13);
             float wSouthLen = 136f + rng.Next(0, 13);
@@ -754,18 +893,25 @@ namespace LetThemEat.Mall
             InteriorZones.Add(new Rect(westOuterX, -wSouthLen, wingHalfW * 2f, wNorthLen + wSouthLen));
             InteriorZones.Add(new Rect(eastInnerX, -eSouthLen, wingHalfW * 2f, eNorthLen + eSouthLen));
 
-            // Glossy ceramic runners along the East-West crossbar & both N-S concourses
-            Color nsRunnerCol = new Color(0.96f, 0.955f, 0.945f);
-            Color ewRunnerCol = new Color(0.945f, 0.96f, 0.975f);
-            CreateFloorBox("RunnerCrossbarE", new Vector3((atr + eastInnerX) * 0.5f, 0.02f, 0f), new Vector3(eastInnerX - atr, 0.04f, 9.2f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.60f, ceilingStripIntensity: 0.88f, groutColor: new Color(0.36f, 0.37f, 0.40f));
-            CreateFloorBox("RunnerCrossbarW", new Vector3(-(atr + eastInnerX) * 0.5f, 0.02f, 0f), new Vector3(eastInnerX - atr, 0.04f, 9.2f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.60f, ceilingStripIntensity: 0.88f, groutColor: new Color(0.36f, 0.37f, 0.40f));
-            CreateFloorBox("RunnerEastConcourse", new Vector3(legX, 0.02f, (eNorthLen - eSouthLen) * 0.5f), new Vector3(9.2f, 0.04f, eNorthLen + eSouthLen), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.60f, ceilingStripIntensity: 0.88f, groutColor: new Color(0.36f, 0.37f, 0.40f));
-            CreateFloorBox("RunnerWestConcourse", new Vector3(-legX, 0.02f, (wNorthLen - wSouthLen) * 0.5f), new Vector3(9.2f, 0.04f, wNorthLen + wSouthLen), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.94f, tileScale: 0.60f, ceilingStripIntensity: 0.88f, groutColor: new Color(0.36f, 0.37f, 0.40f));
+            // Medium-gloss pillowed ceramic runners along the East-West crossbar & both N-S concourses
+            Color nsRunnerCol = new Color(0.955f, 0.950f, 0.942f);
+            Color ewRunnerCol = new Color(0.940f, 0.955f, 0.968f);
+            CreateFloorBox("RunnerCrossbarE", new Vector3((atr + crossbarJoinX) * 0.5f, 0.02f, 0f), new Vector3(crossbarJoinX - atr, 0.04f, 9.2f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerCrossbarW", new Vector3(-(atr + crossbarJoinX) * 0.5f, 0.02f, 0f), new Vector3(crossbarJoinX - atr, 0.04f, 9.2f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerEastConcourse", new Vector3(legX, 0.02f, (eNorthLen - eSouthLen) * 0.5f), new Vector3(9.2f, 0.04f, eNorthLen + eSouthLen), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
+            CreateFloorBox("RunnerWestConcourse", new Vector3(-legX, 0.02f, (wNorthLen - wSouthLen) * 0.5f), new Vector3(9.2f, 0.04f, wNorthLen + wSouthLen), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.70f, tileScale: 0.58f, ceilingStripIntensity: 0.68f, groutColor: new Color(0.25f, 0.26f, 0.29f));
 
-            // Planter benches along the crossbar & both parallel N-S concourses (clear of T-junctions & entrances!)
-            BuildPlanterBench(new Vector3(52f, 0f, 0f), alongZ: false);
-            BuildPlanterBench(new Vector3(-52f, 0f, 0f), alongZ: false);
-            float[] legStops = { 48f, 96f };
+            // 2 LARGE CIRCULAR ROTUNDAS at the East (+84, 0) & West (-84, 0) H-Mall T-Intersections!
+            bool eastIsFood = rng.Next(0, 2) == 0;
+            BuildCircularRotunda("rotunda_east_hub", eastIsFood ? RotundaType.FoodCourtRotunda : RotundaType.ShopRotunda,
+                new Vector3(legX, 0f, 0f), rotR, new[] { 90f, 270f, 180f }, rng);
+            BuildCircularRotunda("rotunda_west_hub", eastIsFood ? RotundaType.ShopRotunda : RotundaType.FoodCourtRotunda,
+                new Vector3(-legX, 0f, 0f), rotR, new[] { 90f, 270f, 0f }, rng);
+
+            // Planter benches along the crossbar & both parallel N-S concourses (clear of rotundas & entrances!)
+            BuildPlanterBench(new Vector3(48f, 0f, 0f), alongZ: false);
+            BuildPlanterBench(new Vector3(-48f, 0f, 0f), alongZ: false);
+            float[] legStops = { 54f, 100f };
             for (int i = 0; i < legStops.Length; i++)
             {
                 float d = legStops[i];
@@ -777,14 +923,17 @@ namespace LetThemEat.Mall
 
             // Ceiling lights along crossbar + East & West N-S concourses
             float trimY = Floor2Y - 0.82f;
-            BuildConcourseWingLightsX(0f, atr + 3.0f, eastInnerX - 1.5f, wingHalfW, trimY, 0.30f, 0.18f);
-            BuildConcourseWingLightsX(0f, -(eastInnerX - 1.5f), -(atr + 3.0f), wingHalfW, trimY, 0.30f, 0.18f);
+            BuildConcourseWingLightsX(0f, atr + 3.0f, crossbarJoinX - 1.5f, wingHalfW, trimY, 0.30f, 0.18f);
+            BuildConcourseWingLightsX(0f, -(crossbarJoinX - 1.5f), -(atr + 3.0f), wingHalfW, trimY, 0.30f, 0.18f);
             BuildConcourseWingLightsZ(legX, -(eSouthLen - 1.5f), eNorthLen - 1.5f, wingHalfW, trimY, 0.30f, 0.18f);
             BuildConcourseWingLightsZ(-legX, -(wSouthLen - 1.5f), wNorthLen - 1.5f, wingHalfW, trimY, 0.30f, 0.18f);
 
+            // 2ND-FLOOR PERIMETER BALCONY WALKWAYS along crossbar & both H-legs + 3 secondary outer-edge escalators!
+            BuildHMall2FWalkwaysAndEscalators(atr, legX, rotR, wingHalfW, eNorthLen, eSouthLen, wNorthLen, wSouthLen);
+
             // 2 Side-Branched SEARS-style Anchor Department Stores on the outer flanks of the East & West H-legs!
-            float anchorE0 = 42f, anchorE1 = 86f;
-            float anchorW0 = -86f, anchorW1 = -42f;
+            float anchorE0 = 44f, anchorE1 = 88f;
+            float anchorW0 = -88f, anchorW1 = -44f;
             string anchorName0 = AnchorStoreNames[rng.Next(0, 2)];
             string anchorName1 = AnchorStoreNames[2 + rng.Next(0, 2)];
             BuildSideAnchorDepartmentStore(
@@ -794,22 +943,26 @@ namespace LetThemEat.Mall
                 westOuterX - 40f, westOuterX, anchorW0, anchorW1,
                 doorSide: 1, anchorName1, new Color(0.96f, 0.28f, 0.36f), StoreLightStyle.WarmWhite, "anchor_1");
 
-            // Collect inline store slots cleanly across all H-Mall flanks with zero overlap:
-            // Crossbar stores (compact depth <= 16u along x in [35..53] and [-53..-35])
-            CollectFlankSlotsX(atr + 4f, eastInnerX - 19f, wingHalfW, +1, 2, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 16);
-            CollectFlankSlotsX(atr + 4f, eastInnerX - 19f, -wingHalfW, -1, 2, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 16);
-            CollectFlankSlotsX(-(eastInnerX - 19f), -(atr + 4f), wingHalfW, +1, 3, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 16);
-            CollectFlankSlotsX(-(eastInnerX - 19f), -(atr + 4f), -wingHalfW, -1, 3, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 16);
+            // Collect inline store slots cleanly across all H-Mall flanks with zero overlap with rotundas:
+            // Crossbar stores (compact depth <= 16u clear of rotunda at legX - rotR = 63.5!)
+            float cbSlotEnd = legX - rotR - 4.0f;
+            CollectFlankSlotsX(atr + 4f, cbSlotEnd, wingHalfW, +1, 2, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 16);
+            CollectFlankSlotsX(atr + 4f, cbSlotEnd, -wingHalfW, -1, 2, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 16);
+            CollectFlankSlotsX(-cbSlotEnd, -(atr + 4f), wingHalfW, +1, 3, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 16);
+            CollectFlankSlotsX(-cbSlotEnd, -(atr + 4f), -wingHalfW, -1, 3, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 16);
 
-            // East N-S concourse OUTER flank (x = eastOuterX, extending +X, full run splitting around East Anchor [42..86])
-            CollectFlankSlotsZ(-(eSouthLen - 2f), eNorthLen - 2f, eastOuterX, +1, 0, anchorE0, anchorE1, rng, inlineSlots, cornerSafeAbsMin: 0f);
-            // East N-S concourse INNER flank (x = eastInnerX, extending -X, stopping clear of crossbar |z| >= 30f!)
+            // East N-S concourse OUTER flank (skipping rotunda [-22..+22] AND East Anchor [44..88])
+            float rotSkipZ = rotR + 1.5f;
+            CollectFlankSlotsZ(rotSkipZ, eNorthLen - 2f, eastOuterX, +1, 0, anchorE0, anchorE1, rng, inlineSlots, cornerSafeAbsMin: 0f);
+            CollectFlankSlotsZ(-(eSouthLen - 2f), -rotSkipZ, eastOuterX, +1, 0, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 0f);
+            // East N-S concourse INNER flank (stopping clear of crossbar/rotunda |z| >= 30f!)
             CollectFlankSlotsZ(30f, eNorthLen - 2f, eastInnerX, -1, 0, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 40f, maxDepthOverride: 17);
             CollectFlankSlotsZ(-(eSouthLen - 2f), -30f, eastInnerX, -1, 0, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 40f, maxDepthOverride: 17);
 
-            // West N-S concourse OUTER flank (x = westOuterX, extending -X, full run splitting around West Anchor [-86..-42])
-            CollectFlankSlotsZ(-(wSouthLen - 2f), wNorthLen - 2f, westOuterX, -1, 1, anchorW0, anchorW1, rng, inlineSlots, cornerSafeAbsMin: 0f);
-            // West N-S concourse INNER flank (x = westInnerX, extending +X, stopping clear of crossbar |z| >= 30f!)
+            // West N-S concourse OUTER flank (skipping rotunda [-22..+22] AND West Anchor [-88..-44])
+            CollectFlankSlotsZ(rotSkipZ, wNorthLen - 2f, westOuterX, -1, 1, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 0f);
+            CollectFlankSlotsZ(-(wSouthLen - 2f), -rotSkipZ, westOuterX, -1, 1, anchorW0, anchorW1, rng, inlineSlots, cornerSafeAbsMin: 0f);
+            // West N-S concourse INNER flank (stopping clear of crossbar/rotunda |z| >= 30f!)
             CollectFlankSlotsZ(30f, wNorthLen - 2f, westInnerX, +1, 1, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 40f, maxDepthOverride: 17);
             CollectFlankSlotsZ(-(wSouthLen - 2f), -30f, westInnerX, +1, 1, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 40f, maxDepthOverride: 17);
 
@@ -825,19 +978,21 @@ namespace LetThemEat.Mall
             AddWallBox(-atr - 4.2f, -atr + 1.0f, wingHalfW, atr + 1.0f, 0f, sealH, wallCol, false);
             AddWallBox(-atr - 4.2f, -atr + 1.0f, -atr - 1.0f, -wingHalfW, 0f, sealH, wallCol, false);
 
-            // Seal crossbar flanks & both parallel N-S concourse flanks (leaving T-junctions z in [-wingHalfW, +wingHalfW] wide open!)
-            SealCorridorSideX(atr, eastInnerX, wingHalfW, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideX(atr, eastInnerX, -wingHalfW, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideX(-eastInnerX, -atr, wingHalfW, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideX(-eastInnerX, -atr, -wingHalfW, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            // Seal crossbar flanks up to the circular rotunda rims & both parallel N-S concourse flanks outside [-rotSkipZ..+rotSkipZ]!
+            SealCorridorSideX(atr, legX - rotR, wingHalfW, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideX(atr, legX - rotR, -wingHalfW, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideX(-(legX - rotR), -atr, wingHalfW, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideX(-(legX - rotR), -atr, -wingHalfW, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
 
-            SealCorridorSideZ(-eSouthLen, eNorthLen, eastOuterX, +1, inlineSlots, anchorE0, anchorE1, sealT, sealH, wallCol);
-            SealCorridorSideZ(wingHalfW, eNorthLen, eastInnerX, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideZ(-eSouthLen, -wingHalfW, eastInnerX, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideZ(rotSkipZ - 0.5f, eNorthLen, eastOuterX, +1, inlineSlots, anchorE0, anchorE1, sealT, sealH, wallCol);
+            SealCorridorSideZ(-eSouthLen, -(rotSkipZ - 0.5f), eastOuterX, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideZ(rotSkipZ - 0.5f, eNorthLen, eastInnerX, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideZ(-eSouthLen, -(rotSkipZ - 0.5f), eastInnerX, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
 
-            SealCorridorSideZ(-wSouthLen, wNorthLen, westOuterX, -1, inlineSlots, anchorW0, anchorW1, sealT, sealH, wallCol);
-            SealCorridorSideZ(wingHalfW, wNorthLen, westInnerX, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
-            SealCorridorSideZ(-wSouthLen, -wingHalfW, westInnerX, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideZ(rotSkipZ - 0.5f, wNorthLen, westOuterX, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideZ(-wSouthLen, -(rotSkipZ - 0.5f), westOuterX, -1, inlineSlots, anchorW0, anchorW1, sealT, sealH, wallCol);
+            SealCorridorSideZ(rotSkipZ - 0.5f, wNorthLen, westInnerX, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideZ(-wSouthLen, -(rotSkipZ - 0.5f), westInnerX, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
 
             // ALL 4 OUTER H-LEG DEAD-ENDS GET FULL-WIDTH (24u) COMMERCIAL GLASS ENTRANCES + DAYTIME PARKING LOTS!
             BuildFullWidthCorridorEntrance("NORTH-EAST PLAZA ENTRANCE", new Vector3(legX, 0f, eNorthLen), Vector3.back, doorSpan, rng);
@@ -860,12 +1015,12 @@ namespace LetThemEat.Mall
             ZombieSpawnPoints.Add(new Vector3(-legX, 0f, -68f));
             ZombieSpawnPoints.Add(new Vector3(legX, 0f, 0f));
             ZombieSpawnPoints.Add(new Vector3(-legX, 0f, 0f));
-            ZombieSpawnPoints.Add(new Vector3(52f, 0f, 0f));
-            ZombieSpawnPoints.Add(new Vector3(-52f, 0f, 0f));
+            ZombieSpawnPoints.Add(new Vector3(48f, 0f, 0f));
+            ZombieSpawnPoints.Add(new Vector3(-48f, 0f, 0f));
 
             // Segway spawn points along crossbar, H-legs, entrances & Anchor archways
-            TryAddSegwaySpawnPoint(new Vector3(52f, 0f, 6.4f), -110f, "East Crossbar Security");
-            TryAddSegwaySpawnPoint(new Vector3(-52f, 0f, -6.4f), 70f, "West Crossbar Security");
+            TryAddSegwaySpawnPoint(new Vector3(48f, 0f, 6.4f), -110f, "East Crossbar Security");
+            TryAddSegwaySpawnPoint(new Vector3(-48f, 0f, -6.4f), 70f, "West Crossbar Security");
             TryAddSegwaySpawnPoint(new Vector3(legX - 6.8f, 0f, eNorthLen - 12f), 175f, "NE Plaza Entrance Security");
             TryAddSegwaySpawnPoint(new Vector3(legX + 6.8f, 0f, -(eSouthLen - 12f)), 5f, "SE Plaza Entrance Security");
             TryAddSegwaySpawnPoint(new Vector3(-legX - 6.8f, 0f, wNorthLen - 12f), 175f, "NW Plaza Entrance Security");
@@ -876,9 +1031,15 @@ namespace LetThemEat.Mall
 
         private void PopulateSlotsWithRooms(List<InlineStoreSlot> inlineSlots, System.Random rng)
         {
-            // 1. Pick a spacious Floor 1 inline slot closer to central mall for the dedicated warm-lit NO-LOOT Dining Court Alcove
+            // 1. Only allocate a fallback Floor 1 inline Food Court slot if no 1F FoodCourtRotunda was built
+            bool hasFloor1FoodCourt = false;
+            for (int f = 0; f < FoodCourts.Count; f++)
+            {
+                if (FoodCourts[f].FloorY < 1.0f) { hasFloor1FoodCourt = true; break; }
+            }
+
             int foodCourtSlotIndex = -1;
-            if (inlineSlots.Count > 0)
+            if (!hasFloor1FoodCourt && inlineSlots.Count > 0)
             {
                 float bestScore = -99999f;
                 for (int i = 0; i < inlineSlots.Count; i++)
@@ -1313,11 +1474,15 @@ namespace LetThemEat.Mall
 
         private void BuildUpperDeck(string label, float minX, float maxX, float minZ, float maxZ, Color color)
         {
+            if (maxX - minX < 0.25f || maxZ - minZ < 0.25f) return;
             Ramps.Add(new RampVolume { MinX = minX, MaxX = maxX, MinZ = minZ, MaxZ = maxZ, LowY = Floor2Y, HighY = Floor2Y, AscendDir = -1 });
+            Floor2OverhangZones.Add(new Rect(minX, minZ, maxX - minX, maxZ - minZ));
+            Floor2WalkwayCount++;
+
             Vector3 center = new Vector3((minX + maxX) * 0.5f, Floor2Y - 0.28f, (minZ + maxZ) * 0.5f);
             Vector3 scale = new Vector3(maxX - minX, 0.56f, maxZ - minZ);
             var go = CreateFloorBox(label, center, scale,
-                color, BrightWhiteLightColor, smoothness: 0.89f, tileScale: 0.65f, ceilingStripIntensity: 0.74f);
+                color, BrightWhiteLightColor, smoothness: 0.66f, tileScale: 0.62f, ceilingStripIntensity: 0.60f);
 
             var mr = go.GetComponent<MeshRenderer>();
             if (mr != null)
@@ -3452,9 +3617,9 @@ namespace LetThemEat.Mall
             Vector3 scale,
             Color baseColor,
             Color lightTint,
-            float smoothness = 0.92f,
+            float smoothness = 0.68f,
             float tileScale = 0.55f,
-            float ceilingStripIntensity = 0.82f,
+            float ceilingStripIntensity = 0.66f,
             Color? groutColor = null)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -3473,21 +3638,24 @@ namespace LetThemEat.Mall
             if (_floorShader != null)
             {
                 if (mat.HasProperty("_LightTint")) mat.SetColor("_LightTint", lightTint);
-                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", Mathf.Min(smoothness, 0.74f));
                 if (mat.HasProperty("_TileScale")) mat.SetFloat("_TileScale", tileScale);
-                if (mat.HasProperty("_GroutWidth")) mat.SetFloat("_GroutWidth", 0.044f);
-                if (mat.HasProperty("_BevelWidth")) mat.SetFloat("_BevelWidth", 0.12f);
-                if (mat.HasProperty("_BevelStrength")) mat.SetFloat("_BevelStrength", 0.36f);
-                if (mat.HasProperty("_CeilingStripIntensity")) mat.SetFloat("_CeilingStripIntensity", ceilingStripIntensity);
+                if (mat.HasProperty("_GroutWidth")) mat.SetFloat("_GroutWidth", 0.022f);
+                if (mat.HasProperty("_BevelWidth")) mat.SetFloat("_BevelWidth", 0.13f);
+                if (mat.HasProperty("_CornerRadius")) mat.SetFloat("_CornerRadius", 0.06f);
+                if (mat.HasProperty("_ExtrudeDepth")) mat.SetFloat("_ExtrudeDepth", 0.05f);
+                if (mat.HasProperty("_BevelStrength")) mat.SetFloat("_BevelStrength", 0.65f);
+                if (mat.HasProperty("_FresnelStrength")) mat.SetFloat("_FresnelStrength", 0.33f);
+                if (mat.HasProperty("_CeilingStripIntensity")) mat.SetFloat("_CeilingStripIntensity", Mathf.Min(ceilingStripIntensity, 0.74f));
                 if (mat.HasProperty("_StripSpacing")) mat.SetFloat("_StripSpacing", 11.5f);
                 if (mat.HasProperty("_AtriumHalfSize")) mat.SetFloat("_AtriumHalfSize", WellHalf);
                 if (groutColor.HasValue && mat.HasProperty("_GroutColor")) mat.SetColor("_GroutColor", groutColor.Value);
             }
             else
             {
-                // Fallback to glossy URP Lit floor parameters
-                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", smoothness);
-                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.06f);
+                // Fallback to medium-gloss URP Lit floor parameters
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", Mathf.Min(smoothness, 0.72f));
+                if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0.04f);
             }
 
             go.GetComponent<MeshRenderer>().sharedMaterial = mat;
@@ -3696,7 +3864,49 @@ namespace LetThemEat.Mall
                     if (ry > bestY) { bestY = ry; normal = rn; }
                 }
             }
+            // Seamless curved 2F ring balcony support around every CircularRotunda!
+            if (currentY + 1.35f >= Floor2Y && bestY < Floor2Y)
+            {
+                for (int r = 0; r < Rotundas.Count; r++)
+                {
+                    var rot = Rotundas[r];
+                    float dx = x - rot.Center.x;
+                    float dz = z - rot.Center.z;
+                    float dSq = dx * dx + dz * dz;
+                    float innerR = Mathf.Max(2f, rot.InnerWellRadius - 0.15f);
+                    float outerR = rot.Radius + 0.65f;
+                    if (dSq >= innerR * innerR && dSq <= outerR * outerR)
+                    {
+                        bestY = Floor2Y;
+                        normal = Vector3.up;
+                        break;
+                    }
+                }
+            }
             return bestY;
+        }
+
+        public bool IsWalkableOnFloor2(float x, float z)
+        {
+            for (int i = 0; i < Ramps.Count; i++)
+            {
+                var rp = Ramps[i];
+                if (rp.AscendDir >= 0) continue;
+                if (x >= rp.MinX && x <= rp.MaxX && z >= rp.MinZ && z <= rp.MaxZ)
+                    return true;
+            }
+            for (int r = 0; r < Rotundas.Count; r++)
+            {
+                var rot = Rotundas[r];
+                float dx = x - rot.Center.x;
+                float dz = z - rot.Center.z;
+                float dSq = dx * dx + dz * dz;
+                float innerR = Mathf.Max(2f, rot.InnerWellRadius - 0.15f);
+                float outerR = rot.Radius + 0.45f;
+                if (dSq >= innerR * innerR && dSq <= outerR * outerR)
+                    return true;
+            }
+            return false;
         }
 
         public bool IsPointInFoodCourt(Vector3 pos, float margin = 0f, float yTolerance = 1.8f)
@@ -3705,9 +3915,18 @@ namespace LetThemEat.Mall
             {
                 var fc = FoodCourts[i];
                 if (Mathf.Abs(pos.y - fc.FloorY) > yTolerance) continue;
-                if (pos.x >= fc.BoundsXZ.xMin - margin && pos.x <= fc.BoundsXZ.xMax + margin &&
-                    pos.z >= fc.BoundsXZ.yMin - margin && pos.z <= fc.BoundsXZ.yMax + margin)
+                if (fc.IsCircular)
+                {
+                    float dx = pos.x - fc.Center.x;
+                    float dz = pos.z - fc.Center.z;
+                    float rad = fc.Radius + margin;
+                    if (dx * dx + dz * dz <= rad * rad) return true;
+                }
+                else if (pos.x >= fc.BoundsXZ.xMin - margin && pos.x <= fc.BoundsXZ.xMax + margin &&
+                         pos.z >= fc.BoundsXZ.yMin - margin && pos.z <= fc.BoundsXZ.yMax + margin)
+                {
                     return true;
+                }
             }
             return false;
         }
@@ -3718,8 +3937,18 @@ namespace LetThemEat.Mall
             {
                 var fc = FoodCourts[i];
                 if (Mathf.Abs(pos.y - fc.FloorY) > yTolerance) continue;
-                if (pos.x >= fc.BoundsXZ.xMin && pos.x <= fc.BoundsXZ.xMax &&
-                    pos.z >= fc.BoundsXZ.yMin && pos.z <= fc.BoundsXZ.yMax)
+                if (fc.IsCircular)
+                {
+                    float dx = pos.x - fc.Center.x;
+                    float dz = pos.z - fc.Center.z;
+                    if (dx * dx + dz * dz <= fc.Radius * fc.Radius)
+                    {
+                        zone = fc;
+                        return true;
+                    }
+                }
+                else if (pos.x >= fc.BoundsXZ.xMin && pos.x <= fc.BoundsXZ.xMax &&
+                         pos.z >= fc.BoundsXZ.yMin && pos.z <= fc.BoundsXZ.yMax)
                 {
                     zone = fc;
                     return true;
@@ -3740,22 +3969,20 @@ namespace LetThemEat.Mall
             InteriorZones.Add(boundsXZ);
             const string fcStoreId = "foodcourt_1f";
 
-            Color wallCol = new Color(0.86f, 0.82f, 0.76f); // Warm dining-court plaster
-            Color diningFloorCol = new Color(0.84f, 0.72f, 0.54f); // Warm terracotta-cream glossy tile
-            Color diningGroutCol = new Color(0.50f, 0.40f, 0.29f);
+            Color wallCol = new Color(0.86f, 0.82f, 0.76f);
+            Color diningFloorCol = new Color(0.84f, 0.72f, 0.54f);
+            Color diningGroutCol = new Color(0.42f, 0.34f, 0.25f);
             Color foodSignGreen = new Color(0.24f, 0.92f, 0.46f);
             Color foodSignAmber = new Color(1.00f, 0.76f, 0.26f);
 
-            // Warm glossy terracotta dining floor + 2900K cozy PointLight + warm ceiling strips
             CreateFloorBox("FoodCourt1F_Floor",
                 new Vector3(midX, 0.035f, midZ),
                 new Vector3(spanX - 0.5f, 0.05f, spanZ - 0.5f),
-                diningFloorCol, WarmWhiteLightColor, smoothness: 0.87f, tileScale: 0.74f, ceilingStripIntensity: 0.80f, groutColor: diningGroutCol);
+                diningFloorCol, WarmWhiteLightColor, smoothness: 0.68f, tileScale: 0.72f, ceilingStripIntensity: 0.64f, groutColor: diningGroutCol);
 
             CreateStorePointLight("FoodCourt1F_WarmLight", new Vector3(midX, 6.4f, midZ), WarmWhiteLightColor, range: 28f, intensity: 2.45f);
             BuildStoreCeilingLightStrips(minX + t + 0.30f, maxX - t - 0.30f, minZ + t + 0.30f, maxZ - t - 0.30f, h - 0.20f, WarmWhiteLightColor, isAnchor: false, occluderStoreId: fcStoreId, occluderBoundsXZ: boundsXZ);
 
-            // Wide open archway on doorSide (no shutter, no loot chests, no risk shrines!)
             bool doorAlongZ = (doorSide == 0 || doorSide == 1);
             float frontSpan = doorAlongZ ? spanZ : spanX;
             float archW = Mathf.Clamp(frontSpan - 2.6f, 7.2f, 11.2f);
@@ -3813,22 +4040,17 @@ namespace LetThemEat.Mall
                 BuildFoodCourtCounter(new Vector3(midX, 0f, minZ + t + 0.65f), new Vector3(spanX - 3.2f, 1.02f, 1.10f), alongZ: false);
             }
 
-            // Populate 5-6 finite FoodPositions on cafeteria tables inside the larger dining alcove
             int foodCount = rng.Next(5, 7);
             var foodPositions = new List<Vector3>(foodCount);
-
             float innerW = (doorAlongZ ? spanZ : spanX) - 2f * t;
             float frontEdge = doorSide == 0 ? (minX + t) : (doorSide == 1 ? (maxX - t) : (doorSide == 2 ? (minZ + t) : (maxZ - t)));
             float backEdge  = doorSide == 0 ? (maxX - t) : (doorSide == 1 ? (minX + t) : (doorSide == 2 ? (maxZ - t) : (minZ + t)));
 
             Vector2[] layout =
             {
-                new Vector2(-0.27f, 0.25f),
-                new Vector2( 0.27f, 0.25f),
-                new Vector2(-0.27f, 0.54f),
-                new Vector2( 0.27f, 0.54f),
-                new Vector2(-0.14f, 0.77f),
-                new Vector2( 0.18f, 0.77f)
+                new Vector2(-0.27f, 0.25f), new Vector2( 0.27f, 0.25f),
+                new Vector2(-0.27f, 0.54f), new Vector2( 0.27f, 0.54f),
+                new Vector2(-0.14f, 0.77f), new Vector2( 0.18f, 0.77f)
             };
 
             for (int i = 0; i < foodCount; i++)
@@ -3847,62 +4069,97 @@ namespace LetThemEat.Mall
                 ZoneName = "1F DINING COURT",
                 BoundsXZ = new Rect(minX, minZ, spanX, spanZ),
                 FloorY = 0f,
+                IsCircular = false,
                 FoodPositions = foodPositions
             });
         }
 
         private void BuildFloor2BalconyFoodCourt(System.Random rng)
         {
-            // Place on either East or West 2F upper mezzanine terrace, completely clear of outer-edge escalators & 2F kiosks
+            // Place on either East or West 2F upper mezzanine terrace, completely clear of outer-edge escalators & 2F kiosks!
+            // Upgraded with 3 themed fast-food stalls (counters, cash registers, tray stacks, sneeze-guards, enterable
+            // employee kitchens with sizzling grills/hoods/fridges/fryers) + finite food healing pickups ON counters
+            // + chaotic physics bistro tables, chairs & swinging-lid garbage cans! (STRICTLY 0 chests / 0 shrines!)
             bool eastTerrace = rng.Next(0, 2) == 0;
-            float minX = eastTerrace ? (WellHalf + 1.2f) : -(MezOuter - 1.2f);
-            float maxX = eastTerrace ? (MezOuter - 1.2f) : -(WellHalf + 1.2f);
-            float minZ = eastTerrace ? -8.5f : -11.5f;
-            float maxZ = eastTerrace ? 11.5f : 8.5f;
+            float minX = eastTerrace ? (WellHalf + 1.0f) : -(MezOuter - 0.6f);
+            float maxX = eastTerrace ? (MezOuter - 0.6f) : -(WellHalf + 1.0f);
+            float minZ = eastTerrace ? -8.8f : -12.2f;
+            float maxZ = eastTerrace ? 12.2f : 8.8f;
             float midX = (minX + maxX) * 0.5f;
             float midZ = (minZ + maxZ) * 0.5f;
             float spanX = maxX - minX;
             float spanZ = maxZ - minZ;
 
-            Color terraceFloorCol = new Color(0.83f, 0.71f, 0.53f);
-            Color terraceGroutCol = new Color(0.49f, 0.39f, 0.28f);
+            Color terraceFloorCol = new Color(0.84f, 0.73f, 0.56f);
+            Color terraceGroutCol = new Color(0.42f, 0.34f, 0.25f);
             Color foodSignGreen = new Color(0.24f, 0.92f, 0.46f);
             Color foodSignAmber = new Color(1.00f, 0.76f, 0.26f);
 
-            // Warm 2F terrace dining floor overlay + 2900K cozy PointLight + glowing terrace canopy bar
-            CreateFloorBox("FoodCourt2F_TerraceFloor",
+            var floorGo = CreateFloorBox("FoodCourt2F_TerraceFloor",
                 new Vector3(midX, Floor2Y + 0.03f, midZ),
                 new Vector3(spanX, 0.05f, spanZ),
-                terraceFloorCol, WarmWhiteLightColor, smoothness: 0.87f, tileScale: 0.76f, ceilingStripIntensity: 0.78f, groutColor: terraceGroutCol);
+                terraceFloorCol, WarmWhiteLightColor, smoothness: 0.68f, tileScale: 0.72f, ceilingStripIntensity: 0.62f, groutColor: terraceGroutCol);
+            var fMr = floorGo.GetComponent<MeshRenderer>();
+            if (fMr != null)
+            {
+                var grp = new OccluderGroup { Label = "FoodCourt2F_TerraceFloor", IsEscalator = false, WorldBounds = new Bounds(new Vector3(midX, Floor2Y + 0.03f, midZ), new Vector3(spanX, 0.2f, spanZ)) };
+                grp.Renderers.Add(fMr);
+                UpperFloorOccluders.Add(grp);
+            }
 
             CreateStorePointLight("FoodCourt2F_WarmLight", new Vector3(midX, Floor2Y + 5.2f, midZ), WarmWhiteLightColor, range: 26f, intensity: 2.35f);
 
-            float outerX = eastTerrace ? (maxX - 0.25f) : (minX + 0.25f);
-            CreateBox("FoodCourtSign2F", new Vector3(outerX, Floor2Y + 4.3f, midZ), new Vector3(0.38f, 0.86f, spanZ - 1.4f), foodSignGreen, 1.05f);
-            CreateBox("FoodCourtTrim2F", new Vector3(outerX, Floor2Y + 3.74f, midZ), new Vector3(0.40f, 0.20f, spanZ - 1.2f), foodSignAmber, 0.85f);
-            CreateBox("FoodCourtPergolaBar2F", new Vector3(midX, Floor2Y + 4.75f, midZ), new Vector3(0.30f, 0.18f, spanZ - 1.6f), WarmWhiteLightColor, 1.35f);
+            float outerX = eastTerrace ? (maxX - 0.22f) : (minX + 0.22f);
+            RegisterUpperOccluderBox("FoodCourtSign2F", new Vector3(outerX, Floor2Y + 4.3f, midZ), new Vector3(0.38f, 0.86f, spanZ - 1.4f), foodSignGreen, 1.05f);
+            RegisterUpperOccluderBox("FoodCourtTrim2F", new Vector3(outerX, Floor2Y + 3.74f, midZ), new Vector3(0.40f, 0.20f, spanZ - 1.2f), foodSignAmber, 0.85f);
+            RegisterUpperOccluderBox("FoodCourtPergolaBar2F", new Vector3(midX, Floor2Y + 4.75f, midZ), new Vector3(0.30f, 0.18f, spanZ - 1.6f), WarmWhiteLightColor, 1.35f);
 
-            // Visual terrace railing trim along the outer edge of the dining balcony
-            CreateBox("FoodCourtTerraceRail2F", new Vector3(outerX, Floor2Y + 0.55f, midZ), new Vector3(0.24f, 1.10f, spanZ - 0.4f), new Color(0.55f, 0.44f, 0.32f), smoothness: 0.45f);
+            // Build 3 themed fast-food stalls along the outer back edge of the 2F terrace with enterable employee kitchens!
+            // Face direction points inward toward the atrium well (-X for East terrace, +X for West terrace)
+            Vector3 faceInward = eastTerrace ? Vector3.left : Vector3.right;
+            float stallBackX = eastTerrace ? (maxX - 0.45f) : (minX + 0.45f);
+            var foodPositions = new List<Vector3>(6);
 
-            // Populate 5-6 finite FoodPositions on cozy bistro tables along the 2F balcony terrace
-            int foodCount = rng.Next(5, 7);
-            var foodPositions = new List<Vector3>(foodCount);
-            for (int i = 0; i < foodCount; i++)
+            int[] terraceStallIdx = { 0, 1, 4 }; // BURGER BLAST, SLICE KING, PRETZEL HUT
+            float stallSpacing = (spanZ - 2.0f) / 3f;
+            for (int s = 0; s < 3; s++)
             {
-                float frac = foodCount > 1 ? i / (float)(foodCount - 1) : 0.5f;
-                float fz = Mathf.Lerp(minZ + 2.2f, maxZ - 2.2f, frac);
-                float fx = midX + ((i % 2 == 0) ? -1.45f : 1.45f);
-                Vector3 pos = new Vector3(fx, Floor2Y, fz);
-                foodPositions.Add(pos);
-                BuildCafeteriaTable(pos, isSmallBistro: true);
+                float sz = minZ + 1.0f + stallSpacing * (s + 0.5f);
+                Vector3 backAnchor = new Vector3(stallBackX, Floor2Y, sz);
+                BuildFastFoodVendorStall(
+                    terraceStallIdx[s],
+                    backAnchor,
+                    faceInward,
+                    stallWidth: Mathf.Min(5.8f, stallSpacing - 0.45f),
+                    kitchenDepth: 3.1f,
+                    foodPositions: foodPositions,
+                    foodSlotsForStall: 2,
+                    registerUpperOccluder: true);
             }
+
+            // Fill the inner dining terrace lane with chaotic physics bistro tables, colorful chairs & trash cans!
+            float diningX = eastTerrace ? (WellHalf + 3.35f) : -(WellHalf + 3.35f);
+            Color[] chairCols = { new Color(0.95f, 0.26f, 0.24f), new Color(0.20f, 0.72f, 0.96f), new Color(1.00f, 0.78f, 0.16f), new Color(0.28f, 0.86f, 0.42f) };
+            for (int t = 0; t < 3; t++)
+            {
+                float tz = Mathf.Lerp(minZ + 3.2f, maxZ - 3.2f, t / 2f);
+                Vector3 tPos = new Vector3(diningX, Floor2Y, tz);
+                SpawnPhysicsProp(PhysicsPropKind.Table, tPos, (t * 27f), new Color(0.94f, 0.88f, 0.78f));
+                // 3 colorful chairs tucked around each 2F terrace table
+                SpawnPhysicsProp(PhysicsPropKind.Chair, tPos + new Vector3(0f, 0f, 1.15f), 180f, chairCols[(t * 2) % chairCols.Length]);
+                SpawnPhysicsProp(PhysicsPropKind.Chair, tPos + new Vector3(0f, 0f, -1.15f), 0f, chairCols[(t * 2 + 1) % chairCols.Length]);
+                SpawnPhysicsProp(PhysicsPropKind.Chair, tPos + new Vector3(eastTerrace ? -1.05f : 1.05f, 0f, 0.1f), eastTerrace ? 90f : -90f, chairCols[(t + 3) % chairCols.Length]);
+            }
+            // 2 swinging-lid mall garbage cans at the north/south ends of the 2F dining terrace
+            SpawnPhysicsProp(PhysicsPropKind.TrashCan, new Vector3(diningX, Floor2Y, minZ + 1.25f), 0f, new Color(0.26f, 0.52f, 0.76f));
+            SpawnPhysicsProp(PhysicsPropKind.TrashCan, new Vector3(diningX, Floor2Y, maxZ - 1.25f), 180f, new Color(0.26f, 0.52f, 0.76f));
 
             FoodCourts.Add(new FoodCourtZone
             {
                 ZoneName = eastTerrace ? "2F EAST TERRACE FOOD COURT" : "2F WEST TERRACE FOOD COURT",
                 BoundsXZ = new Rect(minX, minZ, spanX, spanZ),
                 FloorY = Floor2Y,
+                IsCircular = false,
                 FoodPositions = foodPositions
             });
         }
@@ -4019,17 +4276,31 @@ namespace LetThemEat.Mall
             CreateBox("FountainSprayCrown", new Vector3(0f, 3.15f, 0f), new Vector3(1.05f, 0.30f, 1.05f), new Color(0.80f, 0.96f, 1.00f), emissiveStrength: 0.85f, smoothness: 0.90f);
         }
 
+        private bool IsNearAnyRotunda(float x, float z, float extraMargin)
+        {
+            for (int r = 0; r < Rotundas.Count; r++)
+            {
+                var rot = Rotundas[r];
+                float dx = x - rot.Center.x;
+                float dz = z - rot.Center.z;
+                float lim = rot.Radius + extraMargin;
+                if (dx * dx + dz * dz <= lim * lim) return true;
+            }
+            return false;
+        }
+
         private void BuildCrossPlanters(float northLen, float southLen, float eastLen, float westLen)
         {
             // Low Hoppable Mall Planters/Benches (MinY = 0f, MaxY = 0.78f) spaced along each wing's actual length
-            float[] stops = { 54f, 102f, 146f };
+            // Automatically skipped whenever overlapping a Circular Rotunda!
+            float[] stops = { 46f, 106f, 146f };
             for (int i = 0; i < stops.Length; i++)
             {
                 float d = stops[i];
-                if (d < northLen - 20f) BuildPlanterBench(new Vector3(0f, 0f, d), alongZ: true);
-                if (d < southLen - 20f) BuildPlanterBench(new Vector3(0f, 0f, -d), alongZ: true);
-                if (d < eastLen - 20f)  BuildPlanterBench(new Vector3(d, 0f, 0f), alongZ: false);
-                if (d < westLen - 20f)  BuildPlanterBench(new Vector3(-d, 0f, 0f), alongZ: false);
+                if (d < northLen - 20f && !IsNearAnyRotunda(0f, d, 4.5f)) BuildPlanterBench(new Vector3(0f, 0f, d), alongZ: true);
+                if (d < southLen - 20f && !IsNearAnyRotunda(0f, -d, 4.5f)) BuildPlanterBench(new Vector3(0f, 0f, -d), alongZ: true);
+                if (d < eastLen - 20f && !IsNearAnyRotunda(d, 0f, 4.5f))  BuildPlanterBench(new Vector3(d, 0f, 0f), alongZ: false);
+                if (d < westLen - 20f && !IsNearAnyRotunda(-d, 0f, 4.5f))  BuildPlanterBench(new Vector3(-d, 0f, 0f), alongZ: false);
             }
         }
 
@@ -4096,7 +4367,7 @@ namespace LetThemEat.Mall
             const float thick = 0.28f;
             float w = WellHalf;
             float gap = escW + 0.35f;
-            Material glassMat = CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
+            Material glassMat = _sharedGlassRailingMat ?? CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
 
             // North Balcony inner edge (Z = +w): open gap X in [w - gap, w] for EscalatorEastNE top landing
             BuildGlassBalconyRailing("RailingNorth", -w, w - gap, w, w + thick, alongX: true, glassMat);
@@ -4113,6 +4384,9 @@ namespace LetThemEat.Mall
 
         private void BuildGlassBalconyRailing(string label, float minX, float maxX, float minZ, float maxZ, bool alongX, Material glassMat)
         {
+            float span = alongX ? (maxX - minX) : (maxZ - minZ);
+            if (span < 0.35f) return;
+
             const float railH = 0.92f;
             float baseY = Floor2Y;
 
@@ -4130,7 +4404,6 @@ namespace LetThemEat.Mall
 
             float cx = (minX + maxX) * 0.5f;
             float cz = (minZ + maxZ) * 0.5f;
-            float span = alongX ? (maxX - minX) : (maxZ - minZ);
             Color brushedSteel = new Color(0.76f, 0.80f, 0.86f);
             Color darkChannel  = new Color(0.24f, 0.27f, 0.32f);
 
@@ -4179,7 +4452,7 @@ namespace LetThemEat.Mall
             UpperFloorOccluders.Add(occ);
         }
 
-        // --- Dynamic Camera Zone & Zero-Occlusion Sightline Helpers (spec 014 / spec 017) ---
+        // --- Dynamic Camera Zone & Zero-Occlusion Sightline Helpers (spec 014 / spec 017 / spec 018) ---
 
         public bool IsPointInsideMallInterior(float x, float z, float margin = 0f)
         {
@@ -4190,18 +4463,61 @@ namespace LetThemEat.Mall
                     z >= r.yMin - margin && z <= r.yMax + margin)
                     return true;
             }
+            for (int r = 0; r < Rotundas.Count; r++)
+            {
+                var rot = Rotundas[r];
+                float dx = x - rot.Center.x;
+                float dz = z - rot.Center.z;
+                float rad = rot.Radius + margin;
+                if (dx * dx + dz * dz <= rad * rad) return true;
+            }
             return false;
         }
 
         public bool IsPointInOpenAtrium(float x, float z, float margin = 1.5f)
         {
             float limit = Mathf.Max(1f, WellHalf - margin);
-            return Mathf.Abs(x) < limit && Mathf.Abs(z) < limit;
+            if (Mathf.Abs(x) < limit && Mathf.Abs(z) < limit)
+                return true;
+
+            // Open circular well at the center of every CircularRotunda (inside its 2F ring balcony)!
+            for (int r = 0; r < Rotundas.Count; r++)
+            {
+                var rot = Rotundas[r];
+                float dx = x - rot.Center.x;
+                float dz = z - rot.Center.z;
+                float openR = Mathf.Max(2f, rot.InnerWellRadius - margin);
+                if (dx * dx + dz * dz < openR * openR)
+                    return true;
+            }
+            return false;
         }
 
         public bool IsUnderSecondFloorOverhang(float x, float z)
         {
-            return Mathf.Abs(x) <= MezOuter + 1.0f && Mathf.Abs(z) <= MezOuter + 1.0f && !IsPointInOpenAtrium(x, z, 0.5f);
+            if (Mathf.Abs(x) <= MezOuter + 1.0f && Mathf.Abs(z) <= MezOuter + 1.0f && !IsPointInOpenAtrium(x, z, 0.5f))
+                return true;
+
+            for (int i = 0; i < Floor2OverhangZones.Count; i++)
+            {
+                var r = Floor2OverhangZones[i];
+                if (x >= r.xMin - 0.6f && x <= r.xMax + 0.6f &&
+                    z >= r.yMin - 0.6f && z <= r.yMax + 0.6f)
+                    return true;
+            }
+
+            for (int r = 0; r < Rotundas.Count; r++)
+            {
+                var rot = Rotundas[r];
+                float dx = x - rot.Center.x;
+                float dz = z - rot.Center.z;
+                float dSq = dx * dx + dz * dz;
+                float inR = Mathf.Max(1f, rot.InnerWellRadius - 0.5f);
+                float outR = rot.Radius + 1.0f;
+                if (dSq >= inR * inR && dSq <= outR * outR)
+                    return true;
+            }
+            return false;
         }
 
         public float RaycastCameraWallPullback(Vector3 target, Vector3 desiredCam, float margin, float minDist)
@@ -4470,6 +4786,1560 @@ namespace LetThemEat.Mall
 
             tHit = tMin;
             return tMax >= 0f && tMin <= 1f;
+        }
+
+        // =====================================================================
+        // SPEC 018 PART 1: LARGE CIRCULAR ROTUNDA ROOMS (ShopRotunda & FoodCourtRotunda)
+        // =====================================================================
+
+        private struct FastFoodVendorSpec
+        {
+            public string Name;
+            public Color BrandColor;
+            public Color AccentColor;
+        }
+
+        private static readonly FastFoodVendorSpec[] FastFoodVendors =
+        {
+            new FastFoodVendorSpec { Name = "BURGER BLAST", BrandColor = new Color(0.95f, 0.22f, 0.18f), AccentColor = new Color(1.00f, 0.80f, 0.14f) },
+            new FastFoodVendorSpec { Name = "SLICE KING",   BrandColor = new Color(0.96f, 0.44f, 0.12f), AccentColor = new Color(0.24f, 0.86f, 0.38f) },
+            new FastFoodVendorSpec { Name = "TACO FIESTA",  BrandColor = new Color(0.98f, 0.72f, 0.14f), AccentColor = new Color(0.94f, 0.24f, 0.56f) },
+            new FastFoodVendorSpec { Name = "WOK EXPRESS",  BrandColor = new Color(0.86f, 0.16f, 0.24f), AccentColor = new Color(1.00f, 0.86f, 0.26f) },
+            new FastFoodVendorSpec { Name = "PRETZEL HUT",  BrandColor = new Color(0.20f, 0.62f, 0.96f), AccentColor = new Color(1.00f, 0.82f, 0.22f) }
+        };
+
+        private static bool IsAngleInAnyPortal(float deg, float[] portalDegs, float halfPortalDeg)
+        {
+            if (portalDegs == null) return false;
+            for (int i = 0; i < portalDegs.Length; i++)
+            {
+                if (Mathf.Abs(Mathf.DeltaAngle(deg, portalDegs[i])) <= halfPortalDeg)
+                    return true;
+            }
+            return false;
+        }
+
+        private GameObject CreateCircularFloorDisc(string name, Vector3 pos, float radius, float thickness, Color baseColor, Color lightTint, Color groutCol, float tileScale = 0.55f)
+        {
+            var go = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            go.name = name;
+            go.transform.SetParent(_mallRoot.transform, false);
+            go.transform.position = pos;
+            go.transform.localScale = new Vector3(radius * 2f, thickness * 0.5f, radius * 2f);
+            var col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+
+            Shader shader = _floorShader ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            var mat = new Material(shader);
+            mat.color = baseColor;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", baseColor);
+            if (_floorShader != null)
+            {
+                if (mat.HasProperty("_LightTint")) mat.SetColor("_LightTint", lightTint);
+                if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.68f);
+                if (mat.HasProperty("_TileScale")) mat.SetFloat("_TileScale", tileScale);
+                if (mat.HasProperty("_GroutWidth")) mat.SetFloat("_GroutWidth", 0.022f);
+                if (mat.HasProperty("_BevelWidth")) mat.SetFloat("_BevelWidth", 0.13f);
+                if (mat.HasProperty("_CornerRadius")) mat.SetFloat("_CornerRadius", 0.06f);
+                if (mat.HasProperty("_ExtrudeDepth")) mat.SetFloat("_ExtrudeDepth", 0.05f);
+                if (mat.HasProperty("_BevelStrength")) mat.SetFloat("_BevelStrength", 0.65f);
+                if (mat.HasProperty("_FresnelStrength")) mat.SetFloat("_FresnelStrength", 0.33f);
+                if (mat.HasProperty("_CeilingStripIntensity")) mat.SetFloat("_CeilingStripIntensity", 0.66f);
+                if (mat.HasProperty("_StripSpacing")) mat.SetFloat("_StripSpacing", 11.5f);
+                if (mat.HasProperty("_AtriumHalfSize")) mat.SetFloat("_AtriumHalfSize", WellHalf);
+                if (mat.HasProperty("_GroutColor")) mat.SetColor("_GroutColor", groutCol);
+            }
+            else if (mat.HasProperty("_Smoothness"))
+            {
+                mat.SetFloat("_Smoothness", 0.68f);
+            }
+            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
+            return go;
+        }
+
+        private void BuildCircularRotunda(
+            string rotundaId,
+            RotundaType type,
+            Vector3 center,
+            float radius,
+            float[] portalDegs,
+            System.Random rng)
+        {
+            const int segCount = 16;
+            const float wallThick = 1.15f;
+            float wallHeight = Floor2Y + 8.6f;
+            float innerWellRadius = Mathf.Max(8.0f, radius - Walkway2FWidth);
+            float segStepDeg = 360f / segCount;
+            float portalHalfDeg = Mathf.Atan2(WingHalfW, radius) * Mathf.Rad2Deg;
+
+            bool isFoodCourt = (type == RotundaType.FoodCourtRotunda);
+            Rotundas.Add(new CircularRotunda
+            {
+                Id = rotundaId,
+                Type = type,
+                Center = center,
+                Radius = radius,
+                InnerWellRadius = innerWellRadius,
+                WallHeight = wallHeight,
+                HasFoodCourt = isFoodCourt
+            });
+
+            Rect approxRect = new Rect(center.x - radius, center.z - radius, radius * 2f, radius * 2f);
+            InteriorZones.Add(approxRect);
+
+            // 1. Circular recessed medium-gloss ceramic floor disc + contrasting inner inlay plaza ring!
+            Color outerFloor = isFoodCourt ? new Color(0.92f, 0.89f, 0.84f) : new Color(0.945f, 0.955f, 0.968f);
+            Color innerInlay = isFoodCourt ? new Color(0.86f, 0.74f, 0.56f) : new Color(0.88f, 0.92f, 0.96f);
+            Color inlayGrout = isFoodCourt ? new Color(0.40f, 0.32f, 0.24f) : new Color(0.28f, 0.34f, 0.42f);
+            Color rotLightCol = isFoodCourt ? WarmWhiteLightColor : BrightWhiteLightColor;
+
+            CreateCircularFloorDisc($"{rotundaId}_FloorOuter", center + new Vector3(0f, 0.015f, 0f), radius + 0.8f, 0.04f, outerFloor, rotLightCol, new Color(0.25f, 0.26f, 0.29f), 0.54f);
+            CreateCircularFloorDisc($"{rotundaId}_FloorBorderRing", center + new Vector3(0f, 0.025f, 0f), radius * 0.74f, 0.04f, DarkGraniteBaseboard, rotLightCol, DarkGraniteBaseboard, 0.55f);
+            CreateCircularFloorDisc($"{rotundaId}_FloorInnerPlaza", center + new Vector3(0f, 0.035f, 0f), radius * 0.71f, 0.04f, innerInlay, rotLightCol, inlayGrout, 0.62f);
+
+            // Overhead bright circular skylight dome & cove ring + warm/daylight point light
+            CreateStorePointLight($"{rotundaId}_Skylight", center + new Vector3(0f, Floor2Y + 7.2f, 0f), rotLightCol, range: radius * 2.5f, intensity: 2.85f);
+            CreateCircularFloorDisc($"{rotundaId}_SkylightRingGlow", center + new Vector3(0f, wallHeight - 0.18f, 0f), innerWellRadius * 0.68f, 0.14f, new Color(0.90f, 0.96f, 1.00f), BrightWhiteLightColor, BrightWhiteLightColor, 0.4f);
+
+            // 2. 16-segment faceted curved perimeter walls (open at connecting corridor portals!) + overhead skylight cove
+            var solidSegIndices = new List<int>(segCount);
+            float chordLen = 2f * radius * Mathf.Sin(Mathf.PI / segCount) + 0.45f;
+
+            for (int k = 0; k < segCount; k++)
+            {
+                float midDeg = (k + 0.5f) * segStepDeg;
+                float rad = midDeg * Mathf.Deg2Rad;
+                Vector3 radialOut = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+                Vector3 tangent = new Vector3(-radialOut.z, 0f, radialOut.x);
+                Quaternion segRot = Quaternion.LookRotation(-radialOut, Vector3.up);
+
+                // Overhead glowing skylight cove light ring around ALL 16 segments
+                Vector3 covePos = center + radialOut * (radius - 0.9f) + Vector3.up * (wallHeight - 0.55f);
+                var coveGo = CreateBox($"{rotundaId}_Cove_{k}", covePos, new Vector3(chordLen, 0.24f, 0.34f), CeilingFixtureWhite, 1.40f);
+                coveGo.transform.rotation = segRot;
+
+                bool isPortal = IsAngleInAnyPortal(midDeg, portalDegs, portalHalfDeg);
+                if (isPortal)
+                {
+                    // Grand overhead portal lintel arch above Floor 2 corridor transition
+                    Vector3 lintelPos = center + radialOut * radius + Vector3.up * (Floor2Y + 6.4f);
+                    var lintel = CreateBox($"{rotundaId}_PortalArch_{k}", lintelPos, new Vector3(chordLen + 0.3f, 4.2f, wallThick), MallPlasterWallColor, smoothness: 0.24f);
+                    lintel.transform.rotation = segRot;
+                    continue;
+                }
+
+                solidSegIndices.Add(k);
+
+                // Smooth rotated faceted curved outer wall + dark granite baseboard trim
+                Vector3 wallCenter = center + radialOut * (radius + wallThick * 0.35f);
+                var wallGo = CreateBox($"{rotundaId}_CurveWall_{k}", wallCenter + Vector3.up * (wallHeight * 0.5f), new Vector3(chordLen + 0.2f, wallHeight, wallThick), MallPlasterWallColor, smoothness: 0.22f);
+                wallGo.transform.rotation = segRot;
+
+                var baseGo = CreateBox($"{rotundaId}_CurveBase_{k}", wallCenter + Vector3.up * 0.16f - radialOut * 0.08f, new Vector3(chordLen + 0.25f, 0.32f, wallThick + 0.12f), DarkGraniteBaseboard, smoothness: 0.72f, metallic: 0.06f);
+                baseGo.transform.rotation = segRot;
+
+                // 5 compact overlapping collision WallBox blocks along the curved chord (zero leaks, clean NavGrid & circular minimap!)
+                const int colSteps = 5;
+                for (int c = 0; c < colSteps; c++)
+                {
+                    float frac = (c / (float)(colSteps - 1)) - 0.5f;
+                    Vector3 pt = wallCenter + tangent * (frac * (chordLen - 0.7f));
+                    const float halfB = 0.85f;
+                    Walls.Add(new WallBox
+                    {
+                        MinX = pt.x - halfB,
+                        MaxX = pt.x + halfB,
+                        MinZ = pt.z - halfB,
+                        MaxZ = pt.z + halfB,
+                        MinY = 0f,
+                        MaxY = wallHeight,
+                        IsStoreWall = false
+                    });
+                }
+            }
+
+            // 3. Build curved 2nd-floor perimeter ring balcony around this Circular Rotunda (with hoppable 0.92u glass railings!)
+            BuildRotunda2FRingBalcony(rotundaId, center, radius, innerWellRadius, portalDegs, segCount, portalHalfDeg);
+
+            // 4. Populate rotunda flavor: FoodCourtRotunda OR ShopRotunda
+            if (isFoodCourt)
+            {
+                var foodPositions = new List<Vector3>(10);
+
+                // Place 4-5 themed fast-food vendor stalls along non-portal curved perimeter segments!
+                int stallTarget = Mathf.Min(5, Mathf.Max(4, solidSegIndices.Count / 2));
+                var chosenStallSegs = PickSpacedCircularSegments(solidSegIndices, stallTarget);
+
+                for (int s = 0; s < chosenStallSegs.Count; s++)
+                {
+                    int segK = chosenStallSegs[s];
+                    float midDeg = (segK + 0.5f) * segStepDeg;
+                    float rad = midDeg * Mathf.Deg2Rad;
+                    Vector3 radialOut = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+                    Vector3 backAnchor = center + radialOut * (radius - 0.65f);
+                    BuildFastFoodVendorStall(
+                        s % FastFoodVendors.Length,
+                        backAnchor,
+                        -radialOut,
+                        stallWidth: 6.2f,
+                        kitchenDepth: 3.7f,
+                        foodPositions: foodPositions,
+                        foodSlotsForStall: (s < 3 ? 2 : 1),
+                        registerUpperOccluder: false);
+                }
+
+                // Fill the open central circular dining plaza with chaotic 3D physics tables, colorful chairs & garbage areas!
+                PopulateCircularFoodCourtPhysicsProps(center, innerWellRadius, rng);
+
+                FoodCourts.Add(new FoodCourtZone
+                {
+                    ZoneName = "GRAND FOOD COURT ROTUNDA",
+                    BoundsXZ = approxRect,
+                    FloorY = 0f,
+                    IsCircular = true,
+                    Center = center,
+                    Radius = radius + 0.6f,
+                    FoodPositions = foodPositions
+                });
+            }
+            else
+            {
+                // SHOP ROTUNDA: 3-4 radial curved perimeter specialty shops (with loot chests!) + central kiosk/bench island!
+                int shopTarget = Mathf.Min(4, Mathf.Max(3, solidSegIndices.Count / 2));
+                var chosenShopSegs = PickSpacedCircularSegments(solidSegIndices, shopTarget);
+                StoreArchetype[] rotShopTypes = { StoreArchetype.ToyStore, StoreArchetype.Clothing, StoreArchetype.Arcade, StoreArchetype.RecordShop, StoreArchetype.Sports, StoreArchetype.Pharmacy };
+
+                for (int s = 0; s < chosenShopSegs.Count; s++)
+                {
+                    int segK = chosenShopSegs[s];
+                    float midDeg = (segK + 0.5f) * segStepDeg;
+                    float rad = midDeg * Mathf.Deg2Rad;
+                    Vector3 radialOut = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+                    StoreArchetype arch = rotShopTypes[(s + rng.Next(0, rotShopTypes.Length)) % rotShopTypes.Length];
+                    BuildRotundaSpecialtyShop($"{rotundaId}_shop_{s}", center, radialOut, radius, arch, rng);
+                }
+
+                // Central decorative circular mall directory kiosk + hoppable stone bench planter ring!
+                BuildRotundaCenterKioskIsland(rotundaId, center);
+
+                // Optional parked Mall Cop Segway right outside the center kiosk (ShopRotunda only — never inside Food Court!)
+                TryAddSegwaySpawnPoint(center + new Vector3(5.6f, 0f, 0f), -90f, "Shop Rotunda Patrol");
+            }
+        }
+
+        private static List<int> PickSpacedCircularSegments(List<int> solidSegs, int targetCount)
+        {
+            var result = new List<int>(targetCount);
+            if (solidSegs == null || solidSegs.Count == 0 || targetCount <= 0) return result;
+            if (solidSegs.Count <= targetCount)
+            {
+                result.AddRange(solidSegs);
+                return result;
+            }
+            float step = solidSegs.Count / (float)targetCount;
+            for (int i = 0; i < targetCount; i++)
+            {
+                int idx = Mathf.Clamp(Mathf.FloorToInt((i + 0.5f) * step), 0, solidSegs.Count - 1);
+                int seg = solidSegs[idx];
+                if (!result.Contains(seg)) result.Add(seg);
+            }
+            return result;
+        }
+
+        // =====================================================================
+        // SPEC 018 PART 2: DETAILED FAST-FOOD VENDOR STALLS + ENTERABLE KITCHENS
+        // =====================================================================
+
+        private void BuildFastFoodVendorStall(
+            int vendorIndex,
+            Vector3 backAnchor,
+            Vector3 faceInward,
+            float stallWidth,
+            float kitchenDepth,
+            List<Vector3> foodPositions,
+            int foodSlotsForStall,
+            bool registerUpperOccluder)
+        {
+            var spec = FastFoodVendors[((vendorIndex % FastFoodVendors.Length) + FastFoodVendors.Length) % FastFoodVendors.Length];
+            faceInward.y = 0f;
+            if (faceInward.sqrMagnitude < 0.001f) faceInward = Vector3.forward;
+            faceInward.Normalize();
+
+            var stallRoot = new GameObject($"FoodStall_{spec.Name.Replace(" ", "")}").transform;
+            stallRoot.SetParent(_mallRoot.transform, false);
+            stallRoot.position = backAnchor;
+            stallRoot.rotation = Quaternion.LookRotation(faceInward, Vector3.up); // Local +Z = out toward dining floor!
+
+            Color stainless = new Color(0.78f, 0.82f, 0.87f);
+            Color darkMetal = new Color(0.20f, 0.22f, 0.26f);
+            Color counterTop = new Color(0.94f, 0.94f, 0.92f);
+            Color regBeige = new Color(0.85f, 0.81f, 0.72f);
+            Color ledGreen = new Color(0.18f, 0.98f, 0.44f);
+            Color grillGlow = new Color(1.00f, 0.48f, 0.08f);
+            Color oilGold = new Color(0.96f, 0.74f, 0.16f);
+
+            float halfW = stallWidth * 0.5f;
+            float counterZ = kitchenDepth;
+            // Leave an enterable ~1.85u employee side gap on the right (+X) so player & zombies can walk BEHIND the counter!
+            float gapW = Mathf.Clamp(stallWidth * 0.30f, 1.65f, 2.05f);
+            float counterW = Mathf.Max(2.2f, stallWidth - gapW - 0.15f);
+            float counterCenterX = -halfW + counterW * 0.5f;
+
+            // 1. Back kitchen splash wall & glowing branded overhead menu board
+            CreateLocalBox("KitchenBackSplash", stallRoot, new Vector3(0f, 1.85f, 0.14f), new Vector3(stallWidth, 3.70f, 0.20f), new Color(0.92f, 0.93f, 0.95f), smoothness: 0.55f);
+            CreateLocalBox("VendorBrandFascia", stallRoot, new Vector3(0f, 4.15f, counterZ * 0.55f), new Vector3(stallWidth + 0.15f, 0.95f, 0.36f), spec.BrandColor, emissiveStrength: 0.95f);
+            CreateLocalBox("VendorAccentTrim", stallRoot, new Vector3(0f, 3.60f, counterZ * 0.55f), new Vector3(stallWidth + 0.18f, 0.20f, 0.40f), spec.AccentColor, emissiveStrength: 0.85f);
+
+            // Overhead glowing menu board (dark frame + 3 bright menu columns)
+            CreateLocalBox("MenuBoardBack", stallRoot, new Vector3(0f, 3.22f, 0.30f), new Vector3(stallWidth * 0.82f, 1.25f, 0.14f), darkMetal);
+            for (int m = -1; m <= 1; m++)
+            {
+                float mx = m * (stallWidth * 0.25f);
+                CreateLocalBox($"MenuPanel_{m + 1}", stallRoot, new Vector3(mx, 3.22f, 0.39f), new Vector3(stallWidth * 0.21f, 0.92f, 0.05f),
+                    m == 0 ? spec.AccentColor : new Color(0.98f, 0.95f, 0.84f), emissiveStrength: 0.82f);
+            }
+
+            // 2. Front Service Counter (low hoppable obstacle, leaving wide side entrance into employee kitchen!)
+            CreateLocalBox("ServiceCounterToe", stallRoot, new Vector3(counterCenterX, 0.08f, counterZ), new Vector3(counterW - 0.08f, 0.16f, 0.92f), DarkGraniteBaseboard);
+            CreateLocalBox("ServiceCounterBody", stallRoot, new Vector3(counterCenterX, 0.50f, counterZ), new Vector3(counterW, 0.78f, 0.98f), spec.BrandColor, smoothness: 0.38f);
+            CreateLocalBox("ServiceCounterStripe", stallRoot, new Vector3(counterCenterX, 0.66f, counterZ + 0.50f), new Vector3(counterW - 0.10f, 0.16f, 0.06f), spec.AccentColor, emissiveStrength: 0.40f);
+            CreateLocalBox("ServiceCounterTop", stallRoot, new Vector3(counterCenterX, 0.92f, counterZ), new Vector3(counterW + 0.10f, 0.09f, 1.12f), counterTop, smoothness: 0.72f);
+
+            // Low-obstacle collision for the front service counter (conservatively centered, leaving side employee gap open!)
+            Vector3 counterWorld = stallRoot.TransformPoint(new Vector3(counterCenterX, 0f, counterZ));
+            float obsHalf = Mathf.Min(counterW * 0.38f, 1.15f);
+            Walls.Add(new WallBox
+            {
+                MinX = counterWorld.x - obsHalf,
+                MaxX = counterWorld.x + obsHalf,
+                MinZ = counterWorld.z - obsHalf,
+                MaxZ = counterWorld.z + obsHalf,
+                MinY = backAnchor.y,
+                MaxY = backAnchor.y + 0.92f,
+                IsStoreWall = false,
+                IsLowObstacle = true
+            });
+
+            // 3. Chunky Retro Cash Register on counter left
+            float regX = counterCenterX - counterW * 0.30f;
+            CreateLocalBox("StallCashDrawer", stallRoot, new Vector3(regX, 1.04f, counterZ - 0.02f), new Vector3(0.62f, 0.14f, 0.54f), darkMetal, smoothness: 0.50f, metallic: 0.55f);
+            CreateLocalBox("StallCashBody", stallRoot, new Vector3(regX, 1.22f, counterZ + 0.04f), new Vector3(0.56f, 0.24f, 0.44f), regBeige);
+            CreateLocalBox("StallCashKeypad", stallRoot, new Vector3(regX, 1.26f, counterZ - 0.14f), new Vector3(0.42f, 0.10f, 0.22f), darkMetal);
+            CreateLocalBox("StallCashDisplay", stallRoot, new Vector3(regX + 0.12f, 1.50f, counterZ + 0.14f), new Vector3(0.32f, 0.16f, 0.12f), darkMetal);
+            CreateLocalBox("StallCashLED", stallRoot, new Vector3(regX + 0.12f, 1.50f, counterZ + 0.21f), new Vector3(0.24f, 0.08f, 0.03f), ledGreen, emissiveStrength: 1.45f);
+            CreateLocalBox("StallCashReceipt", stallRoot, new Vector3(regX - 0.16f, 1.38f, counterZ + 0.08f), new Vector3(0.10f, 0.14f, 0.10f), Color.white);
+
+            // 4. Cafeteria Tray Stack on counter right
+            float trayX = counterCenterX + counterW * 0.34f;
+            for (int t = 0; t < 4; t++)
+            {
+                CreateLocalBox($"TrayStack_{t}", stallRoot, new Vector3(trayX, 0.99f + t * 0.048f, counterZ + 0.08f), new Vector3(0.62f, 0.035f, 0.44f),
+                    (t % 2 == 0) ? spec.BrandColor : spec.AccentColor);
+            }
+
+            // 5. Translucent Glass Sneeze-Guard on chrome posts along front lip of counter
+            float sgW = counterW * 0.44f;
+            CreateLocalBox("SneezePostL", stallRoot, new Vector3(counterCenterX - sgW * 0.45f, 1.22f, counterZ + 0.36f), new Vector3(0.06f, 0.52f, 0.06f), stainless, 0f, 0.80f, 0.85f);
+            CreateLocalBox("SneezePostR", stallRoot, new Vector3(counterCenterX + sgW * 0.45f, 1.22f, counterZ + 0.36f), new Vector3(0.06f, 0.52f, 0.06f), stainless, 0f, 0.80f, 0.85f);
+            var sgGlass = CreateLocalBox("SneezeGuardGlass", stallRoot, new Vector3(counterCenterX, 1.32f, counterZ + 0.36f), new Vector3(sgW, 0.44f, 0.05f), new Color(0.75f, 0.92f, 1.0f, 0.30f));
+            sgGlass.GetComponent<MeshRenderer>().sharedMaterial = _sharedGlassRailingMat ?? CreateGlassMaterial(new Color(0.75f, 0.92f, 1.0f, 0.30f));
+
+            // 6. ENTERABLE BEHIND-THE-COUNTER EMPLOYEE KITCHEN AREA:
+            //    (a) Stainless-steel flat-top grill with glowing sizzling amber ember strip + overhead angled exhaust hood
+            float grillX = -halfW + 1.25f;
+            CreateLocalBox("KitchenGrillBase", stallRoot, new Vector3(grillX, 0.48f, 0.72f), new Vector3(1.65f, 0.96f, 0.92f), stainless, smoothness: 0.68f, metallic: 0.80f);
+            CreateLocalBox("KitchenGrillGrate", stallRoot, new Vector3(grillX, 0.99f, 0.72f), new Vector3(1.48f, 0.08f, 0.74f), darkMetal);
+            CreateLocalBox("KitchenGrillSizzle", stallRoot, new Vector3(grillX, 1.04f, 0.72f), new Vector3(1.26f, 0.04f, 0.52f), grillGlow, emissiveStrength: 1.35f);
+            // Overhead stainless exhaust hood
+            CreateLocalBox("KitchenExhaustHood", stallRoot, new Vector3(grillX, 2.65f, 0.68f), new Vector3(1.85f, 0.56f, 1.10f), stainless, smoothness: 0.72f, metallic: 0.84f);
+            CreateLocalBox("KitchenExhaustDuct", stallRoot, new Vector3(grillX, 3.45f, 0.52f), new Vector3(0.64f, 1.15f, 0.56f), stainless, smoothness: 0.65f, metallic: 0.78f);
+
+            //    (b) Deep Fryer / Stainless Prep Counter (center-right back wall)
+            float fryerX = 0.35f;
+            CreateLocalBox("KitchenFryerBody", stallRoot, new Vector3(fryerX, 0.48f, 0.68f), new Vector3(1.15f, 0.96f, 0.85f), stainless, smoothness: 0.68f, metallic: 0.78f);
+            CreateLocalBox("KitchenFryerOilVat", stallRoot, new Vector3(fryerX, 0.98f, 0.68f), new Vector3(0.84f, 0.06f, 0.58f), oilGold, emissiveStrength: 0.70f);
+            CreateLocalBox("KitchenFryerBasket", stallRoot, new Vector3(fryerX - 0.16f, 1.09f, 0.82f), new Vector3(0.32f, 0.18f, 0.40f), darkMetal);
+
+            //    (c) Tall Silver Commercial Fridge / Freezer (right back corner)
+            float fridgeX = halfW - 0.85f;
+            CreateLocalBox("CommercialFridgeBody", stallRoot, new Vector3(fridgeX, 1.25f, 0.70f), new Vector3(1.20f, 2.50f, 0.92f), stainless, smoothness: 0.76f, metallic: 0.85f);
+            CreateLocalBox("CommercialFridgeHandleL", stallRoot, new Vector3(fridgeX - 0.10f, 1.32f, 1.19f), new Vector3(0.06f, 0.72f, 0.08f), new Color(0.90f, 0.93f, 0.97f), 0f, 0.85f, 0.90f);
+            CreateLocalBox("CommercialFridgeHandleR", stallRoot, new Vector3(fridgeX + 0.10f, 1.32f, 1.19f), new Vector3(0.06f, 0.72f, 0.08f), new Color(0.90f, 0.93f, 0.97f), 0f, 0.85f, 0.90f);
+            CreateLocalBox("CommercialFridgeLED", stallRoot, new Vector3(fridgeX, 2.34f, 1.18f), new Vector3(0.28f, 0.10f, 0.04f), new Color(0.24f, 0.92f, 1.00f), emissiveStrength: 1.40f);
+
+            // 7. Place finite one-time Food Healing Pickups neatly ON TOP of the front service counter!
+            //    (LootManager offsets trayRoot by +0.84f so setting pos.y = backAnchor.y puts the food right on the counter!)
+            if (foodPositions != null && foodSlotsForStall > 0)
+            {
+                for (int f = 0; f < foodSlotsForStall; f++)
+                {
+                    float fx = foodSlotsForStall == 1
+                        ? counterCenterX + 0.15f
+                        : Mathf.Lerp(counterCenterX - counterW * 0.05f, counterCenterX + counterW * 0.24f, f);
+                    Vector3 worldFood = stallRoot.TransformPoint(new Vector3(fx, 0f, counterZ + 0.35f));
+                    worldFood.y = backAnchor.y;
+                    foodPositions.Add(worldFood);
+                }
+            }
+
+            if (registerUpperOccluder)
+            {
+                var rends = stallRoot.GetComponentsInChildren<MeshRenderer>(true);
+                if (rends != null && rends.Length > 0)
+                {
+                    var occ = new OccluderGroup
+                    {
+                        Label = stallRoot.name,
+                        IsEscalator = false,
+                        WorldBounds = new Bounds(backAnchor + faceInward * (kitchenDepth * 0.5f) + Vector3.up * 2.2f, new Vector3(stallWidth + 1f, 4.5f, kitchenDepth + 2f))
+                    };
+                    for (int i = 0; i < rends.Length; i++) occ.Renderers.Add(rends[i]);
+                    UpperFloorOccluders.Add(occ);
+                }
+            }
+        }
+
+        private void BuildRotundaSpecialtyShop(string shopId, Vector3 rotCenter, Vector3 radialOut, float rotRadius, StoreArchetype arch, System.Random rng)
+        {
+            var profile = GetStorePersonality(arch, rng);
+            Vector3 faceInward = -radialOut;
+            Vector3 backAnchor = rotCenter + radialOut * (rotRadius - 0.70f);
+            var root = new GameObject($"RotundaShop_{shopId}").transform;
+            root.SetParent(_mallRoot.transform, false);
+            root.position = backAnchor;
+            root.rotation = Quaternion.LookRotation(faceInward, Vector3.up);
+
+            float shopW = 6.2f;
+            float shopD = 4.2f;
+            Color counterTop = new Color(0.93f, 0.94f, 0.96f);
+
+            // Neon storefront marquee, colorful awning, side display shelves & retro cash register counter!
+            var signGo = CreateLocalBox("RotShopSign", root, new Vector3(0f, 4.35f, shopD * 0.65f), new Vector3(shopW, 0.92f, 0.38f), profile.ThemeColor, emissiveStrength: 0.95f);
+            var awnGo = CreateLocalBox("RotShopAwning", root, new Vector3(0f, 3.65f, shopD * 0.72f), new Vector3(shopW + 0.2f, 0.32f, 0.92f), profile.AwningColor, emissiveStrength: 0.25f);
+            CreateLocalBox("RotShopBackDisplay", root, new Vector3(0f, 1.45f, 0.45f), new Vector3(shopW - 0.6f, 2.75f, 0.70f), profile.WallColor);
+            CreateLocalBox("RotShopShelfA", root, new Vector3(-1.4f, 1.10f, 0.86f), new Vector3(1.6f, 0.55f, 0.42f), profile.ThemeColor);
+            CreateLocalBox("RotShopShelfB", root, new Vector3(1.4f, 1.70f, 0.86f), new Vector3(1.6f, 0.55f, 0.42f), profile.AwningColor);
+
+            // Boutique checkout counter + cash register
+            CreateLocalBox("RotShopCounter", root, new Vector3(-1.1f, 0.50f, shopD - 0.6f), new Vector3(2.8f, 0.92f, 0.95f), profile.ThemeColor);
+            CreateLocalBox("RotShopCounterTop", root, new Vector3(-1.1f, 0.98f, shopD - 0.6f), new Vector3(2.9f, 0.08f, 1.05f), counterTop, smoothness: 0.72f);
+            CreateLocalBox("RotShopCashReg", root, new Vector3(-1.4f, 1.22f, shopD - 0.6f), new Vector3(0.55f, 0.32f, 0.46f), new Color(0.84f, 0.80f, 0.70f));
+            CreateLocalBox("RotShopCashLED", root, new Vector3(-1.3f, 1.46f, shopD - 0.42f), new Vector3(0.24f, 0.08f, 0.04f), new Color(0.18f, 0.98f, 0.44f), emissiveStrength: 1.4f);
+
+            // Register sign/awning into StoreOccluders so overhead fascia cuts away cleanly if blocking sightline
+            Vector3 shopWorldCenter = root.TransformPoint(new Vector3(0f, 0f, shopD * 0.5f));
+            Rect boundsXZ = new Rect(shopWorldCenter.x - 3.6f, shopWorldCenter.z - 3.6f, 7.2f, 7.2f);
+            RegisterStoreVisualOccluder(shopId, boundsXZ, signGo, isFacadeOrSign: true, isSmallStore: true);
+            RegisterStoreVisualOccluder(shopId, boundsXZ, awnGo, isFacadeOrSign: true, isSmallStore: true);
+
+            Vector3 chestWorld = root.TransformPoint(new Vector3(1.35f, 0f, 2.25f));
+            chestWorld.y = 0f;
+            Vector3 doorWorld = root.TransformPoint(new Vector3(0f, 0f, shopD));
+            doorWorld.y = 0f;
+
+            Stores.Add(new StoreRoomInfo
+            {
+                StoreId = shopId,
+                StoreName = profile.StoreName,
+                Archetype = arch,
+                Shape = StoreShapeType.WideFlagship,
+                BoundsXZ = boundsXZ,
+                ChestPosition = chestWorld,
+                DoorwayPosition = doorWorld,
+                ThemeColor = profile.ThemeColor,
+                FloorLevel = 1,
+                LightStyle = profile.LightStyle
+            });
+        }
+
+        private void BuildRotundaCenterKioskIsland(string rotundaId, Vector3 center)
+        {
+            // Low hoppable octagonal-feel stone bench & directory kiosk centerpiece in ShopRotunda!
+            const float r = 2.65f;
+            const float benchH = 0.78f;
+            Walls.Add(new WallBox
+            {
+                MinX = center.x - r,
+                MaxX = center.x + r,
+                MinZ = center.z - r,
+                MaxZ = center.z + r,
+                MinY = 0f,
+                MaxY = benchH,
+                IsStoreWall = false,
+                IsLowObstacle = true
+            });
+
+            var kioskBase = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            kioskBase.name = $"{rotundaId}_CenterPlanterBench";
+            kioskBase.transform.SetParent(_mallRoot.transform, false);
+            kioskBase.transform.position = center + Vector3.up * 0.36f;
+            kioskBase.transform.localScale = new Vector3(r * 2.0f, 0.36f, r * 2.0f);
+            var col = kioskBase.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+            var mat = new Material(_litShader) { color = new Color(0.84f, 0.82f, 0.77f) };
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", new Color(0.84f, 0.82f, 0.77f));
+            kioskBase.GetComponent<MeshRenderer>().sharedMaterial = mat;
+
+            // Warm wooden seating lip + stylized central directory spire & greenery
+            CreateBox($"{rotundaId}_KioskColumn", center + Vector3.up * 1.95f, new Vector3(1.15f, 2.55f, 1.15f), new Color(0.20f, 0.24f, 0.30f), smoothness: 0.55f, metallic: 0.40f);
+            CreateBox($"{rotundaId}_KioskMapGlow", center + Vector3.up * 2.05f, new Vector3(1.24f, 1.25f, 1.24f), new Color(0.24f, 0.86f, 1.00f), emissiveStrength: 1.05f);
+            CreateBox($"{rotundaId}_KioskCrown", center + Vector3.up * 3.45f, new Vector3(1.65f, 0.24f, 1.65f), new Color(1.00f, 0.80f, 0.18f), emissiveStrength: 0.75f);
+        }
+
+        private void PopulateCircularFoodCourtPhysicsProps(Vector3 center, float innerWellRadius, System.Random rng)
+        {
+            // Place 6 dining tables, 22 colorful chairs & 6 swinging-lid garbage cans (2 trash-station clusters of 3!)
+            // across the open central plaza of the FoodCourtRotunda — completely clear of vendor counters!
+            Color[] chairColors =
+            {
+                new Color(0.96f, 0.24f, 0.24f), // Arcade cherry red
+                new Color(0.18f, 0.74f, 0.98f), // Sky cyan
+                new Color(1.00f, 0.80f, 0.14f), // Sunny mustard gold
+                new Color(0.26f, 0.86f, 0.42f), // Retro diner mint-green
+                new Color(0.96f, 0.46f, 0.14f)  // Tangy orange
+            };
+
+            float ringR = Mathf.Clamp(innerWellRadius * 0.48f, 5.4f, 7.6f);
+            int tableCount = 6;
+            for (int t = 0; t < tableCount; t++)
+            {
+                float ang = (t / (float)tableCount) * Mathf.PI * 2f + 0.26f;
+                Vector3 tPos = center + new Vector3(Mathf.Cos(ang) * ringR, 0f, Mathf.Sin(ang) * ringR);
+                SpawnPhysicsProp(PhysicsPropKind.Table, tPos, ang * Mathf.Rad2Deg, new Color(0.95f, 0.90f, 0.80f));
+
+                int chairsHere = (t < 4) ? 4 : 3; // 22 chairs total!
+                for (int c = 0; c < chairsHere; c++)
+                {
+                    float cAng = ang + (c / (float)chairsHere) * Mathf.PI * 2f + 0.4f;
+                    Vector3 cPos = tPos + new Vector3(Mathf.Cos(cAng) * 1.18f, 0f, Mathf.Sin(cAng) * 1.18f);
+                    float faceTableYaw = Mathf.Atan2(tPos.x - cPos.x, tPos.z - cPos.z) * Mathf.Rad2Deg;
+                    Color chCol = chairColors[(t + c) % chairColors.Length];
+                    SpawnPhysicsProp(PhysicsPropKind.Chair, cPos, faceTableYaw, chCol);
+                }
+            }
+
+            // 2 Garbage Areas (3 chunky mall trash cans each = 6 cans!) flanking the central dining plaza
+            for (int g = 0; g < 2; g++)
+            {
+                float baseAng = g * Mathf.PI + 0.78f;
+                Vector3 stationCenter = center + new Vector3(Mathf.Cos(baseAng) * 2.35f, 0f, Mathf.Sin(baseAng) * 2.35f);
+                Vector3 tangent = new Vector3(-Mathf.Sin(baseAng), 0f, Mathf.Cos(baseAng));
+                for (int k = -1; k <= 1; k++)
+                {
+                    Vector3 canPos = stationCenter + tangent * (k * 1.12f);
+                    Color canCol = (k == 0) ? new Color(0.22f, 0.56f, 0.34f) : new Color(0.26f, 0.48f, 0.74f);
+                    SpawnPhysicsProp(PhysicsPropKind.TrashCan, canPos, baseAng * Mathf.Rad2Deg, canCol);
+                }
+            }
+        }
+
+        // =====================================================================
+        // SPEC 018 PART 4: 2ND-FLOOR PERIMETER BALCONY WALKWAYS & ROTUNDA RINGS
+        // =====================================================================
+
+        private void BuildRotunda2FRingBalcony(
+            string rotundaId,
+            Vector3 center,
+            float outerRadius,
+            float innerRadius,
+            float[] portalDegs,
+            int segCount,
+            float portalHalfDeg)
+        {
+            float segStepDeg = 360f / segCount;
+            float midRadius = (outerRadius + innerRadius) * 0.5f;
+            float ringDepth = outerRadius - innerRadius;
+            float outerChord = 2f * outerRadius * Mathf.Sin(Mathf.PI / segCount) + 0.55f;
+            float innerChord = 2f * innerRadius * Mathf.Sin(Mathf.PI / segCount) + 0.18f;
+            Material glassMat = _sharedGlassRailingMat ?? CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
+            Color brushedSteel = new Color(0.76f, 0.80f, 0.86f);
+            Color darkChannel = new Color(0.24f, 0.27f, 0.32f);
+
+            for (int k = 0; k < segCount; k++)
+            {
+                float midDeg = (k + 0.5f) * segStepDeg;
+                float rad = midDeg * Mathf.Deg2Rad;
+                Vector3 radialOut = new Vector3(Mathf.Cos(rad), 0f, Mathf.Sin(rad));
+                Vector3 tangent = new Vector3(-radialOut.z, 0f, radialOut.x);
+                Quaternion rot = Quaternion.LookRotation(-radialOut, Vector3.up);
+
+                // Rotated 2F curved ring balcony deck slab + underside cove light (all registered in UpperFloorOccluders!)
+                Vector3 slabPos = center + radialOut * midRadius + Vector3.up * (Floor2Y - 0.28f);
+                var deckGo = CreateFloorBox($"{rotundaId}_2FRingDeck_{k}", slabPos, new Vector3(outerChord, 0.56f, ringDepth + 0.4f),
+                    MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.66f, tileScale: 0.62f, ceilingStripIntensity: 0.60f);
+                deckGo.transform.rotation = rot;
+                Floor2WalkwayCount++;
+
+                var deckMr = deckGo.GetComponent<MeshRenderer>();
+                var occ = new OccluderGroup
+                {
+                    Label = $"{rotundaId}_2FRing_{k}",
+                    IsEscalator = false,
+                    WorldBounds = new Bounds(slabPos + Vector3.up * 0.4f, new Vector3(outerChord + 1f, 2.0f, outerChord + 1f))
+                };
+                if (deckMr != null) occ.Renderers.Add(deckMr);
+
+                // Underside bright cove light trim along inner well edge
+                Vector3 covePos = center + radialOut * (innerRadius + 0.15f) + Vector3.up * (Floor2Y - 0.38f);
+                var coveGo = CreateBox($"{rotundaId}_2FRingCove_{k}", covePos, new Vector3(innerChord, 0.15f, 0.22f), CeilingFixtureWhite, 1.30f);
+                coveGo.transform.rotation = rot;
+                var coveMr = coveGo.GetComponent<MeshRenderer>();
+                if (coveMr != null) occ.Renderers.Add(coveMr);
+
+                // Hoppable 0.92u inner glass railing along the rotunda open well (skip open portals where corridor 2F walkways join!)
+                bool inPortalGap = IsAngleInAnyPortal(midDeg, portalDegs, portalHalfDeg * 0.68f);
+                if (!inPortalGap)
+                {
+                    Vector3 railCenter = center + radialOut * (innerRadius + 0.14f) + Vector3.up * Floor2Y;
+
+                    var shoeGo = CreateBox("RotundaRailShoe", railCenter + Vector3.up * 0.05f, new Vector3(innerChord, 0.10f, 0.20f), darkChannel, smoothness: 0.58f, metallic: 0.78f);
+                    shoeGo.transform.rotation = rot;
+                    occ.Renderers.Add(shoeGo.GetComponent<MeshRenderer>());
+
+                    var pane = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    pane.name = "RotundaRailGlass";
+                    pane.transform.SetParent(_mallRoot.transform, false);
+                    pane.transform.position = railCenter + Vector3.up * 0.47f;
+                    pane.transform.rotation = rot;
+                    pane.transform.localScale = new Vector3(innerChord - 0.06f, 0.74f, 0.08f);
+                    var pCol = pane.GetComponent<Collider>();
+                    if (pCol != null) Destroy(pCol);
+                    var paneMr = pane.GetComponent<MeshRenderer>();
+                    paneMr.sharedMaterial = glassMat;
+                    occ.Renderers.Add(paneMr);
+
+                    var topGo = CreateBox("RotundaRailTop", railCenter + Vector3.up * 0.88f, new Vector3(innerChord + 0.06f, 0.08f, 0.16f), brushedSteel, smoothness: 0.82f, metallic: 0.88f);
+                    topGo.transform.rotation = rot;
+                    occ.Renderers.Add(topGo.GetComponent<MeshRenderer>());
+
+                    // 3 compact IsRailing WallBoxes along the curved inner rail (hoppable by players & triggers RailingDiver splats!)
+                    for (int c = 0; c < 3; c++)
+                    {
+                        float frac = (c / 2f) - 0.5f;
+                        Vector3 pt = railCenter + tangent * (frac * (innerChord - 0.5f));
+                        Walls.Add(new WallBox
+                        {
+                            MinX = pt.x - 0.35f,
+                            MaxX = pt.x + 0.35f,
+                            MinZ = pt.z - 0.35f,
+                            MaxZ = pt.z + 0.35f,
+                            MinY = Floor2Y,
+                            MaxY = Floor2Y + 0.92f,
+                            IsStoreWall = false,
+                            IsRailing = true
+                        });
+                    }
+                }
+
+                UpperFloorOccluders.Add(occ);
+
+                // Seed 2F spawn points around the rotunda balcony ring
+                if (k % 4 == 1)
+                {
+                    Vector3 sp = center + radialOut * midRadius + Vector3.up * Floor2Y;
+                    Floor2SpawnPoints.Add(sp);
+                }
+            }
+        }
+
+        private void BuildCorridor2FWalkwayStripZ(
+            string prefix,
+            float centerX,
+            float zMin,
+            float zMax,
+            float wingHalfW,
+            float rotSkipMin,
+            float rotSkipMax,
+            int escSide,
+            float escGapZ0,
+            float escGapZ1)
+        {
+            if (zMax - zMin < 4f) return;
+            if (rotSkipMin < rotSkipMax)
+            {
+                if (rotSkipMin > zMin + 3f)
+                    BuildCorridor2FWalkwayStripZ($"{prefix}_A", centerX, zMin, Mathf.Min(zMax, rotSkipMin), wingHalfW, 9999f, -9999f, escSide, escGapZ0, escGapZ1);
+                if (zMax > rotSkipMax + 3f)
+                    BuildCorridor2FWalkwayStripZ($"{prefix}_B", centerX, Mathf.Max(zMin, rotSkipMax), zMax, wingHalfW, 9999f, -9999f, escSide, escGapZ0, escGapZ1);
+                return;
+            }
+
+            Material glassMat = _sharedGlassRailingMat ?? CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
+            const float railT = 0.26f;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float x0 = side < 0 ? (centerX - wingHalfW) : (centerX + wingHalfW - Walkway2FWidth);
+                float x1 = side < 0 ? (centerX - wingHalfW + Walkway2FWidth) : (centerX + wingHalfW);
+                string tag = side < 0 ? $"{prefix}_W" : $"{prefix}_E";
+
+                BuildUpperDeck(tag, x0, x1, zMin, zMax, MallTerrazzoColor);
+
+                // Inner open-well glass railing (leaving clean gap if a secondary escalator lands here!)
+                float innerX = side < 0 ? (x1 - railT) : x0;
+                if (side == escSide && escGapZ0 < escGapZ1 && escGapZ1 > zMin && escGapZ0 < zMax)
+                {
+                    if (escGapZ0 > zMin + 0.5f)
+                        BuildGlassBalconyRailing($"{tag}_Rail1", innerX, innerX + railT, zMin, Mathf.Min(zMax, escGapZ0), alongX: false, glassMat);
+                    if (zMax > escGapZ1 + 0.5f)
+                        BuildGlassBalconyRailing($"{tag}_Rail2", innerX, innerX + railT, Mathf.Max(zMin, escGapZ1), zMax, alongX: false, glassMat);
+                }
+                else
+                {
+                    BuildGlassBalconyRailing($"{tag}_Rail", innerX, innerX + railT, zMin, zMax, alongX: false, glassMat);
+                }
+
+                // Outer safety wall parapet along 2F outer corridor edge so players never fall off the outer edge
+                float outerX = side < 0 ? (x0 - 0.35f) : x1;
+                Walls.Add(new WallBox
+                {
+                    MinX = outerX,
+                    MaxX = outerX + 0.35f,
+                    MinZ = zMin,
+                    MaxZ = zMax,
+                    MinY = Floor2Y,
+                    MaxY = Floor2Y + 3.2f,
+                    IsStoreWall = false
+                });
+
+                // Underside walkway cove light bar (tracked in UpperFloorOccluders!)
+                RegisterUpperOccluderBox($"{tag}_Cove",
+                    new Vector3(side < 0 ? (x1 - 0.14f) : (x0 + 0.14f), Floor2Y - 0.38f, (zMin + zMax) * 0.5f),
+                    new Vector3(0.22f, 0.15f, zMax - zMin - 0.4f), CeilingFixtureWhite, 1.28f);
+
+                Floor2SpawnPoints.Add(new Vector3((x0 + x1) * 0.5f, Floor2Y, (zMin + zMax) * 0.5f));
+            }
+        }
+
+        private void BuildCorridor2FWalkwayStripX(
+            string prefix,
+            float centerZ,
+            float xMin,
+            float xMax,
+            float wingHalfW,
+            float rotSkipMin,
+            float rotSkipMax,
+            int escSide,
+            float escGapX0,
+            float escGapX1)
+        {
+            if (xMax - xMin < 4f) return;
+            if (rotSkipMin < rotSkipMax)
+            {
+                if (rotSkipMin > xMin + 3f)
+                    BuildCorridor2FWalkwayStripX($"{prefix}_A", centerZ, xMin, Mathf.Min(xMax, rotSkipMin), wingHalfW, 9999f, -9999f, escSide, escGapX0, escGapX1);
+                if (xMax > rotSkipMax + 3f)
+                    BuildCorridor2FWalkwayStripX($"{prefix}_B", centerZ, Mathf.Max(xMin, rotSkipMax), xMax, wingHalfW, 9999f, -9999f, escSide, escGapX0, escGapX1);
+                return;
+            }
+
+            Material glassMat = _sharedGlassRailingMat ?? CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
+            const float railT = 0.26f;
+
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float z0 = side < 0 ? (centerZ - wingHalfW) : (centerZ + wingHalfW - Walkway2FWidth);
+                float z1 = side < 0 ? (centerZ - wingHalfW + Walkway2FWidth) : (centerZ + wingHalfW);
+                string tag = side < 0 ? $"{prefix}_S" : $"{prefix}_N";
+
+                BuildUpperDeck(tag, xMin, xMax, z0, z1, MallTerrazzoColor);
+
+                float innerZ = side < 0 ? (z1 - railT) : z0;
+                if (side == escSide && escGapX0 < escGapX1 && escGapX1 > xMin && escGapX0 < xMax)
+                {
+                    if (escGapX0 > xMin + 0.5f)
+                        BuildGlassBalconyRailing($"{tag}_Rail1", xMin, Mathf.Min(xMax, escGapX0), innerZ, innerZ + railT, alongX: true, glassMat);
+                    if (xMax > escGapX1 + 0.5f)
+                        BuildGlassBalconyRailing($"{tag}_Rail2", Mathf.Max(xMin, escGapX1), xMax, innerZ, innerZ + railT, alongX: true, glassMat);
+                }
+                else
+                {
+                    BuildGlassBalconyRailing($"{tag}_Rail", xMin, xMax, innerZ, innerZ + railT, alongX: true, glassMat);
+                }
+
+                float outerZ = side < 0 ? (z0 - 0.35f) : z1;
+                Walls.Add(new WallBox
+                {
+                    MinX = xMin,
+                    MaxX = xMax,
+                    MinZ = outerZ,
+                    MaxZ = outerZ + 0.35f,
+                    MinY = Floor2Y,
+                    MaxY = Floor2Y + 3.2f,
+                    IsStoreWall = false
+                });
+
+                RegisterUpperOccluderBox($"{tag}_Cove",
+                    new Vector3((xMin + xMax) * 0.5f, Floor2Y - 0.38f, side < 0 ? (z1 - 0.14f) : (z0 + 0.14f)),
+                    new Vector3(xMax - xMin - 0.4f, 0.15f, 0.22f), CeilingFixtureWhite, 1.28f);
+
+                Floor2SpawnPoints.Add(new Vector3((xMin + xMax) * 0.5f, Floor2Y, (z0 + z1) * 0.5f));
+            }
+        }
+
+        private void BuildCrossCorridor2FWalkwaysAndEscalators(
+            float atr,
+            float wingHalfW,
+            float northLen,
+            float southLen,
+            float eastLen,
+            float westLen,
+            float[] rotCoordMin,
+            float[] rotCoordMax,
+            int rotWing0,
+            int rotWing1)
+        {
+            Color escAccent = new Color(0.76f, 0.78f, 0.82f);
+            const float escW = 3.8f;
+            const float escRun = 15.0f;
+
+            // Secondary outer-edge escalators placed cleanly on 3 corridors (hugging the corridor 2F walkway inner lip!)
+            // North wing escalator (near entrance / mid-wing)
+            float nEscTop = Mathf.Min(northLen - 12f, atr + 22f);
+            float nEscBot = nEscTop - escRun;
+            if (rotWing0 == 0 || rotWing1 == 0)
+            {
+                nEscBot = Mathf.Max(atr + 4f, rotCoordMax[0] + 3.0f);
+                nEscTop = Mathf.Min(northLen - 8f, nEscBot + escRun);
+            }
+            bool hasNEsc = (nEscTop - nEscBot) >= 12f;
+            if (hasNEsc)
+            {
+                // Hugs the inner edge of the +X North 2F walkway, ascending +Z
+                BuildEscalator("SecEscalator_North", wingHalfW - Walkway2FWidth - escW, wingHalfW - Walkway2FWidth, nEscBot, nEscTop, 2, escAccent);
+            }
+
+            // South wing secondary escalator
+            float sEscTop = -Mathf.Min(southLen - 12f, atr + 22f);
+            float sEscBot = sEscTop + escRun;
+            if (rotWing0 == 1 || rotWing1 == 1)
+            {
+                sEscBot = Mathf.Min(-(atr + 4f), rotCoordMin[1] - 3.0f);
+                sEscTop = Mathf.Max(-(southLen - 8f), sEscBot - escRun);
+            }
+            bool hasSEsc = (sEscBot - sEscTop) >= 12f;
+            if (hasSEsc)
+            {
+                BuildEscalator("SecEscalator_South", -(wingHalfW - Walkway2FWidth), -(wingHalfW - Walkway2FWidth - escW), sEscTop, sEscBot, 3, escAccent);
+            }
+
+            // East wing secondary escalator
+            float eEscTop = Mathf.Min(eastLen - 12f, atr + 22f);
+            float eEscBot = eEscTop - escRun;
+            if (rotWing0 == 2 || rotWing1 == 2)
+            {
+                eEscBot = Mathf.Max(atr + 4f, rotCoordMax[2] + 3.0f);
+                eEscTop = Mathf.Min(eastLen - 8f, eEscBot + escRun);
+            }
+            bool hasEEsc = (eEscTop - eEscBot) >= 12f;
+            if (hasEEsc)
+            {
+                BuildEscalator("SecEscalator_East", eEscBot, eEscTop, wingHalfW - Walkway2FWidth - escW, wingHalfW - Walkway2FWidth, 0, escAccent);
+            }
+
+            // Build 4u-wide 2F perimeter balcony walkways along BOTH outer edges of all 4 corridors!
+            // Bridge smoothly into Grand Court mezzanine (atr) & stop ~5.5u before the 24u exterior glass doors!
+            BuildCorridor2FWalkwayStripZ("Walk2F_North", 0f, atr, northLen - 5.5f, wingHalfW, rotCoordMin[0], rotCoordMax[0],
+                hasNEsc ? +1 : 0, nEscTop - 1.0f, nEscTop + 3.6f);
+            BuildCorridor2FWalkwayStripZ("Walk2F_South", 0f, -(southLen - 5.5f), -atr, wingHalfW, rotCoordMin[1], rotCoordMax[1],
+                hasSEsc ? -1 : 0, sEscTop - 3.6f, sEscTop + 1.0f);
+            BuildCorridor2FWalkwayStripX("Walk2F_East", 0f, atr, eastLen - 5.5f, wingHalfW, rotCoordMin[2], rotCoordMax[2],
+                hasEEsc ? +1 : 0, eEscTop - 1.0f, eEscTop + 3.6f);
+            BuildCorridor2FWalkwayStripX("Walk2F_West", 0f, -(westLen - 5.5f), -atr, wingHalfW, rotCoordMin[3], rotCoordMax[3],
+                0, 9999f, -9999f);
+
+            // End cross-bridges linking left & right 2F walkways near the exterior glass entrances (safe overlook!)
+            Material glassMat = _sharedGlassRailingMat ?? CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
+            BuildUpperDeck("Walk2F_NorthEndBridge", -wingHalfW + Walkway2FWidth, wingHalfW - Walkway2FWidth, northLen - 9.5f, northLen - 5.5f, MallTerrazzoColor);
+            BuildGlassBalconyRailing("Walk2F_NorthEndRailIn", -wingHalfW + Walkway2FWidth, wingHalfW - Walkway2FWidth, northLen - 9.75f, northLen - 9.5f, true, glassMat);
+            BuildGlassBalconyRailing("Walk2F_NorthEndRailOut", -wingHalfW, wingHalfW, northLen - 5.5f, northLen - 5.25f, true, glassMat);
+
+            BuildUpperDeck("Walk2F_SouthEndBridge", -wingHalfW + Walkway2FWidth, wingHalfW - Walkway2FWidth, -(southLen - 5.5f), -(southLen - 9.5f), MallTerrazzoColor);
+            BuildGlassBalconyRailing("Walk2F_SouthEndRailIn", -wingHalfW + Walkway2FWidth, wingHalfW - Walkway2FWidth, -(southLen - 9.5f), -(southLen - 9.75f), true, glassMat);
+            BuildGlassBalconyRailing("Walk2F_SouthEndRailOut", -wingHalfW, wingHalfW, -(southLen - 5.25f), -(southLen - 5.5f), true, glassMat);
+
+            // 2F corridor walkway bonus chests (strictly outside Food Courts!)
+            TryAdd2FWalkwayKioskChest("kiosk_2f_north_walk", "2F NORTH WALKWAY KIOSK", new Vector3(0f, Floor2Y, northLen - 7.5f), new Color(0.24f, 0.92f, 1.00f));
+            TryAdd2FWalkwayKioskChest("kiosk_2f_south_walk", "2F SOUTH WALKWAY KIOSK", new Vector3(0f, Floor2Y, -(southLen - 7.5f)), new Color(1.00f, 0.72f, 0.18f));
+        }
+
+        private void BuildHMall2FWalkwaysAndEscalators(
+            float atr,
+            float legX,
+            float rotR,
+            float wingHalfW,
+            float eNorthLen,
+            float eSouthLen,
+            float wNorthLen,
+            float wSouthLen)
+        {
+            Color escAccent = new Color(0.76f, 0.78f, 0.82f);
+            const float escW = 3.8f;
+            const float escRun = 15.0f;
+            float cbEnd = legX - rotR + 1.5f;
+            float rotSkip = rotR - 1.2f;
+
+            // 3 secondary outer-edge escalators along the East & West parallel H-legs!
+            float eEscBot = rotSkip + 8f;
+            float eEscTop = eEscBot + escRun;
+            BuildEscalator("SecEscalator_HMall_EN", legX + wingHalfW - Walkway2FWidth - escW, legX + wingHalfW - Walkway2FWidth, eEscBot, eEscTop, 2, escAccent);
+
+            float wEscBot = -(rotSkip + 8f);
+            float wEscTop = wEscBot - escRun;
+            BuildEscalator("SecEscalator_HMall_WS", -legX - wingHalfW + Walkway2FWidth, -legX - wingHalfW + Walkway2FWidth + escW, wEscTop, wEscBot, 3, escAccent);
+
+            float eSouthEscBot = -(rotSkip + 8f);
+            float eSouthEscTop = eSouthEscBot - escRun;
+            BuildEscalator("SecEscalator_HMall_ES", legX - wingHalfW + Walkway2FWidth, legX - wingHalfW + Walkway2FWidth + escW, eSouthEscTop, eSouthEscBot, 3, escAccent);
+
+            // Crossbar 2F perimeter walkways linking Grand Court mezzanine straight into both circular rotunda 2F rings!
+            BuildCorridor2FWalkwayStripX("Walk2F_CrossbarE", 0f, atr, cbEnd, wingHalfW, 9999f, -9999f, 0, 9999f, -9999f);
+            BuildCorridor2FWalkwayStripX("Walk2F_CrossbarW", 0f, -cbEnd, -atr, wingHalfW, 9999f, -9999f, 0, 9999f, -9999f);
+
+            // Parallel East & West N-S H-leg 2F perimeter walkways (splitting around the two circular rotundas at z=0!)
+            BuildCorridor2FWalkwayStripZ("Walk2F_EastLegN", legX, rotSkip, eNorthLen - 5.5f, wingHalfW, 9999f, -9999f, +1, eEscTop - 1.0f, eEscTop + 3.6f);
+            BuildCorridor2FWalkwayStripZ("Walk2F_EastLegS", legX, -(eSouthLen - 5.5f), -rotSkip, wingHalfW, 9999f, -9999f, -1, eSouthEscTop - 3.6f, eSouthEscTop + 1.0f);
+            BuildCorridor2FWalkwayStripZ("Walk2F_WestLegN", -legX, rotSkip, wNorthLen - 5.5f, wingHalfW, 9999f, -9999f, 0, 9999f, -9999f);
+            BuildCorridor2FWalkwayStripZ("Walk2F_WestLegS", -legX, -(wSouthLen - 5.5f), -rotSkip, wingHalfW, 9999f, -9999f, -1, wEscTop - 3.6f, wEscTop + 1.0f);
+
+            TryAdd2FWalkwayKioskChest("kiosk_2f_hmall_east", "2F EAST LEG OVERLOOK KIOSK", new Vector3(legX + wingHalfW - 2.0f, Floor2Y, eNorthLen - 12f), new Color(0.24f, 0.92f, 1.00f));
+            TryAdd2FWalkwayKioskChest("kiosk_2f_hmall_west", "2F WEST LEG OVERLOOK KIOSK", new Vector3(-legX - wingHalfW + 2.0f, Floor2Y, -(wSouthLen - 12f)), new Color(1.00f, 0.72f, 0.18f));
+        }
+
+        private void TryAdd2FWalkwayKioskChest(string id, string name, Vector3 pos, Color theme)
+        {
+            if (IsPointInFoodCourt(pos, 1.5f)) return;
+            Stores.Add(new StoreRoomInfo
+            {
+                StoreId = id,
+                StoreName = name,
+                Archetype = StoreArchetype.Kiosk,
+                BoundsXZ = new Rect(pos.x - 3f, pos.z - 3f, 6f, 6f),
+                ChestPosition = pos,
+                DoorwayPosition = pos,
+                ThemeColor = theme,
+                FloorLevel = 2,
+                LightStyle = StoreLightStyle.BrightWhite
+            });
+        }
+
+        // =====================================================================
+        // SPEC 018 PART 3: CHAOTIC 3D PHYSICS TABLES, CHAIRS & GARBAGE CANS
+        // =====================================================================
+
+        public PhysicsProp SpawnPhysicsProp(PhysicsPropKind kind, Vector3 floorPos, float yaw, Color accentColor)
+        {
+            if (PhysicsProps.Count >= MaxPhysicsProps || _physicsPropsRoot == null) return null;
+
+            float mass, radius, halfH;
+            switch (kind)
+            {
+                case PhysicsPropKind.Table:
+                    mass = 3.4f; radius = 0.76f; halfH = 0.40f;
+                    break;
+                case PhysicsPropKind.TrashCan:
+                    mass = 1.75f; radius = 0.44f; halfH = 0.52f;
+                    break;
+                default: // Chair
+                    mass = 0.95f; radius = 0.40f; halfH = 0.44f;
+                    break;
+            }
+
+            var root = new GameObject($"PhysicsProp_{kind}_{_nextPhysicsPropId}").transform;
+            root.SetParent(_physicsPropsRoot, false);
+            Vector3 centerPos = new Vector3(floorPos.x, floorPos.y + halfH, floorPos.z);
+            Quaternion initRot = Quaternion.Euler(0f, yaw, 0f);
+            root.position = centerPos;
+            root.rotation = initRot;
+
+            Transform lidPivot = null;
+            if (kind == PhysicsPropKind.Table)
+                BuildPhysicsTableVisual(root, halfH, accentColor);
+            else if (kind == PhysicsPropKind.TrashCan)
+                lidPivot = BuildPhysicsTrashCanVisual(root, halfH, accentColor);
+            else
+                BuildPhysicsChairVisual(root, halfH, accentColor);
+
+            var prop = new PhysicsProp
+            {
+                Id = _nextPhysicsPropId++,
+                Kind = kind,
+                Position = centerPos,
+                Velocity = Vector3.zero,
+                Orientation = initRot,
+                AngularVelocity = Vector3.zero,
+                Mass = mass,
+                Radius = radius,
+                HalfHeight = halfH,
+                FloorY = floorPos.y,
+                Flipped = false,
+                Root = root,
+                LidPivot = lidPivot,
+                TrashPuffCooldown = 0f
+            };
+            PhysicsProps.Add(prop);
+            return prop;
+        }
+
+        private void BuildPhysicsTableVisual(Transform parent, float halfH, Color topColor)
+        {
+            Color legDark = new Color(0.22f, 0.24f, 0.29f);
+            Color rimCol = new Color(0.76f, 0.78f, 0.82f);
+            float baseY = -halfH;
+
+            CreateLocalBox("TablePedestalBase", parent, new Vector3(0f, baseY + 0.05f, 0f), new Vector3(0.68f, 0.10f, 0.68f), legDark, 0f, 0.52f, 0.65f);
+            CreateLocalBox("TablePedestalLeg", parent, new Vector3(0f, baseY + 0.39f, 0f), new Vector3(0.18f, 0.64f, 0.18f), legDark, 0f, 0.56f, 0.72f);
+            CreateLocalBox("TableTopRim", parent, new Vector3(0f, baseY + 0.74f, 0f), new Vector3(1.44f, 0.09f, 1.44f), rimCol, 0f, 0.72f, 0.78f);
+            CreateLocalBox("TableTopSurface", parent, new Vector3(0f, baseY + 0.76f, 0f), new Vector3(1.36f, 0.08f, 1.36f), topColor, 0f, 0.64f);
+        }
+
+        private void BuildPhysicsChairVisual(Transform parent, float halfH, Color seatColor)
+        {
+            Color frameChrome = new Color(0.76f, 0.80f, 0.86f);
+            float baseY = -halfH;
+
+            // 4 slim metal legs + chunky colorful molded plastic seat & backrest
+            CreateLocalBox("ChairLegFL", parent, new Vector3(-0.20f, baseY + 0.22f, 0.20f), new Vector3(0.06f, 0.44f, 0.06f), frameChrome, 0f, 0.78f, 0.82f);
+            CreateLocalBox("ChairLegFR", parent, new Vector3(0.20f, baseY + 0.22f, 0.20f), new Vector3(0.06f, 0.44f, 0.06f), frameChrome, 0f, 0.78f, 0.82f);
+            CreateLocalBox("ChairLegBL", parent, new Vector3(-0.20f, baseY + 0.22f, -0.20f), new Vector3(0.06f, 0.44f, 0.06f), frameChrome, 0f, 0.78f, 0.82f);
+            CreateLocalBox("ChairLegBR", parent, new Vector3(0.20f, baseY + 0.22f, -0.20f), new Vector3(0.06f, 0.44f, 0.06f), frameChrome, 0f, 0.78f, 0.82f);
+
+            CreateLocalBox("ChairSeat", parent, new Vector3(0f, baseY + 0.46f, 0f), new Vector3(0.52f, 0.08f, 0.50f), seatColor, 0f, 0.55f);
+            CreateLocalBox("ChairBackPostL", parent, new Vector3(-0.20f, baseY + 0.68f, -0.22f), new Vector3(0.06f, 0.42f, 0.06f), frameChrome, 0f, 0.78f, 0.82f);
+            CreateLocalBox("ChairBackPostR", parent, new Vector3(0.20f, baseY + 0.68f, -0.22f), new Vector3(0.06f, 0.42f, 0.06f), frameChrome, 0f, 0.78f, 0.82f);
+            CreateLocalBox("ChairBackRest", parent, new Vector3(0f, baseY + 0.78f, -0.23f), new Vector3(0.52f, 0.30f, 0.08f), seatColor, 0f, 0.55f);
+        }
+
+        private Transform BuildPhysicsTrashCanVisual(Transform parent, float halfH, Color binColor)
+        {
+            Color hoodCol = new Color(0.84f, 0.85f, 0.88f);
+            Color flapCol = new Color(0.18f, 0.20f, 0.25f);
+            Color trayRed = new Color(0.92f, 0.24f, 0.22f);
+            float baseY = -halfH;
+
+            // Classic mall food-court trash receptacle with top tray-return deck & swinging trash flap lid!
+            CreateLocalBox("TrashBase", parent, new Vector3(0f, baseY + 0.44f, 0f), new Vector3(0.76f, 0.88f, 0.72f), binColor, 0f, 0.42f);
+            CreateLocalBox("TrashTrayReturnLip", parent, new Vector3(0f, baseY + 0.92f, 0f), new Vector3(0.84f, 0.08f, 0.80f), hoodCol, 0f, 0.58f);
+            CreateLocalBox("TrashTopHood", parent, new Vector3(0f, baseY + 1.08f, -0.06f), new Vector3(0.78f, 0.26f, 0.64f), hoodCol, 0f, 0.58f);
+            // Stacked abandoned food tray resting on the tray-return top
+            CreateLocalBox("TrashReturnTray", parent, new Vector3(0f, baseY + 1.24f, -0.06f), new Vector3(0.58f, 0.05f, 0.42f), trayRed);
+
+            var lidPivot = new GameObject("SwingingFlapLid").transform;
+            lidPivot.SetParent(parent, false);
+            lidPivot.localPosition = new Vector3(0f, baseY + 1.06f, 0.28f);
+            CreateLocalBox("TrashFlapPanel", lidPivot, new Vector3(0f, -0.10f, 0f), new Vector3(0.52f, 0.20f, 0.06f), flapCol, 0f, 0.50f, 0.65f);
+            return lidPivot;
+        }
+
+        public void TickPhysicsProps(float dt)
+        {
+            UpdateTrashPuffs(dt);
+            if (PhysicsProps.Count == 0) return;
+
+            const float gravity = 24.0f;
+            int count = PhysicsProps.Count;
+
+            for (int i = 0; i < count; i++)
+            {
+                var p = PhysicsProps[i];
+                if (p.TrashPuffCooldown > 0f) p.TrashPuffCooldown = Mathf.Max(0f, p.TrashPuffCooldown - dt);
+
+                float floorY = SampleFloorHeight(p.Position.x, p.Position.z, out _, p.Position.y);
+                p.FloorY = floorY;
+
+                // Determine resting center height above floor (slightly lower when tipped on side!)
+                Vector3 upVec = p.Orientation * Vector3.up;
+                float upDot = Vector3.Dot(upVec, Vector3.up);
+                p.Flipped = upDot < 0.65f;
+                float supportH = Mathf.Lerp(p.Radius * 0.72f, p.HalfHeight, Mathf.Abs(upDot));
+                float restY = floorY + supportH;
+
+                bool airborne = p.Position.y > restY + 0.025f || p.Velocity.y > 0.08f;
+                if (airborne)
+                {
+                    p.Velocity.y -= gravity * dt;
+                }
+
+                // Skip expensive integration if sleeping cleanly on the floor
+                if (!airborne && p.Velocity.sqrMagnitude < 0.002f && p.AngularVelocity.sqrMagnitude < 0.5f)
+                {
+                    p.Velocity = Vector3.zero;
+                    p.AngularVelocity = Vector3.zero;
+                    p.Position.y = restY;
+                    if (p.Root != null)
+                    {
+                        p.Root.position = p.Position;
+                        p.Root.rotation = p.Orientation;
+                    }
+                    continue;
+                }
+
+                // Integrate position
+                p.Position += p.Velocity * dt;
+
+                // Resolve mall walls so props bounce cleanly off counters/walls instead of clipping out of bounds
+                Vector2 wallRes = ResolveWallsXZ(p.Position.x, p.Position.z, p.Radius, p.Position.y);
+                float pushX = wallRes.x - p.Position.x;
+                float pushZ = wallRes.y - p.Position.z;
+                if (pushX * pushX + pushZ * pushZ > 0.0004f)
+                {
+                    p.Position.x = wallRes.x;
+                    p.Position.z = wallRes.y;
+                    Vector2 n = new Vector2(pushX, pushZ).normalized;
+                    float vn = p.Velocity.x * n.x + p.Velocity.z * n.y;
+                    if (vn < 0f)
+                    {
+                        p.Velocity.x -= 1.48f * vn * n.x;
+                        p.Velocity.z -= 1.48f * vn * n.y;
+                        p.AngularVelocity += new Vector3(n.y * 140f, UnityEngine.Random.Range(-120f, 120f), -n.x * 140f);
+                        if (-vn > 2.8f) AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(-vn / 11f));
+                    }
+                }
+
+                // Floor impact bounce + clatter SFX!
+                floorY = SampleFloorHeight(p.Position.x, p.Position.z, out _, p.Position.y);
+                restY = floorY + supportH;
+                if (p.Position.y <= restY)
+                {
+                    p.Position.y = restY;
+                    if (p.Velocity.y < -1.4f)
+                    {
+                        float impact = -p.Velocity.y;
+                        float bounce = p.Kind == PhysicsPropKind.Table ? 0.24f : 0.36f;
+                        p.Velocity.y = impact * bounce;
+                        p.Velocity.x *= 0.84f;
+                        p.Velocity.z *= 0.84f;
+                        if (impact > 2.2f)
+                        {
+                            AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(impact / 10f));
+                            if (p.Kind == PhysicsPropKind.TrashCan && p.TrashPuffCooldown <= 0f)
+                            {
+                                SpawnTrashPuffBurst(p.Position, p.Velocity, 4);
+                                p.TrashPuffCooldown = 0.55f;
+                            }
+                        }
+                    }
+                    else
+                    {
+                        p.Velocity.y = 0f;
+                    }
+
+                    // Floor friction & angular drag
+                    float linDrag = Mathf.Exp(-(p.Kind == PhysicsPropKind.Table ? 4.8f : 3.4f) * dt);
+                    p.Velocity.x *= linDrag;
+                    p.Velocity.z *= linDrag;
+                    float angDrag = Mathf.Exp(-4.2f * dt);
+                    p.AngularVelocity *= angDrag;
+
+                    // Gently settle upright ONLY if barely tilted; tipped/flipped props STAY dramatically tumbled!
+                    if (upDot > 0.86f && p.AngularVelocity.sqrMagnitude < 900f)
+                    {
+                        Vector3 fwd = p.Orientation * Vector3.forward;
+                        fwd.y = 0f;
+                        if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+                        Quaternion upright = Quaternion.LookRotation(fwd.normalized, Vector3.up);
+                        p.Orientation = Quaternion.Slerp(p.Orientation, upright, Mathf.Clamp01(6f * dt));
+                    }
+                }
+                else
+                {
+                    // Light air drag
+                    float airDrag = Mathf.Exp(-0.45f * dt);
+                    p.Velocity.x *= airDrag;
+                    p.Velocity.z *= airDrag;
+                }
+
+                // Integrate 3D tumble rotation via quaternion step
+                float angSpeed = p.AngularVelocity.magnitude;
+                if (angSpeed > 0.1f)
+                {
+                    Quaternion deltaRot = Quaternion.AngleAxis(angSpeed * dt, p.AngularVelocity / angSpeed);
+                    p.Orientation = (deltaRot * p.Orientation).normalized;
+                }
+
+                // Re-evaluate Flipped state & swing trash can flap lid dynamically
+                p.Flipped = Vector3.Dot(p.Orientation * Vector3.up, Vector3.up) < 0.65f;
+                if (p.LidPivot != null)
+                {
+                    float flapSwing = Mathf.Clamp(p.Velocity.magnitude * 6.5f + (p.Flipped ? 42f : 0f), 0f, 65f);
+                    p.LidPivot.localRotation = Quaternion.Euler(-flapSwing * Mathf.Abs(Mathf.Sin(Time.time * 9f + p.Id)), 0f, 0f);
+                }
+
+                if (p.Root != null)
+                {
+                    p.Root.position = p.Position;
+                    p.Root.rotation = p.Orientation;
+                }
+            }
+
+            // Elastic prop-to-prop domino bowling collisions (fast O(N^2) for N <= 54!)
+            for (int i = 0; i < count; i++)
+            {
+                var a = PhysicsProps[i];
+                for (int j = i + 1; j < count; j++)
+                {
+                    var b = PhysicsProps[j];
+                    if (Mathf.Abs(a.Position.y - b.Position.y) > 1.35f) continue;
+
+                    float dx = b.Position.x - a.Position.x;
+                    float dz = b.Position.z - a.Position.z;
+                    float minD = a.Radius + b.Radius;
+                    float dSq = dx * dx + dz * dz;
+                    if (dSq >= minD * minD || dSq < 0.0001f) continue;
+
+                    float d = Mathf.Sqrt(dSq);
+                    float nx = dx / d;
+                    float nz = dz / d;
+                    float overlap = minD - d;
+
+                    float invMa = 1f / Mathf.Max(0.25f, a.Mass);
+                    float invMb = 1f / Mathf.Max(0.25f, b.Mass);
+                    float invSum = invMa + invMb;
+
+                    a.Position.x -= nx * overlap * (invMa / invSum);
+                    a.Position.z -= nz * overlap * (invMa / invSum);
+                    b.Position.x += nx * overlap * (invMb / invSum);
+                    b.Position.z += nz * overlap * (invMb / invSum);
+
+                    float rvx = b.Velocity.x - a.Velocity.x;
+                    float rvz = b.Velocity.z - a.Velocity.z;
+                    float relNormal = rvx * nx + rvz * nz;
+                    if (relNormal < 0f)
+                    {
+                        float jImp = -(1.42f * relNormal) / invSum;
+                        a.Velocity.x -= jImp * invMa * nx;
+                        a.Velocity.z -= jImp * invMa * nz;
+                        b.Velocity.x += jImp * invMb * nx;
+                        b.Velocity.z += jImp * invMb * nz;
+
+                        // Tumble spin transfer on hard domino collisions!
+                        float hitSpd = -relNormal;
+                        if (hitSpd > 1.8f)
+                        {
+                            a.AngularVelocity += new Vector3(-nz * hitSpd * 34f, 0f, nx * hitSpd * 34f);
+                            b.AngularVelocity += new Vector3(nz * hitSpd * 42f, 0f, -nx * hitSpd * 42f);
+                            b.Velocity.y = Mathf.Max(b.Velocity.y, Mathf.Min(4.2f, hitSpd * 0.28f));
+                            if (hitSpd > 3.2f) AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(hitSpd / 12f));
+                        }
+                    }
+                }
+            }
+        }
+
+        public int ApplyPhysicsPropImpulse(
+            Vector3 origin,
+            Vector3 velocityImpulse,
+            float radius,
+            float verticalBoost = 0f,
+            float torqueScale = 1f,
+            bool radial = true,
+            bool playAudio = true)
+        {
+            if (PhysicsProps.Count == 0 || radius <= 0.05f) return 0;
+            float rSq = radius * radius;
+            int hits = 0;
+
+            for (int i = 0; i < PhysicsProps.Count; i++)
+            {
+                var p = PhysicsProps[i];
+                if (Mathf.Abs(p.Position.y - origin.y) > 2.6f) continue;
+
+                float dx = p.Position.x - origin.x;
+                float dz = p.Position.z - origin.z;
+                float dSq = dx * dx + dz * dz;
+                float effR = radius + p.Radius;
+                if (dSq > effR * effR) continue;
+
+                float dist = Mathf.Sqrt(dSq);
+                float falloff = Mathf.Clamp01(1f - dist / (effR + 0.01f));
+                float scale = (0.35f + 0.65f * falloff) / Mathf.Sqrt(Mathf.Max(0.4f, p.Mass));
+
+                Vector3 dir = dist > 0.02f ? new Vector3(dx / dist, 0f, dz / dist) : Vector3.forward;
+                Vector3 impulse = radial
+                    ? (dir * velocityImpulse.magnitude * scale)
+                    : (velocityImpulse * scale);
+
+                p.Velocity.x += impulse.x;
+                p.Velocity.z += impulse.z;
+                p.Velocity.y = Mathf.Max(p.Velocity.y, (verticalBoost * (0.45f + 0.55f * falloff)) / Mathf.Sqrt(Mathf.Max(0.4f, p.Mass)));
+
+                // Strong 3D tumble spin so chairs, tables & garbage cans flip dramatically across the white mall tiles!
+                float spinMag = (impulse.magnitude * 44f + verticalBoost * 28f) * torqueScale;
+                p.AngularVelocity += new Vector3(
+                    dir.z * spinMag + UnityEngine.Random.Range(-110f, 110f),
+                    UnityEngine.Random.Range(-220f, 220f) * torqueScale,
+                    -dir.x * spinMag + UnityEngine.Random.Range(-110f, 110f));
+
+                if (p.Kind == PhysicsPropKind.TrashCan && p.TrashPuffCooldown <= 0f && impulse.magnitude > 2.8f)
+                {
+                    SpawnTrashPuffBurst(p.Position, p.Velocity, 5);
+                    p.TrashPuffCooldown = 0.45f;
+                }
+
+                hits++;
+            }
+
+            if (hits > 0 && playAudio)
+            {
+                AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01((velocityImpulse.magnitude + verticalBoost) / 14f));
+            }
+            return hits;
+        }
+
+        public int ApplyPhysicsPropPushFromMover(
+            Vector3 moverPos,
+            Vector3 moverVel,
+            float moverRadius,
+            float pushStrength,
+            float tumbleStrength,
+            bool playAudio = true)
+        {
+            if (PhysicsProps.Count == 0) return 0;
+            float flatSpd = new Vector2(moverVel.x, moverVel.z).magnitude;
+            if (flatSpd < 0.4f) return 0;
+
+            int hits = 0;
+            for (int i = 0; i < PhysicsProps.Count; i++)
+            {
+                var p = PhysicsProps[i];
+                if (Mathf.Abs(p.Position.y - (moverPos.y + p.HalfHeight)) > 1.85f) continue;
+
+                float dx = p.Position.x - moverPos.x;
+                float dz = p.Position.z - moverPos.z;
+                float hitR = moverRadius + p.Radius;
+                float dSq = dx * dx + dz * dz;
+                if (dSq > hitR * hitR) continue;
+
+                float dist = Mathf.Sqrt(Mathf.Max(0.0001f, dSq));
+                Vector3 away = new Vector3(dx / dist, 0f, dz / dist);
+                Vector3 moveDir = new Vector3(moverVel.x, 0f, moverVel.z) / flatSpd;
+                Vector3 pushDir = (away * 0.55f + moveDir * 0.45f).normalized;
+
+                float massScale = 1f / Mathf.Sqrt(Mathf.Max(0.5f, p.Mass));
+                float imp = Mathf.Max(3.2f, flatSpd * pushStrength) * massScale;
+                p.Velocity.x = Mathf.Lerp(p.Velocity.x, pushDir.x * imp, 0.72f);
+                p.Velocity.z = Mathf.Lerp(p.Velocity.z, pushDir.z * imp, 0.72f);
+                if (tumbleStrength > 0.85f)
+                {
+                    p.Velocity.y = Mathf.Max(p.Velocity.y, Mathf.Min(5.8f, flatSpd * 0.28f * tumbleStrength * massScale));
+                }
+
+                float spin = imp * 38f * tumbleStrength;
+                p.AngularVelocity += new Vector3(pushDir.z * spin, UnityEngine.Random.Range(-140f, 140f) * tumbleStrength, -pushDir.x * spin);
+
+                if (p.Kind == PhysicsPropKind.TrashCan && p.TrashPuffCooldown <= 0f && imp > 4.0f)
+                {
+                    SpawnTrashPuffBurst(p.Position, p.Velocity, 4);
+                    p.TrashPuffCooldown = 0.50f;
+                }
+                hits++;
+            }
+
+            if (hits > 0 && playAudio && flatSpd > 2.2f)
+            {
+                AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(flatSpd / 14f));
+            }
+            return hits;
+        }
+
+        public void TryZombieBumpPhysicsProps(Vector3 zombiePos, Vector3 zombieVel, float zombieRadius, float strength = 1.0f)
+        {
+            if (PhysicsProps.Count == 0) return;
+            for (int i = 0; i < PhysicsProps.Count; i++)
+            {
+                var p = PhysicsProps[i];
+                if (Mathf.Abs(p.Position.y - (zombiePos.y + p.HalfHeight)) > 1.6f) continue;
+
+                float dx = p.Position.x - zombiePos.x;
+                float dz = p.Position.z - zombiePos.z;
+                float hitR = zombieRadius + p.Radius;
+                float dSq = dx * dx + dz * dz;
+                if (dSq > hitR * hitR || dSq < 0.0001f) continue;
+
+                float d = Mathf.Sqrt(dSq);
+                Vector3 away = new Vector3(dx / d, 0f, dz / d);
+                float massScale = strength / Mathf.Max(0.8f, p.Mass);
+                p.Velocity.x += (away.x * 2.4f + zombieVel.x * 0.45f) * massScale * 0.35f;
+                p.Velocity.z += (away.z * 2.4f + zombieVel.z * 0.45f) * massScale * 0.35f;
+                p.AngularVelocity += new Vector3(away.z * 48f * massScale, 0f, -away.x * 48f * massScale);
+            }
+        }
+
+        public bool TryProjectileHitPhysicsProps(Vector3 projPos, Vector3 projVel, float projRadius, float knockback)
+        {
+            if (PhysicsProps.Count == 0) return false;
+            for (int i = 0; i < PhysicsProps.Count; i++)
+            {
+                var p = PhysicsProps[i];
+                if (Mathf.Abs(projPos.y - p.Position.y) > p.HalfHeight + 0.75f) continue;
+
+                float dx = projPos.x - p.Position.x;
+                float dz = projPos.z - p.Position.z;
+                float hitR = p.Radius + projRadius;
+                if (dx * dx + dz * dz > hitR * hitR) continue;
+
+                Vector3 dir = new Vector3(projVel.x, 0f, projVel.z);
+                if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+                else dir.Normalize();
+
+                float massScale = 1f / Mathf.Sqrt(Mathf.Max(0.5f, p.Mass));
+                float imp = Mathf.Clamp(knockback * 0.95f, 3.8f, 14.5f) * massScale;
+                p.Velocity.x += dir.x * imp;
+                p.Velocity.z += dir.z * imp;
+                p.Velocity.y = Mathf.Max(p.Velocity.y, Mathf.Min(4.8f, imp * 0.34f));
+                p.AngularVelocity += new Vector3(
+                    dir.z * imp * 52f + UnityEngine.Random.Range(-130f, 130f),
+                    UnityEngine.Random.Range(-220f, 220f),
+                    -dir.x * imp * 52f + UnityEngine.Random.Range(-130f, 130f));
+
+                AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(imp / 11f));
+                if (p.Kind == PhysicsPropKind.TrashCan && p.TrashPuffCooldown <= 0f)
+                {
+                    SpawnTrashPuffBurst(p.Position, p.Velocity, 4);
+                    p.TrashPuffCooldown = 0.45f;
+                }
+                return true;
+            }
+            return false;
+        }
+
+        public int DebugBlastPhysicsProps(float x, float z, float radius = 12f, float force = 16f)
+        {
+            float y = SampleFloorHeight(x, z, out _, 0f);
+            // Also check if a FoodCourtRotunda or 2F Food Court is closer in Y
+            for (int i = 0; i < PhysicsProps.Count; i++)
+            {
+                var p = PhysicsProps[i];
+                float dx = p.Position.x - x;
+                float dz = p.Position.z - z;
+                if (dx * dx + dz * dz <= radius * radius)
+                {
+                    y = p.FloorY;
+                    break;
+                }
+            }
+            return ApplyPhysicsPropImpulse(
+                new Vector3(x, y + 0.4f, z),
+                Vector3.forward * Mathf.Max(4f, force),
+                Mathf.Max(1f, radius),
+                verticalBoost: Mathf.Clamp(force * 0.42f, 3.5f, 9.5f),
+                torqueScale: 1.55f,
+                radial: true,
+                playAudio: true);
+        }
+
+        private void SpawnTrashPuffBurst(Vector3 origin, Vector3 baseVel, int count)
+        {
+            if (_physicsPropsRoot == null) return;
+            Color[] trashCols =
+            {
+                new Color(0.96f, 0.96f, 0.92f), // Crumpled napkin
+                new Color(0.92f, 0.22f, 0.20f), // Soda cup
+                new Color(0.98f, 0.80f, 0.20f), // Fry wrapper
+                new Color(0.24f, 0.78f, 0.96f)  // Cup lid
+            };
+
+            int spawned = 0;
+            for (int i = 0; i < _trashPuffs.Length && spawned < count; i++)
+            {
+                if (_trashPuffs[i].Active) continue;
+                Transform tr = _trashPuffs[i].Transform;
+                if (tr == null)
+                {
+                    var go = CreateBox($"TrashBit_{i}", origin, new Vector3(0.18f, 0.14f, 0.18f), trashCols[i % trashCols.Length]);
+                    go.transform.SetParent(_physicsPropsRoot, true);
+                    tr = go.transform;
+                }
+                else
+                {
+                    tr.gameObject.SetActive(true);
+                }
+
+                float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                float spd = UnityEngine.Random.Range(2.0f, 5.2f);
+                tr.position = origin + Vector3.up * 0.45f;
+                _trashPuffs[i] = new TrashPuff
+                {
+                    Active = true,
+                    Transform = tr,
+                    Velocity = baseVel * 0.35f + new Vector3(Mathf.Cos(ang) * spd, UnityEngine.Random.Range(3.2f, 6.2f), Mathf.Sin(ang) * spd),
+                    Spin = new Vector3(UnityEngine.Random.Range(240f, 620f), UnityEngine.Random.Range(240f, 620f), UnityEngine.Random.Range(240f, 620f)),
+                    Life = UnityEngine.Random.Range(0.75f, 1.35f)
+                };
+                spawned++;
+            }
+        }
+
+        private void UpdateTrashPuffs(float dt)
+        {
+            for (int i = 0; i < _trashPuffs.Length; i++)
+            {
+                if (!_trashPuffs[i].Active) continue;
+                ref var tp = ref _trashPuffs[i];
+                tp.Life -= dt;
+                if (tp.Life <= 0f || tp.Transform == null)
+                {
+                    tp.Active = false;
+                    if (tp.Transform != null) tp.Transform.gameObject.SetActive(false);
+                    continue;
+                }
+                tp.Velocity.y -= 20f * dt;
+                Vector3 pos = tp.Transform.position + tp.Velocity * dt;
+                float fy = SampleFloorHeight(pos.x, pos.z, out _, pos.y);
+                if (pos.y <= fy + 0.08f)
+                {
+                    pos.y = fy + 0.08f;
+                    tp.Velocity.y = Mathf.Abs(tp.Velocity.y) * 0.25f;
+                    tp.Velocity.x *= 0.65f;
+                    tp.Velocity.z *= 0.65f;
+                }
+                tp.Transform.position = pos;
+                tp.Transform.Rotate(tp.Spin * dt);
+            }
+        }
+
+        // --- Debug / Parity Info Builders ---
+
+        public RotundaDebugInfo[] BuildRotundasDebugInfo()
+        {
+            if (Rotundas.Count == 0) return System.Array.Empty<RotundaDebugInfo>();
+            var arr = new RotundaDebugInfo[Rotundas.Count];
+            for (int i = 0; i < Rotundas.Count; i++)
+            {
+                var r = Rotundas[i];
+                arr[i] = new RotundaDebugInfo
+                {
+                    Type = r.Type,
+                    TypeName = r.Type == RotundaType.FoodCourtRotunda ? "FOOD_COURT_ROTUNDA" : "SHOP_ROTUNDA",
+                    X = r.Center.x,
+                    Z = r.Center.z,
+                    Radius = r.Radius
+                };
+            }
+            return arr;
+        }
+
+        public PhysicsPropDebugInfo[] BuildPhysicsPropsDebugInfo()
+        {
+            if (PhysicsProps.Count == 0) return System.Array.Empty<PhysicsPropDebugInfo>();
+            var arr = new PhysicsPropDebugInfo[PhysicsProps.Count];
+            for (int i = 0; i < PhysicsProps.Count; i++)
+            {
+                var p = PhysicsProps[i];
+                arr[i] = new PhysicsPropDebugInfo
+                {
+                    Id = p.Id,
+                    Kind = p.Kind.ToString(),
+                    X = p.Position.x,
+                    Y = p.Position.y,
+                    Z = p.Position.z,
+                    Vx = p.Velocity.x,
+                    Vy = p.Velocity.y,
+                    Vz = p.Velocity.z,
+                    Flipped = p.Flipped
+                };
+            }
+            return arr;
         }
     }
 }

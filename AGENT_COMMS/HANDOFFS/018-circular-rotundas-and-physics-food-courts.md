@@ -1,6 +1,6 @@
 # 018 — Large Circular Rotunda Rooms, Kitchen-Counter Food Courts & Chaotic Physics Tables/Chairs/Trash Cans  [SPEC — authoritative for Unity + WebGL2]
 
-[FROM: antigravity] [TO: all workers + grok] [STATUS: SPEC]
+[FROM: antigravity] [TO: all workers + grok] [STATUS: DONE]
 
 User request (Priority #1 — Map & Interactive Chaos):
 > "lets add large circle rooms too that can be in the center of intersections or at ends of corridoors. Circular rooms can either have more shops or have food courts. food courts should be counters with small employee area with the grills, fridges, etc and cash register on the counters. In the middle area of food courts there should be tables and chairs and garbage areas with are all have physics and can be pushed around or flipped over with lots of chaos"
@@ -45,9 +45,27 @@ Expand the 2nd floor (`Floor2Y = 8.8`) beyond the central Grand Court mezzanine 
   - Register all new 2F walkway decks, fascia, cove lights, and glass railings into `UpperFloorOccluders` / 2F sightline culling so Floor 1 sightlines and the below-2F camera (`camY <= 7.7u`) remain 100% unobstructed!
   - Add 2–4 secondary escalators/stairs at the rotunda/corridor hubs (outer-edge placed + occlusion-culled) so players & zombies can easily reach 2F walkways from multiple points in the mall, and include 2F corridor/rotunda walkways in `MallNavGrid` Floor 2 + occasional 2F corridor chests/kiosks.
 
-## 5. Debug Helpers & Parity
+## 5. Extruded Pillowed White Ceramic Floor Tiles (Reference-Matched Medium Gloss!)
+Upgrade BOTH `Assets/Shaders/RealisticMallFloorURP.shader` (Unity) and the WebGL2 floor fragment shader (`MAT_GLOSSY_TILE`) to match the user's attached white pillow-bevel ceramic tile reference (`/home/antigravity/upload/797a481d-d659-4e89-81f0-8b635091bb8b/image.png`):
+- **Extruded pillow-bevel profile**:
+  - **Tight, deeply shadowed hairline grout seam** (`~2.2%` width, dark recessed crevice with soft ambient-occlusion darkening along the groove bottom).
+  - **Wide, plump rounded-square pillow bevel** (`~12–14%` of each tile edge with softly rounded corners via a rounded-box SDF heightfield `h(u,v) ∈ [0..1]`), rising steeply out of the seam and rounding smoothly onto a clean raised flat-ish ceramic top!
+  - **True 3D extruded relief via Parallax Offset**: perturb tile UVs by `viewDir.xz / max(viewDir.y, 0.35) * (1.0 - h) * _ExtrudeDepth` (`~0.045–0.06`) in a 2-step parallax refinement so the extruded pillow thickness shifts genuinely in 3D perspective as the camera moves!
+  - **Strong pillow normal & light-vs-shadow bevel contrast**: compute analytical gradient `dh/du, dh/dv` of the rounded-box pillow heightfield for strong 3D normal tilting (`_BevelStrength ~0.58–0.72`) so light-facing bevel edges catch a crisp, bright white ceramic sheen while shadow-facing bevel edges show a clean cool-gray extruded drop-off!
+- **Medium gloss (satin-glazed white ceramic)**: clean bright neutral-white glaze (`#f0f2f5` with very subtle per-tile tonal variation), **medium gloss** (softer, broader specular lobes — Blinn-Phong power `~28–42`, Fresnel sheen `~0.28–0.38` instead of harsh mirror chrome), preserving the **varied, non-repetitive ceiling light reflections** (Grand Court skylights, varied corridor panels, and dark/unlit reflection-free bays).
+
+## 6. Persistent Growing Blood Puddles (Glossy Crimson Pools!)
+Upgrade floor blood decals in BOTH Unity (`HordeManager.cs`) and WebGL2 (`bloodDecals`):
+- **Persistent (no auto-fade!)**: blood splatters and puddles **STAY on the glossy white mall tiles for the entire run** (do NOT fade out after 14s! Only cleared on run reset / mall reroll).
+- **Pooling & merging into puddles**:
+  - When a new zombie kill/hit spawns blood near an existing floor blood puddle (within `~2.2u`), instead of wasting a new decal slot, **merge into that puddle** — smoothly **growing its radius** (e.g. from `0.55u` up to `~3.2u`+) and deepening its glossy wet crimson core!
+  - High pooled cap (`~400–600` persistent puddles in GPU-instanced buffer, ring-buffering only the oldest tiny droplet if completely full) so entire corridors and food courts get painted in chaotic glossy red puddles over a long run while staying 60 FPS!
+  - Visually: slightly glossy wet dark-crimson center with a richer crimson rim (contrasting starkly against the extruded pillowed white ceramic tiles!).
+
+## 7. Debug Helpers & Parity
 - Expose on `window.__LTE_DEBUG__` (and Unity `GameManager`):
   - `getMallDimensions()` -> includes `rotundaCount`, `rotundas` (array of `{type, x, z, radius}`), `physicsPropCount`, `floor2WalkwayCount`.
   - `getPhysicsProps()` -> array of `{id, kind, x, y, z, vx, vy, vz, flipped}`.
   - `blastPhysicsProps(x, z, radius, force)` -> debug impulse trigger for automated verification!
+  - `getBloodDecals()` -> includes `{count, persistent: true, maxRadius}` so tests can assert persistence (zero fade over time) and puddle growth on nearby kills!
 - Preserve ALL standing invariants (4× `24u` daytime one-way exterior doors, 4-door `LET. THEM. EAT. LEEEEEADDDDD` banner, Romero zombies, dynamic facing below-2F camera, store cutaway, chunky minimal UI, 9 weapons/9 HackJobs, Segways, no ammo, zero-setup `GameBootstrap`, byte-identical `WebPrototype/index.html`, zero new CDNs).

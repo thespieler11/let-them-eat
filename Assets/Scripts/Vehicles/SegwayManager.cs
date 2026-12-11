@@ -268,6 +268,18 @@ namespace LetThemEat.Vehicles
                     _lowBatBeepTimer = 0f;
                 }
 
+                // Segway ramming launches Food Court physics tables, chairs & garbage cans tumbling!
+                if (_mall != null && _mall.PhysicsProps.Count > 0 && horizSpeed > 0.8f)
+                {
+                    _mall.ApplyPhysicsPropPushFromMover(
+                        seg.Position,
+                        flatVel,
+                        Mathf.Max(0.95f, Config.rammingRadius),
+                        1.85f,
+                        1.55f,
+                        playAudio: true);
+                }
+
                 // Zombie ramming at speed (knockback + small damage, per-zombie cooldown, no damage to player)
                 if (horizSpeed >= Config.rammingMinSpeed && _horde != null)
                 {
@@ -283,7 +295,7 @@ namespace LetThemEat.Vehicles
                     if (ramHits > 0)
                     {
                         AudioSynth.Instance?.PlaySegwayRam();
-                        _player.ScreenShake = Mathf.Min(1.0f, _player.ScreenShake + 0.14f);
+                        _player.ScreenShake = Mathf.Min(0.50f, _player.ScreenShake + 0.12f);
                     }
                 }
 

@@ -33,6 +33,7 @@ namespace LetThemEat.Core
         private AudioClip _segwayDeadClip;
         private AudioClip _segwayRamClip;
         private AudioClip _segwayHumClip;
+        private AudioClip _propClatterClip;
         private AudioSource _segwayHumSource;
         private float _lastXpTime;
         private float _lastCoinClinkTime;
@@ -41,6 +42,7 @@ namespace LetThemEat.Core
         private float _lastBigSplatTime;
         private float _lastSegwayBeepTime;
         private float _lastSegwayRamTime;
+        private float _lastPropClatterTime;
 
         private void Awake()
         {
@@ -71,6 +73,7 @@ namespace LetThemEat.Core
             _segwayDeadClip = MakeSegwayDeadWahWah(0.68f, 0.62f);
             _segwayRamClip = MakeSegwayRamBonk(0.14f, 0.64f);
             _segwayHumClip = MakeSegwayHumLoop(0.50f, 0.40f);
+            _propClatterClip = MakePropClatter(0.19f, 0.60f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -183,6 +186,16 @@ namespace LetThemEat.Core
             _lastSegwayRamTime = Time.unscaledTime;
             _source.pitch = UnityEngine.Random.Range(0.88f, 1.16f);
             _source.PlayOneShot(_segwayRamClip, 0.56f);
+        }
+
+        public void PlayPropClatter(float intensity = 0.7f)
+        {
+            if (_propClatterClip == null || _source == null) return;
+            if (Time.unscaledTime - _lastPropClatterTime < 0.055f) return;
+            _lastPropClatterTime = Time.unscaledTime;
+            float vol = Mathf.Clamp(intensity, 0.22f, 1.0f) * 0.54f;
+            _source.pitch = UnityEngine.Random.Range(0.84f, 1.28f);
+            _source.PlayOneShot(_propClatterClip, vol);
         }
 
         public void UpdateSegwayHum(bool mounted, float speedRatio, float dt)
@@ -651,6 +664,40 @@ namespace LetThemEat.Core
                 data[i] = Mathf.Clamp((ping + click) * env * amp, -1f, 1f);
             }
             var clip = AudioClip.Create("coin_clink", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakePropClatter(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+            float prevRaw = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                // Crisp double-clack plastic/hollow-metal cafeteria chair & trash can tumble!
+                float hit1 = t < 0.42f ? Mathf.Pow(1f - t / 0.42f, 2.2f) : 0f;
+                float hit2 = (t >= 0.44f && t < 0.96f) ? Mathf.Pow(1f - (t - 0.44f) / 0.52f, 2.0f) * 0.72f : 0f;
+                float env = hit1 + hit2;
+
+                float fBase = t < 0.42f ? Mathf.Lerp(540f, 240f, t / 0.42f) : Mathf.Lerp(680f, 320f, Mathf.Clamp01((t - 0.44f) / 0.52f));
+                p1 += 2f * Mathf.PI * fBase / sr;
+                p2 += 2f * Mathf.PI * (fBase * 1.73f) / sr;
+                p3 += 2f * Mathf.PI * (fBase * 2.91f) / sr;
+
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                float crisp = raw - prevRaw * 0.58f;
+                prevRaw = raw;
+
+                float hollow = Mathf.Sin(p1) * 0.48f + Mathf.Sin(p2) * 0.30f + Mathf.Sin(p3) * 0.16f;
+                data[i] = Mathf.Clamp((hollow + crisp * 0.42f) * env * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("prop_clatter", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

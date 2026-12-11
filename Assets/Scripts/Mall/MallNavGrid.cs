@@ -4,8 +4,9 @@ using UnityEngine;
 namespace LetThemEat.Mall
 {
     /// <summary>
-    /// Fast 2D BFS Flow-Field over the procedural shopping mall so 1,000+ zombies
-    /// intelligently navigate concourses and funnel straight into store doorways to trap the player!
+    /// Fast 2-Floor BFS Flow-Field over the procedural shopping mall (Floor 1 concourses, stores,
+    /// Circular Rotundas + Floor 2 mezzanine, corridor-perimeter walkways & rotunda ring balconies
+    /// linked at all escalators) so 1,000+ Romero zombies navigate cleanly across both stories!
     /// </summary>
     public class MallNavGrid
     {
@@ -14,11 +15,15 @@ namespace LetThemEat.Mall
         public readonly float CellSize;
         public readonly float OriginX;
         public readonly float OriginZ;
+        private readonly float _floor2Y;
 
         private readonly bool[] _blocked;
+        private readonly bool[] _walkable2F;
+        private readonly bool[] _isEscalatorCell;
         private readonly int[] _dist;
         private readonly Vector2[] _flow;
-        private readonly Queue<int> _queue = new Queue<int>(8192);
+        private readonly Vector2[] _flow2F;
+        private readonly Queue<int> _queue = new Queue<int>(16384);
 
         public MallNavGrid(MallGenerator mall, float cellSize = 3.6f)
         {
@@ -28,29 +33,58 @@ namespace LetThemEat.Mall
             Height = Mathf.CeilToInt(span / cellSize);
             OriginX = -mall.HalfExtent;
             OriginZ = -mall.HalfExtent;
+            _floor2Y = mall.Floor2Y;
 
             int count = Width * Height;
             _blocked = new bool[count];
-            _dist = new int[count];
+            _walkable2F = new bool[count];
+            _isEscalatorCell = new bool[count];
+            _dist = new int[count * 2];
             _flow = new Vector2[count];
+            _flow2F = new Vector2[count];
+
+            float f2SampleY = _floor2Y + 0.5f;
 
             for (int gz = 0; gz < Height; gz++)
             {
                 for (int gx = 0; gx < Width; gx++)
                 {
+                    int idx = gz * Width + gx;
                     float wx = OriginX + (gx + 0.5f) * CellSize;
                     float wz = OriginZ + (gz + 0.5f) * CellSize;
-                    bool isWall = false;
+
+                    bool isWall1F = false;
+                    bool isWall2F = false;
                     for (int i = 0; i < mall.Walls.Count; i++)
                     {
-                        if (mall.Walls[i].IsLowObstacle) continue;
-                        if (mall.Walls[i].BlocksAtHeight(0.5f) && mall.Walls[i].ContainsXZ(wx, wz, 0.35f))
+                        var w = mall.Walls[i];
+                        if (w.IsLowObstacle) continue;
+                        if (!isWall1F && w.BlocksAtHeight(0.5f) && w.ContainsXZ(wx, wz, 0.35f))
+                            isWall1F = true;
+                        if (!isWall2F && !w.IsRailing && w.BlocksAtHeight(f2SampleY) && w.ContainsXZ(wx, wz, 0.35f))
+                            isWall2F = true;
+                    }
+                    _blocked[idx] = isWall1F;
+
+                    // Check Floor 2 deck & circular rotunda 2F ring balcony walkability + escalator links
+                    bool onDeck2F = mall.IsWalkableOnFloor2(wx, wz);
+                    bool onEscalator = false;
+                    for (int r = 0; r < mall.Ramps.Count; r++)
+                    {
+                        var rp = mall.Ramps[r];
+                        if (rp.AscendDir >= 0)
                         {
-                            isWall = true;
-                            break;
+                            if (wx >= rp.MinX - CellSize * 0.55f && wx <= rp.MaxX + CellSize * 0.55f &&
+                                wz >= rp.MinZ - CellSize * 0.55f && wz <= rp.MaxZ + CellSize * 0.55f)
+                            {
+                                onEscalator = true;
+                                break;
+                            }
                         }
                     }
-                    _blocked[gz * Width + gx] = isWall;
+
+                    _isEscalatorCell[idx] = onEscalator;
+                    _walkable2F[idx] = (onDeck2F || onEscalator) && !isWall2F;
                 }
             }
         }
@@ -58,68 +92,143 @@ namespace LetThemEat.Mall
         public void RebuildFlowField(Vector3 targetWorldPos)
         {
             int count = Width * Height;
-            for (int i = 0; i < count; i++) _dist[i] = int.MaxValue;
+            int total = count * 2;
+            for (int i = 0; i < total; i++) _dist[i] = int.MaxValue;
 
             int tx = WorldToGridX(targetWorldPos.x);
             int tz = WorldToGridZ(targetWorldPos.z);
-            int startIdx = tz * Width + tx;
+            int baseIdx = tz * Width + tx;
+            bool targetOn2F = targetWorldPos.y >= (_floor2Y - 1.5f) && _walkable2F[baseIdx];
+            int startIdx = targetOn2F ? (count + baseIdx) : baseIdx;
 
             _queue.Clear();
             _dist[startIdx] = 0;
             _queue.Enqueue(startIdx);
 
+            // Also seed nearest walkable neighbor if player is right on a railing/wall edge
+            if (!targetOn2F && _blocked[baseIdx])
+            {
+                TryEnqueueFloor1(tx + 1, tz, 1);
+                TryEnqueueFloor1(tx - 1, tz, 1);
+                TryEnqueueFloor1(tx, tz + 1, 1);
+                TryEnqueueFloor1(tx, tz - 1, 1);
+            }
+
             while (_queue.Count > 0)
             {
                 int cur = _queue.Dequeue();
-                int cx = cur % Width;
-                int cz = cur / Width;
+                bool is2F = cur >= count;
+                int local = is2F ? (cur - count) : cur;
+                int cx = local % Width;
+                int cz = local / Width;
                 int nextDist = _dist[cur] + 1;
 
-                TryEnqueue(cx + 1, cz, nextDist);
-                TryEnqueue(cx - 1, cz, nextDist);
-                TryEnqueue(cx, cz + 1, nextDist);
-                TryEnqueue(cx, cz - 1, nextDist);
+                if (!is2F)
+                {
+                    TryEnqueueFloor1(cx + 1, cz, nextDist);
+                    TryEnqueueFloor1(cx - 1, cz, nextDist);
+                    TryEnqueueFloor1(cx, cz + 1, nextDist);
+                    TryEnqueueFloor1(cx, cz - 1, nextDist);
+
+                    if (_isEscalatorCell[local] && _walkable2F[local])
+                    {
+                        int upIdx = count + local;
+                        if (_dist[upIdx] > nextDist)
+                        {
+                            _dist[upIdx] = nextDist;
+                            _queue.Enqueue(upIdx);
+                        }
+                    }
+                }
+                else
+                {
+                    TryEnqueueFloor2(cx + 1, cz, nextDist, count);
+                    TryEnqueueFloor2(cx - 1, cz, nextDist, count);
+                    TryEnqueueFloor2(cx, cz + 1, nextDist, count);
+                    TryEnqueueFloor2(cx, cz - 1, nextDist, count);
+
+                    if (_isEscalatorCell[local] && !_blocked[local])
+                    {
+                        if (_dist[local] > nextDist)
+                        {
+                            _dist[local] = nextDist;
+                            _queue.Enqueue(local);
+                        }
+                    }
+                }
             }
 
-            // Compute smooth flow vectors pointing downhill toward the player
+            // Compute smooth flow vectors for Floor 1 and Floor 2
             for (int gz = 0; gz < Height; gz++)
             {
                 for (int gx = 0; gx < Width; gx++)
                 {
                     int idx = gz * Width + gx;
+
+                    // Floor 1 flow
                     if (_blocked[idx])
                     {
                         _flow[idx] = Vector2.zero;
-                        continue;
                     }
-
-                    int bestD = _dist[idx];
-                    float vx = 0f, vz = 0f;
-                    for (int dz = -1; dz <= 1; dz++)
+                    else
                     {
-                        for (int dx = -1; dx <= 1; dx++)
+                        int bestD = _dist[idx];
+                        float vx = 0f, vz = 0f;
+                        for (int dz = -1; dz <= 1; dz++)
                         {
-                            if (dx == 0 && dz == 0) continue;
-                            int nx = gx + dx, nz = gz + dz;
-                            if (nx < 0 || nx >= Width || nz < 0 || nz >= Height) continue;
-                            int nIdx = nz * Width + nx;
-                            if (_blocked[nIdx]) continue;
-                            if (_dist[nIdx] < bestD)
+                            for (int dx = -1; dx <= 1; dx++)
                             {
-                                bestD = _dist[nIdx];
-                                vx = dx;
-                                vz = dz;
+                                if (dx == 0 && dz == 0) continue;
+                                int nx = gx + dx, nz = gz + dz;
+                                if (nx < 0 || nx >= Width || nz < 0 || nz >= Height) continue;
+                                int nIdx = nz * Width + nx;
+                                if (_blocked[nIdx]) continue;
+                                if (_dist[nIdx] < bestD)
+                                {
+                                    bestD = _dist[nIdx];
+                                    vx = dx;
+                                    vz = dz;
+                                }
                             }
                         }
+                        float len = Mathf.Sqrt(vx * vx + vz * vz);
+                        _flow[idx] = len > 0.001f ? new Vector2(vx / len, vz / len) : Vector2.zero;
                     }
 
-                    float len = Mathf.Sqrt(vx * vx + vz * vz);
-                    _flow[idx] = len > 0.001f ? new Vector2(vx / len, vz / len) : Vector2.zero;
+                    // Floor 2 flow
+                    if (!_walkable2F[idx])
+                    {
+                        _flow2F[idx] = Vector2.zero;
+                    }
+                    else
+                    {
+                        int bestD = _dist[count + idx];
+                        float vx = 0f, vz = 0f;
+                        for (int dz = -1; dz <= 1; dz++)
+                        {
+                            for (int dx = -1; dx <= 1; dx++)
+                            {
+                                if (dx == 0 && dz == 0) continue;
+                                int nx = gx + dx, nz = gz + dz;
+                                if (nx < 0 || nx >= Width || nz < 0 || nz >= Height) continue;
+                                int nIdx = nz * Width + nx;
+                                if (!_walkable2F[nIdx]) continue;
+                                if (_dist[count + nIdx] < bestD)
+                                {
+                                    bestD = _dist[count + nIdx];
+                                    vx = dx;
+                                    vz = dz;
+                                }
+                            }
+                        }
+                        float len = Mathf.Sqrt(vx * vx + vz * vz);
+                        _flow2F[idx] = len > 0.001f ? new Vector2(vx / len, vz / len) : Vector2.zero;
+                    }
                 }
             }
         }
 
-        private void TryEnqueue(int gx, int gz, int d)
+        private void TryEnqueueFloor1(int gx, int gz, int d)
         {
             if (gx < 0 || gx >= Width || gz < 0 || gz >= Height) return;
             int idx = gz * Width + gx;
@@ -128,11 +237,33 @@ namespace LetThemEat.Mall
             _queue.Enqueue(idx);
         }
 
+        private void TryEnqueueFloor2(int gx, int gz, int d, int layerOffset)
+        {
+            if (gx < 0 || gx >= Width || gz < 0 || gz >= Height) return;
+            int idx = gz * Width + gx;
+            if (!_walkable2F[idx] || _dist[layerOffset + idx] <= d) return;
+            _dist[layerOffset + idx] = d;
+            _queue.Enqueue(layerOffset + idx);
+        }
+
         public Vector2 SampleFlow(float wx, float wz)
         {
             int gx = WorldToGridX(wx);
             int gz = WorldToGridZ(wz);
             return _flow[gz * Width + gx];
+        }
+
+        public Vector2 SampleFlow(float wx, float wz, float wy)
+        {
+            int gx = WorldToGridX(wx);
+            int gz = WorldToGridZ(wz);
+            int idx = gz * Width + gx;
+            if (wy >= _floor2Y - 1.5f)
+            {
+                Vector2 f2 = _flow2F[idx];
+                if (f2.sqrMagnitude > 0.001f) return f2;
+            }
+            return _flow[idx];
         }
 
         private int WorldToGridX(float wx) => Mathf.Clamp(Mathf.FloorToInt((wx - OriginX) / CellSize), 0, Width - 1);

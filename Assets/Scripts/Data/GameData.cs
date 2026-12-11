@@ -455,22 +455,22 @@ namespace LetThemEat.Data
         public float floor2Dist = 17.5f;
         public float floor2PlayerThresholdOffset = 1.5f;
 
-        // Dynamic facing-follow camera orbit (spec 017)
-        public bool cameraFollowFacing = true;
-        public float facingFollowSpeed = 2.4f;
+        // Dynamic facing-follow camera orbit (disabled by default for motion-sickness comfort — manual Q/E/LB/RB/RMB stays active!)
+        public bool cameraFollowFacing = false;
+        public float facingFollowSpeed = 2.0f;
         public float backpedalDotThreshold = -0.55f;
         public float manualOverrideHoldSec = 2.0f;
         public float facingMoveMinMag = 0.15f;
 
-        // Dynamic feel: exponential damping, velocity lead-ahead, Segway zoom-out, wall pullback
-        public float posSmoothRate = 8.5f;
-        public float heightSmoothRate = 6.5f;
-        public float pitchSmoothRate = 7.0f;
-        public float distSmoothRate = 6.5f;
-        public float velocityLeadMax = 2.1f;
-        public float velocityLeadScale = 0.16f;
-        public float velocityLeadSmooth = 5.5f;
-        public float segwayZoomOutDist = 2.5f;
+        // Calm, steady exponential damping (minimal lead-ahead <= 0.45u, gentle height/pitch/dist glide)
+        public float posSmoothRate = 6.5f;
+        public float heightSmoothRate = 2.2f;
+        public float pitchSmoothRate = 2.4f;
+        public float distSmoothRate = 2.4f;
+        public float velocityLeadMax = 0.40f;
+        public float velocityLeadScale = 0.04f;
+        public float velocityLeadSmooth = 3.2f;
+        public float segwayZoomOutDist = 2.0f;
         public float wallPullbackMargin = 0.85f;
         public float minPullbackDist = 4.5f;
     }
@@ -504,6 +504,41 @@ namespace LetThemEat.Data
         public float shamblingFreqScale = 1.65f;
     }
 
+    public enum RotundaType
+    {
+        ShopRotunda = 0,
+        FoodCourtRotunda = 1
+    }
+
+    public enum PhysicsPropKind
+    {
+        Table = 0,
+        Chair = 1,
+        TrashCan = 2
+    }
+
+    public struct RotundaDebugInfo
+    {
+        public RotundaType Type;
+        public string TypeName;
+        public float X;
+        public float Z;
+        public float Radius;
+    }
+
+    public struct PhysicsPropDebugInfo
+    {
+        public int Id;
+        public string Kind;
+        public float X;
+        public float Y;
+        public float Z;
+        public float Vx;
+        public float Vy;
+        public float Vz;
+        public bool Flipped;
+    }
+
     public struct MallDimensionsDebugState
     {
         public float HalfExtent;
@@ -517,6 +552,10 @@ namespace LetThemEat.Data
         public string LayoutTypeName;
         public StoreShapeCounts StoreShapeCounts;
         public int BathroomCount;
+        public int RotundaCount;
+        public RotundaDebugInfo[] Rotundas;
+        public int PhysicsPropCount;
+        public int Floor2WalkwayCount;
     }
 
     public struct ExteriorDoorDebugInfo
@@ -544,6 +583,8 @@ namespace LetThemEat.Data
         public int ActiveCount;
         public int TotalSpawned;
         public int MaxPoolSize;
+        public bool Persistent;
+        public float MaxRadius;
         public Vector3[] SamplePositions;
     }
 

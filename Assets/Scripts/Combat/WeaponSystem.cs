@@ -547,6 +547,7 @@ namespace LetThemEat.Combat
                     _auraLastRadius = radius;
                     _horde.DamageInRadius(_player.transform.position, radius, dmg, w.Data.baseKnockback);
                     TryDamageShutter(_player.transform.position, radius, dmg);
+                    _mall?.ApplyPhysicsPropImpulse(_player.transform.position, Vector3.forward * 10.5f, radius, verticalBoost: 4.5f, torqueScale: 1.35f, radial: true);
                     _player.TriggerArmMuzzleFlash(armIndex, col);
                     _auraFlash = 1f;
                     break;
@@ -635,8 +636,9 @@ namespace LetThemEat.Combat
                         }
                     }
 
-                    // Also punch destructible shutters in melee reach!
+                    // Also punch destructible shutters & launch Food Court physics props in melee reach!
                     TryDamageShutter(pPos + aimDir * (reach * 0.55f), reach * 0.65f, comboDmg);
+                    _mall?.ApplyPhysicsPropImpulse(pPos + aimDir * (reach * 0.50f), aimDir * (comboKb * 1.1f), reach * 0.72f, verticalBoost: 4.2f, torqueScale: 1.4f, radial: false);
 
                     // Golden punch-arc visual puffs sweeping across the melee arc
                     int arcSteps = isFinisher ? 7 : 5;
@@ -793,8 +795,9 @@ namespace LetThemEat.Combat
                         }
                     }
 
-                    // Flame cone also scorches destructible store shutters in reach!
+                    // Flame cone also scorches destructible store shutters & pushes/vacuums Food Court physics props!
                     TryDamageShutter(pPos + aimDir * (range * 0.52f), range * 0.45f, dmg);
+                    _mall?.ApplyPhysicsPropImpulse(pPos + aimDir * (range * 0.50f), (hj ? -aimDir * 4.5f : aimDir * 2.8f), range * 0.48f, verticalBoost: 1.2f, torqueScale: 0.7f, radial: false, playAudio: false);
 
                     // Visual flame / vacuum-swirl puffs in the cone
                     int puffs = hj ? 5 : 4;
@@ -1227,7 +1230,7 @@ namespace LetThemEat.Combat
                     if (shutterBroke)
                     {
                         AudioSynth.Instance?.PlayShutterBreak();
-                        _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.55f);
+                        _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.35f);
                     }
                     if (p.IsExplosive || p.IsLobbed) DetonateProjectile(ref p);
 
@@ -1240,6 +1243,12 @@ namespace LetThemEat.Combat
                     p.PierceLeft--;
                     if (hitShutter != null) p.LastShutterWallIdx = hitShutter.WallIndex;
                     passingPiercedShutter = !shutterBroke;
+                }
+
+                // Projectiles knocking through Food Court tables, chairs & garbage cans send them spinning!
+                if (_mall != null && _mall.PhysicsProps.Count > 0)
+                {
+                    _mall.TryProjectileHitPhysicsProps(p.Position, p.Velocity, Mathf.Max(p.Radius, 0.22f), p.Knockback);
                 }
 
                 if (!passingPiercedShutter && _mall != null)
@@ -1328,7 +1337,7 @@ namespace LetThemEat.Combat
                 if (justBroke)
                 {
                     AudioSynth.Instance?.PlayShutterBreak();
-                    _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.55f);
+                    _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.35f);
                 }
             }
         }
@@ -1419,9 +1428,10 @@ namespace LetThemEat.Combat
         private void Explode(Vector3 pos, float rad, float dmg, float kb)
         {
             AudioSynth.Instance?.PlayExplosion();
-            _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.36f);
+            _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.26f);
             _horde.DamageInRadius(pos, rad, dmg, kb, false);
             TryDamageShutter(pos, rad, dmg);
+            _mall?.ApplyPhysicsPropImpulse(pos, Vector3.forward * Mathf.Max(12f, kb * 1.45f), rad * 1.35f, verticalBoost: 7.4f, torqueScale: 1.75f, radial: true);
 
             // Layered cartoon explosion:
             // 1. Bright core flash + expanding shockwave ring

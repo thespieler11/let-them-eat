@@ -1153,7 +1153,7 @@ namespace LetThemEat.Player
                         float fallDmg = Mathf.Max(6f, rawFall * (1f - resist));
                         Stats.CurrentHp = Mathf.Max(0f, Stats.CurrentHp - fallDmg);
                         AudioSynth.Instance?.PlayLandThud();
-                        ScreenShake = Mathf.Min(1.2f, ScreenShake + 0.55f);
+                        ScreenShake = Mathf.Min(0.55f, ScreenShake + 0.35f);
                         LastFallDamageText = $"-{Mathf.CeilToInt(fallDmg)} FALL DAMAGE!";
                         LastFallDamageTimer = 1.65f;
                     }
@@ -1187,6 +1187,18 @@ namespace LetThemEat.Player
                 IsGrounded = false;
             }
             transform.position = pos;
+
+            // Push & bowl through Food Court physics tables, chairs & trash cans while walking/sliding!
+            if (!IsMountedOnSegway && Mall != null && Mall.PhysicsProps.Count > 0)
+            {
+                Mall.ApplyPhysicsPropPushFromMover(
+                    pos,
+                    Velocity,
+                    IsSliding ? 0.82f : 0.65f,
+                    IsSliding ? 1.55f : 0.85f,
+                    IsSliding ? 1.35f : 0.45f,
+                    playAudio: true);
+            }
 
             // Update Segway travel yaw & lean tilt while mounted
             Vector3 flatVel = new Vector3(Velocity.x, 0f, Velocity.z);
@@ -1321,22 +1333,23 @@ namespace LetThemEat.Player
                 if (climbT > 0.25f) underFloor2Zone = false;
             }
 
-            // Gentle speed zoom-out while riding a Mall Cop Segway (+2.0-3.0u dist)
+            // Gentle speed zoom-out while riding a Mall Cop Segway
             if (IsMountedOnSegway)
             {
                 float speedFrac = Mathf.Clamp01(flatSpeed / 7.5f + 0.35f);
                 targetDist += cfg.segwayZoomOutDist * speedFrac;
             }
 
-            // Subtle movement velocity & aim lead-ahead (~1.5-2.5u)
+            // Calm, minimal velocity lead-ahead (<= 0.45u max so juking left/right never whips the camera!)
+            float leadMax = Mathf.Min(0.45f, Mathf.Max(0f, cfg.velocityLeadMax));
             Vector3 desiredLead = new Vector3(Velocity.x, 0f, Velocity.z) * cfg.velocityLeadScale;
             if (AimDirection.sqrMagnitude > 0.01f)
             {
                 Vector3 aimFlat = new Vector3(AimDirection.x, 0f, AimDirection.z).normalized;
-                desiredLead += aimFlat * 0.55f;
+                desiredLead += aimFlat * 0.10f;
             }
-            if (desiredLead.magnitude > cfg.velocityLeadMax)
-                desiredLead = desiredLead.normalized * cfg.velocityLeadMax;
+            if (desiredLead.magnitude > leadMax)
+                desiredLead = desiredLead.normalized * leadMax;
 
             float safeDt = Mathf.Max(0.001f, dt);
             float leadAlpha = 1f - Mathf.Exp(-cfg.velocityLeadSmooth * safeDt);
@@ -1411,8 +1424,10 @@ namespace LetThemEat.Player
                 }
             }
 
-            if (ScreenShake > 0f) ScreenShake = Mathf.Max(0f, ScreenShake - safeDt * 2.8f);
-            Vector3 shakeOffset = UnityEngine.Random.insideUnitSphere * (ScreenShake * 0.35f);
+            // Comfortable capped screen shake (<= 1.1 hard ceiling, gentle visual amplitude so rapid combat stays smooth!)
+            if (ScreenShake > 1.1f) ScreenShake = 1.1f;
+            if (ScreenShake > 0f) ScreenShake = Mathf.Max(0f, ScreenShake - safeDt * 3.4f);
+            Vector3 shakeOffset = UnityEngine.Random.insideUnitSphere * (ScreenShake * 0.22f);
             Vector3 finalCamPos = _camBasePos + shakeOffset;
             if (camUnderOverhang)
             {
@@ -1458,7 +1473,7 @@ namespace LetThemEat.Player
                 Stats.CurrentHp = Mathf.Max(0f, Stats.CurrentHp - reduced);
             }
             InvulnTimer = 0.42f;
-            ScreenShake = Mathf.Min(1.2f, ScreenShake + (reduced > 0f ? 0.65f : 0.30f));
+            ScreenShake = Mathf.Min(0.55f, ScreenShake + (reduced > 0f ? 0.36f : 0.18f));
             Velocity += knockDir.normalized * 6.5f;
             AudioSynth.Instance?.PlayHurt();
 
