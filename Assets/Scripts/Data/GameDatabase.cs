@@ -32,10 +32,11 @@ namespace LetThemEat.Data
         // Control styles & twin-stick tunables (spec 013 — unlimited ammo, fire-rate/cooldown only)
         public ControlConfig Controls = new ControlConfig();
 
-        // Dead Rising 1 Mega-Mall scale (HalfExtent=196, 4x 24u doors), dynamic facing-follow & below-2F camera, and Romero zombies (spec 014/016/017)
+        // Mega-Scale Mall (HalfExtent=250, Floor2Y=14.5, 4x 34u doors), rock-steady aim-pointing camera, Romero zombies & 10-min pacing (spec 020)
         public MallScaleConfig MallScale = new MallScaleConfig();
         public CameraConfig Camera = new CameraConfig();
         public RomeroZombieConfig RomeroZombies = new RomeroZombieConfig();
+        public PacingConfig Pacing = new PacingConfig();
 
         public readonly List<CharacterData> Characters = new List<CharacterData>();
         public readonly List<WeaponData> Weapons = new List<WeaponData>();

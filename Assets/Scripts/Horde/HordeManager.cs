@@ -16,7 +16,8 @@ namespace LetThemEat.Horde
         AnkleBiter,
         BossBigChomp,
         BossManagerKaren,
-        BossJanitorJuggernaut
+        BossJanitorJuggernaut,
+        Mastermind
     }
 
     public struct ZombieUnit
@@ -24,6 +25,8 @@ namespace LetThemEat.Horde
         public bool Alive;
         public ZombieKind Kind;
         public bool IsBoss;
+        public bool IsMastermind;
+        public bool IsMastermindBuffed;
         public Vector3 Position;
         public Vector3 KnockVel;
         public float Hp;
@@ -34,10 +37,15 @@ namespace LetThemEat.Horde
         public float Scale;
         public float HitFlash;
         public float WobblePhase;
+        public float FlankAngle;
+        public float FlankPhase;
         public float AbilityTimer;
         public float VerticalVel;
         public float StumbleTimer;
         public float StumbleCooldown;
+        public int BloodySteps;
+        public float StepDistAccum;
+        public sbyte NextFootSide;
         public bool FallingFrom2F;
         public bool RailingDiver;
         public Color BodyColor;
@@ -45,9 +53,10 @@ namespace LetThemEat.Horde
     }
 
     /// <summary>
-    /// High-performance GPU-Instanced Horde Manager supporting 1,000+ simultaneous cartoony zombies
+    /// High-performance GPU-Instanced Horde Manager supporting 1,200 simultaneous cartoony zombies
     /// using Graphics.RenderMeshInstanced + spatial hash grid separation + MallNavGrid flow-field!
-    /// Also spawns Unique Miniboss Zombies that drop Supply Crates on death.
+    /// Includes 10-minute pacing, swarmy flanking AI, dynamic organic multi-lobe blood & footprints,
+    /// non-linear XP coin drop taper, and 10:00 Overtime Mastermind psychic aura overlords (spec 020).
     /// </summary>
     public class HordeManager : MonoBehaviour
     {
@@ -88,28 +97,59 @@ namespace LetThemEat.Horde
         {
             public bool Active;
             public Vector3 Position;
+            public float InitialRadius;
             public float Radius;
             public float TargetRadius;
+            public float SpreadTimer;
+            public float SpreadDuration;
             public float Aspect;
             public float Age;
             public float Yaw;
             public int MergeCount;
+            public int LobeCount;
+            public Vector2 LobeOff0;
+            public Vector2 LobeOff1;
+            public Vector2 LobeOff2;
+            public Vector2 LobeOff3;
+            public float LobeScale0;
+            public float LobeScale1;
+            public float LobeScale2;
+            public float LobeScale3;
             public Color Color;
+
+            public bool IsSpreading => Active && (SpreadTimer < SpreadDuration || Radius < TargetRadius - 0.025f);
+        }
+
+        private struct BloodFootprint
+        {
+            public bool Active;
+            public Vector3 Position;
+            public float Yaw;
+            public float Scale;
+            public float Alpha;
+            public float Age;
+            public bool IsZombie;
         }
 
         public const int MaxZombies = 1200;
         public const int MaxSplats = 48;
-        public const int MaxBloodParticles = 240;
-        public const int MaxBloodDecals = 450;
-        private const float BloodMergeRadius = 2.2f;
-        private const float BloodMaxPuddleRadius = 3.45f;
+        public const int MaxBloodParticles = 280;
+        public const int MaxBloodDecals = 500;
+        public const int MaxBloodFootprints = 320;
+        private const float BloodMergeRadius = 2.4f;
+        private const float BloodMaxPuddleRadius = 3.65f;
+
         public readonly ZombieUnit[] Zombies = new ZombieUnit[MaxZombies];
         public RomeroZombieConfig RomeroCfg { get; private set; } = new RomeroZombieConfig();
+        public PacingConfig PacingCfg { get; private set; } = new PacingConfig();
         public int AliveCount { get; private set; }
         public int ActiveBossIndex { get; private set; } = -1;
+        public int ActiveMastermindCount { get; private set; }
+        public int BuffedZombieCount { get; private set; }
         public int DoorsBreached { get; private set; }
         public int NearestClosedDoorIndex { get; private set; } = -1;
         public bool IsUsingCC0ZombieModels { get; private set; }
+        public bool IsOvertime => _stats != null && PacingCfg != null && _stats.ElapsedTime >= PacingCfg.targetRunDurationSec;
 
         public event Action<Vector3, int, bool> OnZombieKilled; // pos, xpValue, isBoss
         public event Action<Vector3, string> OnBossCrateDropped;
@@ -127,14 +167,20 @@ namespace LetThemEat.Horde
         private Mesh _splatMesh;
         private Mesh _zombieMesh;
         private Mesh _bossZombieMesh;
+        private Mesh _mastermindMesh;
+        private Mesh _auraRingMesh;
         private Material _instancedMat;
         private Material _bloodDecalMat;
+        private Material _mastermindAuraMat;
         private readonly Matrix4x4[] _bodyMatrices = new Matrix4x4[1023];
         private readonly Vector4[] _bodyColors = new Vector4[1023];
         private readonly Matrix4x4[] _bossMatrices = new Matrix4x4[64];
         private readonly Vector4[] _bossColors = new Vector4[64];
+        private readonly Matrix4x4[] _mastermindMatrices = new Matrix4x4[32];
+        private readonly Vector4[] _mastermindColors = new Vector4[32];
         private MaterialPropertyBlock _bodyMpb;
         private MaterialPropertyBlock _bossMpb;
+        private MaterialPropertyBlock _mastermindMpb;
 
         // Pooled 2F splat pancake puddles rendered via Graphics.RenderMeshInstanced
         private readonly SplatDecal[] _splats = new SplatDecal[MaxSplats];
@@ -143,7 +189,7 @@ namespace LetThemEat.Horde
         private MaterialPropertyBlock _splatMpb;
         private int _splatWriteCursor;
 
-        // Pooled cartoon crimson blood droplet bursts & persistent growing floor blood puddles (spec 018)
+        // Pooled dynamic directional blood droplets, organic multi-lobe oozing puddles & bloody footprints (spec 020)
         private readonly BloodParticle[] _bloodParticles = new BloodParticle[MaxBloodParticles];
         private readonly Matrix4x4[] _bloodPartMatrices = new Matrix4x4[MaxBloodParticles];
         private readonly Vector4[] _bloodPartColors = new Vector4[MaxBloodParticles];
@@ -156,8 +202,24 @@ namespace LetThemEat.Horde
         private int _bloodDecalCursor;
         private int _totalBloodDecalsSpawned;
 
+        private readonly BloodFootprint[] _bloodFootprints = new BloodFootprint[MaxBloodFootprints];
+        private readonly Matrix4x4[] _footprintMatrices = new Matrix4x4[MaxBloodFootprints];
+        private readonly Vector4[] _footprintColors = new Vector4[MaxBloodFootprints];
+        private MaterialPropertyBlock _footprintMpb;
+        private int _footprintCursor;
+
+        // Player bloody boot tracking
+        private int _playerBloodySteps;
+        private Vector3 _playerLastFootPos;
+        private float _playerStepAccum;
+        private sbyte _playerFootSide = 1;
+        private bool _playerFootInit;
+
+        // Mastermind active aura tracking
+        private readonly List<Vector3> _mastermindPositions = new List<Vector3>(16);
+
         // Spatial Hash Grid for O(1) neighbor separation & projectile hit queries
-        private const float CellSize = 3.0f;
+        private const float CellSize = 3.2f;
         private readonly Dictionary<long, List<int>> _spatialGrid = new Dictionary<long, List<int>>(512);
         private readonly Stack<List<int>> _listPool = new Stack<List<int>>(512);
         private readonly List<BangingZombie> _bangingHorde = new List<BangingZombie>(128);
@@ -169,17 +231,22 @@ namespace LetThemEat.Horde
         private float _breachSurgeTimer = 18f;
         private float _doorHintCooldown;
         private int _bossCycle;
+        private bool _overtimeTriggered;
+        private int _overtimeMastermindsSpawned;
+        private float _nextMastermindTimer;
         private readonly float[] _lastRamTimes = new float[MaxZombies];
 
-        public void Initialize(MallGenerator mall, PlayerController player, RunStats stats, RomeroZombieConfig romeroCfg = null)
+        public void Initialize(MallGenerator mall, PlayerController player, RunStats stats, RomeroZombieConfig romeroCfg = null, PacingConfig pacingCfg = null)
         {
             _mall = mall;
             _player = player;
             _stats = stats;
-            RomeroCfg = romeroCfg ?? GameDatabase.EnsureLoaded().RomeroZombies ?? new RomeroZombieConfig();
-            float navCell = (mall != null && mall.ScaleConfig != null) ? mall.ScaleConfig.navGridCellSize : 3.6f;
+            var db = GameDatabase.EnsureLoaded();
+            RomeroCfg = romeroCfg ?? db.RomeroZombies ?? new RomeroZombieConfig();
+            PacingCfg = pacingCfg ?? db.Pacing ?? new PacingConfig();
+            float navCell = (mall != null && mall.ScaleConfig != null) ? mall.ScaleConfig.navGridCellSize : 4.5f;
             _navGrid = new MallNavGrid(mall, navCell);
-            _navGrid.RebuildFlowField(player.transform.position);
+            _navGrid.RebuildFlowField(player != null ? player.transform.position : Vector3.zero);
 
             for (int i = 0; i < MaxZombies; i++)
             {
@@ -189,11 +256,18 @@ namespace LetThemEat.Horde
             for (int i = 0; i < MaxSplats; i++) _splats[i].Active = false;
             for (int i = 0; i < MaxBloodParticles; i++) _bloodParticles[i].Active = false;
             for (int i = 0; i < MaxBloodDecals; i++) _bloodDecals[i].Active = false;
+            for (int i = 0; i < MaxBloodFootprints; i++) _bloodFootprints[i].Active = false;
             _splatWriteCursor = 0;
             _bloodDecalCursor = 0;
+            _footprintCursor = 0;
             _totalBloodDecalsSpawned = 0;
+            _playerBloodySteps = 0;
+            _playerStepAccum = 0f;
+            _playerFootInit = false;
             AliveCount = 0;
             ActiveBossIndex = -1;
+            ActiveMastermindCount = 0;
+            BuffedZombieCount = 0;
             DoorsBreached = 0;
             NearestClosedDoorIndex = -1;
             _spawnAccum = 0f;
@@ -202,12 +276,67 @@ namespace LetThemEat.Horde
             _breachSurgeTimer = 18f;
             _doorHintCooldown = 0f;
             _bossCycle = 0;
+            _overtimeTriggered = false;
+            _overtimeMastermindsSpawned = 0;
+            _nextMastermindTimer = 45f;
 
             EnsureRenderResources();
             PopulateBangingGlassHordes();
 
-            // Immediate starter pack (~+20% for the bigger mall) so shambling crowds surround you quickly!
-            SpawnWaveBurst(Mathf.RoundToInt(28f * RomeroCfg.hordeCapMultiplier), false);
+            // Immediate starter pack so shambling crowds surround you quickly!
+            SpawnWaveBurst(Mathf.RoundToInt(34f * RomeroCfg.hordeCapMultiplier), false);
+        }
+
+        public bool ShouldDropXpCoin(bool isBossOrMastermind)
+        {
+            if (isBossOrMastermind) return true;
+            float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
+            float chance = PacingCfg != null ? PacingCfg.ComputeXpDropChance(elapsed, AliveCount) : 0.85f;
+            return UnityEngine.Random.value < chance;
+        }
+
+        public void SyncToElapsedTime(float elapsedSec)
+        {
+            if (_stats != null) _stats.ElapsedTime = Mathf.Max(0f, elapsedSec);
+            if (PacingCfg != null && elapsedSec >= PacingCfg.targetRunDurationSec)
+            {
+                if (!_overtimeTriggered)
+                {
+                    _overtimeTriggered = true;
+                    _overtimeMastermindsSpawned = 0;
+                    SpawnMastermind();
+                    _nextMastermindTimer = GetNextMastermindInterval();
+                }
+            }
+            else
+            {
+                _overtimeTriggered = false;
+            }
+        }
+
+        public PacingDebugState DebugGetPacingState()
+        {
+            float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
+            var pc = PacingCfg ?? new PacingConfig();
+            return new PacingDebugState
+            {
+                ElapsedSec = elapsed,
+                Overtime = elapsed >= pc.targetRunDurationSec,
+                XpDropChance = pc.ComputeXpDropChance(elapsed, AliveCount),
+                SpeedMult = pc.ComputeSpeedMult(elapsed),
+                HpMult = pc.ComputeHpMult(elapsed),
+                MastermindCount = ActiveMastermindCount,
+                BuffedZombieCount = BuffedZombieCount
+            };
+        }
+
+        private float GetNextMastermindInterval()
+        {
+            var intervals = (PacingCfg != null && PacingCfg.overtimeSpawnIntervals != null && PacingCfg.overtimeSpawnIntervals.Length > 0)
+                ? PacingCfg.overtimeSpawnIntervals
+                : new float[] { 45f, 35f, 25f, 18f };
+            int idx = Mathf.Clamp(_overtimeMastermindsSpawned - 1, 0, intervals.Length - 1);
+            return intervals[idx];
         }
 
         private float RollRomeroSpeed(ZombieKind kind)
@@ -229,9 +358,17 @@ namespace LetThemEat.Horde
                     return cfg.minibossSpeedMax;
                 case ZombieKind.BossJanitorJuggernaut:
                     return cfg.minibossSpeedMin;
+                case ZombieKind.Mastermind:
+                    return Mathf.Lerp(cfg.minibossSpeedMin, cfg.minibossSpeedMax, 0.65f);
                 default:
                     return UnityEngine.Random.Range(cfg.shamblerSpeedMin, cfg.shamblerSpeedMax);
             }
+        }
+
+        private float RollFlankAngle()
+        {
+            float maxA = PacingCfg != null ? PacingCfg.flankAngleMaxRad : 0.85f;
+            return UnityEngine.Random.Range(-maxA, maxA);
         }
 
         public ZombieSpeedsDebugState DebugGetZombieSpeeds(int maxSamples = 24)
@@ -241,11 +378,12 @@ namespace LetThemEat.Horde
             float maxS = 0f;
             float sumS = 0f;
             int active = 0;
+            float paceSpeedMult = PacingCfg != null && _stats != null ? PacingCfg.ComputeSpeedMult(_stats.ElapsedTime) : 1f;
 
             for (int i = 0; i < MaxZombies; i++)
             {
                 if (!Zombies[i].Alive) continue;
-                float spd = Zombies[i].Speed;
+                float spd = Zombies[i].Speed * paceSpeedMult * (Zombies[i].IsMastermindBuffed ? (1f + (PacingCfg != null ? PacingCfg.mastermindAuraSpeedBonus : 0.45f)) : 1f);
                 active++;
                 sumS += spd;
                 if (spd < minS) minS = spd;
@@ -268,14 +406,21 @@ namespace LetThemEat.Horde
         {
             var samples = new List<Vector3>(Mathf.Max(1, maxSamples));
             int active = 0;
+            int spreading = 0;
+            int footprints = 0;
             float maxRad = 0f;
             for (int i = 0; i < MaxBloodDecals; i++)
             {
                 if (!_bloodDecals[i].Active) continue;
                 active++;
+                if (_bloodDecals[i].IsSpreading) spreading++;
                 float r = Mathf.Max(_bloodDecals[i].Radius, _bloodDecals[i].TargetRadius);
                 if (r > maxRad) maxRad = r;
                 if (samples.Count < maxSamples) samples.Add(_bloodDecals[i].Position);
+            }
+            for (int i = 0; i < MaxBloodFootprints; i++)
+            {
+                if (_bloodFootprints[i].Active) footprints++;
             }
             return new BloodDecalsDebugState
             {
@@ -284,6 +429,8 @@ namespace LetThemEat.Horde
                 MaxPoolSize = MaxBloodDecals,
                 Persistent = true,
                 MaxRadius = maxRad,
+                SpreadingCount = spreading,
+                FootprintCount = footprints,
                 SamplePositions = samples.ToArray()
             };
         }
@@ -468,9 +615,82 @@ namespace LetThemEat.Horde
             return mesh;
         }
 
+        private static Mesh BuildMastermindMesh(Mesh baseBossMesh)
+        {
+            var tmpSph = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Mesh sphMesh = tmpSph.GetComponent<MeshFilter>().sharedMesh;
+            var tmpCube = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Mesh cubeMesh = tmpCube.GetComponent<MeshFilter>().sharedMesh;
+
+            var parts = new List<CombineInstance>();
+            if (baseBossMesh != null)
+            {
+                parts.Add(new CombineInstance { mesh = baseBossMesh, transform = Matrix4x4.identity });
+            }
+            // Oversized pulsating exposed brain dome + jagged psychic crown spikes + towering horned collar!
+            parts.Add(new CombineInstance { mesh = sphMesh, transform = Matrix4x4.TRS(new Vector3(0f, 2.04f, 0.04f), Quaternion.identity, new Vector3(0.76f, 0.62f, 0.72f)) });
+            parts.Add(new CombineInstance { mesh = sphMesh, transform = Matrix4x4.TRS(new Vector3(-0.20f, 2.12f, 0.02f), Quaternion.identity, new Vector3(0.46f, 0.44f, 0.56f)) });
+            parts.Add(new CombineInstance { mesh = sphMesh, transform = Matrix4x4.TRS(new Vector3(0.20f, 2.12f, 0.02f), Quaternion.identity, new Vector3(0.46f, 0.44f, 0.56f)) });
+            // 5 jagged crown spires ringing the cranium
+            for (int c = 0; c < 5; c++)
+            {
+                float a = (c / 5f) * Mathf.PI * 2f;
+                Vector3 p = new Vector3(Mathf.Cos(a) * 0.36f, 2.38f, Mathf.Sin(a) * 0.36f);
+                Quaternion r = Quaternion.Euler(Mathf.Sin(a) * 18f, -a * Mathf.Rad2Deg, -Mathf.Cos(a) * 18f);
+                parts.Add(new CombineInstance { mesh = cubeMesh, transform = Matrix4x4.TRS(p, r, new Vector3(0.11f, 0.52f, 0.11f)) });
+            }
+            // Floating psychic collar horns behind shoulders
+            parts.Add(new CombineInstance { mesh = cubeMesh, transform = Matrix4x4.TRS(new Vector3(-0.62f, 1.72f, -0.14f), Quaternion.Euler(-12f, 0f, 26f), new Vector3(0.18f, 0.78f, 0.18f)) });
+            parts.Add(new CombineInstance { mesh = cubeMesh, transform = Matrix4x4.TRS(new Vector3(0.62f, 1.72f, -0.14f), Quaternion.Euler(-12f, 0f, -26f), new Vector3(0.18f, 0.78f, 0.18f)) });
+
+            var mesh = new Mesh { name = "MastermindOverlordMesh" };
+            mesh.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            mesh.CombineMeshes(parts.ToArray(), mergeSubMeshes: true, useMatrices: true, hasLightmapData: false);
+            mesh.RecalculateBounds();
+            mesh.RecalculateNormals();
+
+            UnityEngine.Object.Destroy(tmpSph);
+            UnityEngine.Object.Destroy(tmpCube);
+            return mesh;
+        }
+
+        private static Mesh BuildAuraRingMesh(int segments = 48, float innerRatio = 0.935f)
+        {
+            var verts = new Vector3[segments * 2];
+            var norms = new Vector3[segments * 2];
+            var tris = new int[segments * 6];
+
+            for (int i = 0; i < segments; i++)
+            {
+                float a = (i / (float)segments) * Mathf.PI * 2f;
+                float ca = Mathf.Cos(a);
+                float sa = Mathf.Sin(a);
+                verts[i * 2] = new Vector3(ca * innerRatio, 0f, sa * innerRatio);
+                verts[i * 2 + 1] = new Vector3(ca, 0f, sa);
+                norms[i * 2] = Vector3.up;
+                norms[i * 2 + 1] = Vector3.up;
+
+                int next = (i + 1) % segments;
+                int t = i * 6;
+                tris[t] = i * 2;
+                tris[t + 1] = next * 2 + 1;
+                tris[t + 2] = i * 2 + 1;
+                tris[t + 3] = i * 2;
+                tris[t + 4] = next * 2;
+                tris[t + 5] = next * 2 + 1;
+            }
+
+            var mesh = new Mesh { name = "MastermindAuraRingMesh" };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
         private void EnsureRenderResources()
         {
-            if (_cubeMesh != null && _zombieMesh != null) return;
+            if (_cubeMesh != null && _zombieMesh != null && _mastermindMesh != null) return;
             var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
@@ -486,6 +706,8 @@ namespace LetThemEat.Horde
 
             if (_zombieMesh == null) _zombieMesh = BuildSmoothZombieFallbackMesh(isBoss: false);
             if (_bossZombieMesh == null) _bossZombieMesh = BuildSmoothZombieFallbackMesh(isBoss: true);
+            _mastermindMesh = BuildMastermindMesh(_bossZombieMesh);
+            _auraRingMesh = BuildAuraRingMesh();
 
             var shader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _instancedMat = new Material(shader);
@@ -500,14 +722,50 @@ namespace LetThemEat.Horde
             var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? shader;
             _bloodDecalMat = new Material(litShader);
             _bloodDecalMat.enableInstancing = true;
-            if (_bloodDecalMat.HasProperty("_Smoothness")) _bloodDecalMat.SetFloat("_Smoothness", 0.90f);
+            if (_bloodDecalMat.HasProperty("_Smoothness")) _bloodDecalMat.SetFloat("_Smoothness", 0.92f);
             if (_bloodDecalMat.HasProperty("_Metallic")) _bloodDecalMat.SetFloat("_Metallic", 0.08f);
+
+            var unlitShader = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Color") ?? litShader;
+            _mastermindAuraMat = new Material(unlitShader);
+            Color auraCol = new Color(0.86f, 0.14f, 0.94f, 0.85f);
+            _mastermindAuraMat.color = auraCol;
+            if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", auraCol);
 
             _bodyMpb = new MaterialPropertyBlock();
             _bossMpb = new MaterialPropertyBlock();
+            _mastermindMpb = new MaterialPropertyBlock();
             _splatMpb = new MaterialPropertyBlock();
             _bloodPartMpb = new MaterialPropertyBlock();
             _bloodDecalMpb = new MaterialPropertyBlock();
+            _footprintMpb = new MaterialPropertyBlock();
+        }
+
+        /// <summary>
+        /// Ambient live-mall roaming while the survivor is preparing inside the physically attached Control Room.
+        /// Zombies shamble visibly around the live mall outside the closed PATROL door without hurting the player or advancing pacing!
+        /// </summary>
+        public void TickAmbientInLobby(float dt)
+        {
+            if (_mall == null || _player == null) return;
+            RebuildSpatialHash();
+            float safeDt = Mathf.Min(dt, 0.05f);
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (!Zombies[i].Alive) continue;
+                ref var z = ref Zombies[i];
+                z.WobblePhase += safeDt * z.Speed * 1.45f;
+                z.FlankPhase += safeDt * 0.45f;
+                float ang = z.FlankAngle + Mathf.Sin(z.FlankPhase) * 0.85f;
+                Vector2 wander = new Vector2(Mathf.Sin(ang), Mathf.Cos(ang));
+                Vector2 sep = ComputeSeparation(i, z.Position.x, z.Position.z, z.Radius);
+                z.Position.x += (wander.x * z.Speed * 0.45f + sep.x * 0.5f) * safeDt;
+                z.Position.z += (wander.y * z.Speed * 0.45f + sep.y * 0.5f) * safeDt;
+                Vector2 res = _mall.ResolveWallsXZ(z.Position.x, z.Position.z, z.Radius, z.Position.y);
+                z.Position.x = res.x;
+                z.Position.z = res.y;
+                z.Position.y = _mall.SampleFloorHeight(z.Position.x, z.Position.z, out _, z.Position.y);
+            }
+            RenderInstancedHorde();
         }
 
         public void Tick(float dt, bool interactConsumed = false)
@@ -524,15 +782,19 @@ namespace LetThemEat.Horde
                 _navGrid.RebuildFlowField(_player.transform.position);
             }
 
-            // Relentless Romero Horde Spawner (+20% active cap & spawn pressure for the sprawling mall!)
-            float mins = _stats.ElapsedTime / 60f;
-            float capMult = RomeroCfg != null ? RomeroCfg.hordeCapMultiplier : 1.20f;
-            float rateMult = RomeroCfg != null ? RomeroCfg.spawnRateMultiplier : 1.20f;
+            // 10-MINUTE QUANTITY-FIRST PACING CURVE (steep horde cap & spawn rate ramp, moderate HP, steady speed ramp!)
+            float elapsed = _stats.ElapsedTime;
+            float mins = elapsed / 60f;
+            float t10 = Mathf.Clamp01(elapsed / (PacingCfg != null ? PacingCfg.targetRunDurationSec : 600f));
+            float capMult = RomeroCfg != null ? RomeroCfg.hordeCapMultiplier : 1.25f;
+            float rateMult = RomeroCfg != null ? RomeroCfg.spawnRateMultiplier : 1.25f;
             float breachRateMult = 1f + DoorsBreached * 0.45f;
             int breachCapBonus = Mathf.RoundToInt(DoorsBreached * 95f * capMult);
-            int baseCap = Mathf.RoundToInt((48f + mins * 85f) * capMult);
+
+            // Steep quantity ramp: ~55 at 0:00 -> ~270 at 3:00 -> ~560 at 6:00 -> ~980 at 10:00!
+            int baseCap = Mathf.RoundToInt((46f + t10 * 520f + t10 * t10 * 320f + Mathf.Max(0f, mins - 10f) * 60f) * capMult);
             int targetCap = Mathf.Min(MaxZombies - 20, baseCap + breachCapBonus);
-            float spawnRate = (5.5f + mins * 7.5f) * rateMult * breachRateMult;
+            float spawnRate = (5.8f + t10 * 24f + t10 * t10 * 26f + Mathf.Max(0f, mins - 10f) * 5f) * rateMult * breachRateMult;
             if (AliveCount < targetCap)
             {
                 _spawnAccum += spawnRate * dt;
@@ -540,6 +802,28 @@ namespace LetThemEat.Horde
                 {
                     _spawnAccum -= 1f;
                     SpawnSingleRegular(mins);
+                }
+            }
+
+            // 10:00 OVERTIME — MASTERMIND OVERLORDS (immediate at 600s, then accelerating 45s -> 35s -> 25s -> 18s!)
+            float targetDur = PacingCfg != null ? PacingCfg.targetRunDurationSec : 600f;
+            if (elapsed >= targetDur)
+            {
+                if (!_overtimeTriggered)
+                {
+                    _overtimeTriggered = true;
+                    _overtimeMastermindsSpawned = 0;
+                    SpawnMastermind();
+                    _nextMastermindTimer = GetNextMastermindInterval();
+                }
+                else
+                {
+                    _nextMastermindTimer -= dt;
+                    if (_nextMastermindTimer <= 0f)
+                    {
+                        SpawnMastermind();
+                        _nextMastermindTimer = GetNextMastermindInterval();
+                    }
                 }
             }
 
@@ -559,7 +843,7 @@ namespace LetThemEat.Horde
             if (_swarmTimer <= 0f)
             {
                 _swarmTimer = 55f;
-                int burst = Mathf.Min(110, Mathf.RoundToInt((35f + mins * 18f + DoorsBreached * 12f) * capMult));
+                int burst = Mathf.Min(120, Mathf.RoundToInt((38f + mins * 18f + DoorsBreached * 12f) * capMult));
                 SpawnWaveBurst(burst, true);
                 OnAnnouncement?.Invoke("BLACK FRIDAY RUSH! RELENTLESS HORDE CLOSING IN!");
             }
@@ -573,7 +857,9 @@ namespace LetThemEat.Horde
             }
 
             RebuildSpatialHash();
+            UpdateMastermindAuras();
             UpdateZombies(dt);
+            UpdatePlayerBloodyFootprints(dt);
             UpdateSplats(dt);
             UpdateBloodVfx(dt);
             RenderInstancedHorde();
@@ -678,10 +964,17 @@ namespace LetThemEat.Horde
             return true;
         }
 
+        private float ComputeCurrentHpScale()
+        {
+            float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
+            float baseHp = PacingCfg != null ? PacingCfg.ComputeHpMult(elapsed) : (1f + (elapsed / 60f) * 0.24f);
+            return baseHp + DoorsBreached * 0.08f;
+        }
+
         private void SpawnBreachSurges(float mins)
         {
             if (_mall == null || _mall.GlassDoors == null) return;
-            float hpScale = 1f + mins * 0.44f + DoorsBreached * 0.08f;
+            float hpScale = ComputeCurrentHpScale();
             int perOpenDoor = 6 + DoorsBreached * 2;
 
             for (int d = 0; d < _mall.GlassDoors.Count; d++)
@@ -719,9 +1012,13 @@ namespace LetThemEat.Horde
                 Alive = true,
                 Kind = kind,
                 IsBoss = false,
+                IsMastermind = false,
                 Position = new Vector3(pos.x, 0f, pos.z),
                 KnockVel = burstVel,
                 WobblePhase = UnityEngine.Random.value * 6.28f,
+                FlankAngle = RollFlankAngle(),
+                FlankPhase = UnityEngine.Random.value * 6.28f,
+                NextFootSide = (sbyte)(UnityEngine.Random.value < 0.5f ? -1 : 1),
                 BodyColor = cloth
             };
             z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
@@ -782,14 +1079,18 @@ namespace LetThemEat.Horde
             else if (r < copChance && (mins > 0.4f || DoorsBreached > 0)) kind = ZombieKind.MallCop;
             else if (r < biterChance) kind = ZombieKind.AnkleBiter;
 
-            float hpScale = 1f + mins * 0.42f + DoorsBreached * 0.08f;
+            float hpScale = ComputeCurrentHpScale();
             var z = new ZombieUnit
             {
                 Alive = true,
                 Kind = kind,
                 IsBoss = false,
+                IsMastermind = false,
                 Position = spawnPos,
-                WobblePhase = UnityEngine.Random.value * 6.28f
+                WobblePhase = UnityEngine.Random.value * 6.28f,
+                FlankAngle = RollFlankAngle(),
+                FlankPhase = UnityEngine.Random.value * 6.28f,
+                NextFootSide = (sbyte)(UnityEngine.Random.value < 0.5f ? -1 : 1)
             };
             z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
             z.Speed = RollRomeroSpeed(kind);
@@ -825,14 +1126,18 @@ namespace LetThemEat.Horde
 
             int pick = _bossCycle % 3;
             _bossCycle++;
-            float hpScale = 1f + mins * 0.65f;
+            float hpScale = ComputeCurrentHpScale() * 1.15f;
 
             var z = new ZombieUnit
             {
                 Alive = true,
                 IsBoss = true,
+                IsMastermind = false,
                 Position = overrideSpawnPos ?? PickSpawnPosition(),
                 WobblePhase = 0f,
+                FlankAngle = 0f,
+                FlankPhase = UnityEngine.Random.value * 6.28f,
+                NextFootSide = 1,
                 AbilityTimer = 3.5f
             };
 
@@ -870,12 +1175,77 @@ namespace LetThemEat.Horde
             }
         }
 
+        /// <summary>
+        /// Spawns a towering 10:00 Overtime MASTERMIND ZOMBIE emitting an 18u psychic crimson-violet aura
+        /// that grants nearby zombies +45% speed, 35% damage reduction, and a pulsing violet-crimson glow!
+        /// </summary>
+        public int SpawnMastermind(Vector3? overrideSpawnPos = null)
+        {
+            int slot = FindFreeSlot();
+            if (slot < 0)
+            {
+                // Recycle a regular non-boss zombie slot if the horde is at max capacity so Mastermind ALWAYS spawns!
+                for (int i = 0; i < MaxZombies; i++)
+                {
+                    if (Zombies[i].Alive && !Zombies[i].IsBoss)
+                    {
+                        Zombies[i].Alive = false;
+                        AliveCount = Mathf.Max(0, AliveCount - 1);
+                        slot = i;
+                        break;
+                    }
+                }
+            }
+            if (slot < 0) return -1;
+
+            _overtimeMastermindsSpawned++;
+            float hpScale = ComputeCurrentHpScale() * (1.25f + _overtimeMastermindsSpawned * 0.12f);
+
+            var z = new ZombieUnit
+            {
+                Alive = true,
+                Kind = ZombieKind.Mastermind,
+                IsBoss = true,
+                IsMastermind = true,
+                IsMastermindBuffed = false,
+                DisplayName = _overtimeMastermindsSpawned > 1
+                    ? $"MASTERMIND #{_overtimeMastermindsSpawned} — Psychic Overlord"
+                    : "MASTERMIND — Psychic Overlord",
+                Position = overrideSpawnPos ?? PickSpawnPosition(),
+                MaxHp = 1150f * hpScale,
+                Radius = 1.62f,
+                Damage = 32f,
+                Scale = 2.85f,
+                WobblePhase = 0f,
+                FlankAngle = 0f,
+                FlankPhase = UnityEngine.Random.value * 6.28f,
+                NextFootSide = 1,
+                AbilityTimer = 3.2f,
+                BodyColor = new Color(0.68f, 0.14f, 0.86f) // Psychic crimson-violet mantle
+            };
+            z.Speed = RollRomeroSpeed(ZombieKind.Mastermind);
+            z.Hp = z.MaxHp;
+
+            Zombies[slot] = z;
+            AliveCount++;
+            ActiveBossIndex = slot;
+            UpdateMastermindAuras();
+
+            AudioSynth.Instance?.PlayMastermindHorn();
+            if (_player != null)
+            {
+                _player.ScreenShake = Mathf.Min(1.0f, _player.ScreenShake + 0.42f);
+            }
+            OnAnnouncement?.Invoke("OVERTIME — MASTERMIND! PSYCHIC AURA BUFFING NEARBY HORDE!");
+            return slot;
+        }
+
         public void SpawnAnchorAmbush(Vector3 center, string storeName)
         {
             if (_mall == null || _stats == null) return;
 
             float mins = _stats.ElapsedTime / 60f;
-            float hpScale = 1f + mins * 0.48f;
+            float hpScale = ComputeCurrentHpScale() * 1.1f;
             const int ambushCount = 28;
 
             for (int i = 0; i < ambushCount && AliveCount < MaxZombies - 2; i++)
@@ -902,8 +1272,12 @@ namespace LetThemEat.Horde
                     Alive = true,
                     Kind = kind,
                     IsBoss = false,
+                    IsMastermind = false,
                     Position = new Vector3(resolved.x, floorY, resolved.y),
-                    WobblePhase = UnityEngine.Random.value * 6.28f
+                    WobblePhase = UnityEngine.Random.value * 6.28f,
+                    FlankAngle = RollFlankAngle(),
+                    FlankPhase = UnityEngine.Random.value * 6.28f,
+                    NextFootSide = (sbyte)(UnityEngine.Random.value < 0.5f ? -1 : 1)
                 };
                 z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
                 z.Speed = RollRomeroSpeed(kind);
@@ -946,9 +1320,9 @@ namespace LetThemEat.Horde
         private Vector3 PickSpawnPosition()
         {
             Vector3 pPos = _player.transform.position;
-            float floor2Y = _mall != null ? _mall.Floor2Y : 8.8f;
-            float wellHalf = _mall != null ? _mall.WellHalf : 18.0f;
-            float mezOuter = _mall != null ? _mall.MezOuter : 31.0f;
+            float floor2Y = _mall != null ? _mall.Floor2Y : 14.5f;
+            float wellHalf = _mall != null ? _mall.WellHalf : 25.0f;
+            float mezOuter = _mall != null ? _mall.MezOuter : 41.0f;
             bool playerOnFloor2 = pPos.y >= floor2Y - 1.5f;
 
             float minR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMin : 24f;
@@ -1113,8 +1487,8 @@ namespace LetThemEat.Horde
             }
 
             // 2. If on Grand Court 2F mezzanine, dive inward toward central atrium well
-            float wellHalf = _mall != null ? _mall.WellHalf : 18.0f;
-            float mezOuter = _mall != null ? _mall.MezOuter : 31.0f;
+            float wellHalf = _mall != null ? _mall.WellHalf : 25.0f;
+            float mezOuter = _mall != null ? _mall.MezOuter : 41.0f;
             float ax = Mathf.Abs(pos.x);
             float az = Mathf.Abs(pos.z);
             if (ax <= mezOuter + 1.5f && az <= mezOuter + 1.5f)
@@ -1157,13 +1531,64 @@ namespace LetThemEat.Horde
             return cBlend.sqrMagnitude > 0.001f ? cBlend.normalized : corridorIn;
         }
 
+        private void UpdateMastermindAuras()
+        {
+            _mastermindPositions.Clear();
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (Zombies[i].Alive && Zombies[i].IsMastermind)
+                {
+                    _mastermindPositions.Add(Zombies[i].Position);
+                }
+            }
+            ActiveMastermindCount = _mastermindPositions.Count;
+
+            int buffed = 0;
+            float auraR = PacingCfg != null ? PacingCfg.mastermindAuraRadius : 18.0f;
+            float auraRSq = auraR * auraR;
+
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (!Zombies[i].Alive) continue;
+                ref var z = ref Zombies[i];
+                if (z.IsMastermind || ActiveMastermindCount == 0)
+                {
+                    z.IsMastermindBuffed = false;
+                    continue;
+                }
+                bool inAura = false;
+                for (int m = 0; m < _mastermindPositions.Count; m++)
+                {
+                    Vector3 mp = _mastermindPositions[m];
+                    if (Mathf.Abs(z.Position.y - mp.y) > 5.5f) continue;
+                    float dx = z.Position.x - mp.x;
+                    float dz = z.Position.z - mp.z;
+                    if (dx * dx + dz * dz <= auraRSq)
+                    {
+                        inAura = true;
+                        break;
+                    }
+                }
+                z.IsMastermindBuffed = inAura;
+                if (inAura) buffed++;
+            }
+            BuffedZombieCount = buffed;
+        }
+
         private void UpdateZombies(float dt)
         {
             const float zombieGravity = 26f;
             Vector3 pPos = _player.transform.position;
-            float floor2Y = _mall != null ? _mall.Floor2Y : 8.8f;
+            float floor2Y = _mall != null ? _mall.Floor2Y : 14.5f;
             bool playerOnFloor1 = pPos.y < (floor2Y - 2.0f);
             float shambleFreq = RomeroCfg != null ? RomeroCfg.shamblingFreqScale : 1.65f;
+
+            float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
+            float paceSpeedMult = PacingCfg != null ? PacingCfg.ComputeSpeedMult(elapsed) : 1.0f;
+            float flankMax = PacingCfg != null ? PacingCfg.flankAngleMaxRad : 0.85f;
+            float flankMinDist = PacingCfg != null ? PacingCfg.flankMinDist : 4.5f;
+            float flankDrift = PacingCfg != null ? PacingCfg.flankDriftSpeed : 0.55f;
+            float auraSpeedBonus = PacingCfg != null ? PacingCfg.mastermindAuraSpeedBonus : 0.45f;
 
             for (int i = 0; i < MaxZombies; i++)
             {
@@ -1173,7 +1598,8 @@ namespace LetThemEat.Horde
                 if (z.HitFlash > 0f) z.HitFlash = Mathf.Max(0f, z.HitFlash - dt * 5.5f);
                 if (z.StumbleTimer > 0f) z.StumbleTimer = Mathf.Max(0f, z.StumbleTimer - dt);
                 if (z.StumbleCooldown > 0f) z.StumbleCooldown = Mathf.Max(0f, z.StumbleCooldown - dt);
-                z.WobblePhase += dt * (z.Speed * (z.FallingFrom2F ? 4.8f : shambleFreq));
+                z.WobblePhase += dt * (z.Speed * paceSpeedMult * (z.FallingFrom2F ? 4.8f : shambleFreq));
+                z.FlankPhase += dt * (flankDrift + (i % 7) * 0.045f);
 
                 // 2-Floor Flow-field steering around mall walls, 2F walkways, rotundas & store doors
                 Vector3 toPlayer = pPos - z.Position;
@@ -1181,7 +1607,7 @@ namespace LetThemEat.Horde
                 bool sameFloor = Mathf.Abs(pPos.y - z.Position.y) < 3.0f;
 
                 Vector2 moveDir;
-                if (distToPlayer < 6.5f && sameFloor)
+                if (distToPlayer < 7.5f && sameFloor)
                 {
                     moveDir = distToPlayer > 0.01f ? new Vector2(toPlayer.x / distToPlayer, toPlayer.z / distToPlayer) : Vector2.zero;
                 }
@@ -1194,15 +1620,33 @@ namespace LetThemEat.Horde
                         moveDir = flow;
                 }
 
-                // Miniboss heavy juggernaut surge (slow, ominous Romero momentum)
-                float speedMult = 1f;
+                // SWARMY FLANKING AI (spec 020): fan out wide across corridors/rotundas to encircle instead of conga-lining!
+                if (!z.FallingFrom2F && !z.IsMastermind && distToPlayer > flankMinDist && moveDir.sqrMagnitude > 0.001f)
+                {
+                    float flankWeight = Mathf.Clamp01((distToPlayer - flankMinDist) / 7.5f);
+                    float driftAngle = Mathf.Clamp(z.FlankAngle + Mathf.Sin(z.FlankPhase) * 0.28f, -flankMax, flankMax);
+                    float weaveNoise = Mathf.Sin(z.WobblePhase * 0.55f + z.FlankPhase) * 0.14f;
+                    float totalRot = (driftAngle + weaveNoise) * flankWeight;
+                    float cRot = Mathf.Cos(totalRot);
+                    float sRot = Mathf.Sin(totalRot);
+                    moveDir = new Vector2(
+                        moveDir.x * cRot - moveDir.y * sRot,
+                        moveDir.x * sRot + moveDir.y * cRot);
+                }
+
+                // Speed multipliers: 10-min pacing + Mastermind aura (+45%) + bosses/stumble
+                float speedMult = paceSpeedMult;
+                if (z.IsMastermindBuffed)
+                {
+                    speedMult *= (1f + auraSpeedBonus);
+                }
                 if (z.IsBoss)
                 {
                     z.AbilityTimer -= dt;
                     if (z.AbilityTimer <= 0f)
                     {
-                        z.AbilityTimer = 4.6f;
-                        z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 7.5f;
+                        z.AbilityTimer = z.IsMastermind ? 3.8f : 4.6f;
+                        z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * (z.IsMastermind ? 8.5f : 7.5f);
                     }
                 }
                 else if (z.FallingFrom2F)
@@ -1211,13 +1655,14 @@ namespace LetThemEat.Horde
                 }
                 else if (z.StumbleTimer > 0f)
                 {
-                    // Clumsy slowdown while hobbling over a low Floor 1 obstacle
-                    speedMult = 0.55f;
+                    speedMult *= 0.55f;
                 }
 
-                // Lightweight neighbor separation via spatial hash (skip while diving through mid-air!)
+                // Stronger Boids separation via spatial hash (skip while diving through mid-air!)
                 Vector2 sep = z.FallingFrom2F ? Vector2.zero : ComputeSeparation(i, z.Position.x, z.Position.z, z.Radius);
 
+                float prevX = z.Position.x;
+                float prevZ = z.Position.z;
                 z.Position.x += (moveDir.x * z.Speed * speedMult + sep.x + z.KnockVel.x) * dt;
                 z.Position.z += (moveDir.y * z.Speed * speedMult + sep.y + z.KnockVel.z) * dt;
                 float knockDrag = z.FallingFrom2F ? 1.6f : 9f;
@@ -1226,7 +1671,7 @@ namespace LetThemEat.Horde
                 // Shambling Romero zombies gently bump & tip Food Court chairs/tables/trash cans without getting stuck!
                 if (!z.FallingFrom2F && _mall != null && _mall.PhysicsProps.Count > 0)
                 {
-                    Vector3 zVel = new Vector3(moveDir.x * z.Speed + z.KnockVel.x, 0f, moveDir.y * z.Speed + z.KnockVel.z);
+                    Vector3 zVel = new Vector3(moveDir.x * z.Speed * speedMult + z.KnockVel.x, 0f, moveDir.y * z.Speed * speedMult + z.KnockVel.z);
                     _mall.TryZombieBumpPhysicsProps(z.Position, zVel, z.Radius, z.IsBoss ? 2.2f : 1.0f);
                 }
 
@@ -1285,6 +1730,7 @@ namespace LetThemEat.Horde
                             _stats.Kills++;
                             AudioSynth.Instance?.PlayBigSplat();
                             SpawnSplatDecal(splatPos, splatScale);
+                            SpawnBloodDecal(splatPos, splatScale * 1.15f, Vector3.zero);
                             OnFloor2Splat?.Invoke(splatPos);
                             OnZombieKilled?.Invoke(splatPos, xp, false);
                             continue;
@@ -1302,6 +1748,32 @@ namespace LetThemEat.Horde
                 {
                     z.Position.y = floorY;
                     z.VerticalVel = 0f;
+
+                    // Track bloody footprints when grounded zombies walk through wet blood puddles!
+                    float stepDx = z.Position.x - prevX;
+                    float stepDz = z.Position.z - prevZ;
+                    float stepLen = Mathf.Sqrt(stepDx * stepDx + stepDz * stepDz);
+                    if (stepLen > 0.005f)
+                    {
+                        if (z.BloodySteps <= 0 && ((i + Time.frameCount) & 3) == 0 && IsStandingInBloodPuddle(z.Position))
+                        {
+                            z.BloodySteps = UnityEngine.Random.Range(4, 7);
+                            z.StepDistAccum = 0f;
+                        }
+                        if (z.BloodySteps > 0)
+                        {
+                            z.StepDistAccum += stepLen;
+                            if (z.StepDistAccum >= 0.92f)
+                            {
+                                z.StepDistAccum = 0f;
+                                float yaw = Mathf.Atan2(stepDx, stepDz) * Mathf.Rad2Deg;
+                                float alpha = Mathf.Clamp(0.24f + z.BloodySteps * 0.11f, 0.22f, 0.85f);
+                                StampBloodFootprint(z.Position, yaw, z.NextFootSide, z.Scale * 0.92f, alpha, isZombie: true);
+                                z.NextFootSide = (sbyte)(z.NextFootSide >= 0 ? -1 : 1);
+                                z.BloodySteps--;
+                            }
+                        }
+                    }
                 }
 
                 // Player contact damage (skip if tumbling in mid-air, just rammed by Segway, or on another floor!)
@@ -1329,6 +1801,8 @@ namespace LetThemEat.Horde
             int cz = Mathf.FloorToInt(z / CellSize);
             float sx = 0f, sz = 0f;
             int checkedCount = 0;
+            float sepMinR = PacingCfg != null ? PacingCfg.separationRadius : 1.70f;
+            float sepStr = PacingCfg != null ? PacingCfg.separationStrength : 10.5f;
 
             for (int dz = -1; dz <= 1; dz++)
             {
@@ -1336,19 +1810,20 @@ namespace LetThemEat.Horde
                 {
                     long key = ((long)(cx + dx) << 32) ^ (uint)(cz + dz);
                     if (!_spatialGrid.TryGetValue(key, out var list)) continue;
-                    for (int k = 0; k < list.Count && checkedCount < 8; k++)
+                    for (int k = 0; k < list.Count && checkedCount < 14; k++)
                     {
                         int other = list[k];
                         if (other == selfIdx) continue;
                         checkedCount++;
                         float ox = x - Zombies[other].Position.x;
                         float oz = z - Zombies[other].Position.z;
-                        float minDist = radius + Zombies[other].Radius;
+                        float minDist = Mathf.Max(radius + Zombies[other].Radius, sepMinR);
                         float dSq = ox * ox + oz * oz;
                         if (dSq > 0.0001f && dSq < minDist * minDist)
                         {
                             float d = Mathf.Sqrt(dSq);
-                            float push = (minDist - d) / minDist * 6.5f;
+                            float falloff = (minDist - d) / minDist;
+                            float push = falloff * (0.45f + 0.55f * falloff) * sepStr;
                             sx += (ox / d) * push;
                             sz += (oz / d) * push;
                         }
@@ -1402,17 +1877,34 @@ namespace LetThemEat.Horde
             float mult = _stats.ComputeDamageMultiplier(!_player.IsGrounded, z.IsBoss || z.Kind == ZombieKind.MallCop);
             float dmg = baseDmg * mult * (isCrit ? _stats.CritDamage : 1f);
 
+            // Mastermind psychic aura grants nearby zombies 35% damage reduction!
+            if (z.IsMastermindBuffed)
+            {
+                float armor = PacingCfg != null ? Mathf.Clamp(PacingCfg.mastermindAuraArmor, 0f, 0.75f) : 0.35f;
+                dmg *= (1f - armor);
+            }
+
             z.Hp -= dmg;
             z.HitFlash = 1f;
             float kbResist = z.IsBoss ? 0.15f : (z.Kind == ZombieKind.MallCop ? 0.45f : 1f);
             z.KnockVel += knockImpulse * kbResist * _stats.KnockbackMult;
 
-            // Juicy crimson cartoon blood droplet burst on every hit!
-            Vector3 hitOrigin = z.Position + Vector3.up * (0.95f * z.Scale);
-            SpawnBloodBurst(hitOrigin, knockImpulse, isCrit ? 7 : 4);
-            if (UnityEngine.Random.value < 0.38f)
+            // Compute directional impact vector (along bullet/melee/explosion velocity, fallback player -> zombie)
+            Vector3 impactDir = new Vector3(knockImpulse.x, 0f, knockImpulse.z);
+            if (impactDir.sqrMagnitude < 0.01f && _player != null)
             {
-                SpawnBloodDecal(z.Position, z.Scale * 0.62f);
+                impactDir = new Vector3(z.Position.x - _player.transform.position.x, 0f, z.Position.z - _player.transform.position.z);
+            }
+            if (impactDir.sqrMagnitude > 0.001f) impactDir.Normalize();
+            else impactDir = Vector3.forward;
+
+            // Directional juicy crimson blood droplet burst & directional floor splatter streak behind the zombie!
+            Vector3 hitOrigin = z.Position + Vector3.up * (0.95f * z.Scale);
+            SpawnBloodBurst(hitOrigin, impactDir * Mathf.Max(5.5f, knockImpulse.magnitude), isCrit ? 9 : 5);
+            if (UnityEngine.Random.value < 0.46f)
+            {
+                Vector3 hitSplatterPos = z.Position + impactDir * UnityEngine.Random.Range(0.35f, 1.15f);
+                SpawnBloodDecal(hitSplatterPos, z.Scale * 0.64f, impactDir);
             }
 
             // Deep Fryer Oil item proc: explosive AoE splash!
@@ -1426,24 +1918,28 @@ namespace LetThemEat.Horde
                 Vector3 deathPos = z.Position;
                 float deathScale = z.Scale;
                 bool wasBoss = z.IsBoss;
+                bool wasMastermind = z.IsMastermind;
                 string bossName = z.DisplayName;
-                int xp = wasBoss ? 45 : (z.Kind == ZombieKind.MallCop ? 10 : 4);
+                int xp = wasMastermind ? 65 : (wasBoss ? 45 : (z.Kind == ZombieKind.MallCop ? 10 : 4));
 
                 z.Alive = false;
+                z.IsMastermind = false;
+                z.IsMastermindBuffed = false;
                 AliveCount--;
                 _stats.Kills++;
                 AudioSynth.Instance?.PlaySplat();
 
-                // Big crimson cartoon blood fountain + lingering floor blood splatter decal on kill!
-                SpawnBloodBurst(deathPos + Vector3.up * (0.95f * deathScale), knockImpulse, wasBoss ? 18 : 11);
-                SpawnBloodDecal(deathPos, deathScale * (wasBoss ? 1.85f : 1.18f));
-                // Satellite comic blood drops around main splatter
-                int satellites = wasBoss ? 3 : 2;
+                // Big directional crimson blood fountain + organic multi-lobe oozing puddle + directional impact streaks!
+                SpawnBloodBurst(deathPos + Vector3.up * (0.95f * deathScale), impactDir * Mathf.Max(7.5f, knockImpulse.magnitude * 1.2f), wasBoss ? 22 : 13);
+                SpawnBloodDecal(deathPos + impactDir * (0.38f * deathScale), deathScale * (wasBoss ? 1.95f : 1.24f), impactDir);
+                // Directional impact streak drops sprayed behind the zombie along the weapon vector
+                int satellites = wasBoss ? 4 : 2;
                 for (int s = 0; s < satellites; s++)
                 {
-                    float ang = UnityEngine.Random.value * Mathf.PI * 2f;
-                    float dist = UnityEngine.Random.Range(0.45f, 1.15f) * deathScale;
-                    SpawnBloodDecal(deathPos + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist), deathScale * UnityEngine.Random.Range(0.32f, 0.52f));
+                    float spreadDeg = UnityEngine.Random.Range(-28f, 28f);
+                    Vector3 streakDir = Quaternion.Euler(0f, spreadDeg, 0f) * impactDir;
+                    float dist = UnityEngine.Random.Range(0.75f, 2.25f) * deathScale;
+                    SpawnBloodDecal(deathPos + streakDir * dist, deathScale * UnityEngine.Random.Range(0.36f, 0.58f), streakDir);
                 }
 
                 // Overclocked Microwave chain-lightning proc on kill!
@@ -1469,7 +1965,11 @@ namespace LetThemEat.Horde
                     _stats.MinibossKills++;
                     OnBossCrateDropped?.Invoke(deathPos, bossName);
                 }
-                OnZombieKilled?.Invoke(deathPos, xp, wasBoss);
+                if (wasMastermind)
+                {
+                    UpdateMastermindAuras();
+                }
+                OnZombieKilled?.Invoke(deathPos, xp, wasBoss || wasMastermind);
                 return true;
             }
             return false;
@@ -1538,28 +2038,42 @@ namespace LetThemEat.Horde
 
         private void SpawnBloodBurst(Vector3 origin, Vector3 impulseDir, int count)
         {
-            Vector3 bias = new Vector3(impulseDir.x, 0f, impulseDir.z);
-            if (bias.sqrMagnitude > 0.01f) bias = bias.normalized * 4.5f;
-            else bias = Vector3.zero;
+            Vector3 flatImp = new Vector3(impulseDir.x, 0f, impulseDir.z);
+            float impMag = flatImp.magnitude;
+            Vector3 dir = impMag > 0.05f ? (flatImp / impMag) : Vector3.zero;
+            bool hasDir = dir.sqrMagnitude > 0.01f;
+            Vector3 bias = hasDir ? dir * Mathf.Clamp(impMag * 0.75f, 4.8f, 9.5f) : Vector3.zero;
 
             int spawned = 0;
             for (int i = 0; i < MaxBloodParticles && spawned < count; i++)
             {
                 if (_bloodParticles[i].Active) continue;
-                float ang = UnityEngine.Random.value * Mathf.PI * 2f;
-                float horiz = UnityEngine.Random.Range(1.8f, 6.4f);
-                Vector3 vel = bias + new Vector3(Mathf.Cos(ang) * horiz, UnityEngine.Random.Range(2.8f, 6.8f), Mathf.Sin(ang) * horiz);
+                Vector3 vel;
+                if (hasDir && spawned < (count * 3) / 4)
+                {
+                    // Directional splatter spray cone along weapon impact velocity!
+                    float coneYaw = UnityEngine.Random.Range(-34f, 34f);
+                    Vector3 coneDir = Quaternion.Euler(0f, coneYaw, 0f) * dir;
+                    float spd = UnityEngine.Random.Range(4.2f, 9.8f);
+                    vel = bias * 0.45f + coneDir * spd + Vector3.up * UnityEngine.Random.Range(2.4f, 6.4f);
+                }
+                else
+                {
+                    float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                    float horiz = UnityEngine.Random.Range(1.6f, 5.2f);
+                    vel = bias * 0.35f + new Vector3(Mathf.Cos(ang) * horiz, UnityEngine.Random.Range(2.8f, 6.6f), Mathf.Sin(ang) * horiz);
+                }
                 float tone = UnityEngine.Random.value;
                 Color bloodCol = tone < 0.45f
-                    ? new Color(0.88f, 0.08f, 0.14f)   // Vivid comic crimson
-                    : (tone < 0.80f ? new Color(0.74f, 0.05f, 0.10f) : new Color(0.96f, 0.18f, 0.20f)); // Scarlet highlight
+                    ? new Color(0.88f, 0.07f, 0.13f)   // Vivid comic crimson
+                    : (tone < 0.80f ? new Color(0.70f, 0.04f, 0.09f) : new Color(0.96f, 0.16f, 0.19f)); // Scarlet highlight
                 float life = UnityEngine.Random.Range(0.28f, 0.56f);
                 _bloodParticles[i] = new BloodParticle
                 {
                     Active = true,
                     Position = origin,
                     Velocity = vel,
-                    Scale = UnityEngine.Random.Range(0.14f, 0.28f),
+                    Scale = UnityEngine.Random.Range(0.13f, 0.25f),
                     Life = life,
                     MaxLife = life,
                     Color = bloodCol
@@ -1568,13 +2082,22 @@ namespace LetThemEat.Horde
             }
         }
 
-        private void SpawnBloodDecal(Vector3 pos, float sizeScale)
+        private void SpawnBloodDecal(Vector3 pos, float sizeScale, Vector3 impactDir = default)
         {
             float floorY = _mall != null ? _mall.SampleFloorHeight(pos.x, pos.z, out _, pos.y) : pos.y;
-            float baseR = Mathf.Clamp(sizeScale * UnityEngine.Random.Range(0.76f, 1.16f), 0.42f, 2.20f);
+            float baseR = Mathf.Clamp(sizeScale * UnityEngine.Random.Range(0.78f, 1.18f), 0.45f, 2.25f);
             float targetY = floorY + 0.022f;
 
-            // Merge into an existing nearby puddle within ~2.2u on the same floor to grow glossy crimson pools!
+            Vector3 flatDir = new Vector3(impactDir.x, 0f, impactDir.z);
+            bool hasDir = flatDir.sqrMagnitude > 0.01f;
+            float yaw = hasDir
+                ? (Mathf.Atan2(flatDir.x, flatDir.z) * Mathf.Rad2Deg + UnityEngine.Random.Range(-14f, 14f))
+                : UnityEngine.Random.Range(0f, 360f);
+            float aspect = hasDir
+                ? UnityEngine.Random.Range(1.32f, 1.92f)   // Elongated directional splatter streak!
+                : UnityEngine.Random.Range(0.82f, 1.24f);
+
+            // Merge into an existing nearby puddle within ~2.4u on the same floor to grow glossy crimson pools!
             int mergeIdx = -1;
             float bestDistSq = BloodMergeRadius * BloodMergeRadius;
             for (int i = 0; i < MaxBloodDecals; i++)
@@ -1596,15 +2119,18 @@ namespace LetThemEat.Horde
                 ref var existing = ref _bloodDecals[mergeIdx];
                 float curR = existing.TargetRadius;
                 float grown = Mathf.Sqrt(curR * curR + baseR * baseR * 0.68f);
-                existing.TargetRadius = Mathf.Min(BloodMaxPuddleRadius, Mathf.Max(curR + 0.14f, grown));
+                existing.InitialRadius = existing.Radius;
+                existing.TargetRadius = Mathf.Min(BloodMaxPuddleRadius, Mathf.Max(curR + 0.16f, grown));
+                existing.SpreadTimer = 0f;
+                existing.SpreadDuration = UnityEngine.Random.Range(0.95f, 1.35f);
                 existing.MergeCount++;
-                // Gently shift puddle center toward fresh splatter & deepen its glossy dark-crimson tone
+                if (existing.LobeCount < 4) existing.LobeCount++;
                 existing.Position = new Vector3(
-                    Mathf.Lerp(existing.Position.x, pos.x, 0.12f),
+                    Mathf.Lerp(existing.Position.x, pos.x, 0.14f),
                     targetY,
-                    Mathf.Lerp(existing.Position.z, pos.z, 0.12f));
+                    Mathf.Lerp(existing.Position.z, pos.z, 0.14f));
                 float deepFrac = Mathf.Clamp01(existing.MergeCount / 8f);
-                existing.Color = Color.Lerp(existing.Color, new Color(0.46f, 0.025f, 0.055f, 1f), deepFrac * 0.35f);
+                existing.Color = Color.Lerp(existing.Color, new Color(0.44f, 0.020f, 0.050f, 1f), deepFrac * 0.35f);
                 _totalBloodDecalsSpawned++;
                 return;
             }
@@ -1634,25 +2160,123 @@ namespace LetThemEat.Horde
                 }
             }
 
+            // Generate 2-4 randomized irregular organic lobe offsets & scales so no two puddles look alike!
+            int lobes = UnityEngine.Random.Range(2, 5);
+            Vector2 RollLobe(int lobeIdx)
+            {
+                float a = (lobeIdx / (float)Mathf.Max(2, lobes)) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.55f, 0.55f);
+                float d = UnityEngine.Random.Range(0.32f, 0.72f);
+                return new Vector2(Mathf.Cos(a) * d, Mathf.Sin(a) * d);
+            }
+
             float tint = UnityEngine.Random.Range(-0.05f, 0.06f);
+            float startR = Mathf.Max(0.18f, baseR * 0.26f);
             _bloodDecals[slot] = new BloodDecal
             {
                 Active = true,
                 Position = new Vector3(pos.x, targetY, pos.z),
-                Radius = baseR * 0.55f,
+                InitialRadius = startR,
+                Radius = startR,
                 TargetRadius = baseR,
-                Aspect = UnityEngine.Random.Range(0.78f, 1.18f),
+                SpreadTimer = 0f,
+                SpreadDuration = UnityEngine.Random.Range(1.05f, 1.45f),
+                Aspect = aspect,
                 Age = 0f,
-                Yaw = UnityEngine.Random.Range(0f, 360f),
+                Yaw = yaw,
                 MergeCount = 0,
+                LobeCount = lobes,
+                LobeOff0 = RollLobe(0),
+                LobeOff1 = RollLobe(1),
+                LobeOff2 = RollLobe(2),
+                LobeOff3 = RollLobe(3),
+                LobeScale0 = UnityEngine.Random.Range(0.42f, 0.72f),
+                LobeScale1 = UnityEngine.Random.Range(0.36f, 0.66f),
+                LobeScale2 = UnityEngine.Random.Range(0.30f, 0.58f),
+                LobeScale3 = UnityEngine.Random.Range(0.24f, 0.50f),
                 Color = new Color(
                     Mathf.Clamp01(0.68f + tint),
-                    Mathf.Clamp01(0.04f + Mathf.Max(0f, tint * 0.18f)),
-                    Mathf.Clamp01(0.08f + Mathf.Max(0f, tint * 0.18f)),
+                    Mathf.Clamp01(0.038f + Mathf.Max(0f, tint * 0.18f)),
+                    Mathf.Clamp01(0.075f + Mathf.Max(0f, tint * 0.18f)),
                     1f)
             };
             _bloodDecalCursor = (slot + 1) % MaxBloodDecals;
             _totalBloodDecalsSpawned++;
+        }
+
+        private bool IsStandingInBloodPuddle(Vector3 pos)
+        {
+            for (int i = 0; i < MaxBloodDecals; i++)
+            {
+                if (!_bloodDecals[i].Active) continue;
+                ref var bd = ref _bloodDecals[i];
+                if (Mathf.Abs(bd.Position.y - pos.y) > 0.90f) continue;
+                float r = bd.Radius * 0.55f + 0.35f;
+                float dx = pos.x - bd.Position.x;
+                float dz = pos.z - bd.Position.z;
+                if (dx * dx + dz * dz <= r * r) return true;
+            }
+            return false;
+        }
+
+        private void StampBloodFootprint(Vector3 pos, float yawDeg, sbyte footSide, float scale, float alpha, bool isZombie)
+        {
+            float floorY = _mall != null ? _mall.SampleFloorHeight(pos.x, pos.z, out _, pos.y) : pos.y;
+            float rad = yawDeg * Mathf.Deg2Rad;
+            Vector3 right = new Vector3(Mathf.Cos(rad), 0f, -Mathf.Sin(rad));
+            Vector3 footPos = new Vector3(pos.x, floorY + 0.025f, pos.z) + right * (footSide * 0.18f * scale);
+
+            _bloodFootprints[_footprintCursor] = new BloodFootprint
+            {
+                Active = true,
+                Position = footPos,
+                Yaw = yawDeg + footSide * 6f,
+                Scale = Mathf.Clamp(scale, 0.65f, 1.55f),
+                Alpha = Mathf.Clamp(alpha, 0.20f, 0.90f),
+                Age = 0f,
+                IsZombie = isZombie
+            };
+            _footprintCursor = (_footprintCursor + 1) % MaxBloodFootprints;
+        }
+
+        private void UpdatePlayerBloodyFootprints(float dt)
+        {
+            if (_player == null) return;
+            Vector3 pPos = _player.transform.position;
+            if (!_playerFootInit)
+            {
+                _playerLastFootPos = pPos;
+                _playerFootInit = true;
+                return;
+            }
+            if (!_player.IsGrounded || _player.IsMountedOnSegway)
+            {
+                _playerLastFootPos = pPos;
+                return;
+            }
+
+            float dx = pPos.x - _playerLastFootPos.x;
+            float dz = pPos.z - _playerLastFootPos.z;
+            float stepDist = Mathf.Sqrt(dx * dx + dz * dz);
+            _playerLastFootPos = pPos;
+
+            if (IsStandingInBloodPuddle(pPos))
+            {
+                _playerBloodySteps = UnityEngine.Random.Range(4, 7); // 4-6 fading crimson boot steps!
+            }
+
+            if (_playerBloodySteps > 0 && stepDist > 0.005f)
+            {
+                _playerStepAccum += stepDist;
+                if (_playerStepAccum >= 0.82f)
+                {
+                    _playerStepAccum = 0f;
+                    float yaw = Mathf.Atan2(dx, dz) * Mathf.Rad2Deg;
+                    float alpha = Mathf.Clamp(0.28f + _playerBloodySteps * 0.12f, 0.25f, 0.90f);
+                    StampBloodFootprint(pPos, yaw, _playerFootSide, 1.0f, alpha, isZombie: false);
+                    _playerFootSide = (sbyte)(_playerFootSide >= 0 ? -1 : 1);
+                    _playerBloodySteps--;
+                }
+            }
         }
 
         private void UpdateBloodVfx(float dt)
@@ -1675,17 +2299,30 @@ namespace LetThemEat.Horde
                 }
             }
 
-            // Persistent blood puddles NEVER fade out during a run — only smoothly expand when merged!
-            float growAlpha = Mathf.Clamp01(dt * 8.5f);
+            // Dynamic oozing/spreading blood puddles (~1.2s smooth cubic ease-out, persistent — NEVER auto-fade!)
             for (int i = 0; i < MaxBloodDecals; i++)
             {
                 if (!_bloodDecals[i].Active) continue;
                 ref var bd = ref _bloodDecals[i];
                 bd.Age += dt;
-                if (bd.Radius < bd.TargetRadius)
+                if (bd.SpreadTimer < bd.SpreadDuration)
                 {
-                    bd.Radius = Mathf.Lerp(bd.Radius, bd.TargetRadius, growAlpha);
+                    bd.SpreadTimer = Mathf.Min(bd.SpreadDuration, bd.SpreadTimer + dt);
+                    float u = Mathf.Clamp01(bd.SpreadTimer / Mathf.Max(0.05f, bd.SpreadDuration));
+                    float easeOut = 1f - (1f - u) * (1f - u) * (1f - u);
+                    bd.Radius = Mathf.Lerp(bd.InitialRadius, bd.TargetRadius, easeOut);
                 }
+                else if (bd.Radius < bd.TargetRadius)
+                {
+                    bd.Radius = Mathf.Lerp(bd.Radius, bd.TargetRadius, Mathf.Clamp01(dt * 4.5f));
+                }
+            }
+
+            // Gently age footprints (stay clearly visible across the glossy white tiles!)
+            for (int i = 0; i < MaxBloodFootprints; i++)
+            {
+                if (!_bloodFootprints[i].Active) continue;
+                _bloodFootprints[i].Age += dt;
             }
         }
 
@@ -1742,13 +2379,36 @@ namespace LetThemEat.Horde
             Graphics.RenderMeshInstanced(rpBoss, bossMesh, 0, _bossMatrices, batch);
         }
 
+        private void FlushMastermindBatch(int batch)
+        {
+            if (batch <= 0) return;
+            Mesh mmMesh = _mastermindMesh != null ? _mastermindMesh : _bossZombieMesh;
+            if (mmMesh == null) return;
+
+            var rpMm = new RenderParams(_instancedMat) { matProps = _mastermindMpb };
+            _mastermindMpb.SetVectorArray("_BaseColor", _mastermindColors);
+            Graphics.RenderMeshInstanced(rpMm, mmMesh, 0, _mastermindMatrices, batch);
+        }
+
+        private void FlushBloodDecalBatch(Material bloodMat, ref int count)
+        {
+            if (count <= 0 || _splatMesh == null) return;
+            var rp = new RenderParams(bloodMat) { matProps = _bloodDecalMpb };
+            _bloodDecalMpb.SetVectorArray("_BaseColor", _bloodDecalColors);
+            Graphics.RenderMeshInstanced(rp, _splatMesh, 0, _bloodDecalMatrices, count);
+            count = 0;
+        }
+
         private void RenderInstancedHorde()
         {
             int batch = 0;
             int bossBatch = 0;
+            int mastermindBatch = 0;
             Vector3 pPos = _player.transform.position;
             Color regularSkin = new Color(0.46f, 0.66f, 0.40f); // Zombieville 3D sage-olive undead tint
             Color bossSkin = new Color(0.42f, 0.62f, 0.36f);
+            Color violetRim = new Color(0.94f, 0.16f, 0.88f);
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 6.5f);
 
             float swayAmp = RomeroCfg != null ? RomeroCfg.shamblingSwayDeg : 16f;
             float leanAmp = RomeroCfg != null ? RomeroCfg.shamblingForwardLeanDeg : 14f;
@@ -1774,7 +2434,6 @@ namespace LetThemEat.Horde
 
                 if (z.FallingFrom2F)
                 {
-                    // Wild head-over-heels cartoon tumble while plummeting off a 2F balcony railing!
                     float tumblePitch = z.WobblePhase * 125f;
                     float tumbleRoll = Mathf.Sin(z.WobblePhase * 1.35f) * 38f;
                     rot = Quaternion.Euler(tumblePitch, yaw, tumbleRoll);
@@ -1783,7 +2442,6 @@ namespace LetThemEat.Horde
                 }
                 else if (z.StumbleTimer > 0f)
                 {
-                    // Clumsy forward-pitch wobble while hobbling over low Floor 1 walls
                     float stumbleFrac = Mathf.Clamp01(z.StumbleTimer / 0.52f);
                     float pitch = 28f * Mathf.Sin(stumbleFrac * Mathf.PI) + 12f * stumbleFrac;
                     float stumbleRoll = Mathf.Sin(z.WobblePhase * 2.1f) * 24f;
@@ -1797,10 +2455,30 @@ namespace LetThemEat.Horde
                 }
 
                 Vector3 unitScale = Vector3.one * z.Scale;
-                Color baseTint = Color.Lerp(z.IsBoss ? bossSkin : regularSkin, z.BodyColor, z.IsBoss ? 0.55f : 0.42f);
+                Color baseTint = z.IsMastermind
+                    ? Color.Lerp(new Color(0.58f, 0.12f, 0.78f), new Color(0.96f, 0.24f, 0.92f), pulse * 0.45f)
+                    : Color.Lerp(z.IsBoss ? bossSkin : regularSkin, z.BodyColor, z.IsBoss ? 0.55f : 0.42f);
+
+                // Mastermind aura buff: pulsing violet-crimson rim glow on empowered horde zombies!
+                if (z.IsMastermindBuffed)
+                {
+                    baseTint = Color.Lerp(baseTint, violetRim, 0.36f + 0.18f * pulse);
+                }
+
                 Color finalCol = Color.Lerp(baseTint, Color.white, z.HitFlash);
 
-                if (z.IsBoss)
+                if (z.IsMastermind)
+                {
+                    _mastermindMatrices[mastermindBatch] = Matrix4x4.TRS(rootPos, rot, unitScale);
+                    _mastermindColors[mastermindBatch] = finalCol;
+                    mastermindBatch++;
+                    if (mastermindBatch >= _mastermindMatrices.Length)
+                    {
+                        FlushMastermindBatch(mastermindBatch);
+                        mastermindBatch = 0;
+                    }
+                }
+                else if (z.IsBoss)
                 {
                     _bossMatrices[bossBatch] = Matrix4x4.TRS(rootPos, rot, unitScale);
                     _bossColors[bossBatch] = finalCol;
@@ -1824,7 +2502,7 @@ namespace LetThemEat.Horde
                 }
             }
 
-            // Render packed banging hordes visibly pressing & slamming across all 4 full-width 24u Glass Doors
+            // Render packed banging hordes visibly pressing & slamming across all 4 full-width Glass Doors
             if (_mall != null && _mall.GlassDoors != null && _bangingHorde.Count > 0)
             {
                 float t = Time.time;
@@ -1856,13 +2534,31 @@ namespace LetThemEat.Horde
                 }
             }
 
-            if (batch > 0)
+            if (batch > 0) FlushZombieBatch(batch);
+            if (bossBatch > 0) FlushBossBatch(bossBatch);
+            if (mastermindBatch > 0) FlushMastermindBatch(mastermindBatch);
+
+            // Render pulsing crimson-violet 18u psychic floor aura rings around every active Mastermind!
+            if (_auraRingMesh != null && _mastermindAuraMat != null && _mastermindPositions.Count > 0)
             {
-                FlushZombieBatch(batch);
-            }
-            if (bossBatch > 0)
-            {
-                FlushBossBatch(bossBatch);
+                float auraR = PacingCfg != null ? PacingCfg.mastermindAuraRadius : 18.0f;
+                Color ringCol = Color.Lerp(new Color(0.84f, 0.10f, 0.36f, 0.85f), new Color(0.76f, 0.18f, 1.00f, 0.90f), pulse);
+                _mastermindAuraMat.color = ringCol;
+                if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", ringCol);
+
+                for (int m = 0; m < _mastermindPositions.Count; m++)
+                {
+                    Vector3 mp = _mastermindPositions[m];
+                    float outerR = auraR * (0.985f + 0.025f * pulse);
+                    float innerWaveR = auraR * ((Time.time * 0.48f + m * 0.33f) % 1.0f);
+                    Matrix4x4 outerMtx = Matrix4x4.TRS(new Vector3(mp.x, mp.y + 0.06f, mp.z), Quaternion.Euler(0f, Time.time * 18f, 0f), new Vector3(outerR, 1f, outerR));
+                    Graphics.DrawMesh(_auraRingMesh, outerMtx, _mastermindAuraMat, 0);
+                    if (innerWaveR > 1.5f)
+                    {
+                        Matrix4x4 innerMtx = Matrix4x4.TRS(new Vector3(mp.x, mp.y + 0.055f, mp.z), Quaternion.identity, new Vector3(innerWaveR, 1f, innerWaveR));
+                        Graphics.DrawMesh(_auraRingMesh, innerMtx, _mastermindAuraMat, 0);
+                    }
+                }
             }
 
             // Render pooled Floor 1 olive-green 2F railing pancake splat decals (~7s fade)
@@ -1895,7 +2591,7 @@ namespace LetThemEat.Horde
                 Graphics.RenderMeshInstanced(rpSplat, _splatMesh, 0, _splatMatrices, splatBatch);
             }
 
-            // Render persistent glossy crimson blood puddles (wet dark-crimson core + crimson rim, zero auto-fade!)
+            // Render dynamic organic multi-lobe persistent glossy crimson blood puddles (main + 2-4 lobes + wet core!)
             int bloodDecalBatch = 0;
             Material bloodMat = _bloodDecalMat != null ? _bloodDecalMat : _instancedMat;
             for (int i = 0; i < MaxBloodDecals; i++)
@@ -1903,12 +2599,16 @@ namespace LetThemEat.Horde
                 if (!_bloodDecals[i].Active) continue;
                 ref var bd = ref _bloodDecals[i];
 
-                float pop = Mathf.Lerp(0.45f, 1f, Mathf.Clamp01(bd.Age / 0.08f));
-                float sx = bd.Radius * pop;
-                float sz = bd.Radius * bd.Aspect * pop;
+                if (bloodDecalBatch >= 1016)
+                {
+                    FlushBloodDecalBatch(bloodMat, ref bloodDecalBatch);
+                }
+
+                float sx = bd.Radius;
+                float sz = bd.Radius * bd.Aspect;
                 Quaternion rot = Quaternion.Euler(0f, bd.Yaw, 0f);
 
-                // Outer richer crimson rim
+                // Main glossy crimson puddle
                 _bloodDecalMatrices[bloodDecalBatch] = Matrix4x4.TRS(
                     bd.Position,
                     rot,
@@ -1916,35 +2616,60 @@ namespace LetThemEat.Horde
                 _bloodDecalColors[bloodDecalBatch] = bd.Color;
                 bloodDecalBatch++;
 
-                // Glossy wet dark-crimson inner core (grows deeper as nearby kills merge into the puddle!)
-                if (bd.Radius >= 0.62f && bloodDecalBatch < 1023)
+                // 2-4 irregular organic satellite lobes expanding smoothly with the puddle
+                for (int l = 0; l < bd.LobeCount && bloodDecalBatch < 1022; l++)
                 {
-                    float coreScale = Mathf.Lerp(0.56f, 0.76f, Mathf.Clamp01(bd.MergeCount / 6f));
+                    Vector2 off = l == 0 ? bd.LobeOff0 : (l == 1 ? bd.LobeOff1 : (l == 2 ? bd.LobeOff2 : bd.LobeOff3));
+                    float lScale = l == 0 ? bd.LobeScale0 : (l == 1 ? bd.LobeScale1 : (l == 2 ? bd.LobeScale2 : bd.LobeScale3));
+                    Vector3 worldOff = rot * new Vector3(off.x * sx * 0.62f, 0f, off.y * sz * 0.62f);
+                    float lsx = sx * lScale;
+                    float lsz = sz * lScale * 0.92f;
+                    _bloodDecalMatrices[bloodDecalBatch] = Matrix4x4.TRS(
+                        bd.Position + worldOff,
+                        rot,
+                        new Vector3(lsx, 0.017f, lsz));
+                    _bloodDecalColors[bloodDecalBatch] = bd.Color;
+                    bloodDecalBatch++;
+                }
+
+                // Glossy wet dark-crimson inner core (grows deeper as nearby kills merge into the puddle!)
+                if (bd.Radius >= 0.56f && bloodDecalBatch < 1023)
+                {
+                    float coreScale = Mathf.Lerp(0.52f, 0.74f, Mathf.Clamp01(bd.MergeCount / 6f));
                     _bloodDecalMatrices[bloodDecalBatch] = Matrix4x4.TRS(
                         bd.Position + new Vector3(0f, 0.005f, 0f),
                         rot,
                         new Vector3(sx * coreScale, 0.018f, sz * coreScale));
-                    _bloodDecalColors[bloodDecalBatch] = new Color(0.34f, 0.015f, 0.035f, 1f);
+                    _bloodDecalColors[bloodDecalBatch] = new Color(0.32f, 0.014f, 0.032f, 1f);
                     bloodDecalBatch++;
                 }
-
-                if (bloodDecalBatch >= 1021 && _splatMesh != null)
-                {
-                    var rpFlush = new RenderParams(bloodMat) { matProps = _bloodDecalMpb };
-                    _bloodDecalMpb.SetVectorArray("_BaseColor", _bloodDecalColors);
-                    Graphics.RenderMeshInstanced(rpFlush, _splatMesh, 0, _bloodDecalMatrices, bloodDecalBatch);
-                    bloodDecalBatch = 0;
-                }
             }
 
-            if (bloodDecalBatch > 0 && _splatMesh != null)
+            FlushBloodDecalBatch(bloodMat, ref bloodDecalBatch);
+
+            // Render bloody crimson footprints trailed across the white ceramic tiles by player & zombies!
+            int footBatch = 0;
+            for (int i = 0; i < MaxBloodFootprints; i++)
             {
-                var rpBlood = new RenderParams(bloodMat) { matProps = _bloodDecalMpb };
-                _bloodDecalMpb.SetVectorArray("_BaseColor", _bloodDecalColors);
-                Graphics.RenderMeshInstanced(rpBlood, _splatMesh, 0, _bloodDecalMatrices, bloodDecalBatch);
+                if (!_bloodFootprints[i].Active) continue;
+                ref var fp = ref _bloodFootprints[i];
+                _footprintMatrices[footBatch] = Matrix4x4.TRS(
+                    fp.Position,
+                    Quaternion.Euler(0f, fp.Yaw, 0f),
+                    new Vector3(0.24f * fp.Scale, 0.014f, 0.44f * fp.Scale));
+                // Progressive crimson tint from rich fresh blood to fainter dried bootprint
+                Color fCol = Color.Lerp(new Color(0.76f, 0.28f, 0.30f, 1f), new Color(0.56f, 0.03f, 0.06f, 1f), fp.Alpha);
+                _footprintColors[footBatch] = fCol;
+                footBatch++;
+            }
+            if (footBatch > 0 && _splatMesh != null)
+            {
+                var rpFoot = new RenderParams(bloodMat) { matProps = _footprintMpb };
+                _footprintMpb.SetVectorArray("_BaseColor", _footprintColors);
+                Graphics.RenderMeshInstanced(rpFoot, _splatMesh, 0, _footprintMatrices, footBatch);
             }
 
-            // Render airborne juicy crimson cartoon blood droplet bursts
+            // Render airborne juicy directional crimson blood droplet streaks oriented along velocity!
             int bloodPartBatch = 0;
             for (int i = 0; i < MaxBloodParticles; i++)
             {
@@ -1952,10 +2677,15 @@ namespace LetThemEat.Horde
                 ref var bp = ref _bloodParticles[i];
                 float frac = Mathf.Clamp01(bp.Life / Mathf.Max(0.01f, bp.MaxLife));
                 float s = bp.Scale * Mathf.Lerp(0.35f, 1.0f, frac);
+                float spd = bp.Velocity.magnitude;
+                Quaternion streakRot = spd > 0.35f
+                    ? Quaternion.LookRotation(bp.Velocity / spd, Vector3.up)
+                    : Quaternion.Euler(Time.time * 420f + i * 31f, Time.time * 360f + i * 19f, 0f);
+                float stretch = Mathf.Clamp(1.0f + spd * 0.18f, 1.0f, 2.8f);
                 _bloodPartMatrices[bloodPartBatch] = Matrix4x4.TRS(
                     bp.Position,
-                    Quaternion.Euler(Time.time * 420f + i * 31f, Time.time * 360f + i * 19f, 0f),
-                    new Vector3(s, s, s));
+                    streakRot,
+                    new Vector3(s * 0.72f, s * 0.72f, s * stretch));
                 _bloodPartColors[bloodPartBatch] = bp.Color;
                 bloodPartBatch++;
             }

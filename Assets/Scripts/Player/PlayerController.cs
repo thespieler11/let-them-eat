@@ -86,14 +86,16 @@ namespace LetThemEat.Player
         private int _lastRigSignature = int.MinValue;
         private Camera _cam;
 
-        // Dynamic camera exponential-damping & facing-follow state (spec 014 / spec 017)
-        private float _camCurrentPitch = 39f;
+        // Rock-steady Aim-Pointing camera state (spec 020)
+        private float _camCurrentPitch = 36f;
         private float _camCurrentDist = 18.5f;
         private float _camCurrentHeight = 11.2f;
         private Vector3 _camLeadOffset;
+        private Vector3 _camAimLookAhead;
         private Vector3 _camBasePos;
         private bool _camInitialized;
         private float _manualCameraOverrideTimer;
+        private Vector2 _lastValidInteriorXZ = new Vector2(0f, 7.5f);
         private readonly List<string> _occludedStoreIdsBuf = new List<string>(16);
 
         // Auto-Aim 180° floor cone & target rings (zero-asset procedural visuals)
@@ -105,24 +107,34 @@ namespace LetThemEat.Player
         private float _builtConeRadius = -1f;
         private readonly GameObject[] _autoTargetRings = new GameObject[2];
 
-        public void Initialize(RunStats stats, MallGenerator mall, Camera cam, CameraConfig cameraCfg = null)
+        public void Initialize(
+            RunStats stats,
+            MallGenerator mall,
+            Camera cam,
+            CameraConfig cameraCfg = null,
+            Vector3? spawnWorldPos = null,
+            float initialYaw = 0f,
+            bool preserveCurrentCameraPos = false)
         {
             Stats = stats;
             Mall = mall;
             _cam = cam;
             CameraCfg = cameraCfg ?? GameDatabase.EnsureLoaded().Camera ?? new CameraConfig();
-            transform.position = new Vector3(0f, 0.2f, 7.5f);
+            Vector3 startPos = spawnWorldPos.HasValue ? spawnWorldPos.Value : new Vector3(0f, 0.2f, 7.5f);
+            transform.position = startPos;
+            _lastValidInteriorXZ = new Vector2(startPos.x, startPos.z);
             Velocity = Vector3.zero;
-            AimDirection = Vector3.forward;
-            FacingDirection = Vector3.forward;
-            VisualFacingDirection = Vector3.forward;
-            AimWorldPoint = transform.position + Vector3.forward * 7.5f;
+            Vector3 initFwd = Quaternion.Euler(0f, initialYaw, 0f) * Vector3.forward;
+            AimDirection = initFwd;
+            FacingDirection = initFwd;
+            VisualFacingDirection = initFwd;
+            AimWorldPoint = transform.position + initFwd * 7.5f;
             IsFiring = false;
             IsManualTriggerHeld = false;
             IsManualOverrideActive = false;
             _hasManualAimSet = false;
             CameraYaw = 0f;
-            FacingYaw = 0f;
+            FacingYaw = initialYaw;
             IsCameraFollowingFacing = false;
             _manualCameraOverrideTimer = 0f;
             CameraPitch = CameraCfg.atriumPitchDeg;
@@ -130,7 +142,16 @@ namespace LetThemEat.Player
             _camCurrentDist = CameraCfg.atriumDist;
             _camCurrentHeight = CameraCfg.atriumTargetY;
             _camLeadOffset = Vector3.zero;
-            _camInitialized = false;
+            _camAimLookAhead = Vector3.zero;
+            if (preserveCurrentCameraPos && _cam != null)
+            {
+                _camBasePos = _cam.transform.position;
+                _camInitialized = true;
+            }
+            else
+            {
+                _camInitialized = false;
+            }
             CurrentCameraDist = CameraCfg.atriumDist;
             CameraUnderFloor2 = false;
             OccludedEscalatorCount = 0;
@@ -147,7 +168,7 @@ namespace LetThemEat.Player
             SegwayLeanRoll = 0f;
             SegwayTravelYaw = 0f;
             _jumpsUsed = 0;
-            _airPeakY = 0.2f;
+            _airPeakY = startPos.y;
             _wasAirborne = false;
             LastFallDamageText = "";
             LastFallDamageTimer = 0f;
@@ -163,7 +184,17 @@ namespace LetThemEat.Player
             BuildAimReticle();
             BuildAutoConeVisual();
             BuildAutoTargetRings();
-            UpdateDynamicCamera(0.016f, 0f);
+            if (!preserveCurrentCameraPos)
+            {
+                UpdateDynamicCamera(0.016f, 0f);
+            }
+        }
+
+        public void SetVisualActive(bool active)
+        {
+            if (_visualRoot != null && _visualRoot.gameObject.activeSelf != active)
+                _visualRoot.gameObject.SetActive(active);
+            if (!active) HideAimVisuals();
         }
 
         public CameraDebugState GetCameraDebugState()
@@ -177,6 +208,7 @@ namespace LetThemEat.Player
                 FacingYaw = FacingYaw,
                 FollowingFacing = IsCameraFollowingFacing,
                 UnderFloor2 = CameraUnderFloor2,
+                AimLookAhead = _camAimLookAhead,
                 OccludedEscalators = OccludedEscalatorCount,
                 OccludedDeckPieces = OccludedDeckPieceCount,
                 OccludedStores = OccludedStoreCount,
@@ -1323,7 +1355,8 @@ namespace LetThemEat.Player
             Vector3 pos = prevPos;
             pos.x += Velocity.x * dt;
             pos.z += Velocity.z * dt;
-            Vector2 resolved = Mall.ResolvePlayerWallsXZ(pos.x, pos.z, IsMountedOnSegway ? 0.62f : 0.55f, pos.y);
+            float pRad = IsMountedOnSegway ? 0.62f : 0.55f;
+            Vector2 resolved = Mall.ResolvePlayerWallsXZ(pos.x, pos.z, pRad, pos.y, _lastValidInteriorXZ);
             pos.x = resolved.x;
             pos.z = resolved.y;
 
@@ -1344,6 +1377,15 @@ namespace LetThemEat.Player
                 }
             }
 
+            // Final airtight walkable interior clamp after any ledge adjustment
+            Vector2 finalXZ = Mall.ClampPlayerToWalkableInterior(pos.x, pos.z, pRad, pos.y, _lastValidInteriorXZ);
+            pos.x = finalXZ.x;
+            pos.z = finalXZ.y;
+            if (Mall.IsInsidePlayableMall(pos.x, pos.z, 0.25f, Mall.ControlRoomAccessOpen))
+            {
+                _lastValidInteriorXZ = finalXZ;
+            }
+
             float floorY = Mall.SampleFloorHeight(pos.x, pos.z, out Vector3 floorNormal, pos.y);
             pos.y += Velocity.y * dt;
 
@@ -1356,7 +1398,7 @@ namespace LetThemEat.Player
                 {
                     float drop = _airPeakY - floorY;
                     float minDrop = Mall != null && Mall.ScaleConfig != null ? Mall.ScaleConfig.fallDamageMinDrop : 3.2f;
-                    float capDmg = Mall != null && Mall.ScaleConfig != null ? Mall.ScaleConfig.fallDamageCap : 28f;
+                    float capDmg = Mall != null && Mall.ScaleConfig != null ? Mall.ScaleConfig.fallDamageCap : 30f;
                     if (drop >= minDrop)
                     {
                         float resist = Mathf.Clamp(Stats.FallDamageResist, 0f, 0.75f);
@@ -1491,7 +1533,7 @@ namespace LetThemEat.Player
                 _visualRoot.localScale = IsSliding ? new Vector3(1.15f, 0.62f, 1.2f) : Vector3.one;
             }
 
-            // Dynamic Below-2F / Atrium / Floor-2 Camera with zero-occlusion escalator & 2F sightline checks (spec 014)
+            // Rock-Steady Aim-Pointing Camera with zero Floor-1 height-pumping & zero-occlusion checks (spec 020)
             UpdateDynamicCamera(dt, flatSpeed);
         }
 
@@ -1501,47 +1543,28 @@ namespace LetThemEat.Player
             var cfg = CameraCfg ?? new CameraConfig();
             Vector3 pos = transform.position;
             float floor2Y = Mall.Floor2Y;
-            float roofLimitY = (Mall.ScaleConfig != null ? Mall.ScaleConfig.roofHeight : 22.0f) - 1.5f;
+            float roofLimitY = (Mall.ScaleConfig != null ? Mall.ScaleConfig.roofHeight : 28.0f) - 1.5f;
 
             bool onFloor2 = pos.y >= floor2Y - cfg.floor2PlayerThresholdOffset;
-            bool inOpenAtrium = !onFloor2 && Mall.IsPointInOpenAtrium(pos.x, pos.z, 2.0f);
-
             float maxUnder2FY = floor2Y - cfg.under2FMaxHeightOffset;
-            float targetPitch;
-            float targetDist;
-            float targetCamY;
-            bool underFloor2Zone = false;
 
-            if (onFloor2)
-            {
-                targetPitch = cfg.floor2PitchDeg;
-                targetDist = cfg.floor2Dist;
-                targetCamY = Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY);
-            }
-            else if (inOpenAtrium)
-            {
-                targetPitch = cfg.atriumPitchDeg;
-                targetDist = cfg.atriumDist;
-                targetCamY = cfg.atriumTargetY;
-            }
-            else
-            {
-                // Floor 1 under/near 2F overhang, inside concourse wings, or inside stores: stay smoothly below Floor2Y!
-                targetPitch = cfg.under2FPitchDeg;
-                targetDist = cfg.under2FDist;
-                targetCamY = Mathf.Min(cfg.under2FTargetY, maxUnder2FY);
-                underFloor2Zone = true;
-            }
+            // ROCK-STEADY HEIGHT EVERYWHERE ON FLOOR 1 (Grand Court, corridors, under 2F walkways, & stores!)
+            // With Floor2Y = 14.5, steady camY = 11.2 stays cleanly below Floor 2 everywhere -> ZERO height-pumping!
+            float steadyFloor1Y = Mathf.Min(cfg.atriumTargetY, maxUnder2FY);
+            float targetPitch = cfg.atriumPitchDeg;
+            float targetDist = cfg.atriumDist;
+            float targetCamY = onFloor2
+                ? Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY)
+                : steadyFloor1Y;
 
-            // Smooth blend while climbing an escalator from Floor 1 toward Floor 2
+            // Smoothly elevate ONLY while climbing an escalator from Floor 1 toward Floor 2
             if (!onFloor2 && pos.y > 1.8f)
             {
                 float climbSpan = Mathf.Max(0.5f, (floor2Y - cfg.floor2PlayerThresholdOffset) - 1.8f);
                 float climbT = Mathf.Clamp01((pos.y - 1.8f) / climbSpan);
                 targetPitch = Mathf.Lerp(targetPitch, cfg.floor2PitchDeg, climbT);
                 targetDist = Mathf.Lerp(targetDist, cfg.floor2Dist, climbT);
-                targetCamY = Mathf.Lerp(targetCamY, Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY), climbT);
-                if (climbT > 0.25f) underFloor2Zone = false;
+                targetCamY = Mathf.Lerp(steadyFloor1Y, Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY), climbT);
             }
 
             // Gentle speed zoom-out while riding a Mall Cop Segway
@@ -1551,19 +1574,28 @@ namespace LetThemEat.Player
                 targetDist += cfg.segwayZoomOutDist * speedFrac;
             }
 
-            // Calm, minimal velocity lead-ahead (<= 0.45u max so juking left/right never whips the camera!)
-            float leadMax = Mathf.Min(0.45f, Mathf.Max(0f, cfg.velocityLeadMax));
-            Vector3 desiredLead = new Vector3(Velocity.x, 0f, Velocity.z) * cfg.velocityLeadScale;
-            if (AimDirection.sqrMagnitude > 0.01f)
+            // Smooth AIM LOOK-AHEAD: pans look target smoothly ahead toward where the player is pointing/aiming (<= 3.8u)
+            // without spinning yaw!
+            Vector3 aimPointDir = (AimMode == AimControlMode.Manual || IsManualOverrideActive)
+                ? AimDirection
+                : (VisualFacingDirection.sqrMagnitude > 0.01f ? VisualFacingDirection : FacingDirection);
+            aimPointDir.y = 0f;
+            float aimMax = Mathf.Clamp(cfg.aimLookAheadMax, 0f, 5.5f);
+            Vector3 desiredAimLook = Vector3.zero;
+            if (aimPointDir.sqrMagnitude > 0.001f && aimMax > 0.01f)
             {
-                Vector3 aimFlat = new Vector3(AimDirection.x, 0f, AimDirection.z).normalized;
-                desiredLead += aimFlat * 0.10f;
+                Vector3 aimNorm = aimPointDir.normalized;
+                float weight = 1.0f;
+                if (AimMode == AimControlMode.Manual && !ControlInput.RightStickDeflected && !ControlInput.ArrowAiming)
+                {
+                    float mouseDist = new Vector2(AimWorldPoint.x - pos.x, AimWorldPoint.z - pos.z).magnitude;
+                    weight = Mathf.Clamp(mouseDist / 8.0f, 0.35f, 1.0f);
+                }
+                desiredAimLook = aimNorm * (aimMax * weight);
             }
-            if (desiredLead.magnitude > leadMax)
-                desiredLead = desiredLead.normalized * leadMax;
 
             float safeDt = Mathf.Max(0.001f, dt);
-            float leadAlpha = 1f - Mathf.Exp(-cfg.velocityLeadSmooth * safeDt);
+            float aimAlpha = 1f - Mathf.Exp(-Mathf.Max(0.5f, cfg.aimLookDamp) * safeDt);
             float pitchAlpha = 1f - Mathf.Exp(-cfg.pitchSmoothRate * safeDt);
             float distAlpha = 1f - Mathf.Exp(-cfg.distSmoothRate * safeDt);
             float heightAlpha = 1f - Mathf.Exp(-cfg.heightSmoothRate * safeDt);
@@ -1571,21 +1603,23 @@ namespace LetThemEat.Player
 
             if (!_camInitialized)
             {
-                _camLeadOffset = desiredLead;
+                _camAimLookAhead = desiredAimLook;
+                _camLeadOffset = desiredAimLook;
                 _camCurrentPitch = targetPitch;
                 _camCurrentDist = targetDist;
                 _camCurrentHeight = targetCamY;
             }
             else
             {
-                _camLeadOffset = Vector3.Lerp(_camLeadOffset, desiredLead, leadAlpha);
+                _camAimLookAhead = Vector3.Lerp(_camAimLookAhead, desiredAimLook, aimAlpha);
+                _camLeadOffset = _camAimLookAhead;
                 _camCurrentPitch = Mathf.Lerp(_camCurrentPitch, targetPitch, pitchAlpha);
                 _camCurrentDist = Mathf.Lerp(_camCurrentDist, targetDist, distAlpha);
                 _camCurrentHeight = Mathf.Lerp(_camCurrentHeight, targetCamY, heightAlpha);
             }
             CameraPitch = _camCurrentPitch;
 
-            Vector3 lookTarget = pos + Vector3.up * 1.15f + _camLeadOffset;
+            Vector3 lookTarget = pos + Vector3.up * 1.15f + _camAimLookAhead;
             Vector3 backDir = Quaternion.Euler(0f, CameraYaw, 0f) * Vector3.back;
             float pitchRad = _camCurrentPitch * Mathf.Deg2Rad;
             float horizDist = _camCurrentDist * Mathf.Cos(pitchRad);
@@ -1593,14 +1627,11 @@ namespace LetThemEat.Player
             float desiredX = lookTarget.x + backDir.x * horizDist;
             float desiredZ = lookTarget.z + backDir.z * horizDist;
 
-            // Check if the camera itself sits under the 2F overhang while player is on Floor 1
-            bool camUnderOverhang = !onFloor2 && pos.y < 2.2f &&
-                (underFloor2Zone || Mall.IsUnderSecondFloorOverhang(desiredX, desiredZ));
+            bool camUnderOverhang = !onFloor2 && pos.y < 2.2f && Mall.IsUnderSecondFloorOverhang(desiredX, desiredZ);
             CameraUnderFloor2 = camUnderOverhang;
 
-            float pitchImpliedY = pos.y + 1.15f + _camCurrentDist * Mathf.Sin(pitchRad);
-            float desiredY = Mathf.Lerp(pitchImpliedY, _camCurrentHeight, 0.55f);
-            if (camUnderOverhang)
+            float desiredY = _camCurrentHeight;
+            if (!onFloor2 && pos.y < 2.2f)
             {
                 desiredY = Mathf.Min(desiredY, maxUnder2FY);
             }
@@ -1616,7 +1647,7 @@ namespace LetThemEat.Player
             Vector3 rayOrigin = pos + Vector3.up * 1.25f;
             float pullbackT = Mall.RaycastCameraWallPullback(rayOrigin, desiredCam, cfg.wallPullbackMargin, cfg.minPullbackDist);
             desiredCam = Vector3.Lerp(rayOrigin, desiredCam, pullbackT);
-            if (camUnderOverhang)
+            if (!onFloor2 && pos.y < 2.2f)
             {
                 desiredCam.y = Mathf.Min(desiredCam.y, maxUnder2FY);
             }
@@ -1629,7 +1660,7 @@ namespace LetThemEat.Player
             else
             {
                 _camBasePos = Vector3.Lerp(_camBasePos, desiredCam, posAlpha);
-                if (camUnderOverhang)
+                if (!onFloor2 && pos.y < 2.2f)
                 {
                     _camBasePos.y = Mathf.Min(_camBasePos.y, maxUnder2FY);
                 }
@@ -1640,7 +1671,7 @@ namespace LetThemEat.Player
             if (ScreenShake > 0f) ScreenShake = Mathf.Max(0f, ScreenShake - safeDt * 3.4f);
             Vector3 shakeOffset = UnityEngine.Random.insideUnitSphere * (ScreenShake * 0.22f);
             Vector3 finalCamPos = _camBasePos + shakeOffset;
-            if (camUnderOverhang)
+            if (!onFloor2 && pos.y < 2.2f)
             {
                 finalCamPos.y = Mathf.Min(finalCamPos.y, maxUnder2FY);
             }

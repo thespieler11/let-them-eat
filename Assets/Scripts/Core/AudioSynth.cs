@@ -34,6 +34,8 @@ namespace LetThemEat.Core
         private AudioClip _segwayRamClip;
         private AudioClip _segwayHumClip;
         private AudioClip _propClatterClip;
+        private AudioClip _mastermindHornClip;
+        private AudioClip _doorSlamClip;
         private AudioSource _segwayHumSource;
         private float _lastXpTime;
         private float _lastCoinClinkTime;
@@ -74,6 +76,8 @@ namespace LetThemEat.Core
             _segwayRamClip = MakeSegwayRamBonk(0.14f, 0.64f);
             _segwayHumClip = MakeSegwayHumLoop(0.50f, 0.40f);
             _propClatterClip = MakePropClatter(0.19f, 0.60f);
+            _mastermindHornClip = MakeMastermindHorn(1.05f, 0.88f);
+            _doorSlamClip = MakeDoorSlam(0.32f, 0.84f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -196,6 +200,20 @@ namespace LetThemEat.Core
             float vol = Mathf.Clamp(intensity, 0.22f, 1.0f) * 0.54f;
             _source.pitch = UnityEngine.Random.Range(0.84f, 1.28f);
             _source.PlayOneShot(_propClatterClip, vol);
+        }
+
+        public void PlayMastermindHorn()
+        {
+            if (_mastermindHornClip == null || _source == null) return;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_mastermindHornClip, 0.90f);
+        }
+
+        public void PlayDoorSlam()
+        {
+            if (_doorSlamClip == null || _source == null) return;
+            _source.pitch = UnityEngine.Random.Range(0.94f, 1.05f);
+            _source.PlayOneShot(_doorSlamClip, 0.82f);
         }
 
         public void UpdateSegwayHum(bool mounted, float speedRatio, float dt)
@@ -698,6 +716,58 @@ namespace LetThemEat.Core
             }
 
             var clip = AudioClip.Create("prop_clatter", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeMastermindHorn(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float attack = Mathf.Clamp01(t / 0.06f);
+                float release = t > 0.65f ? Mathf.Pow(1f - (t - 0.65f) / 0.35f, 1.4f) : 1f;
+                float env = attack * release;
+
+                // Deep ominous brass + dissonant tritone psychic shimmer (82Hz + 116Hz + eerie high vibrato)
+                float fBase = Mathf.Lerp(92f, 74f, Mathf.Pow(t, 0.7f));
+                float fTritone = fBase * 1.414f;
+                float fShimmer = 520f + Mathf.Sin(t * 24f * Mathf.PI) * 35f;
+                p1 += 2f * Mathf.PI * fBase / sr;
+                p2 += 2f * Mathf.PI * fTritone / sr;
+                p3 += 2f * Mathf.PI * fShimmer / sr;
+
+                float horn = Mathf.Sin(p1) * 0.50f + Mathf.Sign(Mathf.Sin(p1)) * 0.16f
+                    + Mathf.Sin(p2) * 0.28f + Mathf.Sin(p3) * 0.12f * (0.4f + 0.6f * t);
+                data[i] = Mathf.Clamp(horn * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("mastermind_horn", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeDoorSlam(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pThud = 0f, pClang = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float attack = Mathf.Clamp01(t / 0.008f);
+                pThud += 2f * Mathf.PI * Mathf.Lerp(145f, 34f, Mathf.Pow(t, 0.5f)) / sr;
+                pClang += 2f * Mathf.PI * Mathf.Lerp(640f, 310f, t) / sr;
+                float env = Mathf.Pow(1f - t, 2.2f) * attack;
+                float noise = (UnityEngine.Random.value * 2f - 1f) * 0.42f * Mathf.Pow(1f - t, 3.0f);
+                float sig = Mathf.Sin(pThud) * 0.72f + Mathf.Sin(pClang) * 0.24f + noise;
+                data[i] = Mathf.Clamp(sig * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("door_slam", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

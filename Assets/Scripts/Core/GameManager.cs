@@ -92,6 +92,7 @@ namespace LetThemEat.Core
 
         private Camera _mainCam;
         private bool _wasMountedOnSegway;
+        private bool _liveMallReady;
 
         public void WireSystems(Camera cam, MallGenerator mall, PlayerController player,
             HordeManager horde, WeaponSystem weapons, LootManager loot, SegwayManager segways = null,
@@ -100,8 +101,11 @@ namespace LetThemEat.Core
             _mainCam = cam;
             if (_mainCam != null)
             {
-                _mainCam.farClipPlane = Mathf.Max(_mainCam.farClipPlane, 480f);
+                _mainCam.clearFlags = CameraClearFlags.SolidColor;
+                _mainCam.backgroundColor = Color.black;
+                _mainCam.farClipPlane = Mathf.Max(_mainCam.farClipPlane, 620f);
             }
+            RenderSettings.fogColor = Color.black;
             Mall = mall;
             Player = player;
             Horde = horde;
@@ -119,7 +123,10 @@ namespace LetThemEat.Core
 
             Horde.OnZombieKilled += (pos, xp, isBoss) =>
             {
-                Loot.SpawnXpCoin(pos, xp);
+                if (Horde.ShouldDropXpCoin(isBoss))
+                {
+                    Loot.SpawnXpCoin(pos, xp);
+                }
                 if (Meta != null)
                 {
                     Meta.RecordKill(isBoss, out int bucks);
@@ -165,8 +172,33 @@ namespace LetThemEat.Core
                 Loot.SpawnCrate(new Vector3(safeXZ.x, safeY, safeXZ.y), false, $"{shrine.StoreName} Shrine Bonus", forceDraft: true);
             };
 
-            Mall.Generate(MallSeed, Database.MallScale);
+            PrepareLiveMallForLobby();
             EnterLobby();
+        }
+
+        private void PrepareLiveMallForLobby()
+        {
+            Mall.Generate(MallSeed, Database.MallScale);
+            Mall.SetControlRoomDoorOpen(false);
+            var ch = Database.GetCharacter(SelectedCharacter);
+            Stats.Initialize(ch, Database, Meta);
+            if (Stats.PharmacyBonusFoodItems > 0)
+            {
+                ApplyPharmacyBonusFoodPositions(Mall, Stats.PharmacyBonusFoodItems);
+            }
+            Player.Initialize(Stats, Mall, _mainCam, Database.Camera,
+                spawnWorldPos: Mall.ControlRoomOrigin + new Vector3(0.4f, 0f, 0.4f),
+                initialYaw: 0f,
+                preserveCurrentCameraPos: true);
+            Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
+            Player.SetVisualActive(false);
+
+            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing);
+            Weapons.Initialize(Player, Stats, Horde, Mall, Database);
+            Loot.Initialize(Mall, Player, Stats);
+            Segways?.Initialize(Mall, Player, Horde, Database);
+            Lobby?.AttachToMall(Mall);
+            _liveMallReady = true;
         }
 
         private void LoadControlSettings()
@@ -262,16 +294,21 @@ namespace LetThemEat.Core
         public void RerollMallSeed()
         {
             MallSeed = UnityEngine.Random.Range(1000, 99999);
-            Mall.Generate(MallSeed, Database != null ? Database.MallScale : null);
+            PrepareLiveMallForLobby();
+            if (State == GameState.CharacterSelect && Lobby != null && Database != null)
+            {
+                Lobby.EnterLobby(_mainCam, Meta, Database, Database.GetCharacter(SelectedCharacter), Mall);
+            }
         }
 
         public void StartRun(CharacterId characterId)
         {
             SelectedCharacter = characterId;
             var ch = Database.GetCharacter(characterId);
-            Lobby?.ExitLobby();
             ActiveLobbyModal = LobbyStationKind.None;
             Meta?.RecordRunStarted();
+
+            bool seamlessFromControlRoom = (State == GameState.CharacterSelect) && _liveMallReady && Lobby != null && Mall != null;
 
             Stats.Initialize(ch, Database, Meta);
             LastPickupToast = "";
@@ -280,17 +317,47 @@ namespace LetThemEat.Core
             ControlToastTimer = 0f;
             _wasMountedOnSegway = false;
 
+            if (seamlessFromControlRoom)
+            {
+                // ZERO loading screen, ZERO mall reset, ZERO teleport jump!
+                // Swing the physical PATROL door open directly onto Grand Court white tiles!
+                Vector3 handoffPos = Lobby.PlayerWorldPos;
+                float handoffYaw = Lobby.PlayerYaw;
+                Mall.SetControlRoomDoorOpen(true);
+                Lobby.HandOffToLivePlayer();
+
+                Player.Initialize(Stats, Mall, _mainCam, Database.Camera,
+                    spawnWorldPos: handoffPos,
+                    initialYaw: handoffYaw,
+                    preserveCurrentCameraPos: true);
+                Player.SetVisualActive(true);
+                Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
+                Weapons.Initialize(Player, Stats, Horde, Mall, Database);
+                Horde.SyncToElapsedTime(0f);
+                AudioSynth.Instance?.PlayCrateOpen();
+
+                State = GameState.Playing;
+                ShowBanner("PATROL DOOR OPEN — STEP OUT INTO THE MALL!", 3.2f);
+                return;
+            }
+
+            // Full reset path (e.g., Try Again from Game Over)
+            Lobby?.ExitLobby();
             Mall.Generate(MallSeed, Database.MallScale);
+            Mall.SetControlRoomDoorOpen(false);
+            Lobby?.AttachToMall(Mall);
             if (Stats.PharmacyBonusFoodItems > 0)
             {
                 ApplyPharmacyBonusFoodPositions(Mall, Stats.PharmacyBonusFoodItems);
             }
             Player.Initialize(Stats, Mall, _mainCam, Database.Camera);
+            Player.SetVisualActive(true);
             Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
-            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies);
+            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing);
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
             Loot.Initialize(Mall, Player, Stats);
             Segways?.Initialize(Mall, Player, Horde, Database);
+            _liveMallReady = true;
 
             State = GameState.Playing;
             ShowBanner($"PATROL ACTIVE — {ch.displayName} enters Mall #{MallSeed}!", 3.2f);
@@ -318,21 +385,28 @@ namespace LetThemEat.Core
 
         public void EnterLobby()
         {
+            if (!_liveMallReady && Mall != null)
+            {
+                PrepareLiveMallForLobby();
+            }
             State = GameState.CharacterSelect;
             ActiveLobbyModal = LobbyStationKind.None;
-            Player?.HideAimVisuals();
+            Mall?.SetControlRoomDoorOpen(false);
+            Player?.SetVisualActive(false);
             AudioSynth.Instance?.StopSegwayHum();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             Meta?.Save();
             if (Lobby != null && Database != null)
             {
-                Lobby.EnterLobby(_mainCam, Meta, Database, Database.GetCharacter(SelectedCharacter));
+                Lobby.EnterLobby(_mainCam, Meta, Database, Database.GetCharacter(SelectedCharacter), Mall);
             }
         }
 
         public void ReturnToCharacterSelect()
         {
+            _liveMallReady = false;
+            PrepareLiveMallForLobby();
             EnterLobby();
         }
 
@@ -579,13 +653,16 @@ namespace LetThemEat.Core
             if (Mall != null)
             {
                 Mall.Generate(MallSeed, scaleCfg, layoutType);
+                Mall.SetControlRoomDoorOpen(false);
+                Lobby?.AttachToMall(Mall);
             }
 
             if (State == GameState.Playing && Database != null && Mall != null)
             {
                 Player?.Initialize(Stats, Mall, _mainCam, Database.Camera);
+                Player?.SetVisualActive(true);
                 Player?.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
-                Horde?.Initialize(Mall, Player, Stats, Database.RomeroZombies);
+                Horde?.Initialize(Mall, Player, Stats, Database.RomeroZombies, Database.Pacing);
                 Weapons?.Initialize(Player, Stats, Horde, Mall, Database);
                 Loot?.Initialize(Mall, Player, Stats);
                 Segways?.Initialize(Mall, Player, Horde, Database);
@@ -743,6 +820,40 @@ namespace LetThemEat.Core
             StartRun(SelectedCharacter);
         }
 
+        public bool DebugIsInsidePlayableMall(float x, float z)
+        {
+            if (Mall == null) return false;
+            bool includeCR = Mall.ControlRoomAccessOpen || State == GameState.CharacterSelect;
+            return Mall.IsInsidePlayableMall(x, z, 0f, includeCR);
+        }
+
+        public PacingDebugState DebugGetPacingState()
+        {
+            if (Horde != null) return Horde.DebugGetPacingState();
+            return new PacingDebugState
+            {
+                ElapsedSec = Stats != null ? Stats.ElapsedTime : 0f,
+                Overtime = false,
+                XpDropChance = 0.85f,
+                SpeedMult = 0.80f,
+                HpMult = 1.0f,
+                MastermindCount = 0,
+                BuffedZombieCount = 0
+            };
+        }
+
+        public void DebugSetElapsedTime(float sec)
+        {
+            float clamped = Mathf.Max(0f, sec);
+            if (Stats != null) Stats.ElapsedTime = clamped;
+            Horde?.SyncToElapsedTime(clamped);
+        }
+
+        public int DebugSpawnMastermind()
+        {
+            return Horde != null ? Horde.SpawnMastermind() : -1;
+        }
+
         private void Update()
         {
             ControlInput.Poll(Database != null ? Database.Controls : null);
@@ -758,6 +869,9 @@ namespace LetThemEat.Core
                 if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
 
                 float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                // Keep zombies visibly roaming the live mall outside the closed PATROL door while player prepares!
+                Horde?.TickAmbientInLobby(udt);
+
                 if (Lobby != null)
                 {
                     Lobby.Tick(udt, _mainCam, ActiveLobbyModal);
@@ -817,6 +931,20 @@ namespace LetThemEat.Core
 
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             Stats.ElapsedTime += dt;
+
+            // Animate the physically attached Control Room PATROL door & SLAM IT SHUT once player exits into Grand Court!
+            if (Lobby != null)
+            {
+                Lobby.TickDoorAnimation(dt);
+                if (Lobby.IsPatrolDoorOpen && Mall != null && Player != null &&
+                    Player.transform.position.z > Mall.ControlRoomThresholdZ + 1.15f)
+                {
+                    Lobby.SlamPatrolDoorShut();
+                    Mall.SetControlRoomDoorOpen(false);
+                    Player.ScreenShake = Mathf.Min(1.0f, Player.ScreenShake + 0.25f);
+                    ShowBanner("PATROL DOOR SEALED — HOLD THE MALL!", 2.8f);
+                }
+            }
 
             Segways?.HandleInteractInput();
             Player.Tick(dt);

@@ -499,7 +499,7 @@ namespace LetThemEat.Vehicles
 
             Vector2 direct = _mall.ResolvePlayerWallsXZ(desired.x, desired.z, 0.75f, desired.y);
             float directY = _mall.SampleFloorHeight(direct.x, direct.y, out _, desired.y);
-            if (Mathf.Abs(directY - desired.y) < 1.1f)
+            if (Mathf.Abs(directY - desired.y) < 1.1f && _mall.IsInsidePlayableMall(direct.x, direct.y, 0.35f, _mall.ControlRoomAccessOpen))
                 return new Vector3(direct.x, directY, direct.y);
 
             float[] radii = { 0.8f, 1.4f, 2.0f };
@@ -512,12 +512,13 @@ namespace LetThemEat.Vehicles
                     float tz = desired.z + Mathf.Sin(ang) * radii[r];
                     Vector2 res = _mall.ResolvePlayerWallsXZ(tx, tz, 0.75f, desired.y);
                     float fy = _mall.SampleFloorHeight(res.x, res.y, out _, desired.y);
-                    if (Mathf.Abs(fy - desired.y) < 1.0f)
+                    if (Mathf.Abs(fy - desired.y) < 1.0f && _mall.IsInsidePlayableMall(res.x, res.y, 0.35f, _mall.ControlRoomAccessOpen))
                         return new Vector3(res.x, fy, res.y);
                 }
             }
 
-            return new Vector3(direct.x, desired.y, direct.y);
+            Vector2 clamped = _mall.ClampPlayerToWalkableInterior(direct.x, direct.y, 0.75f, desired.y);
+            return new Vector3(clamped.x, desired.y, clamped.y);
         }
 
         private Vector3 FindSafePlayerDismountPosition(Vector3 parkPos, float facingYaw)
@@ -535,16 +536,18 @@ namespace LetThemEat.Vehicles
                 Vector3.zero
             };
 
+            Vector2 parkXZ = new Vector2(parkPos.x, parkPos.z);
             for (int i = 0; i < offsets.Length; i++)
             {
                 Vector3 cand = parkPos + offsets[i];
-                Vector2 res = _mall.ResolvePlayerWallsXZ(cand.x, cand.z, 0.58f, parkPos.y);
+                Vector2 res = _mall.ResolvePlayerWallsXZ(cand.x, cand.z, 0.58f, parkPos.y, parkXZ);
                 float fy = _mall.SampleFloorHeight(res.x, res.y, out _, parkPos.y);
-                if (Mathf.Abs(fy - parkPos.y) < 0.9f)
+                if (Mathf.Abs(fy - parkPos.y) < 0.9f && _mall.IsInsidePlayableMall(res.x, res.y, 0.35f, _mall.ControlRoomAccessOpen))
                     return new Vector3(res.x, fy, res.y);
             }
 
-            return parkPos;
+            Vector2 safeFallback = _mall.ClampPlayerToWalkableInterior(parkPos.x, parkPos.z, 0.58f, parkPos.y, parkXZ);
+            return new Vector3(safeFallback.x, parkPos.y, safeFallback.y);
         }
 
         // --- Procedural Mall Cop Segway PT Visual Construction (ToonMallURP + Primitives) ---

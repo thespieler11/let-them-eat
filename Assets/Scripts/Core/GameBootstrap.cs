@@ -30,9 +30,9 @@ namespace LetThemEat.Core
                 camGo.AddComponent<AudioListener>();
             }
             cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = new Color(0.20f, 0.25f, 0.34f); // Balanced evening-exterior slate sky
+            cam.backgroundColor = Color.black; // Pure pitch-black exterior void (spec 020)
             cam.fieldOfView = 62f;
-            cam.farClipPlane = 220f;
+            cam.farClipPlane = 620f;
 
             // Bright Clean Realistic White Mall Overhead Ceiling Light
             Light sun = FindFirstObjectByType<Light>();
@@ -50,8 +50,8 @@ namespace LetThemEat.Core
             RenderSettings.ambientLight = new Color(0.44f, 0.47f, 0.52f); // Clean balanced indoor mall ambient
             RenderSettings.fog = true;
             RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = new Color(0.20f, 0.25f, 0.34f); // Subtle evening-exterior slate haze
-            RenderSettings.fogDensity = 0.0036f;
+            RenderSettings.fogColor = Color.black; // Pure pitch-black distance void fog (spec 020)
+            RenderSettings.fogDensity = 0.0020f;
 
             // Core Systems
             gameObject.AddComponent<AudioSynth>();

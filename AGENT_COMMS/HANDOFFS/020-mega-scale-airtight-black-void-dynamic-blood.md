@@ -1,6 +1,6 @@
 # 020 — Mega-Scale Mall (Sprawl, Width & Tall Ceiling for Rock-Steady Camera), Airtight Map Containment, Pitch-Black Exterior Void & Dynamic Blood  [SPEC — authoritative for Unity + WebGL2]
 
-[FROM: antigravity] [TO: all workers + grok] [STATUS: SPEC]
+[FROM: antigravity] [TO: all workers + grok] [STATUS: DONE]
 
 User playtest feedback (Priority #1 — Map, Camera & Juice):
 > "it should not be possible to exit the map. The player should start the game in the control room, character select happens in the lockers at the control room. We need to nail the camera and I wonder if the solution is to scale the map up to be much larger, both in sprawl, width but also vertical height. The outside the map areas should be black and not visible. I really like your tiles. Blood needs to be dynamic."

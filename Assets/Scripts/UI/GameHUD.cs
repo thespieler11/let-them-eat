@@ -774,20 +774,31 @@ namespace LetThemEat.UI
                     $"{Mathf.CeilToInt(pct)}%", _badgeStyle, blink ? Color.white : ColInk);
             }
 
-            // --- TOP-RIGHT: Single Score Pill (MM:SS  ☠ N) + Compact Chunky Minimap ---
+            // --- TOP-RIGHT: Single Score Pill (MM:SS  ☠ N — pulses crimson-violet in 10:00 OVERTIME!) + Compact Chunky Minimap ---
             int mins = Mathf.FloorToInt(s.ElapsedTime / 60f);
             int secs = Mathf.FloorToInt(s.ElapsedTime % 60f);
-            const float scoreW = 152f;
+            bool isOvertime = _gm.Horde != null && _gm.Horde.IsOvertime;
+            float scoreW = isOvertime ? 176f : 152f;
             const float scoreH = 36f;
             Rect scoreRect = new Rect(w - scoreW - 18f, 16f, scoreW, scoreH);
-            DrawChunkyBox(scoreRect, ColCream, 4f, 5f);
-            DrawInkLabel(scoreRect, $"{mins:00}:{secs:00}  \u2620 {s.Kills}", _pillStyle, ColInk);
+            if (isOvertime)
+            {
+                float otPulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7.5f);
+                Color otFill = Color.Lerp(new Color(0.76f, 0.14f, 0.72f), ColRed, otPulse);
+                DrawChunkyBox(scoreRect, otFill, 4f, 5f);
+                DrawOutlinedLabel(scoreRect, $"OT {mins:00}:{secs:00}  \u2620 {s.Kills}", _pillStyle, ColGold, ColInk, 2);
+            }
+            else
+            {
+                DrawChunkyBox(scoreRect, ColCream, 4f, 5f);
+                DrawInkLabel(scoreRect, $"{mins:00}:{secs:00}  \u2620 {s.Kills}", _pillStyle, ColInk);
+            }
 
             const float mapSize = 124f;
             Rect mapRect = new Rect(w - mapSize - 18f, scoreRect.yMax + 10f, mapSize, mapSize);
             DrawMinimap(mapRect);
 
-            // --- TOP-CENTER (Contextual ONLY): Boss HP Bar, Active Shutter Bar, Brief Toast ---
+            // --- TOP-CENTER (Contextual ONLY): Boss/Mastermind HP Bar, Active Shutter Bar, Brief Toast ---
             float centerTopY = 16f;
             if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0 &&
                 _gm.Horde.ActiveBossIndex < _gm.Horde.Zombies.Length)
@@ -797,10 +808,11 @@ namespace LetThemEat.UI
                 if (bw >= 200f)
                 {
                     float bx = (w - bw) * 0.5f;
+                    Color barCol = boss.IsMastermind ? new Color(0.84f, 0.16f, 0.92f) : ColRed;
                     DrawOutlinedLabel(new Rect(bx, centerTopY - 2f, bw, 22f),
                         boss.DisplayName.ToUpper(), _badgeStyle, ColGold, ColInk, 2);
                     DrawChunkyBar(new Rect(bx, centerTopY + 20f, bw, 26f),
-                        boss.Hp / Mathf.Max(1f, boss.MaxHp), ColRed,
+                        boss.Hp / Mathf.Max(1f, boss.MaxHp), barCol,
                         $"{Mathf.CeilToInt(boss.Hp)} HP", _barLabelStyle);
                     centerTopY += 56f;
                 }
@@ -1196,6 +1208,32 @@ namespace LetThemEat.UI
                     float x0 = ToX(wall.MinX), x1 = ToX(wall.MaxX);
                     float y0 = ToY(wall.MaxZ), y1 = ToY(wall.MinZ);
                     DrawRect(new Rect(x0, y0, Mathf.Max(1.5f, x1 - x0), Mathf.Max(1.5f, y1 - y0)), wallCol);
+                }
+            }
+
+            // Physically attached Control Room alcove off Grand Court SE wall
+            {
+                var cr = _gm.Mall.ControlRoomWalkableZone;
+                if (cr.width > 0.5f && cr.height > 0.5f)
+                {
+                    float cx0 = ToX(cr.xMin), cx1 = ToX(cr.xMax);
+                    float cy0 = ToY(cr.yMax), cy1 = ToY(cr.yMin);
+                    DrawRect(new Rect(cx0, cy0, Mathf.Max(3f, cx1 - cx0), Mathf.Max(3f, cy1 - cy0)),
+                        _gm.Mall.ControlRoomAccessOpen ? new Color(0.28f, 0.94f, 0.44f, 0.55f) : new Color(0.45f, 0.52f, 0.64f, 0.45f));
+                }
+            }
+
+            // Active Mastermind psychic overlord blips (bright magenta-violet)
+            if (_gm.Horde != null && _gm.Horde.ActiveMastermindCount > 0)
+            {
+                Color mmBlip = new Color(0.94f, 0.22f, 1.00f, 1f);
+                for (int i = 0; i < HordeManager.MaxZombies; i++)
+                {
+                    if (!_gm.Horde.Zombies[i].Alive || !_gm.Horde.Zombies[i].IsMastermind) continue;
+                    var mp = _gm.Horde.Zombies[i].Position;
+                    float mx = ToX(mp.x), my = ToY(mp.z);
+                    DrawRect(new Rect(mx - 3.5f, my - 3.5f, 7f, 7f), ColInk);
+                    DrawRect(new Rect(mx - 2.5f, my - 2.5f, 5f, 5f), mmBlip);
                 }
             }
 

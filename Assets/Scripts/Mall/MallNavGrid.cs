@@ -23,9 +23,9 @@ namespace LetThemEat.Mall
         private readonly int[] _dist;
         private readonly Vector2[] _flow;
         private readonly Vector2[] _flow2F;
-        private readonly Queue<int> _queue = new Queue<int>(16384);
+        private readonly Queue<int> _queue = new Queue<int>(32768);
 
-        public MallNavGrid(MallGenerator mall, float cellSize = 3.6f)
+        public MallNavGrid(MallGenerator mall, float cellSize = 4.5f)
         {
             CellSize = cellSize;
             float span = mall.HalfExtent * 2f;

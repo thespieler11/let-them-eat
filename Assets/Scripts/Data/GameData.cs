@@ -352,22 +352,22 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
-    /// Dead Rising 1 (Willamette Parkview) sprawling 2-story Mega-Mall scale configuration (spec 016).
+    /// Mega-Scale sprawling 2-story Mall scale configuration (spec 020).
     /// </summary>
     [Serializable]
     public class MallScaleConfig
     {
-        public float halfExtent = 196f;
-        public float corridorLength = 176f;
-        public float floor2Y = 8.8f;
-        public float wellHalf = 18.0f;
-        public float mezOuter = 31.0f;
-        public float wingHalfW = 12.0f;
-        public float exteriorDoorSpan = 24.0f;
-        public float navGridCellSize = 3.6f;
+        public float halfExtent = 250f;
+        public float corridorLength = 224f;
+        public float floor2Y = 14.5f;
+        public float wellHalf = 25.0f;
+        public float mezOuter = 41.0f;
+        public float wingHalfW = 17.0f;
+        public float exteriorDoorSpan = 34.0f;
+        public float navGridCellSize = 4.5f;
         public float fallDamageMinDrop = 3.2f;
-        public float fallDamageCap = 28f;
-        public float roofHeight = 22.0f;
+        public float fallDamageCap = 30f;
+        public float roofHeight = 28.0f;
     }
 
     public enum MallLayoutType
@@ -434,49 +434,142 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
-    /// Dynamic below-2F + facing-follow camera configuration (spec 014 / spec 017).
-    /// Keeps camera below Floor2Y under overhang/wings/stores, glides higher in open Grand Court atrium,
-    /// elevates smoothly above Floor 2 when on the upper mezzanine, and smoothly orbits CameraYaw to follow
-    /// behind player facing/movement with a backpedal guard and manual override hold.
+    /// Rock-Steady Aim-Pointing Camera configuration (spec 020).
+    /// With Floor2Y = 14.5, a single steady height (camY ~ 11.2 above current floor, pitch = 36 deg, dist = 18.5)
+    /// stays comfortably below Floor 2 EVERYWHERE on Floor 1 with ZERO height-pumping, while smoothly panning
+    /// look target ahead toward the player's aim/pointing direction without dizzy automatic yaw spin.
     /// </summary>
     [Serializable]
     public class CameraConfig
     {
-        // Floor 1 under/near 2F overhang, wings, or stores
-        public float under2FMaxHeightOffset = 1.1f;
-        public float under2FTargetY = 6.9f;
-        public float under2FPitchDeg = 29f;
-        public float under2FDist = 14.5f;
+        // Floor 1 unified rock-steady framing (comfortably below Floor2Y = 14.5 everywhere!)
+        public float under2FMaxHeightOffset = 2.0f;
+        public float under2FTargetY = 11.2f;
+        public float under2FPitchDeg = 36f;
+        public float under2FDist = 18.5f;
 
-        // Open Grand Court atrium breathing room (Floor 1 inside central well)
+        // Open Grand Court atrium (matches Floor 1 rock-steady height -> ZERO vertical bobbing!)
         public float atriumTargetY = 11.2f;
-        public float atriumPitchDeg = 39f;
+        public float atriumPitchDeg = 36f;
         public float atriumDist = 18.5f;
 
-        // Floor 2 mezzanine elevated view
-        public float floor2HeightAboveDeck = 10.0f;
-        public float floor2PitchDeg = 41f;
-        public float floor2Dist = 17.5f;
+        // Floor 2 mezzanine elevated view (smoothly rises by Floor2Y only on escalators/2F)
+        public float floor2HeightAboveDeck = 11.2f;
+        public float floor2PitchDeg = 36f;
+        public float floor2Dist = 18.5f;
         public float floor2PlayerThresholdOffset = 1.5f;
 
-        // Dynamic facing-follow camera orbit (disabled by default for motion-sickness comfort — manual Q/E/LB/RB/RMB stays active!)
+        // Rock-steady yaw (manual Q/E/LB/RB/RMB only — NO dizzy automatic yaw spinning!)
         public bool cameraFollowFacing = false;
         public float facingFollowSpeed = 2.0f;
         public float backpedalDotThreshold = -0.55f;
         public float manualOverrideHoldSec = 2.0f;
         public float facingMoveMinMag = 0.15f;
 
-        // Calm, steady exponential damping (minimal lead-ahead <= 0.45u, gentle height/pitch/dist glide)
+        // Smooth Aim Look-Ahead panning look target toward player's pointing/aim direction
+        public float aimLookAheadMax = 3.8f;
+        public float aimLookDamp = 4.5f;
+
+        // Calm, steady exponential damping
         public float posSmoothRate = 6.5f;
-        public float heightSmoothRate = 2.2f;
-        public float pitchSmoothRate = 2.4f;
-        public float distSmoothRate = 2.4f;
+        public float heightSmoothRate = 3.2f;
+        public float pitchSmoothRate = 3.2f;
+        public float distSmoothRate = 3.2f;
         public float velocityLeadMax = 0.40f;
         public float velocityLeadScale = 0.04f;
         public float velocityLeadSmooth = 3.2f;
         public float segwayZoomOutDist = 2.0f;
         public float wallPullbackMargin = 0.85f;
         public float minPullbackDist = 4.5f;
+    }
+
+    /// <summary>
+    /// 10-Minute Pacing Curve, Swarmy Flanking AI, Non-Linear XP Coin Taper & 10:00 Overtime Masterminds (spec 020).
+    /// </summary>
+    [Serializable]
+    public class PacingConfig
+    {
+        public float targetRunDurationSec = 600f;
+        public float hpMultStart = 1.0f;
+        public float hpMultAt600 = 2.4f;
+        public float overtimeHpPerMin = 0.22f;
+
+        public float speedMultStart = 0.80f;
+        public float speedMultAt600 = 1.55f;
+        public float speedMultCap = 1.65f;
+
+        public float xpDropChanceStart = 0.85f;
+        public float xpDropChanceMid = 0.48f;
+        public float xpDropChanceAt600 = 0.22f;
+        public float xpDropChanceMin = 0.18f;
+
+        public float flankAngleMaxRad = 0.85f;
+        public float flankMinDist = 4.5f;
+        public float flankDriftSpeed = 0.55f;
+        public float separationRadius = 1.70f;
+        public float separationStrength = 10.5f;
+
+        public float mastermindAuraRadius = 18.0f;
+        public float mastermindAuraSpeedBonus = 0.45f;
+        public float mastermindAuraArmor = 0.35f;
+        public float[] overtimeSpawnIntervals = new float[] { 45f, 35f, 25f, 18f };
+
+        public float ComputeHpMult(float elapsedSec)
+        {
+            float t = Mathf.Clamp01(elapsedSec / Mathf.Max(1f, targetRunDurationSec));
+            float baseMult = Mathf.Lerp(hpMultStart, hpMultAt600, Mathf.Pow(t, 1.15f));
+            if (elapsedSec > targetRunDurationSec)
+            {
+                float overtimeMins = (elapsedSec - targetRunDurationSec) / 60f;
+                baseMult += overtimeMins * overtimeHpPerMin;
+            }
+            return baseMult;
+        }
+
+        public float ComputeSpeedMult(float elapsedSec)
+        {
+            float t = Mathf.Clamp01(elapsedSec / Mathf.Max(1f, targetRunDurationSec));
+            float mult = Mathf.Lerp(speedMultStart, speedMultAt600, t);
+            if (elapsedSec > targetRunDurationSec)
+            {
+                float otFrac = Mathf.Clamp01((elapsedSec - targetRunDurationSec) / 180f);
+                mult = Mathf.Lerp(speedMultAt600, speedMultCap, otFrac);
+            }
+            return Mathf.Clamp(mult, speedMultStart, speedMultCap);
+        }
+
+        public float ComputeXpDropChance(float elapsedSec, int activeHordeCount = 0)
+        {
+            float halfDur = targetRunDurationSec * 0.5f;
+            float chance;
+            if (elapsedSec <= halfDur)
+            {
+                float t = Mathf.Clamp01(elapsedSec / Mathf.Max(1f, halfDur));
+                chance = Mathf.Lerp(xpDropChanceStart, xpDropChanceMid, t);
+            }
+            else
+            {
+                float t = Mathf.Clamp01((elapsedSec - halfDur) / Mathf.Max(1f, halfDur));
+                chance = Mathf.Lerp(xpDropChanceMid, xpDropChanceAt600, t);
+            }
+            if (activeHordeCount > 240)
+            {
+                float hordeExcess = Mathf.Clamp01((activeHordeCount - 240f) / 600f);
+                chance -= hordeExcess * 0.04f;
+            }
+            return Mathf.Clamp(chance, xpDropChanceMin, 1.0f);
+        }
+    }
+
+    public struct PacingDebugState
+    {
+        public float ElapsedSec;
+        public bool Overtime;
+        public float XpDropChance;
+        public float SpeedMult;
+        public float HpMult;
+        public int MastermindCount;
+        public int BuffedZombieCount;
     }
 
     /// <summary>
@@ -497,10 +590,10 @@ namespace LetThemEat.Data
         public float minibossSpeedMin = 1.9f;
         public float minibossSpeedMax = 2.6f;
 
-        public float hordeCapMultiplier = 1.20f;
-        public float spawnRateMultiplier = 1.20f;
-        public float zoneSpawnRadiusMin = 24f;
-        public float zoneSpawnRadiusMax = 44f;
+        public float hordeCapMultiplier = 1.25f;
+        public float spawnRateMultiplier = 1.25f;
+        public float zoneSpawnRadiusMin = 26f;
+        public float zoneSpawnRadiusMax = 52f;
 
         public float shamblingSwayDeg = 16f;
         public float shamblingForwardLeanDeg = 14f;
@@ -589,6 +682,8 @@ namespace LetThemEat.Data
         public int MaxPoolSize;
         public bool Persistent;
         public float MaxRadius;
+        public int SpreadingCount;
+        public int FootprintCount;
         public Vector3[] SamplePositions;
     }
 
@@ -601,6 +696,7 @@ namespace LetThemEat.Data
         public float FacingYaw;
         public bool FollowingFacing;
         public bool UnderFloor2;
+        public Vector3 AimLookAhead;
         public int OccludedEscalators;
         public int OccludedDeckPieces;
         public int OccludedStores;
