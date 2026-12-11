@@ -45,6 +45,9 @@ namespace LetThemEat.Core
         public static bool DraftKey1Down { get; private set; }
         public static bool DraftKey2Down { get; private set; }
         public static bool DraftKey3Down { get; private set; }
+        public static bool DraftRerollDown { get; private set; }
+        public static bool DraftBanishDown { get; private set; }
+        public static bool ToggleMusicDown { get; private set; }
 
         public static bool HasFakeGamepad => _fakeGamepad.HasValue;
 
@@ -108,6 +111,9 @@ namespace LetThemEat.Core
             bool draft1 = false;
             bool draft2 = false;
             bool draft3 = false;
+            bool draftReroll = false;
+            bool draftBanish = false;
+            bool toggleMusic = false;
 
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
             var kb = Keyboard.current;
@@ -128,6 +134,9 @@ namespace LetThemEat.Core
                 draft1 = kb.digit1Key.wasPressedThisFrame;
                 draft2 = kb.digit2Key.wasPressedThisFrame;
                 draft3 = kb.digit3Key.wasPressedThisFrame;
+                draftReroll = kb.rKey.wasPressedThisFrame;
+                draftBanish = kb.bKey.wasPressedThisFrame;
+                toggleMusic = kb.mKey.wasPressedThisFrame;
             }
             var mouse = Mouse.current;
             if (mouse != null)
@@ -162,6 +171,9 @@ namespace LetThemEat.Core
             draft1 = Input.GetKeyDown(KeyCode.Alpha1);
             draft2 = Input.GetKeyDown(KeyCode.Alpha2);
             draft3 = Input.GetKeyDown(KeyCode.Alpha3);
+            draftReroll = Input.GetKeyDown(KeyCode.R);
+            draftBanish = Input.GetKeyDown(KeyCode.B);
+            toggleMusic = Input.GetKeyDown(KeyCode.M);
 #endif
 
             bool anyWasd = Mathf.Abs(kbMoveX) > 0.01f || Mathf.Abs(kbMoveY) > 0.01f;
@@ -262,6 +274,9 @@ namespace LetThemEat.Core
             DraftKey1Down = draft1;
             DraftKey2Down = draft2;
             DraftKey3Down = draft3;
+            DraftRerollDown = draftReroll;
+            DraftBanishDown = draftBanish;
+            ToggleMusicDown = toggleMusic;
         }
 
 #if !ENABLE_INPUT_SYSTEM

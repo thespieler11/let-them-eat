@@ -100,9 +100,25 @@ namespace LetThemEat.Core
         public float ControlToastTimer { get; private set; }
         public Color ControlToastColor { get; private set; } = new Color(0.28f, 0.94f, 1.00f);
 
+        private const float BaseSegwayDrainMoving = 2.0f;
+        private const float BaseSegwayDrainIdle = 0.2f;
+        private const float BaseSegwayRamDamage = 18f;
+
+        // Release Candidate v1.0 State (Spec 025)
+        public bool DailyShiftActive { get; private set; }
+        public bool SettingsModalOpen { get; private set; }
+        public bool BanishModeActive { get; private set; }
+        public bool LastRunWasDailyRecord { get; private set; }
+        public int LastDailyScore { get; private set; }
+
         private Camera _mainCam;
         private bool _wasMountedOnSegway;
         private bool _liveMallReady;
+        private float _hitstopTimer;
+        private float _lastDraftLuckBonus;
+        private bool _lastDraftIsCrate;
+        private bool _lastDraftIsBossCrate;
+        private int _lastBrokenWindowCount;
 
         public void WireSystems(Camera cam, MallGenerator mall, PlayerController player,
             HordeManager horde, WeaponSystem weapons, LootManager loot, SegwayManager segways = null,
@@ -129,6 +145,7 @@ namespace LetThemEat.Core
             Meta.OnChanged += () => Lobby?.RefreshMetaVisuals(Meta, Database);
 
             LoadControlSettings();
+            ApplyPersistedSettingsToSystems();
             MallSeed = UnityEngine.Random.Range(1000, 99999);
 
             Horde.OnZombieKilled += (pos, xp, isBoss) =>
@@ -139,23 +156,39 @@ namespace LetThemEat.Core
                 }
                 if (Meta != null)
                 {
-                    Meta.RecordKill(isBoss, out int bucks);
+                    int tier = Stats != null ? Stats.ShiftTier : Meta.SelectedShiftTier;
+                    Meta.RecordKill(isBoss, out int bucks, tier);
                     if (Stats != null) Stats.MallBucksEarned += bucks;
+                    SetShiftChallengeProgress("kill_500_total", Meta.TotalKills);
+                    SetShiftChallengeProgress("kill_2500_total", Meta.TotalKills);
                 }
             };
             Horde.OnFloor2Splat += pos =>
             {
                 if (Stats != null) Stats.Floor2Splats++;
-                AdvanceShiftChallenge("splat_2f_10", 1);
+                AdvanceShiftChallenge("splat_2f_15", 1);
             };
             Horde.OnDoorBreached += (breached, total) =>
             {
                 if (Meta != null)
                 {
-                    int bucks = Meta.AwardDoorBreachBucks();
+                    int tier = Stats != null ? Stats.ShiftTier : Meta.SelectedShiftTier;
+                    int bucks = Meta.AwardDoorBreachBucks(tier);
                     if (Stats != null) Stats.MallBucksEarned += bucks;
                 }
                 SetShiftChallengeProgress("breach_all_4", breached);
+                if (total > 0 && breached >= total)
+                {
+                    TriggerHitstop(0.050f);
+                }
+            };
+            Horde.OnMastermindKilled += pos =>
+            {
+                AdvanceShiftChallenge("slay_mastermind", 1);
+            };
+            Horde.OnNyxCritPulse += (pos, rad) =>
+            {
+                Weapons?.SpawnVioletShockPulseVfx(pos, rad);
             };
             Horde.OnBossCrateDropped += (pos, bossName) =>
             {
@@ -166,6 +199,13 @@ namespace LetThemEat.Core
             Horde.OnAnnouncement += msg => ShowBanner(msg, 4.0f);
             Loot.OnLevelUp += OpenLevelUpDraft;
             Loot.OnCrateCollected += HandleCrateCollected;
+            Loot.OnFoodEaten += food =>
+            {
+                if (Stats != null && Stats.CurrentStageIndex == 1)
+                {
+                    Stats.Stage1MealsEaten++;
+                }
+            };
             Loot.OnChestSegwaySpawned += pos =>
             {
                 var spawned = Segways?.SpawnFreshSegwayNear(pos);
@@ -182,17 +222,47 @@ namespace LetThemEat.Core
                 float safeY = Mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, shrine.Position.y);
                 Loot.SpawnCrate(new Vector3(safeXZ.x, safeY, safeXZ.y), false, $"{shrine.StoreName} Shrine Bonus", forceDraft: true);
             };
+            if (Player != null)
+            {
+                Player.OnSlideStarted += HandlePlayerSlideStarted;
+            }
 
             PrepareLiveMallForLobby();
             EnterLobby();
         }
 
+        private void HandlePlayerSlideStarted(Vector3 pos, Vector3 slideDir)
+        {
+            if (State != GameState.Playing || Stats == null || Stats.Character == null) return;
+            if (Stats.Character.id != CharacterId.JanitorLou) return;
+
+            // Mop-Bucket Lou (SLIPPERY FLOOR): every Slide leaves a soapy slip burst knocking back zombies & dealing splash damage!
+            const float splashRad = 4.6f;
+            float splashDmg = 26f * (1f + (Stats.Level - 1) * 0.14f);
+            Horde?.DamageInRadius(pos, splashRad, splashDmg, 15.5f, canProcItems: false);
+            Weapons?.SpawnSoapSplashVfx(pos, splashRad);
+            AudioSynth.Instance?.PlaySoapSplash();
+        }
+
+        public void TriggerHitstop(float durationSec = 0.045f)
+        {
+            _hitstopTimer = Mathf.Max(_hitstopTimer, Mathf.Clamp(durationSec, 0.035f, 0.055f));
+        }
+
         private void HandleStageBossDefeated(Vector3 deathPos, string bossName, int stageIdx)
         {
+            TriggerHitstop(0.050f);
+
+            int tier = Stats != null ? Stats.ShiftTier : (Meta != null ? Meta.SelectedShiftTier : 1);
             if (Meta != null)
             {
-                int bossBucks = Meta.RecordStageBossKillBucks(stageIdx);
+                int bossBucks = Meta.RecordStageBossKillBucks(stageIdx, tier);
                 if (Stats != null) Stats.MallBucksEarned += bossBucks;
+            }
+
+            if (stageIdx == 1 && Stats != null && Stats.Stage1MealsEaten == 0)
+            {
+                AdvanceShiftChallenge("no_food_stage1", 1);
             }
 
             if (stageIdx >= 4 || CurrentStageIndex >= 4)
@@ -207,10 +277,12 @@ namespace LetThemEat.Core
                 }
                 if (Meta != null)
                 {
-                    VictoryPayoutBucks = Meta.RecordStageVictory(4, out bool unlockedTier);
+                    VictoryPayoutBucks = Meta.RecordStageVictory(4, out bool unlockedTier, tier);
                     UnlockedNewShiftTierThisRun = unlockedTier;
                     if (Stats != null) Stats.MallBucksEarned += VictoryPayoutBucks;
                 }
+                AdvanceShiftChallenge("beat_stage_4", 1);
+                RecordDailyShiftIfActive();
                 State = GameState.Victory;
                 AudioSynth.Instance?.PlayVictoryFanfare();
                 AudioSynth.Instance?.StopSegwayHum();
@@ -351,11 +423,13 @@ namespace LetThemEat.Core
             if (State == GameState.Playing)
             {
                 State = GameState.Paused;
+                SettingsModalOpen = false;
                 AudioSynth.Instance?.StopSegwayHum();
                 UnlockCursor();
             }
             else if (State == GameState.Paused)
             {
+                SettingsModalOpen = false;
                 State = GameState.Playing;
                 LockGameplayCursor();
             }
@@ -363,6 +437,7 @@ namespace LetThemEat.Core
 
         public void RerollMallSeed()
         {
+            DailyShiftActive = false;
             MallSeed = UnityEngine.Random.Range(1000, 99999);
             PrepareLiveMallForLobby();
             if (State == GameState.CharacterSelect && Lobby != null && Database != null)
@@ -371,16 +446,92 @@ namespace LetThemEat.Core
             }
         }
 
+        private void ApplyCharacterRunModifiers()
+        {
+            if (Database != null && Database.Segway != null)
+            {
+                bool isPaul = Stats != null && Stats.Character != null && Stats.Character.id == CharacterId.OfficerPaul;
+                Database.Segway.drainPerSecMoving = BaseSegwayDrainMoving * (isPaul ? 0.70f : 1.0f);
+                Database.Segway.drainPerSecIdle = BaseSegwayDrainIdle * (isPaul ? 0.70f : 1.0f);
+                Database.Segway.rammingDamage = BaseSegwayRamDamage * (isPaul ? 1.50f : 1.0f);
+            }
+
+            // Mop-Bucket Lou (SLIPPERY FLOOR): +40% Food Court healing value!
+            if (Loot != null && Loot.FoodPickups != null && Stats != null && Stats.Character != null && Stats.Character.id == CharacterId.JanitorLou)
+            {
+                for (int i = 0; i < Loot.FoodPickups.Count; i++)
+                {
+                    Loot.FoodPickups[i].HealAmount = Mathf.Round(Loot.FoodPickups[i].HealAmount * 1.40f);
+                }
+            }
+
+            ApplyPersistedSettingsToSystems();
+        }
+
+        private void MountOfficerPaulStartingSegway(bool outsidePatrolDoor)
+        {
+            if (Stats == null || Stats.Character == null || Stats.Character.id != CharacterId.OfficerPaul) return;
+            if (Segways == null || Player == null || Mall == null) return;
+
+            Vector3 segPos;
+            float segYaw = 0f;
+            if (outsidePatrolDoor)
+            {
+                // Right outside the Control Room PATROL door on the Grand Court tiles!
+                segPos = new Vector3(Mall.ControlRoomOrigin.x, 0f, Mall.ControlRoomThresholdZ + 2.8f);
+                Lobby?.SlamPatrolDoorShut();
+                Mall.SetControlRoomDoorOpen(false);
+            }
+            else
+            {
+                segPos = Player.transform.position;
+                segYaw = Player.FacingYaw;
+            }
+
+            var freshSeg = Segways.SpawnSegway(segPos, segYaw, 100f, "Officer Paul Patrol");
+            if (freshSeg != null)
+            {
+                Segways.Mount(freshSeg);
+                _wasMountedOnSegway = true;
+            }
+        }
+
+        private void RecordDailyShiftIfActive()
+        {
+            if (Stats == null || !Stats.IsDailyShift || Meta == null) return;
+            int score = Stats.Kills * 10 + Stats.StagesCleared * 1000 + Stats.Level * 50 + Mathf.RoundToInt(Stats.TotalRunElapsedTime);
+            LastDailyScore = score;
+            LastRunWasDailyRecord = Meta.RecordDailyShiftResult(Stats.CurrentStageIndex, Stats.TotalRunElapsedTime, Stats.Kills, score);
+        }
+
         public void StartRun(CharacterId characterId)
         {
+            if (Meta != null && !Meta.IsCharacterUnlocked(characterId))
+            {
+                ShowLobbyStatusToast("LOCKED SURVIVOR — COMPLETE CHALLENGE OR UNLOCK WITH MALL BUCKS!");
+                return;
+            }
+
             SelectedCharacter = characterId;
             var ch = Database.GetCharacter(characterId);
             ActiveLobbyModal = LobbyStationKind.None;
+            SettingsModalOpen = false;
+            BanishModeActive = false;
+            _hitstopTimer = 0f;
+            LastRunWasDailyRecord = false;
+            LastDailyScore = 0;
             Meta?.RecordRunStarted();
+
+            if (DailyShiftActive)
+            {
+                MallSeed = MetaProgression.GetTodayUtcSeed();
+            }
 
             bool seamlessFromControlRoom = (State == GameState.CharacterSelect) && _liveMallReady && Lobby != null && Mall != null && Mall.StageIndex == 1;
 
             Stats.Initialize(ch, Database, Meta);
+            Stats.IsDailyShift = DailyShiftActive;
+            Stats.DailyShiftDate = DailyShiftActive ? MetaProgression.GetTodayUtcDateKey() : "";
             ExitDoorState = StageExitState.Ready;
             IsNearStageExitDoor = false;
             UnlockedNewShiftTierThisRun = false;
@@ -390,6 +541,7 @@ namespace LetThemEat.Core
             ControlToastText = "";
             ControlToastTimer = 0f;
             _wasMountedOnSegway = false;
+            _lastBrokenWindowCount = 0;
 
             if (seamlessFromControlRoom)
             {
@@ -409,11 +561,18 @@ namespace LetThemEat.Core
                 Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
                 Weapons.Initialize(Player, Stats, Horde, Mall, Database);
                 Horde.SyncToElapsedTime(0f);
+                ApplyCharacterRunModifiers();
+                MountOfficerPaulStartingSegway(outsidePatrolDoor: true);
+                _lastBrokenWindowCount = Mall.BuildStorefrontWindowsDebugState().Broken;
                 AudioSynth.Instance?.PlayCrateOpen();
 
                 State = GameState.Playing;
                 LockGameplayCursor();
-                ShowBanner("STAGE 1: WILLAMETTE PLAZA — STEP OUT INTO THE MALL!", 3.2f);
+                string dailyTag = DailyShiftActive ? $" [DAILY {Stats.DailyShiftDate}]" : "";
+                string tierTag = Stats.ShiftTier > 1 ? $" [TIER {Stats.ShiftTier}]" : "";
+                ShowBanner(ch.id == CharacterId.OfficerPaul
+                    ? $"OFFICER PAUL ON SEGWAY PATROL!{tierTag}{dailyTag}"
+                    : $"STAGE 1: WILLAMETTE PLAZA{tierTag}{dailyTag} — STEP OUT INTO THE MALL!", 3.2f);
                 return;
             }
 
@@ -435,6 +594,9 @@ namespace LetThemEat.Core
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
             Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
+            ApplyCharacterRunModifiers();
+            MountOfficerPaulStartingSegway(outsidePatrolDoor: false);
+            _lastBrokenWindowCount = Mall.BuildStorefrontWindowsDebugState().Broken;
             _liveMallReady = true;
 
             State = GameState.Playing;
@@ -473,9 +635,18 @@ namespace LetThemEat.Core
 
             if (nextStage > Stats.CurrentStageIndex && Meta != null)
             {
-                int stageBonus = Meta.RecordStageVictory(Stats.CurrentStageIndex, out _);
+                int stageBonus = Meta.RecordStageVictory(Stats.CurrentStageIndex, out _, Stats.ShiftTier);
                 Stats.MallBucksEarned += stageBonus;
                 Stats.StagesCleared = Mathf.Max(Stats.StagesCleared, Stats.CurrentStageIndex);
+                if (Stats.CurrentStageIndex == 1 && Stats.Stage1MealsEaten == 0)
+                {
+                    AdvanceShiftChallenge("no_food_stage1", 1);
+                }
+            }
+
+            if (nextStage >= 2)
+            {
+                AdvanceShiftChallenge("reach_stage_2", 1);
             }
 
             Stats.CurrentStageIndex = nextStage;
@@ -485,8 +656,10 @@ namespace LetThemEat.Core
             _wasMountedOnSegway = false;
             AudioSynth.Instance?.StopSegwayHum();
 
-            // Roll a fresh mall seed in the target biome!
-            MallSeed = UnityEngine.Random.Range(1000, 99999);
+            // Deterministic stage seed during Daily Shift; random otherwise!
+            MallSeed = Stats.IsDailyShift
+                ? (MetaProgression.GetTodayUtcSeed() + nextStage * 7919)
+                : UnityEngine.Random.Range(1000, 99999);
             Lobby?.ExitLobby();
             Mall.Generate(MallSeed, Database.MallScale, null, nextBiome);
             Mall.SetControlRoomDoorOpen(false);
@@ -509,6 +682,8 @@ namespace LetThemEat.Core
             // CRITICAL Spec 021 §4: spawn ONLY remaining un-eaten meals (NEVER respawn consumed meals across stages!)
             Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
+            ApplyCharacterRunModifiers();
+            _lastBrokenWindowCount = Mall.BuildStorefrontWindowsDebugState().Broken;
             _liveMallReady = true;
 
             State = GameState.Playing;
@@ -546,12 +721,18 @@ namespace LetThemEat.Core
             }
             State = GameState.CharacterSelect;
             ActiveLobbyModal = LobbyStationKind.None;
+            SettingsModalOpen = false;
+            BanishModeActive = false;
             Mall?.SetControlRoomDoorOpen(false);
             Player?.SetVisualActive(false);
             AudioSynth.Instance?.StopSegwayHum();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
             Meta?.Save();
+            if (Meta != null && !Meta.IsCharacterUnlocked(SelectedCharacter))
+            {
+                SelectedCharacter = CharacterId.ChefBuck;
+            }
             if (Lobby != null && Database != null)
             {
                 Lobby.EnterLobby(_mainCam, Meta, Database, Database.GetCharacter(SelectedCharacter), Mall);
@@ -567,11 +748,129 @@ namespace LetThemEat.Core
 
         public void SelectCharacterInLobby(CharacterId characterId)
         {
+            if (Meta != null && !Meta.IsCharacterUnlocked(characterId))
+            {
+                var c = Database != null ? Database.GetCharacter(characterId) : null;
+                ShowLobbyStatusToast(c != null ? $"LOCKED: {c.unlockRequirementText}" : "LOCKED SURVIVOR!");
+                return;
+            }
             SelectedCharacter = characterId;
             if (Lobby != null && Database != null)
             {
                 Lobby.SetSelectedCharacter(Database.GetCharacter(characterId));
             }
+        }
+
+        public bool BuyCharacterUnlock(CharacterId characterId)
+        {
+            if (Meta == null || Database == null) return false;
+            bool ok = Meta.TryBuyCharacterUnlock(characterId, Database, out string msg);
+            ShowLobbyStatusToast(msg);
+            if (ok)
+            {
+                SelectedCharacter = characterId;
+                Lobby?.SetSelectedCharacter(Database.GetCharacter(characterId));
+                AudioSynth.Instance?.PlayUnlockFanfare();
+            }
+            return ok;
+        }
+
+        public void SetShiftTier(int tier, bool allowUnlockUpToTier = false)
+        {
+            if (Meta == null) return;
+            Meta.SetSelectedShiftTier(tier, allowUnlockUpToTier);
+            ShowLobbyStatusToast($"SHIFT TIER {Meta.SelectedShiftTier} (+{(Meta.SelectedShiftTier - 1) * 30}% MALL BUCKS)");
+        }
+
+        public void ToggleDailyShift(bool enabled)
+        {
+            DailyShiftActive = enabled;
+            MallSeed = enabled ? MetaProgression.GetTodayUtcSeed() : UnityEngine.Random.Range(1000, 99999);
+            if (State == GameState.CharacterSelect)
+            {
+                PrepareLiveMallForLobby();
+                if (Lobby != null && Database != null)
+                {
+                    Lobby.EnterLobby(_mainCam, Meta, Database, Database.GetCharacter(SelectedCharacter), Mall);
+                }
+            }
+            ShowLobbyStatusToast(enabled
+                ? $"DAILY SHIFT ACTIVE — UTC {MetaProgression.GetTodayUtcDateKey()}!"
+                : "STANDARD RANDOM MALL SEED");
+        }
+
+        // --- Persisted Settings Controls (Spec 025) ---
+        public void ApplyPersistedSettingsToSystems()
+        {
+            if (Meta == null) return;
+            AudioSynth.Instance?.SetMusicEnabled(Meta.MusicEnabled);
+            AudioSynth.Instance?.SetSfxEnabled(Meta.SfxEnabled);
+            if (Player != null)
+            {
+                Player.MouseSensitivityMult = Meta.MouseSensitivity;
+                Player.CameraDistanceMult = MetaProgression.GetCameraDistanceMultiplier(Meta.CameraDistance);
+            }
+        }
+
+        public void OpenSettingsModal()
+        {
+            ActiveLobbyModal = LobbyStationKind.None;
+            SettingsModalOpen = true;
+        }
+
+        public void CloseSettingsModal()
+        {
+            SettingsModalOpen = false;
+        }
+
+        public void SetMouseSensitivity(float sens)
+        {
+            Meta?.SetMouseSensitivity(sens, persist: true);
+            ApplyPersistedSettingsToSystems();
+        }
+
+        public void SetMusicEnabled(bool enabled, bool showToast = false)
+        {
+            Meta?.SetMusicEnabled(enabled, persist: true);
+            ApplyPersistedSettingsToSystems();
+            if (showToast)
+            {
+                ShowControlToast(enabled ? "90s MALL SYNTH MUSIC: ON" : "90s MALL SYNTH MUSIC: OFF",
+                    enabled ? new Color(0.28f, 0.94f, 1.00f) : new Color(0.96f, 0.56f, 0.24f));
+            }
+        }
+
+        public void ToggleMusic(bool showToast = true)
+        {
+            bool next = Meta == null || !Meta.MusicEnabled;
+            SetMusicEnabled(next, showToast);
+        }
+
+        public void SetSfxEnabled(bool enabled)
+        {
+            Meta?.SetSfxEnabled(enabled, persist: true);
+            ApplyPersistedSettingsToSystems();
+        }
+
+        public void SetCameraDistance(CameraDistancePreset preset)
+        {
+            Meta?.SetCameraDistance(preset, persist: true);
+            ApplyPersistedSettingsToSystems();
+        }
+
+        public void ResetAllSaveData()
+        {
+            Meta?.ResetSave(keepSettings: true);
+            SelectedCharacter = CharacterId.ChefBuck;
+            DailyShiftActive = false;
+            SettingsModalOpen = false;
+            ApplyPersistedSettingsToSystems();
+            if (State == GameState.CharacterSelect)
+            {
+                Lobby?.SetSelectedCharacter(Database.GetCharacter(SelectedCharacter));
+                Lobby?.RefreshMetaVisuals(Meta, Database);
+            }
+            ShowLobbyStatusToast("SAVE DATA RESET TO FRESH SHIFT!");
         }
 
         public void OpenLobbyModal(LobbyStationKind station)
@@ -581,6 +880,7 @@ namespace LetThemEat.Core
                 StartRun(SelectedCharacter);
                 return;
             }
+            SettingsModalOpen = false;
             ActiveLobbyModal = station;
         }
 
@@ -616,28 +916,56 @@ namespace LetThemEat.Core
         private void AdvanceShiftChallenge(string challengeId, int delta)
         {
             if (Meta == null || Database == null) return;
-            if (Meta.AdvanceChallenge(challengeId, delta, Database, out string title, out int reward))
+            if (Meta.AdvanceChallenge(challengeId, delta, Database, out string title, out int reward, out bool unlockedChar, out CharacterId unlockedCharId))
             {
                 if (Stats != null) Stats.MallBucksEarned += reward;
-                ShowBanner($"SHIFT CHECKLIST DONE: {title.ToUpper()} (+${reward} MALL BUCKS)!", 4.2f);
+                AudioSynth.Instance?.PlayUnlockFanfare();
+                if (unlockedChar)
+                {
+                    var ch = Database.GetCharacter(unlockedCharId);
+                    string cname = ch != null ? ch.displayName.ToUpper() : unlockedCharId.ToString().ToUpper();
+                    ShowBanner($"UNLOCKED SURVIVOR: {cname}! ({title.ToUpper()} +${reward})", 5.2f);
+                }
+                else
+                {
+                    ShowBanner($"SHIFT CHECKLIST DONE: {title.ToUpper()} (+${reward} MALL BUCKS)!", 4.2f);
+                }
             }
         }
 
         private void SetShiftChallengeProgress(string challengeId, int value)
         {
             if (Meta == null || Database == null) return;
-            if (Meta.SetChallengeProgress(challengeId, value, Database, out string title, out int reward))
+            if (Meta.SetChallengeProgress(challengeId, value, Database, out string title, out int reward, out bool unlockedChar, out CharacterId unlockedCharId))
             {
                 if (Stats != null) Stats.MallBucksEarned += reward;
-                ShowBanner($"SHIFT CHECKLIST DONE: {title.ToUpper()} (+${reward} MALL BUCKS)!", 4.2f);
+                AudioSynth.Instance?.PlayUnlockFanfare();
+                if (unlockedChar)
+                {
+                    var ch = Database.GetCharacter(unlockedCharId);
+                    string cname = ch != null ? ch.displayName.ToUpper() : unlockedCharId.ToString().ToUpper();
+                    ShowBanner($"UNLOCKED SURVIVOR: {cname}! ({title.ToUpper()} +${reward})", 5.2f);
+                }
+                else
+                {
+                    ShowBanner($"SHIFT CHECKLIST DONE: {title.ToUpper()} (+${reward} MALL BUCKS)!", 4.2f);
+                }
             }
         }
 
         private void RecordHackJobForgedMeta(HackJobRecipe recipe)
         {
             if (recipe == null || Meta == null) return;
-            Meta.UnlockCodexHackJob(recipe.resultName);
+            bool newlyDiscovered = Meta.UnlockCodexHackJob(recipe.resultName);
+            if (newlyDiscovered && Stats != null)
+            {
+                Stats.DamageMult += 0.015f; // Immediate +1.5% Codex Mastery DMG bonus!
+            }
             AdvanceShiftChallenge("forge_any_hackjob", 1);
+            if (Stats != null)
+            {
+                SetShiftChallengeProgress("forge_3_hackjobs_run", Stats.HackJobsForged);
+            }
         }
 
         public void ShowBanner(string text, float duration = 3.5f)
@@ -647,10 +975,24 @@ namespace LetThemEat.Core
         }
 
         // --- Debug / Parity Helpers ---
+        private void RecordWeaponRarityMastery(WeaponId weaponId, Rarity rarity)
+        {
+            if (rarity != Rarity.OhWow || Meta == null) return;
+            if (Meta.RecordWeaponMastery(weaponId))
+            {
+                if (Stats != null) Stats.CritDamage += 0.02f; // Immediate +2% Crit DMG mastery!
+                var wd = Database != null ? Database.GetWeapon(weaponId) : null;
+                string wname = wd != null ? wd.displayName.ToUpper() : weaponId.ToString().ToUpper();
+                AudioSynth.Instance?.PlayUnlockFanfare();
+                ShowBanner($"WEAPON MASTERED: {wname}! (+2% PERMANENT CRIT DMG)", 4.4f);
+            }
+        }
+
         public void DebugGrantWeapon(WeaponId id, Rarity rarity = Rarity.Common)
         {
             if (Database == null) return;
             Stats.AddOrUpgradeWeapon(Database.GetWeapon(id), rarity);
+            RecordWeaponRarityMastery(id, rarity);
             Player?.SyncArmRigIfNeeded();
         }
 
@@ -680,6 +1022,7 @@ namespace LetThemEat.Core
             bool ok = Stats.ForgeHackJob(recipe, Database);
             if (ok)
             {
+                TriggerHitstop(0.045f);
                 RecordHackJobForgedMeta(recipe);
                 Player?.SyncArmRigIfNeeded();
             }
@@ -954,8 +1297,63 @@ namespace LetThemEat.Core
                 PortraitCount = portraitCount,
                 TotalLifetimeKills = Meta != null ? Meta.TotalKills : 0,
                 CompletedChallenges = Meta != null ? Meta.GetCompletedChallengesArray() : System.Array.Empty<string>(),
-                ShiftTier = Meta != null ? Meta.ShiftTier : 1
+                ShiftTier = Meta != null ? Meta.ShiftTier : 1,
+                MaxUnlockedShiftTier = Meta != null ? Meta.MaxUnlockedShiftTier : 1,
+                DailyShiftActive = DailyShiftActive,
+                UnlockedSurvivorCount = Meta != null ? Meta.GetUnlockedCharactersArray().Length : 4,
+                MasteredWeaponCount = Meta != null ? Meta.MasteredWeaponCount : 0
             };
+        }
+
+        // --- Spec 025 Release Candidate v1.0 Debug & Parity Helpers ---
+        public RCStateDebugState DebugGetRCState()
+        {
+            var unlocked = Meta != null ? Meta.GetUnlockedCharactersArray() : new[] { "ChefBuck", "SargeantSlaw", "VexSixShooter", "SkaterTina" };
+            return new RCStateDebugState
+            {
+                Version = "1.0-RC",
+                SurvivorCount = Database != null && Database.Characters != null ? Database.Characters.Count : 8,
+                UnlockedSurvivors = unlocked,
+                StorefrontCount = Database != null && Database.Storefronts != null ? Database.Storefronts.Count : 8,
+                ChallengeCount = Database != null && Database.ShiftChallenges != null ? Database.ShiftChallenges.Count : 12,
+                RerollsLeft = Stats != null ? Stats.RerollsLeft : (1 + (Meta != null ? Meta.MallOfficeBonusRerolls : 0)),
+                BanishesLeft = Stats != null ? Stats.BanishesLeft : (1 + (Meta != null ? Meta.MallOfficeBonusBanishes : 0)),
+                ShiftTier = Meta != null ? Meta.SelectedShiftTier : 1,
+                MaxUnlockedShiftTier = Meta != null ? Meta.MaxUnlockedShiftTier : 1,
+                DailyShiftActive = DailyShiftActive,
+                DailyShiftDate = MetaProgression.GetTodayUtcDateKey(),
+                MusicEnabled = Meta == null || Meta.MusicEnabled,
+                SfxEnabled = Meta == null || Meta.SfxEnabled,
+                MouseSens = Meta != null ? Meta.MouseSensitivity : 1.0f,
+                CameraDistance = Meta != null ? Meta.CameraDistance.ToString() : "Normal",
+                MasteredWeaponCount = Meta != null ? Meta.MasteredWeaponCount : 0
+            };
+        }
+
+        public void DebugUnlockAllSurvivors()
+        {
+            Meta?.UnlockAllCharacters();
+            Lobby?.RefreshMetaVisuals(Meta, Database);
+        }
+
+        public void DebugSetShiftTier(int tier)
+        {
+            SetShiftTier(tier, allowUnlockUpToTier: true);
+        }
+
+        public void DebugToggleDailyShift(bool enabled)
+        {
+            ToggleDailyShift(enabled);
+        }
+
+        public bool DebugTriggerDraftReroll()
+        {
+            return TryRerollDraft();
+        }
+
+        public bool DebugTriggerDraftBanish(int index)
+        {
+            return TryBanishDraftChoice(index);
         }
 
         public int DebugGrantMallBucks(int amount)
@@ -1342,23 +1740,63 @@ namespace LetThemEat.Core
             };
         }
 
+        private void UpdateDynamicSoundtrack(float udt)
+        {
+            if (AudioSynth.Instance == null) return;
+            if (State == GameState.CharacterSelect || State == GameState.GameOver || State == GameState.Victory)
+            {
+                AudioSynth.Instance.UpdateMusic(0f, inLobby: true, udt);
+                return;
+            }
+            if (State == GameState.Paused || State == GameState.Drafting)
+            {
+                AudioSynth.Instance.UpdateMusic(0.15f, inLobby: false, udt);
+                return;
+            }
+
+            float tension = 0f;
+            if (Horde != null)
+            {
+                tension = Mathf.Max(tension, Horde.DoorsBreached * 0.22f);
+                if (Horde.AliveCount > 45)
+                {
+                    tension = Mathf.Max(tension, Mathf.Clamp01((Horde.AliveCount - 45f) / 140f) * 0.45f);
+                }
+                if (Horde.ActiveBossIndex >= 0) tension = Mathf.Max(tension, 0.78f);
+                if (Horde.IsStageBossAlive) tension = Mathf.Max(tension, 0.94f);
+                if (Horde.IsOvertime || Horde.ActiveMastermindCount > 0) tension = 1.0f;
+            }
+            AudioSynth.Instance.UpdateMusic(tension, inLobby: false, udt);
+        }
+
         private void Update()
         {
             ControlInput.Poll(Database != null ? Database.Controls : null);
 
+            float rawUdt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
             if (BannerTimer > 0f) BannerTimer -= Time.unscaledDeltaTime;
             if (LastPickupToastTimer > 0f) LastPickupToastTimer = Mathf.Max(0f, LastPickupToastTimer - Time.unscaledDeltaTime);
             if (ControlToastTimer > 0f) ControlToastTimer = Mathf.Max(0f, ControlToastTimer - Time.unscaledDeltaTime);
             if (LobbyStatusToastTimer > 0f) LobbyStatusToastTimer = Mathf.Max(0f, LobbyStatusToastTimer - Time.unscaledDeltaTime);
+
+            if (ControlInput.ToggleMusicDown) ToggleMusic(showToast: true);
+            UpdateDynamicSoundtrack(rawUdt);
 
             if (State == GameState.CharacterSelect)
             {
                 if (ControlInput.ToggleAimModeDown) ToggleAimMode();
                 if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
 
-                float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                float udt = rawUdt;
                 // Keep zombies visibly roaming the live mall outside the closed PATROL door while player prepares!
                 Horde?.TickAmbientInLobby(udt);
+
+                if (SettingsModalOpen)
+                {
+                    Lobby?.TickDoorAnimation(udt);
+                    if (ControlInput.PauseDown) CloseSettingsModal();
+                    return;
+                }
 
                 if (Lobby != null)
                 {
@@ -1390,7 +1828,8 @@ namespace LetThemEat.Core
                 AudioSynth.Instance?.StopSegwayHum();
                 if (ControlInput.PauseDown)
                 {
-                    TogglePause();
+                    if (SettingsModalOpen) CloseSettingsModal();
+                    else TogglePause();
                     return;
                 }
                 if (ControlInput.ToggleAimModeDown) ToggleAimMode();
@@ -1401,9 +1840,33 @@ namespace LetThemEat.Core
             if (State == GameState.Drafting)
             {
                 AudioSynth.Instance?.StopSegwayHum();
-                if (ControlInput.DraftKey1Down && ActiveChoices.Count > 0) SelectDraftChoice(0);
-                if (ControlInput.DraftKey2Down && ActiveChoices.Count > 1) SelectDraftChoice(1);
-                if (ControlInput.DraftKey3Down && ActiveChoices.Count > 2) SelectDraftChoice(2);
+                if (ControlInput.DraftRerollDown)
+                {
+                    TryRerollDraft();
+                    return;
+                }
+                if (ControlInput.DraftBanishDown)
+                {
+                    ToggleBanishMode();
+                    return;
+                }
+                if (BanishModeActive && ControlInput.PauseDown)
+                {
+                    BanishModeActive = false;
+                    return;
+                }
+                if (ControlInput.DraftKey1Down && ActiveChoices.Count > 0)
+                {
+                    if (BanishModeActive) TryBanishDraftChoice(0); else SelectDraftChoice(0);
+                }
+                if (ControlInput.DraftKey2Down && ActiveChoices.Count > 1)
+                {
+                    if (BanishModeActive) TryBanishDraftChoice(1); else SelectDraftChoice(1);
+                }
+                if (ControlInput.DraftKey3Down && ActiveChoices.Count > 2)
+                {
+                    if (BanishModeActive) TryBanishDraftChoice(2); else SelectDraftChoice(2);
+                }
                 return;
             }
 
@@ -1421,6 +1884,13 @@ namespace LetThemEat.Core
             }
             if (ControlInput.ToggleAimModeDown) ToggleAimMode();
             if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
+
+            // Spec 025: Subtle 35-55ms micro hitstop ONLY on Stage Boss kills, HackJob forges & 4-door breaches!
+            if (_hitstopTimer > 0f)
+            {
+                _hitstopTimer = Mathf.Max(0f, _hitstopTimer - Time.unscaledDeltaTime);
+                return;
+            }
 
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             Stats.ElapsedTime += dt;
@@ -1485,8 +1955,22 @@ namespace LetThemEat.Core
             Mall?.TickPhysicsProps(dt);
             Loot.Tick(dt);
 
+            // Track broken storefront display windows for Shift Checklist ("Window Shopper" 0/25)
+            if (Mall != null)
+            {
+                int curBroken = Mall.BuildStorefrontWindowsDebugState().Broken;
+                if (curBroken > _lastBrokenWindowCount)
+                {
+                    int deltaBroken = curBroken - _lastBrokenWindowCount;
+                    _lastBrokenWindowCount = curBroken;
+                    Stats.WindowsSmashedThisRun += deltaBroken;
+                    AdvanceShiftChallenge("smash_25_windows", deltaBroken);
+                }
+            }
+
             if (Stats.CurrentHp <= 0f)
             {
+                RecordDailyShiftIfActive();
                 State = GameState.GameOver;
                 Meta?.Save();
                 Player?.HideAimVisuals();
@@ -1618,9 +2102,13 @@ namespace LetThemEat.Core
         private void OpenLevelUpDraft()
         {
             State = GameState.Drafting;
+            BanishModeActive = false;
             UnlockCursor();
             DraftHeader = $"LEVEL {Stats.Level}! — PICK YOUR UPGRADE";
-            BuildSlotAwareDraft(Stats.Luck, isCrate: false, isBossCrate: false);
+            _lastDraftLuckBonus = Stats.Luck;
+            _lastDraftIsCrate = false;
+            _lastDraftIsBossCrate = false;
+            BuildSlotAwareDraft(_lastDraftLuckBonus, isCrate: false, isBossCrate: false);
         }
 
         private void HandleCrateCollected(LootCrate crate)
@@ -1648,17 +2136,97 @@ namespace LetThemEat.Core
         private void OpenCrateDraft(LootCrate crate)
         {
             State = GameState.Drafting;
+            BanishModeActive = false;
             UnlockCursor();
             DraftHeader = crate.IsBossCrate
                 ? "MINIBOSS SUPPLY CRATE — ORDER UP!"
                 : $"STORE CHEST ({crate.Label.ToUpper()}) — RARE DRAFT!";
             float luckBoost = Stats.Luck + (crate.IsBossCrate ? 0.55f : 0.25f);
+            _lastDraftLuckBonus = luckBoost;
+            _lastDraftIsCrate = true;
+            _lastDraftIsBossCrate = crate.IsBossCrate;
             BuildSlotAwareDraft(luckBoost, isCrate: true, isBossCrate: crate.IsBossCrate);
+        }
+
+        public bool CanBanishChoice(int index)
+        {
+            if (State != GameState.Drafting || Stats == null || Stats.BanishesLeft <= 0) return false;
+            if (index < 0 || index >= ActiveChoices.Count) return false;
+            var kind = ActiveChoices[index].Kind;
+            return kind == DraftCardKind.NewWeapon || kind == DraftCardKind.PassiveItem;
+        }
+
+        public bool HasAnyBanishableChoice()
+        {
+            if (State != GameState.Drafting || Stats == null || Stats.BanishesLeft <= 0) return false;
+            for (int i = 0; i < ActiveChoices.Count; i++)
+            {
+                if (CanBanishChoice(i)) return true;
+            }
+            return false;
+        }
+
+        public void ToggleBanishMode()
+        {
+            if (State != GameState.Drafting) return;
+            if (BanishModeActive)
+            {
+                BanishModeActive = false;
+                return;
+            }
+            if (Stats == null || Stats.BanishesLeft <= 0)
+            {
+                ShowControlToast("NO BANISH TOKENS LEFT!", new Color(1.00f, 0.34f, 0.28f), 1.8f);
+                return;
+            }
+            if (!HasAnyBanishableChoice())
+            {
+                ShowControlToast("ONLY UNOWNED WEAPONS/ITEMS CAN BE BANISHED!", new Color(1.00f, 0.72f, 0.24f), 2.0f);
+                return;
+            }
+            BanishModeActive = true;
+        }
+
+        public bool TryRerollDraft()
+        {
+            if (State != GameState.Drafting || Stats == null || Stats.RerollsLeft <= 0) return false;
+            Stats.RerollsLeft--;
+            BanishModeActive = false;
+            BuildSlotAwareDraft(_lastDraftLuckBonus, _lastDraftIsCrate, _lastDraftIsBossCrate);
+            AudioSynth.Instance?.PlayCoinClink();
+            ShowControlToast($"DRAFT REROLLED! ({Stats.RerollsLeft} LEFT)", new Color(0.28f, 0.94f, 1.00f), 1.8f);
+            return true;
+        }
+
+        public bool TryBanishDraftChoice(int index)
+        {
+            if (!CanBanishChoice(index)) return false;
+            var c = ActiveChoices[index];
+            if (c.Kind == DraftCardKind.NewWeapon)
+            {
+                Stats.BanishedWeapons.Add(c.WeaponId);
+            }
+            else if (c.Kind == DraftCardKind.PassiveItem)
+            {
+                Stats.BanishedItems.Add(c.ItemId);
+            }
+            else
+            {
+                return false;
+            }
+
+            Stats.BanishesLeft--;
+            BanishModeActive = false;
+            AudioSynth.Instance?.PlayClang();
+            ShowControlToast($"BANISHED {c.Title.ToUpper()} FOR THIS RUN!", new Color(1.00f, 0.38f, 0.30f), 2.2f);
+            BuildSlotAwareDraft(_lastDraftLuckBonus, _lastDraftIsCrate, _lastDraftIsBossCrate);
+            return true;
         }
 
         /// <summary>
         /// Strictly slot-aware draft builder enforcing Max 2 Weapons & Max 4 Items:
         /// - Surfaces ready HackJobs (both Weapon->Weapon and Weapon+Item->Item) first.
+        /// - Respects per-run BanishedWeapons & BanishedItems (Spec 025).
         /// - NEVER offers unowned weapons at 2/2 weapons.
         /// - NEVER offers unowned items at 4/4 items (and never offers evolved HackJob items as unowned base drops).
         /// - If the player has 0 weapons (e.g. just consumed their only weapon for HUNKY SUIT/NanoTech/God's Gift/Guns Goro),
@@ -1690,8 +2258,18 @@ namespace LetThemEat.Core
             {
                 var allW = new List<WeaponData>();
                 for (int i = 0; i < Database.Weapons.Count; i++)
-                    if (!usedWeapons.Contains(Database.Weapons[i].id))
-                        allW.Add(Database.Weapons[i]);
+                {
+                    var w = Database.Weapons[i];
+                    if (!usedWeapons.Contains(w.id) && !Stats.BanishedWeapons.Contains(w.id))
+                        allW.Add(w);
+                }
+                // Safe fallback if every weapon was somehow banished
+                if (allW.Count == 0)
+                {
+                    for (int i = 0; i < Database.Weapons.Count; i++)
+                        if (!usedWeapons.Contains(Database.Weapons[i].id))
+                            allW.Add(Database.Weapons[i]);
+                }
                 if (allW.Count > 0)
                 {
                     var pick = allW[UnityEngine.Random.Range(0, allW.Count)];
@@ -1759,6 +2337,7 @@ namespace LetThemEat.Core
                         if (recipe == null || eq.IsHackJob) continue;
                         if (recipe.resultKind == HackJobResultKind.Item && Stats.HasItem(recipe.resultItemId)) continue;
                         if (recipe.catalystItemId == ItemId.GunsTrikimbo && Stats.HasGunsGoro) continue;
+                        if (Stats.BanishedItems.Contains(recipe.catalystItemId)) continue;
                         if (!Stats.HasItem(recipe.catalystItemId) && !usedItems.Contains(recipe.catalystItemId))
                             neededCats.Add(Database.GetItem(recipe.catalystItemId));
                     }
@@ -1779,7 +2358,7 @@ namespace LetThemEat.Core
                     for (int i = 0; i < Database.Weapons.Count; i++)
                     {
                         var w = Database.Weapons[i];
-                        if (!Stats.HasWeapon(w.id) && !usedWeapons.Contains(w.id))
+                        if (!Stats.HasWeapon(w.id) && !usedWeapons.Contains(w.id) && !Stats.BanishedWeapons.Contains(w.id))
                             unownedWeapons.Add(w);
                     }
                 }
@@ -1791,6 +2370,7 @@ namespace LetThemEat.Core
                     {
                         var it = Database.Items[i];
                         if (it.id == ItemId.GunsTrikimbo && Stats.HasGunsGoro) continue;
+                        if (Stats.BanishedItems.Contains(it.id)) continue;
                         if (!it.isHackJobItem && !Stats.HasItem(it.id) && !usedItems.Contains(it.id))
                             unownedItems.Add(it);
                     }
@@ -1891,6 +2471,7 @@ namespace LetThemEat.Core
                     var recipe = Database.GetHackJobForWeapon(c.WeaponId);
                     if (recipe != null && Stats.ForgeHackJob(recipe, Database))
                     {
+                        TriggerHitstop(0.045f);
                         RecordHackJobForgedMeta(recipe);
                         string slotNote = recipe.resultKind == HackJobResultKind.Item
                             ? "(+1 FREE WEAPON SLOT!)"
@@ -1902,6 +2483,7 @@ namespace LetThemEat.Core
                 case DraftCardKind.NewWeapon:
                 case DraftCardKind.UpgradeWeapon:
                     Stats.AddOrUpgradeWeapon(Database.GetWeapon(c.WeaponId), c.Rarity);
+                    RecordWeaponRarityMastery(c.WeaponId, c.Rarity);
                     Player?.SyncArmRigIfNeeded();
                     break;
                 case DraftCardKind.StatTome:
@@ -1927,6 +2509,7 @@ namespace LetThemEat.Core
                     Player?.SyncArmRigIfNeeded();
                     break;
             }
+            BanishModeActive = false;
             ActiveChoices.Clear();
             State = GameState.Playing;
             LockGameplayCursor();

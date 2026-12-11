@@ -555,6 +555,7 @@ namespace LetThemEat.Combat
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
                     Color tracerCol = hj ? new Color(1.00f, 0.44f, 0.08f) : new Color(1.00f, 0.90f, 0.36f);
+                    float bobExpMult = (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob) ? 1.25f : 1f;
 
                     for (int i = 0; i < count; i++)
                     {
@@ -563,7 +564,7 @@ namespace LetThemEat.Combat
                         Vector3 dir = Quaternion.Euler(0f, fan + jitter, 0f) * aimDir;
                         SpawnProj(w.Data.id, hj, origin, dir * speed, dmg, w.Data.baseKnockback * (hj ? 1.5f : 1f),
                             (hj ? 0.64f : 0.22f) * size, life, 0, w.Data.basePierce,
-                            isLobbed: false, isExplosive: hj, expRad: hj ? w.Data.hackJobExplosionRadius * size : 0f,
+                            isLobbed: false, isExplosive: hj, expRad: hj ? w.Data.hackJobExplosionRadius * size * bobExpMult : 0f,
                             spawnsFire: hj, appliesBurn: hj, burnDps: w.Data.hackJobBurnDps, burnDur: w.Data.hackJobBurnDuration,
                             starBurst: false, starCount: 0, isStar: false, col: tracerCol);
                     }
@@ -707,7 +708,8 @@ namespace LetThemEat.Combat
                     _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.62f, 0.14f));
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
-                    float expRad = (hj ? w.Data.hackJobExplosionRadius : w.Data.explosionRadius) * size;
+                    float bobExpMult = (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob) ? 1.25f : 1f;
+                    float expRad = (hj ? w.Data.hackJobExplosionRadius : w.Data.explosionRadius) * size * bobExpMult;
 
                     for (int i = 0; i < count; i++)
                     {
@@ -1327,6 +1329,8 @@ namespace LetThemEat.Combat
             if (_stats == null || _player == null) return baseDmg;
             bool isCrit = UnityEngine.Random.value < _stats.CritChance;
             float mult = _stats.ComputeDamageMultiplier(!_player.IsGrounded, false);
+            if (_stats.Character != null && _stats.Character.id == CharacterId.BoomerBob)
+                mult *= 1.50f;
             return baseDmg * mult * (isCrit ? _stats.CritDamage : 1f);
         }
 
@@ -1407,6 +1411,11 @@ namespace LetThemEat.Combat
 
         private void SpawnExplosionEffect(Vector3 pos, float rad)
         {
+            SpawnRingEffect(pos, rad, 0.32f, new Color(1.00f, 0.95f, 0.58f), new Color(1.00f, 0.46f, 0.10f));
+        }
+
+        private void SpawnRingEffect(Vector3 pos, float rad, float dur, Color coreCol, Color ringCol)
+        {
             for (int i = 0; i < MaxExplosions; i++)
             {
                 if (_explosions[i].Active) continue;
@@ -1416,11 +1425,36 @@ namespace LetThemEat.Combat
                     Position = pos,
                     Radius = rad,
                     Age = 0f,
-                    Duration = 0.32f,
-                    CoreColor = new Color(1.00f, 0.95f, 0.58f),
-                    RingColor = new Color(1.00f, 0.46f, 0.10f)
+                    Duration = dur,
+                    CoreColor = coreCol,
+                    RingColor = ringCol
                 };
                 return;
+            }
+        }
+
+        public void SpawnSoapSplashVfx(Vector3 pos, float radius)
+        {
+            SpawnRingEffect(pos + Vector3.up * 0.18f, radius, 0.34f, new Color(0.86f, 0.98f, 1.00f), new Color(0.28f, 0.88f, 0.98f));
+            for (int i = 0; i < 12; i++)
+            {
+                float ang = (i / 12f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.18f, 0.18f);
+                float spd = UnityEngine.Random.Range(radius * 1.1f, radius * 2.1f);
+                Vector3 vel = new Vector3(Mathf.Cos(ang) * spd, UnityEngine.Random.Range(1.8f, 4.6f), Mathf.Sin(ang) * spd);
+                Color col = (i % 2 == 0) ? new Color(0.92f, 0.98f, 1.00f) : new Color(0.32f, 0.90f, 1.00f);
+                SpawnVfxPuff(pos + Vector3.up * 0.35f, vel, UnityEngine.Random.Range(0.26f, 0.46f), UnityEngine.Random.Range(0.28f, 0.48f), col);
+            }
+        }
+
+        public void SpawnVioletShockPulseVfx(Vector3 pos, float radius)
+        {
+            SpawnRingEffect(pos + Vector3.up * 0.35f, radius, 0.28f, new Color(0.92f, 0.72f, 1.00f), new Color(0.58f, 0.12f, 0.96f));
+            for (int i = 0; i < 8; i++)
+            {
+                float ang = (i / 8f) * Mathf.PI * 2f;
+                Vector3 vel = new Vector3(Mathf.Cos(ang) * radius * 1.8f, UnityEngine.Random.Range(1.2f, 3.2f), Mathf.Sin(ang) * radius * 1.8f);
+                Color col = (i % 2 == 0) ? new Color(0.68f, 0.16f, 0.98f) : new Color(0.24f, 0.08f, 0.36f);
+                SpawnVfxPuff(pos + Vector3.up * 0.55f, vel, UnityEngine.Random.Range(0.24f, 0.40f), 0.28f, col);
             }
         }
 

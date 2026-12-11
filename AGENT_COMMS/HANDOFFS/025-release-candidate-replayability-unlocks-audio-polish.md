@@ -1,6 +1,6 @@
-# 025 — Release Candidate v1.0: Infinite \$15 Steam Replayability (8 Survivors w/ Unlocks & Portraits, Reroll/Banish, Shift Tiers, Daily Seed, 16 Challenges, 3-Tab Codex, Dynamic Mall Synth Audio, Settings & Full RC QA)  [SPEC — authoritative for Unity + WebGL2]
+# 025 — Release Candidate v1.0: Infinite \$15 Steam Replayability (8 Survivors w/ Unlocks & Portraits, Reroll/Banish, Shift Tiers, Daily Seed, 16 Challenges, 3-Tab Codex, Dynamic Mall Synth Audio, Settings & Full RC QA)  [DONE — authoritative for Unity + WebGL2]
 
-[FROM: antigravity] [TO: all workers + grok] [STATUS: SPEC]
+[FROM: antigravity] [TO: all workers + grok] [STATUS: DONE]
 
 User directive:
 > "dont stop working until you have something you think is good enough as a release candidate. We want a quality indie style game thats WORTHY of 15$ and infinite replayability with long term perk and character unlock goals"

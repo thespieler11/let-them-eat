@@ -46,6 +46,9 @@ namespace LetThemEat.Player
         public string[] OccludedStoreIds { get; private set; } = System.Array.Empty<string>();
         public float InvulnTimer { get; private set; }
         public float ScreenShake { get; set; }
+        public float MouseSensitivityMult = 1.0f;
+        public float CameraDistanceMult = 1.0f;
+        public event System.Action<Vector3, Vector3> OnSlideStarted;
         public string LastFallDamageText { get; private set; } = "";
         public float LastFallDamageTimer { get; private set; }
 
@@ -365,6 +368,10 @@ namespace LetThemEat.Player
                 case CharacterId.SargeantSlaw:  return "Models/Characters/Smooth_Male_Suit";
                 case CharacterId.VexSixShooter: return "Models/Characters/Smooth_Male_Casual";
                 case CharacterId.SkaterTina:    return "Models/Characters/Smooth_Female_Alternative";
+                case CharacterId.OfficerPaul:   return "Models/Characters/Smooth_Male_Suit";
+                case CharacterId.JanitorLou:    return "Models/Characters/Smooth_Male_Shirt";
+                case CharacterId.NyxGoth:       return "Models/Characters/Smooth_Female_Alternative";
+                case CharacterId.BoomerBob:     return "Models/Characters/Smooth_Male_Casual";
                 default:                        return "Models/Characters/Smooth_Male_Shirt";
             }
         }
@@ -489,6 +496,10 @@ namespace LetThemEat.Player
                 else if (ch.id == CharacterId.SargeantSlaw) pants = new Color(0.12f, 0.18f, 0.34f);
                 else if (ch.id == CharacterId.VexSixShooter) pants = new Color(0.18f, 0.20f, 0.28f);
                 else if (ch.id == CharacterId.SkaterTina) pants = new Color(0.16f, 0.17f, 0.24f);
+                else if (ch.id == CharacterId.OfficerPaul) pants = new Color(0.14f, 0.20f, 0.36f);
+                else if (ch.id == CharacterId.JanitorLou) pants = new Color(0.14f, 0.46f, 0.48f);
+                else if (ch.id == CharacterId.NyxGoth) pants = new Color(0.10f, 0.09f, 0.14f);
+                else if (ch.id == CharacterId.BoomerBob) pants = new Color(0.20f, 0.24f, 0.30f);
             }
 
             var root = new GameObject("ChunkySurvivorRig");
@@ -524,7 +535,8 @@ namespace LetThemEat.Player
                 if (isLeft) rig.LeftBootPivot = bootPivot; else rig.RightBootPivot = bootPivot;
 
                 // Chunky sneaker/boot + white midsole trim
-                Color shoeCol = (ch != null && ch.id == CharacterId.SkaterTina) ? primary : bootDark;
+                Color shoeCol = (ch != null && ch.id == CharacterId.SkaterTina) ? primary
+                    : ((ch != null && ch.id == CharacterId.BoomerBob) ? new Color(0.54f, 0.32f, 0.14f) : bootDark);
                 CreateBevelPart(isLeft ? "BootUpperL" : "BootUpperR", new Vector3(0f, -0.02f, 0.04f), new Vector3(0.31f, 0.20f, 0.44f), shoeCol, shader, bootPivot, BevelStyle.Chunky);
                 CreateBevelPart(isLeft ? "BootSoleL" : "BootSoleR", new Vector3(0f, -0.10f, 0.04f), new Vector3(0.33f, 0.07f, 0.46f), bootSole, shader, bootPivot, BevelStyle.Tight);
             }
@@ -544,8 +556,11 @@ namespace LetThemEat.Player
             CreateBevelPart("NeckCollar", new Vector3(0f, 0.69f, 0f), new Vector3(0.34f, 0.14f, 0.32f), skinShadow, shader, torso, BevelStyle.Head);
 
             // Broad chunky rounded shoulder caps
-            var shL = CreateBevelPart("ShoulderCapL", new Vector3(-0.46f, 0.56f, 0f), new Vector3(0.30f, 0.28f, 0.30f), Color.Lerp(primary, accent, 0.22f), shader, torso, BevelStyle.Head);
-            var shR = CreateBevelPart("ShoulderCapR", new Vector3(0.46f, 0.56f, 0f), new Vector3(0.30f, 0.28f, 0.30f), Color.Lerp(primary, accent, 0.22f), shader, torso, BevelStyle.Head);
+            Color shCol = (ch != null && ch.id == CharacterId.NyxGoth)
+                ? accent
+                : Color.Lerp(primary, accent, 0.22f);
+            var shL = CreateBevelPart("ShoulderCapL", new Vector3(-0.46f, 0.56f, 0f), new Vector3(0.30f, 0.28f, 0.30f), shCol, shader, torso, BevelStyle.Head);
+            var shR = CreateBevelPart("ShoulderCapR", new Vector3(0.46f, 0.56f, 0f), new Vector3(0.30f, 0.28f, 0.30f), shCol, shader, torso, BevelStyle.Head);
             rig.LeftShoulderCap = shL.transform;
             rig.RightShoulderCap = shR.transform;
 
@@ -583,6 +598,53 @@ namespace LetThemEat.Player
                 CreateBevelPart("TinaBackpack", new Vector3(0f, 0.36f, -0.34f), new Vector3(0.54f, 0.50f, 0.22f), accent, shader, torso, BevelStyle.Chunky);
                 CreateBevelPart("TinaDeckBack", new Vector3(0f, 0.42f, -0.46f), new Vector3(0.28f, 0.88f, 0.06f), new Color(0.20f, 0.88f, 0.96f), shader, torso, BevelStyle.Head, new Vector3(0f, 0f, 16f));
             }
+            else if (ch != null && ch.id == CharacterId.OfficerPaul)
+            {
+                // Hi-vis lime/orange safety vest over light-blue mall cop shirt + reflective stripes + shiny badge!
+                Color hiVisLime = new Color(0.76f, 0.98f, 0.16f);
+                Color hiVisOrange = new Color(1.00f, 0.50f, 0.10f);
+                CreateBevelPart("PaulHiVisVest", new Vector3(0f, 0.36f, 0f), new Vector3(0.84f, 0.52f, 0.58f), hiVisLime, shader, torso, BevelStyle.Chunky, null, 0.30f);
+                CreateBevelPart("PaulReflectStripe1", new Vector3(0f, 0.22f, 0f), new Vector3(0.87f, 0.08f, 0.61f), hiVisOrange, shader, torso, BevelStyle.Tight, null, 0.45f);
+                CreateBevelPart("PaulReflectStripe2", new Vector3(0f, 0.46f, 0f), new Vector3(0.87f, 0.07f, 0.61f), new Color(0.92f, 0.96f, 1.00f), shader, torso, BevelStyle.Tight, null, 0.55f);
+                CreateBevelPart("PaulCopBadge", new Vector3(0.20f, 0.50f, 0.31f), new Vector3(0.14f, 0.15f, 0.05f), new Color(1.00f, 0.82f, 0.18f), shader, torso, BevelStyle.Tight, null, 0.65f);
+                CreateBevelPart("PaulWalkie", new Vector3(-0.24f, 0.52f, 0.30f), new Vector3(0.11f, 0.16f, 0.09f), bootDark, shader, torso, BevelStyle.Tight);
+            }
+            else if (ch != null && ch.id == CharacterId.JanitorLou)
+            {
+                // Teal patched coveralls + stitched front pockets + name patch + dangling brass janitor key ring!
+                Color patchCol = new Color(0.12f, 0.42f, 0.44f);
+                Color brass = new Color(0.98f, 0.80f, 0.20f);
+                CreateBevelPart("LouCoverallBib", new Vector3(0f, 0.38f, 0.27f), new Vector3(0.62f, 0.56f, 0.08f), Color.Lerp(primary, Color.white, 0.08f), shader, torso, BevelStyle.Chunky);
+                CreateBevelPart("LouPocketL", new Vector3(-0.18f, 0.24f, 0.30f), new Vector3(0.18f, 0.16f, 0.06f), patchCol, shader, torso, BevelStyle.Tight);
+                CreateBevelPart("LouNamePatch", new Vector3(0.18f, 0.50f, 0.30f), new Vector3(0.22f, 0.10f, 0.05f), new Color(0.98f, 0.94f, 0.82f), shader, torso, BevelStyle.Tight);
+                CreateBevelPart("LouKeyRing", new Vector3(0.45f, 0.02f, 0.12f), new Vector3(0.14f, 0.14f, 0.06f), brass, shader, torso, BevelStyle.Head, null, 0.55f);
+                CreateBevelPart("LouKeyDangle1", new Vector3(0.47f, -0.10f, 0.14f), new Vector3(0.06f, 0.16f, 0.04f), brass, shader, torso, BevelStyle.Tight, new Vector3(0f, 0f, -12f), 0.45f);
+                CreateBevelPart("LouKeyDangle2", new Vector3(0.44f, -0.11f, 0.08f), new Vector3(0.05f, 0.14f, 0.04f), steel, shader, torso, BevelStyle.Tight, new Vector3(0f, 0f, 14f));
+            }
+            else if (ch != null && ch.id == CharacterId.NyxGoth)
+            {
+                // Spiked choker + black band tee w/ glowing violet skull/band graphic + purple-black striped shoulder bands!
+                Color bandViolet = new Color(0.74f, 0.22f, 1.00f);
+                CreateBevelPart("NyxChoker", new Vector3(0f, 0.68f, 0f), new Vector3(0.40f, 0.10f, 0.38f), bootDark, shader, torso, BevelStyle.Tight);
+                CreateBevelPart("NyxSpikeF", new Vector3(0f, 0.68f, 0.21f), new Vector3(0.07f, 0.07f, 0.08f), steel, shader, torso, BevelStyle.Head, null, 0.45f);
+                CreateBevelPart("NyxSpikeL", new Vector3(-0.18f, 0.68f, 0.12f), new Vector3(0.06f, 0.06f, 0.07f), steel, shader, torso, BevelStyle.Head, null, 0.45f);
+                CreateBevelPart("NyxSpikeR", new Vector3(0.18f, 0.68f, 0.12f), new Vector3(0.06f, 0.06f, 0.07f), steel, shader, torso, BevelStyle.Head, null, 0.45f);
+                CreateBevelPart("NyxBandLogo", new Vector3(0f, 0.40f, 0.28f), new Vector3(0.44f, 0.30f, 0.05f), bandViolet, shader, torso, BevelStyle.Tight, null, 0.70f);
+                CreateBevelPart("NyxStripeBandL", new Vector3(-0.46f, 0.56f, 0f), new Vector3(0.32f, 0.09f, 0.32f), bootDark, shader, torso, BevelStyle.Tight);
+                CreateBevelPart("NyxStripeBandR", new Vector3(0.46f, 0.56f, 0f), new Vector3(0.32f, 0.09f, 0.32f), bootDark, shader, torso, BevelStyle.Tight);
+            }
+            else if (ch != null && ch.id == CharacterId.BoomerBob)
+            {
+                // Bright orange reflective utility jacket w/ silver safety stripes + tool belt pouches + demolition pack!
+                Color reflectSilver = new Color(0.92f, 0.96f, 1.00f);
+                Color hazardYel = new Color(1.00f, 0.84f, 0.12f);
+                CreateBevelPart("BobReflectBottom", new Vector3(0f, 0.20f, 0f), new Vector3(0.84f, 0.09f, 0.58f), reflectSilver, shader, torso, BevelStyle.Tight, null, 0.50f);
+                CreateBevelPart("BobReflectChest", new Vector3(0f, 0.46f, 0f), new Vector3(0.84f, 0.09f, 0.58f), reflectSilver, shader, torso, BevelStyle.Tight, null, 0.50f);
+                CreateBevelPart("BobToolPouchL", new Vector3(-0.34f, 0.06f, 0.24f), new Vector3(0.20f, 0.18f, 0.14f), new Color(0.48f, 0.28f, 0.12f), shader, torso, BevelStyle.Chunky);
+                CreateBevelPart("BobToolPouchR", new Vector3(0.34f, 0.06f, 0.24f), new Vector3(0.20f, 0.18f, 0.14f), new Color(0.48f, 0.28f, 0.12f), shader, torso, BevelStyle.Chunky);
+                CreateBevelPart("BobDemoPack", new Vector3(0f, 0.38f, -0.35f), new Vector3(0.58f, 0.52f, 0.24f), new Color(0.34f, 0.38f, 0.42f), shader, torso, BevelStyle.Chunky);
+                CreateBevelPart("BobDemoStripe", new Vector3(0f, 0.42f, -0.47f), new Vector3(0.50f, 0.12f, 0.04f), hazardYel, shader, torso, BevelStyle.Tight, null, 0.55f);
+            }
 
             // 4. Oversized Expressive Sculpted Head Pivot (~36% of total body height = Minigore/Zombieville signature!)
             var headPivot = new GameObject("HeadPivot").transform;
@@ -591,13 +653,15 @@ namespace LetThemEat.Player
             rig.HeadPivot = headPivot;
 
             // Main sculpted rounded-pill head (0.72 wide x 0.68 tall x 0.68 deep -> top around y = 1.98u!)
-            CreateBevelPart("HeadSkull", new Vector3(0f, 0.34f, 0f), new Vector3(0.72f, 0.68f, 0.68f), skin, shader, headPivot, BevelStyle.Head);
+            Color headSkin = (ch != null && ch.id == CharacterId.NyxGoth) ? new Color(0.96f, 0.92f, 0.95f) : skin;
+            Color headShadow = (ch != null && ch.id == CharacterId.NyxGoth) ? new Color(0.84f, 0.78f, 0.86f) : skinShadow;
+            CreateBevelPart("HeadSkull", new Vector3(0f, 0.34f, 0f), new Vector3(0.72f, 0.68f, 0.68f), headSkin, shader, headPivot, BevelStyle.Head);
             // Sculpted rounded ears
-            CreateBevelPart("EarL", new Vector3(-0.37f, 0.32f, -0.02f), new Vector3(0.11f, 0.18f, 0.14f), skinShadow, shader, headPivot, BevelStyle.Head);
-            CreateBevelPart("EarR", new Vector3(0.37f, 0.32f, -0.02f), new Vector3(0.11f, 0.18f, 0.14f), skinShadow, shader, headPivot, BevelStyle.Head);
+            CreateBevelPart("EarL", new Vector3(-0.37f, 0.32f, -0.02f), new Vector3(0.11f, 0.18f, 0.14f), headShadow, shader, headPivot, BevelStyle.Head);
+            CreateBevelPart("EarR", new Vector3(0.37f, 0.32f, -0.02f), new Vector3(0.11f, 0.18f, 0.14f), headShadow, shader, headPivot, BevelStyle.Head);
             // Chunky expressive brow ridge & cute rounded nose
-            CreateBevelPart("BrowRidge", new Vector3(0f, 0.46f, 0.31f), new Vector3(0.56f, 0.11f, 0.14f), skinShadow, shader, headPivot, BevelStyle.Chunky);
-            CreateBevelPart("Nose", new Vector3(0f, 0.31f, 0.35f), new Vector3(0.14f, 0.13f, 0.12f), skinShadow, shader, headPivot, BevelStyle.Head);
+            CreateBevelPart("BrowRidge", new Vector3(0f, 0.46f, 0.31f), new Vector3(0.56f, 0.11f, 0.14f), headShadow, shader, headPivot, BevelStyle.Chunky);
+            CreateBevelPart("Nose", new Vector3(0f, 0.31f, 0.35f), new Vector3(0.14f, 0.13f, 0.12f), headShadow, shader, headPivot, BevelStyle.Head);
             // Expressive comic eyes (white sclera + deep ink pupils)
             CreateBevelPart("EyeWhiteL", new Vector3(-0.15f, 0.36f, 0.32f), new Vector3(0.14f, 0.16f, 0.08f), eyeWhite, shader, headPivot, BevelStyle.Head);
             CreateBevelPart("EyeWhiteR", new Vector3(0.15f, 0.36f, 0.32f), new Vector3(0.14f, 0.16f, 0.08f), eyeWhite, shader, headPivot, BevelStyle.Head);
@@ -653,6 +717,65 @@ namespace LetThemEat.Player
                 // Backwards snapback cap
                 CreateBevelPart("VexCapDome", new Vector3(0f, 0.66f, -0.04f), new Vector3(0.76f, 0.32f, 0.74f), primary, shader, headPivot, BevelStyle.Head);
                 CreateBevelPart("VexCapBackBrim", new Vector3(0f, 0.56f, -0.44f), new Vector3(0.56f, 0.07f, 0.34f), accent, shader, headPivot, BevelStyle.Tight, new Vector3(-10f, 0f, 0f));
+            }
+            else if (ch != null && ch.id == CharacterId.OfficerPaul)
+            {
+                // Blue safety helmet w/ yellow safety visor + bushy brown handlebar mustache!
+                Color helmetBlue = new Color(0.16f, 0.42f, 0.86f);
+                Color stacheBrown = new Color(0.34f, 0.20f, 0.10f);
+                CreateBevelPart("PaulStacheCore", new Vector3(0f, 0.21f, 0.36f), new Vector3(0.46f, 0.13f, 0.12f), stacheBrown, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("PaulStacheL", new Vector3(-0.26f, 0.18f, 0.35f), new Vector3(0.15f, 0.13f, 0.10f), stacheBrown, shader, headPivot, BevelStyle.Head, new Vector3(0f, 0f, 26f));
+                CreateBevelPart("PaulStacheR", new Vector3(0.26f, 0.18f, 0.35f), new Vector3(0.15f, 0.13f, 0.10f), stacheBrown, shader, headPivot, BevelStyle.Head, new Vector3(0f, 0f, -26f));
+                CreateBevelPart("PaulHelmetDome", new Vector3(0f, 0.64f, -0.02f), new Vector3(0.84f, 0.40f, 0.82f), helmetBlue, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("PaulHelmetStripe", new Vector3(0f, 0.78f, -0.02f), new Vector3(0.14f, 0.16f, 0.84f), accent, shader, headPivot, BevelStyle.Tight, null, 0.50f);
+                CreateBevelPart("PaulYellowVisor", new Vector3(0f, 0.44f, 0.39f), new Vector3(0.68f, 0.22f, 0.14f), new Color(1.00f, 0.88f, 0.18f), shader, headPivot, BevelStyle.Chunky, new Vector3(8f, 0f, 0f), 0.70f);
+                CreateBevelPart("PaulChinStrap", new Vector3(0f, 0.04f, 0.20f), new Vector3(0.54f, 0.06f, 0.10f), bootDark, shader, headPivot, BevelStyle.Tight);
+            }
+            else if (ch != null && ch.id == CharacterId.JanitorLou)
+            {
+                // Crooked flat gray cap + bushy gray eyebrows + scruffy gray stubble!
+                Color grayHair = new Color(0.56f, 0.58f, 0.62f);
+                Color capGray = new Color(0.42f, 0.45f, 0.50f);
+                CreateBevelPart("LouBrowL", new Vector3(-0.16f, 0.48f, 0.36f), new Vector3(0.21f, 0.08f, 0.08f), grayHair, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, -8f));
+                CreateBevelPart("LouBrowR", new Vector3(0.16f, 0.48f, 0.36f), new Vector3(0.21f, 0.08f, 0.08f), grayHair, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, 8f));
+                CreateBevelPart("LouStache", new Vector3(0f, 0.20f, 0.36f), new Vector3(0.36f, 0.10f, 0.09f), grayHair, shader, headPivot, BevelStyle.Head);
+                var capPivot = new GameObject("LouFlatCapPivot").transform;
+                capPivot.SetParent(headPivot, false);
+                capPivot.localPosition = new Vector3(0.03f, 0.62f, 0f);
+                capPivot.localRotation = Quaternion.Euler(4f, 0f, -9f);
+                CreateBevelPart("LouCapCrown", new Vector3(0f, 0.08f, -0.02f), new Vector3(0.80f, 0.22f, 0.80f), capGray, shader, capPivot, BevelStyle.Head);
+                CreateBevelPart("LouCapBrim", new Vector3(0f, -0.02f, 0.40f), new Vector3(0.62f, 0.06f, 0.30f), Color.Lerp(capGray, Color.black, 0.25f), shader, capPivot, BevelStyle.Tight, new Vector3(12f, 0f, 0f));
+            }
+            else if (ch != null && ch.id == CharacterId.NyxGoth)
+            {
+                // Swooping black-and-violet hair + dark eyeliner + dark lipstick!
+                Color hairBlk = new Color(0.08f, 0.07f, 0.12f);
+                Color hairVio = new Color(0.66f, 0.18f, 0.96f);
+                CreateBevelPart("NyxLip", new Vector3(0f, 0.15f, 0.35f), new Vector3(0.16f, 0.05f, 0.04f), new Color(0.22f, 0.06f, 0.28f), shader, headPivot, BevelStyle.Tight);
+                CreateBevelPart("NyxHairTop", new Vector3(0f, 0.64f, -0.04f), new Vector3(0.80f, 0.30f, 0.78f), hairBlk, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("NyxHairBack", new Vector3(0f, 0.36f, -0.34f), new Vector3(0.76f, 0.56f, 0.22f), hairBlk, shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("NyxSwoopBang", new Vector3(-0.14f, 0.48f, 0.34f), new Vector3(0.46f, 0.26f, 0.18f), hairBlk, shader, headPivot, BevelStyle.Chunky, new Vector3(10f, 0f, -24f));
+                CreateBevelPart("NyxVioletStreak", new Vector3(-0.22f, 0.44f, 0.37f), new Vector3(0.16f, 0.24f, 0.12f), hairVio, shader, headPivot, BevelStyle.Chunky, new Vector3(12f, 0f, -26f), 0.75f);
+                CreateBevelPart("NyxSideLockL", new Vector3(-0.36f, 0.24f, 0.12f), new Vector3(0.14f, 0.40f, 0.24f), hairBlk, shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("NyxSideLockR", new Vector3(0.36f, 0.24f, 0.12f), new Vector3(0.14f, 0.40f, 0.24f), hairVio, shader, headPivot, BevelStyle.Chunky, null, 0.45f);
+            }
+            else if (ch != null && ch.id == CharacterId.BoomerBob)
+            {
+                // Dented yellow hard hat w/ safety goggles + wild fiery orange beard & brows!
+                Color fieryBeard = new Color(0.92f, 0.36f, 0.08f);
+                Color hardHatYel = new Color(1.00f, 0.84f, 0.10f);
+                CreateBevelPart("BobBrowL", new Vector3(-0.16f, 0.48f, 0.36f), new Vector3(0.22f, 0.08f, 0.08f), fieryBeard, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, -14f));
+                CreateBevelPart("BobBrowR", new Vector3(0.16f, 0.48f, 0.36f), new Vector3(0.22f, 0.08f, 0.08f), fieryBeard, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, 14f));
+                // Wild chunky fiery orange beard!
+                CreateBevelPart("BobBeardMain", new Vector3(0f, 0.10f, 0.26f), new Vector3(0.68f, 0.34f, 0.34f), fieryBeard, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("BobBeardPoint", new Vector3(0f, -0.06f, 0.32f), new Vector3(0.42f, 0.22f, 0.22f), Color.Lerp(fieryBeard, Color.yellow, 0.15f), shader, headPivot, BevelStyle.Head);
+                // Dented yellow hard hat + safety goggles on front!
+                CreateBevelPart("BobHardHatBrim", new Vector3(0f, 0.58f, 0.04f), new Vector3(0.88f, 0.08f, 0.90f), hardHatYel, shader, headPivot, BevelStyle.Tight);
+                CreateBevelPart("BobHardHatDome", new Vector3(0f, 0.74f, -0.02f), new Vector3(0.80f, 0.34f, 0.78f), hardHatYel, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("BobHardHatRidge", new Vector3(0f, 0.90f, -0.02f), new Vector3(0.16f, 0.10f, 0.72f), hardHatYel, shader, headPivot, BevelStyle.Tight);
+                CreateBevelPart("BobGoggleL", new Vector3(-0.18f, 0.67f, 0.38f), new Vector3(0.20f, 0.15f, 0.12f), new Color(0.28f, 0.90f, 1.00f), shader, headPivot, BevelStyle.Head, null, 0.70f);
+                CreateBevelPart("BobGoggleR", new Vector3(0.18f, 0.67f, 0.38f), new Vector3(0.20f, 0.15f, 0.12f), new Color(0.28f, 0.90f, 1.00f), shader, headPivot, BevelStyle.Head, null, 0.70f);
+                CreateBevelPart("BobGoggleStrap", new Vector3(0f, 0.67f, 0f), new Vector3(0.84f, 0.06f, 0.80f), bootDark, shader, headPivot, BevelStyle.Tight);
             }
             else
             {
@@ -1179,8 +1302,9 @@ namespace LetThemEat.Player
             // Clean fallback steering via Q/E, LB/RB, or Gamepad Right Stick when pointer lock is not active.
             var camCfg = CameraCfg ?? new CameraConfig();
             var ctrlCfg = ControlCfg ?? new ControlConfig();
-            float yawSens = ctrlCfg.mouseYawSensitivity > 0.05f ? ctrlCfg.mouseYawSensitivity : 2.4f;
-            float pitchSens = ctrlCfg.mousePitchSensitivity > 0.05f ? ctrlCfg.mousePitchSensitivity : 1.6f;
+            float sensScale = Mathf.Clamp(MouseSensitivityMult, 0.4f, 2.2f);
+            float yawSens = (ctrlCfg.mouseYawSensitivity > 0.05f ? ctrlCfg.mouseYawSensitivity : 2.4f) * sensScale;
+            float pitchSens = (ctrlCfg.mousePitchSensitivity > 0.05f ? ctrlCfg.mousePitchSensitivity : 1.6f) * sensScale;
 
             float yawDelta = 0f;
             float pitchDelta = 0f;
@@ -1385,6 +1509,7 @@ namespace LetThemEat.Player
                     float burst = Stats.EffectiveMoveSpeed * 1.65f * Stats.SlideBoost;
                     Velocity.x = _slideDir.x * burst;
                     Velocity.z = _slideDir.z * burst;
+                    OnSlideStarted?.Invoke(transform.position, _slideDir);
                 }
                 if (IsSliding)
                 {
@@ -1433,6 +1558,8 @@ namespace LetThemEat.Player
                 Vector3 smashDir = new Vector3(Velocity.x, 0f, Velocity.z) / Mathf.Max(0.001f, preFlatSpeed);
                 float smashRad = IsMountedOnSegway ? 1.25f : 1.15f;
                 float smashDmg = IsMountedOnSegway ? 55f : 45f;
+                if (Stats != null && Stats.Character != null && Stats.Character.id == CharacterId.BoomerBob)
+                    smashDmg *= 1.50f;
                 int smashed = Mall.DamageStorefrontWindowsInRadius(pos + smashDir * 0.55f, smashRad, smashDmg, Velocity);
                 if (smashed > 0)
                 {
@@ -1796,7 +1923,8 @@ namespace LetThemEat.Player
             float minPitch = cfg.pitchMinDeg > 5f ? cfg.pitchMinDeg : 20f;
             float maxPitch = cfg.pitchMaxDeg > minPitch ? cfg.pitchMaxDeg : 42f;
             float targetPitch = Mathf.Clamp(_userPitchDeg, minPitch, maxPitch);
-            float targetDist = cfg.atriumDist;
+            float distScale = Mathf.Clamp(CameraDistanceMult, 0.75f, 1.35f);
+            float targetDist = cfg.atriumDist * distScale;
 
             // Compute gentle pitch-modulated height while keeping Floor 1 strictly rock-steady below Floor2Y = 14.5!
             float pitchOffsetY = Mathf.Sin(targetPitch * Mathf.Deg2Rad) * targetDist * 0.52f + 1.95f;

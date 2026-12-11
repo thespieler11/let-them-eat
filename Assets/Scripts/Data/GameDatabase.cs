@@ -114,6 +114,8 @@ namespace LetThemEat.Data
             if (norm == "pharmacy" || norm == "pharma") return GetStorefront(StorefrontId.Pharmacy);
             if (norm == "arcade") return GetStorefront(StorefrontId.Arcade);
             if (norm == "pawn" || norm == "pawnshop") return GetStorefront(StorefrontId.PawnShop);
+            if (norm == "office" || norm == "malloffice" || norm == "mall_office") return GetStorefront(StorefrontId.MallOffice);
+            if (norm == "security" || norm == "desk" || norm == "securitydesk" || norm == "security_desk") return GetStorefront(StorefrontId.SecurityDesk);
             return null;
         }
 
@@ -207,6 +209,43 @@ namespace LetThemEat.Data
                 new Color(0.88f, 0.20f, 0.28f), new Color(0.98f, 0.86f, 0.18f),
                 108f, 12.4f, 0.0f, 0, 0.10f,
                 "Models/Characters/Smooth_Female_Alternative", "", "Portraits/skater_tina");
+
+            // --- 4 UNLOCKABLE SURVIVORS (Spec 025 RC v1.0: Challenge OR Mall Bucks unlock; strictly 0 new base weapons!) ---
+            AddChar(CharacterId.OfficerPaul, "Officer Paul", "Mall Cop",
+                "Swore an oath to protect the Food Court from shoplifters and the undead alike — without ever stepping off his Segway.",
+                WeaponId.SMG, "SEGWAY PATROL", "Starts mounted on a 100% Mall Cop Segway outside PATROL door +30% battery efficiency & +50% Segway ram damage!",
+                new Color(0.32f, 0.62f, 0.92f), new Color(0.76f, 0.98f, 0.16f),
+                135f, 10.4f, 0.08f, 0, 0.08f,
+                "Models/Characters/Smooth_Male_Suit", "", "Portraits/officer_paul",
+                baseCritDmg: 1.80f, starterUnlocked: false, unlockCostBucks: 450,
+                unlockChallengeId: "park_3_segways", unlockReqText: "Ride/park 3 Segways or $450");
+
+            AddChar(CharacterId.JanitorLou, "Mop-Bucket Lou", "Mall Janitor",
+                "Cleaned up three Black Fridays and a broken chili fountain. Nothing in this mall scares him.",
+                WeaponId.FlameThrower, "SLIPPERY FLOOR", "+40% Food Court healing value + every Slide unleashes a soapy knockback splash burst!",
+                new Color(0.16f, 0.56f, 0.58f), new Color(0.95f, 0.78f, 0.22f),
+                140f, 10.8f, 0.06f, 0, 0.08f,
+                "Models/Characters/Smooth_Male_Shirt", "", "Portraits/janitor_lou",
+                baseCritDmg: 1.80f, starterUnlocked: false, unlockCostBucks: 550,
+                unlockChallengeId: "splat_2f_15", unlockReqText: "Splat 15 off 2F or $550");
+
+            AddChar(CharacterId.NyxGoth, "Nyx", "Mall Goth",
+                "Was already hanging out at Hot Topic after closing. Brought a bolt-action sniper for the poseurs.",
+                WeaponId.Sniper, "EDGE LORD", "+18% Crit Chance & +35% Crit Damage + crits trigger a dark violet shock-pulse damaging nearby zombies!",
+                new Color(0.14f, 0.12f, 0.18f), new Color(0.72f, 0.22f, 0.98f),
+                102f, 11.5f, 0.0f, 0, 0.26f,
+                "Models/Characters/Smooth_Female_Alternative", "", "Portraits/nyx_goth",
+                baseCritDmg: 2.15f, starterUnlocked: false, unlockCostBucks: 650,
+                unlockChallengeId: "reach_stage_2", unlockReqText: "Reach Stage 2 or $650");
+
+            AddChar(CharacterId.BoomerBob, "Boomer Bob", "Maintenance Chief",
+                "Built half the shutters in Willamette Plaza — and knows the fastest way to blow all of them wide open.",
+                WeaponId.GrenadeLauncher, "DEMOLITION CREW", "+25% Explosion Radius & +50% damage vs. Security Shutters and Breakable Storefront Glass!",
+                new Color(0.96f, 0.44f, 0.10f), new Color(1.00f, 0.84f, 0.12f),
+                150f, 9.9f, 0.10f, 0, 0.08f,
+                "Models/Characters/Smooth_Male_Casual", "", "Portraits/boomer_bob",
+                baseCritDmg: 1.80f, starterUnlocked: false, unlockCostBucks: 800,
+                unlockChallengeId: "breach_all_4", unlockReqText: "Breach all 4 doors or $800");
 
             // --- 9 AUTHORITATIVE WEAPONS (Spec 023: Tuned for snappy 2-3 shot early Stage 1 shambler kills, TTK ~0.6-1.1s) ---
             // 1. Shotgun -> Dragon's Breath Shotgun (weapon)
@@ -479,7 +518,7 @@ namespace LetThemEat.Data
             Tomes.Add(new StatTomeData { id = StatTomeId.MagnetTome, displayName = "Hoover Tome", description = "Boosts Pickup Radius & XP Gain.", color = new Color(0.74f, 0.48f, 1.0f) });
             Tomes.Add(new StatTomeData { id = StatTomeId.CritTome, displayName = "Chef's Kiss Tome", description = "Boosts Crit Chance & Crit Damage.", color = new Color(1.0f, 0.62f, 0.18f) });
 
-            // --- 6 SECURITY ROOM STOREFRONT RENTALS (Permanent Meta Upgrades Lv.0-5, Spec 019) ---
+            // --- 8 SECURITY ROOM STOREFRONT RENTALS (Permanent Meta Upgrades Lv.0-5, Spec 025 RC v1.0) ---
             AddStorefront(StorefrontId.ShoeShop, "shoe_shop", "Shoe Shop",
                 "+2.5% Speed/lv", "+2.5% Move Speed per level (cap +12.5%).",
                 new Color(0.18f, 0.84f, 0.98f), baseCost: 50, costStep: 40, perkPerLevel: 0.025f);
@@ -498,12 +537,26 @@ namespace LetThemEat.Data
             AddStorefront(StorefrontId.PawnShop, "pawn_shop", "Pawn Shop",
                 "+3% Luck/lv", "+3% Luck for better rarities per level (cap +15%).",
                 new Color(1.00f, 0.80f, 0.20f), baseCost: 55, costStep: 42, perkPerLevel: 0.03f);
+            AddStorefront(StorefrontId.MallOffice, "mall_office", "Mall Office",
+                "+Reroll/Banish", "+1 Reroll at Lv.1/3/5 & +1 Banish at Lv.2/4 (cap +3/+2).",
+                new Color(0.34f, 0.66f, 1.00f), baseCost: 75, costStep: 55, perkPerLevel: 1f);
+            AddStorefront(StorefrontId.SecurityDesk, "security_desk", "Security Desk",
+                "+15% Bucks/lv", "+15% Mall Bucks payout (cap +75%) & +10% Boss Bounty/lv.",
+                new Color(0.24f, 0.86f, 0.46f), baseCost: 70, costStep: 55, perkPerLevel: 0.15f);
 
-            // --- 4 STARTER SHIFT CHECKLIST CHALLENGES (Spec 019) ---
-            AddShiftChallenge("splat_2f_10", "2F Splat Squad", "Splat 10 Zombies off 2F railings", 10, 120);
-            AddShiftChallenge("breach_all_4", "Full Black Friday", "Breach All 4 Exterior Doors", 4, 150);
-            AddShiftChallenge("forge_any_hackjob", "Mall Tinkerer", "Forge Any HackJob", 1, 100);
-            AddShiftChallenge("park_3_segways", "Valet Patrol", "Park 3 Segways", 3, 90);
+            // --- 12 SHIFT CHECKLIST CHALLENGES (Spec 025 RC v1.0 — Mall Bucks & Character Unlocks!) ---
+            AddShiftChallenge("splat_2f_15", "2F Splat Squad", "Splat 15 Zombies off 2F railings", 15, 140, true, CharacterId.JanitorLou);
+            AddShiftChallenge("breach_all_4", "Full Black Friday", "Breach all 4 Exterior Doors in one run", 4, 180, true, CharacterId.BoomerBob);
+            AddShiftChallenge("forge_any_hackjob", "Mall Tinkerer", "Forge your first HackJob", 1, 100);
+            AddShiftChallenge("forge_3_hackjobs_run", "Master Tinkerer", "Forge 3 HackJobs in a single run", 3, 250);
+            AddShiftChallenge("reach_stage_2", "Midnight Shopper", "Reach Stage 2 (Black Friday Night Mall)", 1, 160, true, CharacterId.NyxGoth);
+            AddShiftChallenge("beat_stage_4", "Employee of the Month", "Beat Stage 4 (Defeat The Shift Warden)", 1, 320);
+            AddShiftChallenge("smash_25_windows", "Window Shopper", "Smash 25 Storefront Display Windows", 25, 130);
+            AddShiftChallenge("park_3_segways", "Valet Patrol", "Ride & park 3 Mall Cop Segways", 3, 120, true, CharacterId.OfficerPaul);
+            AddShiftChallenge("slay_mastermind", "Overtime Crusher", "Slay an Overtime Mastermind", 1, 220);
+            AddShiftChallenge("no_food_stage1", "Fasting Shift", "Clear Stage 1 eating 0 Food Court meals", 1, 200);
+            AddShiftChallenge("kill_500_total", "Cleanup on Aisle 5", "Kill 500 Total Zombies across runs", 500, 150);
+            AddShiftChallenge("kill_2500_total", "Mall Exterminator", "Kill 2,500 Total Zombies across runs", 2500, 350);
 
             // --- 4 DISTINCT MALL BIOMES / STAGES (Spec 021) ---
             PopulateStageBiomes();
@@ -703,7 +756,8 @@ namespace LetThemEat.Data
             _storefrontByKey[key] = sf;
         }
 
-        private void AddShiftChallenge(string id, string title, string desc, int target, int rewardBucks)
+        private void AddShiftChallenge(string id, string title, string desc, int target, int rewardBucks,
+            bool hasCharUnlock = false, CharacterId unlocksChar = CharacterId.ChefBuck)
         {
             var ch = new ShiftChallengeData
             {
@@ -711,7 +765,9 @@ namespace LetThemEat.Data
                 title = title,
                 description = desc,
                 targetCount = target,
-                rewardBucks = rewardBucks
+                rewardBucks = rewardBucks,
+                hasCharacterUnlock = hasCharUnlock,
+                unlocksCharacter = unlocksChar
             };
             ShiftChallenges.Add(ch);
             _challengeById[id] = ch;
@@ -719,7 +775,9 @@ namespace LetThemEat.Data
 
         private void AddChar(CharacterId id, string name, string title, string bio, WeaponId startWeapon,
             string buffName, string buffDesc, Color primary, Color accent, float hp, float spd, float armor, int extraJumps, float crit,
-            string modelPath = "", string modelTexPath = "", string portraitPath = "")
+            string modelPath = "", string modelTexPath = "", string portraitPath = "",
+            float baseCritDmg = 1.80f, bool starterUnlocked = true, int unlockCostBucks = 0,
+            string unlockChallengeId = "", string unlockReqText = "")
         {
             var c = ScriptableObject.CreateInstance<CharacterData>();
             c.id = id; c.displayName = name; c.title = title; c.cheekyBio = bio;
@@ -727,6 +785,11 @@ namespace LetThemEat.Data
             c.primaryColor = primary; c.accentColor = accent;
             c.baseMaxHp = hp; c.baseMoveSpeed = spd; c.baseArmor = armor;
             c.baseExtraJumps = extraJumps; c.baseCritChance = crit;
+            c.baseCritDamage = baseCritDmg;
+            c.starterUnlocked = starterUnlocked;
+            c.unlockCostBucks = unlockCostBucks;
+            c.unlockChallengeId = unlockChallengeId;
+            c.unlockRequirementText = unlockReqText;
             c.modelResourcePath = modelPath;
             c.modelTexturePath = modelTexPath;
             c.portraitResourcePath = portraitPath;

@@ -73,7 +73,19 @@ namespace LetThemEat.Core
         public int StageBossKills = 0;
         public int FoodMealsMax = BaseFoodMealsPerRun;
         public int FoodMealsRemaining = BaseFoodMealsPerRun;
+        public int Stage1MealsEaten = 0;
+        public int WindowsSmashedThisRun = 0;
+        public int MastermindsSlainThisRun = 0;
         public bool RunVictory = false;
+
+        // Release Candidate v1.0: Shift Tier Ascension, Daily Shift, Draft Reroll & Banish (Spec 025)
+        public int ShiftTier = 1;
+        public bool IsDailyShift = false;
+        public string DailyShiftDate = "";
+        public int RerollsLeft = 1;
+        public int BanishesLeft = 1;
+        public readonly HashSet<WeaponId> BanishedWeapons = new HashSet<WeaponId>();
+        public readonly HashSet<ItemId> BanishedItems = new HashSet<ItemId>();
 
         public float MaxHp;
         public float CurrentHp;
@@ -169,13 +181,25 @@ namespace LetThemEat.Core
             StageBossKills = 0;
             FoodMealsMax = BaseFoodMealsPerRun + PharmacyBonusFoodItems;
             FoodMealsRemaining = FoodMealsMax;
+            Stage1MealsEaten = 0;
+            WindowsSmashedThisRun = 0;
+            MastermindsSlainThisRun = 0;
             RunVictory = false;
+
+            ShiftTier = meta != null ? Mathf.Max(1, meta.SelectedShiftTier) : 1;
+            IsDailyShift = false;
+            DailyShiftDate = "";
+            RerollsLeft = 1 + (meta != null ? meta.MallOfficeBonusRerolls : 0);
+            BanishesLeft = 1 + (meta != null ? meta.MallOfficeBonusBanishes : 0);
+            BanishedWeapons.Clear();
+            BanishedItems.Clear();
 
             float metaHpBonus = meta != null ? meta.MaxHpBonus : 0f;
             float metaSpeedMult = meta != null ? (1f + meta.MoveSpeedBonusMult) : 1f;
-            float metaDamageMult = meta != null ? (1f + meta.DamageBonusMult) : 1f;
+            float metaDamageMult = meta != null ? (1f + meta.DamageBonusMult + meta.CodexMasteryDamageBonusMult) : 1f;
             float metaXpMult = meta != null ? (1f + meta.XpGainBonusMult) : 1f;
             float metaLuckBonus = meta != null ? meta.LuckBonus : 0f;
+            float weaponMasteryCritDmg = meta != null ? meta.WeaponMasteryCritDamageBonus : 0f;
 
             MaxHp = character.baseMaxHp + metaHpBonus;
             CurrentHp = MaxHp;
@@ -187,7 +211,7 @@ namespace LetThemEat.Core
             SizeMult = 1f;
             KnockbackMult = 1f;
             CritChance = character.baseCritChance;
-            CritDamage = 1.80f;
+            CritDamage = (character.baseCritDamage > 0.5f ? character.baseCritDamage : 1.80f) + weaponMasteryCritDmg;
             PickupRadius = 5.4f;
             XpGainMult = metaXpMult;
             GoldGainMult = 1f;
@@ -403,6 +427,22 @@ namespace LetThemEat.Core
                     break;
                 case CharacterId.SkaterTina:
                     MoveSpeed += 0.16f;
+                    break;
+                case CharacterId.OfficerPaul:
+                    MoveSpeed += 0.10f;
+                    AttackSpeedMult += 0.02f;
+                    break;
+                case CharacterId.JanitorLou:
+                    MaxHp += 4f;
+                    KnockbackMult += 0.025f;
+                    break;
+                case CharacterId.NyxGoth:
+                    CritChance += 0.015f;
+                    CritDamage += 0.04f;
+                    break;
+                case CharacterId.BoomerBob:
+                    DamageMult += 0.025f;
+                    SizeMult += 0.015f;
                     break;
             }
         }

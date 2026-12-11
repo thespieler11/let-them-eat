@@ -284,10 +284,12 @@ namespace LetThemEat.Vehicles
                 if (_mall != null && horizSpeed >= Config.rammingMinSpeed * 0.72f)
                 {
                     Vector3 segDir = flatVel / Mathf.Max(0.001f, horizSpeed);
+                    float glassDmg = (_player.Stats != null && _player.Stats.Character != null && _player.Stats.Character.id == CharacterId.BoomerBob)
+                        ? 82.5f : 55f;
                     int glassSmashed = _mall.DamageStorefrontWindowsInRadius(
                         seg.Position + segDir * 0.65f,
                         Mathf.Max(1.05f, Config.rammingRadius),
-                        55f,
+                        glassDmg,
                         flatVel);
                     if (glassSmashed > 0)
                     {

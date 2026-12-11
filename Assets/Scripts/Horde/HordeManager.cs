@@ -181,11 +181,17 @@ namespace LetThemEat.Horde
         public float StageHpMult => ActiveBiome != null ? ActiveBiome.zombieHpMult : 1.0f;
         public float StageDamageMult => ActiveBiome != null ? ActiveBiome.zombieDamageMult : 1.0f;
         public float StageSpeedMult => ActiveBiome != null ? ActiveBiome.zombieSpeedMult : 1.0f;
+        public float ShiftTierHpMult => MetaProgression.GetShiftTierHpMult(_stats != null ? _stats.ShiftTier : 1);
+        public float ShiftTierHordeMult => MetaProgression.GetShiftTierHordeMult(_stats != null ? _stats.ShiftTier : 1);
+        public float ShiftTierSpeedMult => MetaProgression.GetShiftTierSpeedMult(_stats != null ? _stats.ShiftTier : 1);
+        public float ShiftTierMastermindIntervalMult => MetaProgression.GetShiftTierMastermindIntervalMult(_stats != null ? _stats.ShiftTier : 1);
 
         public event Action<Vector3, int, bool> OnZombieKilled; // pos, xpValue, isBoss
         public event Action<Vector3, float, bool> OnDamageDealt; // hitPos, damage, isCrit
         public event Action<Vector3, string> OnBossCrateDropped;
         public event Action<Vector3, string, int> OnStageBossDefeated; // pos, bossName, stageIndex
+        public event Action<Vector3> OnMastermindKilled;
+        public event Action<Vector3, float> OnNyxCritPulse; // pos, radius
         public event Action<string> OnAnnouncement;
         public event Action<Vector3> OnFloor2Splat;
         public event Action<int, int> OnDoorBreached; // doorsBreached, totalDoors
@@ -393,8 +399,8 @@ namespace LetThemEat.Horde
                 ElapsedSec = elapsed,
                 Overtime = elapsed >= pc.targetRunDurationSec,
                 XpDropChance = pc.ComputeXpDropChance(elapsed, AliveCount),
-                SpeedMult = pc.ComputeSpeedMult(elapsed) * StageSpeedMult,
-                HpMult = pc.ComputeHpMult(elapsed) * StageHpMult,
+                SpeedMult = pc.ComputeSpeedMult(elapsed) * StageSpeedMult * ShiftTierSpeedMult,
+                HpMult = pc.ComputeHpMult(elapsed) * StageHpMult * ShiftTierHpMult,
                 MastermindCount = ActiveMastermindCount,
                 BuffedZombieCount = BuffedZombieCount
             };
@@ -406,7 +412,7 @@ namespace LetThemEat.Horde
                 ? PacingCfg.overtimeSpawnIntervals
                 : new float[] { 45f, 35f, 25f, 18f };
             int idx = Mathf.Clamp(_overtimeMastermindsSpawned - 1, 0, intervals.Length - 1);
-            return intervals[idx];
+            return Mathf.Max(8f, intervals[idx] * ShiftTierMastermindIntervalMult);
         }
 
         private float RollRomeroSpeed(ZombieKind kind)
@@ -872,8 +878,8 @@ namespace LetThemEat.Horde
             float elapsed = _stats.ElapsedTime;
             float mins = elapsed / 60f;
             float t10 = Mathf.Clamp01(elapsed / (PacingCfg != null ? PacingCfg.targetRunDurationSec : 600f));
-            float capMult = RomeroCfg != null ? RomeroCfg.hordeCapMultiplier : 1.25f;
-            float rateMult = RomeroCfg != null ? RomeroCfg.spawnRateMultiplier : 1.25f;
+            float capMult = (RomeroCfg != null ? RomeroCfg.hordeCapMultiplier : 1.25f) * ShiftTierHordeMult;
+            float rateMult = (RomeroCfg != null ? RomeroCfg.spawnRateMultiplier : 1.25f) * ShiftTierHordeMult;
             float breachRateMult = 1f + DoorsBreached * 0.45f;
             int breachCapBonus = Mathf.RoundToInt(DoorsBreached * 95f * capMult);
 
@@ -1054,7 +1060,7 @@ namespace LetThemEat.Horde
         {
             float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
             float baseHp = PacingCfg != null ? PacingCfg.ComputeHpMult(elapsed) : (1f + (elapsed / 60f) * 0.24f);
-            return (baseHp + DoorsBreached * 0.08f) * StageHpMult;
+            return (baseHp + DoorsBreached * 0.08f) * StageHpMult * ShiftTierHpMult;
         }
 
         private void SpawnBreachSurges(float mins)
@@ -1350,7 +1356,7 @@ namespace LetThemEat.Horde
                 IsMastermindBuffed = false,
                 DisplayName = $"{cfg.stageBossName} — {cfg.stageBossTitle}",
                 Position = spawnPos,
-                MaxHp = cfg.stageBossBaseHp * timeHpScale,
+                MaxHp = cfg.stageBossBaseHp * timeHpScale * ShiftTierHpMult,
                 Radius = 1.72f,
                 Damage = cfg.stageBossDamage,
                 Scale = cfg.stageBossScale,
@@ -1987,7 +1993,7 @@ namespace LetThemEat.Horde
             float shambleFreq = RomeroCfg != null ? RomeroCfg.shamblingFreqScale : 1.65f;
 
             float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
-            float paceSpeedMult = (PacingCfg != null ? PacingCfg.ComputeSpeedMult(elapsed) : 1.0f) * StageSpeedMult;
+            float paceSpeedMult = (PacingCfg != null ? PacingCfg.ComputeSpeedMult(elapsed) : 1.0f) * StageSpeedMult * ShiftTierSpeedMult;
             float flankMax = PacingCfg != null ? PacingCfg.flankAngleMaxRad : 0.85f;
             float flankMinDist = PacingCfg != null ? PacingCfg.flankMinDist : 4.5f;
             float flankDrift = PacingCfg != null ? PacingCfg.flankDriftSpeed : 0.55f;
@@ -2354,6 +2360,16 @@ namespace LetThemEat.Horde
                 DamageInRadius(z.Position, 3.8f, dmg * 0.65f, 4f, false);
             }
 
+            // Nyx (EDGE LORD): Crits unleash a dark violet shock-pulse damaging nearby zombies!
+            if (isCrit && canProcItems && _stats.Character != null && _stats.Character.id == CharacterId.NyxGoth)
+            {
+                const float pulseRad = 4.2f;
+                Vector3 pulsePos = z.Position;
+                DamageInRadius(pulsePos, pulseRad, dmg * 0.45f, 6.5f, false);
+                OnNyxCritPulse?.Invoke(pulsePos, pulseRad);
+                AudioSynth.Instance?.PlayNyxPulse();
+            }
+
             if (z.Hp <= 0f)
             {
                 Vector3 deathPos = z.Position;
@@ -2425,7 +2441,9 @@ namespace LetThemEat.Horde
                 }
                 if (wasMastermind)
                 {
+                    _stats.MastermindsSlainThisRun++;
                     UpdateMastermindAuras();
+                    OnMastermindKilled?.Invoke(deathPos);
                 }
                 OnZombieKilled?.Invoke(deathPos, xp, wasBoss || wasMastermind || wasStageBoss);
                 return true;

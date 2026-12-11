@@ -44,7 +44,11 @@ namespace LetThemEat.Data
         ChefBuck,
         SargeantSlaw,
         VexSixShooter,
-        SkaterTina
+        SkaterTina,
+        OfficerPaul,
+        JanitorLou,
+        NyxGoth,
+        BoomerBob
     }
 
     public enum ItemId
@@ -166,6 +170,11 @@ namespace LetThemEat.Data
         public float baseArmor = 0f;
         public int baseExtraJumps = 0;
         public float baseCritChance = 0.08f;
+        public float baseCritDamage = 1.80f;
+        public bool starterUnlocked = true;
+        public int unlockCostBucks = 0;
+        public string unlockChallengeId = "";
+        public string unlockRequirementText = "";
         public string modelResourcePath = "";
         public string modelTexturePath = "";
         public string portraitResourcePath = "";
@@ -742,7 +751,7 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
-    /// 6 permanent Security Room Storefront Rental upgrade nodes (Lv. 0-5, Spec 019).
+    /// 8 permanent Security Room Storefront Rental upgrade nodes (Lv. 0-5, Spec 025 RC v1.0).
     /// </summary>
     public enum StorefrontId
     {
@@ -751,7 +760,16 @@ namespace LetThemEat.Data
         MallGym = 2,
         Pharmacy = 3,
         Arcade = 4,
-        PawnShop = 5
+        PawnShop = 5,
+        MallOffice = 6,
+        SecurityDesk = 7
+    }
+
+    public enum CameraDistancePreset
+    {
+        Tight = 0,
+        Normal = 1,
+        Wide = 2
     }
 
     [Serializable]
@@ -783,6 +801,8 @@ namespace LetThemEat.Data
         public string description;
         public int targetCount = 1;
         public int rewardBucks = 100;
+        public bool hasCharacterUnlock = false;
+        public CharacterId unlocksCharacter = CharacterId.ChefBuck;
     }
 
     public struct LobbyDebugState
@@ -798,6 +818,30 @@ namespace LetThemEat.Data
         public int TotalLifetimeKills;
         public string[] CompletedChallenges;
         public int ShiftTier;
+        public int MaxUnlockedShiftTier;
+        public bool DailyShiftActive;
+        public int UnlockedSurvivorCount;
+        public int MasteredWeaponCount;
+    }
+
+    public struct RCStateDebugState
+    {
+        public string Version;
+        public int SurvivorCount;
+        public string[] UnlockedSurvivors;
+        public int StorefrontCount;
+        public int ChallengeCount;
+        public int RerollsLeft;
+        public int BanishesLeft;
+        public int ShiftTier;
+        public int MaxUnlockedShiftTier;
+        public bool DailyShiftActive;
+        public string DailyShiftDate;
+        public bool MusicEnabled;
+        public bool SfxEnabled;
+        public float MouseSens;
+        public string CameraDistance;
+        public int MasteredWeaponCount;
     }
 
     /// <summary>

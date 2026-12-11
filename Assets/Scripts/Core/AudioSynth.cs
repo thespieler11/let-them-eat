@@ -41,9 +41,20 @@ namespace LetThemEat.Core
         private AudioClip _stageAdvanceClip;
         private AudioClip _victoryFanfareClip;
         private AudioClip _bossShockwaveClip;
+        public bool MusicEnabled { get; private set; } = true;
+        public bool SfxEnabled { get; private set; } = true;
+
         private AudioClip _glassShatterClip;
         private AudioClip _killComboClip;
+        private AudioClip _unlockFanfareClip;
+        private AudioClip _soapSplashClip;
+        private AudioClip _nyxPulseClip;
+        private AudioClip _mallMuzakChillClip;
+        private AudioClip _mallSynthTensionClip;
         private AudioSource _segwayHumSource;
+        private AudioSource _musicChillSource;
+        private AudioSource _musicTensionSource;
+        private float _musicTensionSmooth;
         private float _lastXpTime;
         private float _lastCoinClinkTime;
         private float _lastSplatTime;
@@ -101,6 +112,9 @@ namespace LetThemEat.Core
             _bossShockwaveClip = MakeNoiseBurst(0.36f, 0.92f, 68f);
             _glassShatterClip = MakeGlassShatter(0.38f, 0.86f);
             _killComboClip = MakeKillComboPop(0.11f, 0.42f);
+            _unlockFanfareClip = MakeArpeggio(new[] { 523.25f, 659.25f, 783.99f, 987.77f, 1046.5f, 1318.5f }, 0.075f, 0.55f);
+            _soapSplashClip = MakeSoapSplash(0.24f, 0.62f);
+            _nyxPulseClip = MakeNyxShockPulse(0.22f, 0.54f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -109,6 +123,107 @@ namespace LetThemEat.Core
             _segwayHumSource.clip = _segwayHumClip;
             _segwayHumSource.volume = 0f;
             _segwayHumSource.pitch = 0.85f;
+
+            // Procedural 90s Mall Muzak + Dusk Synthwave dual-layer loop (zero external audio files!)
+            BuildProceduralMallSoundtrack();
+            _musicChillSource = gameObject.AddComponent<AudioSource>();
+            _musicChillSource.spatialBlend = 0f;
+            _musicChillSource.loop = true;
+            _musicChillSource.playOnAwake = false;
+            _musicChillSource.clip = _mallMuzakChillClip;
+            _musicChillSource.volume = 0f;
+
+            _musicTensionSource = gameObject.AddComponent<AudioSource>();
+            _musicTensionSource.spatialBlend = 0f;
+            _musicTensionSource.loop = true;
+            _musicTensionSource.playOnAwake = false;
+            _musicTensionSource.clip = _mallSynthTensionClip;
+            _musicTensionSource.volume = 0f;
+        }
+
+        public void SetSfxEnabled(bool enabled)
+        {
+            SfxEnabled = enabled;
+            if (_source != null) _source.mute = !enabled;
+            if (_segwayHumSource != null) _segwayHumSource.mute = !enabled;
+        }
+
+        public void SetMusicEnabled(bool enabled)
+        {
+            MusicEnabled = enabled;
+            if (!enabled)
+            {
+                if (_musicChillSource != null && _musicChillSource.isPlaying) _musicChillSource.Pause();
+                if (_musicTensionSource != null && _musicTensionSource.isPlaying) _musicTensionSource.Pause();
+            }
+            else
+            {
+                EnsureMusicPlaying();
+            }
+        }
+
+        private void EnsureMusicPlaying()
+        {
+            if (!MusicEnabled) return;
+            if (_musicChillSource != null && !_musicChillSource.isPlaying && _mallMuzakChillClip != null)
+            {
+                _musicChillSource.Play();
+            }
+            if (_musicTensionSource != null && !_musicTensionSource.isPlaying && _mallSynthTensionClip != null)
+            {
+                if (_musicChillSource != null) _musicTensionSource.timeSamples = _musicChillSource.timeSamples;
+                _musicTensionSource.Play();
+            }
+        }
+
+        /// <summary>
+        /// Dynamically mixes breezy 90s Mall Muzak with driving Dusk Synthwave bass & percussion
+        /// as doors breach, Stage Bosses spawn, or Overtime Masterminds arrive!
+        /// </summary>
+        public void UpdateMusic(float tension01, bool inLobby, float dt)
+        {
+            if (_musicChillSource == null || _musicTensionSource == null) return;
+            if (!MusicEnabled)
+            {
+                if (_musicChillSource.isPlaying) _musicChillSource.Pause();
+                if (_musicTensionSource.isPlaying) _musicTensionSource.Pause();
+                return;
+            }
+
+            EnsureMusicPlaying();
+
+            float targetTension = inLobby ? 0f : Mathf.Clamp01(tension01);
+            _musicTensionSmooth = Mathf.Lerp(_musicTensionSmooth, targetTension, Mathf.Clamp01(Mathf.Max(0.001f, dt) * 2.4f));
+
+            float chillVol = inLobby ? 0.24f : Mathf.Lerp(0.22f, 0.14f, _musicTensionSmooth);
+            float tensionVol = inLobby ? 0f : Mathf.Lerp(0.0f, 0.27f, _musicTensionSmooth);
+            float targetPitch = inLobby ? 1.0f : Mathf.Lerp(1.0f, 1.055f, _musicTensionSmooth);
+
+            _musicChillSource.volume = Mathf.Lerp(_musicChillSource.volume, chillVol, Mathf.Clamp01(dt * 4.5f));
+            _musicTensionSource.volume = Mathf.Lerp(_musicTensionSource.volume, tensionVol, Mathf.Clamp01(dt * 4.5f));
+            _musicChillSource.pitch = targetPitch;
+            _musicTensionSource.pitch = targetPitch;
+        }
+
+        public void PlayUnlockFanfare()
+        {
+            if (_unlockFanfareClip == null || _source == null) return;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_unlockFanfareClip, 0.78f);
+        }
+
+        public void PlaySoapSplash()
+        {
+            if (_soapSplashClip == null || _source == null) return;
+            _source.pitch = UnityEngine.Random.Range(0.92f, 1.14f);
+            _source.PlayOneShot(_soapSplashClip, 0.62f);
+        }
+
+        public void PlayNyxPulse()
+        {
+            if (_nyxPulseClip == null || _source == null) return;
+            _source.pitch = UnityEngine.Random.Range(0.90f, 1.12f);
+            _source.PlayOneShot(_nyxPulseClip, 0.50f);
         }
 
         public void PlayShot(bool heavy = false)
@@ -968,6 +1083,194 @@ namespace LetThemEat.Core
             var clip = AudioClip.Create("kill_combo_pop", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
+        }
+
+        private AudioClip MakeSoapSplash(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pBubble = 0f;
+            float lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lp += 0.28f * (raw - lp);
+                float splashEnv = Mathf.Clamp01(t / 0.015f) * Mathf.Pow(1f - t, 1.45f);
+                float bubbleFreq = 320f + Mathf.Sin(t * 26f * Mathf.PI) * 140f + t * 280f;
+                pBubble += 2f * Mathf.PI * bubbleFreq / sr;
+                float bubble = Mathf.Sin(pBubble) * 0.42f * Mathf.Pow(1f - t, 1.2f);
+                data[i] = Mathf.Clamp((lp * 0.65f + bubble) * splashEnv * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("soap_splash", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeNyxShockPulse(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float f1 = Mathf.Lerp(620f, 118f, Mathf.Pow(t, 0.55f));
+                float f2 = f1 * 1.498f;
+                p1 += 2f * Mathf.PI * f1 / sr;
+                p2 += 2f * Mathf.PI * f2 / sr;
+                float env = Mathf.Clamp01(t / 0.01f) * Mathf.Pow(1f - t, 1.7f);
+                float sig = Mathf.Sin(p1) * 0.58f + Mathf.Sign(Mathf.Sin(p2)) * 0.22f + Mathf.Sin(p2 * 2f) * 0.16f;
+                data[i] = Mathf.Clamp(sig * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("nyx_pulse", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private void BuildProceduralMallSoundtrack()
+        {
+            // Seamless 4-bar 90s Mall Muzak + Dusk Synthwave loop at 104 BPM (~9.23s, lightweight & instant startup!)
+            const int sr = 22050;
+            const float bpm = 104f;
+            const float beatDur = 60f / bpm;
+            const int totalBeats = 16; // 4 bars of 4/4
+            int totalSamples = Mathf.RoundToInt(totalBeats * beatDur * sr);
+
+            float[] chill = new float[totalSamples];
+            float[] tension = new float[totalSamples];
+
+            // 4 warm retro 90s mall-jazz chords: Fmaj7 -> Em7 -> Dm7 -> Cmaj7 (Hz)
+            float[][] chords =
+            {
+                new[] { 174.61f, 220.00f, 261.63f, 329.63f }, // Fmaj7
+                new[] { 164.81f, 196.00f, 246.94f, 293.66f }, // Em7
+                new[] { 146.83f, 174.61f, 220.00f, 261.63f }, // Dm7
+                new[] { 130.81f, 164.81f, 196.00f, 246.94f }  // Cmaj7
+            };
+            float[] bassRoots = { 87.31f, 82.41f, 73.42f, 65.41f };
+            float[] melodyNotes =
+            {
+                523.25f, 659.25f, 587.33f, 440.00f,
+                493.88f, 587.33f, 523.25f, 392.00f,
+                440.00f, 523.25f, 493.88f, 349.23f,
+                392.00f, 493.88f, 523.25f, 659.25f
+            };
+            float[] tensionArp =
+            {
+                174.61f, 261.63f, 349.23f, 261.63f,
+                164.81f, 246.94f, 329.63f, 246.94f,
+                146.83f, 220.00f, 293.66f, 220.00f,
+                130.81f, 196.00f, 261.63f, 329.63f
+            };
+
+            uint rng = 0x9E3779B9u;
+            float lpNoise = 0f;
+
+            for (int i = 0; i < totalSamples; i++)
+            {
+                float tSec = i / (float)sr;
+                float beatPos = tSec / beatDur;
+                int bar = Mathf.Clamp((int)(beatPos / 4f), 0, 3);
+                float barFrac = (beatPos - bar * 4f) / 4f;
+                int beatIdx = Mathf.Clamp((int)beatPos, 0, totalBeats - 1);
+                float beatFrac = beatPos - beatIdx;
+
+                // 16th-note index inside the loop (0..63)
+                float step16F = beatPos * 4f;
+                int step16 = (int)step16F;
+                float step16Frac = step16F - step16;
+
+                // Deterministic white noise for crisp hi-hats & snares
+                rng ^= rng << 13;
+                rng ^= rng >> 17;
+                rng ^= rng << 5;
+                float noise = ((rng & 0xFFFFu) / 32768f) - 1f;
+                lpNoise += 0.25f * (noise - lpNoise);
+
+                // --- LAYER 1: BREEZY 90s MALL MUZAK (FM Rhodes Chords + Soft Bass + Bell Lead + Soft Hat) ---
+                float[] chord = chords[bar];
+                float chordEnv = Mathf.Clamp01(barFrac / 0.03f) * (0.45f + 0.55f * Mathf.Pow(1f - barFrac, 0.75f));
+                float rhodes = 0f;
+                for (int n = 0; n < chord.Length; n++)
+                {
+                    float f = chord[n];
+                    float p = 2f * Mathf.PI * f * tSec;
+                    float fm = Mathf.Sin(p * 2f) * 0.45f * Mathf.Pow(1f - barFrac, 1.8f);
+                    rhodes += Mathf.Sin(p + fm) * 0.16f;
+                }
+
+                // Warm bouncy mall bass on beats 1 & 3 (with gentle octave lift on beat 4)
+                float bassF = bassRoots[bar] * ((beatIdx % 4 == 3) ? 1.5f : 1.0f);
+                float bassEnv = Mathf.Clamp01(beatFrac / 0.02f) * Mathf.Pow(1f - beatFrac, 1.35f);
+                float chillBass = (Mathf.Sin(2f * Mathf.PI * bassF * tSec) * 0.75f + Mathf.Sin(4f * Mathf.PI * bassF * tSec) * 0.25f) * bassEnv * 0.28f;
+
+                // Quirky retro mall bell-synth melody on 8th/quarter beats
+                float melF = melodyNotes[beatIdx];
+                float melEnv = Mathf.Clamp01(beatFrac / 0.015f) * Mathf.Pow(1f - beatFrac, 2.2f);
+                float mel = (Mathf.Sin(2f * Mathf.PI * melF * tSec) * 0.72f + Mathf.Sin(2f * Mathf.PI * melF * 2f * tSec) * 0.20f) * melEnv * 0.15f;
+
+                // Soft brushed elevator hi-hat on 8th notes
+                float hat8Frac = (beatPos * 2f) - Mathf.Floor(beatPos * 2f);
+                float softHat = (noise - lpNoise) * Mathf.Pow(1f - hat8Frac, 8.0f) * 0.045f;
+
+                chill[i] = Mathf.Clamp((rhodes * chordEnv + chillBass + mel + softHat) * 0.85f, -0.95f, 0.95f);
+
+                // --- LAYER 2: DUSK SYNTHWAVE TENSION (Driving 16th Saw Bass + Kick/Snare + Dark Arp) ---
+                float tBassF = bassRoots[bar] * ((step16 % 4 == 2) ? 2.0f : 1.0f);
+                float tBassPhase = (tBassF * tSec) % 1f;
+                float saw = (tBassPhase * 2f - 1f) * 0.6f + Mathf.Sin(2f * Mathf.PI * tBassF * tSec) * 0.4f;
+                float tBassEnv = Mathf.Clamp01(step16Frac / 0.04f) * Mathf.Pow(1f - step16Frac, 1.3f);
+                float drivingBass = saw * tBassEnv * 0.34f;
+
+                // Retro LinnDrum Kick on beats 1 & 3 (and syncopated 3.5)
+                float kickEnv = 0f;
+                if (beatIdx % 2 == 0)
+                {
+                    kickEnv = Mathf.Pow(1f - beatFrac, 4.5f);
+                }
+                float kickFreq = Mathf.Lerp(128f, 44f, Mathf.Clamp01(beatFrac * 3.5f));
+                float kick = Mathf.Sin(2f * Mathf.PI * kickFreq * (beatFrac * beatDur)) * kickEnv * 0.42f;
+
+                // Gated 80s/90s Snare on beats 2 & 4
+                float snare = 0f;
+                if (beatIdx % 2 == 1 && beatFrac < 0.42f)
+                {
+                    float sEnv = Mathf.Pow(1f - beatFrac / 0.42f, 2.2f);
+                    snare = (noise * 0.55f + Mathf.Sin(2f * Mathf.PI * 195f * tSec) * 0.35f) * sEnv * 0.30f;
+                }
+
+                // Driving 16th dusk synthwave arpeggio lead
+                float arpF = tensionArp[step16 % tensionArp.Length] * 2f;
+                float arpPhase = (arpF * tSec) % 1f;
+                float arpWave = Mathf.Sign(Mathf.Sin(2f * Mathf.PI * arpPhase)) * 0.45f + (arpPhase * 2f - 1f) * 0.35f;
+                float arpEnv = Mathf.Clamp01(step16Frac / 0.05f) * Mathf.Pow(1f - step16Frac, 2.0f);
+                float arp = arpWave * arpEnv * 0.16f;
+
+                // Crisp 16th synth hi-hat
+                float tHat = (noise - lpNoise) * Mathf.Pow(1f - step16Frac, 6.5f) * ((step16 % 2 == 0) ? 0.09f : 0.05f);
+
+                tension[i] = Mathf.Clamp((drivingBass + kick + snare + arp + tHat) * 0.85f, -0.95f, 0.95f);
+            }
+
+            // Tiny crossfade at loop endpoints (128 samples) to guarantee zero click on loop wrap!
+            const int fadeN = 128;
+            for (int i = 0; i < fadeN; i++)
+            {
+                float w = i / (float)fadeN;
+                chill[i] *= w;
+                chill[totalSamples - 1 - i] *= w;
+                tension[i] *= w;
+                tension[totalSamples - 1 - i] *= w;
+            }
+
+            _mallMuzakChillClip = AudioClip.Create("mall_muzak_chill", totalSamples, 1, sr, false);
+            _mallMuzakChillClip.SetData(chill, 0);
+
+            _mallSynthTensionClip = AudioClip.Create("mall_synth_tension", totalSamples, 1, sr, false);
+            _mallSynthTensionClip.SetData(tension, 0);
         }
     }
 }

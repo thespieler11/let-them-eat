@@ -811,14 +811,19 @@ namespace LetThemEat.Mall
                 Destroy(_checklistRoot.GetChild(i).gameObject);
 
             Shader toon = ResolveToonShader();
-            for (int i = 0; i < db.ShiftChallenges.Count; i++)
+            int total = db.ShiftChallenges.Count;
+            int rowsPerCol = Mathf.Max(1, Mathf.CeilToInt(total / 2f));
+            for (int i = 0; i < total; i++)
             {
                 var ch = db.ShiftChallenges[i];
                 bool done = meta.IsChallengeCompleted(ch.id);
-                float cy = 0.26f - i * 0.20f;
-                CreateBox($"CheckBox_{i}", new Vector3(0.07f, cy, -0.22f), new Vector3(0.03f, 0.10f, 0.10f),
+                int col = i / rowsPerCol;
+                int row = i % rowsPerCol;
+                float cy = 0.33f - row * 0.135f;
+                float czBase = col == 0 ? -0.17f : 0.17f;
+                CreateBox($"CheckBox_{i}", new Vector3(0.07f, cy, czBase - 0.11f), new Vector3(0.03f, 0.065f, 0.065f),
                     done ? new Color(0.28f, 0.92f, 0.36f) : new Color(0.22f, 0.22f, 0.28f), toon, _checklistRoot, done ? 1.1f : 0f);
-                CreateBox($"CheckLine_{i}", new Vector3(0.07f, cy, 0.08f), new Vector3(0.025f, 0.06f, 0.40f),
+                CreateBox($"CheckLine_{i}", new Vector3(0.07f, cy, czBase + 0.04f), new Vector3(0.025f, 0.042f, 0.19f),
                     done ? new Color(0.24f, 0.72f, 0.30f) : new Color(0.42f, 0.42f, 0.48f), toon, _checklistRoot);
             }
         }
@@ -829,17 +834,17 @@ namespace LetThemEat.Mall
             tableRoot.SetParent(_root.transform, false);
             tableRoot.localPosition = DioramaPos;
 
-            // Architectural blueprint / miniature mall display table
-            CreateBox("TableTop", new Vector3(0f, 0.86f, 0f), new Vector3(2.75f, 0.14f, 2.05f), new Color(0.22f, 0.26f, 0.34f), toon, tableRoot);
-            CreateBox("TableRim", new Vector3(0f, 0.93f, 0f), new Vector3(2.82f, 0.05f, 2.12f), new Color(0.96f, 0.78f, 0.22f), toon, tableRoot, 0.35f);
-            CreateBox("MiniMallFloor", new Vector3(0f, 0.95f, 0f), new Vector3(2.55f, 0.03f, 1.85f), new Color(0.84f, 0.86f, 0.90f), toon, tableRoot);
-            CreateBox("MiniFountain", new Vector3(0f, 1.02f, 0f), new Vector3(0.36f, 0.12f, 0.36f), new Color(0.22f, 0.84f, 1.00f), toon, tableRoot, 0.75f);
+            // Architectural blueprint / miniature mall display table (sized cleanly for 8 miniature shops!)
+            CreateBox("TableTop", new Vector3(0f, 0.86f, 0f), new Vector3(3.05f, 0.14f, 2.05f), new Color(0.22f, 0.26f, 0.34f), toon, tableRoot);
+            CreateBox("TableRim", new Vector3(0f, 0.93f, 0f), new Vector3(3.12f, 0.05f, 2.12f), new Color(0.96f, 0.78f, 0.22f), toon, tableRoot, 0.35f);
+            CreateBox("MiniMallFloor", new Vector3(0f, 0.95f, 0f), new Vector3(2.85f, 0.03f, 1.85f), new Color(0.84f, 0.86f, 0.90f), toon, tableRoot);
+            CreateBox("MiniFountain", new Vector3(0f, 1.02f, 0f), new Vector3(0.32f, 0.12f, 0.32f), new Color(0.22f, 0.84f, 1.00f), toon, tableRoot, 0.75f);
 
             // 4 sturdy table legs
-            CreateBox("LegFL", new Vector3(-1.20f, 0.42f, -0.86f), new Vector3(0.14f, 0.84f, 0.14f), new Color(0.18f, 0.20f, 0.24f), toon, tableRoot);
-            CreateBox("LegFR", new Vector3(1.20f, 0.42f, -0.86f), new Vector3(0.14f, 0.84f, 0.14f), new Color(0.18f, 0.20f, 0.24f), toon, tableRoot);
-            CreateBox("LegBL", new Vector3(-1.20f, 0.42f, 0.86f), new Vector3(0.14f, 0.84f, 0.14f), new Color(0.18f, 0.20f, 0.24f), toon, tableRoot);
-            CreateBox("LegBR", new Vector3(1.20f, 0.42f, 0.86f), new Vector3(0.14f, 0.84f, 0.14f), new Color(0.18f, 0.20f, 0.24f), toon, tableRoot);
+            CreateBox("LegFL", new Vector3(-1.32f, 0.42f, -0.86f), new Vector3(0.14f, 0.84f, 0.14f), new Color(0.18f, 0.20f, 0.24f), toon, tableRoot);
+            CreateBox("LegFR", new Vector3(1.32f, 0.42f, -0.86f), new Vector3(0.14f, 0.84f, 0.14f), new Color(0.18f, 0.20f, 0.24f), toon, tableRoot);
+            CreateBox("LegBL", new Vector3(-1.32f, 0.42f, 0.86f), new Vector3(0.14f, 0.84f, 0.14f), new Color(0.18f, 0.20f, 0.24f), toon, tableRoot);
+            CreateBox("LegBR", new Vector3(1.32f, 0.42f, 0.86f), new Vector3(0.14f, 0.84f, 0.14f), new Color(0.18f, 0.20f, 0.24f), toon, tableRoot);
 
             _dioramaShopsRoot = new GameObject("DioramaMiniStorefronts").transform;
             _dioramaShopsRoot.SetParent(tableRoot, false);
@@ -853,14 +858,17 @@ namespace LetThemEat.Mall
                 Destroy(_dioramaShopsRoot.GetChild(i).gameObject);
 
             Shader toon = ResolveToonShader();
+            // 8 miniature storefront slots (2 rows of 4 across the Security Room diorama table!)
             Vector3[] slots =
             {
-                new Vector3(-0.82f, 0.97f, 0.56f),
-                new Vector3(0.00f,  0.97f, 0.56f),
-                new Vector3(0.82f,  0.97f, 0.56f),
-                new Vector3(-0.82f, 0.97f, -0.56f),
-                new Vector3(0.00f,  0.97f, -0.56f),
-                new Vector3(0.82f,  0.97f, -0.56f)
+                new Vector3(-1.02f, 0.97f,  0.56f),
+                new Vector3(-0.34f, 0.97f,  0.56f),
+                new Vector3( 0.34f, 0.97f,  0.56f),
+                new Vector3( 1.02f, 0.97f,  0.56f),
+                new Vector3(-1.02f, 0.97f, -0.56f),
+                new Vector3(-0.34f, 0.97f, -0.56f),
+                new Vector3( 0.34f, 0.97f, -0.56f),
+                new Vector3( 1.02f, 0.97f, -0.56f)
             };
 
             int count = Mathf.Min(slots.Length, db.Storefronts.Count);
@@ -868,7 +876,7 @@ namespace LetThemEat.Mall
             {
                 var sf = db.Storefronts[i];
                 int lv = meta.GetStorefrontLevel(sf.id);
-                bool northRow = i < 3;
+                bool northRow = i < 4;
                 float faceSign = northRow ? -1f : 1f;
 
                 var shop = new GameObject($"MiniShop_{sf.key}_Lv{lv}").transform;
@@ -881,29 +889,29 @@ namespace LetThemEat.Mall
                     : (lv >= 4 ? new Color(0.95f, 0.93f, 0.86f) : Color.Lerp(new Color(0.76f, 0.78f, 0.82f), sf.accentColor, 0.22f));
 
                 // Core miniature storefront block
-                CreateBox("Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(0.64f, h, 0.44f), bodyCol, toon, shop);
+                CreateBox("Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(0.56f, h, 0.42f), bodyCol, toon, shop);
 
                 if (lv == 0)
                 {
                     // Lv.0: Crossed wooden boarded-up planks
-                    var p1 = CreateBox("Board1", new Vector3(0f, h * 0.45f, faceSign * 0.23f), new Vector3(0.56f, 0.06f, 0.03f), new Color(0.56f, 0.38f, 0.20f), toon, shop);
+                    var p1 = CreateBox("Board1", new Vector3(0f, h * 0.45f, faceSign * 0.22f), new Vector3(0.48f, 0.055f, 0.03f), new Color(0.56f, 0.38f, 0.20f), toon, shop);
                     p1.transform.localRotation = Quaternion.Euler(0f, 0f, 16f);
-                    var p2 = CreateBox("Board2", new Vector3(0f, h * 0.45f, faceSign * 0.235f), new Vector3(0.56f, 0.06f, 0.03f), new Color(0.50f, 0.33f, 0.16f), toon, shop);
+                    var p2 = CreateBox("Board2", new Vector3(0f, h * 0.45f, faceSign * 0.225f), new Vector3(0.48f, 0.055f, 0.03f), new Color(0.50f, 0.33f, 0.16f), toon, shop);
                     p2.transform.localRotation = Quaternion.Euler(0f, 0f, -16f);
                 }
                 else
                 {
                     // Lv.1+: Open clean illuminated display window
-                    CreateBox("WindowGlow", new Vector3(0f, h * 0.42f, faceSign * 0.225f), new Vector3(0.48f, h * 0.48f, 0.03f),
+                    CreateBox("WindowGlow", new Vector3(0f, h * 0.42f, faceSign * 0.215f), new Vector3(0.42f, h * 0.48f, 0.03f),
                         Color.Lerp(new Color(1.00f, 0.94f, 0.72f), sf.accentColor, lv >= 3 ? 0.35f : 0.10f), toon, shop, 0.65f + lv * 0.18f);
                 }
 
                 if (lv >= 2)
                 {
                     // Lv.2+: Glowing neon storefront sign + awning
-                    CreateBox("NeonSign", new Vector3(0f, h + 0.06f, faceSign * 0.18f), new Vector3(0.58f, 0.10f, 0.07f),
+                    CreateBox("NeonSign", new Vector3(0f, h + 0.06f, faceSign * 0.17f), new Vector3(0.50f, 0.095f, 0.07f),
                         sf.accentColor, toon, shop, 1.45f);
-                    CreateBox("Awning", new Vector3(0f, h * 0.76f, faceSign * 0.27f), new Vector3(0.62f, 0.05f, 0.14f),
+                    CreateBox("Awning", new Vector3(0f, h * 0.76f, faceSign * 0.26f), new Vector3(0.54f, 0.05f, 0.13f),
                         sf.accentColor, toon, shop, 0.25f);
                 }
 
@@ -911,9 +919,9 @@ namespace LetThemEat.Mall
                 {
                     // Lv.4+: Deluxe marble & gold corner pillars
                     Color gold = new Color(1.00f, 0.82f, 0.20f);
-                    CreateBox("GoldPillarL", new Vector3(-0.30f, h * 0.5f, faceSign * 0.22f), new Vector3(0.06f, h, 0.06f), gold, toon, shop, 0.8f);
-                    CreateBox("GoldPillarR", new Vector3(0.30f, h * 0.5f, faceSign * 0.22f), new Vector3(0.06f, h, 0.06f), gold, toon, shop, 0.8f);
-                    CreateBox("GoldCrownTrim", new Vector3(0f, h + 0.13f, 0f), new Vector3(0.66f, 0.04f, 0.46f), gold, toon, shop, 0.9f);
+                    CreateBox("GoldPillarL", new Vector3(-0.26f, h * 0.5f, faceSign * 0.21f), new Vector3(0.055f, h, 0.055f), gold, toon, shop, 0.8f);
+                    CreateBox("GoldPillarR", new Vector3(0.26f, h * 0.5f, faceSign * 0.21f), new Vector3(0.055f, h, 0.055f), gold, toon, shop, 0.8f);
+                    CreateBox("GoldCrownTrim", new Vector3(0f, h + 0.13f, 0f), new Vector3(0.58f, 0.04f, 0.44f), gold, toon, shop, 0.9f);
                 }
 
                 if (lv >= 5)
@@ -922,8 +930,8 @@ namespace LetThemEat.Mall
                     var spinner = new GameObject("FlagshipMascotSpinner").transform;
                     spinner.SetParent(shop, false);
                     spinner.localPosition = new Vector3(0f, h + 0.26f, 0f);
-                    CreatePrim(PrimitiveType.Sphere, "MascotCore", Vector3.zero, new Vector3(0.18f, 0.18f, 0.18f), new Color(1.00f, 0.86f, 0.22f), toon, spinner, 1.6f);
-                    CreateBox("MascotRing", Vector3.zero, new Vector3(0.32f, 0.05f, 0.09f), sf.accentColor, toon, spinner, 1.6f);
+                    CreatePrim(PrimitiveType.Sphere, "MascotCore", Vector3.zero, new Vector3(0.16f, 0.16f, 0.16f), new Color(1.00f, 0.86f, 0.22f), toon, spinner, 1.6f);
+                    CreateBox("MascotRing", Vector3.zero, new Vector3(0.28f, 0.05f, 0.08f), sf.accentColor, toon, spinner, 1.6f);
                     _flagshipSpinners.Add(spinner);
                 }
             }
@@ -937,21 +945,26 @@ namespace LetThemEat.Mall
 
             Color steel = new Color(0.26f, 0.34f, 0.46f);
             Color steelDark = new Color(0.16f, 0.20f, 0.28f);
-            // 4 tall industrial lockers (1 per survivor!)
-            for (int i = 0; i < 4; i++)
+            // 8 industrial character lockers (4 double-stacked locker bays = 1 per survivor!)
+            for (int col = 0; col < 4; col++)
             {
-                float lz = -1.35f + i * 0.90f;
-                CreateBox($"LockerUnit_{i}", new Vector3(0f, 1.35f, lz), new Vector3(0.76f, 2.70f, 0.82f), steel, toon, lockerRoot);
-                CreateBox($"LockerVent_{i}", new Vector3(-0.39f, 2.15f, lz), new Vector3(0.03f, 0.22f, 0.46f), steelDark, toon, lockerRoot);
-                CreateBox($"LockerHandle_{i}", new Vector3(-0.40f, 1.32f, lz + 0.26f), new Vector3(0.05f, 0.22f, 0.06f), new Color(0.95f, 0.82f, 0.24f), toon, lockerRoot);
+                float lz = -1.35f + col * 0.90f;
+                for (int tier = 0; tier < 2; tier++)
+                {
+                    int idx = tier * 4 + col;
+                    float ly = tier == 0 ? 0.68f : 2.04f;
+                    CreateBox($"LockerUnit_{idx}", new Vector3(0f, ly, lz), new Vector3(0.76f, 1.32f, 0.82f), steel, toon, lockerRoot);
+                    CreateBox($"LockerVent_{idx}", new Vector3(-0.39f, ly + 0.40f, lz), new Vector3(0.03f, 0.16f, 0.46f), steelDark, toon, lockerRoot);
+                    CreateBox($"LockerHandle_{idx}", new Vector3(-0.40f, ly, lz + 0.26f), new Vector3(0.05f, 0.18f, 0.06f), new Color(0.95f, 0.82f, 0.24f), toon, lockerRoot);
+                }
             }
 
-            // Open locker door swinging outward on locker #2 for lived-in security room character
-            var openDoor = CreateBox("OpenLockerDoor", new Vector3(-0.68f, 1.35f, 0.02f), new Vector3(0.05f, 2.55f, 0.72f), steel, toon, lockerRoot);
+            // Open locker door swinging outward for lived-in security room character
+            var openDoor = CreateBox("OpenLockerDoor", new Vector3(-0.68f, 2.04f, 0.02f), new Vector3(0.05f, 1.24f, 0.72f), steel, toon, lockerRoot);
             openDoor.transform.localRotation = Quaternion.Euler(0f, 48f, 0f);
 
             // Overhead glowing "LOCKERS" sign bar
-            CreateBox("LockersHeaderGlow", new Vector3(-0.35f, 2.86f, 0f), new Vector3(0.14f, 0.24f, 2.80f),
+            CreateBox("LockersHeaderGlow", new Vector3(-0.35f, 2.86f, 0f), new Vector3(0.14f, 0.24f, 3.20f),
                 new Color(0.22f, 0.88f, 1.00f), toon, lockerRoot, 1.3f);
 
             // Cosmetic Segway Charging Dock in SE corner (purely cosmetic per META_PROGRESSION.md)
