@@ -92,7 +92,7 @@ namespace LetThemEat.Core
             _mainCam = cam;
             if (_mainCam != null)
             {
-                _mainCam.farClipPlane = Mathf.Max(_mainCam.farClipPlane, 360f);
+                _mainCam.farClipPlane = Mathf.Max(_mainCam.farClipPlane, 480f);
             }
             Mall = mall;
             Player = player;
@@ -104,7 +104,7 @@ namespace LetThemEat.Core
             LoadControlSettings();
             MallSeed = UnityEngine.Random.Range(1000, 99999);
 
-            Horde.OnZombieKilled += (pos, xp, isBoss) => Loot.SpawnXpGem(pos, xp);
+            Horde.OnZombieKilled += (pos, xp, isBoss) => Loot.SpawnXpCoin(pos, xp);
             Horde.OnBossCrateDropped += (pos, bossName) =>
             {
                 Loot.SpawnCrate(pos, true, $"{bossName} Supply Crate", forceDraft: true);
@@ -382,13 +382,64 @@ namespace LetThemEat.Core
         public MallDimensionsDebugState DebugGetMallDimensions()
         {
             var scaleCfg = Database != null && Database.MallScale != null ? Database.MallScale : new MallScaleConfig();
+            int doorCount = (Mall != null && Mall.GlassDoors != null) ? Mall.GlassDoors.Count : 4;
+            float doorSpan = (Mall != null && Mall.GlassDoors != null && Mall.GlassDoors.Count > 0)
+                ? Mall.GlassDoors[0].DoorWidth
+                : (Mall != null ? Mall.WingHalfW * 2f : scaleCfg.exteriorDoorSpan);
             return new MallDimensionsDebugState
             {
                 HalfExtent = Mall != null ? Mall.HalfExtent : scaleCfg.halfExtent,
                 Floor2Y = Mall != null ? Mall.Floor2Y : scaleCfg.floor2Y,
                 WellHalf = Mall != null ? Mall.WellHalf : scaleCfg.wellHalf,
                 MezOuter = Mall != null ? Mall.MezOuter : scaleCfg.mezOuter,
-                WingHalfW = Mall != null ? Mall.WingHalfW : scaleCfg.wingHalfW
+                WingHalfW = Mall != null ? Mall.WingHalfW : scaleCfg.wingHalfW,
+                ExteriorDoorCount = doorCount,
+                ExteriorDoorSpan = doorSpan
+            };
+        }
+
+        public ExteriorDoorDebugInfo[] DebugGetExteriorDoors()
+        {
+            if (Mall != null)
+            {
+                return Mall.BuildExteriorDoorDebugInfo();
+            }
+            return System.Array.Empty<ExteriorDoorDebugInfo>();
+        }
+
+        public XpCoinDebugState DebugGetXpCoins(int maxSamples = 24)
+        {
+            if (Loot != null)
+            {
+                return Loot.DebugGetXpCoins(maxSamples);
+            }
+            return new XpCoinDebugState
+            {
+                ActiveCount = 0,
+                TotalSpawned = 0,
+                TotalCollected = 0,
+                SamplePositions = System.Array.Empty<Vector3>()
+            };
+        }
+
+        // Backward-compatible alias for DebugGetXpCoins
+        public XpCoinDebugState DebugGetXpGems(int maxSamples = 24)
+        {
+            return DebugGetXpCoins(maxSamples);
+        }
+
+        public BloodDecalsDebugState DebugGetBloodDecals(int maxSamples = 24)
+        {
+            if (Horde != null)
+            {
+                return Horde.DebugGetBloodDecals(maxSamples);
+            }
+            return new BloodDecalsDebugState
+            {
+                ActiveCount = 0,
+                TotalSpawned = 0,
+                MaxPoolSize = HordeManager.MaxBloodDecals,
+                SamplePositions = System.Array.Empty<Vector3>()
             };
         }
 

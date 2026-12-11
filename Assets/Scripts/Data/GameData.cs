@@ -348,17 +348,19 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
-    /// Sprawling 2-story mall scale configuration (spec 014).
+    /// Dead Rising 1 (Willamette Parkview) sprawling 2-story Mega-Mall scale configuration (spec 016).
     /// </summary>
     [Serializable]
     public class MallScaleConfig
     {
-        public float halfExtent = 118f;
+        public float halfExtent = 196f;
+        public float corridorLength = 176f;
         public float floor2Y = 8.8f;
         public float wellHalf = 18.0f;
         public float mezOuter = 31.0f;
         public float wingHalfW = 12.0f;
-        public float navGridCellSize = 2.4f;
+        public float exteriorDoorSpan = 24.0f;
+        public float navGridCellSize = 3.6f;
         public float fallDamageMinDrop = 3.2f;
         public float fallDamageCap = 28f;
         public float roofHeight = 22.0f;
@@ -438,6 +440,36 @@ namespace LetThemEat.Data
         public float WellHalf;
         public float MezOuter;
         public float WingHalfW;
+        public int ExteriorDoorCount;
+        public float ExteriorDoorSpan;
+    }
+
+    public struct ExteriorDoorDebugInfo
+    {
+        public int Index;
+        public string DoorName;
+        public Vector3 DoorCenter;
+        public Vector3 InwardNormal;
+        public float DoorWidth;
+        public bool IsOpen;
+        public float PlayerThresholdLimit;
+        public bool PlayerBlockedFromExit;
+    }
+
+    public struct XpCoinDebugState
+    {
+        public int ActiveCount;
+        public int TotalSpawned;
+        public int TotalCollected;
+        public Vector3[] SamplePositions;
+    }
+
+    public struct BloodDecalsDebugState
+    {
+        public int ActiveCount;
+        public int TotalSpawned;
+        public int MaxPoolSize;
+        public Vector3[] SamplePositions;
     }
 
     public struct CameraDebugState

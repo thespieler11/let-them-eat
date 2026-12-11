@@ -8,12 +8,16 @@ using LetThemEat.Player;
 
 namespace LetThemEat.Combat
 {
-    public struct XpGem
+    public struct XpCoin
     {
         public bool Active;
         public Vector3 Position;
+        public Vector3 Velocity;
+        public float FloorY;
+        public float SpinPhase;
         public int Value;
         public bool Magnetized;
+        public bool Landed;
     }
 
     public class LootCrate
@@ -44,13 +48,13 @@ namespace LetThemEat.Combat
     }
 
     /// <summary>
-    /// Manages GPU-instanced XP Gems, 1F/2F Store Chests, Miniboss Supply Crates,
-    /// SEARS-style Anchor Department Store Risk Shrines, AND finite one-time Food Court Healing Pickups!
+    /// Manages GPU-instanced Spinning Gold XP Coins (replacing diamond XP gems), 1F/2F Store Chests,
+    /// Miniboss Supply Crates, SEARS-style Anchor Department Store Risk Shrines, AND finite one-time Food Court Pickups!
     /// </summary>
     public class LootManager : MonoBehaviour
     {
-        private const int MaxGems = 500;
-        private readonly XpGem[] _gems = new XpGem[MaxGems];
+        private const int MaxCoins = 500;
+        private readonly XpCoin[] _coins = new XpCoin[MaxCoins];
         public readonly List<LootCrate> Crates = new List<LootCrate>();
         public readonly List<RiskShrine> Shrines = new List<RiskShrine>();
         public readonly List<FoodPickup> FoodPickups = new List<FoodPickup>();
@@ -67,11 +71,15 @@ namespace LetThemEat.Combat
         private PlayerController _player;
         private RunStats _stats;
         private Transform _crateRoot;
-        private Mesh _cubeMesh;
-        private Material _gemMat;
+        private Mesh _coinMesh;
+        private Material _coinMat;
         private MaterialPropertyBlock _mpb;
-        private readonly Matrix4x4[] _gemMatrices = new Matrix4x4[MaxGems];
-        private readonly Vector4[] _gemColors = new Vector4[MaxGems];
+        private readonly Matrix4x4[] _coinMatrices = new Matrix4x4[MaxCoins];
+        private readonly Vector4[] _coinColors = new Vector4[MaxCoins];
+        private readonly Matrix4x4[] _glintMatrices = new Matrix4x4[MaxCoins];
+        private readonly Vector4[] _glintColors = new Vector4[MaxCoins];
+        private int _totalCoinsSpawned;
+        private int _totalCoinsCollected;
 
         public void Initialize(MallGenerator mall, PlayerController player, RunStats stats)
         {
@@ -79,7 +87,9 @@ namespace LetThemEat.Combat
             _player = player;
             _stats = stats;
 
-            for (int i = 0; i < MaxGems; i++) _gems[i].Active = false;
+            for (int i = 0; i < MaxCoins; i++) _coins[i].Active = false;
+            _totalCoinsSpawned = 0;
+            _totalCoinsCollected = 0;
             Crates.Clear();
             Shrines.Clear();
             FoodPickups.Clear();
@@ -90,14 +100,16 @@ namespace LetThemEat.Combat
             _crateRoot = new GameObject("MallCratesAndShrines").transform;
             _crateRoot.SetParent(transform, false);
 
-            if (_cubeMesh == null)
+            if (_coinMesh == null)
             {
-                var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
-                _cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
+                var tmp = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+                _coinMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
                 Destroy(tmp);
                 var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
-                _gemMat = new Material(shader);
-                _gemMat.enableInstancing = true;
+                _coinMat = new Material(shader);
+                _coinMat.enableInstancing = true;
+                if (_coinMat.HasProperty("_Metallic")) _coinMat.SetFloat("_Metallic", 0.86f);
+                if (_coinMat.HasProperty("_Smoothness")) _coinMat.SetFloat("_Smoothness", 0.92f);
                 _mpb = new MaterialPropertyBlock();
             }
 
@@ -143,14 +155,53 @@ namespace LetThemEat.Combat
             }
         }
 
-        public void SpawnXpGem(Vector3 pos, int value)
+        public void SpawnXpCoin(Vector3 pos, int value)
         {
-            for (int i = 0; i < MaxGems; i++)
+            float floorY = _mall != null ? _mall.SampleFloorHeight(pos.x, pos.z, out _, pos.y) : pos.y;
+            for (int i = 0; i < MaxCoins; i++)
             {
-                if (_gems[i].Active) continue;
-                _gems[i] = new XpGem { Active = true, Position = new Vector3(pos.x, pos.y + 0.45f, pos.z), Value = value };
+                if (_coins[i].Active) continue;
+                float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                float spread = UnityEngine.Random.Range(1.3f, 3.0f);
+                _coins[i] = new XpCoin
+                {
+                    Active = true,
+                    Position = new Vector3(pos.x, floorY + 0.55f, pos.z),
+                    Velocity = new Vector3(Mathf.Cos(ang) * spread, UnityEngine.Random.Range(5.0f, 7.0f), Mathf.Sin(ang) * spread),
+                    FloorY = floorY,
+                    SpinPhase = UnityEngine.Random.Range(0f, 360f),
+                    Value = value,
+                    Magnetized = false,
+                    Landed = false
+                };
+                _totalCoinsSpawned++;
                 return;
             }
+        }
+
+        // Backward-compatible alias for SpawnXpCoin
+        public void SpawnXpGem(Vector3 pos, int value)
+        {
+            SpawnXpCoin(pos, value);
+        }
+
+        public XpCoinDebugState DebugGetXpCoins(int maxSamples = 24)
+        {
+            var samples = new List<Vector3>(Mathf.Max(1, maxSamples));
+            int active = 0;
+            for (int i = 0; i < MaxCoins; i++)
+            {
+                if (!_coins[i].Active) continue;
+                active++;
+                if (samples.Count < maxSamples) samples.Add(_coins[i].Position);
+            }
+            return new XpCoinDebugState
+            {
+                ActiveCount = active,
+                TotalSpawned = _totalCoinsSpawned,
+                TotalCollected = _totalCoinsCollected,
+                SamplePositions = samples.ToArray()
+            };
         }
 
         public void SpawnCrate(Vector3 pos, bool isBossCrate, string label, bool forceDraft = false)
@@ -419,23 +470,48 @@ namespace LetThemEat.Combat
             float magSq = _stats.PickupRadius * _stats.PickupRadius;
 
             int renderCount = 0;
-            float spin = Time.time * 120f;
+            float spin = Time.time * 240f;
 
-            for (int i = 0; i < MaxGems; i++)
+            for (int i = 0; i < MaxCoins; i++)
             {
-                if (!_gems[i].Active) continue;
-                ref var g = ref _gems[i];
-                Vector3 toP = (pPos + Vector3.up * 0.9f) - g.Position;
-                float dSq = toP.sqrMagnitude;
-                if (dSq < magSq) g.Magnetized = true;
-                if (g.Magnetized) g.Position += toP.normalized * (24f * dt);
+                if (!_coins[i].Active) continue;
+                ref var c = ref _coins[i];
 
-                if (dSq < 1.15f * 1.15f)
+                // Short cartoon pop-out arc + light bounce on the glossy mall tiles before settling
+                if (!c.Landed && !c.Magnetized)
                 {
-                    g.Active = false;
-                    _stats.CurrentXp += g.Value * _stats.XpGainMult;
-                    _stats.Gold += Mathf.RoundToInt(Mathf.Max(1, g.Value / 2) * _stats.GoldGainMult);
-                    AudioSynth.Instance?.PlayXp();
+                    c.Velocity.y -= 21.0f * dt;
+                    c.Position += c.Velocity * dt;
+                    float restY = c.FloorY + 0.34f;
+                    if (c.Position.y <= restY)
+                    {
+                        c.Position.y = restY;
+                        if (Mathf.Abs(c.Velocity.y) > 1.8f)
+                        {
+                            c.Velocity.y = Mathf.Abs(c.Velocity.y) * 0.36f;
+                            c.Velocity.x *= 0.45f;
+                            c.Velocity.z *= 0.45f;
+                        }
+                        else
+                        {
+                            c.Velocity = Vector3.zero;
+                            c.Landed = true;
+                        }
+                    }
+                }
+
+                Vector3 toP = (pPos + Vector3.up * 0.9f) - c.Position;
+                float dSq = toP.sqrMagnitude;
+                if (dSq < magSq) c.Magnetized = true;
+                if (c.Magnetized) c.Position += toP.normalized * (26f * dt);
+
+                if (dSq < 1.18f * 1.18f)
+                {
+                    c.Active = false;
+                    _totalCoinsCollected++;
+                    _stats.CurrentXp += c.Value * _stats.XpGainMult;
+                    _stats.Gold += Mathf.RoundToInt(Mathf.Max(1, c.Value / 2) * _stats.GoldGainMult);
+                    AudioSynth.Instance?.PlayCoinClink();
 
                     if (_stats.CurrentXp >= _stats.XpToNextLevel)
                     {
@@ -448,19 +524,33 @@ namespace LetThemEat.Combat
                     continue;
                 }
 
-                _gemMatrices[renderCount] = Matrix4x4.TRS(
-                    g.Position + Vector3.up * (Mathf.Sin(Time.time * 5f + i) * 0.12f),
-                    Quaternion.Euler(45f, spin + i * 25f, 45f),
-                    Vector3.one * (g.Value >= 10 ? 0.52f : 0.34f));
-                _gemColors[renderCount] = g.Value >= 10 ? new Color(1.0f, 0.82f, 0.18f) : new Color(0.24f, 0.96f, 0.68f);
+                bool isBigCoin = c.Value >= 10;
+                float bob = c.Landed ? Mathf.Sin(Time.time * 4.8f + i * 0.7f) * 0.08f : 0f;
+                Vector3 drawPos = c.Position + Vector3.up * bob;
+                Quaternion coinRot = Quaternion.Euler(90f, spin + c.SpinPhase, 0f);
+                float dia = isBigCoin ? 0.62f : 0.44f;
+                float thick = isBigCoin ? 0.085f : 0.062f;
+
+                // Chunky metallic gold coin disc stood upright & spinning smoothly
+                _coinMatrices[renderCount] = Matrix4x4.TRS(drawPos, coinRot, new Vector3(dia, thick, dia));
+                _coinColors[renderCount] = isBigCoin
+                    ? new Color(1.00f, 0.72f, 0.08f)   // Rich big bullion gold
+                    : new Color(1.00f, 0.82f, 0.14f);  // Bright arcade gold coin
+
+                // Inner gleaming bright-gold highlight face glint
+                _glintMatrices[renderCount] = Matrix4x4.TRS(drawPos, coinRot, new Vector3(dia * 0.68f, thick * 1.18f, dia * 0.68f));
+                _glintColors[renderCount] = new Color(1.00f, 0.96f, 0.56f);
                 renderCount++;
             }
 
-            if (renderCount > 0)
+            if (renderCount > 0 && _coinMesh != null)
             {
-                var rp = new RenderParams(_gemMat) { matProps = _mpb };
-                _mpb.SetVectorArray("_BaseColor", _gemColors);
-                Graphics.RenderMeshInstanced(rp, _cubeMesh, 0, _gemMatrices, renderCount);
+                var rp = new RenderParams(_coinMat) { matProps = _mpb };
+                _mpb.SetVectorArray("_BaseColor", _coinColors);
+                Graphics.RenderMeshInstanced(rp, _coinMesh, 0, _coinMatrices, renderCount);
+
+                _mpb.SetVectorArray("_BaseColor", _glintColors);
+                Graphics.RenderMeshInstanced(rp, _coinMesh, 0, _glintMatrices, renderCount);
             }
 
             // Crate & Store Chest pickup (height-aware for 2-story mall!)

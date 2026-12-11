@@ -73,8 +73,33 @@ namespace LetThemEat.Horde
             public Color Color;
         }
 
+        private struct BloodParticle
+        {
+            public bool Active;
+            public Vector3 Position;
+            public Vector3 Velocity;
+            public float Scale;
+            public float Life;
+            public float MaxLife;
+            public Color Color;
+        }
+
+        private struct BloodDecal
+        {
+            public bool Active;
+            public Vector3 Position;
+            public float ScaleX;
+            public float ScaleZ;
+            public float Age;
+            public float Lifetime;
+            public float Yaw;
+            public Color Color;
+        }
+
         public const int MaxZombies = 1200;
         public const int MaxSplats = 48;
+        public const int MaxBloodParticles = 240;
+        public const int MaxBloodDecals = 160;
         public readonly ZombieUnit[] Zombies = new ZombieUnit[MaxZombies];
         public RomeroZombieConfig RomeroCfg { get; private set; } = new RomeroZombieConfig();
         public int AliveCount { get; private set; }
@@ -111,11 +136,24 @@ namespace LetThemEat.Horde
         private MaterialPropertyBlock _splatMpb;
         private int _splatWriteCursor;
 
+        // Pooled cartoon crimson blood droplet bursts & lingering floor blood splatter decals (spec 016)
+        private readonly BloodParticle[] _bloodParticles = new BloodParticle[MaxBloodParticles];
+        private readonly Matrix4x4[] _bloodPartMatrices = new Matrix4x4[MaxBloodParticles];
+        private readonly Vector4[] _bloodPartColors = new Vector4[MaxBloodParticles];
+        private MaterialPropertyBlock _bloodPartMpb;
+
+        private readonly BloodDecal[] _bloodDecals = new BloodDecal[MaxBloodDecals];
+        private readonly Matrix4x4[] _bloodDecalMatrices = new Matrix4x4[MaxBloodDecals];
+        private readonly Vector4[] _bloodDecalColors = new Vector4[MaxBloodDecals];
+        private MaterialPropertyBlock _bloodDecalMpb;
+        private int _bloodDecalCursor;
+        private int _totalBloodDecalsSpawned;
+
         // Spatial Hash Grid for O(1) neighbor separation & projectile hit queries
         private const float CellSize = 3.0f;
         private readonly Dictionary<long, List<int>> _spatialGrid = new Dictionary<long, List<int>>(512);
         private readonly Stack<List<int>> _listPool = new Stack<List<int>>(512);
-        private readonly List<BangingZombie> _bangingHorde = new List<BangingZombie>(64);
+        private readonly List<BangingZombie> _bangingHorde = new List<BangingZombie>(128);
 
         private float _spawnAccum;
         private float _flowRefreshTimer;
@@ -132,7 +170,7 @@ namespace LetThemEat.Horde
             _player = player;
             _stats = stats;
             RomeroCfg = romeroCfg ?? GameDatabase.EnsureLoaded().RomeroZombies ?? new RomeroZombieConfig();
-            float navCell = (mall != null && mall.ScaleConfig != null) ? mall.ScaleConfig.navGridCellSize : 2.4f;
+            float navCell = (mall != null && mall.ScaleConfig != null) ? mall.ScaleConfig.navGridCellSize : 3.6f;
             _navGrid = new MallNavGrid(mall, navCell);
             _navGrid.RebuildFlowField(player.transform.position);
 
@@ -142,7 +180,11 @@ namespace LetThemEat.Horde
                 _lastRamTimes[i] = -10f;
             }
             for (int i = 0; i < MaxSplats; i++) _splats[i].Active = false;
+            for (int i = 0; i < MaxBloodParticles; i++) _bloodParticles[i].Active = false;
+            for (int i = 0; i < MaxBloodDecals; i++) _bloodDecals[i].Active = false;
             _splatWriteCursor = 0;
+            _bloodDecalCursor = 0;
+            _totalBloodDecalsSpawned = 0;
             AliveCount = 0;
             ActiveBossIndex = -1;
             DoorsBreached = 0;
@@ -215,12 +257,33 @@ namespace LetThemEat.Horde
             };
         }
 
+        public BloodDecalsDebugState DebugGetBloodDecals(int maxSamples = 24)
+        {
+            var samples = new List<Vector3>(Mathf.Max(1, maxSamples));
+            int active = 0;
+            for (int i = 0; i < MaxBloodDecals; i++)
+            {
+                if (!_bloodDecals[i].Active) continue;
+                active++;
+                if (samples.Count < maxSamples) samples.Add(_bloodDecals[i].Position);
+            }
+            return new BloodDecalsDebugState
+            {
+                ActiveCount = active,
+                TotalSpawned = _totalBloodDecalsSpawned,
+                MaxPoolSize = MaxBloodDecals,
+                SamplePositions = samples.ToArray()
+            };
+        }
+
         private void PopulateBangingGlassHordes()
         {
             _bangingHorde.Clear();
             if (_mall == null || _mall.GlassDoors == null) return;
 
-            const int perDoor = 16;
+            // Dead Rising Entrance Plaza crowd pressing across the ENTIRE 24u-wide commercial glass bank!
+            const int perDoor = 26;
+            const int cols = 9;
             for (int d = 0; d < _mall.GlassDoors.Count; d++)
             {
                 var door = _mall.GlassDoors[d];
@@ -229,10 +292,12 @@ namespace LetThemEat.Horde
 
                 for (int k = 0; k < perDoor; k++)
                 {
-                    int row = k / 5; // Packed rows pressed up against the exterior glass
-                    float lateral = ((k % 5) - 2f) * (door.DoorWidth * 0.19f) + UnityEngine.Random.Range(-0.28f, 0.28f);
-                    lateral = Mathf.Clamp(lateral, -door.DoorWidth * 0.44f, door.DoorWidth * 0.44f);
-                    float distOut = 1.05f + row * 1.15f + UnityEngine.Random.Range(-0.18f, 0.22f);
+                    int row = k / cols;
+                    int col = k % cols;
+                    float frac = (col / (float)(cols - 1)) * 2f - 1f; // -1..+1 across full 24u width
+                    float lateral = frac * (door.DoorWidth * 0.45f) + UnityEngine.Random.Range(-0.55f, 0.55f);
+                    lateral = Mathf.Clamp(lateral, -door.DoorWidth * 0.47f, door.DoorWidth * 0.47f);
+                    float distOut = 1.15f + row * 1.35f + UnityEngine.Random.Range(-0.20f, 0.35f);
 
                     float r = UnityEngine.Random.value;
                     ZombieKind kind = r < 0.22f ? ZombieKind.MallCop : (r < 0.56f ? ZombieKind.Jogger : ZombieKind.Shambler);
@@ -272,6 +337,8 @@ namespace LetThemEat.Horde
             _bodyMpb = new MaterialPropertyBlock();
             _headMpb = new MaterialPropertyBlock();
             _splatMpb = new MaterialPropertyBlock();
+            _bloodPartMpb = new MaterialPropertyBlock();
+            _bloodDecalMpb = new MaterialPropertyBlock();
         }
 
         public void Tick(float dt, bool interactConsumed = false)
@@ -307,7 +374,7 @@ namespace LetThemEat.Horde
                 }
             }
 
-            // Periodic Breach Surges pouring out of every open Double Glass Entrance!
+            // Periodic Breach Surges pouring out of every open full-width Glass Entrance from the daytime parking lot!
             if (DoorsBreached > 0)
             {
                 _breachSurgeTimer -= dt;
@@ -339,6 +406,7 @@ namespace LetThemEat.Horde
             RebuildSpatialHash();
             UpdateZombies(dt);
             UpdateSplats(dt);
+            UpdateBloodVfx(dt);
             RenderInstancedHorde();
         }
 
@@ -348,7 +416,7 @@ namespace LetThemEat.Horde
 
             if (_doorHintCooldown > 0f) _doorHintCooldown -= dt;
             Vector3 pPos = _player.transform.position;
-            float bestDistSq = 7.5f * 7.5f;
+            float bestPerpDist = 9.0f;
             NearestClosedDoorIndex = -1;
 
             float t = Time.time;
@@ -357,7 +425,7 @@ namespace LetThemEat.Horde
                 var door = _mall.GlassDoors[d];
                 if (!door.IsOpen)
                 {
-                    // Subtle periodic door rattle as the packed horde bangs against the glass!
+                    // Subtle periodic door rattle as the packed horde bangs against the 24u glass bank!
                     if (door.FrameRoot != null)
                     {
                         float bangWave = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 4.4f + d * 1.7f)), 6f);
@@ -365,12 +433,14 @@ namespace LetThemEat.Horde
                         door.FrameRoot.position = door.FrameBasePos + door.InwardNormal * rattle;
                     }
 
-                    float dx = pPos.x - door.DoorCenter.x;
-                    float dz = pPos.z - door.DoorCenter.z;
-                    float dSq = dx * dx + dz * dz;
-                    if (dSq < bestDistSq && Mathf.Abs(pPos.y) < 2.2f)
+                    // Allow opening from anywhere along the 24u-wide glass entrance bank!
+                    Vector3 rel = pPos - door.DoorCenter;
+                    Vector3 tangent = new Vector3(-door.InwardNormal.z, 0f, door.InwardNormal.x);
+                    float alongInward = rel.x * door.InwardNormal.x + rel.z * door.InwardNormal.z;
+                    float lateral = Mathf.Abs(rel.x * tangent.x + rel.z * tangent.z);
+                    if (Mathf.Abs(pPos.y) < 2.2f && alongInward > -2.0f && alongInward < bestPerpDist && lateral <= door.DoorWidth * 0.5f + 1.5f)
                     {
-                        bestDistSq = dSq;
+                        bestPerpDist = alongInward;
                         NearestClosedDoorIndex = d;
                     }
                 }
@@ -409,8 +479,8 @@ namespace LetThemEat.Horde
             DoorsBreached++;
             _doorHintCooldown = 2.0f;
 
-            // Rebuild flow-field immediately so zombies path cleanly out of the open vestibule
-            float navCell = (_mall.ScaleConfig != null) ? _mall.ScaleConfig.navGridCellSize : 2.4f;
+            // Rebuild flow-field immediately so zombies path cleanly from the daytime parking lot into the mall
+            float navCell = (_mall.ScaleConfig != null) ? _mall.ScaleConfig.navGridCellSize : 3.6f;
             _navGrid = new MallNavGrid(_mall, navCell);
             _navGrid.RebuildFlowField(_player.transform.position);
 
@@ -419,7 +489,7 @@ namespace LetThemEat.Horde
             AudioSynth.Instance?.PlayBossSpawn();
             _player.ScreenShake = Mathf.Min(1.2f, _player.ScreenShake + 0.55f);
 
-            // Unleash the trapped banging horde straight into the mall!
+            // Unleash the packed banging horde straight across the 24u threshold into the mall!
             float mins = _stats.ElapsedTime / 60f;
             float hpScale = 1f + mins * 0.46f + DoorsBreached * 0.10f;
             for (int i = 0; i < _bangingHorde.Count && AliveCount < MaxZombies - 2; i++)
@@ -442,18 +512,21 @@ namespace LetThemEat.Horde
         {
             if (_mall == null || _mall.GlassDoors == null) return;
             float hpScale = 1f + mins * 0.44f + DoorsBreached * 0.08f;
-            int perOpenDoor = 5 + DoorsBreached * 2;
+            int perOpenDoor = 6 + DoorsBreached * 2;
 
             for (int d = 0; d < _mall.GlassDoors.Count; d++)
             {
                 var door = _mall.GlassDoors[d];
                 if (!door.IsOpen) continue;
+                Vector3 outward = -door.InwardNormal;
                 Vector3 tangent = new Vector3(-door.InwardNormal.z, 0f, door.InwardNormal.x);
 
                 for (int k = 0; k < perOpenDoor && AliveCount < MaxZombies - 4; k++)
                 {
-                    float lat = UnityEngine.Random.Range(-door.DoorWidth * 0.40f, door.DoorWidth * 0.40f);
-                    Vector3 pos = door.VestibuleCenter + tangent * lat;
+                    // Spawn zombies out in the sunlit daytime parking lot and shamble INWARD into the mall!
+                    float lat = UnityEngine.Random.Range(-door.DoorWidth * 0.44f, door.DoorWidth * 0.44f);
+                    float outDist = UnityEngine.Random.Range(4.5f, 14.0f);
+                    Vector3 pos = door.DoorCenter + outward * outDist + tangent * lat;
                     float r = UnityEngine.Random.value;
                     ZombieKind kind = r < (0.20f + DoorsBreached * 0.06f)
                         ? ZombieKind.MallCop
@@ -730,6 +803,24 @@ namespace LetThemEat.Horde
                     {
                         return new Vector3(res.x, fy, res.y);
                     }
+                }
+            }
+
+            // When exterior doors are open, regularly spawn shamblers out in the sunlit daytime parking lot so they walk INTO the mall!
+            if (DoorsBreached > 0 && _mall != null && _mall.GlassDoors != null && UnityEngine.Random.value < 0.36f)
+            {
+                var openDoors = new List<GlassDoorInfo>(4);
+                for (int d = 0; d < _mall.GlassDoors.Count; d++)
+                    if (_mall.GlassDoors[d].IsOpen) openDoors.Add(_mall.GlassDoors[d]);
+                if (openDoors.Count > 0)
+                {
+                    var chosenDoor = openDoors[UnityEngine.Random.Range(0, openDoors.Count)];
+                    Vector3 outward = -chosenDoor.InwardNormal;
+                    Vector3 tangent = new Vector3(-chosenDoor.InwardNormal.z, 0f, chosenDoor.InwardNormal.x);
+                    float lat = UnityEngine.Random.Range(-chosenDoor.DoorWidth * 0.44f, chosenDoor.DoorWidth * 0.44f);
+                    float outDist = UnityEngine.Random.Range(4.0f, 13.5f);
+                    Vector3 extPos = chosenDoor.DoorCenter + outward * outDist + tangent * lat;
+                    return new Vector3(extPos.x, 0f, extPos.z);
                 }
             }
 
@@ -1071,6 +1162,14 @@ namespace LetThemEat.Horde
             float kbResist = z.IsBoss ? 0.15f : (z.Kind == ZombieKind.MallCop ? 0.45f : 1f);
             z.KnockVel += knockImpulse * kbResist * _stats.KnockbackMult;
 
+            // Juicy crimson cartoon blood droplet burst on every hit!
+            Vector3 hitOrigin = z.Position + Vector3.up * (0.95f * z.Scale);
+            SpawnBloodBurst(hitOrigin, knockImpulse, isCrit ? 7 : 4);
+            if (UnityEngine.Random.value < 0.38f)
+            {
+                SpawnBloodDecal(z.Position, z.Scale * 0.62f);
+            }
+
             // Deep Fryer Oil item proc: explosive AoE splash!
             if (canProcItems && _stats.DeepFryerProcChance > 0f && UnityEngine.Random.value < _stats.DeepFryerProcChance)
             {
@@ -1080,6 +1179,7 @@ namespace LetThemEat.Horde
             if (z.Hp <= 0f)
             {
                 Vector3 deathPos = z.Position;
+                float deathScale = z.Scale;
                 bool wasBoss = z.IsBoss;
                 string bossName = z.DisplayName;
                 int xp = wasBoss ? 45 : (z.Kind == ZombieKind.MallCop ? 10 : 4);
@@ -1088,6 +1188,18 @@ namespace LetThemEat.Horde
                 AliveCount--;
                 _stats.Kills++;
                 AudioSynth.Instance?.PlaySplat();
+
+                // Big crimson cartoon blood fountain + lingering floor blood splatter decal on kill!
+                SpawnBloodBurst(deathPos + Vector3.up * (0.95f * deathScale), knockImpulse, wasBoss ? 18 : 11);
+                SpawnBloodDecal(deathPos, deathScale * (wasBoss ? 1.85f : 1.18f));
+                // Satellite comic blood drops around main splatter
+                int satellites = wasBoss ? 3 : 2;
+                for (int s = 0; s < satellites; s++)
+                {
+                    float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                    float dist = UnityEngine.Random.Range(0.45f, 1.15f) * deathScale;
+                    SpawnBloodDecal(deathPos + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist), deathScale * UnityEngine.Random.Range(0.32f, 0.52f));
+                }
 
                 // Overclocked Microwave chain-lightning proc on kill!
                 if (canProcItems && _stats.MicrowaveChainChance > 0f && UnityEngine.Random.value < _stats.MicrowaveChainChance)
@@ -1168,6 +1280,7 @@ namespace LetThemEat.Horde
                     z.Hp -= safeChip;
                     z.HitFlash = 0.65f;
                     z.KnockVel += knockImpulse * 0.25f;
+                    SpawnBloodBurst(z.Position + Vector3.up * 1.4f, knockImpulse, 5);
                 }
                 else
                 {
@@ -1176,6 +1289,91 @@ namespace LetThemEat.Horde
             }
 
             return hits;
+        }
+
+        private void SpawnBloodBurst(Vector3 origin, Vector3 impulseDir, int count)
+        {
+            Vector3 bias = new Vector3(impulseDir.x, 0f, impulseDir.z);
+            if (bias.sqrMagnitude > 0.01f) bias = bias.normalized * 4.5f;
+            else bias = Vector3.zero;
+
+            int spawned = 0;
+            for (int i = 0; i < MaxBloodParticles && spawned < count; i++)
+            {
+                if (_bloodParticles[i].Active) continue;
+                float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                float horiz = UnityEngine.Random.Range(1.8f, 6.4f);
+                Vector3 vel = bias + new Vector3(Mathf.Cos(ang) * horiz, UnityEngine.Random.Range(2.8f, 6.8f), Mathf.Sin(ang) * horiz);
+                float tone = UnityEngine.Random.value;
+                Color bloodCol = tone < 0.45f
+                    ? new Color(0.88f, 0.08f, 0.14f)   // Vivid comic crimson
+                    : (tone < 0.80f ? new Color(0.74f, 0.05f, 0.10f) : new Color(0.96f, 0.18f, 0.20f)); // Scarlet highlight
+                float life = UnityEngine.Random.Range(0.28f, 0.56f);
+                _bloodParticles[i] = new BloodParticle
+                {
+                    Active = true,
+                    Position = origin,
+                    Velocity = vel,
+                    Scale = UnityEngine.Random.Range(0.14f, 0.28f),
+                    Life = life,
+                    MaxLife = life,
+                    Color = bloodCol
+                };
+                spawned++;
+            }
+        }
+
+        private void SpawnBloodDecal(Vector3 pos, float sizeScale)
+        {
+            float floorY = _mall != null ? _mall.SampleFloorHeight(pos.x, pos.z, out _, pos.y) : pos.y;
+            float baseR = Mathf.Clamp(sizeScale * UnityEngine.Random.Range(0.82f, 1.24f), 0.36f, 2.45f);
+            float tint = UnityEngine.Random.Range(-0.06f, 0.07f);
+            _bloodDecals[_bloodDecalCursor] = new BloodDecal
+            {
+                Active = true,
+                Position = new Vector3(pos.x, floorY + 0.024f, pos.z),
+                ScaleX = baseR,
+                ScaleZ = baseR * UnityEngine.Random.Range(0.74f, 1.18f),
+                Age = 0f,
+                Lifetime = 14.0f,
+                Yaw = UnityEngine.Random.Range(0f, 360f),
+                Color = new Color(
+                    Mathf.Clamp01(0.68f + tint),
+                    Mathf.Clamp01(0.05f + Mathf.Max(0f, tint * 0.2f)),
+                    Mathf.Clamp01(0.09f + Mathf.Max(0f, tint * 0.2f)),
+                    1f)
+            };
+            _bloodDecalCursor = (_bloodDecalCursor + 1) % MaxBloodDecals;
+            _totalBloodDecalsSpawned++;
+        }
+
+        private void UpdateBloodVfx(float dt)
+        {
+            for (int i = 0; i < MaxBloodParticles; i++)
+            {
+                if (!_bloodParticles[i].Active) continue;
+                ref var bp = ref _bloodParticles[i];
+                bp.Life -= dt;
+                if (bp.Life <= 0f) { bp.Active = false; continue; }
+                bp.Velocity.y -= 21.0f * dt;
+                bp.Position += bp.Velocity * dt;
+                float floorY = _mall != null ? _mall.SampleFloorHeight(bp.Position.x, bp.Position.z, out _, bp.Position.y) : 0f;
+                if (bp.Position.y <= floorY + 0.05f)
+                {
+                    bp.Position.y = floorY + 0.05f;
+                    bp.Velocity.x *= 0.35f;
+                    bp.Velocity.z *= 0.35f;
+                    bp.Velocity.y = 0f;
+                }
+            }
+
+            for (int i = 0; i < MaxBloodDecals; i++)
+            {
+                if (!_bloodDecals[i].Active) continue;
+                _bloodDecals[i].Age += dt;
+                if (_bloodDecals[i].Age >= _bloodDecals[i].Lifetime)
+                    _bloodDecals[i].Active = false;
+            }
         }
 
         private void SpawnSplatDecal(Vector3 pos, float zombieScale)
@@ -1317,7 +1515,7 @@ namespace LetThemEat.Horde
                 }
             }
 
-            // Render packed banging hordes visibly pressing & slamming against closed Double Glass Doors
+            // Render packed banging hordes visibly pressing & slamming across all 4 full-width 24u Glass Doors
             if (_mall != null && _mall.GlassDoors != null && _bangingHorde.Count > 0)
             {
                 float t = Time.time;
@@ -1366,7 +1564,7 @@ namespace LetThemEat.Horde
                 FlushZombieBatch(batch);
             }
 
-            // Render pooled Floor 1 olive-green cartoon splat decals (~7s fade)
+            // Render pooled Floor 1 olive-green 2F railing pancake splat decals (~7s fade)
             int splatBatch = 0;
             for (int i = 0; i < MaxSplats; i++)
             {
@@ -1394,6 +1592,57 @@ namespace LetThemEat.Horde
                 var rpSplat = new RenderParams(_instancedMat) { matProps = _splatMpb };
                 _splatMpb.SetVectorArray("_BaseColor", _splatColors);
                 Graphics.RenderMeshInstanced(rpSplat, _splatMesh, 0, _splatMatrices, splatBatch);
+            }
+
+            // Render pooled crimson cartoon floor blood splatter decals on the glossy white mall tiles (~14s fade)
+            int bloodDecalBatch = 0;
+            for (int i = 0; i < MaxBloodDecals; i++)
+            {
+                if (!_bloodDecals[i].Active) continue;
+                ref var bd = ref _bloodDecals[i];
+
+                float lifeFrac = Mathf.Clamp01(bd.Age / Mathf.Max(0.01f, bd.Lifetime));
+                float pop = Mathf.Lerp(0.35f, 1f, Mathf.Clamp01(bd.Age / 0.08f));
+                float fade = lifeFrac < 0.78f ? 1f : Mathf.Clamp01(1f - (lifeFrac - 0.78f) / 0.22f);
+                float sx = bd.ScaleX * pop * Mathf.Lerp(0.18f, 1f, fade);
+                float sz = bd.ScaleZ * pop * Mathf.Lerp(0.18f, 1f, fade);
+
+                _bloodDecalMatrices[bloodDecalBatch] = Matrix4x4.TRS(
+                    bd.Position,
+                    Quaternion.Euler(0f, bd.Yaw, 0f),
+                    new Vector3(sx, 0.020f, sz));
+                _bloodDecalColors[bloodDecalBatch] = Color.Lerp(new Color(0.42f, 0.04f, 0.07f), bd.Color, fade);
+                bloodDecalBatch++;
+            }
+
+            if (bloodDecalBatch > 0 && _splatMesh != null)
+            {
+                var rpBlood = new RenderParams(_instancedMat) { matProps = _bloodDecalMpb };
+                _bloodDecalMpb.SetVectorArray("_BaseColor", _bloodDecalColors);
+                Graphics.RenderMeshInstanced(rpBlood, _splatMesh, 0, _bloodDecalMatrices, bloodDecalBatch);
+            }
+
+            // Render airborne juicy crimson cartoon blood droplet bursts
+            int bloodPartBatch = 0;
+            for (int i = 0; i < MaxBloodParticles; i++)
+            {
+                if (!_bloodParticles[i].Active) continue;
+                ref var bp = ref _bloodParticles[i];
+                float frac = Mathf.Clamp01(bp.Life / Mathf.Max(0.01f, bp.MaxLife));
+                float s = bp.Scale * Mathf.Lerp(0.35f, 1.0f, frac);
+                _bloodPartMatrices[bloodPartBatch] = Matrix4x4.TRS(
+                    bp.Position,
+                    Quaternion.Euler(Time.time * 420f + i * 31f, Time.time * 360f + i * 19f, 0f),
+                    new Vector3(s, s, s));
+                _bloodPartColors[bloodPartBatch] = bp.Color;
+                bloodPartBatch++;
+            }
+
+            if (bloodPartBatch > 0 && _cubeMesh != null)
+            {
+                var rpBp = new RenderParams(_instancedMat) { matProps = _bloodPartMpb };
+                _bloodPartMpb.SetVectorArray("_BaseColor", _bloodPartColors);
+                Graphics.RenderMeshInstanced(rpBp, _cubeMesh, 0, _bloodPartMatrices, bloodPartBatch);
             }
         }
     }

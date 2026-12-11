@@ -16,6 +16,7 @@ namespace LetThemEat.Core
         private AudioClip _shotgunClip;
         private AudioClip _splatClip;
         private AudioClip _xpClip;
+        private AudioClip _coinClinkClip;
         private AudioClip _jumpClip;
         private AudioClip _hurtClip;
         private AudioClip _crateClip;
@@ -34,6 +35,7 @@ namespace LetThemEat.Core
         private AudioClip _segwayHumClip;
         private AudioSource _segwayHumSource;
         private float _lastXpTime;
+        private float _lastCoinClinkTime;
         private float _lastSplatTime;
         private float _lastClangTime;
         private float _lastBigSplatTime;
@@ -51,6 +53,7 @@ namespace LetThemEat.Core
             _shotgunClip = MakeNoiseBurst(0.16f, 0.7f, 140f);
             _splatClip = MakeSweep(0.07f, 290f, 110f, 0.35f, false);
             _xpClip = MakeTone(0.09f, 880f, 1240f, 0.25f);
+            _coinClinkClip = MakeCoinClink(0.15f, 0.46f);
             _jumpClip = MakeTone(0.11f, 240f, 520f, 0.32f);
             _hurtClip = MakeSweep(0.18f, 180f, 70f, 0.65f, true);
             _crateClip = MakeArpeggio(new[] { 523.25f, 659.25f, 783.99f, 1046.5f }, 0.085f, 0.45f);
@@ -100,12 +103,19 @@ namespace LetThemEat.Core
             _source.PlayOneShot(_bigSplatClip, 0.72f);
         }
 
+        public void PlayCoinClink()
+        {
+            if (Time.unscaledTime - _lastCoinClinkTime < 0.032f) return;
+            _lastCoinClinkTime = Time.unscaledTime;
+            _source.pitch = UnityEngine.Random.Range(0.96f, 1.26f);
+            _source.PlayOneShot(_coinClinkClip, 0.34f);
+        }
+
         public void PlayXp()
         {
             if (Time.unscaledTime - _lastXpTime < 0.04f) return;
             _lastXpTime = Time.unscaledTime;
-            _source.pitch = UnityEngine.Random.Range(0.95f, 1.35f);
-            _source.PlayOneShot(_xpClip, 0.22f);
+            PlayCoinClink();
         }
 
         public void PlayClang()
@@ -614,6 +624,33 @@ namespace LetThemEat.Core
                 data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
             }
             var clip = AudioClip.Create("segway_hum", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeCoinClink(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                // Crisp two-stage arcade gold coin ding-clink: B6 (1975Hz) -> E7 (2637Hz) with metallic overtone shimmer
+                bool stage2 = t >= 0.24f;
+                float baseFreq = stage2 ? 2637.0f : 1975.5f;
+                p1 += 2f * Mathf.PI * baseFreq / sr;
+                p2 += 2f * Mathf.PI * (baseFreq * 1.503f) / sr;
+                p3 += 2f * Mathf.PI * (baseFreq * 2.41f) / sr;
+
+                float segT = stage2 ? ((t - 0.24f) / 0.76f) : (t / 0.24f);
+                float env = Mathf.Clamp01(segT / 0.025f) * Mathf.Pow(1f - segT, stage2 ? 1.85f : 1.35f);
+                float ping = Mathf.Sin(p1) * 0.62f + Mathf.Sin(p2) * 0.24f + Mathf.Sin(p3) * 0.14f;
+                float click = t < 0.018f ? (UnityEngine.Random.value * 2f - 1f) * (1f - t / 0.018f) * 0.35f : 0f;
+                data[i] = Mathf.Clamp((ping + click) * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("coin_clink", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

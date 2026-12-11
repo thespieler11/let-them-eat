@@ -2,17 +2,20 @@ Shader "LetThemEat/RealisticMallFloorURP"
 {
     Properties
     {
-        [MainColor] _BaseColor ("Base Tile Color", Color) = (0.76, 0.78, 0.80, 1)
-        _LightTint ("Store Light Temperature Tint", Color) = (0.941, 0.969, 1.00, 1)
-        _GroutColor ("Grout Seam Color", Color) = (0.42, 0.44, 0.47, 1)
-        _TileScale ("Tile Scale (Tiles per Meter)", Range(0.25, 4.0)) = 0.65
-        _GroutWidth ("Grout Seam Width", Range(0.005, 0.08)) = 0.022
-        _TileVariation ("Per-Tile Tonal Variation", Range(0.0, 0.15)) = 0.045
-        _SpeckleStrength ("Terrazzo Speckle Strength", Range(0.0, 0.25)) = 0.08
-        _Smoothness ("Gloss Smoothness", Range(0.1, 0.99)) = 0.88
-        _FresnelStrength ("Fresnel Sheen Strength", Range(0.0, 1.0)) = 0.48
-        _CeilingStripIntensity ("Overhead Ceiling Strip Reflection", Range(0.0, 2.0)) = 0.70
-        _StripSpacing ("Ceiling Light Grid Spacing", Range(2.0, 16.0)) = 6.5
+        [MainColor] _BaseColor ("Base Tile Color", Color) = (0.949, 0.957, 0.969, 1)
+        _LightTint ("Store Light Temperature Tint", Color) = (0.96, 0.98, 1.00, 1)
+        _GroutColor ("Grout Seam Color", Color) = (0.34, 0.36, 0.40, 1)
+        _TileScale ("Tile Scale (Tiles per Meter)", Range(0.25, 4.0)) = 0.55
+        _GroutWidth ("Grout Seam Width", Range(0.005, 0.10)) = 0.044
+        _BevelWidth ("Tile Bevel Width", Range(0.01, 0.28)) = 0.12
+        _BevelStrength ("Tile Bevel Normal Strength", Range(0.0, 0.85)) = 0.36
+        _TileVariation ("Per-Tile Tonal Variation", Range(0.0, 0.15)) = 0.028
+        _SpeckleStrength ("Ceramic Micro-Grain Strength", Range(0.0, 0.25)) = 0.035
+        _Smoothness ("Gloss Smoothness", Range(0.1, 0.99)) = 0.92
+        _FresnelStrength ("Fresnel Sheen Strength", Range(0.0, 1.0)) = 0.56
+        _CeilingStripIntensity ("Overhead Ceiling Reflection", Range(0.0, 2.0)) = 0.82
+        _StripSpacing ("Ceiling Bay Spacing", Range(2.0, 24.0)) = 11.5
+        _AtriumHalfSize ("Grand Court Skylight Half-Size", Range(4.0, 40.0)) = 18.0
     }
 
     SubShader
@@ -53,12 +56,15 @@ Shader "LetThemEat/RealisticMallFloorURP"
                 float4 _GroutColor;
                 float _TileScale;
                 float _GroutWidth;
+                float _BevelWidth;
+                float _BevelStrength;
                 float _TileVariation;
                 float _SpeckleStrength;
                 float _Smoothness;
                 float _FresnelStrength;
                 float _CeilingStripIntensity;
                 float _StripSpacing;
+                float _AtriumHalfSize;
             CBUFFER_END
 
             struct Attributes
@@ -102,6 +108,89 @@ Shader "LetThemEat/RealisticMallFloorURP"
                 return OUT;
             }
 
+            // Architectural zone-varied ceiling reflection sampling (Grand Court skylights + varied corridor bays + dark unlit bays)
+            float3 SampleVariedCeilingReflection(float2 ceilPos, out float intensityOut)
+            {
+                // Zone A: Central Grand Court Skylight Coffered Atrium
+                float maxAtriumAxis = max(abs(ceilPos.x), abs(ceilPos.y));
+                float atriumMask = 1.0 - smoothstep(_AtriumHalfSize - 2.5, _AtriumHalfSize + 2.5, maxAtriumAxis);
+
+                float2 skyGrid = abs(frac(ceilPos / 9.0) - 0.5) * 2.0;
+                float mullionX = smoothstep(0.84, 0.94, skyGrid.x);
+                float mullionZ = smoothstep(0.84, 0.94, skyGrid.y);
+                float skylightPane = 1.0 - max(mullionX, mullionZ);
+                // Soft sky-blue / warm daylight zenith glow across the glass skylight coffers
+                float centerBoost = 0.78 + 0.26 * (1.0 - saturate(length(ceilPos) / max(_AtriumHalfSize, 1.0)));
+                float skylightIntensity = skylightPane * centerBoost * 1.08;
+                float3 skylightColor = float3(0.88, 0.95, 1.05) * skylightIntensity;
+
+                // Zone B: Non-repetitive hashed corridor & store ceiling bays
+                float baySize = max(_StripSpacing, 2.0);
+                float2 bayCoord = ceilPos / baySize;
+                float2 bayID = floor(bayCoord);
+                float2 bayLocal = frac(bayCoord) - 0.5;
+
+                float hStyle = Hash21(bayID * 1.13 + 7.41);
+                float hDim   = Hash21(bayID * 2.71 + 19.37);
+                float hShift = Hash21(bayID * 3.17 + 41.23);
+                float hAxis  = Hash21(bayID * 5.03 + 11.89);
+
+                float bayVal = 0.0;
+                float3 bayTint = float3(0.98, 0.99, 1.02);
+
+                // Orient panels along the corridor direction (or hash-varied inside stores)
+                bool alongX = abs(ceilPos.x) > abs(ceilPos.y);
+                if (abs(ceilPos.x) > 14.0 && abs(ceilPos.y) > 14.0)
+                {
+                    alongX = (hAxis > 0.5);
+                }
+
+                float2 aligned = alongX ? bayLocal.xy : bayLocal.yx;
+                float2 jitter = float2((hShift - 0.5) * 0.14, (hAxis - 0.5) * 0.12);
+                float2 p = aligned - jitter;
+
+                // ~32% of ceiling bays are intentionally UNLIT / dark structural soffits (ZERO reflection!)
+                if (hStyle >= 0.32 && hStyle < 0.60)
+                {
+                    // Broad rectangular recessed architectural light troffer panel
+                    float px = 1.0 - smoothstep(0.18, 0.25, abs(p.x));
+                    float pz = 1.0 - smoothstep(0.08, 0.15, abs(p.y));
+                    float core = px * pz;
+                    float halo = (1.0 - smoothstep(0.15, 0.42, abs(p.x))) * (1.0 - smoothstep(0.06, 0.30, abs(p.y))) * 0.24;
+                    bayVal = saturate(core + halo) * lerp(0.75, 1.05, hDim);
+                    bayTint = float3(0.95, 0.98, 1.04);
+                }
+                else if (hStyle >= 0.60 && hStyle < 0.82)
+                {
+                    // Warm circular pendant / recessed architectural downlight pool
+                    float r = length(p * float2(1.0, 1.05));
+                    float core = 1.0 - smoothstep(0.05, 0.14, r);
+                    float softPool = (1.0 - smoothstep(0.08, 0.34, r)) * 0.35;
+                    bayVal = saturate(core * 0.95 + softPool) * lerp(0.70, 1.00, hDim);
+                    bayTint = float3(1.04, 0.93, 0.78);
+                }
+                else if (hStyle >= 0.82)
+                {
+                    // Twin slim fluorescent mall tubes (with occasional dim/flickering dead tube!)
+                    float tubeA = (1.0 - smoothstep(0.015, 0.052, abs(p.y - 0.13))) * (1.0 - smoothstep(0.24, 0.34, abs(p.x)));
+                    float tubeB = (1.0 - smoothstep(0.015, 0.052, abs(p.y + 0.13))) * (1.0 - smoothstep(0.24, 0.34, abs(p.x)));
+                    float tubeBAlive = 1.0;
+                    if (hDim < 0.24)
+                    {
+                        // Subtle intermittent dead/flickering fixture for lived-in Dead Rising mall realism
+                        float flick = step(0.35, sin(_Time.y * 17.0 + hDim * 90.0) * sin(_Time.y * 5.3 + hShift * 31.0));
+                        tubeBAlive = 0.15 + 0.45 * flick;
+                    }
+                    float halo = (1.0 - smoothstep(0.10, 0.34, abs(p.y))) * (1.0 - smoothstep(0.20, 0.44, abs(p.x))) * 0.20;
+                    bayVal = saturate(max(tubeA, tubeB * tubeBAlive) + halo);
+                    bayTint = float3(0.97, 0.99, 1.02);
+                }
+
+                float3 corridorColor = bayTint * bayVal;
+                intensityOut = lerp(bayVal, skylightIntensity, atriumMask);
+                return lerp(corridorColor, skylightColor, atriumMask);
+            }
+
             half4 frag(Varyings IN) : SV_Target
             {
                 UNITY_SETUP_INSTANCE_ID(IN);
@@ -111,58 +200,67 @@ Shader "LetThemEat/RealisticMallFloorURP"
                 float3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
                 float upFactor = saturate(N.y * 2.0 - 0.5);
 
-                // 1. Procedural glossy porcelain / terrazzo tile grid in world XZ space
+                // 1. Chunky Beveled Glossy White Ceramic Tile Grid in world XZ space
                 float2 tileUV = IN.positionWS.xz * _TileScale;
                 float2 tileID = floor(tileUV);
                 float2 tileFrac = frac(tileUV);
 
-                // Crisp anti-aliased recessed grout seams
+                // Crisp anti-aliased recessed dark-gray grout seams (~4-5% seam width)
                 float2 distToEdge = min(tileFrac, 1.0 - tileFrac);
                 float2 fw = max(fwidth(tileUV), 0.0005);
                 float2 groutAA = smoothstep(_GroutWidth - fw, _GroutWidth + fw, distToEdge);
                 float tileMask = groutAA.x * groutAA.y;
 
-                // Subtle per-tile tonal variation
+                // Smoothstep beveled/chamfered tile border ramp for tactile chunky thickness
+                float bevelEnd = _GroutWidth + _BevelWidth;
+                float2 bevelLinear = (1.0 - smoothstep(_GroutWidth, bevelEnd, distToEdge)) * tileMask;
+                float2 bevelCurve = bevelLinear * bevelLinear * (3.0 - 2.0 * bevelLinear);
+                float2 edgeSign = step(0.5, tileFrac) * 2.0 - 1.0;
+
+                // Perturb normal outward across the rounded bevel edge so each tile catches crisp highlights!
+                float3 tileN = normalize(N + float3(
+                    edgeSign.x * bevelCurve.x * _BevelStrength,
+                    0.0,
+                    edgeSign.y * bevelCurve.y * _BevelStrength));
+                float3 surfN = normalize(lerp(N, tileN, upFactor));
+
+                // Subtle per-tile tonal variation so white ceramic tiles feel individually laid & non-flat
                 float tileRand = Hash21(tileID) * 2.0 - 1.0;
                 float tileWarmth = Hash21(tileID + 17.3) * 2.0 - 1.0;
                 float3 tileTone = 1.0 + tileRand * _TileVariation
-                    + float3(0.012, 0.004, -0.012) * (tileWarmth * _TileVariation * 4.0);
+                    + float3(0.009, 0.004, -0.009) * (tileWarmth * _TileVariation * 3.2);
 
-                // Fine multi-scale terrazzo mineral stone speckle
+                // Subtle ceramic micro-grain speckle
                 float2 speckUV1 = floor(IN.positionWS.xz * 26.0);
                 float2 speckUV2 = floor(IN.positionWS.xz * 58.0);
                 float s1 = Hash21(speckUV1);
                 float s2 = Hash21(speckUV2 + 31.7);
                 float sDark = Hash21(speckUV1 + 73.1);
-                float brightChip = step(0.92, s1) * 0.65 + step(0.95, s2) * 0.45;
-                float darkChip = step(0.93, sDark) * 0.55;
+                float brightChip = step(0.93, s1) * 0.55 + step(0.96, s2) * 0.40;
+                float darkChip = step(0.94, sDark) * 0.40;
 
-                float3 terrazzoAlbedo = _BaseColor.rgb * tileTone;
-                terrazzoAlbedo += (brightChip * float3(0.96, 0.95, 0.92) - darkChip * float3(0.35, 0.36, 0.40)) * _SpeckleStrength;
-                terrazzoAlbedo = saturate(terrazzoAlbedo);
+                float3 ceramicAlbedo = _BaseColor.rgb * tileTone;
+                ceramicAlbedo += (brightChip * float3(0.98, 0.99, 1.00) - darkChip * float3(0.32, 0.34, 0.38)) * _SpeckleStrength;
+                ceramicAlbedo = saturate(ceramicAlbedo);
 
-                float3 groutCol = _BaseColor.rgb * _GroutColor.rgb;
-                float3 tileAlbedo = lerp(groutCol, terrazzoAlbedo, tileMask);
+                // Recessed grout crevice ambient occlusion + subtle inner bevel shadow for chunky relief
+                float minEdge = min(distToEdge.x, distToEdge.y);
+                float creviceAO = lerp(0.62, 1.0, smoothstep(_GroutWidth * 0.65, _GroutWidth + _BevelWidth * 0.30, minEdge));
+                float3 groutCol = _BaseColor.rgb * _GroutColor.rgb * 0.84;
+                float3 tileAlbedo = lerp(groutCol, ceramicAlbedo * creviceAO, tileMask);
                 float3 albedo = lerp(_BaseColor.rgb, tileAlbedo, upFactor);
 
-                // Matte grout vs. high-gloss polished tile surface
-                float tileSmoothness = lerp(0.14, _Smoothness, tileMask);
-                float localSmoothness = lerp(_Smoothness * 0.42, tileSmoothness, upFactor);
+                // Matte recessed grout vs. high-gloss glazed white ceramic tile surface
+                float tileSmoothness = lerp(0.12, _Smoothness, tileMask);
+                float localSmoothness = lerp(_Smoothness * 0.45, tileSmoothness, upFactor);
 
-                // Subtle micro-bevel normal near grout seams so overhead strips glint on tile edges
-                float bevelWidth = _GroutWidth * 2.6;
-                float2 edgeSign = step(0.5, tileFrac) * 2.0 - 1.0;
-                float2 bevelMask = (1.0 - smoothstep(_GroutWidth, bevelWidth, distToEdge)) * tileMask;
-                float3 tileN = normalize(N + float3(edgeSign.x * bevelMask.x * 0.07, 0.0, edgeSign.y * bevelMask.y * 0.07));
-                float3 surfN = normalize(lerp(N, tileN, upFactor));
-
-                // 2. Schlick Fresnel (glazed porcelain / polished terrazzo F0 = 0.04)
+                // 2. Schlick Fresnel (glazed white porcelain F0 = 0.045)
                 float ndotv = saturate(dot(surfN, V));
-                float fresnel = 0.04 + 0.96 * pow(1.0 - ndotv, 5.0);
-                float specPower = exp2(lerp(3.0, 9.5, localSmoothness));
+                float fresnel = 0.045 + 0.955 * pow(1.0 - ndotv, 4.6);
+                float specPower = exp2(lerp(3.2, 9.8, localSmoothness));
                 float glossFactor = localSmoothness * localSmoothness;
 
-                // 3. Main bright-white overhead directional ceiling light (Diffuse + Blinn-Phong)
+                // 3. Main overhead directional mall light (Diffuse + crisp glossy Blinn-Phong + bevel catchlight)
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
                 float3 L = normalize(mainLight.direction);
@@ -171,36 +269,36 @@ Shader "LetThemEat/RealisticMallFloorURP"
 
                 float3 H = normalize(L + V);
                 float ndoth = saturate(dot(surfN, H));
-                float mainSpec = pow(ndoth, specPower) * (0.35 + 0.65 * localSmoothness);
+                float mainSpec = pow(ndoth, specPower) * (0.42 + 0.68 * localSmoothness);
+
+                // Crisp glossy highlight catching the beveled tile shoulder
+                float bevelEdgeFactor = saturate(max(bevelCurve.x, bevelCurve.y)) * upFactor;
+                float bevelCatch = bevelEdgeFactor * pow(saturate(dot(surfN, normalize(L + V * 0.65))), 14.0) * glossFactor * 0.42;
 
                 float3 ambientSH = SampleSH(surfN);
                 float3 directDiffuse = albedo * mainLight.color * (ndotl * mainAtten) * _LightTint.rgb;
-                float3 ambientDiffuse = albedo * ambientSH * 0.88 * _LightTint.rgb;
-                float3 mainSpecular = mainLight.color * _LightTint.rgb * mainSpec * mainAtten * (0.30 + fresnel * 1.45);
+                float3 ambientDiffuse = albedo * ambientSH * 0.90 * _LightTint.rgb;
+                float3 mainSpecular = mainLight.color * _LightTint.rgb * (mainSpec * (0.34 + fresnel * 1.55) + bevelCatch) * mainAtten;
 
-                // 4. Procedural overhead grid of bright-white fluorescent mall ceiling strip reflections
+                // 4. Varied non-repetitive overhead mall ceiling light reflections
                 float3 R = reflect(-V, surfN);
-                float ceilHeight = 6.2;
-                float rayT = ceilHeight / max(R.y, 0.10);
-                float2 ceilPos = IN.positionWS.xz + R.xz * min(rayT, 45.0);
+                float inAtrium = 1.0 - smoothstep(_AtriumHalfSize - 2.0, _AtriumHalfSize + 4.0, max(abs(IN.positionWS.x), abs(IN.positionWS.z)));
+                float ceilHeight = lerp(7.6, 15.5, inAtrium);
+                float rayT = ceilHeight / max(R.y, 0.09);
+                float2 ceilPos = IN.positionWS.xz + R.xz * min(rayT, 56.0);
 
-                float2 gridUV = abs(frac(ceilPos / _StripSpacing) - 0.5) * 2.0;
-                float stripXCore = 1.0 - smoothstep(0.04, 0.14, gridUV.x);
-                float stripXSeg  = 1.0 - smoothstep(0.55, 0.72, gridUV.y);
-                float stripZCore = 1.0 - smoothstep(0.04, 0.14, gridUV.y);
-                float stripZSeg  = 1.0 - smoothstep(0.55, 0.72, gridUV.x);
+                float reflIntensity;
+                float3 variedCeil = SampleVariedCeilingReflection(ceilPos, reflIntensity);
 
-                float stripPattern = saturate(max(stripXCore * stripXSeg, stripZCore * stripZSeg));
-                float haloX = (1.0 - smoothstep(0.0, 0.45, gridUV.x)) * (1.0 - smoothstep(0.35, 0.90, gridUV.y));
-                float haloZ = (1.0 - smoothstep(0.0, 0.45, gridUV.y)) * (1.0 - smoothstep(0.35, 0.90, gridUV.x));
-                float stripHalo = saturate(max(haloX, haloZ)) * 0.28;
+                float reflFade = saturate(1.0 - rayT / 60.0) * smoothstep(0.02, 0.16, R.y) * upFactor;
+                float reflScale = reflFade * glossFactor * (0.24 + fresnel * _FresnelStrength * 2.35) * _CeilingStripIntensity;
+                float3 ceilingReflection = variedCeil * _LightTint.rgb * reflScale;
 
-                float reflFade = saturate(1.0 - rayT / 48.0) * smoothstep(0.02, 0.18, R.y) * upFactor;
-                float sheenMask = (stripPattern + stripHalo) * reflFade * glossFactor * (0.28 + fresnel * _FresnelStrength * 2.4);
-                float3 ceilingReflection = _LightTint.rgb * float3(1.00, 1.00, 1.02) * sheenMask * _CeilingStripIntensity;
-                float3 fresnelGlaze = (ambientSH + float3(0.52, 0.55, 0.60)) * _LightTint.rgb * fresnel * _FresnelStrength * glossFactor * 0.34 * upFactor;
+                // Glossy ceramic clearcoat glaze + subtle bevel rim sheen
+                float3 fresnelGlaze = (ambientSH + float3(0.56, 0.59, 0.64)) * _LightTint.rgb
+                    * (fresnel * _FresnelStrength * 0.36 + bevelEdgeFactor * 0.12) * glossFactor * upFactor;
 
-                // 5. URP Additional Lights (per-store Warm White / Bright White point lights)
+                // 5. URP Additional Lights (per-store Warm White / Bright White / Neon point lights)
                 float3 addLighting = float3(0.0, 0.0, 0.0);
                 #if defined(_ADDITIONAL_LIGHTS)
                 InputData inputData = (InputData)0;
@@ -215,9 +313,9 @@ Shader "LetThemEat/RealisticMallFloorURP"
                     float addAtten = addLight.distanceAttenuation * addLight.shadowAttenuation;
                     float addNdotL = saturate(dot(surfN, addL));
                     float3 addH = normalize(addL + V);
-                    float addSpec = pow(saturate(dot(surfN, addH)), specPower) * (0.35 + 0.65 * localSmoothness);
+                    float addSpec = pow(saturate(dot(surfN, addH)), specPower) * (0.38 + 0.65 * localSmoothness);
                     float3 addRadiance = addLight.color * addAtten;
-                    addLighting += (albedo * addNdotL + addSpec * (0.35 + fresnel * 1.40)) * addRadiance;
+                    addLighting += (albedo * addNdotL + addSpec * (0.36 + fresnel * 1.45)) * addRadiance;
                 LIGHT_LOOP_END
                 #endif
 
@@ -252,12 +350,15 @@ Shader "LetThemEat/RealisticMallFloorURP"
                 float4 _GroutColor;
                 float _TileScale;
                 float _GroutWidth;
+                float _BevelWidth;
+                float _BevelStrength;
                 float _TileVariation;
                 float _SpeckleStrength;
                 float _Smoothness;
                 float _FresnelStrength;
                 float _CeilingStripIntensity;
                 float _StripSpacing;
+                float _AtriumHalfSize;
             CBUFFER_END
 
             float3 _LightDirection;

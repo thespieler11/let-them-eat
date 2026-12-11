@@ -356,115 +356,158 @@ namespace LetThemEat.Player
             tip.localPosition = new Vector3(0f, 0.02f, barrelTipZ);
             _barrelTips[armIndex] = tip;
 
-            Color flashCol = weapon.IsHackJob ? weapon.ActiveColor : new Color(1.00f, 0.62f, 0.14f);
-            var flashGo = CreatePart("MuzzleFlash", new Vector3(0f, 0.02f, barrelTipZ + 0.12f), new Vector3(0.28f, 0.28f, 0.34f),
-                flashCol, shader, handMount, 1.45f);
-            _muzzleFlashes[armIndex] = flashGo.transform;
-            _muzzleFlashRenderers[armIndex] = flashGo.GetComponent<MeshRenderer>();
-            flashGo.SetActive(false);
+            // Chunky 3D cartoon muzzle flash starburst (3 crossed spiky star rays + hot white core)
+            Color flashCol = weapon.IsHackJob ? weapon.ActiveColor : new Color(1.00f, 0.78f, 0.16f);
+            var flashRoot = new GameObject("MuzzleFlashStarburst").transform;
+            flashRoot.SetParent(handMount, false);
+            flashRoot.localPosition = new Vector3(0f, 0.02f, barrelTipZ + 0.14f);
+            var rayA = CreatePart("FlashRayA", Vector3.zero, new Vector3(0.46f, 0.12f, 0.12f), flashCol, shader, flashRoot, 1.85f);
+            var rayB = CreatePart("FlashRayB", Vector3.zero, new Vector3(0.12f, 0.46f, 0.12f), flashCol, shader, flashRoot, 1.85f);
+            var rayC = CreatePart("FlashRayC", new Vector3(0f, 0f, 0.08f), new Vector3(0.16f, 0.16f, 0.48f), flashCol, shader, flashRoot, 1.85f);
+            rayA.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+            rayB.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
+            CreatePart("FlashCore", Vector3.zero, new Vector3(0.22f, 0.22f, 0.22f), new Color(1.00f, 0.98f, 0.86f), shader, flashRoot, 2.20f);
+
+            _muzzleFlashes[armIndex] = flashRoot;
+            _muzzleFlashRenderers[armIndex] = rayC.GetComponent<MeshRenderer>();
+            flashRoot.gameObject.SetActive(false);
         }
 
         private float BuildWeaponModel(WeaponId id, bool isHackJob, Transform handMount, Shader shader)
         {
-            Color gunSteel = new Color(0.22f, 0.25f, 0.30f);
-            Color darkSteel = new Color(0.14f, 0.16f, 0.20f);
-            Color chrome = new Color(0.82f, 0.86f, 0.92f);
-            Color wood = new Color(0.54f, 0.32f, 0.16f);
-            Color gold = new Color(0.96f, 0.78f, 0.20f);
+            Color gunSteel = new Color(0.24f, 0.27f, 0.33f);
+            Color darkSteel = new Color(0.14f, 0.16f, 0.21f);
+            Color chrome = new Color(0.86f, 0.90f, 0.95f);
+            Color wood = new Color(0.60f, 0.35f, 0.16f);
+            Color brightWood = new Color(0.84f, 0.44f, 0.14f);
+            Color gold = new Color(1.00f, 0.80f, 0.18f);
 
             switch (id)
             {
                 case WeaponId.Shotgun:
-                    CreatePart("ShotgunStock", new Vector3(0f, -0.02f, -0.06f), new Vector3(0.14f, 0.16f, 0.24f), wood, shader, handMount);
-                    CreatePart("ShotgunReceiver", new Vector3(0f, 0.02f, 0.16f), new Vector3(0.16f, 0.16f, 0.34f), gunSteel, shader, handMount);
-                    CreatePart("ShotgunBarrel", new Vector3(0f, 0.05f, 0.48f), new Vector3(0.11f, 0.11f, 0.56f), darkSteel, shader, handMount);
-                    CreatePart("ShotgunPump", new Vector3(0f, -0.04f, 0.44f), new Vector3(0.15f, 0.12f, 0.28f), new Color(0.76f, 0.38f, 0.14f), shader, handMount);
+                    // Chunky cartoon double-wide shotgun barrel + oversized pump grip + brass shell rack
+                    CreatePart("ShotgunStock", new Vector3(0f, -0.04f, -0.08f), new Vector3(0.18f, 0.22f, 0.28f), wood, shader, handMount);
+                    CreatePart("ShotgunReceiver", new Vector3(0f, 0.02f, 0.16f), new Vector3(0.24f, 0.22f, 0.36f), gunSteel, shader, handMount);
+                    CreatePart("ShotgunShellStrip", new Vector3(0.13f, 0.03f, 0.16f), new Vector3(0.05f, 0.10f, 0.24f), new Color(0.92f, 0.18f, 0.16f), shader, handMount);
+                    CreatePart("ShotgunBarrelL", new Vector3(-0.065f, 0.07f, 0.50f), new Vector3(0.11f, 0.12f, 0.62f), darkSteel, shader, handMount);
+                    CreatePart("ShotgunBarrelR", new Vector3(0.065f, 0.07f, 0.50f), new Vector3(0.11f, 0.12f, 0.62f), darkSteel, shader, handMount);
+                    CreatePart("ShotgunPump", new Vector3(0f, -0.05f, 0.46f), new Vector3(0.24f, 0.16f, 0.32f), brightWood, shader, handMount);
                     if (isHackJob)
                     {
-                        CreatePart("DragonCanister", new Vector3(0.11f, 0.02f, 0.46f), new Vector3(0.10f, 0.14f, 0.22f), chrome, shader, handMount);
-                        CreatePart("DragonIgniteTip", new Vector3(0f, 0.05f, 0.78f), new Vector3(0.16f, 0.16f, 0.16f), new Color(1.00f, 0.36f, 0.06f), shader, handMount, 1.35f);
+                        // Dragon's Breath Shotgun: chrome silver spraypaint canister + blazing molten muzzle cage!
+                        CreatePart("DragonSprayCan", new Vector3(0.16f, 0.02f, 0.44f), new Vector3(0.14f, 0.20f, 0.26f), chrome, shader, handMount, 0.35f);
+                        CreatePart("DragonCanCap", new Vector3(0.16f, 0.14f, 0.44f), new Vector3(0.10f, 0.08f, 0.10f), new Color(1.00f, 0.38f, 0.06f), shader, handMount, 1.35f);
+                        CreatePart("DragonIgniteCage", new Vector3(0f, 0.07f, 0.84f), new Vector3(0.26f, 0.22f, 0.20f), new Color(1.00f, 0.36f, 0.06f), shader, handMount, 1.55f);
+                        return 0.94f;
                     }
-                    return 0.82f;
+                    return 0.84f;
 
                 case WeaponId.Pistol:
-                    CreatePart("PistolGrip", new Vector3(0f, -0.08f, 0.02f), new Vector3(0.10f, 0.18f, 0.11f), darkSteel, shader, handMount);
-                    CreatePart("PistolSlide", new Vector3(0f, 0.04f, 0.20f), new Vector3(0.11f, 0.12f, 0.34f), isHackJob ? new Color(0.32f, 0.16f, 0.14f) : chrome, shader, handMount);
+                    // Stubby thick cartoon pistol with oversized boxy slide & chunky iron sights
+                    CreatePart("PistolGrip", new Vector3(0f, -0.10f, 0.02f), new Vector3(0.15f, 0.24f, 0.15f), darkSteel, shader, handMount);
+                    CreatePart("PistolGuard", new Vector3(0f, -0.06f, 0.14f), new Vector3(0.08f, 0.09f, 0.14f), gunSteel, shader, handMount);
+                    CreatePart("PistolSlide", new Vector3(0f, 0.06f, 0.22f), new Vector3(0.18f, 0.19f, 0.40f), isHackJob ? new Color(0.38f, 0.16f, 0.12f) : chrome, shader, handMount);
+                    CreatePart("PistolRearSight", new Vector3(0f, 0.17f, 0.06f), new Vector3(0.14f, 0.06f, 0.06f), darkSteel, shader, handMount);
+                    CreatePart("PistolFrontSight", new Vector3(0f, 0.17f, 0.38f), new Vector3(0.06f, 0.06f, 0.06f), new Color(1.00f, 0.28f, 0.16f), shader, handMount, 0.85f);
                     if (isHackJob)
                     {
-                        // Pistol +PP oversized glowing magma fireball barrel!
-                        CreatePart("PistolPPBarrel", new Vector3(0f, 0.04f, 0.44f), new Vector3(0.17f, 0.17f, 0.24f), new Color(1.00f, 0.46f, 0.08f), shader, handMount, 1.45f);
-                        return 0.60f;
+                        // Pistol +PP: oversized glowing magma fireball cannon snout!
+                        CreatePart("PistolPPBarrel", new Vector3(0f, 0.06f, 0.50f), new Vector3(0.26f, 0.26f, 0.28f), new Color(1.00f, 0.44f, 0.08f), shader, handMount, 1.60f);
+                        CreatePart("PistolPPGlowRing", new Vector3(0f, 0.06f, 0.64f), new Vector3(0.28f, 0.28f, 0.08f), new Color(1.00f, 0.82f, 0.16f), shader, handMount, 1.80f);
+                        return 0.70f;
                     }
-                    return 0.42f;
+                    return 0.46f;
 
                 case WeaponId.BrassKnuckles:
-                    CreatePart("KnuckleBar", new Vector3(0f, 0f, 0.06f), new Vector3(0.24f, 0.14f, 0.10f), gold, shader, handMount, 0.45f);
-                    CreatePart("KnuckleFront", new Vector3(0f, 0.01f, 0.15f), new Vector3(0.26f, 0.16f, 0.09f), new Color(1.00f, 0.86f, 0.30f), shader, handMount, 0.85f);
-                    return 0.24f;
+                    // Gleaming oversized chunky gold brass knuckles with 4 exaggerated blocky punch studs!
+                    CreatePart("KnucklePalmBar", new Vector3(0f, -0.02f, 0.06f), new Vector3(0.32f, 0.16f, 0.12f), gold, shader, handMount, 0.55f);
+                    CreatePart("KnuckleFrontBridge", new Vector3(0f, 0.02f, 0.18f), new Vector3(0.36f, 0.20f, 0.12f), new Color(1.00f, 0.88f, 0.30f), shader, handMount, 0.90f);
+                    for (int s = 0; s < 4; s++)
+                    {
+                        float sx = -0.12f + s * 0.08f;
+                        CreatePart($"KnuckleStud_{s}", new Vector3(sx, 0.02f, 0.26f), new Vector3(0.065f, 0.12f, 0.08f), new Color(1.00f, 0.95f, 0.56f), shader, handMount, 1.15f);
+                    }
+                    return 0.32f;
 
                 case WeaponId.Sniper:
-                    CreatePart("SniperStock", new Vector3(0f, -0.01f, 0.02f), new Vector3(0.13f, 0.15f, 0.36f), wood, shader, handMount);
-                    CreatePart("SniperScope", new Vector3(0f, 0.15f, 0.26f), new Vector3(0.09f, 0.09f, 0.34f), gunSteel, shader, handMount);
+                    // Chunky cartoon anti-materiel sniper with oversized glowing-lens scope + thick muzzle brake
+                    CreatePart("SniperStock", new Vector3(0f, -0.02f, 0.00f), new Vector3(0.18f, 0.20f, 0.40f), wood, shader, handMount);
+                    CreatePart("SniperReceiver", new Vector3(0f, 0.04f, 0.28f), new Vector3(0.18f, 0.18f, 0.36f), gunSteel, shader, handMount);
+                    CreatePart("SniperScopeMount", new Vector3(0f, 0.15f, 0.28f), new Vector3(0.10f, 0.08f, 0.22f), darkSteel, shader, handMount);
+                    CreatePart("SniperScopeTube", new Vector3(0f, 0.22f, 0.30f), new Vector3(0.16f, 0.16f, 0.44f), gunSteel, shader, handMount);
+                    CreatePart("SniperScopeLensF", new Vector3(0f, 0.22f, 0.53f), new Vector3(0.18f, 0.18f, 0.06f), new Color(0.28f, 0.94f, 1.00f), shader, handMount, 1.40f);
                     if (isHackJob)
                     {
-                        // Double Barrel Barrette: twin heavy side-by-side barrels!
-                        CreatePart("BarretteBarrelL", new Vector3(-0.07f, 0.04f, 0.58f), new Vector3(0.08f, 0.09f, 0.92f), darkSteel, shader, handMount);
-                        CreatePart("BarretteBarrelR", new Vector3(0.07f, 0.04f, 0.58f), new Vector3(0.08f, 0.09f, 0.92f), darkSteel, shader, handMount);
-                        CreatePart("BarretteBrake", new Vector3(0f, 0.04f, 1.08f), new Vector3(0.24f, 0.15f, 0.18f), new Color(1.00f, 0.24f, 0.34f), shader, handMount, 1.35f);
-                        return 1.18f;
+                        // Double Barrel Barrette: twin heavy side-by-side barrels + oversized crimson rail-brake!
+                        CreatePart("BarretteBarrelL", new Vector3(-0.085f, 0.05f, 0.66f), new Vector3(0.10f, 0.11f, 0.96f), darkSteel, shader, handMount);
+                        CreatePart("BarretteBarrelR", new Vector3(0.085f, 0.05f, 0.66f), new Vector3(0.10f, 0.11f, 0.96f), darkSteel, shader, handMount);
+                        CreatePart("BarretteBrake", new Vector3(0f, 0.05f, 1.18f), new Vector3(0.32f, 0.20f, 0.22f), new Color(1.00f, 0.22f, 0.34f), shader, handMount, 1.50f);
+                        return 1.30f;
                     }
-                    CreatePart("SniperBarrel", new Vector3(0f, 0.04f, 0.56f), new Vector3(0.09f, 0.09f, 0.86f), darkSteel, shader, handMount);
-                    return 1.00f;
+                    CreatePart("SniperBarrel", new Vector3(0f, 0.05f, 0.64f), new Vector3(0.12f, 0.12f, 0.90f), darkSteel, shader, handMount);
+                    CreatePart("SniperMuzzleBrake", new Vector3(0f, 0.05f, 1.10f), new Vector3(0.22f, 0.16f, 0.16f), chrome, shader, handMount);
+                    return 1.18f;
 
                 case WeaponId.AR:
-                    CreatePart("ArStock", new Vector3(0f, 0f, -0.04f), new Vector3(0.12f, 0.15f, 0.24f), darkSteel, shader, handMount);
-                    CreatePart("ArReceiver", new Vector3(0f, 0.03f, 0.20f), new Vector3(0.14f, 0.16f, 0.38f), gunSteel, shader, handMount);
-                    CreatePart("ArMag", new Vector3(0f, -0.14f, 0.24f), new Vector3(0.08f, 0.24f, 0.10f), darkSteel, shader, handMount);
-                    CreatePart("ArBarrel", new Vector3(0f, 0.04f, 0.56f), new Vector3(0.09f, 0.09f, 0.42f), darkSteel, shader, handMount);
-                    CreatePart("ArSight", new Vector3(0f, 0.14f, 0.20f), new Vector3(0.08f, 0.07f, 0.20f), chrome, shader, handMount);
-                    return 0.78f;
+                    // Chunky tactical cartoon assault rifle with carry handle, curved mag & shroud
+                    CreatePart("ArStock", new Vector3(0f, 0.00f, -0.06f), new Vector3(0.16f, 0.20f, 0.28f), darkSteel, shader, handMount);
+                    CreatePart("ArReceiver", new Vector3(0f, 0.04f, 0.22f), new Vector3(0.20f, 0.21f, 0.42f), gunSteel, shader, handMount);
+                    CreatePart("ArMag", new Vector3(0f, -0.16f, 0.28f), new Vector3(0.11f, 0.28f, 0.14f), darkSteel, shader, handMount);
+                    CreatePart("ArShroud", new Vector3(0f, 0.05f, 0.54f), new Vector3(0.16f, 0.16f, 0.32f), new Color(0.28f, 0.33f, 0.40f), shader, handMount);
+                    CreatePart("ArBarrel", new Vector3(0f, 0.05f, 0.76f), new Vector3(0.11f, 0.11f, 0.28f), darkSteel, shader, handMount);
+                    CreatePart("ArCarryHandle", new Vector3(0f, 0.18f, 0.22f), new Vector3(0.11f, 0.10f, 0.30f), chrome, shader, handMount);
+                    return 0.90f;
 
                 case WeaponId.SMG:
-                    CreatePart("SmgBody", new Vector3(0f, 0.02f, 0.18f), new Vector3(0.14f, 0.16f, 0.34f), gunSteel, shader, handMount);
-                    CreatePart("SmgMag", new Vector3(0f, -0.14f, 0.24f), new Vector3(0.08f, 0.24f, 0.09f), darkSteel, shader, handMount);
-                    CreatePart("SmgBarrel", new Vector3(0f, 0.04f, 0.40f), new Vector3(0.08f, 0.08f, 0.18f), darkSteel, shader, handMount);
-                    return 0.52f;
+                    // Stubby chunky cartoon drum-mag SMG bullet hose with yellow arcade stripe
+                    CreatePart("SmgBody", new Vector3(0f, 0.04f, 0.18f), new Vector3(0.20f, 0.21f, 0.38f), gunSteel, shader, handMount);
+                    CreatePart("SmgStripe", new Vector3(0f, 0.08f, 0.18f), new Vector3(0.22f, 0.06f, 0.32f), gold, shader, handMount, 0.45f);
+                    CreatePart("SmgDrumMag", new Vector3(0f, -0.14f, 0.24f), new Vector3(0.26f, 0.26f, 0.18f), darkSteel, shader, handMount);
+                    CreatePart("SmgBarrel", new Vector3(0f, 0.05f, 0.44f), new Vector3(0.12f, 0.12f, 0.22f), darkSteel, shader, handMount);
+                    return 0.58f;
 
                 case WeaponId.GrenadeLauncher:
-                    CreatePart("GlStock", new Vector3(0f, -0.02f, -0.02f), new Vector3(0.14f, 0.15f, 0.22f), wood, shader, handMount);
-                    CreatePart("GlTube", new Vector3(0f, 0.05f, 0.34f), new Vector3(0.18f, 0.18f, 0.54f),
-                        isHackJob ? new Color(0.28f, 0.40f, 0.24f) : new Color(0.32f, 0.46f, 0.28f), shader, handMount);
-                    CreatePart("GlDrum", new Vector3(0f, -0.04f, 0.22f), new Vector3(0.22f, 0.18f, 0.20f), darkSteel, shader, handMount);
+                    // Fat rotary-drum 40mm cartoon launcher (or Metal of Honor gilded China Lake with star accents!)
+                    CreatePart("GlStock", new Vector3(0f, -0.02f, -0.04f), new Vector3(0.18f, 0.20f, 0.26f), wood, shader, handMount);
+                    CreatePart("GlTube", new Vector3(0f, 0.07f, 0.36f), new Vector3(0.24f, 0.24f, 0.58f),
+                        isHackJob ? new Color(0.24f, 0.38f, 0.22f) : new Color(0.32f, 0.48f, 0.28f), shader, handMount);
+                    CreatePart("GlRotaryDrum", new Vector3(0f, -0.04f, 0.24f), new Vector3(0.32f, 0.28f, 0.26f), darkSteel, shader, handMount);
+                    CreatePart("GlMuzzleRing", new Vector3(0f, 0.07f, 0.66f), new Vector3(0.28f, 0.28f, 0.10f), isHackJob ? gold : gunSteel, shader, handMount, isHackJob ? 1.35f : 0f);
                     if (isHackJob)
                     {
-                        // Metal of Honor China Lake gold star collar
-                        CreatePart("ChinaLakeCollar", new Vector3(0f, 0.05f, 0.62f), new Vector3(0.22f, 0.22f, 0.12f), gold, shader, handMount, 1.25f);
+                        // Metal of Honor China Lake gleaming gold star side emblems!
+                        CreatePart("ChinaLakeStarL", new Vector3(-0.14f, 0.07f, 0.40f), new Vector3(0.05f, 0.16f, 0.16f), gold, shader, handMount, 1.35f);
+                        CreatePart("ChinaLakeStarR", new Vector3(0.14f, 0.07f, 0.40f), new Vector3(0.05f, 0.16f, 0.16f), gold, shader, handMount, 1.35f);
                     }
-                    return 0.70f;
-
-                case WeaponId.FlameThrower:
-                    CreatePart("FlameTank", new Vector3(0f, -0.08f, 0.16f), new Vector3(0.20f, 0.18f, 0.32f),
-                        isHackJob ? new Color(0.84f, 0.20f, 0.24f) : new Color(0.92f, 0.34f, 0.12f), shader, handMount);
-                    CreatePart("FlamePipe", new Vector3(0f, 0.04f, 0.42f), new Vector3(0.11f, 0.11f, 0.54f), gunSteel, shader, handMount);
-                    if (isHackJob)
-                    {
-                        // Horde Hoover wide glowing vacuum-flame funnel!
-                        CreatePart("HooverFunnel", new Vector3(0f, 0.04f, 0.74f), new Vector3(0.28f, 0.22f, 0.18f), new Color(0.26f, 0.88f, 1.00f), shader, handMount, 1.40f);
-                        return 0.86f;
-                    }
-                    CreatePart("FlamePilot", new Vector3(0f, 0.06f, 0.70f), new Vector3(0.12f, 0.12f, 0.12f), new Color(1.00f, 0.56f, 0.10f), shader, handMount, 1.50f);
                     return 0.76f;
 
+                case WeaponId.FlameThrower:
+                    // Bright red cartoon pressurized fuel canister + thick brass nozzle + pilot flame (or Horde Hoover vacuum funnel!)
+                    CreatePart("FlameTank", new Vector3(0f, -0.08f, 0.16f), new Vector3(0.28f, 0.26f, 0.38f),
+                        isHackJob ? new Color(0.92f, 0.18f, 0.24f) : new Color(0.96f, 0.22f, 0.14f), shader, handMount);
+                    CreatePart("FlameTankBand", new Vector3(0f, -0.08f, 0.16f), new Vector3(0.30f, 0.28f, 0.10f), gold, shader, handMount);
+                    CreatePart("FlamePipe", new Vector3(0f, 0.06f, 0.46f), new Vector3(0.15f, 0.15f, 0.56f), gunSteel, shader, handMount);
+                    if (isHackJob)
+                    {
+                        // Horde Hoover: huge flaring glowing cyan vacuum-suction nozzle funnel!
+                        CreatePart("HooverNozzleNeck", new Vector3(0f, 0.06f, 0.76f), new Vector3(0.26f, 0.22f, 0.16f), chrome, shader, handMount);
+                        CreatePart("HooverFunnel", new Vector3(0f, 0.06f, 0.90f), new Vector3(0.42f, 0.28f, 0.18f), new Color(0.24f, 0.90f, 1.00f), shader, handMount, 1.55f);
+                        return 1.02f;
+                    }
+                    CreatePart("FlamePilot", new Vector3(0f, 0.08f, 0.78f), new Vector3(0.18f, 0.18f, 0.18f), new Color(1.00f, 0.54f, 0.08f), shader, handMount, 1.65f);
+                    return 0.84f;
+
                 case WeaponId.ChastityBelt:
-                    // Comical heavy iron padlock-buckler emitting the defensive aura ring
-                    CreatePart("BeltLockBody", new Vector3(0f, 0.02f, 0.18f), new Vector3(0.26f, 0.26f, 0.12f), chrome, shader, handMount, 0.55f);
-                    CreatePart("BeltLockArch", new Vector3(0f, 0.18f, 0.18f), new Vector3(0.18f, 0.12f, 0.08f), gunSteel, shader, handMount);
-                    CreatePart("BeltKeyhole", new Vector3(0f, 0.02f, 0.25f), new Vector3(0.06f, 0.10f, 0.04f), darkSteel, shader, handMount);
-                    return 0.30f;
+                    // Comical oversized heavy chrome padlock-buckler with iron shackle & glowing aura studs
+                    CreatePart("BeltLockBody", new Vector3(0f, 0.02f, 0.20f), new Vector3(0.34f, 0.34f, 0.16f), chrome, shader, handMount, 0.55f);
+                    CreatePart("BeltLockArch", new Vector3(0f, 0.24f, 0.20f), new Vector3(0.24f, 0.16f, 0.10f), gunSteel, shader, handMount);
+                    CreatePart("BeltKeyhole", new Vector3(0f, 0.02f, 0.29f), new Vector3(0.08f, 0.14f, 0.05f), darkSteel, shader, handMount);
+                    CreatePart("BeltAuraRim", new Vector3(0f, 0.02f, 0.20f), new Vector3(0.38f, 0.08f, 0.18f), new Color(0.44f, 0.84f, 1.00f), shader, handMount, 1.25f);
+                    return 0.36f;
 
                 default:
-                    CreatePart("DefaultGun", new Vector3(0f, 0.02f, 0.24f), new Vector3(0.16f, 0.18f, 0.56f), gunSteel, shader, handMount);
-                    return 0.56f;
+                    CreatePart("DefaultGun", new Vector3(0f, 0.02f, 0.24f), new Vector3(0.18f, 0.20f, 0.58f), gunSteel, shader, handMount);
+                    return 0.58f;
             }
         }
 
@@ -486,15 +529,18 @@ namespace LetThemEat.Player
             var mf = _muzzleFlashes[armIndex];
             if (mf == null) return;
 
-            _muzzleFlashTimers[armIndex] = 0.055f;
+            _muzzleFlashTimers[armIndex] = 0.065f;
             mf.localRotation = Quaternion.Euler(0f, 0f, UnityEngine.Random.Range(0f, 360f));
-            var mr = _muzzleFlashRenderers[armIndex];
-            if (mr != null && mr.sharedMaterial != null)
+            var renderers = mf.GetComponentsInChildren<MeshRenderer>(true);
+            for (int i = 0; i < renderers.Length; i++)
             {
+                var mr = renderers[i];
+                if (mr == null || mr.sharedMaterial == null) continue;
+                if (mr.gameObject.name == "FlashCore") continue;
                 var mat = mr.sharedMaterial;
                 mat.color = flashColor;
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", flashColor);
-                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", flashColor * 1.65f);
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", flashColor * 1.85f);
             }
             if (!mf.gameObject.activeSelf) mf.gameObject.SetActive(true);
         }
@@ -886,7 +932,7 @@ namespace LetThemEat.Player
                 IsFiring = manualTrigger || autoPull;
             }
 
-            // Update independent muzzle flashes across all active arms (Right, Left, Trikimbo Gut, Goro Lower R/L)
+            // Update independent cartoon starburst muzzle flashes across all active arms
             for (int a = 0; a < ArmCount; a++)
             {
                 var mf = _muzzleFlashes[a];
@@ -894,9 +940,9 @@ namespace LetThemEat.Player
                 if (_muzzleFlashTimers[a] > 0f)
                 {
                     _muzzleFlashTimers[a] -= dt;
-                    float pulse = Mathf.Clamp01(_muzzleFlashTimers[a] / 0.055f);
-                    float s = Mathf.Lerp(0.55f, 1.20f, pulse);
-                    mf.localScale = new Vector3(0.28f * s, 0.28f * s, 0.34f * s);
+                    float pulse = Mathf.Clamp01(_muzzleFlashTimers[a] / 0.065f);
+                    float s = Mathf.Lerp(0.55f, 1.32f, pulse);
+                    mf.localScale = new Vector3(s, s, s);
                     if (!mf.gameObject.activeSelf) mf.gameObject.SetActive(true);
                 }
                 else if (mf.gameObject.activeSelf)
@@ -986,7 +1032,7 @@ namespace LetThemEat.Player
             Vector3 pos = prevPos;
             pos.x += Velocity.x * dt;
             pos.z += Velocity.z * dt;
-            Vector2 resolved = Mall.ResolveWallsXZ(pos.x, pos.z, IsMountedOnSegway ? 0.62f : 0.55f, pos.y);
+            Vector2 resolved = Mall.ResolvePlayerWallsXZ(pos.x, pos.z, IsMountedOnSegway ? 0.62f : 0.55f, pos.y);
             pos.x = resolved.x;
             pos.z = resolved.y;
 

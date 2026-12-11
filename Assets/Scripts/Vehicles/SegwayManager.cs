@@ -120,7 +120,7 @@ namespace LetThemEat.Vehicles
             Vector3 safePos = pos;
             if (_mall != null)
             {
-                Vector2 resolved = _mall.ResolveWallsXZ(pos.x, pos.z, 0.72f, pos.y);
+                Vector2 resolved = _mall.ResolvePlayerWallsXZ(pos.x, pos.z, 0.72f, pos.y);
                 float floorY = _mall.SampleFloorHeight(resolved.x, resolved.y, out _, pos.y);
                 safePos = new Vector3(resolved.x, floorY, resolved.y);
             }
@@ -161,7 +161,7 @@ namespace LetThemEat.Vehicles
                 {
                     float rad = angles[i] * Mathf.Deg2Rad;
                     Vector3 test = new Vector3(chestPos.x + Mathf.Cos(rad) * 1.75f, chestPos.y, chestPos.z + Mathf.Sin(rad) * 1.75f);
-                    Vector2 res = _mall.ResolveWallsXZ(test.x, test.z, 0.78f, chestPos.y);
+                    Vector2 res = _mall.ResolvePlayerWallsXZ(test.x, test.z, 0.78f, chestPos.y);
                     float fy = _mall.SampleFloorHeight(res.x, res.y, out _, chestPos.y);
                     Vector3 res3 = new Vector3(res.x, fy, res.y);
                     if (Mathf.Abs(fy - chestPos.y) < 0.8f && !_mall.IsPointInFoodCourt(res3, 0.6f))
@@ -173,7 +173,7 @@ namespace LetThemEat.Vehicles
                 }
                 if (!found)
                 {
-                    Vector2 res = _mall.ResolveWallsXZ(chestPos.x, chestPos.z, 0.78f, chestPos.y);
+                    Vector2 res = _mall.ResolvePlayerWallsXZ(chestPos.x, chestPos.z, 0.78f, chestPos.y);
                     float fy = _mall.SampleFloorHeight(res.x, res.y, out _, chestPos.y);
                     candidate = new Vector3(res.x, fy, res.y);
                 }
@@ -485,7 +485,7 @@ namespace LetThemEat.Vehicles
         {
             if (_mall == null) return desired;
 
-            Vector2 direct = _mall.ResolveWallsXZ(desired.x, desired.z, 0.75f, desired.y);
+            Vector2 direct = _mall.ResolvePlayerWallsXZ(desired.x, desired.z, 0.75f, desired.y);
             float directY = _mall.SampleFloorHeight(direct.x, direct.y, out _, desired.y);
             if (Mathf.Abs(directY - desired.y) < 1.1f)
                 return new Vector3(direct.x, directY, direct.y);
@@ -498,7 +498,7 @@ namespace LetThemEat.Vehicles
                     float ang = k * 45f * Mathf.Deg2Rad;
                     float tx = desired.x + Mathf.Cos(ang) * radii[r];
                     float tz = desired.z + Mathf.Sin(ang) * radii[r];
-                    Vector2 res = _mall.ResolveWallsXZ(tx, tz, 0.75f, desired.y);
+                    Vector2 res = _mall.ResolvePlayerWallsXZ(tx, tz, 0.75f, desired.y);
                     float fy = _mall.SampleFloorHeight(res.x, res.y, out _, desired.y);
                     if (Mathf.Abs(fy - desired.y) < 1.0f)
                         return new Vector3(res.x, fy, res.y);
@@ -526,7 +526,7 @@ namespace LetThemEat.Vehicles
             for (int i = 0; i < offsets.Length; i++)
             {
                 Vector3 cand = parkPos + offsets[i];
-                Vector2 res = _mall.ResolveWallsXZ(cand.x, cand.z, 0.58f, parkPos.y);
+                Vector2 res = _mall.ResolvePlayerWallsXZ(cand.x, cand.z, 0.58f, parkPos.y);
                 float fy = _mall.SampleFloorHeight(res.x, res.y, out _, parkPos.y);
                 if (Mathf.Abs(fy - parkPos.y) < 0.9f)
                     return new Vector3(res.x, fy, res.y);

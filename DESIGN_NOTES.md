@@ -6,47 +6,47 @@
 ---
 
 ## 1. Pillars & Tone
-- **Realistic Glossy 90s Megamall × Stylized Arcade Chaos:** Polished porcelain/terrazzo concourse floors reflecting bright-white 6000K overhead lighting, clean architectural plaster walls with dark granite baseboards, distinct Warm White vs. Bright White per-store interiors spilling onto glossy tiles, and charming Megabonk × Zombieville 3D stylized survivors & zombies popping sharply against an evening twilight exterior.
+- **Dead Rising Glossy White Mega-Mall × Stylized Arcade Chaos:** Chunky beveled glossy white ceramic concourse tiles reflecting non-repetitive skylights & varied ceiling fixtures, clean architectural plaster walls with dark granite baseboards, distinct per-store personalities & themed interior props spilling warm/cool light onto glossy tiles, sunlit daytime parking-lot exteriors visible through 4 massive full-width exterior glass doors, and charming Megabonk × Zombieville 3D stylized survivors, mini cartoonish weapons, crimson cartoon blood, spinning gold XP coins & Romero zombies popping sharply against the bright mall floor.
 - **Grounded 3D Movement & Verticality:** Crisp single **Mild Hop (`Space`)** vaulting over low mall obstacles (Grand Court fountain rim, concourse planters/benches, and 2F glass railings), slope-boosted escalator slides, and tactical Floor 2 → Floor 1 balcony drops carrying real **Fall Damage** risk.
 - **Accessible Auto-Aim & Crisp Twin-Stick Gunplay (Unlimited Ammo):** Switch seamlessly between **`AUTO AIM`** (closest-first targeting inside a `180°` forward cone) and true **`MANUAL TWIN-STICK`** 360° aiming & firing (with optional Auto-Fire) from a **dynamic below-2F camera** — with **unlimited ammo on every weapon** (no reloads or ammo pickups) so positioning, kiting, and doorway choke-points stay crisp and relentless.
 - **Jury-Rigged "HackJob" Escalation (Survivor.io DNA):** Start with grounded hardware/mall-armory weapons; duct-tape mall catalysts onto them to evolve absurd, screen-melting contraptions.
 
 ---
 
-## Art Direction: Realistic Glossy Mall × Megabonk × Zombieville 3D
-> **Canonical Visual Guide** (supersedes earlier muted-dusk floor values across both Unity 6 URP and `WebPrototype/index.html`).
+## Art Direction: Dead Rising Glossy White Mega-Mall × Megabonk × Zombieville 3D
+> **Canonical Visual Guide** (`AGENT_COMMS/HANDOFFS/016-dead-rising-mega-mall-vfx-coins.md`, authoritative across both Unity 6 URP and `WebPrototype/index.html`).
 
-Our visual identity hinges on a deliberate **Realistic Environment × Stylized Character Contrast** — grounded architectural polish inside a brightly lit real-world megamall, framed by an evening twilight exterior through the Double Glass Doors, so every stylized survivor, zombie pack, doorway spill, and combat VFX reads effortlessly through our dynamic below-2F camera:
+Our visual identity hinges on a deliberate **Glossy Architectural Mall × Stylized Cartoon Arcade Contrast** — a bright, iconic *Dead Rising 1* (Willamette Parkview) shopping mall framed by a sunlit daytime parking lot outside all 4 full-width exterior glass doors, so every stylized survivor, chunky cartoon weapon, muzzle starburst, crimson blood burst, spinning gold XP coin, and shambling zombie pack pops effortlessly through our dynamic below-2F camera:
 
-- **1. Environment (Mall Architecture — Realistic Glossy Shopping Mall):**
-  - **Glossy Porcelain & Terrazzo Tiles (`Assets/Shaders/RealisticMallFloorURP.shader`):** Crisp recessed grout seams, subtle per-tile tonal variation, fine terrazzo stone speckle, and Blinn-Phong + Schlick Fresnel specular reflections catching both the bright-white overhead directional light and a procedural grid of fluorescent mall ceiling strip lights (`_CeilingStripIntensity`).
-  - **Bright-White 6000K Concourse Lighting:** Clean white overhead key lighting (`#f7fbff` / `0.97, 0.985, 1.00`, intensity `1.22`) paired with glowing bright-white ceiling fixture trim bars along the concourses and balanced indoor ambient bounce (`0.44, 0.47, 0.52`).
-  - **Clean Architectural Finishes:** Realistic stone/marble terrazzo concourse tiles (`#c2c7cc` / `0.76, 0.78, 0.80`), warm stone Grand Court inlay (`#ccc4b8` / `0.80, 0.77, 0.72`), neutral architectural plaster walls (`#d1d4d9` / `0.82, 0.83, 0.85`) trimmed with dark granite baseboards (`#2e333d` / `0.18, 0.20, 0.24`), and brushed-steel escalators with warm amber rails.
-  - **Unique Per-Store Interior Lighting (`StoreLightStyle`):** Every inline shop and Anchor Department Store carries a distinct color-temperature lighting profile (`LightType.Point` + matching ceiling light strip meshes + floor `_LightTint`) whose glow **spills out of open store doorways onto the glossy concourse tiles**:
-    - **`WarmWhite` (~2900K, `#FFE4B5`):** Cozy boutique/lifestyle ambience paired with warm wood or travertine glossy floor tiles — used for **boutiques, cafes, food court grills, sneaker palaces, skate shops, and arcades**.
-    - **`BrightWhite` (~6000K, `#F0F7FF`):** Crisp, high-visibility clinical/retail illumination paired with bright glossy porcelain floor tiles — used for **pharmacies, hardware depots, optical outlets, sporting goods, and Anchor Department Stores**.
-- **2. Characters & Zombies (Megabonk × Zombieville 3D Stylized Contrast):**
-  - Survivors and zombies intentionally retain our charming **Megabonk × Zombieville 3D** stylized arcade look via `Assets/Shaders/ToonMallURP.shader` (3-step cel shading, subtle comic Fresnel silhouette rim darkening, sage-olive undead skin `#6b9e61`, grounded retro mall outfits in burgundy, faded denim, olive, mustard, and navy mall-cop, plus grounded contact shadows). Keeping actors stylized with dark comic outlines makes silhouettes pop cleanly off the glossy, realistic mall tiles!
-- **3. Exterior (Through the Double Glass Mall Doors — Evening Twilight Slate):**
-  - Camera backdrop and subtle exterior distance haze use **evening twilight slate** (`#334057` / `0.20, 0.25, 0.34`, subtle fog density `0.0036`) so looking outside the 4 Double Glass Entrance Doors feels like late-evening dusk while the brightly lit mall interior feels inviting and atmospheric — never pitch-black horror and never blinding cartoon pastel.
+- **1. Environment (Mall Architecture — Dead Rising 1 Glossy White Mega-Mall):**
+  - **Chunky Beveled Glossy White Ceramic Tiles (`Assets/Shaders/RealisticMallFloorURP.shader` & WebGL2 `MAT_GLOSSY_TILE`):** Clean glossy white ceramic base (`#f2f4f7` with subtle per-tile tonal micro-variation), crisp recessed dark-gray grout seams (`~4–5%` seam width), and **smooth beveled/chamfered tile edges** (`smoothstep` bevel ramp tilting the surface normal outward around every tile border so each tile catches crisp glossy edge highlights and feels physically chunky/thick).
+  - **Varied, Non-Repetitive Ceiling Light Reflections:** Replaces uniform repeating ceiling strip grids with world-space zone & cell hashing so reflections feel organic and architectural:
+    - **Grand Court Atrium:** Reflects broad, bright **skylight bays** (daylight sky-blue / warm-white glow).
+    - **4 Long Corridors:** Mixes varied fixture styles and spacings — rectangular light panels, warm pendant/soffit pools, **unlit/dark bays with ZERO overhead reflections**, and occasional dim/dead fixtures.
+  - **Bright-White 6000K Concourse Lighting & Clean Architectural Finishes:** Clean white overhead key lighting (`#f7fbff` / `0.97, 0.985, 1.00`, intensity `1.22`), balanced indoor ambient bounce (`0.44, 0.47, 0.52`), architectural plaster walls (`#d1d4d9` / `0.82, 0.83, 0.85`) trimmed with dark granite baseboards (`#2e333d` / `0.18, 0.20, 0.24`), and brushed-steel escalators with warm amber rails.
+  - **Distinct Store Personalities & Per-Store Interior Lighting (`StoreLightStyle`):** Every inline store archetype carries its own unmistakable facade/awning color, custom interior floor finish, `WarmWhite` (`~2900K`, `#FFE4B5`) vs. `BrightWhite` (`~6000K`, `#F0F7FF`) point light (`LightType.Point` + ceiling fixtures + `_LightTint`) spilling out doorways onto the glossy white concourse tiles, AND themed procedural interior props (Arcade cabinets, Toy blocks/shelves, Clothing racks/tables, Bookstore shelves, Record listening bins, Sports racks, Hardware warehouse racking, Pharmacy aisles, and Gated Gun/Armory tactical racks).
+- **2. Characters, Mini Cartoonish Weapons, VFX, Blood & Coins (Megabonk × Zombieville 3D Stylized Contrast):**
+  - Survivors, Romero zombies, chunky **mini cartoonish 3D hand weapons**, bullet/explosion VFX, juicy crimson **cartoon blood bursts & pooled floor splatter decals**, and **spinning gold XP coins** use our charming **Megabonk × Zombieville 3D** stylized arcade look (`Assets/Shaders/ToonMallURP.shader` — 3-step cel shading, subtle comic Fresnel silhouette rim darkening, sage-olive undead skin `#6b9e61`, grounded retro mall outfits, and grounded contact shadows) so silhouettes and combat juice pop crisply off the glossy white mall tiles!
+- **3. Exterior (Through All 4 Full-Width `24u` Exterior Glass Doors — Sunlit Daytime Parking Lot):**
+  - Outside every one of the 4 corridor-end exterior glass doors stretches a bright, visible **daytime exterior parking lot** — sunlit pale asphalt, yellow/white painted parking stall lines, concrete curb/sidewalk, colorful parked cartoon cars, lamp posts, distant greenery/horizon backdrop, and bright sunny daytime sky tint visible through the glass and open doorways. Zombies spawn out in the daytime lot and shamble inward, while the player is strictly trapped inside the mall!
 
 - **Canonical Palette & Shader Reference:**
   | Surface / Element | Color / Temperature | Shader & Readability Role |
   |---|---|---|
-  | **Concourse Terrazzo Floors** | `#c2c7cc` (`0.76, 0.78, 0.80`) | `LetThemEat/RealisticMallFloorURP` — glossy porcelain/terrazzo tiles, crisp grout seams, specular ceiling strip reflections. |
-  | **Grand Court Warm Stone Inlay** | `#ccc4b8` (`0.80, 0.77, 0.72`) | `LetThemEat/RealisticMallFloorURP` — polished warm stone hub anchored by 2-story columns and fountain pad. |
-  | **Architectural Plaster & Baseboards** | Plaster `#d1d4d9` + Granite `#2e333d` | Clean realistic mall wall contrast that frames store doorways and neon signage cleanly. |
+  | **Chunky Beveled Glossy White Tiles** | White `#f2f4f7` + Dark-Gray Grout | `LetThemEat/RealisticMallFloorURP` / `MAT_GLOSSY_TILE` — smoothstep normal-perturbed beveled tile edges, recessed `~4–5%` grout seams, non-repetitive zone/hash-varied skylight & corridor ceiling reflections. |
+  | **Grand Court Skylight Hub** | Glossy White / Warm Inlay + Daylight Reflections | Broad daylight skylight reflections anchored by 2-story columns and hoppable fountain pad. |
+  | **Architectural Plaster & Baseboards** | Plaster `#d1d4d9` + Granite `#2e333d` | Clean realistic mall wall contrast framing colorful store facades and marquees. |
   | **Brushed-Steel Escalators** | Steel `#3d4557` + **Warm Amber Rails** | Clear 1F ↔ 2F verticality landmarks along the outer atrium edges with zero camera occlusion. |
-  | **Per-Store `WarmWhite` (~2900K)** | `#FFE4B5` + warm wood/travertine tiles | Boutiques, cafes, skate shops, sneaker stores — cozy amber doorway light spill onto concourse tiles. |
-  | **Per-Store `BrightWhite` (~6000K)** | `#F0F7FF` + bright porcelain tiles | Pharmacies, hardware, optical, Anchor Department Stores — crisp retail white doorway spill. |
-  | **Evening Twilight Exterior** | `#334057` (`0.20, 0.25, 0.34`, fog `0.0036`) | Atmospheric dusk backdrop visible through the 4 Double Glass Mall Doors. |
-  | **Zombieville 3D Characters & Horde** | Sage-Olive Skin `#6b9e61` + retro outfits | `LetThemEat/ToonMallURP` — 3-step toon + comic silhouette rim + contact shadows popping sharply against realistic glossy floors. |
-  | **High-Contrast Glowing VFX** | Neon cyan, blazing orange, crimson | Storefront neon signage, muzzle flashes, Dragon's Breath fire pools, cyan **Store Chests**, and crimson **Anchor Risk Shrines**. |
+  | **Per-Store `WarmWhite` (~2900K)** | `#FFE4B5` + themed store floors | Clothing, Bookstores, Record Shops, Arcades, Toy Stores, Food Courts — warm doorway light spill & themed props. |
+  | **Per-Store `BrightWhite` (~6000K)** | `#F0F7FF` + themed store floors | Pharmacies, Hardware, Sports, Gated Gun/Armory, Anchor Dept Stores — crisp retail white doorway spill & themed props. |
+  | **Daytime Exterior Parking Lot** | Sunlit pale asphalt, yellow/white lines, daytime sky | Bright sunlit outdoor parking lot with parked cartoon cars & lamp posts visible through all 4 full-width `24u` exterior doors. |
+  | **Zombieville 3D Characters, Weapons & Horde** | Sage-Olive Skin `#6b9e61` + retro outfits + chunky weapons | `LetThemEat/ToonMallURP` — 3-step toon + comic silhouette rim + contact shadows popping sharply against glossy white tiles. |
+  | **Combat Juice, Blood & Gold XP Coins** | Starburst gold/orange/cyan tracers, crimson blood, spinning gold coins | Comic muzzle flashes, brass casings, layered cartoon explosions, crimson blood bursts & floor splatter decals, spinning gold XP coins. |
 
 - **Dual-Shader Rendering Contract (Unity 6 URP & WebGL2 Parity):**
-  1. **Glossy Mall Floors (`Assets/Shaders/RealisticMallFloorURP.shader`):** Used on Ground Floor concourses, Grand Court inlay, 2F Mezzanine Decks, and Store Interior Floors (`Shader "LetThemEat/RealisticMallFloorURP"`, fallback `Universal Render Pipeline/Lit` with `_Smoothness = 0.85f`, `_Metallic = 0.08f`). Supports `_BaseColor`, `_LightTint`, `_Smoothness`, `_TileScale`, `_CeilingStripIntensity`, URP additional point lights (`GetAdditionalLightsCount()` / `GetAdditionalLight`), `MixFog`, and `ShadowCaster`.
-  2. **Stylized Actors (`Assets/Shaders/ToonMallURP.shader`):** Used on survivors, GPU-instanced 1,000+ zombie hordes (`#pragma multi_compile_instancing`, per-instance `_BaseColor` via `MaterialPropertyBlock`), and chunky pickups — preserving 3-step toon shading, subtle comic silhouette rim darkening, and grounded contact shadows for crystal-clear jump/elevation depth.
-  3. **WebGL2 Parity (`WebPrototype/index.html`):** Mirrors the exact dual-look architecture — specular procedural porcelain/terrazzo floor tiles with ceiling strip reflections and warm/cool per-store doorway light spill under stylized toon characters, zombies, and contact shadows.
+  1. **Chunky Beveled Glossy White Mall Floors (`Assets/Shaders/RealisticMallFloorURP.shader`):** Used on Ground Floor concourses, Grand Court, 2F Mezzanine Decks, and Store Interior Floors (`Shader "LetThemEat/RealisticMallFloorURP"`, fallback `Universal Render Pipeline/Lit` with `_Smoothness = 0.85f`, `_Metallic = 0.08f`). Computes recessed grout seams, smoothstep edge-bevel normal perturbation for chunky tactile depth, and world-space zone/cell-hashed ceiling reflections (skylight bays, varied corridor panels, unlit dark bays), alongside `_BaseColor`, `_LightTint`, `_Smoothness`, `_TileScale`, URP additional point lights (`GetAdditionalLightsCount()` / `GetAdditionalLight`), `MixFog`, and `ShadowCaster`.
+  2. **Stylized Actors, Weapons & Coins (`Assets/Shaders/ToonMallURP.shader`):** Used on survivors, mini cartoonish 3D weapons, GPU-instanced 1,000+ zombie hordes (`#pragma multi_compile_instancing`, per-instance `_BaseColor` via `MaterialPropertyBlock`), spinning gold XP coins, and chunky pickups — preserving 3-step toon shading, subtle comic silhouette rim darkening, and grounded contact shadows.
+  3. **WebGL2 Parity (`WebPrototype/index.html`):** Mirrors the exact dual-look architecture — chunky beveled glossy white floor tiles (`MAT_GLOSSY_TILE`) with non-repetitive zone/hash ceiling reflections, themed store floors/props, sunlit daytime parking lots outside all 4 full-width doors, and stylized toon characters, mini cartoonish weapons, blood decals, and spinning gold XP coins.
 
 ---
 
@@ -75,18 +75,29 @@ The interface mirrors the game's cheeky cartoon-arcade energy while keeping the 
 
 ---
 
-## 2. Sprawling 2-Story Procedural Megamall (Woodfield Mall / Mall of America Scale)
-Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallScaleConfig` & `WebPrototype/index.html`) scaled to feel genuinely cavernous around the ~`1.8u`-tall survivor:
-- **Canonical Sprawling Mall Dimensions (`MallScaleConfig` / `getMallDimensions()`):**
-  - `HalfExtent` / `halfExtent`: **`118`** (`236 × 236` footprint; ~`1.6×` linear / ~`2.55×` playable floor area).
+## 2. Dead Rising 1 (Willamette Parkview) 2-Story Procedural Mega-Mall
+Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallScaleConfig` & `WebPrototype/index.html`) scaled to feel genuinely cavernous with long 4-way *Dead Rising* concourse corridors around the ~`1.8u`-tall survivor:
+- **Canonical Mega-Mall Dimensions (`MallScaleConfig` / `getMallDimensions()`):**
+  - `HalfExtent` / `halfExtent`: **`196`** (`392 × 392` sprawling footprint!) with **long corridors in all 4 cardinal directions** (North `+Z`, South `-Z`, East `+X`, West `-X` concourse wings stretching from the central Grand Court out to `±176`).
   - `Floor2Y` / `FLOOR2_Y`: **`8.8`** (nearly 2× Floor 1 ceiling clearance so the dynamic camera comfortably tracks underneath the 2nd floor).
   - `wellHalf`: **`18.0`** (`36 × 36` open central Grand Court atrium well).
   - `mezOuter`: **`31.0`** (`13u`-wide wrap-around 2nd-floor balconies).
   - `wingHalfW`: **`12.0`** (`24u`-wide grand concourse wings).
-  - Inline stores, Anchor Department Stores, 1F/2F Food Courts, fountain, planters, Double Glass Mall Doors, gated stores, Segway spawns, and chest/shrine/miniboss spawn distances scale proportionally; `MallNavGrid` uses `~2.2–2.5u` cells (~`100 × 100` fast flow-field grid) and the Mall Radar scales to `halfExtent = 118`.
+  - `exteriorDoorCount`: **`4`** (always present at all 4 corridor dead-ends) · `exteriorDoorSpan`: **`24.0`** (`wingHalfW * 2` — spanning the full width of each corridor!).
+  - Inline stores, side-branched Anchor Department Stores, 1F/2F Food Courts, fountain, planters, full-width Exterior Glass Doors + daytime parking lots, gated stores, Segway spawns, and chest/shrine/miniboss spawn distances scale proportionally; `MallNavGrid` scales cell size (`~3.4–3.8u`, `~108 × 108` fast flow-field grid; `~3.6f` in Unity) and the Mall Radar scales to `halfExtent = 196`.
 - **Floor 1 (`Y = 0`):**
   - **Grand Court Atrium & Center Fountain:** Massive `36 × 36` skylight hub anchored by 4 two-story support columns and a centerpiece **Grand Court Center Fountain** (hoppable stone border rim **`0.85u`**, shimmering translucent blue water basin, and center jet pillar). The rim blocks normal walking — players can **mild-hop straight over it** with `Space` to buy breathing room, while regular zombies clumsily **hobble and stumble over the rim** at reduced speed rather than getting cheesed! Survivors spawn cleanly outside the fountain rim.
-  - **4 Grand Randomized Concourse Wings (N/S/E/W, `24u` wide):** Sprawling hallways lined with proportionally scaled **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.) and **low decorative concourse planters/benches (`0.78u`)** that players can cleanly mild-hop over while regular zombies awkwardly stumble and clamber across them behind you.
+  - **4 Long Randomized Concourse Wings (N/S/E/W, `24u` wide, stretching to `±176`):** Long *Willamette Parkview* hallways lined with **low decorative concourse planters/benches (`0.78u`)** and personality-rich **enterable inline stores**, each capped at its far dead-end by a full-width `24u` exterior glass door bank opening onto the sunlit daytime parking lot.
+  - **Distinct Store Personalities & Themed Interior Props:** Every inline store archetype has unique facade trim, bold awning/marquee color, custom interior floor finish, lighting warmth (`WarmWhite` `~2900K` vs. `BrightWhite` `~6000K`), AND themed procedural interior props:
+    - **Arcade (`ARCADE` / `PIXEL PALACE`):** Dark neon carpet, vibrant cyan/magenta trim, rows of glowing arcade cabinets with screens.
+    - **Toy Store (`TOY PLANET` / `KIDZ ZONE`):** Sunny yellow/red facade, bright colorful checkerboard floor, chunky toy shelves & giant stacked blocks.
+    - **Clothing / Boutique (`THREADS` / `DENIM CO.`):** Warm wood/cream boutique floor, warm 2900K light, clothing racks & folded-shirt display tables.
+    - **Bookstore (`PAGES & BREW` / `BOOK NOOK`):** Warm walnut floor, rich forest-green/burgundy facade, tall wood bookshelves + reading table.
+    - **Record / Music Shop (`VINYL VAULT`):** Retro purple/amber trim, listening-bin tables & poster wall panels.
+    - **Sports & Outdoors (`MALL SPORTS` / `PRO GEAR`):** Crisp green/white sports court floor, gear racks & display islands.
+    - **Hardware (`HARDWARE PLUS`):** Industrial orange/steel facade, concrete floor, tall orange warehouse racking.
+    - **Pharmacy (`MALL PHARMACY`):** Crisp mint/white clinical tile, bright 6000K light, pharmacy counter & medicine aisles.
+    - **Gated Gun / Armory / Pawn (`GUNS & AMMO`, `PAWN & FIREARMS`, `SURPLUS ARMORY`):** Behind `360 HP` destructible security shutters, dark slate/amber tactical counters, weapon display racks, and 3× chests.
   - **Doorway Funnel Risk/Reward:** Every inline store holds a glowing cyan **Store Chest** tucked in the back (rolling mostly slot-free **Small Stackable Pickups** with a rare chance of a weapon/item/upgrade, while XP level-ups still draft weapons/items and Minibosses drop 3-choice crates). Ducking inside funnels the chasing horde straight through the storefront doorway — blast through, hop over concourse planters or the fountain rim, or slide out!
 - **Floor 2 (`Y = 8.8`):**
   - **Wrap-Around Mezzanine Balcony Ring (`wellHalf = 18.0` → `mezOuter = 31.0`) & Glass Railings (`0.92u`):** Wide `13u` upper balconies overlook the Grand Court and house **2F North & South Overlook Kiosk** chests plus the 2F Food Court. Inner atrium edges are lined with **`0.92u` glass balcony railings** (with clean gaps at the 4 escalator landings) so players cannot accidentally walk off Floor 2 — bailing straight down to Floor 1 requires a deliberate `Space` hop over the railing.
@@ -94,7 +105,7 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallSca
   - **Zero-Occlusion Rule (Escalators & 2F Geometry Never Block Player View):**
     1. On Floor 1, the dynamic camera tracks **below `FLOOR2_Y`**, keeping the 2nd-floor deck cleanly overhead.
     2. An explicit **camera→player sightline occlusion check** tracks all escalator and 2F deck/railing geometry — any escalator or 2F piece intersecting the camera→player segment (or overhanging directly between camera and player on Floor 1) is dynamically **hidden/faded/culled** so the survivor and nearby zombies remain 100% unobstructed at all times.
-- **Mall Radar (Compact Minimap):** Scaled to `halfExtent = 118` inside a compact chunky `4px` ink frame (no header bar); displays inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), dedicated Food Court zones with bright green finite food markers (vanishing permanently once eaten), parked Segways, and the locked West-wing Backrooms door (yellow).
+- **Mall Radar (Compact Minimap):** Scaled to `halfExtent = 196` inside a compact chunky `4px` ink frame (no header bar); displays inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), all 4 Full-Width Exterior Glass Doors (translucent sky-blue/white when closed, pulsing crimson when breached), dedicated Food Court zones with bright green finite food markers (vanishing permanently once eaten), parked Segways, and the locked West-wing Backrooms door (yellow).
 
 ---
 
@@ -139,7 +150,7 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallSca
   | **Pause** | **`Esc` / `P`** | **`Start / Menu`** *(button 9)* |
 - **Data-Driven Control Tunables & Debug Helpers:**
   - Tunables (in config/data, never hard-coded): `autoConeHalfAngleDeg = 90`, `autoTargetRange = weapon.range`, `autoSpreadTargets = true`, `triggerThreshold = 0.3`, `aimDeadzone = 0.25`, `showAutoCone = true`, default `aimMode = AUTO`, `manualAutoFire = false`.
-  - Debug helpers: WebGL2 `window.__LTE_DEBUG__` exposes `setAimMode('AUTO'|'MANUAL')`, `setManualAutoFire(bool)`, `getControls()` (`{aimMode, manualAutoFire, facing, aim, firing, autoTargetIds}`), optional `setFakeGamepad(state)`, plus `getMallDimensions()`, `getCameraState()`, and `getZombieSpeeds()`; Unity 6 exposes matching `Debug*` methods (`DebugGetMallDimensions`, `DebugGetCameraState`, `DebugGetZombieSpeeds`, etc.) on `GameManager`.
+  - Debug helpers: WebGL2 `window.__LTE_DEBUG__` exposes `setAimMode('AUTO'|'MANUAL')`, `setManualAutoFire(bool)`, `getControls()` (`{aimMode, manualAutoFire, facing, aim, firing, autoTargetIds}`), optional `setFakeGamepad(state)`, plus `getMallDimensions()` (`halfExtent: 196`, `exteriorDoorCount: 4`, `exteriorDoorSpan: 24`), `getExteriorDoors()`, `getXpCoins()` (with `getXpGems` alias), `getBloodDecals()`, `getCameraState()`, and `getZombieSpeeds()`; Unity 6 exposes matching `Debug*` methods (`DebugGetMallDimensions`, `DebugGetExteriorDoors`, `DebugGetXpCoins`, `DebugGetBloodDecals`, `DebugGetCameraState`, `DebugGetZombieSpeeds`, etc.) on `GameManager`.
 - **Grounded Hop & Escalator Slide:**
   - **`Space` / `A` — Mild Grounded Hop:** Single low, crisp hop (~`1.38` units apex; `vy = 8.8`, gravity `28`, `0` extra jumps by default on all 4 survivors) engineered to vault low mall obstacles cleanly — the **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2nd-floor balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics.
   - **`Shift` / `Ctrl` / `B`** — Slope-boosted Escalator Slide (safe high-speed 2F → 1F descent).
@@ -235,8 +246,17 @@ Each catalyst item grants a small standalone passive stat so it is never dead we
 8. **Bed Bugs** *(Chastity Belt catalyst)* — jar of cartoon bugs icon.
 9. **Guns Trikimbo** *(Brass Knuckles weapon catalyst)* — crude *MW2* Xbox 360 game box parody icon; 3rd gut arm copying an equipped weapon.
 
-### Dual-Wielding Hands, `Guns Trikimbo` (3rd Gut Arm) & `Guns Goro` (4 Arms!)
-- **Dual-Wielding 3D Hands:** Weapon Slot 1 (`weapons[0]`) is visibly held in the survivor's **Right Hand** and Weapon Slot 2 (`weapons[1]`) in the **Left Hand** — even absurd pairings like a **Shotgun** in one hand and a **Sniper** or **Flame Thrower** in the other! Distinct 3D weapon silhouettes (with fiery/glowing HackJob accents when evolved) fire projectiles and muzzle flashes strictly from each hand's **own 3D barrel position**.
+### Dual-Wielding Mini Cartoonish 3D Weapons, `Guns Trikimbo`, `Guns Goro`, Combat VFX, Cartoon Blood & Spinning Gold XP Coins
+- **Dual-Wielding Mini Cartoonish 3D Hand Weapons:** Weapon Slot 1 (`weapons[0]`) is visibly held in the survivor's **Right Hand** and Weapon Slot 2 (`weapons[1]`) in the **Left Hand** — even absurd pairings like a **Shotgun** in one hand and a **Sniper** or **Flame Thrower** in the other! All **9 base weapons + 5 weapon HackJobs** feature chunky, exaggerated, instantly readable arcade 3D silhouettes (fat double-wide shotgun barrel & pump, stubby thick pistol with oversized slide, gleaming chunky gold brass knuckles, oversized scope sniper / twin-barrel Barrette, chunky tactical AR, stubby drum SMG, fat rotary grenade launcher / China Lake with star decals, bright red cartoon flamethrower canister + nozzle, chunky padlocked Chastity Belt ring, glowing Dragon's Breath & Horde Hoover vacuum-nozzle) and fire projectiles and muzzle flashes strictly from each hand's **own 3D barrel position**.
+- **Bullet & Explosion VFX:**
+  - Bright comic **muzzle flash starburst** at the barrel tip on every shot + tiny **ejecting brass shell casings** (for ballistic guns).
+  - Stretched glowing **bullet tracer streaks** color-coded by weapon/HackJob (gold ballistic, hot orange Dragon's Breath / Pistol +PP, cyan-white sniper rail streak, spinning silver stars for Metal of Honor).
+  - Layered **cartoon explosions** (Grenade Launcher, Pistol +PP, Metal of Honor): bright core flash sphere + expanding shockwave ring + chunky rising white/orange comic smoke puffs + micro screen-shake.
+- **Cartoon Blood Bursts & Pooled Floor Splatter Decals:**
+  - Juicy crimson/scarlet **blood droplet bursts** on zombie hits and kills (chunky comic particles rather than muddy dust).
+  - Lingering dark-red **cartoon blood splatter decals** on the glossy white mall tiles (pooled, capped, and fading cleanly alongside the olive-green 2F railing pancake splats; inspectable via `getBloodDecals()` / `DebugGetBloodDecals`).
+- **Spinning Gold XP Coins (Replacing Diamond XP Gems):**
+  - Zombies drop chunky **spinning gold XP coins** (round flat disc with metallic gold rim + bright highlight glint) that pop upward in a short cartoon arc on spawn, spin on the glossy floor, and magnet-zip into the player with a crisp **`AudioSynth.PlayCoinClink()`** / coin-clink synth SFX (`getXpCoins()` / `DebugGetXpCoins`, preserving `getXpGems` alias for backward compatibility).
 - **`Guns Trikimbo` (`Good` / Blue Item):**
   - **3D Visual:** Sprouts a **3rd arm straight out of the survivor's gut/belly**, holding and firing a copied 3D weapon from its gut-arm barrel (`+8%` bonus extra-arm damage per level on an independent shot timer).
   - **Exact Copy & Scaling Logic (`getTrikimboTarget()`):**
@@ -262,24 +282,27 @@ Each catalyst item grants a small standalone passive stat so it is never dead we
 ---
 
 ## 6. Large Anchor Department Stores & High-Risk Ambush Shrines
-Inspired by sprawling anchor stores like **SEARS** and **JCPenney** anchoring North & South wings:
-- **Layout:** Wide 8.5m entrance, cavernous showroom floor, twin interior display pillars for looping/cover, a standard **Store Chest** on the left, and a glowing crimson **Anchor Risk Shrine** on the right.
-- **Risk/Reward Loop:** Stepping into the **Anchor Risk Shrine** immediately triggers `HordeManager.SpawnAnchorAmbush` — unleashing a 24-zombie elite wave (heavy on Mall Cops & Joggers) plus a **Miniboss** right inside the department store.
+Inspired by sprawling anchor stores like **SEARS** and **JCPenney**, **2 Anchor Department Stores** branch cleanly **off the sides** of the long concourse corridors via wide side archways so they **NEVER replace or block** any of the 4 exterior corridor-end glass doors:
+- **Layout:** Wide side archway entrance, cavernous showroom floor, twin interior display pillars for looping/cover, a standard **Store Chest** on the left, and a glowing crimson **Anchor Risk Shrine** on the right.
+- **Risk/Reward Loop:** Stepping into the **Anchor Risk Shrine** immediately triggers `HordeManager.SpawnAnchorAmbush` — unleashing a 24-zombie elite wave (heavy on Mall Cops & Lurchers) plus a **Miniboss** right inside the department store.
 - **Payout:** Immediate bonus Store Chest plus the Miniboss's **Golden Supply Crate** (high HackJob / `Oh wow.` drop weight).
 - *Future expansion (`T-002` in `AGENT_COMMS/BOARD.md`):* Add 4 distinct anchor themes (Lawn & Garden, Retro Electronics, Toy Megastore, Sporting Goods Lodge) with unique ambush twists.
 
 ---
 
-## Dead-End Double Glass Mall Doors & Escalating Breach Challenge
-At every dead-end concourse exit of the mall (**East & West wing dead ends**, plus **two exterior side mall vestibules** — **4 Double Glass Entrance Door sets total**), real-mall glass entrance doors hold back an impatient exterior horde:
-- **Real-Mall Double Glass Doors:** Translucent tinted double glass panels set in metallic frames with horizontal aluminum push-bars and an exterior vestibule pocket directly behind the glass.
-- **Visible Banging Horde Behind the Glass:** While a door remains closed, a packed crowd of **12–16 zombies** presses directly against the exterior glass — visibly lunging, rocking, and banging on the panels with subtle periodic door rattle. They cannot enter until the player opens the door.
-- **Breach Interaction (`[F]` Key / Clickable WebPrototype Prompt):** Approaching a closed Double Glass Door and pressing **`[F]`** (or clicking the breach prompt in `WebPrototype/index.html`) swings/bursts both glass panels open with a loud shatter/alarm cue, unleashes the trapped banging horde directly into the mall, and permanently converts that vestibule into an **Active Breach Spawner**.
+## 4 Always-Present Full-Width `24u` Exterior Glass Doors, Daytime Exterior & Strict One-Way Player-Trapped Threshold
+At the far dead end of **ALL 4 cardinal corridors** (**North `+Z`**, **South `-Z`**, **East `+X`**, **West `-X`** — **always 4 full-width exterior doors total**, never replaced by Anchor stores), massive *Dead Rising* Entrance Plaza commercial glass banks hold back an impatient exterior horde:
+- **Full Corridor-Width Commercial Glass Entrance Banks (`exteriorDoorSpan = 24.0u = wingHalfW * 2`):** Each entrance spans the **entire `24u` width of the corridor**, built from tall aluminum-framed commercial double-glass panels, brushed steel mullions, push-bars, and an exterior vestibule canopy.
+- **Visible Sunlit Daytime Exterior Parking Lot:** Outside every one of the 4 full-width exterior glass doors stretches a bright sunlit **daytime exterior parking lot** — pale sunlit asphalt, yellow/white painted parking stall lines, concrete curb/sidewalk, colorful parked cartoon cars, lamp posts, distant greenery/horizon backdrop, and bright sunny daytime sky visible right through the glass and open doorways.
+- **Strict One-Way Player-Trapped Threshold (Core Invariant):**
+  - **Zombies** spawn out in the daytime parking lot, press & bang across the entire `24u`-wide glass before breach, and shamble **into** the mall freely once the doors are opened.
+  - **The Player (and Mall Cop Segways) can NEVER exit the mall**, even when exterior glass doors are wide open! A permanent **player-only invisible threshold blocker** sits right along each exterior door's inner edge (`±doorThreshold`) and is enforced in both on-foot player and Segway movement/wall resolution.
+- **Breach Interaction (`[F]` Key / Clickable WebPrototype Prompt):** Approaching a closed exterior glass bank and pressing **`[F]`** (or clicking the breach prompt in `WebPrototype/index.html`) swings/bursts the full `24u` bank open with a loud shatter/alarm cue, unleashes a *Dead Rising* Entrance Plaza flood down the long corridor, and permanently converts that entrance into an **Active Breach Spawner**.
 - **Escalating Risk/Reward Scaling (`doorsBreached`: `0/4` → `1/4` → `2/4` → `3/4` → `4/4`):**
-  - **Escalating Challenge (per breached door):** `+45%` spawn rate, `+95` max active zombie cap, higher Jogger/Mall Cop ratio, and periodic breach surges pouring out of every open door.
+  - **Escalating Challenge (per breached door):** `+45%` spawn rate, `+95` max active zombie cap, higher Lurcher/Mall Cop ratio, and periodic breach surges pouring inward from the daytime parking lot through every open door.
   - **Escalating Reward (per breached door):** `+25%` XP Gain, `+15%` Luck, and an immediate bonus **Breach Supply Crate** dropped right inside the entrance.
   - **All 4 Doors Breached (`4/4` Max-Difficulty Moment):** Unleashes the dramatic full-screen thick-ink comic impact banner **`LET. THEM. EAT. LEEEEEADDDDD`** (`~3.5s` + screen shake + audio stinger) — the sole place the catchphrase fires in the UI!
-- **Mall Radar:** Marks closed Double Glass Doors in **translucent sky-blue/white** and breached doors in **pulsing crimson**.
+- **Mall Radar:** Marks closed Full-Width Exterior Glass Doors in **translucent sky-blue/white** and breached doors in **pulsing crimson**.
 
 ---
 
@@ -332,18 +355,18 @@ The mall horde channels classic George A. Romero (*Dawn of the Dead*) — slow, 
     - **Ankle-Biter / Small:** `2.2 – 2.7 u/s`
     - **Minibosses:** `1.9 – 2.6 u/s` *(unstoppable slow juggernauts)*
   - **Shambling Gait Animation:** Slower, heavier side-to-side sway, forward-reaching arms, and slight uneven foot-drag bob so zombies unmistakably *shamble* and lurch toward the player.
-  - **Relentless Horde Pressure:** Active horde caps are bumped by `~+20%` with zone-aware spawning around the survivor's current mall wing/zone (including offscreen and wing spawns) so the sprawling `236 × 236` megamall always feels teeming with encroaching crowds.
+  - **Relentless Horde Pressure:** Active horde caps are bumped by `~+20%` with zone-aware spawning around the survivor's current mall wing/zone (including offscreen, wing, and daytime parking-lot spawns through breached exterior doors) so the sprawling `392 × 392` mega-mall always feels teeming with encroaching crowds.
 - **Clumsy Low-Wall Hobble & Stumble (Floor 1):**
   - Regular (non-boss) zombies no longer get permanently cheesed behind low Floor 1 walls (**Grand Court Fountain border `0.85u`** and **concourse planters `0.78u`**). Floor 1 flow-field baking (`MallNavGrid` / `buildNavGrid`) skips low obstacles so zombies steer directly up to them.
-  - On contact (when `StumbleCooldown <= 0`), regular zombies trigger a clumsy **hobble & stumble clamber** (`StumbleTimer = 0.52s`, `StumbleCooldown = 1.1s`, `VerticalVel = 5.4`, brief **`0.55x` horizontal slowdown**, exaggerated forward-pitch wobble animation) — so hopping low walls buys crisp breathing room rather than breaking zombie AI. Full-height store walls, outer mall walls, intact Double Glass Doors, and intact Security Shutters always block zombies cleanly.
+  - On contact (when `StumbleCooldown <= 0`), regular zombies trigger a clumsy **hobble & stumble clamber** (`StumbleTimer = 0.52s`, `StumbleCooldown = 1.1s`, `VerticalVel = 5.4`, brief **`0.55x` horizontal slowdown**, exaggerated forward-pitch wobble animation) — so hopping low walls buys crisp breathing room rather than breaking zombie AI. Full-height store walls, outer mall walls, intact Exterior Glass Doors, and intact Security Shutters always block zombies cleanly.
 - **2nd-Floor Balcony Railing Divers & Floor 1 SPLAT Deaths:**
   - Roughly **~1/3 (`34%`) of regular zombies** spawn flagged as **`RailingDiver`** (`railingDiver`).
   - When the player hops over a **2nd-floor balcony railing (`0.92u`)** down to Floor 1 (`y < 2.2`), `RailingDiver` zombies chasing on Floor 2 (`FLOOR2_Y = 8.8`) dumbly **stumble straight over the railing** after you (`FallingFrom2F = true`, `StumbleTimer = 0.9s`, `VerticalVel = 3.2`, outward tumble impulse into the atrium) and **spin head-over-heels in mid-air**.
-  - On impact with Floor 1 (`floorY < 1.5`), tumbling zombies **SPLAT flat** — **instant death** that **counts as a kill and drops XP**, fires a juicy cartoon pancake-splat crunch (`AudioSynth.PlayBigSplat()` / `SFX.bigSplat()`), and leaves a flat olive-green **cartoon splat decal** fading over ~7 seconds (plus splat particles & floating **`SPLAT!`** text in WebGL2).
+  - On impact with Floor 1 (`floorY < 1.5`), tumbling zombies **SPLAT flat** — **instant death** that **counts as a kill and drops a spinning gold XP coin**, fires a juicy cartoon pancake-splat crunch (`AudioSynth.PlayBigSplat()` / `SFX.bigSplat()`), and leaves a flat olive-green **cartoon splat decal** fading over ~7 seconds alongside the pooled dark-red **cartoon blood splatter decals** left by combat hits & kills (plus splat particles & floating **`SPLAT!`** text in WebGL2).
   - The remaining **~2/3 of regular zombies** and **all Minibosses** stay blocked by 2F railings and route safely down the 4 escalators to hunt you down.
 - **Unity 6 & WebGL2 Implementation Symbols:**
-  - **Unity 6:** `RomeroZombieConfig`, `WallBox.IsLowObstacle`, `WallBox.IsRailing`, `MallGenerator.ResolveWallsXZ(...)` overload (`ignoreLowObstacles`/`ignoreRailings`/`hitLowObstacle`/`hitRailing`), `ZombieUnit.StumbleTimer` / `StumbleCooldown` / `VerticalVel` / `FallingFrom2F` / `RailingDiver`, pooled GPU-instanced `SplatDecal` (`MaxSplats = 48`), and `AudioSynth.PlayBigSplat()`.
-  - **WebGL2 (`WebPrototype/index.html`):** `ROMERO_ZOMBIE_CONFIG`, `w.isLowObstacle`, `w.isRailing`, `railingDiver`, `fallingFrom2F`, `stumbleTimer`, `stumbleCooldown`, `splatDecals`, and `SFX.bigSplat()`.
+  - **Unity 6:** `RomeroZombieConfig`, `WallBox.IsLowObstacle`, `WallBox.IsRailing`, `MallGenerator.ResolveWallsXZ(...)` overload (`ignoreLowObstacles`/`ignoreRailings`/`hitLowObstacle`/`hitRailing`), `ZombieUnit.StumbleTimer` / `StumbleCooldown` / `VerticalVel` / `FallingFrom2F` / `RailingDiver`, pooled GPU-instanced `SplatDecal` (`MaxSplats = 48`) & pooled floor blood decals, and `AudioSynth.PlayBigSplat()`.
+  - **WebGL2 (`WebPrototype/index.html`):** `ROMERO_ZOMBIE_CONFIG`, `w.isLowObstacle`, `w.isRailing`, `railingDiver`, `fallingFrom2F`, `stumbleTimer`, `stumbleCooldown`, `splatDecals`, `bloodDecals`, and `SFX.bigSplat()`.
 
 ---
 
