@@ -8,7 +8,7 @@
 ## 1. Pillars & Tone
 - **Realistic Glossy 90s Megamall × Stylized Arcade Chaos:** Polished porcelain/terrazzo concourse floors reflecting bright-white 6000K overhead lighting, clean architectural plaster walls with dark granite baseboards, distinct Warm White vs. Bright White per-store interiors spilling onto glossy tiles, and charming Megabonk × Zombieville 3D stylized survivors & zombies popping sharply against an evening twilight exterior.
 - **Grounded 3D Movement & Verticality:** Crisp single **Mild Hop (`Space`)** vaulting over low mall obstacles (Grand Court fountain rim, concourse planters/benches, and 2F glass railings), slope-boosted escalator slides, and tactical Floor 2 → Floor 1 balcony drops carrying real **Fall Damage** risk.
-- **Accessible Auto-Aim & Crisp Twin-Stick Gunplay (Unlimited Ammo):** Switch seamlessly between **`AUTO AIM`** (closest-first targeting inside a `180°` forward cone) and true **`MANUAL TWIN-STICK`** 360° aiming & firing (with optional Auto-Fire) from an elevated overhead perspective — with **unlimited ammo on every weapon** (no reloads or ammo pickups) so positioning, kiting, and doorway choke-points stay crisp and relentless.
+- **Accessible Auto-Aim & Crisp Twin-Stick Gunplay (Unlimited Ammo):** Switch seamlessly between **`AUTO AIM`** (closest-first targeting inside a `180°` forward cone) and true **`MANUAL TWIN-STICK`** 360° aiming & firing (with optional Auto-Fire) from a **dynamic below-2F camera** — with **unlimited ammo on every weapon** (no reloads or ammo pickups) so positioning, kiting, and doorway choke-points stay crisp and relentless.
 - **Jury-Rigged "HackJob" Escalation (Survivor.io DNA):** Start with grounded hardware/mall-armory weapons; duct-tape mall catalysts onto them to evolve absurd, screen-melting contraptions.
 
 ---
@@ -16,7 +16,7 @@
 ## Art Direction: Realistic Glossy Mall × Megabonk × Zombieville 3D
 > **Canonical Visual Guide** (supersedes earlier muted-dusk floor values across both Unity 6 URP and `WebPrototype/index.html`).
 
-Our visual identity hinges on a deliberate **Realistic Environment × Stylized Character Contrast** — grounded architectural polish inside a brightly lit real-world megamall, framed by an evening twilight exterior through the Double Glass Doors, so every stylized survivor, zombie pack, doorway spill, and combat VFX reads effortlessly at 48° overhead camera pitch:
+Our visual identity hinges on a deliberate **Realistic Environment × Stylized Character Contrast** — grounded architectural polish inside a brightly lit real-world megamall, framed by an evening twilight exterior through the Double Glass Doors, so every stylized survivor, zombie pack, doorway spill, and combat VFX reads effortlessly through our dynamic below-2F camera:
 
 - **1. Environment (Mall Architecture — Realistic Glossy Shopping Mall):**
   - **Glossy Porcelain & Terrazzo Tiles (`Assets/Shaders/RealisticMallFloorURP.shader`):** Crisp recessed grout seams, subtle per-tile tonal variation, fine terrazzo stone speckle, and Blinn-Phong + Schlick Fresnel specular reflections catching both the bright-white overhead directional light and a procedural grid of fluorescent mall ceiling strip lights (`_CeilingStripIntensity`).
@@ -36,7 +36,7 @@ Our visual identity hinges on a deliberate **Realistic Environment × Stylized C
   | **Concourse Terrazzo Floors** | `#c2c7cc` (`0.76, 0.78, 0.80`) | `LetThemEat/RealisticMallFloorURP` — glossy porcelain/terrazzo tiles, crisp grout seams, specular ceiling strip reflections. |
   | **Grand Court Warm Stone Inlay** | `#ccc4b8` (`0.80, 0.77, 0.72`) | `LetThemEat/RealisticMallFloorURP` — polished warm stone hub anchored by 2-story columns and fountain pad. |
   | **Architectural Plaster & Baseboards** | Plaster `#d1d4d9` + Granite `#2e333d` | Clean realistic mall wall contrast that frames store doorways and neon signage cleanly. |
-  | **Brushed-Steel Escalators** | Steel `#3d4557` + **Warm Amber Rails** | Clear 1F ↔ 2F verticality landmarks cutting cleanly across the glossy atrium. |
+  | **Brushed-Steel Escalators** | Steel `#3d4557` + **Warm Amber Rails** | Clear 1F ↔ 2F verticality landmarks along the outer atrium edges with zero camera occlusion. |
   | **Per-Store `WarmWhite` (~2900K)** | `#FFE4B5` + warm wood/travertine tiles | Boutiques, cafes, skate shops, sneaker stores — cozy amber doorway light spill onto concourse tiles. |
   | **Per-Store `BrightWhite` (~6000K)** | `#F0F7FF` + bright porcelain tiles | Pharmacies, hardware, optical, Anchor Department Stores — crisp retail white doorway spill. |
   | **Evening Twilight Exterior** | `#334057` (`0.20, 0.25, 0.34`, fog `0.0036`) | Atmospheric dusk backdrop visible through the 4 Double Glass Mall Doors. |
@@ -50,21 +50,36 @@ Our visual identity hinges on a deliberate **Realistic Environment × Stylized C
 
 ---
 
-## 2. 2-Story Procedural Megamall (Woodfield Mall / Mall of America Vibe)
-Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebPrototype/index.html`):
+## 2. Sprawling 2-Story Procedural Megamall (Woodfield Mall / Mall of America Scale)
+Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallScaleConfig` & `WebPrototype/index.html`) scaled to feel genuinely cavernous around the ~`1.8u`-tall survivor:
+- **Canonical Sprawling Mall Dimensions (`MallScaleConfig` / `getMallDimensions()`):**
+  - `HalfExtent` / `halfExtent`: **`118`** (`236 × 236` footprint; ~`1.6×` linear / ~`2.55×` playable floor area).
+  - `Floor2Y` / `FLOOR2_Y`: **`8.8`** (nearly 2× Floor 1 ceiling clearance so the dynamic camera comfortably tracks underneath the 2nd floor).
+  - `wellHalf`: **`18.0`** (`36 × 36` open central Grand Court atrium well).
+  - `mezOuter`: **`31.0`** (`13u`-wide wrap-around 2nd-floor balconies).
+  - `wingHalfW`: **`12.0`** (`24u`-wide grand concourse wings).
+  - Inline stores, Anchor Department Stores, 1F/2F Food Courts, fountain, planters, Double Glass Mall Doors, gated stores, Segway spawns, and chest/shrine/miniboss spawn distances scale proportionally; `MallNavGrid` uses `~2.2–2.5u` cells (~`100 × 100` fast flow-field grid) and the Mall Radar scales to `halfExtent = 118`.
 - **Floor 1 (`Y = 0`):**
-  - **Grand Court Atrium & Center Fountain:** Central skylight hub anchored by 4 two-story support columns and a centerpiece **`5.6 × 5.6` Grand Court Center Fountain** (stone border rim **`0.85u`**, shimmering translucent blue water basin, and center jet pillar). The rim blocks normal walking — players can **mild-hop straight over it** with `Space` to buy breathing room, while regular zombies clumsily **hobble and stumble over the rim** at reduced speed rather than getting cheesed! Survivors spawn cleanly outside the fountain rim.
-  - **4 Randomized Concourse Wings (N/S/E/W):** Variable-length hallways lined with **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.) and **4–6 low decorative concourse planters/benches (`0.78u`)** that players can cleanly mild-hop over while regular zombies awkwardly stumble and clamber across them behind you.
+  - **Grand Court Atrium & Center Fountain:** Massive `36 × 36` skylight hub anchored by 4 two-story support columns and a centerpiece **Grand Court Center Fountain** (hoppable stone border rim **`0.85u`**, shimmering translucent blue water basin, and center jet pillar). The rim blocks normal walking — players can **mild-hop straight over it** with `Space` to buy breathing room, while regular zombies clumsily **hobble and stumble over the rim** at reduced speed rather than getting cheesed! Survivors spawn cleanly outside the fountain rim.
+  - **4 Grand Randomized Concourse Wings (N/S/E/W, `24u` wide):** Sprawling hallways lined with proportionally scaled **enterable inline stores** (`HARDWARE DEPOT`, `SPORTING GOODS`, `SNEAKER PALACE`, `ARCADE 99`, `PAINT & AUTO`, `COFFEE ROASTERS`, etc.) and **low decorative concourse planters/benches (`0.78u`)** that players can cleanly mild-hop over while regular zombies awkwardly stumble and clamber across them behind you.
   - **Doorway Funnel Risk/Reward:** Every inline store holds a glowing cyan **Store Chest** tucked in the back (rolling mostly slot-free **Small Stackable Pickups** with a rare chance of a weapon/item/upgrade, while XP level-ups still draft weapons/items and Minibosses drop 3-choice crates). Ducking inside funnels the chasing horde straight through the storefront doorway — blast through, hop over concourse planters or the fountain rim, or slide out!
-- **Floor 2 (`Y = 4.6`):**
-  - **Wrap-Around Mezzanine Balcony Ring & Glass Railings (`0.92u`):** Overlooks the entire Grand Court, housing **2F North & South Overlook Kiosk** chests. Inner atrium edges are lined with **`0.92u` glass balcony railings** (with clean gaps at the 4 escalator landings) so players cannot accidentally walk off Floor 2 — bailing straight down to Floor 1 requires a deliberate `Space` hop over the railing.
-  - **4 Criss-Cross Sloped Escalators:** Connect Floor 1 ↔ Floor 2 along `+Z`, `-Z`, `+X`, and `-X`. Players can slide down escalators for safe, massive speed boosts or deliberately hop over upper railings to break pursuit at the cost of tactical **2F Fall Damage**; zombies also climb escalators to corner campers.
-- **Mall Radar (HUD):** Displays `1F` / `2F` floor badge, `DOORS BREACHED: X/4` tracker, inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), dedicated Food Court zones with bright green finite food markers (vanishing permanently once eaten), and the locked West-wing Backrooms door (yellow).
+- **Floor 2 (`Y = 8.8`):**
+  - **Wrap-Around Mezzanine Balcony Ring (`wellHalf = 18.0` → `mezOuter = 31.0`) & Glass Railings (`0.92u`):** Wide `13u` upper balconies overlook the Grand Court and house **2F North & South Overlook Kiosk** chests plus the 2F Food Court. Inner atrium edges are lined with **`0.92u` glass balcony railings** (with clean gaps at the 4 escalator landings) so players cannot accidentally walk off Floor 2 — bailing straight down to Floor 1 requires a deliberate `Space` hop over the railing.
+  - **4 Zero-Occlusion Criss-Cross Sloped Escalators (`0 → 8.8`):** Placed cleanly along the **outer corners/edges** of the enlarged `wellHalf = 18.0` atrium well spanning `0 → FLOOR2_Y (8.8)`. Players can slide down escalators for safe, massive speed boosts or deliberately hop over upper railings to break pursuit at the cost of capped tactical **2F Fall Damage**; zombies also climb escalators to corner campers.
+  - **Zero-Occlusion Rule (Escalators & 2F Geometry Never Block Player View):**
+    1. On Floor 1, the dynamic camera tracks **below `FLOOR2_Y`**, keeping the 2nd-floor deck cleanly overhead.
+    2. An explicit **camera→player sightline occlusion check** tracks all escalator and 2F deck/railing geometry — any escalator or 2F piece intersecting the camera→player segment (or overhanging directly between camera and player on Floor 1) is dynamically **hidden/faded/culled** so the survivor and nearby zombies remain 100% unobstructed at all times.
+- **Mall Radar (HUD):** Scaled to `halfExtent = 118`; displays `1F` / `2F` floor badge, `DOORS BREACHED: X/4` tracker, inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), dedicated Food Court zones with bright green finite food markers (vanishing permanently once eaten), parked Segways, and the locked West-wing Backrooms door (yellow).
 
 ---
 
-## 3. Camera, Control Styles (`AUTO AIM` & `MANUAL TWIN-STICK`), Gamepad, No-Ammo Rule & Grounded Hop Movement
-- **Elevated Above-Player Camera:** Angled ~`48°` pitch above the survivor so both stories, escalator sightlines, and incoming doorways stay readable. Rotate yaw freely with **`Q` / `E`**, **Right-Mouse Drag**, or gamepad **`LB` / `RB`**.
+## 3. Dynamic Below-2F Camera, Control Styles (`AUTO AIM` & `MANUAL TWIN-STICK`), Gamepad, No-Ammo Rule & Grounded Hop Movement
+- **Dynamic Below-2F Camera (`CAMERA_CONFIG` in WebGL2 / `CameraConfig` in Unity):**
+  - Replaces the old static overhead boom with a smoothly damped, height-aware camera tuned for the `FLOOR2_Y = 8.8` sprawling mall:
+    - **Floor 1 Under/Near 2F Overhang, Wings & Stores (`playerY < FLOOR2_Y - 1.5`):** Stays strictly **below the 2nd floor** (`camY <= FLOOR2_Y - 1.1`, ~`6.2–7.7u`, `targetPitch ≈ 26°–34°`, `targetDist ≈ 13–16u`) so 2F balconies and store ceilings never cut across the viewport.
+    - **Open Grand Court Atrium Breathing Room:** When out in the open `36 × 36` central well with no 2F slab overhead, smoothly glides slightly higher (`camY ≈ 10.0–12.5u`, `targetPitch ≈ 36°–42°`, `targetDist ≈ 17–20u`) while still checking escalator/2F sightlines so nothing ever occludes the player.
+    - **Floor 2 (`playerY >= FLOOR2_Y - 1.5`):** Smoothly elevates above the 2nd floor (`camY ≈ FLOOR2_Y + 8.5–11.5u`, `targetPitch ≈ 38°–44°`, `targetDist ≈ 16–19u`), staying cleanly underneath the high 2F roof/skylight.
+    - **Dynamic Feel & Controls:** Smooth exponential damping on position/height/pitch/distance, subtle **movement velocity lead-ahead** (`~1.5–2.5u`), gentle **Segway speed zoom-out** (`+2.0–3.0u` dist), wall/pillar collision pullback, and seamless yaw rotation via **`Q` / `E`**, **Right-Mouse Drag**, or gamepad **`LB` / `RB`**.
 - **No Ammo Mechanic (Core Invariant — Unlimited Ammo):**
   - Every weapon in *Let. Them. Eat.* has **unlimited ammo**. There are **NO** ammo counters, magazines, reloads, ammo pickups, or "out of ammo" states anywhere in code, HUD, docs, items, or icons — weapons are paced purely by fire-rate / cooldown.
   - *(Clarification: the `'GUNS & AMMO'` gated storefront marquee is purely decorative 90s-mall signage and never drops ammo loot.)*
@@ -99,13 +114,13 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` & `WebProt
   | **Pause** | **`Esc` / `P`** | **`Start / Menu`** *(button 9)* |
 - **Data-Driven Control Tunables & Debug Helpers:**
   - Tunables (in config/data, never hard-coded): `autoConeHalfAngleDeg = 90`, `autoTargetRange = weapon.range`, `autoSpreadTargets = true`, `triggerThreshold = 0.3`, `aimDeadzone = 0.25`, `showAutoCone = true`, default `aimMode = AUTO`, `manualAutoFire = false`.
-  - Debug helpers: WebGL2 `window.__LTE_DEBUG__` exposes `setAimMode('AUTO'|'MANUAL')`, `setManualAutoFire(bool)`, `getControls()` (`{aimMode, manualAutoFire, facing, aim, firing, autoTargetIds}`), and optional `setFakeGamepad(state)`; Unity 6 exposes matching `Debug*` methods.
+  - Debug helpers: WebGL2 `window.__LTE_DEBUG__` exposes `setAimMode('AUTO'|'MANUAL')`, `setManualAutoFire(bool)`, `getControls()` (`{aimMode, manualAutoFire, facing, aim, firing, autoTargetIds}`), optional `setFakeGamepad(state)`, plus `getMallDimensions()`, `getCameraState()`, and `getZombieSpeeds()`; Unity 6 exposes matching `Debug*` methods (`DebugGetMallDimensions`, `DebugGetCameraState`, `DebugGetZombieSpeeds`, etc.) on `GameManager`.
 - **Grounded Hop & Escalator Slide:**
   - **`Space` / `A` — Mild Grounded Hop:** Single low, crisp hop (~`1.38` units apex; `vy = 8.8`, gravity `28`, `0` extra jumps by default on all 4 survivors) engineered to vault low mall obstacles cleanly — the **Grand Court Fountain border rim (`0.85u`)**, **concourse planters/benches (`0.78u`)**, and **2nd-floor balcony railings (`0.92u`)** — rather than floaty multi-jump moon physics.
   - **`Shift` / `Ctrl` / `B`** — Slope-boosted Escalator Slide (safe high-speed 2F → 1F descent).
   - **`F` / `X`** *(or clickable HUD prompt in WebPrototype)* — Breach nearby closed **Double Glass Mall Door** to unleash the banging exterior horde and trigger escalating Breach Spawner rewards, or mount/dismount a nearby **Mall Cop Segway** (hop & slide disabled while mounted).
-- **2nd-Floor Fall Damage (`drop >= 3.2u`):**
-  - Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`, typically `drop ≈ 5.8–6.0u`) deals tactical **Fall Damage** (`max(6, (12 + (drop - 3.2) * 3.2) * (1 - FallDamageResist))`, roughly **`18–20` HP** before cushioning), paired with a heavy landing thud SFX, camera shake, and red **`-XX FALL!`** warning.
+- **2nd-Floor Fall Damage (`drop >= 3.2u`, Capped for `FLOOR2_Y = 8.8`):**
+  - Hopping over a 2F balcony railing down to 1F (`drop >= 3.2u`, ~`9.5–10u` drop from `FLOOR2_Y = 8.8`) deals tactical **Fall Damage** capped at a fair chunk (**~`24–32` HP** before `FallDamageResist` cushioning — **never instant-kill**), paired with a heavy landing thud SFX, camera shake, and red **`-XX FALL!`** warning.
   - **High-Stakes Trade-Off:** Because health does **not** regenerate passively (with the sole deliberate user-approved exception of the slow-ticking **`HUNKY SUIT`** HackJob item) and Food Court healing (`8–10` finite meals) is strictly limited, jumping a 2F railing is a genuine emergency cost compared to sliding safely down an escalator!
   - **Zero Damage on Ground Hops:** Normal flat-ground hops and hopping over the Grand Court Fountain rim (`0.85u`) or concourse planters (`0.78u`) take **zero** fall damage.
 - **Grounded Mobility & Cushioning:**
@@ -282,19 +297,28 @@ To give every brawl, Anchor Risk Shrine ambush, breached glass entrance, and shu
 
 ---
 
-## Zombie Low-Wall Stumble & 2F Railing Splat
-To keep low-obstacle kiting fair while rewarding daring 2nd-floor balcony escapes with slapstick arcade chaos, the chasing horde reacts dynamically to low Floor 1 walls and 2nd-floor glass railings:
+## George A. Romero Slow Shambling Zombies, Low-Wall Stumble & 2F Railing Splat
+The mall horde channels classic George A. Romero (*Dawn of the Dead*) — slow, relentless shambling crowds closing in across concourses rather than hyper-fast sprinters — while reacting dynamically to low Floor 1 obstacles and 2nd-floor glass railings:
+- **George A. Romero Slow Shamblers (`ROMERO_ZOMBIE_CONFIG` in WebGL2 / `RomeroZombieConfig` in Unity):**
+  - **Plodding Speeds (`1.4–3.1 u/s` — NO Fast Sprinters!):**
+    - **Shambler (classic):** `1.8 – 2.3 u/s`
+    - **Lurcher (slightly brisker, formerly sprinter):** `2.5 – 3.1 u/s` *(still noticeably slower than a walking survivor!)*
+    - **Heavy / Brute:** `1.4 – 1.8 u/s`
+    - **Ankle-Biter / Small:** `2.2 – 2.7 u/s`
+    - **Minibosses:** `1.9 – 2.6 u/s` *(unstoppable slow juggernauts)*
+  - **Shambling Gait Animation:** Slower, heavier side-to-side sway, forward-reaching arms, and slight uneven foot-drag bob so zombies unmistakably *shamble* and lurch toward the player.
+  - **Relentless Horde Pressure:** Active horde caps are bumped by `~+20%` with zone-aware spawning around the survivor's current mall wing/zone (including offscreen and wing spawns) so the sprawling `236 × 236` megamall always feels teeming with encroaching crowds.
 - **Clumsy Low-Wall Hobble & Stumble (Floor 1):**
   - Regular (non-boss) zombies no longer get permanently cheesed behind low Floor 1 walls (**Grand Court Fountain border `0.85u`** and **concourse planters `0.78u`**). Floor 1 flow-field baking (`MallNavGrid` / `buildNavGrid`) skips low obstacles so zombies steer directly up to them.
   - On contact (when `StumbleCooldown <= 0`), regular zombies trigger a clumsy **hobble & stumble clamber** (`StumbleTimer = 0.52s`, `StumbleCooldown = 1.1s`, `VerticalVel = 5.4`, brief **`0.55x` horizontal slowdown**, exaggerated forward-pitch wobble animation) — so hopping low walls buys crisp breathing room rather than breaking zombie AI. Full-height store walls, outer mall walls, intact Double Glass Doors, and intact Security Shutters always block zombies cleanly.
 - **2nd-Floor Balcony Railing Divers & Floor 1 SPLAT Deaths:**
   - Roughly **~1/3 (`34%`) of regular zombies** spawn flagged as **`RailingDiver`** (`railingDiver`).
-  - When the player hops over a **2nd-floor balcony railing (`0.92u`)** down to Floor 1 (`y < 2.2`), `RailingDiver` zombies chasing on Floor 2 (`y >= 3.8`) dumbly **stumble straight over the railing** after you (`FallingFrom2F = true`, `StumbleTimer = 0.9s`, `VerticalVel = 3.2`, outward tumble impulse into the atrium) and **spin head-over-heels in mid-air**.
+  - When the player hops over a **2nd-floor balcony railing (`0.92u`)** down to Floor 1 (`y < 2.2`), `RailingDiver` zombies chasing on Floor 2 (`FLOOR2_Y = 8.8`) dumbly **stumble straight over the railing** after you (`FallingFrom2F = true`, `StumbleTimer = 0.9s`, `VerticalVel = 3.2`, outward tumble impulse into the atrium) and **spin head-over-heels in mid-air**.
   - On impact with Floor 1 (`floorY < 1.5`), tumbling zombies **SPLAT flat** — **instant death** that **counts as a kill and drops XP**, fires a juicy cartoon pancake-splat crunch (`AudioSynth.PlayBigSplat()` / `SFX.bigSplat()`), and leaves a flat olive-green **cartoon splat decal** fading over ~7 seconds (plus splat particles & floating **`SPLAT!`** text in WebGL2).
   - The remaining **~2/3 of regular zombies** and **all Minibosses** stay blocked by 2F railings and route safely down the 4 escalators to hunt you down.
 - **Unity 6 & WebGL2 Implementation Symbols:**
-  - **Unity 6:** `WallBox.IsLowObstacle`, `WallBox.IsRailing`, `MallGenerator.ResolveWallsXZ(...)` overload (`ignoreLowObstacles`/`ignoreRailings`/`hitLowObstacle`/`hitRailing`), `ZombieUnit.StumbleTimer` / `StumbleCooldown` / `VerticalVel` / `FallingFrom2F` / `RailingDiver`, pooled GPU-instanced `SplatDecal` (`MaxSplats = 48`), and `AudioSynth.PlayBigSplat()`.
-  - **WebGL2 (`WebPrototype/index.html`):** `w.isLowObstacle`, `w.isRailing`, `railingDiver`, `fallingFrom2F`, `stumbleTimer`, `stumbleCooldown`, `splatDecals`, and `SFX.bigSplat()`.
+  - **Unity 6:** `RomeroZombieConfig`, `WallBox.IsLowObstacle`, `WallBox.IsRailing`, `MallGenerator.ResolveWallsXZ(...)` overload (`ignoreLowObstacles`/`ignoreRailings`/`hitLowObstacle`/`hitRailing`), `ZombieUnit.StumbleTimer` / `StumbleCooldown` / `VerticalVel` / `FallingFrom2F` / `RailingDiver`, pooled GPU-instanced `SplatDecal` (`MaxSplats = 48`), and `AudioSynth.PlayBigSplat()`.
+  - **WebGL2 (`WebPrototype/index.html`):** `ROMERO_ZOMBIE_CONFIG`, `w.isLowObstacle`, `w.isRailing`, `railingDiver`, `fallingFrom2F`, `stumbleTimer`, `stumbleCooldown`, `splatDecals`, and `SFX.bigSplat()`.
 
 ---
 

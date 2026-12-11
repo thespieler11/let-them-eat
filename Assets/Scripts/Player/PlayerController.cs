@@ -32,7 +32,13 @@ namespace LetThemEat.Player
         public bool IsGrounded { get; private set; }
         public bool IsSliding { get; private set; }
         public float CameraYaw { get; private set; }
-        public float CameraPitch { get; private set; } = 48f; // High elevated above-player view!
+        public float CameraPitch { get; private set; } = 39f; // Dynamic below-2F / atrium / 2F camera
+        public CameraConfig CameraCfg { get; private set; } = new CameraConfig();
+        public Vector3 CurrentCameraPos { get; private set; }
+        public float CurrentCameraDist { get; private set; } = 18.5f;
+        public bool CameraUnderFloor2 { get; private set; }
+        public int OccludedEscalatorCount { get; private set; }
+        public int OccludedDeckPieceCount { get; private set; }
         public float InvulnTimer { get; private set; }
         public float ScreenShake { get; set; }
         public string LastFallDamageText { get; private set; } = "";
@@ -74,6 +80,14 @@ namespace LetThemEat.Player
         private int _lastRigSignature = int.MinValue;
         private Camera _cam;
 
+        // Dynamic camera exponential-damping state (spec 014)
+        private float _camCurrentPitch = 39f;
+        private float _camCurrentDist = 18.5f;
+        private float _camCurrentHeight = 11.2f;
+        private Vector3 _camLeadOffset;
+        private Vector3 _camBasePos;
+        private bool _camInitialized;
+
         // Auto-Aim 180° floor cone & target rings (zero-asset procedural visuals)
         private GameObject _autoConeRoot;
         private MeshFilter _autoConeMeshFilter;
@@ -83,12 +97,13 @@ namespace LetThemEat.Player
         private float _builtConeRadius = -1f;
         private readonly GameObject[] _autoTargetRings = new GameObject[2];
 
-        public void Initialize(RunStats stats, MallGenerator mall, Camera cam)
+        public void Initialize(RunStats stats, MallGenerator mall, Camera cam, CameraConfig cameraCfg = null)
         {
             Stats = stats;
             Mall = mall;
             _cam = cam;
-            transform.position = new Vector3(0f, 0.2f, 5.0f);
+            CameraCfg = cameraCfg ?? GameDatabase.EnsureLoaded().Camera ?? new CameraConfig();
+            transform.position = new Vector3(0f, 0.2f, 7.5f);
             Velocity = Vector3.zero;
             AimDirection = Vector3.forward;
             FacingDirection = Vector3.forward;
@@ -99,7 +114,16 @@ namespace LetThemEat.Player
             IsManualOverrideActive = false;
             _hasManualAimSet = false;
             CameraYaw = 0f;
-            CameraPitch = 48f;
+            CameraPitch = CameraCfg.atriumPitchDeg;
+            _camCurrentPitch = CameraCfg.atriumPitchDeg;
+            _camCurrentDist = CameraCfg.atriumDist;
+            _camCurrentHeight = CameraCfg.atriumTargetY;
+            _camLeadOffset = Vector3.zero;
+            _camInitialized = false;
+            CurrentCameraDist = CameraCfg.atriumDist;
+            CameraUnderFloor2 = false;
+            OccludedEscalatorCount = 0;
+            OccludedDeckPieceCount = 0;
             InvulnTimer = 0f;
             IsGrounded = true;
             IsSliding = false;
@@ -125,6 +149,20 @@ namespace LetThemEat.Player
             BuildAimReticle();
             BuildAutoConeVisual();
             BuildAutoTargetRings();
+            UpdateDynamicCamera(0.016f, 0f);
+        }
+
+        public CameraDebugState GetCameraDebugState()
+        {
+            return new CameraDebugState
+            {
+                Pos = CurrentCameraPos,
+                Pitch = CameraPitch,
+                Dist = CurrentCameraDist,
+                UnderFloor2 = CameraUnderFloor2,
+                OccludedEscalators = OccludedEscalatorCount,
+                OccludedDeckPieces = OccludedDeckPieceCount
+            };
         }
 
         public void SetControlSettings(AimControlMode mode, bool manualAutoFire, ControlConfig cfg = null)
@@ -980,10 +1018,13 @@ namespace LetThemEat.Player
                 if (_wasAirborne && !snapToEscalatorSlope && !IsMountedOnSegway)
                 {
                     float drop = _airPeakY - floorY;
-                    if (drop >= 3.2f)
+                    float minDrop = Mall != null && Mall.ScaleConfig != null ? Mall.ScaleConfig.fallDamageMinDrop : 3.2f;
+                    float capDmg = Mall != null && Mall.ScaleConfig != null ? Mall.ScaleConfig.fallDamageCap : 28f;
+                    if (drop >= minDrop)
                     {
                         float resist = Mathf.Clamp(Stats.FallDamageResist, 0f, 0.75f);
-                        float fallDmg = Mathf.Max(6f, (12f + (drop - 3.2f) * 3.2f) * (1f - resist));
+                        float rawFall = Mathf.Min(capDmg, 12f + (drop - minDrop) * 2.6f);
+                        float fallDmg = Mathf.Max(6f, rawFall * (1f - resist));
                         Stats.CurrentHp = Mathf.Max(0f, Stats.CurrentHp - fallDmg);
                         AudioSynth.Instance?.PlayLandThud();
                         ScreenShake = Mathf.Min(1.2f, ScreenShake + 0.55f);
@@ -1101,13 +1142,167 @@ namespace LetThemEat.Player
                 _visualRoot.localScale = IsSliding ? new Vector3(1.15f, 0.62f, 1.2f) : Vector3.one;
             }
 
-            // Elevated Above-Player Camera (Megabonk / Twin-Stick overhead angle!)
-            if (ScreenShake > 0f) ScreenShake = Mathf.Max(0f, ScreenShake - dt * 2.8f);
+            // Dynamic Below-2F / Atrium / Floor-2 Camera with zero-occlusion escalator & 2F sightline checks (spec 014)
+            UpdateDynamicCamera(dt, flatSpeed);
+        }
+
+        private void UpdateDynamicCamera(float dt, float flatSpeed)
+        {
+            if (_cam == null || Mall == null) return;
+            var cfg = CameraCfg ?? new CameraConfig();
+            Vector3 pos = transform.position;
+            float floor2Y = Mall.Floor2Y;
+            float roofLimitY = (Mall.ScaleConfig != null ? Mall.ScaleConfig.roofHeight : 22.0f) - 1.5f;
+
+            bool onFloor2 = pos.y >= floor2Y - cfg.floor2PlayerThresholdOffset;
+            bool inOpenAtrium = !onFloor2 && Mall.IsPointInOpenAtrium(pos.x, pos.z, 2.0f);
+
+            float maxUnder2FY = floor2Y - cfg.under2FMaxHeightOffset;
+            float targetPitch;
+            float targetDist;
+            float targetCamY;
+            bool underFloor2Zone = false;
+
+            if (onFloor2)
+            {
+                targetPitch = cfg.floor2PitchDeg;
+                targetDist = cfg.floor2Dist;
+                targetCamY = Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY);
+            }
+            else if (inOpenAtrium)
+            {
+                targetPitch = cfg.atriumPitchDeg;
+                targetDist = cfg.atriumDist;
+                targetCamY = cfg.atriumTargetY;
+            }
+            else
+            {
+                // Floor 1 under/near 2F overhang, inside concourse wings, or inside stores: stay smoothly below Floor2Y!
+                targetPitch = cfg.under2FPitchDeg;
+                targetDist = cfg.under2FDist;
+                targetCamY = Mathf.Min(cfg.under2FTargetY, maxUnder2FY);
+                underFloor2Zone = true;
+            }
+
+            // Smooth blend while climbing an escalator from Floor 1 toward Floor 2
+            if (!onFloor2 && pos.y > 1.8f)
+            {
+                float climbSpan = Mathf.Max(0.5f, (floor2Y - cfg.floor2PlayerThresholdOffset) - 1.8f);
+                float climbT = Mathf.Clamp01((pos.y - 1.8f) / climbSpan);
+                targetPitch = Mathf.Lerp(targetPitch, cfg.floor2PitchDeg, climbT);
+                targetDist = Mathf.Lerp(targetDist, cfg.floor2Dist, climbT);
+                targetCamY = Mathf.Lerp(targetCamY, Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY), climbT);
+                if (climbT > 0.25f) underFloor2Zone = false;
+            }
+
+            // Gentle speed zoom-out while riding a Mall Cop Segway (+2.0-3.0u dist)
+            if (IsMountedOnSegway)
+            {
+                float speedFrac = Mathf.Clamp01(flatSpeed / 7.5f + 0.35f);
+                targetDist += cfg.segwayZoomOutDist * speedFrac;
+            }
+
+            // Subtle movement velocity & aim lead-ahead (~1.5-2.5u)
+            Vector3 desiredLead = new Vector3(Velocity.x, 0f, Velocity.z) * cfg.velocityLeadScale;
+            if (AimDirection.sqrMagnitude > 0.01f)
+            {
+                Vector3 aimFlat = new Vector3(AimDirection.x, 0f, AimDirection.z).normalized;
+                desiredLead += aimFlat * 0.55f;
+            }
+            if (desiredLead.magnitude > cfg.velocityLeadMax)
+                desiredLead = desiredLead.normalized * cfg.velocityLeadMax;
+
+            float safeDt = Mathf.Max(0.001f, dt);
+            float leadAlpha = 1f - Mathf.Exp(-cfg.velocityLeadSmooth * safeDt);
+            float pitchAlpha = 1f - Mathf.Exp(-cfg.pitchSmoothRate * safeDt);
+            float distAlpha = 1f - Mathf.Exp(-cfg.distSmoothRate * safeDt);
+            float heightAlpha = 1f - Mathf.Exp(-cfg.heightSmoothRate * safeDt);
+            float posAlpha = 1f - Mathf.Exp(-cfg.posSmoothRate * safeDt);
+
+            if (!_camInitialized)
+            {
+                _camLeadOffset = desiredLead;
+                _camCurrentPitch = targetPitch;
+                _camCurrentDist = targetDist;
+                _camCurrentHeight = targetCamY;
+            }
+            else
+            {
+                _camLeadOffset = Vector3.Lerp(_camLeadOffset, desiredLead, leadAlpha);
+                _camCurrentPitch = Mathf.Lerp(_camCurrentPitch, targetPitch, pitchAlpha);
+                _camCurrentDist = Mathf.Lerp(_camCurrentDist, targetDist, distAlpha);
+                _camCurrentHeight = Mathf.Lerp(_camCurrentHeight, targetCamY, heightAlpha);
+            }
+            CameraPitch = _camCurrentPitch;
+
+            Vector3 lookTarget = pos + Vector3.up * 1.15f + _camLeadOffset;
+            Vector3 backDir = Quaternion.Euler(0f, CameraYaw, 0f) * Vector3.back;
+            float pitchRad = _camCurrentPitch * Mathf.Deg2Rad;
+            float horizDist = _camCurrentDist * Mathf.Cos(pitchRad);
+
+            float desiredX = lookTarget.x + backDir.x * horizDist;
+            float desiredZ = lookTarget.z + backDir.z * horizDist;
+
+            // Check if the camera itself sits under the 2F overhang while player is on Floor 1
+            bool camUnderOverhang = !onFloor2 && pos.y < 2.2f &&
+                (underFloor2Zone || Mall.IsUnderSecondFloorOverhang(desiredX, desiredZ));
+            CameraUnderFloor2 = camUnderOverhang;
+
+            float pitchImpliedY = pos.y + 1.15f + _camCurrentDist * Mathf.Sin(pitchRad);
+            float desiredY = Mathf.Lerp(pitchImpliedY, _camCurrentHeight, 0.55f);
+            if (camUnderOverhang)
+            {
+                desiredY = Mathf.Min(desiredY, maxUnder2FY);
+            }
+            else if (onFloor2)
+            {
+                desiredY = Mathf.Min(desiredY, roofLimitY);
+            }
+            desiredY = Mathf.Max(pos.y + 2.2f, desiredY);
+
+            Vector3 desiredCam = new Vector3(desiredX, desiredY, desiredZ);
+
+            // Wall / pillar collision pullback so camera never clips behind walls
+            Vector3 rayOrigin = pos + Vector3.up * 1.25f;
+            float pullbackT = Mall.RaycastCameraWallPullback(rayOrigin, desiredCam, cfg.wallPullbackMargin, cfg.minPullbackDist);
+            desiredCam = Vector3.Lerp(rayOrigin, desiredCam, pullbackT);
+            if (camUnderOverhang)
+            {
+                desiredCam.y = Mathf.Min(desiredCam.y, maxUnder2FY);
+            }
+
+            if (!_camInitialized)
+            {
+                _camBasePos = desiredCam;
+                _camInitialized = true;
+            }
+            else
+            {
+                _camBasePos = Vector3.Lerp(_camBasePos, desiredCam, posAlpha);
+                if (camUnderOverhang)
+                {
+                    _camBasePos.y = Mathf.Min(_camBasePos.y, maxUnder2FY);
+                }
+            }
+
+            if (ScreenShake > 0f) ScreenShake = Mathf.Max(0f, ScreenShake - safeDt * 2.8f);
             Vector3 shakeOffset = UnityEngine.Random.insideUnitSphere * (ScreenShake * 0.35f);
-            Quaternion camRot = Quaternion.Euler(CameraPitch, CameraYaw, 0f);
-            Vector3 desiredCam = pos + Vector3.up * 2.5f - camRot * Vector3.forward * 21.5f + shakeOffset;
-            _cam.transform.position = Vector3.Lerp(_cam.transform.position, desiredCam, Mathf.Clamp01(12f * dt));
-            _cam.transform.LookAt(pos + Vector3.up * 1.0f);
+            Vector3 finalCamPos = _camBasePos + shakeOffset;
+            if (camUnderOverhang)
+            {
+                finalCamPos.y = Mathf.Min(finalCamPos.y, maxUnder2FY);
+            }
+
+            _cam.transform.position = finalCamPos;
+            _cam.transform.LookAt(lookTarget);
+
+            CurrentCameraPos = finalCamPos;
+            CurrentCameraDist = Vector3.Distance(finalCamPos, lookTarget);
+
+            // Explicit zero-occlusion check: hide any escalator or 2F deck/railing intersecting camera->player on Floor 1
+            Mall.UpdateSightlineOcclusion(finalCamPos, pos, !onFloor2, safeDt, out int occEsc, out int occDeck);
+            OccludedEscalatorCount = occEsc;
+            OccludedDeckPieceCount = occDeck;
         }
 
         public bool TryTakeDamage(float rawDamage, Vector3 knockDir, out float thornsReflect)

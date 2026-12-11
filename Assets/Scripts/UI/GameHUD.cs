@@ -652,7 +652,8 @@ namespace LetThemEat.UI
             DrawRect(new Rect(toX(pp.x) - 3.5f, toY(pp.z) - 3.5f, 7, 7), Color.white);
 
             // Floor Indicator Badge (1F vs 2F, or FOOD COURT highlight when inside one)
-            bool onSecondFloor = pp.y >= 3.2f;
+            float floor2Threshold = (_gm.Mall != null ? _gm.Mall.Floor2Y : 8.8f) - 1.5f;
+            bool onSecondFloor = pp.y >= floor2Threshold;
             string floorTag = onSecondFloor ? "2F" : "1F";
             Rect badgeRect = new Rect(mapRect.x, mapRect.yMax + 4f, mapRect.width, 22f);
             DrawRect(badgeRect, inFoodCourt ? new Color(0.06f, 0.22f, 0.12f, 0.92f) : new Color(0.06f, 0.08f, 0.13f, 0.88f));

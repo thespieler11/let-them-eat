@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using LetThemEat.Data;
 
 namespace LetThemEat.Mall
 {
@@ -127,11 +128,25 @@ namespace LetThemEat.Mall
     }
 
     /// <summary>
-    /// Procedurally generates a 2-STORY American Megamall inspired by Mall of America & Woodfield Mall:
-    /// - Floor 1: Brightly-lit glossy terrazzo Grand Court Atrium, 4 concourse wings, enterable inline stores
-    ///   with unique Warm White (2900K) vs Bright White (6000K) interior lighting & chests
-    /// - Floor 2 (Y = 4.6): Wrap-around upper mezzanine balcony walkways overlooking the Grand Court,
-    ///   connected by 4 criss-cross brushed-steel escalators (amazing for Megabonk slide boosts & tactical drops!)
+    /// Tracks a group of renderers belonging to an escalator or 2F mezzanine deck/railing segment
+    /// so the dynamic below-2F camera can hide occluding geometry intersecting the camera->player sightline.
+    /// </summary>
+    public class OccluderGroup
+    {
+        public string Label;
+        public bool IsEscalator;
+        public Bounds WorldBounds;
+        public readonly List<MeshRenderer> Renderers = new List<MeshRenderer>();
+        public bool CurrentlyOccluding;
+        public float KeepHiddenTimer;
+    }
+
+    /// <summary>
+    /// Procedurally generates a sprawling 2-STORY American Megamall inspired by Mall of America & Woodfield Mall:
+    /// - Floor 1: Brightly-lit glossy terrazzo Grand Court Atrium (36x36 open well), 4 wide 24u concourse wings,
+    ///   enterable inline stores with unique Warm White (2900K) vs Bright White (6000K) interior lighting & chests
+    /// - Floor 2 (Y = 8.8): Wrap-around 13u-wide upper mezzanine balcony walkways overlooking the Grand Court,
+    ///   connected by 4 outer-edge brushed-steel escalators (clear sightlines + awesome slide boosts & tactical drops!)
     /// - Large Anchor Department Stores (SEARS-style) at wing ends containing High-Risk Ambush Shrines!
     /// - Gated / Shuttered High-Value Gun Stores with destructible steel security shutters & 3x Supply Chests!
     /// - 2 Dedicated No-Loot Food Court Healing Zones (1F warm dining alcove + 2F balcony terrace) with finite food!
@@ -140,11 +155,16 @@ namespace LetThemEat.Mall
     /// </summary>
     public class MallGenerator : MonoBehaviour
     {
-        public const float SecondFloorY = 4.6f;
+        public const float SecondFloorY = 8.8f;
         public const float DefaultShutterMaxHp = 360f;
 
         public int Seed { get; private set; }
-        public float HalfExtent { get; private set; } = 74f;
+        public MallScaleConfig ScaleConfig { get; private set; } = new MallScaleConfig();
+        public float HalfExtent { get; private set; } = 118f;
+        public float Floor2Y { get; private set; } = 8.8f;
+        public float WellHalf { get; private set; } = 18.0f;
+        public float MezOuter { get; private set; } = 31.0f;
+        public float WingHalfW { get; private set; } = 12.0f;
 
         public readonly List<WallBox> Walls = new List<WallBox>();
         public readonly List<RampVolume> Ramps = new List<RampVolume>();
@@ -154,6 +174,8 @@ namespace LetThemEat.Mall
         public readonly List<FoodCourtZone> FoodCourts = new List<FoodCourtZone>();
         public readonly List<Vector3> ZombieSpawnPoints = new List<Vector3>();
         public readonly List<SegwaySpawnPoint> SegwaySpawnPoints = new List<SegwaySpawnPoint>();
+        public readonly List<OccluderGroup> EscalatorOccluders = new List<OccluderGroup>();
+        public readonly List<OccluderGroup> UpperFloorOccluders = new List<OccluderGroup>();
         public Vector3 BackroomsDoorPosition { get; private set; }
 
         public StoreShutterInfo LastHitShutter { get; private set; }
@@ -221,7 +243,7 @@ namespace LetThemEat.Mall
             public int WingId;
         }
 
-        public void Generate(int seed)
+        public void Generate(int seed, MallScaleConfig scaleConfig = null)
         {
             Seed = seed;
             if (_mallRoot != null) Destroy(_mallRoot);
@@ -236,6 +258,8 @@ namespace LetThemEat.Mall
             FoodCourts.Clear();
             ZombieSpawnPoints.Clear();
             SegwaySpawnPoints.Clear();
+            EscalatorOccluders.Clear();
+            UpperFloorOccluders.Clear();
             LastHitShutter = null;
             LastHitShutterTimer = 0f;
             _fountainWaterTransform = null;
@@ -245,51 +269,59 @@ namespace LetThemEat.Mall
             _floorShader = Shader.Find("LetThemEat/RealisticMallFloorURP");
             var rng = new System.Random(seed);
 
-            HalfExtent = 74f;
-            float atr = 18f;
+            ScaleConfig = scaleConfig ?? GameDatabase.EnsureLoaded().MallScale ?? new MallScaleConfig();
+            HalfExtent = ScaleConfig.halfExtent;
+            Floor2Y = ScaleConfig.floor2Y;
+            WellHalf = ScaleConfig.wellHalf;
+            MezOuter = ScaleConfig.mezOuter;
+            WingHalfW = ScaleConfig.wingHalfW;
+            float atr = MezOuter;
 
-            // 1. Floor 1 Ground Slab (Glossy polished stone/marble terrazzo)
+            // 1. Floor 1 Ground Slab (Glossy polished stone/marble terrazzo across the 236x236 footprint)
             CreateFloorBox("MallGroundFloor",
                 new Vector3(0f, -0.5f, 0f),
-                new Vector3(HalfExtent * 2f + 12f, 1f, HalfExtent * 2f + 12f),
+                new Vector3(HalfExtent * 2f + 16f, 1f, HalfExtent * 2f + 16f),
                 MallTerrazzoColor, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.55f, ceilingStripIntensity: 0.78f);
 
             // Grand Court Atrium Center Tile (Warm stone inlay + polished slate-marble centerpiece)
             CreateFloorBox("GrandCourtTile",
                 new Vector3(0f, 0.02f, 0f),
-                new Vector3(28f, 0.05f, 28f),
+                new Vector3(WellHalf * 2f + 8f, 0.05f, WellHalf * 2f + 8f),
                 GrandCourtInlayColor, new Color(0.98f, 0.97f, 0.95f), smoothness: 0.90f, tileScale: 0.45f, ceilingStripIntensity: 0.72f,
                 groutColor: new Color(0.48f, 0.45f, 0.41f));
             CreateFloorBox("GrandCourtFountainPad",
                 new Vector3(0f, 0.04f, 0f),
-                new Vector3(11f, 0.05f, 11f),
+                new Vector3(16f, 0.05f, 16f),
                 new Color(0.54f, 0.60f, 0.64f), BrightWhiteLightColor, smoothness: 0.92f, tileScale: 0.75f, ceilingStripIntensity: 0.80f,
                 groutColor: new Color(0.32f, 0.36f, 0.40f));
 
-            // Grand Court Center Fountain at (0, 0) — low stone border rim (MaxY = 0.85f) that players can walk around OR mild-hop right over!
+            // Grand Court Center Fountain at (0, 0) — scaled horizontally, keeps hoppable low stone rim (MaxY = 0.85f)
             BuildGrandCourtFountain();
 
-            // 4 Grand Court Support Columns spanning both stories (architectural plaster + dark granite baseboards)
+            // 4 Grand Court Support Columns at the mezzanine inner corners (clear of open atrium & outer-edge escalators)
+            float colOff = WellHalf + 1.3f;
+            float colTop = Floor2Y + 12.0f;
             for (int i = 0; i < 4; i++)
             {
-                float sx = (i % 2 == 0 ? -1f : 1f) * 14f;
-                float sz = (i < 2 ? -1f : 1f) * 14f;
-                AddWallBox(sx - 1.0f, sx + 1.0f, sz - 1.0f, sz + 1.0f, 0f, 10.5f, MallPlasterWallColor, false);
+                float sx = (i % 2 == 0 ? -1f : 1f) * colOff;
+                float sz = (i < 2 ? -1f : 1f) * colOff;
+                AddWallBox(sx - 1.15f, sx + 1.15f, sz - 1.15f, sz + 1.15f, 0f, colTop, MallPlasterWallColor, false);
             }
 
-            // 2. FULL 2ND-STORY MEZZANINE RING OVERLOOKING THE GRAND COURT (Woodfield / MOA style!)
-            BuildUpperDeck(-24f, 24f, 16f, 23f, MallTerrazzoColor);   // North Balcony
-            BuildUpperDeck(-24f, 24f, -23f, -16f, MallTerrazzoColor); // South Balcony
-            BuildUpperDeck(16f, 23f, -16f, 16f, MallTerrazzoColor);   // East Balcony
-            BuildUpperDeck(-23f, -16f, -16f, 16f, MallTerrazzoColor); // West Balcony
+            // 2. FULL 2ND-STORY MEZZANINE RING OVERLOOKING THE GRAND COURT (13u-wide balconies, Y = 8.8!)
+            BuildUpperDeck("UpperDeckNorth", -MezOuter, MezOuter, WellHalf, MezOuter, MallTerrazzoColor);
+            BuildUpperDeck("UpperDeckSouth", -MezOuter, MezOuter, -MezOuter, -WellHalf, MallTerrazzoColor);
+            BuildUpperDeck("UpperDeckEast", WellHalf, MezOuter, -WellHalf, WellHalf, MallTerrazzoColor);
+            BuildUpperDeck("UpperDeckWest", -MezOuter, -WellHalf, -WellHalf, WellHalf, MallTerrazzoColor);
 
             // Upper floor chests perched on the 2nd-story balconies!
+            float mezMid = (WellHalf + MezOuter) * 0.5f;
             Stores.Add(new StoreRoomInfo
             {
                 StoreName = "2F NORTH OVERLOOK KIOSK",
-                BoundsXZ = new Rect(-6f, 17f, 12f, 5f),
-                ChestPosition = new Vector3(0f, SecondFloorY, 19.5f),
-                DoorwayPosition = new Vector3(0f, SecondFloorY, 16.5f),
+                BoundsXZ = new Rect(-8f, WellHalf + 2.5f, 16f, 8f),
+                ChestPosition = new Vector3(0f, Floor2Y, mezMid),
+                DoorwayPosition = new Vector3(0f, Floor2Y, WellHalf + 1.2f),
                 ThemeColor = new Color(0.22f, 0.92f, 1f),
                 FloorLevel = 2,
                 LightStyle = StoreLightStyle.BrightWhite
@@ -297,38 +329,41 @@ namespace LetThemEat.Mall
             Stores.Add(new StoreRoomInfo
             {
                 StoreName = "2F SOUTH OVERLOOK KIOSK",
-                BoundsXZ = new Rect(-6f, -22f, 12f, 5f),
-                ChestPosition = new Vector3(0f, SecondFloorY, -19.5f),
-                DoorwayPosition = new Vector3(0f, SecondFloorY, -16.5f),
+                BoundsXZ = new Rect(-8f, -MezOuter + 2.5f, 16f, 8f),
+                ChestPosition = new Vector3(0f, Floor2Y, -mezMid),
+                DoorwayPosition = new Vector3(0f, Floor2Y, -WellHalf - 1.2f),
                 ThemeColor = new Color(1.0f, 0.42f, 0.62f),
                 FloorLevel = 2,
                 LightStyle = StoreLightStyle.WarmWhite
             });
 
-            // 4 Wide Sloped Brushed-Steel Escalators with sleek handrails connecting Floor 1 <-> Floor 2!
+            // 4 Wide Sloped Brushed-Steel Escalators hugging the outer edges/corners of the enlarged wellHalf=18 atrium!
+            // Leaves the entire central plaza & all 4 concourse centerlines 100% open; spans 0 -> Floor2Y (8.8).
             Color escalatorRailTrim = new Color(0.76f, 0.78f, 0.82f);
-            BuildEscalator(5.5f, 16f, -15f, -3f, 2, escalatorRailTrim);   // Ascends +Z to East Balcony
-            BuildEscalator(-16f, -5.5f, 3f, 15f, 3, escalatorRailTrim);   // Ascends -Z to West Balcony
-            BuildEscalator(3f, 15f, 5.5f, 16f, 0, escalatorRailTrim);     // Ascends +X to North/East Balcony
-            BuildEscalator(-15f, -3f, -16f, -5.5f, 1, escalatorRailTrim); // Ascends -X to South/West Balcony
+            float escW = 4.2f;
+            float escStart = 1.0f;
+            BuildEscalator("EscalatorEastNE",  WellHalf - escW, WellHalf, escStart, WellHalf, 2, escalatorRailTrim);       // Ascends +Z into North Balcony
+            BuildEscalator("EscalatorWestSW",  -WellHalf, -WellHalf + escW, -WellHalf, -escStart, 3, escalatorRailTrim);   // Ascends -Z into South Balcony
+            BuildEscalator("EscalatorNorthNW", -WellHalf, -escStart, WellHalf - escW, WellHalf, 1, escalatorRailTrim);     // Ascends -X into West Balcony
+            BuildEscalator("EscalatorSouthSE", escStart, WellHalf, -WellHalf, -WellHalf + escW, 0, escalatorRailTrim);     // Ascends +X into East Balcony
 
-            // 2F Inner Glass Balcony Railings along atrium edges (gaps at escalator landings; hop over to drop to 1F!)
-            BuildUpperBalconyRailings();
+            // 2F Inner Glass Balcony Railings along atrium edges (clean open gaps at all 4 escalator landings; hop over to drop to 1F!)
+            BuildUpperBalconyRailings(escW);
 
-            // 3. Four Randomized Concourse Wings (Floor 1)
-            float wingHalfW = 7.6f;
-            float northLen = 38f + rng.Next(0, 10);
-            float southLen = 38f + rng.Next(0, 10);
-            float eastLen  = 38f + rng.Next(0, 10);
-            float westLen  = 38f + rng.Next(0, 10);
+            // 3. Four Spacious Randomized Concourse Wings (Floor 1 — 24u-wide grand concourses)
+            float wingHalfW = WingHalfW;
+            float northLen = 68f + rng.Next(0, 12);
+            float southLen = 68f + rng.Next(0, 12);
+            float eastLen  = 78f + rng.Next(0, 14);
+            float westLen  = 78f + rng.Next(0, 14);
 
             // Polished stone concourse centerpiece runners
             Color nsRunnerCol = new Color(0.71f, 0.68f, 0.63f);
             Color ewRunnerCol = new Color(0.68f, 0.71f, 0.75f);
-            CreateFloorBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(5.8f, 0.04f, northLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
-            CreateFloorBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(5.8f, 0.04f, southLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
-            CreateFloorBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 5.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
-            CreateFloorBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 5.8f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+            CreateFloorBox("RunnerN", new Vector3(0f, 0.02f, (atr + northLen) * 0.5f), new Vector3(8.6f, 0.04f, northLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+            CreateFloorBox("RunnerS", new Vector3(0f, 0.02f, -(atr + southLen) * 0.5f), new Vector3(8.6f, 0.04f, southLen - atr), nsRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+            CreateFloorBox("RunnerE", new Vector3((atr + eastLen) * 0.5f, 0.02f, 0f), new Vector3(eastLen - atr, 0.04f, 8.6f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
+            CreateFloorBox("RunnerW", new Vector3(-(atr + westLen) * 0.5f, 0.02f, 0f), new Vector3(westLen - atr, 0.04f, 8.6f), ewRunnerCol, BrightWhiteLightColor, smoothness: 0.90f, tileScale: 0.68f, ceilingStripIntensity: 0.80f);
 
             // 4 Low Hoppable Mall Planters/Benches centered along the wide concourses (clear of doorways, Food Courts & escalators)
             BuildConcoursePlanters();
@@ -338,14 +373,14 @@ namespace LetThemEat.Mall
 
             // 4. Enterable Inline Stores along Concourses (designate 2-3 Gated Gun/Armory Stores spread across wings!)
             var inlineSlots = new List<InlineStoreSlot>();
-            CollectWingStoresZ(atr + 5f, northLen - 2f,  wingHalfW, +1, 0, rng, inlineSlots);
-            CollectWingStoresZ(atr + 5f, northLen - 2f, -wingHalfW, -1, 0, rng, inlineSlots);
-            CollectWingStoresZ(-(southLen - 2f), -(atr + 5f),  wingHalfW, +1, 1, rng, inlineSlots);
-            CollectWingStoresZ(-(southLen - 2f), -(atr + 5f), -wingHalfW, -1, 1, rng, inlineSlots);
-            CollectWingStoresX(atr + 5f, eastLen - 2f,   wingHalfW, +1, 2, rng, inlineSlots);
-            CollectWingStoresX(atr + 5f, eastLen - 2f,  -wingHalfW, -1, 2, rng, inlineSlots);
-            CollectWingStoresX(-(westLen - 2f), -(atr + 5f),   wingHalfW, +1, 3, rng, inlineSlots);
-            CollectWingStoresX(-(westLen - 2f), -(atr + 5f),  -wingHalfW, -1, 3, rng, inlineSlots);
+            CollectWingStoresZ(atr + 4f, northLen - 2f,  wingHalfW, +1, 0, rng, inlineSlots);
+            CollectWingStoresZ(atr + 4f, northLen - 2f, -wingHalfW, -1, 0, rng, inlineSlots);
+            CollectWingStoresZ(-(southLen - 2f), -(atr + 4f),  wingHalfW, +1, 1, rng, inlineSlots);
+            CollectWingStoresZ(-(southLen - 2f), -(atr + 4f), -wingHalfW, -1, 1, rng, inlineSlots);
+            CollectWingStoresX(atr + 4f, eastLen - 2f,   wingHalfW, +1, 2, rng, inlineSlots);
+            CollectWingStoresX(atr + 4f, eastLen - 2f,  -wingHalfW, -1, 2, rng, inlineSlots);
+            CollectWingStoresX(-(westLen - 2f), -(atr + 4f),   wingHalfW, +1, 3, rng, inlineSlots);
+            CollectWingStoresX(-(westLen - 2f), -(atr + 4f),  -wingHalfW, -1, 3, rng, inlineSlots);
 
             int foodCourtSlotIndex = -1;
             if (inlineSlots.Count > 0)
@@ -363,7 +398,7 @@ namespace LetThemEat.Mall
                 {
                     var s = inlineSlots[i];
                     float area = (s.MaxX - s.MinX) * (s.MaxZ - s.MinZ);
-                    if (area >= bestArea - 18f) bigCandidates.Add(i);
+                    if (area >= bestArea - 32f) bigCandidates.Add(i);
                 }
                 foodCourtSlotIndex = bigCandidates[rng.Next(0, bigCandidates.Count)];
             }
@@ -427,41 +462,50 @@ namespace LetThemEat.Mall
             BuildFloor2BalconyFoodCourt(rng);
 
             // 5. TWO MASSIVE ANCHOR DEPARTMENT STORES (SEARS-Style!) at North & South Wing Ends with RISK SHRINES + Side Double Glass Exits!
-            BuildAnchorDepartmentStore(-14f, 14f, northLen, northLen + 20f, doorSide: 2, AnchorStoreNames[rng.Next(0, 2)], new Color(0.20f, 0.58f, 0.98f), glassExitSide: +1, glassExitName: "NORTH ANCHOR EXIT", lightStyle: StoreLightStyle.BrightWhite);
-            BuildAnchorDepartmentStore(-14f, 14f, -(southLen + 20f), -southLen, doorSide: 3, AnchorStoreNames[2 + rng.Next(0, 2)], new Color(0.96f, 0.28f, 0.36f), glassExitSide: -1, glassExitName: "SOUTH ANCHOR EXIT", lightStyle: StoreLightStyle.WarmWhite);
+            BuildAnchorDepartmentStore(-22f, 22f, northLen, northLen + 30f, doorSide: 2, AnchorStoreNames[rng.Next(0, 2)], new Color(0.20f, 0.58f, 0.98f), glassExitSide: +1, glassExitName: "NORTH ANCHOR EXIT", lightStyle: StoreLightStyle.BrightWhite);
+            BuildAnchorDepartmentStore(-22f, 22f, -(southLen + 30f), -southLen, doorSide: 3, AnchorStoreNames[2 + rng.Next(0, 2)], new Color(0.96f, 0.28f, 0.36f), glassExitSide: -1, glassExitName: "SOUTH ANCHOR EXIT", lightStyle: StoreLightStyle.WarmWhite);
 
             // 6. East & West Wing Dead-End Walls with Double Glass Mall Entrance Doors + Exterior Vestibules!
             Color endWallCol = MallPlasterWallColor;
-            float glassHalfW = 3.1f;
+            float glassHalfW = 4.2f;
+            float endWallH = 12.5f;
 
             // East Wing Dead-End Double Glass Entrance
-            AddWallBox(eastLen, eastLen + 1.5f, -wingHalfW - 10f, -glassHalfW, 0f, 9f, endWallCol, false);
-            AddWallBox(eastLen, eastLen + 1.5f, glassHalfW, wingHalfW + 10f, 0f, 9f, endWallCol, false);
-            CreateBox("EastExitTransom", new Vector3(eastLen + 0.75f, 6.5f, 0f), new Vector3(1.5f, 5.0f, glassHalfW * 2f), endWallCol);
-            BuildGlassEntranceDoor("EAST PARKING EXIT", new Vector3(eastLen + 0.65f, 0f, 0f), Vector3.left, glassHalfW * 2f);
+            AddWallBox(eastLen, eastLen + 1.6f, -wingHalfW - 18f, -glassHalfW, 0f, endWallH, endWallCol, false);
+            AddWallBox(eastLen, eastLen + 1.6f, glassHalfW, wingHalfW + 18f, 0f, endWallH, endWallCol, false);
+            CreateBox("EastExitTransom", new Vector3(eastLen + 0.8f, 8.85f, 0f), new Vector3(1.6f, 7.3f, glassHalfW * 2f), endWallCol);
+            BuildGlassEntranceDoor("EAST PARKING EXIT", new Vector3(eastLen + 0.70f, 0f, 0f), Vector3.left, glassHalfW * 2f);
 
             // West Wing Dead-End Double Glass Entrance
-            AddWallBox(-westLen - 1.5f, -westLen, -wingHalfW - 10f, -glassHalfW, 0f, 9f, endWallCol, false);
-            AddWallBox(-westLen - 1.5f, -westLen, glassHalfW, wingHalfW + 10f, 0f, 9f, endWallCol, false);
-            CreateBox("WestExitTransom", new Vector3(-westLen - 0.75f, 6.5f, 0f), new Vector3(1.5f, 5.0f, glassHalfW * 2f), endWallCol);
-            BuildGlassEntranceDoor("WEST PARKING EXIT", new Vector3(-westLen - 0.65f, 0f, 0f), Vector3.right, glassHalfW * 2f);
+            AddWallBox(-westLen - 1.6f, -westLen, -wingHalfW - 18f, -glassHalfW, 0f, endWallH, endWallCol, false);
+            AddWallBox(-westLen - 1.6f, -westLen, glassHalfW, wingHalfW + 18f, 0f, endWallH, endWallCol, false);
+            CreateBox("WestExitTransom", new Vector3(-westLen - 0.8f, 8.85f, 0f), new Vector3(1.6f, 7.3f, glassHalfW * 2f), endWallCol);
+            BuildGlassEntranceDoor("WEST PARKING EXIT", new Vector3(-westLen - 0.70f, 0f, 0f), Vector3.right, glassHalfW * 2f);
 
             // TODO(Backrooms): Pinned secret "EMPLOYEES ONLY" buzzing yellow maintenance door tucked on the solid West Wing side wall (clear of glass exit)
-            BackroomsDoorPosition = new Vector3(-westLen + 0.15f, 0f, -5.8f);
-            CreateBox("PinnedBackroomsDoor", new Vector3(-westLen + 0.15f, 1.8f, -5.8f), new Vector3(0.4f, 3.6f, 2.4f), new Color(0.92f, 0.78f, 0.24f), 0.35f);
+            BackroomsDoorPosition = new Vector3(-westLen + 0.15f, 0f, -8.5f);
+            CreateBox("PinnedBackroomsDoor", new Vector3(-westLen + 0.15f, 1.9f, -8.5f), new Vector3(0.45f, 3.8f, 2.6f), new Color(0.92f, 0.78f, 0.24f), 0.35f);
 
-            // Outer Containment Perimeter
+            // Outer Containment Perimeter (236x236 footprint)
             float b = HalfExtent;
+            float outerH = Floor2Y + 8.0f;
             Color outerWallCol = new Color(0.72f, 0.74f, 0.78f);
-            AddWallBox(-b, b, b - 1.2f, b + 1.2f, 0f, 10f, outerWallCol, false);
-            AddWallBox(-b, b, -b - 1.2f, -b + 1.2f, 0f, 10f, outerWallCol, false);
-            AddWallBox(b - 1.2f, b + 1.2f, -b, b, 0f, 10f, outerWallCol, false);
-            AddWallBox(-b - 1.2f, -b + 1.2f, -b, b, 0f, 10f, outerWallCol, false);
+            AddWallBox(-b, b, b - 1.4f, b + 1.4f, 0f, outerH, outerWallCol, false);
+            AddWallBox(-b, b, -b - 1.4f, -b + 1.4f, 0f, outerH, outerWallCol, false);
+            AddWallBox(b - 1.4f, b + 1.4f, -b, b, 0f, outerH, outerWallCol, false);
+            AddWallBox(-b - 1.4f, -b + 1.4f, -b, b, 0f, outerH, outerWallCol, false);
 
-            ZombieSpawnPoints.Add(new Vector3(0f, 0f, northLen - 4f));
-            ZombieSpawnPoints.Add(new Vector3(0f, 0f, -(southLen - 4f)));
-            ZombieSpawnPoints.Add(new Vector3(eastLen - 4f, 0f, 0f));
-            ZombieSpawnPoints.Add(new Vector3(-(westLen - 4f), 0f, 0f));
+            // Zone-distributed spawn points across all 4 wings, mid-concourses & 2F mezzanine corners
+            ZombieSpawnPoints.Add(new Vector3(0f, 0f, northLen - 5f));
+            ZombieSpawnPoints.Add(new Vector3(0f, 0f, -(southLen - 5f)));
+            ZombieSpawnPoints.Add(new Vector3(eastLen - 5f, 0f, 0f));
+            ZombieSpawnPoints.Add(new Vector3(-(westLen - 5f), 0f, 0f));
+            ZombieSpawnPoints.Add(new Vector3(0f, 0f, (atr + northLen) * 0.5f));
+            ZombieSpawnPoints.Add(new Vector3(0f, 0f, -(atr + southLen) * 0.5f));
+            ZombieSpawnPoints.Add(new Vector3((atr + eastLen) * 0.5f, 0f, 0f));
+            ZombieSpawnPoints.Add(new Vector3(-(atr + westLen) * 0.5f, 0f, 0f));
+            ZombieSpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
+            ZombieSpawnPoints.Add(new Vector3(-mezMid, Floor2Y, -mezMid));
 
             PopulateSegwaySpawnPoints(northLen, southLen, eastLen, westLen);
         }
@@ -469,25 +513,26 @@ namespace LetThemEat.Mall
         private void PopulateSegwaySpawnPoints(float northLen, float southLen, float eastLen, float westLen)
         {
             // (1) 4 Concourse wings' security kiosks / dead-end-near-door areas (1 per wing)
-            TryAddSegwaySpawnPoint(new Vector3(-4.8f, 0f, 22.8f), 160f, "North Wing Security");
-            TryAddSegwaySpawnPoint(new Vector3(4.8f, 0f, -22.8f), -20f, "South Wing Security");
-            TryAddSegwaySpawnPoint(new Vector3(eastLen - 4.0f, 0f, 4.2f), -110f, "East Exit Security");
-            TryAddSegwaySpawnPoint(new Vector3(-(westLen - 4.0f), 0f, 4.2f), 110f, "West Exit Security");
+            TryAddSegwaySpawnPoint(new Vector3(-6.8f, 0f, 38.0f), 160f, "North Wing Security");
+            TryAddSegwaySpawnPoint(new Vector3(6.8f, 0f, -38.0f), -20f, "South Wing Security");
+            TryAddSegwaySpawnPoint(new Vector3(eastLen - 5.5f, 0f, 6.2f), -110f, "East Exit Security");
+            TryAddSegwaySpawnPoint(new Vector3(-(westLen - 5.5f), 0f, 6.2f), 110f, "West Exit Security");
 
-            // (2) 1 at Grand Court near the center fountain
-            TryAddSegwaySpawnPoint(new Vector3(4.6f, 0f, 4.4f), -135f, "Grand Court Fountain");
+            // (2) 1 at Grand Court near the center fountain (outside 8.4x8.4 fountain)
+            TryAddSegwaySpawnPoint(new Vector3(6.8f, 0f, 6.5f), -135f, "Grand Court Fountain");
 
             // (3) 1 at each Anchor Dept Store entrance
-            TryAddSegwaySpawnPoint(new Vector3(4.8f, 0f, northLen - 2.6f), 180f, "North Anchor Entrance");
-            TryAddSegwaySpawnPoint(new Vector3(-4.8f, 0f, -(southLen - 2.6f)), 0f, "South Anchor Entrance");
+            TryAddSegwaySpawnPoint(new Vector3(7.0f, 0f, northLen - 3.6f), 180f, "North Anchor Entrance");
+            TryAddSegwaySpawnPoint(new Vector3(-7.0f, 0f, -(southLen - 3.6f)), 0f, "South Anchor Entrance");
 
             // (4) 1 on 2F near each escalator top (guaranteed outside 2F Food Court terrace!)
-            TryAddSegwaySpawnPoint(new Vector3(19.5f, SecondFloorY, -2.2f), 180f, "2F East Escalator Top",
-                fallbackPos: new Vector3(19.5f, SecondFloorY, -14.2f));
-            TryAddSegwaySpawnPoint(new Vector3(-19.5f, SecondFloorY, 2.2f), 0f, "2F West Escalator Top",
-                fallbackPos: new Vector3(-19.5f, SecondFloorY, 14.2f));
-            TryAddSegwaySpawnPoint(new Vector3(19.2f, SecondFloorY, 18.8f), -90f, "2F North Escalator Top");
-            TryAddSegwaySpawnPoint(new Vector3(-19.2f, SecondFloorY, -18.8f), 90f, "2F South Escalator Top");
+            float mezMid = (WellHalf + MezOuter) * 0.5f;
+            TryAddSegwaySpawnPoint(new Vector3(WellHalf - 2.1f, Floor2Y, WellHalf + 4.8f), -90f, "2F North Escalator Top");
+            TryAddSegwaySpawnPoint(new Vector3(-(WellHalf - 2.1f), Floor2Y, -(WellHalf + 4.8f)), 90f, "2F South Escalator Top");
+            TryAddSegwaySpawnPoint(new Vector3(mezMid, Floor2Y, -(WellHalf - 2.4f)), 180f, "2F East Escalator Top",
+                fallbackPos: new Vector3(mezMid, Floor2Y, -MezOuter + 3.2f));
+            TryAddSegwaySpawnPoint(new Vector3(-mezMid, Floor2Y, WellHalf - 2.4f), 0f, "2F West Escalator Top",
+                fallbackPos: new Vector3(-mezMid, Floor2Y, MezOuter - 3.2f));
         }
 
         private void TryAddSegwaySpawnPoint(Vector3 candidate, float yaw, string label, Vector3? fallbackPos = null)
@@ -516,24 +561,43 @@ namespace LetThemEat.Mall
 
         private void BuildConcourseCeilingFixtures(float atr, float wingHalfW, float northLen, float southLen, float eastLen, float westLen)
         {
-            float trimY = 4.66f;
-            float fixtureH = 0.16f;
-            float fixtureW = 0.26f;
+            // Keep concourse ceiling trim high (just below Floor2Y) so below-2F camera never clips fixtures
+            float trimY = Floor2Y - 0.82f;
+            float fixtureH = 0.18f;
+            float fixtureW = 0.30f;
 
             // North & South concourse glowing bright-white ceiling fixture trim bars along both fascia edges
-            BuildConcourseWingLightsZ(atr + 4.5f, northLen - 1.5f, wingHalfW, trimY, fixtureW, fixtureH);
-            BuildConcourseWingLightsZ(-(southLen - 1.5f), -(atr + 4.5f), wingHalfW, trimY, fixtureW, fixtureH);
+            BuildConcourseWingLightsZ(atr + 3.5f, northLen - 1.5f, wingHalfW, trimY, fixtureW, fixtureH);
+            BuildConcourseWingLightsZ(-(southLen - 1.5f), -(atr + 3.5f), wingHalfW, trimY, fixtureW, fixtureH);
 
             // East & West concourse glowing bright-white ceiling fixture trim bars along both fascia edges
-            BuildConcourseWingLightsX(atr + 4.5f, eastLen - 1.5f, wingHalfW, trimY, fixtureW, fixtureH);
-            BuildConcourseWingLightsX(-(westLen - 1.5f), -(atr + 4.5f), wingHalfW, trimY, fixtureW, fixtureH);
+            BuildConcourseWingLightsX(atr + 3.5f, eastLen - 1.5f, wingHalfW, trimY, fixtureW, fixtureH);
+            BuildConcourseWingLightsX(-(westLen - 1.5f), -(atr + 3.5f), wingHalfW, trimY, fixtureW, fixtureH);
 
-            // Grand Court 2F mezzanine inner soffit bright-white cove light bars
-            float coveY = SecondFloorY - 0.36f;
-            CreateBox("AtriumCoveLightN", new Vector3(0f, coveY, 16.05f), new Vector3(31.6f, 0.14f, 0.22f), CeilingFixtureWhite, 1.35f);
-            CreateBox("AtriumCoveLightS", new Vector3(0f, coveY, -16.05f), new Vector3(31.6f, 0.14f, 0.22f), CeilingFixtureWhite, 1.35f);
-            CreateBox("AtriumCoveLightE", new Vector3(16.05f, coveY, 0f), new Vector3(0.22f, 0.14f, 31.6f), CeilingFixtureWhite, 1.35f);
-            CreateBox("AtriumCoveLightW", new Vector3(-16.05f, coveY, 0f), new Vector3(0.22f, 0.14f, 31.6f), CeilingFixtureWhite, 1.35f);
+            // Grand Court 2F mezzanine inner soffit bright-white cove light bars (tracked in UpperFloorOccluders)
+            float coveY = Floor2Y - 0.36f;
+            float coveSpan = WellHalf * 2f - 0.4f;
+            RegisterUpperOccluderBox("AtriumCoveLightN", new Vector3(0f, coveY, WellHalf + 0.05f), new Vector3(coveSpan, 0.16f, 0.24f), CeilingFixtureWhite, 1.35f);
+            RegisterUpperOccluderBox("AtriumCoveLightS", new Vector3(0f, coveY, -WellHalf - 0.05f), new Vector3(coveSpan, 0.16f, 0.24f), CeilingFixtureWhite, 1.35f);
+            RegisterUpperOccluderBox("AtriumCoveLightE", new Vector3(WellHalf + 0.05f, coveY, 0f), new Vector3(0.24f, 0.16f, coveSpan), CeilingFixtureWhite, 1.35f);
+            RegisterUpperOccluderBox("AtriumCoveLightW", new Vector3(-WellHalf - 0.05f, coveY, 0f), new Vector3(0.24f, 0.16f, coveSpan), CeilingFixtureWhite, 1.35f);
+        }
+
+        private void RegisterUpperOccluderBox(string name, Vector3 pos, Vector3 scale, Color color, float emissiveStrength = 0f)
+        {
+            var go = CreateBox(name, pos, scale, color, emissiveStrength);
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                var grp = new OccluderGroup
+                {
+                    Label = name,
+                    IsEscalator = false,
+                    WorldBounds = new Bounds(pos, scale)
+                };
+                grp.Renderers.Add(mr);
+                UpperFloorOccluders.Add(grp);
+            }
         }
 
         private void BuildConcourseWingLightsZ(float zMin, float zMax, float wingHalfW, float y, float width, float height)
@@ -543,11 +607,11 @@ namespace LetThemEat.Mall
             float midZ = (zMin + zMax) * 0.5f;
             for (int side = -1; side <= 1; side += 2)
             {
-                float x = side * (wingHalfW - 0.22f);
+                float x = side * (wingHalfW - 0.24f);
                 CreateBox("ConcourseCeilingTrimZ", new Vector3(x, y, midZ), new Vector3(width, height, span), CeilingFixtureWhite, 1.40f);
-                for (float z = zMin + 3.5f; z <= zMax - 2.5f; z += 7.5f)
+                for (float z = zMin + 4.5f; z <= zMax - 3.0f; z += 9.5f)
                 {
-                    CreateBox("ConcourseLightSconceZ", new Vector3(side * (wingHalfW - 0.95f), y + 0.12f, z), new Vector3(1.45f, 0.12f, 0.28f), CeilingFixtureWhite, 1.45f);
+                    CreateBox("ConcourseLightSconceZ", new Vector3(side * (wingHalfW - 1.25f), y + 0.14f, z), new Vector3(1.85f, 0.14f, 0.32f), CeilingFixtureWhite, 1.45f);
                 }
             }
         }
@@ -559,33 +623,46 @@ namespace LetThemEat.Mall
             float midX = (xMin + xMax) * 0.5f;
             for (int side = -1; side <= 1; side += 2)
             {
-                float z = side * (wingHalfW - 0.22f);
+                float z = side * (wingHalfW - 0.24f);
                 CreateBox("ConcourseCeilingTrimX", new Vector3(midX, y, z), new Vector3(span, height, width), CeilingFixtureWhite, 1.40f);
-                for (float x = xMin + 3.5f; x <= xMax - 2.5f; x += 7.5f)
+                for (float x = xMin + 4.5f; x <= xMax - 3.0f; x += 9.5f)
                 {
-                    CreateBox("ConcourseLightSconceX", new Vector3(x, y + 0.12f, side * (wingHalfW - 0.95f)), new Vector3(0.28f, 0.12f, 1.45f), CeilingFixtureWhite, 1.45f);
+                    CreateBox("ConcourseLightSconceX", new Vector3(x, y + 0.14f, side * (wingHalfW - 1.25f)), new Vector3(0.32f, 0.14f, 1.85f), CeilingFixtureWhite, 1.45f);
                 }
             }
         }
 
-        private void BuildUpperDeck(float minX, float maxX, float minZ, float maxZ, Color color)
+        private void BuildUpperDeck(string label, float minX, float maxX, float minZ, float maxZ, Color color)
         {
-            Ramps.Add(new RampVolume { MinX = minX, MaxX = maxX, MinZ = minZ, MaxZ = maxZ, LowY = SecondFloorY, HighY = SecondFloorY, AscendDir = -1 });
-            CreateFloorBox("UpperMezzanineDeck",
-                new Vector3((minX + maxX) * 0.5f, SecondFloorY - 0.25f, (minZ + maxZ) * 0.5f),
-                new Vector3(maxX - minX, 0.5f, maxZ - minZ),
+            Ramps.Add(new RampVolume { MinX = minX, MaxX = maxX, MinZ = minZ, MaxZ = maxZ, LowY = Floor2Y, HighY = Floor2Y, AscendDir = -1 });
+            Vector3 center = new Vector3((minX + maxX) * 0.5f, Floor2Y - 0.28f, (minZ + maxZ) * 0.5f);
+            Vector3 scale = new Vector3(maxX - minX, 0.56f, maxZ - minZ);
+            var go = CreateFloorBox(label, center, scale,
                 color, BrightWhiteLightColor, smoothness: 0.89f, tileScale: 0.65f, ceilingStripIntensity: 0.74f);
+
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                var grp = new OccluderGroup
+                {
+                    Label = label,
+                    IsEscalator = false,
+                    WorldBounds = new Bounds(center, scale)
+                };
+                grp.Renderers.Add(mr);
+                UpperFloorOccluders.Add(grp);
+            }
         }
 
-        private void BuildEscalator(float minX, float maxX, float minZ, float maxZ, int dir, Color railAccent)
+        private void BuildEscalator(string label, float minX, float maxX, float minZ, float maxZ, int dir, Color railAccent)
         {
-            Ramps.Add(new RampVolume { MinX = minX, MaxX = maxX, MinZ = minZ, MaxZ = maxZ, LowY = 0f, HighY = SecondFloorY, AscendDir = dir });
+            Ramps.Add(new RampVolume { MinX = minX, MaxX = maxX, MinZ = minZ, MaxZ = maxZ, LowY = 0f, HighY = Floor2Y, AscendDir = dir });
             float cx = (minX + maxX) * 0.5f, cz = (minZ + maxZ) * 0.5f;
             float dx = maxX - minX, dz = maxZ - minZ;
             bool alongX = (dir == 0 || dir == 1);
             float run = alongX ? dx : dz;
-            float hyp = Mathf.Sqrt(run * run + SecondFloorY * SecondFloorY);
-            float ang = Mathf.Atan2(SecondFloorY, run) * Mathf.Rad2Deg;
+            float hyp = Mathf.Sqrt(run * run + Floor2Y * Floor2Y);
+            float ang = Mathf.Atan2(Floor2Y, run) * Mathf.Rad2Deg;
 
             Quaternion slopeRot;
             if (dir == 0) slopeRot = Quaternion.Euler(0f, 0f, ang);
@@ -593,25 +670,38 @@ namespace LetThemEat.Mall
             else if (dir == 2) slopeRot = Quaternion.Euler(-ang, 0f, 0f);
             else slopeRot = Quaternion.Euler(ang, 0f, 0f);
 
+            var occ = new OccluderGroup
+            {
+                Label = label,
+                IsEscalator = true,
+                WorldBounds = new Bounds(
+                    new Vector3(cx, (Floor2Y + 0.9f) * 0.5f, cz),
+                    new Vector3(dx, Floor2Y + 0.9f, dz))
+            };
+
             // Brushed-steel escalator deck
             Color brushedSteel = new Color(0.62f, 0.65f, 0.70f);
-            var go = CreateBox("MallEscalator", new Vector3(cx, SecondFloorY * 0.5f - 0.1f, cz),
-                alongX ? new Vector3(hyp, 0.32f, dz) : new Vector3(dx, 0.32f, hyp),
+            var go = CreateBox(label, new Vector3(cx, Floor2Y * 0.5f - 0.12f, cz),
+                alongX ? new Vector3(hyp, 0.34f, dz) : new Vector3(dx, 0.34f, hyp),
                 brushedSteel, smoothness: 0.64f, metallic: 0.78f);
             go.transform.rotation = slopeRot;
+            var deckMr = go.GetComponent<MeshRenderer>();
+            if (deckMr != null) occ.Renderers.Add(deckMr);
 
             // Brushed-steel balustrade & dark rubber handrail (visual only — zero collision changes)
             float railOffset = (alongX ? dz : dx) * 0.5f - 0.18f;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 railPos = alongX
-                    ? new Vector3(cx, SecondFloorY * 0.5f + 0.45f, cz + side * railOffset)
-                    : new Vector3(cx + side * railOffset, SecondFloorY * 0.5f + 0.45f, cz);
+                    ? new Vector3(cx, Floor2Y * 0.5f + 0.45f, cz + side * railOffset)
+                    : new Vector3(cx + side * railOffset, Floor2Y * 0.5f + 0.45f, cz);
                 Vector3 railScale = alongX
                     ? new Vector3(hyp, 0.24f, 0.24f)
                     : new Vector3(0.24f, 0.24f, hyp);
                 var rail = CreateBox("EscalatorSafetyRail", railPos, railScale, railAccent, smoothness: 0.66f, metallic: 0.72f);
                 rail.transform.rotation = slopeRot;
+                var railMr = rail.GetComponent<MeshRenderer>();
+                if (railMr != null) occ.Renderers.Add(railMr);
 
                 Vector3 capPos = railPos + Vector3.up * 0.14f;
                 Vector3 capScale = alongX
@@ -619,12 +709,16 @@ namespace LetThemEat.Mall
                     : new Vector3(0.26f, 0.08f, hyp);
                 var cap = CreateBox("EscalatorHandrailCap", capPos, capScale, DarkGraniteBaseboard, smoothness: 0.52f, metallic: 0.08f);
                 cap.transform.rotation = slopeRot;
+                var capMr = cap.GetComponent<MeshRenderer>();
+                if (capMr != null) occ.Renderers.Add(capMr);
             }
+
+            EscalatorOccluders.Add(occ);
         }
 
         private void BuildAnchorDepartmentStore(float minX, float maxX, float minZ, float maxZ, int doorSide, string storeName, Color theme, int glassExitSide, string glassExitName, StoreLightStyle lightStyle)
         {
-            float t = 0.85f, h = 9.0f, doorW = 8.5f, glassHalfW = 3.1f;
+            float t = 1.0f, h = 12.5f, doorW = 12.0f, glassHalfW = 4.2f;
             float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
             Color wallCol = MallPlasterWallColor;
 
@@ -643,26 +737,26 @@ namespace LetThemEat.Mall
                 anchorFloor, lightColor, smoothness: 0.90f, tileScale: 0.58f, ceilingStripIntensity: 0.82f, groutColor: groutCol);
 
             // Real Unity Point Light + glowing interior ceiling light strip meshes matching store color temperature
-            CreateStorePointLight($"{storeName}_AnchorLight", new Vector3(midX, 5.8f, midZ), lightColor, range: 24f, intensity: 1.8f);
-            BuildStoreCeilingLightStrips(minX + t + 0.35f, maxX - t - 0.35f, minZ + t + 0.35f, maxZ - t - 0.35f, h - 0.55f, lightColor, isAnchor: true);
+            CreateStorePointLight($"{storeName}_AnchorLight", new Vector3(midX, 8.6f, midZ), lightColor, range: 38f, intensity: 2.1f);
+            BuildStoreCeilingLightStrips(minX + t + 0.45f, maxX - t - 0.45f, minZ + t + 0.45f, maxZ - t - 0.45f, h - 0.65f, lightColor, isAnchor: true);
 
-            // Department Store interior display pillars
-            AddWallBox(midX - 6.5f, midX - 5.0f, midZ - 1.5f, midZ + 1.5f, 0f, 8.8f, wallCol, true);
-            AddWallBox(midX + 5.0f, midX + 6.5f, midZ - 1.5f, midZ + 1.5f, 0f, 8.8f, wallCol, true);
+            // Department Store interior display pillars (scaled cleanly for the 44x30 department store)
+            AddWallBox(midX - 10.6f, midX - 8.4f, midZ - 2.0f, midZ + 2.0f, 0f, h - 0.4f, wallCol, true);
+            AddWallBox(midX + 8.4f, midX + 10.6f, midZ - 2.0f, midZ + 2.0f, 0f, h - 0.4f, wallCol, true);
 
             if (doorSide == 2)
             {
                 AddWallBox(minX, midX - doorW * 0.5f, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(midX + doorW * 0.5f, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
-                CreateBox("AnchorNeonSign", new Vector3(midX, h + 0.6f, minZ - 0.1f), new Vector3(14f, 1.3f, 0.5f), theme, 0.85f);
+                CreateBox("AnchorNeonSign", new Vector3(midX, h + 0.75f, minZ - 0.1f), new Vector3(20f, 1.5f, 0.6f), theme, 0.85f);
             }
             else
             {
                 AddWallBox(minX, midX - doorW * 0.5f, maxZ - t, maxZ, 0f, h, wallCol, true);
                 AddWallBox(midX + doorW * 0.5f, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
-                CreateBox("AnchorNeonSign", new Vector3(midX, h + 0.6f, maxZ + 0.1f), new Vector3(14f, 1.3f, 0.5f), theme, 0.85f);
+                CreateBox("AnchorNeonSign", new Vector3(midX, h + 0.75f, maxZ + 0.1f), new Vector3(20f, 1.5f, 0.6f), theme, 0.85f);
             }
 
             // Side walls: place exterior Double Glass Vestibule on glassExitSide (+1 = East, -1 = West)
@@ -671,7 +765,7 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(maxX - t, maxX, minZ, midZ - glassHalfW, 0f, h, wallCol, true);
                 AddWallBox(maxX - t, maxX, midZ + glassHalfW, maxZ, 0f, h, wallCol, true);
-                CreateBox("AnchorExitTransom", new Vector3(maxX - t * 0.5f, 6.5f, midZ), new Vector3(t, 5.0f, glassHalfW * 2f), wallCol);
+                CreateBox("AnchorExitTransom", new Vector3(maxX - t * 0.5f, 8.85f, midZ), new Vector3(t, 7.3f, glassHalfW * 2f), wallCol);
                 BuildGlassEntranceDoor(glassExitName, new Vector3(maxX - t * 0.5f, 0f, midZ), Vector3.left, glassHalfW * 2f);
             }
             else
@@ -679,12 +773,12 @@ namespace LetThemEat.Mall
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, minX + t, minZ, midZ - glassHalfW, 0f, h, wallCol, true);
                 AddWallBox(minX, minX + t, midZ + glassHalfW, maxZ, 0f, h, wallCol, true);
-                CreateBox("AnchorExitTransom", new Vector3(minX + t * 0.5f, 6.5f, midZ), new Vector3(t, 5.0f, glassHalfW * 2f), wallCol);
+                CreateBox("AnchorExitTransom", new Vector3(minX + t * 0.5f, 8.85f, midZ), new Vector3(t, 7.3f, glassHalfW * 2f), wallCol);
                 BuildGlassEntranceDoor(glassExitName, new Vector3(minX + t * 0.5f, 0f, midZ), Vector3.right, glassHalfW * 2f);
             }
 
-            Vector3 chestPos = new Vector3(midX - 8f, 0f, midZ);
-            Vector3 shrinePos = new Vector3(midX + 8f, 0f, midZ);
+            Vector3 chestPos = new Vector3(midX - 13.5f, 0f, midZ);
+            Vector3 shrinePos = new Vector3(midX + 13.5f, 0f, midZ);
 
             Stores.Add(new StoreRoomInfo
             {
@@ -709,40 +803,40 @@ namespace LetThemEat.Mall
             Vector3 tangent = new Vector3(-inwardNormal.z, 0f, inwardNormal.x);
 
             float halfW = doorWidth * 0.5f;
-            float vestDepth = 7.4f;
-            float wallT = 0.85f;
-            float vestHalfW = halfW + 1.15f;
+            float vestDepth = 9.5f;
+            float wallT = 0.95f;
+            float vestHalfW = halfW + 1.45f;
 
             // Exterior vestibule dark concrete floor + backlit dusk parking-lot ceiling glow
-            Vector3 vestCenter = doorCenter + outward * (vestDepth * 0.5f + 0.4f);
+            Vector3 vestCenter = doorCenter + outward * (vestDepth * 0.5f + 0.45f);
             bool alongX = Mathf.Abs(inwardNormal.x) > 0.5f;
             Vector3 vestFloorScale = alongX
-                ? new Vector3(vestDepth + 0.8f, 0.06f, vestHalfW * 2f + 0.6f)
-                : new Vector3(vestHalfW * 2f + 0.6f, 0.06f, vestDepth + 0.8f);
+                ? new Vector3(vestDepth + 0.9f, 0.06f, vestHalfW * 2f + 0.7f)
+                : new Vector3(vestHalfW * 2f + 0.7f, 0.06f, vestDepth + 0.9f);
             CreateBox($"{doorName}_VestibuleFloor", new Vector3(vestCenter.x, 0.02f, vestCenter.z), vestFloorScale, new Color(0.20f, 0.23f, 0.28f));
 
-            Vector3 lampScale = alongX ? new Vector3(2.2f, 0.16f, doorWidth * 0.72f) : new Vector3(doorWidth * 0.72f, 0.16f, 2.2f);
-            CreateBox($"{doorName}_ParkingLight", new Vector3(vestCenter.x, 4.9f, vestCenter.z), lampScale, new Color(0.55f, 0.78f, 0.96f), 0.75f);
+            Vector3 lampScale = alongX ? new Vector3(2.8f, 0.18f, doorWidth * 0.74f) : new Vector3(doorWidth * 0.74f, 0.18f, 2.8f);
+            CreateBox($"{doorName}_ParkingLight", new Vector3(vestCenter.x, 6.4f, vestCenter.z), lampScale, new Color(0.55f, 0.78f, 0.96f), 0.75f);
 
             // Exterior vestibule containment walls (3-sided alcove behind the glass)
             Color vestWallCol = new Color(0.32f, 0.35f, 0.42f);
             AddOrientedWallBox(doorCenter + outward * (vestDepth + wallT * 0.5f),
                 alongX ? wallT : vestHalfW * 2f + wallT,
                 alongX ? vestHalfW * 2f + wallT : wallT,
-                0f, 5.4f, vestWallCol, false);
+                0f, 7.2f, vestWallCol, false);
             for (int side = -1; side <= 1; side += 2)
             {
-                Vector3 sideCenter = doorCenter + outward * (vestDepth * 0.5f + 0.35f) + tangent * (side * (vestHalfW + wallT * 0.5f));
+                Vector3 sideCenter = doorCenter + outward * (vestDepth * 0.5f + 0.4f) + tangent * (side * (vestHalfW + wallT * 0.5f));
                 AddOrientedWallBox(sideCenter,
-                    alongX ? vestDepth + 0.7f : wallT,
-                    alongX ? wallT : vestDepth + 0.7f,
-                    0f, 5.4f, vestWallCol, false);
+                    alongX ? vestDepth + 0.8f : wallT,
+                    alongX ? wallT : vestDepth + 0.8f,
+                    0f, 7.2f, vestWallCol, false);
             }
 
             // Blocking WallBox across the closed glass threshold (disabled on OpenGlassDoor without shifting indices)
             int blockingIdx = Walls.Count;
-            float blockSX = alongX ? 0.95f : doorWidth;
-            float blockSZ = alongX ? doorWidth : 0.95f;
+            float blockSX = alongX ? 1.05f : doorWidth;
+            float blockSZ = alongX ? doorWidth : 1.05f;
             Walls.Add(new WallBox
             {
                 MinX = doorCenter.x - blockSX * 0.5f,
@@ -750,7 +844,7 @@ namespace LetThemEat.Mall
                 MinZ = doorCenter.z - blockSZ * 0.5f,
                 MaxZ = doorCenter.z + blockSZ * 0.5f,
                 MinY = 0f,
-                MaxY = 4.0f,
+                MaxY = 5.2f,
                 IsStoreWall = false
             });
 
@@ -765,12 +859,12 @@ namespace LetThemEat.Mall
             Material glassMat = CreateGlassMaterial(new Color(0.55f, 0.82f, 0.96f, 0.34f));
 
             // Outer door jambs & transom header
-            CreateLocalBox("LeftJamb", frameRoot, new Vector3(-halfW - 0.12f, 2.0f, 0f), new Vector3(0.24f, 4.0f, 0.42f), darkTrim);
-            CreateLocalBox("RightJamb", frameRoot, new Vector3(halfW + 0.12f, 2.0f, 0f), new Vector3(0.24f, 4.0f, 0.42f), darkTrim);
-            CreateLocalBox("TopHeader", frameRoot, new Vector3(0f, 3.88f, 0f), new Vector3(doorWidth + 0.48f, 0.28f, 0.44f), darkTrim);
+            CreateLocalBox("LeftJamb", frameRoot, new Vector3(-halfW - 0.14f, 2.6f, 0f), new Vector3(0.28f, 5.2f, 0.48f), darkTrim);
+            CreateLocalBox("RightJamb", frameRoot, new Vector3(halfW + 0.14f, 2.6f, 0f), new Vector3(0.28f, 5.2f, 0.48f), darkTrim);
+            CreateLocalBox("TopHeader", frameRoot, new Vector3(0f, 5.06f, 0f), new Vector3(doorWidth + 0.56f, 0.32f, 0.50f), darkTrim);
 
             // Overhead status beacon bar (sky-blue when closed -> pulsing crimson when breached!)
-            var beaconGo = CreateLocalBox("DoorStatusBeacon", frameRoot, new Vector3(0f, 4.24f, 0.12f), new Vector3(doorWidth * 0.76f, 0.30f, 0.24f), new Color(0.32f, 0.86f, 1.0f), 0.95f);
+            var beaconGo = CreateLocalBox("DoorStatusBeacon", frameRoot, new Vector3(0f, 5.46f, 0.14f), new Vector3(doorWidth * 0.76f, 0.34f, 0.26f), new Color(0.32f, 0.86f, 1.0f), 0.95f);
 
             // Left & Right hinged double glass door leaves
             float leafW = halfW - 0.08f;
@@ -782,8 +876,8 @@ namespace LetThemEat.Mall
                 DoorName = doorName,
                 DoorCenter = doorCenter,
                 InwardNormal = inwardNormal,
-                VestibuleCenter = doorCenter + outward * 3.2f,
-                InsideDropPos = doorCenter + inwardNormal * 3.4f,
+                VestibuleCenter = doorCenter + outward * 4.2f,
+                InsideDropPos = doorCenter + inwardNormal * 4.2f,
                 DoorWidth = doorWidth,
                 IsOpen = false,
                 BlockingWallIndex = blockingIdx,
@@ -808,20 +902,20 @@ namespace LetThemEat.Mall
             var pane = GameObject.CreatePrimitive(PrimitiveType.Cube);
             pane.name = "GlassPane";
             pane.transform.SetParent(pivot, false);
-            pane.transform.localPosition = new Vector3(cx, 1.88f, 0f);
-            pane.transform.localScale = new Vector3(leafW - 0.18f, 3.30f, 0.08f);
+            pane.transform.localPosition = new Vector3(cx, 2.48f, 0f);
+            pane.transform.localScale = new Vector3(leafW - 0.18f, 4.44f, 0.09f);
             var col = pane.GetComponent<Collider>();
             if (col != null) Destroy(col);
             pane.GetComponent<MeshRenderer>().sharedMaterial = glassMat;
 
             // Metallic aluminum frame rails & stiles
-            CreateLocalBox("TopRail", pivot, new Vector3(cx, 3.58f, 0f), new Vector3(leafW, 0.22f, 0.15f), aluminum);
-            CreateLocalBox("KickPlate", pivot, new Vector3(cx, 0.24f, 0f), new Vector3(leafW, 0.42f, 0.16f), aluminum);
-            CreateLocalBox("HingeStile", pivot, new Vector3(dirSign * 0.08f, 1.88f, 0f), new Vector3(0.16f, 3.68f, 0.15f), aluminum);
-            CreateLocalBox("MeetingStile", pivot, new Vector3(dirSign * (leafW - 0.08f), 1.88f, 0f), new Vector3(0.16f, 3.68f, 0.15f), aluminum);
+            CreateLocalBox("TopRail", pivot, new Vector3(cx, 4.76f, 0f), new Vector3(leafW, 0.24f, 0.16f), aluminum);
+            CreateLocalBox("KickPlate", pivot, new Vector3(cx, 0.26f, 0f), new Vector3(leafW, 0.46f, 0.18f), aluminum);
+            CreateLocalBox("HingeStile", pivot, new Vector3(dirSign * 0.09f, 2.48f, 0f), new Vector3(0.18f, 4.84f, 0.16f), aluminum);
+            CreateLocalBox("MeetingStile", pivot, new Vector3(dirSign * (leafW - 0.09f), 2.48f, 0f), new Vector3(0.18f, 4.84f, 0.16f), aluminum);
 
             // Horizontal aluminum push-bar across waist height
-            CreateLocalBox("AluminumPushBar", pivot, new Vector3(cx, 1.44f, 0f), new Vector3(leafW * 0.80f, 0.13f, 0.28f), new Color(0.78f, 0.82f, 0.88f));
+            CreateLocalBox("AluminumPushBar", pivot, new Vector3(cx, 1.50f, 0f), new Vector3(leafW * 0.80f, 0.14f, 0.30f), new Color(0.78f, 0.82f, 0.88f));
             return pivot;
         }
 
@@ -912,17 +1006,17 @@ namespace LetThemEat.Mall
         private void CollectWingStoresZ(float zStart, float zEnd, float wallX, int dirX, int wingId, System.Random rng, List<InlineStoreSlot> slots)
         {
             float cursor = zStart;
-            while (cursor + 10f < zEnd)
+            while (cursor + 14f < zEnd)
             {
-                float len = Mathf.Min(zEnd - cursor, rng.Next(10, 14));
-                float depth = rng.Next(9, 13);
+                float len = Mathf.Min(zEnd - cursor, rng.Next(14, 20));
+                float depth = rng.Next(13, 18);
                 float xA = wallX, xB = wallX + dirX * depth;
                 slots.Add(new InlineStoreSlot
                 {
                     MinX = Mathf.Min(xA, xB),
                     MaxX = Mathf.Max(xA, xB),
-                    MinZ = cursor + 0.5f,
-                    MaxZ = cursor + len - 0.5f,
+                    MinZ = cursor + 0.6f,
+                    MaxZ = cursor + len - 0.6f,
                     DoorSide = dirX > 0 ? 0 : 1,
                     WingId = wingId
                 });
@@ -933,15 +1027,15 @@ namespace LetThemEat.Mall
         private void CollectWingStoresX(float xStart, float xEnd, float wallZ, int dirZ, int wingId, System.Random rng, List<InlineStoreSlot> slots)
         {
             float cursor = xStart;
-            while (cursor + 10f < xEnd)
+            while (cursor + 14f < xEnd)
             {
-                float len = Mathf.Min(xEnd - cursor, rng.Next(10, 14));
-                float depth = rng.Next(9, 13);
+                float len = Mathf.Min(xEnd - cursor, rng.Next(14, 20));
+                float depth = rng.Next(13, 18);
                 float zA = wallZ, zB = wallZ + dirZ * depth;
                 slots.Add(new InlineStoreSlot
                 {
-                    MinX = cursor + 0.5f,
-                    MaxX = cursor + len - 0.5f,
+                    MinX = cursor + 0.6f,
+                    MaxX = cursor + len - 0.6f,
                     MinZ = Mathf.Min(zA, zB),
                     MaxZ = Mathf.Max(zA, zB),
                     DoorSide = dirZ > 0 ? 2 : 3,
@@ -962,7 +1056,7 @@ namespace LetThemEat.Mall
                 : (((idx + (Seed & 1)) % 2 == 0) ? StoreLightStyle.WarmWhite : StoreLightStyle.BrightWhite);
             idx++;
 
-            float t = 0.7f, h = 4.5f, doorW = 4.2f;
+            float t = 0.85f, h = 7.8f, doorW = 6.0f;
             Color wallCol = MallPlasterWallColor;
             float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
 
@@ -983,13 +1077,13 @@ namespace LetThemEat.Mall
                 storeFloor, lightColor, smoothness: 0.89f, tileScale: tileScale, ceilingStripIntensity: 0.78f, groutColor: groutCol);
 
             // Real Unity Point Light + glowing interior ceiling light strip meshes matching store color temperature
-            CreateStorePointLight($"{storeName}_StoreLight", new Vector3(midX, 3.6f, midZ), lightColor, range: 14f, intensity: isGated ? 2.1f : 1.8f);
-            BuildStoreCeilingLightStrips(minX + t + 0.25f, maxX - t - 0.25f, minZ + t + 0.25f, maxZ - t - 0.25f, h - 0.16f, lightColor, isAnchor: false);
+            CreateStorePointLight($"{storeName}_StoreLight", new Vector3(midX, 6.2f, midZ), lightColor, range: 22f, intensity: isGated ? 2.2f : 1.9f);
+            BuildStoreCeilingLightStrips(minX + t + 0.30f, maxX - t - 0.30f, minZ + t + 0.30f, maxZ - t - 0.30f, h - 0.20f, lightColor, isAnchor: false);
 
             Vector3 doorPos, chestPos;
             List<Vector3> bonusChests = isGated ? new List<Vector3>(2) : null;
-            float latZ = Mathf.Clamp((maxZ - minZ) * 0.5f - 2.15f, 1.4f, 2.5f);
-            float latX = Mathf.Clamp((maxX - minX) * 0.5f - 2.15f, 1.4f, 2.5f);
+            float latZ = Mathf.Clamp((maxZ - minZ) * 0.5f - 2.6f, 2.0f, 3.8f);
+            float latX = Mathf.Clamp((maxX - minX) * 0.5f - 2.6f, 2.0f, 3.8f);
 
             if (doorSide == 0)
             {
@@ -1000,19 +1094,19 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
                 if (isGated)
                 {
-                    BuildGatedHazardHeader(new Vector3(minX - 0.14f, h + 0.48f, midZ), maxZ - minZ - 0.5f, alongZ: true);
+                    BuildGatedHazardHeader(new Vector3(minX - 0.14f, h + 0.52f, midZ), maxZ - minZ - 0.6f, alongZ: true);
                     BuildSecurityShutter(storeName, minX, minX + t, midZ - doorW * 0.5f, midZ + doorW * 0.5f, h, alongZ: true);
                 }
                 else
                 {
-                    CreateBox("NeonSign", new Vector3(minX - 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme, 0.85f);
+                    CreateBox("NeonSign", new Vector3(minX - 0.12f, h + 0.52f, midZ), new Vector3(0.45f, 1.0f, maxZ - minZ - 0.7f), theme, 0.85f);
                 }
                 doorPos = new Vector3(minX, 0f, midZ);
-                chestPos = new Vector3(maxX - 2.5f, 0f, midZ);
+                chestPos = new Vector3(maxX - 3.4f, 0f, midZ);
                 if (isGated)
                 {
-                    bonusChests.Add(new Vector3(maxX - 4.0f, 0f, midZ - latZ));
-                    bonusChests.Add(new Vector3(maxX - 4.0f, 0f, midZ + latZ));
+                    bonusChests.Add(new Vector3(maxX - 5.4f, 0f, midZ - latZ));
+                    bonusChests.Add(new Vector3(maxX - 5.4f, 0f, midZ + latZ));
                 }
             }
             else if (doorSide == 1)
@@ -1024,19 +1118,19 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
                 if (isGated)
                 {
-                    BuildGatedHazardHeader(new Vector3(maxX + 0.14f, h + 0.48f, midZ), maxZ - minZ - 0.5f, alongZ: true);
+                    BuildGatedHazardHeader(new Vector3(maxX + 0.14f, h + 0.52f, midZ), maxZ - minZ - 0.6f, alongZ: true);
                     BuildSecurityShutter(storeName, maxX - t, maxX, midZ - doorW * 0.5f, midZ + doorW * 0.5f, h, alongZ: true);
                 }
                 else
                 {
-                    CreateBox("NeonSign", new Vector3(maxX + 0.1f, h + 0.45f, midZ), new Vector3(0.4f, 0.85f, maxZ - minZ - 0.6f), theme, 0.85f);
+                    CreateBox("NeonSign", new Vector3(maxX + 0.12f, h + 0.52f, midZ), new Vector3(0.45f, 1.0f, maxZ - minZ - 0.7f), theme, 0.85f);
                 }
                 doorPos = new Vector3(maxX, 0f, midZ);
-                chestPos = new Vector3(minX + 2.5f, 0f, midZ);
+                chestPos = new Vector3(minX + 3.4f, 0f, midZ);
                 if (isGated)
                 {
-                    bonusChests.Add(new Vector3(minX + 4.0f, 0f, midZ - latZ));
-                    bonusChests.Add(new Vector3(minX + 4.0f, 0f, midZ + latZ));
+                    bonusChests.Add(new Vector3(minX + 5.4f, 0f, midZ - latZ));
+                    bonusChests.Add(new Vector3(minX + 5.4f, 0f, midZ + latZ));
                 }
             }
             else if (doorSide == 2)
@@ -1048,19 +1142,19 @@ namespace LetThemEat.Mall
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
                 if (isGated)
                 {
-                    BuildGatedHazardHeader(new Vector3(midX, h + 0.48f, minZ - 0.14f), maxX - minX - 0.5f, alongZ: false);
+                    BuildGatedHazardHeader(new Vector3(midX, h + 0.52f, minZ - 0.14f), maxX - minX - 0.6f, alongZ: false);
                     BuildSecurityShutter(storeName, midX - doorW * 0.5f, midX + doorW * 0.5f, minZ, minZ + t, h, alongZ: false);
                 }
                 else
                 {
-                    CreateBox("NeonSign", new Vector3(midX, h + 0.45f, minZ - 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme, 0.85f);
+                    CreateBox("NeonSign", new Vector3(midX, h + 0.52f, minZ - 0.12f), new Vector3(maxX - minX - 0.7f, 1.0f, 0.45f), theme, 0.85f);
                 }
                 doorPos = new Vector3(midX, 0f, minZ);
-                chestPos = new Vector3(midX, 0f, maxZ - 2.5f);
+                chestPos = new Vector3(midX, 0f, maxZ - 3.4f);
                 if (isGated)
                 {
-                    bonusChests.Add(new Vector3(midX - latX, 0f, maxZ - 4.0f));
-                    bonusChests.Add(new Vector3(midX + latX, 0f, maxZ - 4.0f));
+                    bonusChests.Add(new Vector3(midX - latX, 0f, maxZ - 5.4f));
+                    bonusChests.Add(new Vector3(midX + latX, 0f, maxZ - 5.4f));
                 }
             }
             else
@@ -1072,19 +1166,19 @@ namespace LetThemEat.Mall
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
                 if (isGated)
                 {
-                    BuildGatedHazardHeader(new Vector3(midX, h + 0.48f, maxZ + 0.14f), maxX - minX - 0.5f, alongZ: false);
+                    BuildGatedHazardHeader(new Vector3(midX, h + 0.52f, maxZ + 0.14f), maxX - minX - 0.6f, alongZ: false);
                     BuildSecurityShutter(storeName, midX - doorW * 0.5f, midX + doorW * 0.5f, maxZ - t, maxZ, h, alongZ: false);
                 }
                 else
                 {
-                    CreateBox("NeonSign", new Vector3(midX, h + 0.45f, maxZ + 0.1f), new Vector3(maxX - minX - 0.6f, 0.85f, 0.4f), theme, 0.85f);
+                    CreateBox("NeonSign", new Vector3(midX, h + 0.52f, maxZ + 0.12f), new Vector3(maxX - minX - 0.7f, 1.0f, 0.45f), theme, 0.85f);
                 }
                 doorPos = new Vector3(midX, 0f, maxZ);
-                chestPos = new Vector3(midX, 0f, minZ + 2.5f);
+                chestPos = new Vector3(midX, 0f, minZ + 3.4f);
                 if (isGated)
                 {
-                    bonusChests.Add(new Vector3(midX - latX, 0f, minZ + 4.0f));
-                    bonusChests.Add(new Vector3(midX + latX, 0f, minZ + 4.0f));
+                    bonusChests.Add(new Vector3(midX - latX, 0f, minZ + 5.4f));
+                    bonusChests.Add(new Vector3(midX + latX, 0f, minZ + 5.4f));
                 }
             }
 
@@ -1307,7 +1401,7 @@ namespace LetThemEat.Mall
         {
             hitShutter = null;
             justBroke = false;
-            if (dmg <= 0f || point.y < -0.5f || point.y > 4.6f) return false;
+            if (dmg <= 0f || point.y < -0.5f || point.y > Floor2Y) return false;
 
             float r = Mathf.Max(0.12f, radius);
             float rSq = r * r;
@@ -1628,7 +1722,7 @@ namespace LetThemEat.Mall
         {
             float minX = slot.MinX, maxX = slot.MaxX, minZ = slot.MinZ, maxZ = slot.MaxZ;
             int doorSide = slot.DoorSide;
-            float t = 0.7f, h = 4.5f;
+            float t = 0.85f, h = 7.8f;
             float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
             float spanX = maxX - minX, spanZ = maxZ - minZ;
 
@@ -1641,16 +1735,16 @@ namespace LetThemEat.Mall
             // Warm glossy terracotta dining floor + 2900K cozy PointLight + warm ceiling strips
             CreateFloorBox("FoodCourt1F_Floor",
                 new Vector3(midX, 0.035f, midZ),
-                new Vector3(spanX - 0.4f, 0.05f, spanZ - 0.4f),
+                new Vector3(spanX - 0.5f, 0.05f, spanZ - 0.5f),
                 diningFloorCol, WarmWhiteLightColor, smoothness: 0.87f, tileScale: 0.74f, ceilingStripIntensity: 0.80f, groutColor: diningGroutCol);
 
-            CreateStorePointLight("FoodCourt1F_WarmLight", new Vector3(midX, 3.8f, midZ), WarmWhiteLightColor, range: 19f, intensity: 2.35f);
-            BuildStoreCeilingLightStrips(minX + t + 0.25f, maxX - t - 0.25f, minZ + t + 0.25f, maxZ - t - 0.25f, h - 0.16f, WarmWhiteLightColor, isAnchor: false);
+            CreateStorePointLight("FoodCourt1F_WarmLight", new Vector3(midX, 6.4f, midZ), WarmWhiteLightColor, range: 28f, intensity: 2.45f);
+            BuildStoreCeilingLightStrips(minX + t + 0.30f, maxX - t - 0.30f, minZ + t + 0.30f, maxZ - t - 0.30f, h - 0.20f, WarmWhiteLightColor, isAnchor: false);
 
             // Wide open archway on doorSide (no shutter, no loot chests, no risk shrines!)
             bool doorAlongZ = (doorSide == 0 || doorSide == 1);
             float frontSpan = doorAlongZ ? spanZ : spanX;
-            float archW = Mathf.Clamp(frontSpan - 2.2f, 5.0f, 7.6f);
+            float archW = Mathf.Clamp(frontSpan - 2.6f, 7.2f, 11.2f);
 
             if (doorSide == 0)
             {
@@ -1659,9 +1753,9 @@ namespace LetThemEat.Mall
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
-                CreateBox("FoodCourtSign1F", new Vector3(minX - 0.12f, h + 0.52f, midZ), new Vector3(0.45f, 0.92f, spanZ - 0.5f), foodSignGreen, 1.05f);
-                CreateBox("FoodCourtTrim1F", new Vector3(minX - 0.14f, h + 0.02f, midZ), new Vector3(0.48f, 0.22f, spanZ - 0.3f), foodSignAmber, 0.85f);
-                BuildFoodCourtCounter(new Vector3(maxX - t - 0.55f, 0f, midZ), new Vector3(0.95f, 0.96f, spanZ - 2.6f), alongZ: true);
+                CreateBox("FoodCourtSign1F", new Vector3(minX - 0.14f, h + 0.56f, midZ), new Vector3(0.48f, 1.05f, spanZ - 0.6f), foodSignGreen, 1.05f);
+                CreateBox("FoodCourtTrim1F", new Vector3(minX - 0.16f, h + 0.02f, midZ), new Vector3(0.50f, 0.24f, spanZ - 0.4f), foodSignAmber, 0.85f);
+                BuildFoodCourtCounter(new Vector3(maxX - t - 0.65f, 0f, midZ), new Vector3(1.10f, 1.02f, spanZ - 3.2f), alongZ: true);
             }
             else if (doorSide == 1)
             {
@@ -1670,9 +1764,9 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
-                CreateBox("FoodCourtSign1F", new Vector3(maxX + 0.12f, h + 0.52f, midZ), new Vector3(0.45f, 0.92f, spanZ - 0.5f), foodSignGreen, 1.05f);
-                CreateBox("FoodCourtTrim1F", new Vector3(maxX + 0.14f, h + 0.02f, midZ), new Vector3(0.48f, 0.22f, spanZ - 0.3f), foodSignAmber, 0.85f);
-                BuildFoodCourtCounter(new Vector3(minX + t + 0.55f, 0f, midZ), new Vector3(0.95f, 0.96f, spanZ - 2.6f), alongZ: true);
+                CreateBox("FoodCourtSign1F", new Vector3(maxX + 0.14f, h + 0.56f, midZ), new Vector3(0.48f, 1.05f, spanZ - 0.6f), foodSignGreen, 1.05f);
+                CreateBox("FoodCourtTrim1F", new Vector3(maxX + 0.16f, h + 0.02f, midZ), new Vector3(0.50f, 0.24f, spanZ - 0.4f), foodSignAmber, 0.85f);
+                BuildFoodCourtCounter(new Vector3(minX + t + 0.65f, 0f, midZ), new Vector3(1.10f, 1.02f, spanZ - 3.2f), alongZ: true);
             }
             else if (doorSide == 2)
             {
@@ -1681,9 +1775,9 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, maxX, maxZ - t, maxZ, 0f, h, wallCol, true);
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
-                CreateBox("FoodCourtSign1F", new Vector3(midX, h + 0.52f, minZ - 0.12f), new Vector3(spanX - 0.5f, 0.92f, 0.45f), foodSignGreen, 1.05f);
-                CreateBox("FoodCourtTrim1F", new Vector3(midX, h + 0.02f, minZ - 0.14f), new Vector3(spanX - 0.3f, 0.22f, 0.48f), foodSignAmber, 0.85f);
-                BuildFoodCourtCounter(new Vector3(midX, 0f, maxZ - t - 0.55f), new Vector3(spanX - 2.6f, 0.96f, 0.95f), alongZ: false);
+                CreateBox("FoodCourtSign1F", new Vector3(midX, h + 0.56f, minZ - 0.14f), new Vector3(spanX - 0.6f, 1.05f, 0.48f), foodSignGreen, 1.05f);
+                CreateBox("FoodCourtTrim1F", new Vector3(midX, h + 0.02f, minZ - 0.16f), new Vector3(spanX - 0.4f, 0.24f, 0.50f), foodSignAmber, 0.85f);
+                BuildFoodCourtCounter(new Vector3(midX, 0f, maxZ - t - 0.65f), new Vector3(spanX - 3.2f, 1.02f, 1.10f), alongZ: false);
             }
             else
             {
@@ -1692,13 +1786,13 @@ namespace LetThemEat.Mall
                 AddWallBox(minX, maxX, minZ, minZ + t, 0f, h, wallCol, true);
                 AddWallBox(minX, minX + t, minZ, maxZ, 0f, h, wallCol, true);
                 AddWallBox(maxX - t, maxX, minZ, maxZ, 0f, h, wallCol, true);
-                CreateBox("FoodCourtSign1F", new Vector3(midX, h + 0.52f, maxZ + 0.12f), new Vector3(spanX - 0.5f, 0.92f, 0.45f), foodSignGreen, 1.05f);
-                CreateBox("FoodCourtTrim1F", new Vector3(midX, h + 0.02f, maxZ + 0.14f), new Vector3(spanX - 0.3f, 0.22f, 0.48f), foodSignAmber, 0.85f);
-                BuildFoodCourtCounter(new Vector3(midX, 0f, minZ + t + 0.55f), new Vector3(spanX - 2.6f, 0.96f, 0.95f), alongZ: false);
+                CreateBox("FoodCourtSign1F", new Vector3(midX, h + 0.56f, maxZ + 0.14f), new Vector3(spanX - 0.6f, 1.05f, 0.48f), foodSignGreen, 1.05f);
+                CreateBox("FoodCourtTrim1F", new Vector3(midX, h + 0.02f, maxZ + 0.16f), new Vector3(spanX - 0.4f, 0.24f, 0.50f), foodSignAmber, 0.85f);
+                BuildFoodCourtCounter(new Vector3(midX, 0f, minZ + t + 0.65f), new Vector3(spanX - 3.2f, 1.02f, 1.10f), alongZ: false);
             }
 
-            // Populate 4-5 finite FoodPositions on cafeteria tables inside the dining alcove
-            int foodCount = rng.Next(4, 6);
+            // Populate 5-6 finite FoodPositions on cafeteria tables inside the larger dining alcove
+            int foodCount = rng.Next(5, 7);
             var foodPositions = new List<Vector3>(foodCount);
 
             float innerW = (doorAlongZ ? spanZ : spanX) - 2f * t;
@@ -1707,11 +1801,12 @@ namespace LetThemEat.Mall
 
             Vector2[] layout =
             {
-                new Vector2(-0.26f, 0.28f),
-                new Vector2( 0.26f, 0.28f),
-                new Vector2(-0.26f, 0.58f),
-                new Vector2( 0.26f, 0.58f),
-                new Vector2( 0.00f, 0.78f)
+                new Vector2(-0.27f, 0.25f),
+                new Vector2( 0.27f, 0.25f),
+                new Vector2(-0.27f, 0.54f),
+                new Vector2( 0.27f, 0.54f),
+                new Vector2(-0.14f, 0.77f),
+                new Vector2( 0.18f, 0.77f)
             };
 
             for (int i = 0; i < foodCount; i++)
@@ -1722,7 +1817,7 @@ namespace LetThemEat.Mall
                     ? new Vector3(depthCoord, 0f, midZ + lat)
                     : new Vector3(midX + lat, 0f, depthCoord);
                 foodPositions.Add(pos);
-                BuildCafeteriaTable(pos, i == 4);
+                BuildCafeteriaTable(pos, i >= 4);
             }
 
             FoodCourts.Add(new FoodCourtZone
@@ -1736,12 +1831,12 @@ namespace LetThemEat.Mall
 
         private void BuildFloor2BalconyFoodCourt(System.Random rng)
         {
-            // Place on either East or West 2F upper mezzanine terrace, completely clear of escalators & 2F kiosks
+            // Place on either East or West 2F upper mezzanine terrace, completely clear of outer-edge escalators & 2F kiosks
             bool eastTerrace = rng.Next(0, 2) == 0;
-            float minX = eastTerrace ? 16.4f : -22.6f;
-            float maxX = eastTerrace ? 22.6f : -16.4f;
-            float minZ = eastTerrace ? -11.5f : -3.5f;
-            float maxZ = eastTerrace ? 3.5f : 11.5f;
+            float minX = eastTerrace ? (WellHalf + 1.2f) : -(MezOuter - 1.2f);
+            float maxX = eastTerrace ? (MezOuter - 1.2f) : -(WellHalf + 1.2f);
+            float minZ = eastTerrace ? -8.5f : -11.5f;
+            float maxZ = eastTerrace ? 11.5f : 8.5f;
             float midX = (minX + maxX) * 0.5f;
             float midZ = (minZ + maxZ) * 0.5f;
             float spanX = maxX - minX;
@@ -1754,29 +1849,29 @@ namespace LetThemEat.Mall
 
             // Warm 2F terrace dining floor overlay + 2900K cozy PointLight + glowing terrace canopy bar
             CreateFloorBox("FoodCourt2F_TerraceFloor",
-                new Vector3(midX, SecondFloorY + 0.03f, midZ),
+                new Vector3(midX, Floor2Y + 0.03f, midZ),
                 new Vector3(spanX, 0.05f, spanZ),
                 terraceFloorCol, WarmWhiteLightColor, smoothness: 0.87f, tileScale: 0.76f, ceilingStripIntensity: 0.78f, groutColor: terraceGroutCol);
 
-            CreateStorePointLight("FoodCourt2F_WarmLight", new Vector3(midX, SecondFloorY + 3.8f, midZ), WarmWhiteLightColor, range: 18f, intensity: 2.25f);
+            CreateStorePointLight("FoodCourt2F_WarmLight", new Vector3(midX, Floor2Y + 5.2f, midZ), WarmWhiteLightColor, range: 26f, intensity: 2.35f);
 
-            float outerX = eastTerrace ? (maxX - 0.22f) : (minX + 0.22f);
-            CreateBox("FoodCourtSign2F", new Vector3(outerX, SecondFloorY + 3.7f, midZ), new Vector3(0.36f, 0.76f, spanZ - 1.2f), foodSignGreen, 1.05f);
-            CreateBox("FoodCourtTrim2F", new Vector3(outerX, SecondFloorY + 3.22f, midZ), new Vector3(0.38f, 0.18f, spanZ - 1.0f), foodSignAmber, 0.85f);
-            CreateBox("FoodCourtPergolaBar2F", new Vector3(midX, SecondFloorY + 4.15f, midZ), new Vector3(0.26f, 0.16f, spanZ - 1.4f), WarmWhiteLightColor, 1.35f);
+            float outerX = eastTerrace ? (maxX - 0.25f) : (minX + 0.25f);
+            CreateBox("FoodCourtSign2F", new Vector3(outerX, Floor2Y + 4.3f, midZ), new Vector3(0.38f, 0.86f, spanZ - 1.4f), foodSignGreen, 1.05f);
+            CreateBox("FoodCourtTrim2F", new Vector3(outerX, Floor2Y + 3.74f, midZ), new Vector3(0.40f, 0.20f, spanZ - 1.2f), foodSignAmber, 0.85f);
+            CreateBox("FoodCourtPergolaBar2F", new Vector3(midX, Floor2Y + 4.75f, midZ), new Vector3(0.30f, 0.18f, spanZ - 1.6f), WarmWhiteLightColor, 1.35f);
 
             // Visual terrace railing trim along the outer edge of the dining balcony
-            CreateBox("FoodCourtTerraceRail2F", new Vector3(outerX, SecondFloorY + 0.55f, midZ), new Vector3(0.22f, 1.10f, spanZ - 0.4f), new Color(0.55f, 0.44f, 0.32f), smoothness: 0.45f);
+            CreateBox("FoodCourtTerraceRail2F", new Vector3(outerX, Floor2Y + 0.55f, midZ), new Vector3(0.24f, 1.10f, spanZ - 0.4f), new Color(0.55f, 0.44f, 0.32f), smoothness: 0.45f);
 
-            // Populate 4-5 finite FoodPositions on cozy bistro tables along the 2F balcony terrace
-            int foodCount = rng.Next(4, 6);
+            // Populate 5-6 finite FoodPositions on cozy bistro tables along the 2F balcony terrace
+            int foodCount = rng.Next(5, 7);
             var foodPositions = new List<Vector3>(foodCount);
             for (int i = 0; i < foodCount; i++)
             {
                 float frac = foodCount > 1 ? i / (float)(foodCount - 1) : 0.5f;
-                float fz = Mathf.Lerp(minZ + 1.8f, maxZ - 1.8f, frac);
-                float fx = midX + ((i % 2 == 0) ? -0.85f : 0.85f);
-                Vector3 pos = new Vector3(fx, SecondFloorY, fz);
+                float fz = Mathf.Lerp(minZ + 2.2f, maxZ - 2.2f, frac);
+                float fx = midX + ((i % 2 == 0) ? -1.45f : 1.45f);
+                Vector3 pos = new Vector3(fx, Floor2Y, fz);
                 foodPositions.Add(pos);
                 BuildCafeteriaTable(pos, isSmallBistro: true);
             }
@@ -1785,7 +1880,7 @@ namespace LetThemEat.Mall
             {
                 ZoneName = eastTerrace ? "2F EAST TERRACE FOOD COURT" : "2F WEST TERRACE FOOD COURT",
                 BoundsXZ = new Rect(minX, minZ, spanX, spanZ),
-                FloorY = SecondFloorY,
+                FloorY = Floor2Y,
                 FoodPositions = foodPositions
             });
         }
@@ -1802,9 +1897,9 @@ namespace LetThemEat.Mall
                 new Vector3(size.x + 0.14f, 0.10f, size.z + 0.14f), stainlessTop, smoothness: 0.72f, metallic: 0.65f);
 
             Vector3 menuScale = alongZ
-                ? new Vector3(0.14f, 1.05f, Mathf.Max(2.2f, size.z * 0.75f))
-                : new Vector3(Mathf.Max(2.2f, size.x * 0.75f), 1.05f, 0.14f);
-            CreateBox("FoodCourtMenuBoard", new Vector3(baseCenter.x, 2.75f, baseCenter.z), menuScale, menuGlow, 0.75f);
+                ? new Vector3(0.14f, 1.15f, Mathf.Max(2.6f, size.z * 0.75f))
+                : new Vector3(Mathf.Max(2.6f, size.x * 0.75f), 1.15f, 0.14f);
+            CreateBox("FoodCourtMenuBoard", new Vector3(baseCenter.x, 3.10f, baseCenter.z), menuScale, menuGlow, 0.75f);
         }
 
         private void BuildCafeteriaTable(Vector3 floorPos, bool isSmallBistro)
@@ -1833,11 +1928,11 @@ namespace LetThemEat.Mall
 
         private void BuildGrandCourtFountain()
         {
-            // 5.6 x 5.6 square outer stone border rim (MinY = 0f, MaxY = 0.85f) centered at (0, 0)
-            const float half = 2.8f;
-            const float rimT = 0.56f;
+            // 8.4 x 8.4 grand centerpiece fountain (scaled horizontally for wellHalf=18; keeps hoppable rimH = 0.85f!)
+            const float half = 4.2f;
+            const float rimT = 0.68f;
             const float rimH = 0.85f;
-            float innerHalf = half - rimT; // 2.24f
+            float innerHalf = half - rimT; // 3.52f
 
             Color stoneRim = new Color(0.84f, 0.81f, 0.75f);
             Color stoneCap = new Color(0.90f, 0.88f, 0.84f);
@@ -1851,7 +1946,7 @@ namespace LetThemEat.Mall
             Walls.Add(new WallBox { MinX = -half, MaxX = -innerHalf, MinZ = -innerHalf, MaxZ = innerHalf, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
 
             // Center stone jet pedestal (also low enough at 0.85f to hop straight over if vaulting across!)
-            Walls.Add(new WallBox { MinX = -0.42f, MaxX = 0.42f, MinZ = -0.42f, MaxZ = 0.42f, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
+            Walls.Add(new WallBox { MinX = -0.55f, MaxX = 0.55f, MinZ = -0.55f, MaxZ = 0.55f, MinY = 0f, MaxY = rimH, IsStoreWall = false, IsLowObstacle = true });
 
             // Visual stone rim segments + polished overhanging coping lips
             float rimMid = half - rimT * 0.5f;
@@ -1862,23 +1957,23 @@ namespace LetThemEat.Mall
 
             // Polished stone coping top caps
             float capY = rimH - 0.03f;
-            CreateBox("FountainCapN", new Vector3(0f, capY, rimMid), new Vector3(half * 2f + 0.14f, 0.08f, rimT + 0.14f), stoneCap, smoothness: 0.72f);
-            CreateBox("FountainCapS", new Vector3(0f, capY, -rimMid), new Vector3(half * 2f + 0.14f, 0.08f, rimT + 0.14f), stoneCap, smoothness: 0.72f);
-            CreateBox("FountainCapE", new Vector3(rimMid, capY, 0f), new Vector3(rimT + 0.14f, 0.08f, innerHalf * 2f + 0.14f), stoneCap, smoothness: 0.72f);
-            CreateBox("FountainCapW", new Vector3(-rimMid, capY, 0f), new Vector3(rimT + 0.14f, 0.08f, innerHalf * 2f + 0.14f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainCapN", new Vector3(0f, capY, rimMid), new Vector3(half * 2f + 0.16f, 0.08f, rimT + 0.16f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainCapS", new Vector3(0f, capY, -rimMid), new Vector3(half * 2f + 0.16f, 0.08f, rimT + 0.16f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainCapE", new Vector3(rimMid, capY, 0f), new Vector3(rimT + 0.16f, 0.08f, innerHalf * 2f + 0.16f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainCapW", new Vector3(-rimMid, capY, 0f), new Vector3(rimT + 0.16f, 0.08f, innerHalf * 2f + 0.16f), stoneCap, smoothness: 0.72f);
 
             // Dark granite outer toe-kick base skirt
-            CreateBox("FountainBaseN", new Vector3(0f, 0.10f, half + 0.03f), new Vector3(half * 2f + 0.12f, 0.20f, 0.08f), DarkGraniteBaseboard, smoothness: 0.70f);
-            CreateBox("FountainBaseS", new Vector3(0f, 0.10f, -half - 0.03f), new Vector3(half * 2f + 0.12f, 0.20f, 0.08f), DarkGraniteBaseboard, smoothness: 0.70f);
-            CreateBox("FountainBaseE", new Vector3(half + 0.03f, 0.10f, 0f), new Vector3(0.08f, 0.20f, half * 2f + 0.12f), DarkGraniteBaseboard, smoothness: 0.70f);
-            CreateBox("FountainBaseW", new Vector3(-half - 0.03f, 0.10f, 0f), new Vector3(0.08f, 0.20f, half * 2f + 0.12f), DarkGraniteBaseboard, smoothness: 0.70f);
+            CreateBox("FountainBaseN", new Vector3(0f, 0.10f, half + 0.03f), new Vector3(half * 2f + 0.14f, 0.20f, 0.09f), DarkGraniteBaseboard, smoothness: 0.70f);
+            CreateBox("FountainBaseS", new Vector3(0f, 0.10f, -half - 0.03f), new Vector3(half * 2f + 0.14f, 0.20f, 0.09f), DarkGraniteBaseboard, smoothness: 0.70f);
+            CreateBox("FountainBaseE", new Vector3(half + 0.03f, 0.10f, 0f), new Vector3(0.09f, 0.20f, half * 2f + 0.14f), DarkGraniteBaseboard, smoothness: 0.70f);
+            CreateBox("FountainBaseW", new Vector3(-half - 0.03f, 0.10f, 0f), new Vector3(0.09f, 0.20f, half * 2f + 0.14f), DarkGraniteBaseboard, smoothness: 0.70f);
 
             // Deep slate-blue tiled basin floor + underwater aqua rim accent strips
             CreateBox("FountainBasinFloor", new Vector3(0f, 0.09f, 0f), new Vector3(innerHalf * 2f + 0.06f, 0.08f, innerHalf * 2f + 0.06f), basinFloor, smoothness: 0.85f);
-            CreateBox("FountainLightRingN", new Vector3(0f, 0.20f, innerHalf - 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.08f), aquaGlow, emissiveStrength: 1.05f);
-            CreateBox("FountainLightRingS", new Vector3(0f, 0.20f, -innerHalf + 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.08f), aquaGlow, emissiveStrength: 1.05f);
-            CreateBox("FountainLightRingE", new Vector3(innerHalf - 0.06f, 0.20f, 0f), new Vector3(0.08f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: 1.05f);
-            CreateBox("FountainLightRingW", new Vector3(-innerHalf + 0.06f, 0.20f, 0f), new Vector3(0.08f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: 1.05f);
+            CreateBox("FountainLightRingN", new Vector3(0f, 0.20f, innerHalf - 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.09f), aquaGlow, emissiveStrength: 1.05f);
+            CreateBox("FountainLightRingS", new Vector3(0f, 0.20f, -innerHalf + 0.06f), new Vector3(innerHalf * 2f - 0.12f, 0.06f, 0.09f), aquaGlow, emissiveStrength: 1.05f);
+            CreateBox("FountainLightRingE", new Vector3(innerHalf - 0.06f, 0.20f, 0f), new Vector3(0.09f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: 1.05f);
+            CreateBox("FountainLightRingW", new Vector3(-innerHalf + 0.06f, 0.20f, 0f), new Vector3(0.09f, 0.06f, innerHalf * 2f - 0.12f), aquaGlow, emissiveStrength: 1.05f);
 
             // Shimmering translucent blue water basin at Y = 0.28f
             Material waterMat = CreateGlassMaterial(new Color(0.14f, 0.68f, 0.96f, 0.56f));
@@ -1893,30 +1988,30 @@ namespace LetThemEat.Mall
             _fountainWaterTransform = waterGo.transform;
 
             // Center tiered stone pillar & shimmering aqua water jet plume
-            CreateBox("FountainCenterPedestal", new Vector3(0f, 0.425f, 0f), new Vector3(0.84f, 0.85f, 0.84f), stoneRim, smoothness: 0.56f);
-            CreateBox("FountainCenterTier", new Vector3(0f, 0.96f, 0f), new Vector3(0.56f, 0.22f, 0.56f), stoneCap, smoothness: 0.72f);
-            CreateBox("FountainNozzle", new Vector3(0f, 1.14f, 0f), new Vector3(0.24f, 0.16f, 0.24f), new Color(0.70f, 0.74f, 0.78f), smoothness: 0.75f, metallic: 0.82f);
+            CreateBox("FountainCenterPedestal", new Vector3(0f, 0.425f, 0f), new Vector3(1.10f, 0.85f, 1.10f), stoneRim, smoothness: 0.56f);
+            CreateBox("FountainCenterTier", new Vector3(0f, 0.98f, 0f), new Vector3(0.74f, 0.26f, 0.74f), stoneCap, smoothness: 0.72f);
+            CreateBox("FountainNozzle", new Vector3(0f, 1.20f, 0f), new Vector3(0.30f, 0.20f, 0.30f), new Color(0.70f, 0.74f, 0.78f), smoothness: 0.75f, metallic: 0.82f);
 
-            var jetGo = CreateBox("FountainCenterJetPlume", new Vector3(0f, 1.85f, 0f), new Vector3(0.32f, 1.35f, 0.32f), new Color(0.56f, 0.92f, 1.00f), emissiveStrength: 0.95f, smoothness: 0.92f);
+            var jetGo = CreateBox("FountainCenterJetPlume", new Vector3(0f, 2.20f, 0f), new Vector3(0.42f, 1.85f, 0.42f), new Color(0.56f, 0.92f, 1.00f), emissiveStrength: 0.95f, smoothness: 0.92f);
             _fountainJetTransform = jetGo.transform;
-            CreateBox("FountainSprayCrown", new Vector3(0f, 2.55f, 0f), new Vector3(0.76f, 0.24f, 0.76f), new Color(0.80f, 0.96f, 1.00f), emissiveStrength: 0.85f, smoothness: 0.90f);
+            CreateBox("FountainSprayCrown", new Vector3(0f, 3.15f, 0f), new Vector3(1.05f, 0.30f, 1.05f), new Color(0.80f, 0.96f, 1.00f), emissiveStrength: 0.85f, smoothness: 0.90f);
         }
 
         private void BuildConcoursePlanters()
         {
-            // 4 Low Hoppable Mall Planters/Benches (MinY = 0f, MaxY = 0.78f) centered in the 4 wide concourses
-            // Placed at +/-28.5 along each concourse centerline: completely clear of doorways (+/-7.6), Food Courts, escalators (<=16), and wing-end exits (>=38)!
-            BuildPlanterBench(new Vector3(0f, 0f, 28.5f), alongZ: true);
-            BuildPlanterBench(new Vector3(0f, 0f, -28.5f), alongZ: true);
-            BuildPlanterBench(new Vector3(28.5f, 0f, 0f), alongZ: false);
-            BuildPlanterBench(new Vector3(-28.5f, 0f, 0f), alongZ: false);
+            // 4 Low Hoppable Mall Planters/Benches (MinY = 0f, MaxY = 0.78f) centered in the 4 wide 24u concourses
+            // Placed at +/-48.5 along each concourse centerline: completely clear of doorways (+/-12), Food Courts, mezzanine (<=31), and wing ends (>=68)!
+            BuildPlanterBench(new Vector3(0f, 0f, 48.5f), alongZ: true);
+            BuildPlanterBench(new Vector3(0f, 0f, -48.5f), alongZ: true);
+            BuildPlanterBench(new Vector3(48.5f, 0f, 0f), alongZ: false);
+            BuildPlanterBench(new Vector3(-48.5f, 0f, 0f), alongZ: false);
         }
 
         private void BuildPlanterBench(Vector3 center, bool alongZ)
         {
             const float maxY = 0.78f;
-            float sizeX = alongZ ? 1.6f : 4.6f;
-            float sizeZ = alongZ ? 4.6f : 1.6f;
+            float sizeX = alongZ ? 2.1f : 6.4f;
+            float sizeZ = alongZ ? 6.4f : 2.1f;
 
             Walls.Add(new WallBox
             {
@@ -1937,63 +2032,63 @@ namespace LetThemEat.Mall
             Color shrubHi   = new Color(0.28f, 0.72f, 0.36f);
 
             // Stone planter body & dark granite toe-kick
-            CreateBox("MallPlanterBase", new Vector3(center.x, 0.09f, center.z), new Vector3(sizeX + 0.06f, 0.18f, sizeZ + 0.06f), DarkGraniteBaseboard, smoothness: 0.68f);
+            CreateBox("MallPlanterBase", new Vector3(center.x, 0.09f, center.z), new Vector3(sizeX + 0.08f, 0.18f, sizeZ + 0.08f), DarkGraniteBaseboard, smoothness: 0.68f);
             CreateBox("MallPlanterCurb", new Vector3(center.x, 0.39f, center.z), new Vector3(sizeX * 0.76f, 0.72f, sizeZ * 0.96f), curbStone, smoothness: 0.45f);
             CreateBox("MallPlanterSoil", new Vector3(center.x, 0.72f, center.z), new Vector3(sizeX * 0.64f, 0.08f, sizeZ * 0.86f), soilDark, smoothness: 0.12f);
 
             // Warm wooden mall bench slats running along both long sides at seating height (Y = 0.44f)
-            float seatOffset = (alongZ ? sizeX : sizeZ) * 0.5f - 0.16f;
-            float seatLen = (alongZ ? sizeZ : sizeX) - 0.30f;
+            float seatOffset = (alongZ ? sizeX : sizeZ) * 0.5f - 0.18f;
+            float seatLen = (alongZ ? sizeZ : sizeX) - 0.36f;
             for (int side = -1; side <= 1; side += 2)
             {
                 Vector3 seatPos = alongZ
                     ? new Vector3(center.x + side * seatOffset, 0.44f, center.z)
                     : new Vector3(center.x, 0.44f, center.z + side * seatOffset);
                 Vector3 seatScale = alongZ
-                    ? new Vector3(0.36f, 0.10f, seatLen)
-                    : new Vector3(seatLen, 0.10f, 0.36f);
+                    ? new Vector3(0.42f, 0.10f, seatLen)
+                    : new Vector3(seatLen, 0.10f, 0.42f);
                 CreateBox("MallBenchSeat", seatPos, seatScale, woodBench, smoothness: 0.42f);
             }
 
             // Compact stylized low greenery bushes tucked cleanly along the planter spine (stays low & vaultable!)
             for (int i = -1; i <= 1; i++)
             {
-                float off = i * 1.25f;
+                float off = i * 1.75f;
                 Vector3 shrubPos = alongZ
                     ? new Vector3(center.x, 0.88f, center.z + off)
                     : new Vector3(center.x + off, 0.88f, center.z);
-                float h = (i == 0) ? 0.34f : 0.26f;
-                float w = (i == 0) ? 0.86f : 0.72f;
+                float h = (i == 0) ? 0.36f : 0.28f;
+                float w = (i == 0) ? 1.05f : 0.86f;
                 CreateBox("MallPlanterShrub", shrubPos, new Vector3(w, h, w), i == 0 ? shrubHi : shrubMain, smoothness: 0.20f);
             }
         }
 
-        private void BuildUpperBalconyRailings()
+        private void BuildUpperBalconyRailings(float escW)
         {
-            // 2F Inner Glass Balcony Railings (MinY = SecondFloorY, MaxY = SecondFloorY + 0.92f)
-            // Protect every exposed inner atrium edge while leaving generous open gaps at all 4 escalator landings!
+            // 2F Inner Glass Balcony Railings (MinY = Floor2Y, MaxY = Floor2Y + 0.92f)
+            // Protect every exposed inner atrium edge around wellHalf=18 while leaving clean open gaps at all 4 corner escalator landings!
             const float thick = 0.28f;
+            float w = WellHalf;
+            float gap = escW + 0.35f;
             Material glassMat = CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
 
-            // North Balcony inner edge (Z = 16): gap X in [10, 16] for Escalator 3 (+X) high landing
-            BuildGlassBalconyRailing(-16.0f, 10.0f, 16.0f, 16.0f + thick, alongX: true, glassMat);
+            // North Balcony inner edge (Z = +w): open gap X in [w - gap, w] for EscalatorEastNE top landing
+            BuildGlassBalconyRailing("RailingNorth", -w, w - gap, w, w + thick, alongX: true, glassMat);
 
-            // South Balcony inner edge (Z = -16): gap X in [-16, -10] for Escalator 4 (-X) high landing
-            BuildGlassBalconyRailing(-10.0f, 16.0f, -16.0f - thick, -16.0f, alongX: true, glassMat);
+            // South Balcony inner edge (Z = -w): open gap X in [-w, -w + gap] for EscalatorWestSW top landing
+            BuildGlassBalconyRailing("RailingSouth", -w + gap, w, -w - thick, -w, alongX: true, glassMat);
 
-            // East Balcony inner edge (X = 16): gaps Z in [-8.5, -2.0] (Escalator 1 top) and Z in [5.5, 16.0] (Escalator 3 top open exit)
-            BuildGlassBalconyRailing(16.0f, 16.0f + thick, -16.0f, -8.5f, alongX: false, glassMat);
-            BuildGlassBalconyRailing(16.0f, 16.0f + thick, -2.0f, 5.5f, alongX: false, glassMat);
+            // East Balcony inner edge (X = +w): open gap Z in [-w, -w + gap] for EscalatorSouthSE top landing
+            BuildGlassBalconyRailing("RailingEast", w, w + thick, -w + gap, w, alongX: false, glassMat);
 
-            // West Balcony inner edge (X = -16): gaps Z in [-16.0, -5.5] (Escalator 4 top open exit) and Z in [2.0, 8.5] (Escalator 2 top)
-            BuildGlassBalconyRailing(-16.0f - thick, -16.0f, -5.5f, 2.0f, alongX: false, glassMat);
-            BuildGlassBalconyRailing(-16.0f - thick, -16.0f, 8.5f, 16.0f, alongX: false, glassMat);
+            // West Balcony inner edge (X = -w): open gap Z in [w - gap, w] for EscalatorNorthNW top landing
+            BuildGlassBalconyRailing("RailingWest", -w - thick, -w, -w, w - gap, alongX: false, glassMat);
         }
 
-        private void BuildGlassBalconyRailing(float minX, float maxX, float minZ, float maxZ, bool alongX, Material glassMat)
+        private void BuildGlassBalconyRailing(string label, float minX, float maxX, float minZ, float maxZ, bool alongX, Material glassMat)
         {
             const float railH = 0.92f;
-            float baseY = SecondFloorY;
+            float baseY = Floor2Y;
 
             Walls.Add(new WallBox
             {
@@ -2013,9 +2108,19 @@ namespace LetThemEat.Mall
             Color brushedSteel = new Color(0.76f, 0.80f, 0.86f);
             Color darkChannel  = new Color(0.24f, 0.27f, 0.32f);
 
+            var occ = new OccluderGroup
+            {
+                Label = label,
+                IsEscalator = false,
+                WorldBounds = new Bounds(
+                    new Vector3(cx, baseY + railH * 0.5f, cz),
+                    new Vector3(Mathf.Max(0.4f, maxX - minX), railH, Mathf.Max(0.4f, maxZ - minZ)))
+            };
+
             // Bottom steel mounting shoe channel
             Vector3 shoeScale = alongX ? new Vector3(span, 0.10f, 0.22f) : new Vector3(0.22f, 0.10f, span);
-            CreateBox("BalconyRailBaseShoe", new Vector3(cx, baseY + 0.05f, cz), shoeScale, darkChannel, smoothness: 0.58f, metallic: 0.78f);
+            var shoeGo = CreateBox("BalconyRailBaseShoe", new Vector3(cx, baseY + 0.05f, cz), shoeScale, darkChannel, smoothness: 0.58f, metallic: 0.78f);
+            occ.Renderers.Add(shoeGo.GetComponent<MeshRenderer>());
 
             // Translucent tempered glass panel
             var pane = GameObject.CreatePrimitive(PrimitiveType.Cube);
@@ -2025,21 +2130,203 @@ namespace LetThemEat.Mall
             pane.transform.localScale = alongX ? new Vector3(span - 0.08f, 0.74f, 0.08f) : new Vector3(0.08f, 0.74f, span - 0.08f);
             var paneCol = pane.GetComponent<Collider>();
             if (paneCol != null) Destroy(paneCol);
-            pane.GetComponent<MeshRenderer>().sharedMaterial = glassMat;
+            var paneMr = pane.GetComponent<MeshRenderer>();
+            paneMr.sharedMaterial = glassMat;
+            occ.Renderers.Add(paneMr);
 
-            // Polished chrome top handrail bar at SecondFloorY + 0.88f
+            // Polished chrome top handrail bar at Floor2Y + 0.88f
             Vector3 topScale = alongX ? new Vector3(span + 0.06f, 0.08f, 0.18f) : new Vector3(0.18f, 0.08f, span + 0.06f);
-            CreateBox("BalconyTopHandrail", new Vector3(cx, baseY + railH - 0.04f, cz), topScale, brushedSteel, smoothness: 0.82f, metallic: 0.88f);
+            var topGo = CreateBox("BalconyTopHandrail", new Vector3(cx, baseY + railH - 0.04f, cz), topScale, brushedSteel, smoothness: 0.82f, metallic: 0.88f);
+            occ.Renderers.Add(topGo.GetComponent<MeshRenderer>());
 
             // Vertical brushed-steel stanchion posts at segment ends and evenly spaced intervals
-            int postSegments = Mathf.Max(1, Mathf.RoundToInt(span / 3.4f));
+            int postSegments = Mathf.Max(1, Mathf.RoundToInt(span / 4.2f));
             for (int i = 0; i <= postSegments; i++)
             {
                 float frac = i / (float)postSegments;
                 float px = alongX ? Mathf.Lerp(minX + 0.07f, maxX - 0.07f, frac) : cx;
                 float pz = alongX ? cz : Mathf.Lerp(minZ + 0.07f, maxZ - 0.07f, frac);
-                CreateBox("BalconyStanchion", new Vector3(px, baseY + railH * 0.48f, pz), new Vector3(0.12f, railH - 0.04f, 0.12f), brushedSteel, smoothness: 0.76f, metallic: 0.85f);
+                var stGo = CreateBox("BalconyStanchion", new Vector3(px, baseY + railH * 0.48f, pz), new Vector3(0.12f, railH - 0.04f, 0.12f), brushedSteel, smoothness: 0.76f, metallic: 0.85f);
+                occ.Renderers.Add(stGo.GetComponent<MeshRenderer>());
             }
+
+            UpperFloorOccluders.Add(occ);
+        }
+
+        // --- Dynamic Camera Zone & Zero-Occlusion Sightline Helpers (spec 014) ---
+
+        public bool IsPointInOpenAtrium(float x, float z, float margin = 1.5f)
+        {
+            float limit = Mathf.Max(1f, WellHalf - margin);
+            return Mathf.Abs(x) < limit && Mathf.Abs(z) < limit;
+        }
+
+        public bool IsUnderSecondFloorOverhang(float x, float z)
+        {
+            return Mathf.Abs(x) <= MezOuter + 1.0f && Mathf.Abs(z) <= MezOuter + 1.0f && !IsPointInOpenAtrium(x, z, 0.5f);
+        }
+
+        public float RaycastCameraWallPullback(Vector3 target, Vector3 desiredCam, float margin, float minDist)
+        {
+            Vector3 seg = desiredCam - target;
+            float totalDist = seg.magnitude;
+            if (totalDist < 0.01f) return 1f;
+
+            float bestT = 1f;
+            for (int i = 0; i < Walls.Count; i++)
+            {
+                var w = Walls[i];
+                if (w.IsLowObstacle || w.IsRailing) continue;
+                if (w.MaxY <= w.MinY) continue;
+                // Skip outer containment walls only? No, pulling back inside perimeter prevents camera from clipping outside mall!
+                if (SegmentIntersectsAABB(target, desiredCam,
+                    new Vector3(w.MinX, w.MinY, w.MinZ),
+                    new Vector3(w.MaxX, w.MaxY, w.MaxZ),
+                    out float hitT))
+                {
+                    if (hitT > 0.02f && hitT < bestT)
+                        bestT = hitT;
+                }
+            }
+
+            if (bestT < 1f)
+            {
+                float hitDist = Mathf.Max(minDist, bestT * totalDist - margin);
+                return Mathf.Clamp01(hitDist / totalDist);
+            }
+            return 1f;
+        }
+
+        public void UpdateSightlineOcclusion(
+            Vector3 camPos,
+            Vector3 playerPos,
+            bool playerOnFloor1,
+            float dt,
+            out int occludedEscalators,
+            out int occludedDeckPieces)
+        {
+            occludedEscalators = 0;
+            occludedDeckPieces = 0;
+
+            Vector3 pHead = playerPos + Vector3.up * 1.15f;
+            Vector3 pFeet = playerPos + Vector3.up * 0.35f;
+
+            // 1. Escalators: NEVER block camera -> player sightline on Floor 1!
+            for (int i = 0; i < EscalatorOccluders.Count; i++)
+            {
+                var grp = EscalatorOccluders[i];
+                bool hideNow = false;
+                if (playerOnFloor1)
+                {
+                    bool playerStandingOnIt = playerPos.y > 0.25f &&
+                        playerPos.x >= grp.WorldBounds.min.x - 0.35f && playerPos.x <= grp.WorldBounds.max.x + 0.35f &&
+                        playerPos.z >= grp.WorldBounds.min.z - 0.35f && playerPos.z <= grp.WorldBounds.max.z + 0.35f;
+
+                    if (!playerStandingOnIt)
+                    {
+                        Vector3 pad = new Vector3(0.85f, 0.45f, 0.85f);
+                        Vector3 bMin = grp.WorldBounds.min - pad;
+                        Vector3 bMax = grp.WorldBounds.max + pad;
+                        if (SegmentIntersectsAABB(camPos, pHead, bMin, bMax, out float t1) && t1 < 0.98f)
+                            hideNow = true;
+                        else if (SegmentIntersectsAABB(camPos, pFeet, bMin, bMax, out float t2) && t2 < 0.98f)
+                            hideNow = true;
+                    }
+                }
+
+                if (hideNow)
+                {
+                    grp.KeepHiddenTimer = 0.14f;
+                }
+                else if (grp.KeepHiddenTimer > 0f)
+                {
+                    grp.KeepHiddenTimer = playerOnFloor1 ? Mathf.Max(0f, grp.KeepHiddenTimer - dt) : 0f;
+                }
+
+                bool shouldHide = playerOnFloor1 && grp.KeepHiddenTimer > 0f;
+                grp.CurrentlyOccluding = shouldHide;
+                if (shouldHide) occludedEscalators++;
+                SetGroupRenderersVisible(grp, !shouldHide);
+            }
+
+            // 2. 2F Mezzanine Deck & Railings: hide any piece crossing camera -> player sightline during atrium/overhang glide
+            for (int i = 0; i < UpperFloorOccluders.Count; i++)
+            {
+                var grp = UpperFloorOccluders[i];
+                bool hideNow = false;
+                if (playerOnFloor1)
+                {
+                    Vector3 pad = new Vector3(0.35f, 0.25f, 0.35f);
+                    Vector3 bMin = grp.WorldBounds.min - pad;
+                    Vector3 bMax = grp.WorldBounds.max + pad;
+                    if (SegmentIntersectsAABB(camPos, pHead, bMin, bMax, out float t) && t > 0.01f && t < 0.98f)
+                        hideNow = true;
+                }
+
+                if (hideNow)
+                {
+                    grp.KeepHiddenTimer = 0.12f;
+                }
+                else if (grp.KeepHiddenTimer > 0f)
+                {
+                    grp.KeepHiddenTimer = playerOnFloor1 ? Mathf.Max(0f, grp.KeepHiddenTimer - dt) : 0f;
+                }
+
+                bool shouldHide = playerOnFloor1 && grp.KeepHiddenTimer > 0f;
+                grp.CurrentlyOccluding = shouldHide;
+                if (shouldHide) occludedDeckPieces++;
+                SetGroupRenderersVisible(grp, !shouldHide);
+            }
+        }
+
+        private static void SetGroupRenderersVisible(OccluderGroup grp, bool visible)
+        {
+            for (int i = 0; i < grp.Renderers.Count; i++)
+            {
+                var mr = grp.Renderers[i];
+                if (mr != null && mr.enabled != visible)
+                    mr.enabled = visible;
+            }
+        }
+
+        private static bool SegmentIntersectsAABB(Vector3 a, Vector3 b, Vector3 bMin, Vector3 bMax, out float tHit)
+        {
+            tHit = 0f;
+            Vector3 d = b - a;
+            float tMin = 0f;
+            float tMax = 1f;
+
+            for (int axis = 0; axis < 3; axis++)
+            {
+                float origin = a[axis];
+                float dir = d[axis];
+                float minV = bMin[axis];
+                float maxV = bMax[axis];
+
+                if (Mathf.Abs(dir) < 1e-6f)
+                {
+                    if (origin < minV || origin > maxV) return false;
+                }
+                else
+                {
+                    float invD = 1f / dir;
+                    float t0 = (minV - origin) * invD;
+                    float t1 = (maxV - origin) * invD;
+                    if (t0 > t1)
+                    {
+                        float tmp = t0;
+                        t0 = t1;
+                        t1 = tmp;
+                    }
+                    if (t0 > tMin) tMin = t0;
+                    if (t1 < tMax) tMax = t1;
+                    if (tMin > tMax) return false;
+                }
+            }
+
+            tHit = tMin;
+            return tMax >= 0f && tMin <= 1f;
         }
     }
 }
+

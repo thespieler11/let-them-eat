@@ -73,9 +73,10 @@ namespace LetThemEat.Horde
             public Color Color;
         }
 
-        public const int MaxZombies = 1000;
+        public const int MaxZombies = 1200;
         public const int MaxSplats = 48;
         public readonly ZombieUnit[] Zombies = new ZombieUnit[MaxZombies];
+        public RomeroZombieConfig RomeroCfg { get; private set; } = new RomeroZombieConfig();
         public int AliveCount { get; private set; }
         public int ActiveBossIndex { get; private set; } = -1;
         public int DoorsBreached { get; private set; }
@@ -90,12 +91,14 @@ namespace LetThemEat.Horde
         private PlayerController _player;
         private RunStats _stats;
 
-        // GPU Instancing buffers (1023 max per batch in Unity)
+        // GPU Instancing buffers (1023 max per draw batch in Unity; flushed automatically for 1200+ horde!)
         private Mesh _cubeMesh;
         private Mesh _splatMesh;
         private Material _instancedMat;
         private readonly Matrix4x4[] _bodyMatrices = new Matrix4x4[1023];
         private readonly Matrix4x4[] _headMatrices = new Matrix4x4[1023];
+        private readonly Matrix4x4[] _armLMatrices = new Matrix4x4[1023];
+        private readonly Matrix4x4[] _armRMatrices = new Matrix4x4[1023];
         private readonly Vector4[] _bodyColors = new Vector4[1023];
         private readonly Vector4[] _headColors = new Vector4[1023];
         private MaterialPropertyBlock _bodyMpb;
@@ -123,12 +126,14 @@ namespace LetThemEat.Horde
         private int _bossCycle;
         private readonly float[] _lastRamTimes = new float[MaxZombies];
 
-        public void Initialize(MallGenerator mall, PlayerController player, RunStats stats)
+        public void Initialize(MallGenerator mall, PlayerController player, RunStats stats, RomeroZombieConfig romeroCfg = null)
         {
             _mall = mall;
             _player = player;
             _stats = stats;
-            _navGrid = new MallNavGrid(mall, 2.0f);
+            RomeroCfg = romeroCfg ?? GameDatabase.EnsureLoaded().RomeroZombies ?? new RomeroZombieConfig();
+            float navCell = (mall != null && mall.ScaleConfig != null) ? mall.ScaleConfig.navGridCellSize : 2.4f;
+            _navGrid = new MallNavGrid(mall, navCell);
             _navGrid.RebuildFlowField(player.transform.position);
 
             for (int i = 0; i < MaxZombies; i++)
@@ -152,8 +157,62 @@ namespace LetThemEat.Horde
             EnsureRenderResources();
             PopulateBangingGlassHordes();
 
-            // Immediate starter pack so action starts within 1 second!
-            SpawnWaveBurst(28, false);
+            // Immediate starter pack (~+20% for the bigger mall) so shambling crowds surround you quickly!
+            SpawnWaveBurst(Mathf.RoundToInt(28f * RomeroCfg.hordeCapMultiplier), false);
+        }
+
+        private float RollRomeroSpeed(ZombieKind kind)
+        {
+            var cfg = RomeroCfg ?? new RomeroZombieConfig();
+            switch (kind)
+            {
+                case ZombieKind.Shambler:
+                    return UnityEngine.Random.Range(cfg.shamblerSpeedMin, cfg.shamblerSpeedMax);
+                case ZombieKind.Jogger: // Romero Lurcher (formerly Sprinter — NO fast sprinters!)
+                    return UnityEngine.Random.Range(cfg.lurcherSpeedMin, cfg.lurcherSpeedMax);
+                case ZombieKind.MallCop: // Heavy / Brute
+                    return UnityEngine.Random.Range(cfg.bruteSpeedMin, cfg.bruteSpeedMax);
+                case ZombieKind.AnkleBiter: // Small
+                    return UnityEngine.Random.Range(cfg.smallSpeedMin, cfg.smallSpeedMax);
+                case ZombieKind.BossBigChomp:
+                    return Mathf.Lerp(cfg.minibossSpeedMin, cfg.minibossSpeedMax, 0.45f);
+                case ZombieKind.BossManagerKaren:
+                    return cfg.minibossSpeedMax;
+                case ZombieKind.BossJanitorJuggernaut:
+                    return cfg.minibossSpeedMin;
+                default:
+                    return UnityEngine.Random.Range(cfg.shamblerSpeedMin, cfg.shamblerSpeedMax);
+            }
+        }
+
+        public ZombieSpeedsDebugState DebugGetZombieSpeeds(int maxSamples = 24)
+        {
+            var samples = new List<float>(Mathf.Max(1, maxSamples));
+            float minS = float.MaxValue;
+            float maxS = 0f;
+            float sumS = 0f;
+            int active = 0;
+
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (!Zombies[i].Alive) continue;
+                float spd = Zombies[i].Speed;
+                active++;
+                sumS += spd;
+                if (spd < minS) minS = spd;
+                if (spd > maxS) maxS = spd;
+                if (samples.Count < maxSamples) samples.Add(spd);
+            }
+
+            return new ZombieSpeedsDebugState
+            {
+                SampleSpeeds = samples.ToArray(),
+                MinActiveSpeed = active > 0 ? minS : 0f,
+                MaxActiveSpeed = active > 0 ? maxS : 0f,
+                AvgActiveSpeed = active > 0 ? sumS / active : 0f,
+                ActiveCount = active,
+                Config = RomeroCfg
+            };
         }
 
         private void PopulateBangingGlassHordes()
@@ -161,7 +220,7 @@ namespace LetThemEat.Horde
             _bangingHorde.Clear();
             if (_mall == null || _mall.GlassDoors == null) return;
 
-            const int perDoor = 14;
+            const int perDoor = 16;
             for (int d = 0; d < _mall.GlassDoors.Count; d++)
             {
                 var door = _mall.GlassDoors[d];
@@ -170,7 +229,7 @@ namespace LetThemEat.Horde
 
                 for (int k = 0; k < perDoor; k++)
                 {
-                    int row = k / 5; // 3 packed rows pressed up against the exterior glass
+                    int row = k / 5; // Packed rows pressed up against the exterior glass
                     float lateral = ((k % 5) - 2f) * (door.DoorWidth * 0.19f) + UnityEngine.Random.Range(-0.28f, 0.28f);
                     lateral = Mathf.Clamp(lateral, -door.DoorWidth * 0.44f, door.DoorWidth * 0.44f);
                     float distOut = 1.05f + row * 1.15f + UnityEngine.Random.Range(-0.18f, 0.22f);
@@ -188,7 +247,7 @@ namespace LetThemEat.Horde
                         BasePos = door.DoorCenter + outward * distOut + tangent * lateral,
                         Scale = scale,
                         Phase = UnityEngine.Random.Range(0f, Mathf.PI * 2f),
-                        Speed = UnityEngine.Random.Range(3.2f, 5.2f),
+                        Speed = UnityEngine.Random.Range(2.2f, 3.4f),
                         BodyColor = cloth,
                         Kind = kind
                     });
@@ -229,12 +288,15 @@ namespace LetThemEat.Horde
                 _navGrid.RebuildFlowField(_player.transform.position);
             }
 
-            // Escalating Horde Spawner (ramps with time AND breached glass doors!)
+            // Relentless Romero Horde Spawner (+20% active cap & spawn pressure for the sprawling mall!)
             float mins = _stats.ElapsedTime / 60f;
+            float capMult = RomeroCfg != null ? RomeroCfg.hordeCapMultiplier : 1.20f;
+            float rateMult = RomeroCfg != null ? RomeroCfg.spawnRateMultiplier : 1.20f;
             float breachRateMult = 1f + DoorsBreached * 0.45f;
-            int breachCapBonus = DoorsBreached * 95;
-            int targetCap = Mathf.Min(MaxZombies - 20, Mathf.RoundToInt(48 + mins * 85f) + breachCapBonus);
-            float spawnRate = (5.5f + mins * 7.5f) * breachRateMult;
+            int breachCapBonus = Mathf.RoundToInt(DoorsBreached * 95f * capMult);
+            int baseCap = Mathf.RoundToInt((48f + mins * 85f) * capMult);
+            int targetCap = Mathf.Min(MaxZombies - 20, baseCap + breachCapBonus);
+            float spawnRate = (5.5f + mins * 7.5f) * rateMult * breachRateMult;
             if (AliveCount < targetCap)
             {
                 _spawnAccum += spawnRate * dt;
@@ -261,9 +323,9 @@ namespace LetThemEat.Horde
             if (_swarmTimer <= 0f)
             {
                 _swarmTimer = 55f;
-                int burst = Mathf.Min(90, 35 + Mathf.RoundToInt(mins * 18f) + DoorsBreached * 12);
+                int burst = Mathf.Min(110, Mathf.RoundToInt((35f + mins * 18f + DoorsBreached * 12f) * capMult));
                 SpawnWaveBurst(burst, true);
-                OnAnnouncement?.Invoke("BLACK FRIDAY RUSH! MASSIVE HORDE INCOMING!");
+                OnAnnouncement?.Invoke("BLACK FRIDAY RUSH! RELENTLESS HORDE CLOSING IN!");
             }
 
             // Periodic Unique Miniboss Zombie Spawns!
@@ -348,7 +410,8 @@ namespace LetThemEat.Horde
             _doorHintCooldown = 2.0f;
 
             // Rebuild flow-field immediately so zombies path cleanly out of the open vestibule
-            _navGrid = new MallNavGrid(_mall, 2.0f);
+            float navCell = (_mall.ScaleConfig != null) ? _mall.ScaleConfig.navGridCellSize : 2.4f;
+            _navGrid = new MallNavGrid(_mall, navCell);
             _navGrid.RebuildFlowField(_player.transform.position);
 
             // Loud shatter/alarm audio + punchy screen shake
@@ -363,7 +426,7 @@ namespace LetThemEat.Horde
             {
                 if (_bangingHorde[i].DoorIndex != doorIndex) continue;
                 var b = _bangingHorde[i];
-                SpawnBreachZombie(b.BasePos, door.InwardNormal * 8.5f, b.Kind, b.BodyColor, hpScale);
+                SpawnBreachZombie(b.BasePos, door.InwardNormal * 6.5f, b.Kind, b.BodyColor, hpScale);
             }
 
             // Escalating Risk/Reward bonuses + immediate Breach Supply Crate drop right inside the entrance
@@ -379,7 +442,7 @@ namespace LetThemEat.Horde
         {
             if (_mall == null || _mall.GlassDoors == null) return;
             float hpScale = 1f + mins * 0.44f + DoorsBreached * 0.08f;
-            int perOpenDoor = 4 + DoorsBreached * 2;
+            int perOpenDoor = 5 + DoorsBreached * 2;
 
             for (int d = 0; d < _mall.GlassDoors.Count; d++)
             {
@@ -398,7 +461,7 @@ namespace LetThemEat.Horde
                     Color cloth = kind == ZombieKind.MallCop
                         ? new Color(0.18f, 0.26f, 0.44f)
                         : (kind == ZombieKind.Jogger ? new Color(0.56f, 0.22f, 0.28f) : PickRetroMallCloth());
-                    SpawnBreachZombie(pos, door.InwardNormal * 6.5f, kind, cloth, hpScale);
+                    SpawnBreachZombie(pos, door.InwardNormal * 5.2f, kind, cloth, hpScale);
                 }
             }
         }
@@ -419,17 +482,18 @@ namespace LetThemEat.Horde
                 BodyColor = cloth
             };
             z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
+            z.Speed = RollRomeroSpeed(kind);
 
             switch (kind)
             {
                 case ZombieKind.MallCop:
-                    z.MaxHp = 78f * hpScale; z.Speed = 4.1f; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
+                    z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
                     break;
                 case ZombieKind.Jogger:
-                    z.MaxHp = 18f * hpScale; z.Speed = 7.8f; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
+                    z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
                     break;
                 default:
-                    z.MaxHp = 26f * hpScale; z.Speed = 4.8f; z.Radius = 0.52f; z.Damage = 10f; z.Scale = 1.0f;
+                    z.MaxHp = 26f * hpScale; z.Radius = 0.52f; z.Damage = 10f; z.Scale = 1.0f;
                     break;
             }
             z.Hp = z.MaxHp;
@@ -466,12 +530,12 @@ namespace LetThemEat.Horde
 
             Vector3 spawnPos = PickSpawnPosition();
             float r = UnityEngine.Random.value;
-            float joggerChance = (fastBias ? 0.45f : 0.20f) + DoorsBreached * 0.05f;
-            float copChance = joggerChance + 0.14f + DoorsBreached * 0.05f;
+            float lurcherChance = (fastBias ? 0.42f : 0.20f) + DoorsBreached * 0.05f;
+            float copChance = lurcherChance + 0.14f + DoorsBreached * 0.05f;
             float biterChance = copChance + 0.14f;
 
             ZombieKind kind = ZombieKind.Shambler;
-            if (r < joggerChance) kind = ZombieKind.Jogger;
+            if (r < lurcherChance) kind = ZombieKind.Jogger;
             else if (r < copChance && (mins > 0.4f || DoorsBreached > 0)) kind = ZombieKind.MallCop;
             else if (r < biterChance) kind = ZombieKind.AnkleBiter;
 
@@ -485,23 +549,24 @@ namespace LetThemEat.Horde
                 WobblePhase = UnityEngine.Random.value * 6.28f
             };
             z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
+            z.Speed = RollRomeroSpeed(kind);
 
             switch (kind)
             {
                 case ZombieKind.Shambler:
-                    z.MaxHp = 26f * hpScale; z.Speed = 4.5f; z.Radius = 0.52f; z.Damage = 10f; z.Scale = 1.0f;
+                    z.MaxHp = 26f * hpScale; z.Radius = 0.52f; z.Damage = 10f; z.Scale = 1.0f;
                     z.BodyColor = PickRetroMallCloth();
                     break;
                 case ZombieKind.Jogger:
-                    z.MaxHp = 18f * hpScale; z.Speed = 7.4f; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
+                    z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
                     z.BodyColor = new Color(0.56f, 0.22f, 0.28f); // Grounded burgundy retro windbreaker
                     break;
                 case ZombieKind.MallCop:
-                    z.MaxHp = 78f * hpScale; z.Speed = 3.8f; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
+                    z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
                     z.BodyColor = new Color(0.18f, 0.26f, 0.44f); // Navy mall cop uniform
                     break;
                 case ZombieKind.AnkleBiter:
-                    z.MaxHp = 14f * hpScale; z.Speed = 6.8f; z.Radius = 0.38f; z.Damage = 7f; z.Scale = 0.68f;
+                    z.MaxHp = 14f * hpScale; z.Radius = 0.38f; z.Damage = 7f; z.Scale = 0.68f;
                     z.BodyColor = new Color(0.62f, 0.48f, 0.22f); // Faded mustard mall hoodie
                     break;
             }
@@ -532,24 +597,25 @@ namespace LetThemEat.Horde
             {
                 z.Kind = ZombieKind.BossBigChomp;
                 z.DisplayName = "BIG CHOMP — Food Court Glutton";
-                z.MaxHp = 620f * hpScale; z.Speed = 4.6f; z.Radius = 1.45f; z.Damage = 24f; z.Scale = 2.45f;
+                z.MaxHp = 620f * hpScale; z.Radius = 1.45f; z.Damage = 24f; z.Scale = 2.45f;
                 z.BodyColor = new Color(0.72f, 0.34f, 0.18f); // Burnt food-court apron orange
             }
             else if (pick == 1)
             {
                 z.Kind = ZombieKind.BossManagerKaren;
                 z.DisplayName = "MANAGER KAREN — Mega-Screamer";
-                z.MaxHp = 520f * hpScale; z.Speed = 6.2f; z.Radius = 1.25f; z.Damage = 20f; z.Scale = 2.20f;
+                z.MaxHp = 520f * hpScale; z.Radius = 1.25f; z.Damage = 20f; z.Scale = 2.20f;
                 z.BodyColor = new Color(0.58f, 0.20f, 0.38f); // Deep plum manager blazer
             }
             else
             {
                 z.Kind = ZombieKind.BossJanitorJuggernaut;
                 z.DisplayName = "JANITOR JUGGERNAUT — Floor Buffer";
-                z.MaxHp = 840f * hpScale; z.Speed = 4.1f; z.Radius = 1.55f; z.Damage = 28f; z.Scale = 2.60f;
+                z.MaxHp = 840f * hpScale; z.Radius = 1.55f; z.Damage = 28f; z.Scale = 2.60f;
                 z.BodyColor = new Color(0.22f, 0.42f, 0.44f); // Industrial slate-teal coveralls
             }
 
+            z.Speed = RollRomeroSpeed(z.Kind);
             z.Hp = z.MaxHp;
             Zombies[slot] = z;
             AliveCount++;
@@ -567,7 +633,7 @@ namespace LetThemEat.Horde
 
             float mins = _stats.ElapsedTime / 60f;
             float hpScale = 1f + mins * 0.48f;
-            const int ambushCount = 24;
+            const int ambushCount = 28;
 
             for (int i = 0; i < ambushCount && AliveCount < MaxZombies - 2; i++)
             {
@@ -575,7 +641,7 @@ namespace LetThemEat.Horde
                 if (slot < 0) break;
 
                 float angle = (i / (float)ambushCount) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.18f, 0.18f);
-                float dist = UnityEngine.Random.Range(5.5f, 11.5f);
+                float dist = UnityEngine.Random.Range(6.5f, 14.5f);
                 Vector2 resolved = _mall.ResolveWallsXZ(
                     center.x + Mathf.Cos(angle) * dist,
                     center.z + Mathf.Sin(angle) * dist,
@@ -597,19 +663,20 @@ namespace LetThemEat.Horde
                     WobblePhase = UnityEngine.Random.value * 6.28f
                 };
                 z.RailingDiver = !z.IsBoss && UnityEngine.Random.value < 0.34f;
+                z.Speed = RollRomeroSpeed(kind);
 
                 switch (kind)
                 {
                     case ZombieKind.MallCop:
-                        z.MaxHp = 78f * hpScale; z.Speed = 4.3f; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
+                        z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f; z.Scale = 1.32f;
                         z.BodyColor = new Color(0.18f, 0.26f, 0.44f); // Navy mall cop uniform
                         break;
                     case ZombieKind.Jogger:
-                        z.MaxHp = 18f * hpScale; z.Speed = 8.1f; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
+                        z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f; z.Scale = 0.92f;
                         z.BodyColor = new Color(0.56f, 0.22f, 0.28f); // Burgundy retro tracksuit
                         break;
                     default:
-                        z.MaxHp = 14f * hpScale; z.Speed = 7.4f; z.Radius = 0.38f; z.Damage = 7f; z.Scale = 0.68f;
+                        z.MaxHp = 14f * hpScale; z.Radius = 0.38f; z.Damage = 7f; z.Scale = 0.68f;
                         z.BodyColor = new Color(0.62f, 0.48f, 0.22f); // Faded mustard mall hoodie
                         break;
                 }
@@ -621,8 +688,8 @@ namespace LetThemEat.Horde
 
             float bossAngle = UnityEngine.Random.value * Mathf.PI * 2f;
             Vector2 bossXZ = _mall.ResolveWallsXZ(
-                center.x + Mathf.Cos(bossAngle) * 7.5f,
-                center.z + Mathf.Sin(bossAngle) * 7.5f,
+                center.x + Mathf.Cos(bossAngle) * 9.0f,
+                center.z + Mathf.Sin(bossAngle) * 9.0f,
                 1.5f,
                 center.y);
             float bossY = _mall.SampleFloorHeight(bossXZ.x, bossXZ.y, out _, center.y);
@@ -630,26 +697,78 @@ namespace LetThemEat.Horde
 
             SpawnNextMiniboss(mins, bossPos, false);
             string label = string.IsNullOrEmpty(storeName) ? "ANCHOR STORE" : storeName.ToUpper();
-            OnAnnouncement?.Invoke($"ANCHOR STORE AMBUSH AT {label}! 24 ELITES + MINIBOSS INCOMING!");
+            OnAnnouncement?.Invoke($"ANCHOR STORE AMBUSH AT {label}! 28 ELITES + MINIBOSS INCOMING!");
         }
 
         private Vector3 PickSpawnPosition()
         {
             Vector3 pPos = _player.transform.position;
-            // Pick a ring around the player OR a distant mall concourse spawn point
-            for (int tries = 0; tries < 8; tries++)
+            float floor2Y = _mall != null ? _mall.Floor2Y : 8.8f;
+            float wellHalf = _mall != null ? _mall.WellHalf : 18.0f;
+            float mezOuter = _mall != null ? _mall.MezOuter : 31.0f;
+            bool playerOnFloor2 = pPos.y >= floor2Y - 1.5f;
+
+            float minR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMin : 24f;
+            float maxR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMax : 44f;
+
+            // Occasional 2F balcony spawn when player is on Floor 2 OR fighting in/near Grand Court (feeds RailingDivers!)
+            bool nearAtrium = Mathf.Abs(pPos.x) < mezOuter + 6f && Mathf.Abs(pPos.z) < mezOuter + 6f;
+            if (playerOnFloor2 || (nearAtrium && UnityEngine.Random.value < 0.16f))
+            {
+                for (int tries = 0; tries < 6; tries++)
+                {
+                    int side = UnityEngine.Random.Range(0, 4);
+                    float band = UnityEngine.Random.Range(wellHalf + 2.0f, mezOuter - 2.0f);
+                    float along = UnityEngine.Random.Range(-mezOuter + 3.0f, mezOuter - 3.0f);
+                    float sx = (side == 0) ? band : (side == 1 ? -band : along);
+                    float sz = (side == 2) ? band : (side == 3 ? -band : along);
+                    Vector2 res = _mall.ResolveWallsXZ(sx, sz, 0.8f, floor2Y);
+                    float fy = _mall.SampleFloorHeight(res.x, res.y, out _, floor2Y);
+                    float dx = res.x - pPos.x;
+                    float dz = res.y - pPos.z;
+                    if (fy >= floor2Y - 0.5f && (dx * dx + dz * dz) > 14f * 14f)
+                    {
+                        return new Vector3(res.x, fy, res.y);
+                    }
+                }
+            }
+
+            // Zone-aware ring around the player's current mall wing/zone so crowds steadily close in!
+            for (int tries = 0; tries < 10; tries++)
             {
                 float angle = UnityEngine.Random.value * Mathf.PI * 2f;
-                float dist = UnityEngine.Random.Range(20f, 34f);
+                float dist = UnityEngine.Random.Range(minR, maxR);
                 Vector3 candidate = new Vector3(pPos.x + Mathf.Cos(angle) * dist, 0f, pPos.z + Mathf.Sin(angle) * dist);
-                Vector2 resolved = _mall.ResolveWallsXZ(candidate.x, candidate.z, 0.8f);
-                if ((new Vector2(resolved.x - pPos.x, resolved.y - pPos.z)).sqrMagnitude > 14f * 14f)
+                Vector2 resolved = _mall.ResolveWallsXZ(candidate.x, candidate.z, 0.8f, 0f);
+                float dx = resolved.x - pPos.x;
+                float dz = resolved.y - pPos.z;
+                if (dx * dx + dz * dz > 16f * 16f)
                 {
                     return new Vector3(resolved.x, 0f, resolved.y);
                 }
             }
+
+            // Fallback: pick among the closest offscreen mall spawn points to the player
             var pts = _mall.ZombieSpawnPoints;
-            return pts.Count > 0 ? pts[UnityEngine.Random.Range(0, pts.Count)] : new Vector3(24f, 0f, 0f);
+            if (pts != null && pts.Count > 0)
+            {
+                int bestIdx = UnityEngine.Random.Range(0, pts.Count);
+                float bestScore = float.MaxValue;
+                for (int i = 0; i < pts.Count; i++)
+                {
+                    Vector3 pt = pts[i];
+                    float dSq = (pt.x - pPos.x) * (pt.x - pPos.x) + (pt.z - pPos.z) * (pt.z - pPos.z);
+                    if (dSq < 15f * 15f) continue;
+                    float jittered = dSq * UnityEngine.Random.Range(0.75f, 1.35f);
+                    if (jittered < bestScore)
+                    {
+                        bestScore = jittered;
+                        bestIdx = i;
+                    }
+                }
+                return pts[bestIdx];
+            }
+            return new Vector3(32f, 0f, 0f);
         }
 
         private int FindFreeSlot()
@@ -688,14 +807,17 @@ namespace LetThemEat.Horde
             return ((long)cx << 32) ^ (uint)cz;
         }
 
-        private static Vector2 ComputeAtriumDiveDir(Vector3 pos, Vector2 moveDir)
+        private Vector2 ComputeAtriumDiveDir(Vector3 pos, Vector2 moveDir)
         {
             Vector2 inward;
+            float wellHalf = _mall != null ? _mall.WellHalf : 18.0f;
+            float edge = wellHalf - 0.8f;
+            float span = wellHalf - 0.2f;
             float ax = Mathf.Abs(pos.x);
             float az = Mathf.Abs(pos.z);
-            if (ax >= 15.2f && az < 15.8f)
+            if (ax >= edge && az < span)
                 inward = new Vector2(-Mathf.Sign(pos.x), 0f);
-            else if (az >= 15.2f && ax < 15.8f)
+            else if (az >= edge && ax < span)
                 inward = new Vector2(0f, -Mathf.Sign(pos.z));
             else
             {
@@ -712,7 +834,9 @@ namespace LetThemEat.Horde
         {
             const float zombieGravity = 26f;
             Vector3 pPos = _player.transform.position;
-            bool playerOnFloor1 = pPos.y < 2.2f;
+            float floor2Y = _mall != null ? _mall.Floor2Y : 8.8f;
+            bool playerOnFloor1 = pPos.y < (floor2Y - 2.0f);
+            float shambleFreq = RomeroCfg != null ? RomeroCfg.shamblingFreqScale : 1.65f;
 
             for (int i = 0; i < MaxZombies; i++)
             {
@@ -722,7 +846,7 @@ namespace LetThemEat.Horde
                 if (z.HitFlash > 0f) z.HitFlash = Mathf.Max(0f, z.HitFlash - dt * 5.5f);
                 if (z.StumbleTimer > 0f) z.StumbleTimer = Mathf.Max(0f, z.StumbleTimer - dt);
                 if (z.StumbleCooldown > 0f) z.StumbleCooldown = Mathf.Max(0f, z.StumbleCooldown - dt);
-                z.WobblePhase += dt * (z.Speed * (z.FallingFrom2F ? 4.8f : 2.2f));
+                z.WobblePhase += dt * (z.Speed * (z.FallingFrom2F ? 4.8f : shambleFreq));
 
                 // Flow-field steering around mall walls & into store doors + direct pursuit when close
                 Vector3 toPlayer = pPos - z.Position;
@@ -742,15 +866,15 @@ namespace LetThemEat.Horde
                         moveDir = flow;
                 }
 
-                // Miniboss special burst lunge!
+                // Miniboss heavy juggernaut surge (slow, ominous Romero momentum)
                 float speedMult = 1f;
                 if (z.IsBoss)
                 {
                     z.AbilityTimer -= dt;
                     if (z.AbilityTimer <= 0f)
                     {
-                        z.AbilityTimer = 4.2f;
-                        z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 14f;
+                        z.AbilityTimer = 4.6f;
+                        z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 7.5f;
                     }
                 }
                 else if (z.FallingFrom2F)
@@ -793,8 +917,8 @@ namespace LetThemEat.Horde
                     z.VerticalVel = 5.4f;
                 }
 
-                // ~1/3 RailingDiver regular zombies dumbly tumble straight over 2F railings after jumping players!
-                if (hitRailing && !z.IsBoss && z.RailingDiver && !z.FallingFrom2F && z.Position.y >= 3.8f && playerOnFloor1)
+                // ~1/3 RailingDiver regular zombies dumbly tumble straight over 2F railings & splat on Floor 1 impact!
+                if (hitRailing && !z.IsBoss && z.RailingDiver && !z.FallingFrom2F && z.Position.y >= (floor2Y - 1.0f) && playerOnFloor1)
                 {
                     z.FallingFrom2F = true;
                     z.StumbleTimer = 0.9f;
@@ -1087,6 +1211,21 @@ namespace LetThemEat.Horde
             }
         }
 
+        private void FlushZombieBatch(int batch)
+        {
+            if (batch <= 0) return;
+
+            var rpBody = new RenderParams(_instancedMat) { matProps = _bodyMpb };
+            _bodyMpb.SetVectorArray("_BaseColor", _bodyColors);
+            Graphics.RenderMeshInstanced(rpBody, _cubeMesh, 0, _bodyMatrices, batch);
+
+            var rpHead = new RenderParams(_instancedMat) { matProps = _headMpb };
+            _headMpb.SetVectorArray("_BaseColor", _headColors);
+            Graphics.RenderMeshInstanced(rpHead, _cubeMesh, 0, _headMatrices, batch);
+            Graphics.RenderMeshInstanced(rpHead, _cubeMesh, 0, _armLMatrices, batch);
+            Graphics.RenderMeshInstanced(rpHead, _cubeMesh, 0, _armRMatrices, batch);
+        }
+
         private void RenderInstancedHorde()
         {
             int batch = 0;
@@ -1094,19 +1233,31 @@ namespace LetThemEat.Horde
             Color regularSkin = new Color(0.42f, 0.62f, 0.38f); // Zombieville 3D sage-olive skin
             Color bossSkin = new Color(0.38f, 0.58f, 0.34f);
 
+            float swayAmp = RomeroCfg != null ? RomeroCfg.shamblingSwayDeg : 16f;
+            float leanAmp = RomeroCfg != null ? RomeroCfg.shamblingForwardLeanDeg : 14f;
+            float dragBobAmp = RomeroCfg != null ? RomeroCfg.shamblingDragBob : 0.10f;
+
             for (int i = 0; i < MaxZombies; i++)
             {
                 if (!Zombies[i].Alive) continue;
                 ref var z = ref Zombies[i];
 
-                float wobble = Mathf.Sin(z.WobblePhase) * 11f;
-                float hop = Mathf.Abs(Mathf.Sin(z.WobblePhase)) * 0.16f * z.Scale;
+                // George A. Romero shambling lurch: heavy asymmetric side-to-side sway, hunched lean & uneven dead-leg drag bob
+                float sinW = Mathf.Sin(z.WobblePhase);
+                float dragWave = Mathf.Sin(z.WobblePhase * 2f + 0.6f);
+                float shambleRoll = sinW * swayAmp + dragWave * 4.2f;
+                float shamblePitch = leanAmp + Mathf.Sin(z.WobblePhase * 2f) * 4.5f;
+                float dragBob = Mathf.Pow(Mathf.Abs(sinW), 1.6f) * dragBobAmp * z.Scale;
+
                 Vector3 look = pPos - z.Position;
                 float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
 
                 Quaternion rot;
                 Vector3 bodyPos;
                 Vector3 headPos;
+                float armReachPitchL = -10f + Mathf.Sin(z.WobblePhase + 0.4f) * 12f;
+                float armReachPitchR = -10f + Mathf.Sin(z.WobblePhase + 2.4f) * 12f;
+
                 if (z.FallingFrom2F)
                 {
                     // Wild head-over-heels cartoon tumble while plummeting off a 2F balcony railing!
@@ -1124,15 +1275,16 @@ namespace LetThemEat.Horde
                     float pitch = 28f * Mathf.Sin(stumbleFrac * Mathf.PI) + 12f * stumbleFrac;
                     float stumbleRoll = Mathf.Sin(z.WobblePhase * 2.1f) * 24f;
                     rot = Quaternion.Euler(pitch, yaw, stumbleRoll);
-                    Vector3 feetPos = z.Position + new Vector3(0f, hop * 0.5f, 0f);
+                    Vector3 feetPos = z.Position + new Vector3(0f, dragBob * 0.5f, 0f);
                     bodyPos = feetPos + rot * new Vector3(0f, 0.65f * z.Scale, 0f);
                     headPos = feetPos + rot * new Vector3(0f, 1.38f * z.Scale, 0f);
                 }
                 else
                 {
-                    rot = Quaternion.Euler(0f, yaw, wobble);
-                    bodyPos = z.Position + new Vector3(0f, 0.65f * z.Scale + hop, 0f);
-                    headPos = z.Position + new Vector3(0f, 1.38f * z.Scale + hop, 0f);
+                    rot = Quaternion.Euler(shamblePitch, yaw, shambleRoll);
+                    Vector3 feetPos = z.Position + new Vector3(0f, dragBob, 0f);
+                    bodyPos = feetPos + rot * new Vector3(0f, 0.65f * z.Scale, 0f);
+                    headPos = feetPos + rot * new Vector3(0f, 1.38f * z.Scale, 0f);
                 }
 
                 // Torso matrix
@@ -1143,20 +1295,33 @@ namespace LetThemEat.Horde
                 Vector3 headScale = new Vector3(0.62f, 0.62f, 0.62f) * z.Scale;
                 _headMatrices[batch] = Matrix4x4.TRS(headPos, rot, headScale);
 
+                // Outstretched forward-reaching Romero zombie arms (GPU-instanced alongside head skin!)
+                Vector3 armScale = new Vector3(0.20f, 0.20f, 0.64f) * z.Scale;
+                Quaternion armRotL = rot * Quaternion.Euler(armReachPitchL, -6f, 0f);
+                Quaternion armRotR = rot * Quaternion.Euler(armReachPitchR, 6f, 0f);
+                Vector3 armPosL = bodyPos + rot * new Vector3(-0.44f * z.Scale, 0.22f * z.Scale, 0.36f * z.Scale);
+                Vector3 armPosR = bodyPos + rot * new Vector3(0.44f * z.Scale, 0.22f * z.Scale, 0.36f * z.Scale);
+                _armLMatrices[batch] = Matrix4x4.TRS(armPosL, armRotL, armScale);
+                _armRMatrices[batch] = Matrix4x4.TRS(armPosR, armRotR, armScale);
+
                 Color bodyCol = Color.Lerp(z.BodyColor, Color.white, z.HitFlash);
                 Color headCol = Color.Lerp(z.IsBoss ? bossSkin : regularSkin, Color.white, z.HitFlash);
                 _bodyColors[batch] = bodyCol;
                 _headColors[batch] = headCol;
 
                 batch++;
-                if (batch >= 1023) break;
+                if (batch >= 1023)
+                {
+                    FlushZombieBatch(batch);
+                    batch = 0;
+                }
             }
 
             // Render packed banging hordes visibly pressing & slamming against closed Double Glass Doors
             if (_mall != null && _mall.GlassDoors != null && _bangingHorde.Count > 0)
             {
                 float t = Time.time;
-                for (int i = 0; i < _bangingHorde.Count && batch < 1023; i++)
+                for (int i = 0; i < _bangingHorde.Count; i++)
                 {
                     var b = _bangingHorde[i];
                     if (b.DoorIndex < 0 || b.DoorIndex >= _mall.GlassDoors.Count) continue;
@@ -1166,10 +1331,10 @@ namespace LetThemEat.Horde
                     float wave = Mathf.Sin(t * b.Speed + b.Phase);
                     float slam = Mathf.Pow(Mathf.Max(0f, wave), 4f);
                     float lunge = slam * 0.44f;
-                    float hop = Mathf.Abs(wave) * 0.12f * b.Scale;
+                    float hop = Mathf.Abs(wave) * 0.10f * b.Scale;
                     float yaw = Mathf.Atan2(door.InwardNormal.x, door.InwardNormal.z) * Mathf.Rad2Deg;
-                    float pitchLean = 6f + slam * 22f;
-                    float rollWobble = Mathf.Sin(t * (b.Speed * 1.3f) + b.Phase) * 10f;
+                    float pitchLean = 10f + slam * 20f;
+                    float rollWobble = Mathf.Sin(t * (b.Speed * 1.15f) + b.Phase) * 14f;
                     Quaternion rot = Quaternion.Euler(pitchLean, yaw, rollWobble);
 
                     Vector3 pos = b.BasePos + door.InwardNormal * lunge;
@@ -1181,21 +1346,24 @@ namespace LetThemEat.Horde
                     Vector3 headScale = new Vector3(0.62f, 0.62f, 0.62f) * b.Scale;
                     _headMatrices[batch] = Matrix4x4.TRS(headPos, rot, headScale);
 
+                    Vector3 armScale = new Vector3(0.20f, 0.20f, 0.64f) * b.Scale;
+                    _armLMatrices[batch] = Matrix4x4.TRS(bodyPos + rot * new Vector3(-0.44f * b.Scale, 0.24f * b.Scale, 0.38f * b.Scale), rot, armScale);
+                    _armRMatrices[batch] = Matrix4x4.TRS(bodyPos + rot * new Vector3(0.44f * b.Scale, 0.24f * b.Scale, 0.38f * b.Scale), rot, armScale);
+
                     _bodyColors[batch] = b.BodyColor;
                     _headColors[batch] = regularSkin;
                     batch++;
+                    if (batch >= 1023)
+                    {
+                        FlushZombieBatch(batch);
+                        batch = 0;
+                    }
                 }
             }
 
             if (batch > 0)
             {
-                var rpBody = new RenderParams(_instancedMat) { matProps = _bodyMpb };
-                _bodyMpb.SetVectorArray("_BaseColor", _bodyColors);
-                Graphics.RenderMeshInstanced(rpBody, _cubeMesh, 0, _bodyMatrices, batch);
-
-                var rpHead = new RenderParams(_instancedMat) { matProps = _headMpb };
-                _headMpb.SetVectorArray("_BaseColor", _headColors);
-                Graphics.RenderMeshInstanced(rpHead, _cubeMesh, 0, _headMatrices, batch);
+                FlushZombieBatch(batch);
             }
 
             // Render pooled Floor 1 olive-green cartoon splat decals (~7s fade)
@@ -1230,3 +1398,4 @@ namespace LetThemEat.Horde
         }
     }
 }
+

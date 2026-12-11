@@ -32,6 +32,11 @@ namespace LetThemEat.Data
         // Control styles & twin-stick tunables (spec 013 — unlimited ammo, fire-rate/cooldown only)
         public ControlConfig Controls = new ControlConfig();
 
+        // Sprawling 2-story mall scale, dynamic below-2F camera, and Romero shambling zombies (spec 014)
+        public MallScaleConfig MallScale = new MallScaleConfig();
+        public CameraConfig Camera = new CameraConfig();
+        public RomeroZombieConfig RomeroZombies = new RomeroZombieConfig();
+
         public readonly List<CharacterData> Characters = new List<CharacterData>();
         public readonly List<WeaponData> Weapons = new List<WeaponData>();
         public readonly List<ItemData> Items = new List<ItemData>();

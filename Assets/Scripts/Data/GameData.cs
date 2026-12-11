@@ -346,5 +346,119 @@ namespace LetThemEat.Data
         public bool Firing;
         public int[] AutoTargetIds;
     }
+
+    /// <summary>
+    /// Sprawling 2-story mall scale configuration (spec 014).
+    /// </summary>
+    [Serializable]
+    public class MallScaleConfig
+    {
+        public float halfExtent = 118f;
+        public float floor2Y = 8.8f;
+        public float wellHalf = 18.0f;
+        public float mezOuter = 31.0f;
+        public float wingHalfW = 12.0f;
+        public float navGridCellSize = 2.4f;
+        public float fallDamageMinDrop = 3.2f;
+        public float fallDamageCap = 28f;
+        public float roofHeight = 22.0f;
+    }
+
+    /// <summary>
+    /// Dynamic below-2F camera configuration (spec 014).
+    /// Keeps camera below Floor2Y under overhang/wings/stores, glides higher in open Grand Court atrium,
+    /// and elevates smoothly above Floor 2 when on the upper mezzanine.
+    /// </summary>
+    [Serializable]
+    public class CameraConfig
+    {
+        // Floor 1 under/near 2F overhang, wings, or stores
+        public float under2FMaxHeightOffset = 1.1f;
+        public float under2FTargetY = 6.9f;
+        public float under2FPitchDeg = 29f;
+        public float under2FDist = 14.5f;
+
+        // Open Grand Court atrium breathing room (Floor 1 inside central well)
+        public float atriumTargetY = 11.2f;
+        public float atriumPitchDeg = 39f;
+        public float atriumDist = 18.5f;
+
+        // Floor 2 mezzanine elevated view
+        public float floor2HeightAboveDeck = 10.0f;
+        public float floor2PitchDeg = 41f;
+        public float floor2Dist = 17.5f;
+        public float floor2PlayerThresholdOffset = 1.5f;
+
+        // Dynamic feel: exponential damping, velocity lead-ahead, Segway zoom-out, wall pullback
+        public float posSmoothRate = 8.5f;
+        public float heightSmoothRate = 6.5f;
+        public float pitchSmoothRate = 7.0f;
+        public float distSmoothRate = 6.5f;
+        public float velocityLeadMax = 2.1f;
+        public float velocityLeadScale = 0.16f;
+        public float velocityLeadSmooth = 5.5f;
+        public float segwayZoomOutDist = 2.5f;
+        public float wallPullbackMargin = 0.85f;
+        public float minPullbackDist = 4.5f;
+    }
+
+    /// <summary>
+    /// George A. Romero (Dawn of the Dead) slow shambling zombie speeds, gait & horde pressure (spec 014).
+    /// NO fast sprinters: all zombies shamble/lurch relentlessly slower than a walking survivor.
+    /// </summary>
+    [Serializable]
+    public class RomeroZombieConfig
+    {
+        public float shamblerSpeedMin = 1.8f;
+        public float shamblerSpeedMax = 2.3f;
+        public float lurcherSpeedMin = 2.5f;
+        public float lurcherSpeedMax = 3.1f;
+        public float bruteSpeedMin = 1.4f;
+        public float bruteSpeedMax = 1.8f;
+        public float smallSpeedMin = 2.2f;
+        public float smallSpeedMax = 2.7f;
+        public float minibossSpeedMin = 1.9f;
+        public float minibossSpeedMax = 2.6f;
+
+        public float hordeCapMultiplier = 1.20f;
+        public float spawnRateMultiplier = 1.20f;
+        public float zoneSpawnRadiusMin = 24f;
+        public float zoneSpawnRadiusMax = 44f;
+
+        public float shamblingSwayDeg = 16f;
+        public float shamblingForwardLeanDeg = 14f;
+        public float shamblingDragBob = 0.10f;
+        public float shamblingFreqScale = 1.65f;
+    }
+
+    public struct MallDimensionsDebugState
+    {
+        public float HalfExtent;
+        public float Floor2Y;
+        public float WellHalf;
+        public float MezOuter;
+        public float WingHalfW;
+    }
+
+    public struct CameraDebugState
+    {
+        public Vector3 Pos;
+        public float Pitch;
+        public float Dist;
+        public bool UnderFloor2;
+        public int OccludedEscalators;
+        public int OccludedDeckPieces;
+    }
+
+    public struct ZombieSpeedsDebugState
+    {
+        public float[] SampleSpeeds;
+        public float MinActiveSpeed;
+        public float MaxActiveSpeed;
+        public float AvgActiveSpeed;
+        public int ActiveCount;
+        public RomeroZombieConfig Config;
+    }
 }
+
 

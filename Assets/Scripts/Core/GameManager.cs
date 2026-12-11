@@ -90,6 +90,10 @@ namespace LetThemEat.Core
             HordeManager horde, WeaponSystem weapons, LootManager loot, SegwayManager segways = null)
         {
             _mainCam = cam;
+            if (_mainCam != null)
+            {
+                _mainCam.farClipPlane = Mathf.Max(_mainCam.farClipPlane, 360f);
+            }
             Mall = mall;
             Player = player;
             Horde = horde;
@@ -126,7 +130,7 @@ namespace LetThemEat.Core
                 Loot.SpawnCrate(new Vector3(safeXZ.x, safeY, safeXZ.y), false, $"{shrine.StoreName} Shrine Bonus", forceDraft: true);
             };
 
-            Mall.Generate(MallSeed);
+            Mall.Generate(MallSeed, Database.MallScale);
         }
 
         private void LoadControlSettings()
@@ -222,7 +226,7 @@ namespace LetThemEat.Core
         public void RerollMallSeed()
         {
             MallSeed = UnityEngine.Random.Range(1000, 99999);
-            Mall.Generate(MallSeed);
+            Mall.Generate(MallSeed, Database != null ? Database.MallScale : null);
         }
 
         public void StartRun(CharacterId characterId)
@@ -235,10 +239,10 @@ namespace LetThemEat.Core
             ControlToastText = "";
             ControlToastTimer = 0f;
 
-            Mall.Generate(MallSeed);
-            Player.Initialize(Stats, Mall, _mainCam);
+            Mall.Generate(MallSeed, Database.MallScale);
+            Player.Initialize(Stats, Mall, _mainCam, Database.Camera);
             Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
-            Horde.Initialize(Mall, Player, Stats);
+            Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies);
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
             Loot.Initialize(Mall, Player, Stats);
             Segways?.Initialize(Mall, Player, Horde, Database);
@@ -375,6 +379,53 @@ namespace LetThemEat.Core
             };
         }
 
+        public MallDimensionsDebugState DebugGetMallDimensions()
+        {
+            var scaleCfg = Database != null && Database.MallScale != null ? Database.MallScale : new MallScaleConfig();
+            return new MallDimensionsDebugState
+            {
+                HalfExtent = Mall != null ? Mall.HalfExtent : scaleCfg.halfExtent,
+                Floor2Y = Mall != null ? Mall.Floor2Y : scaleCfg.floor2Y,
+                WellHalf = Mall != null ? Mall.WellHalf : scaleCfg.wellHalf,
+                MezOuter = Mall != null ? Mall.MezOuter : scaleCfg.mezOuter,
+                WingHalfW = Mall != null ? Mall.WingHalfW : scaleCfg.wingHalfW
+            };
+        }
+
+        public CameraDebugState DebugGetCameraState()
+        {
+            if (Player != null)
+            {
+                return Player.GetCameraDebugState();
+            }
+            return new CameraDebugState
+            {
+                Pos = _mainCam != null ? _mainCam.transform.position : Vector3.zero,
+                Pitch = 0f,
+                Dist = 0f,
+                UnderFloor2 = false,
+                OccludedEscalators = 0,
+                OccludedDeckPieces = 0
+            };
+        }
+
+        public ZombieSpeedsDebugState DebugGetZombieSpeeds(int maxSamples = 24)
+        {
+            if (Horde != null)
+            {
+                return Horde.DebugGetZombieSpeeds(maxSamples);
+            }
+            return new ZombieSpeedsDebugState
+            {
+                SampleSpeeds = System.Array.Empty<float>(),
+                MinActiveSpeed = 0f,
+                MaxActiveSpeed = 0f,
+                AvgActiveSpeed = 0f,
+                ActiveCount = 0,
+                Config = Database != null ? Database.RomeroZombies : new RomeroZombieConfig()
+            };
+        }
+
         private void Update()
         {
             ControlInput.Poll(Database != null ? Database.Controls : null);
@@ -389,7 +440,7 @@ namespace LetThemEat.Core
                 if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
 
                 float t = Time.unscaledTime * 0.16f;
-                _mainCam.transform.position = new Vector3(Mathf.Cos(t) * 34f, 26f, Mathf.Sin(t) * 34f);
+                _mainCam.transform.position = new Vector3(Mathf.Cos(t) * 52f, 34f, Mathf.Sin(t) * 52f);
                 _mainCam.transform.LookAt(Vector3.zero);
                 return;
             }

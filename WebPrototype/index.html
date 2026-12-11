@@ -541,6 +541,67 @@
     beaconBlinkHz: 3.2
   };
 
+  // SPRAWLING 2-STORY MALL SCALE CONFIG (236x236 footprint, 8.8u Floor 2 clearance)
+  const MALL_SCALE_CONFIG = {
+    halfExtent: 118,            // 236x236 sprawling mall footprint (up from 74/78)
+    floor2Y: 8.8,               // Tall 2nd-floor deck height so camera fits underneath on Floor 1!
+    wellHalf: 18.0,             // 36x36 open Grand Court central atrium well
+    mezOuter: 31.0,             // 13u-wide 2F wrap-around balconies
+    wingHalfW: 12.0,            // 24u-wide grand concourse wings
+    navCellSize: 2.35           // ~101x101 fast flow-field nav grid across 236x236
+  };
+
+  // DYNAMIC BELOW-2F CAMERA CONFIG (smooth damped boom, below 2F overhang, lead-ahead & Segway zoom-out)
+  const CAMERA_CONFIG = {
+    under2FMaxY: 7.65,          // Strictly <= FLOOR2_Y - 1.1 (7.7u) below 8.8u 2F deck
+    under2FMinY: 5.8,
+    under2FPitchDeg: 28.5,      // 26°–34° comfortable below-2F angle
+    under2FDist: 14.0,          // 13–16u boom length under 2F overhang/wings/stores
+    atriumPitchDeg: 39.5,       // 36°–42° open Grand Court atrium breathing room
+    atriumDist: 17.5,           // 17–20u open atrium boom length
+    atriumTargetY: 11.4,        // 10.0–12.5u open atrium height
+    atriumWellMargin: 3.2,      // stay well inside wellHalf=18 before gliding up
+    floor2PitchDeg: 40.5,       // 38°–44° on Floor 2 mezzanine
+    floor2Dist: 17.5,           // 16–19u on Floor 2
+    floor2HeightOffset: 9.8,    // FLOOR2_Y + 8.5..11.5u (~18.6u)
+    posDamp: 7.8,
+    heightDamp: 6.4,
+    pitchDamp: 6.0,
+    distDamp: 6.0,
+    leadAheadMax: 2.1,          // 1.5–2.5u subtle velocity lead-ahead
+    leadAheadScale: 0.16,
+    leadDamp: 5.2,
+    segwayDistBonus: 2.5,       // +2.0–3.0u speed zoom-out on Segway
+    wallPullbackMargin: 0.85,
+    minPullbackDist: 5.2,
+    pitchOffsetMin: -0.14,
+    pitchOffsetMax: 0.18
+  };
+
+  // GEORGE A. ROMERO (DAWN OF THE DEAD) SLOW SHAMBLING ZOMBIES CONFIG — NO FAST SPRINTERS!
+  const ROMERO_ZOMBIE_CONFIG = {
+    speeds: {
+      shambler: { min: 1.8, max: 2.3 }, // Classic Shambler
+      lurcher:  { min: 2.5, max: 3.1 }, // Slightly brisker Lurcher (formerly jogger/sprinter)
+      brute:    { min: 1.4, max: 1.8 }, // Heavy Mall Cop Brute
+      small:    { min: 2.2, max: 2.7 }, // Ankle-Biter / Small
+      miniboss: { min: 1.9, max: 2.6 }  // Unstoppable slow juggernauts
+    },
+    maxAllowedSpeed: 3.2,
+    gait: {
+      phaseRate: 1.85,          // Slower, heavier plodding stride cadence
+      swayAmp: 0.30,            // Pronounced side-to-side shambling lurch
+      lurchPitch: 0.14,         // Forward-hunched undead posture
+      dragBobAmp: 0.10,         // Uneven foot-drag limp bob
+      armReachFwd: 0.50         // Outstretched forward-reaching Romero arms
+    },
+    hordeCapMult: 1.20,         // +20% active horde cap so the bigger 236x236 mall feels teeming
+    spawnRateMult: 1.22,
+    initialHordeCount: 44,
+    zoneSpawnMinDist: 16.0,
+    zoneSpawnMaxDist: 44.0
+  };
+
   // SLOT-FREE SMALL STACKABLE PICKUPS ("SNACKS & TRINKETS" — CHESTS ONLY, INSTANT APPLY, UNLIMITED STACKS!)
   const PICKUPS = [
     { id: 'snack_crumbs',   icon: 'snack_crumbs',   name: 'Snack Crumbs',      stat: 'dmgMult',    perStack: 0.02,  desc: '+2% Damage per stack' },
@@ -775,7 +836,8 @@
   // =========================================================================
   // 4. SEEDED PRNG + 2-STORY PROCEDURAL SHOPPING MALL (WOODFIELD / MOA STYLE)
   // =========================================================================
-  const FLOOR2_Y = 4.6;
+  const FLOOR2_Y = MALL_SCALE_CONFIG.floor2Y;
+  const FLOOR2_THRESH = FLOOR2_Y - 1.5; // 7.3 — Floor 1 vs Floor 2 threshold
 
   function mulberry32(seed) {
     let a = seed >>> 0;
@@ -850,11 +912,17 @@
   class MallWorld {
     constructor() {
       this.seed = 1998;
-      this.halfExtent = 78;
+      this.halfExtent = MALL_SCALE_CONFIG.halfExtent;
+      this.floor2Y = MALL_SCALE_CONFIG.floor2Y;
+      this.wellHalf = MALL_SCALE_CONFIG.wellHalf;
+      this.mezOuter = MALL_SCALE_CONFIG.mezOuter;
+      this.wingHalfW = MALL_SCALE_CONFIG.wingHalfW;
       this.walls = [];       // { minX, maxX, minZ, maxZ, minY, maxY, col, floor }
-      this.visuals = [];     // static opaque/emissive boxes { x,y,z, sx,sy,sz, ry, rz, col, unlit, mat }
+      this.visuals = [];     // static opaque/emissive boxes { x,y,z, sx,sy,sz, ry, rz, col, unlit, mat, escalatorId?, floor2OcclGroup? }
       this.glassVisuals = [];// static translucent architectural glass boxes drawn in transparent pass
       this.ramps = [];       // { minX, maxX, minZ, maxZ, lowY, highY, dir } dir: 'flat'|'x+'|'x-'|'z+'|'z-'
+      this.escalators = [];  // { id, minX, maxX, minZ, maxZ, lowY, highY, dir } for dynamic sightline occlusion
+      this.floor2Occluders = []; // { group, minX, maxX, minZ, maxZ, minY, maxY } for 2F overhang occlusion
       this.stores = [];      // { name, minX, maxX, minZ, maxZ, chestX, chestY, chestZ, chests, doorX, doorZ, col, isAnchor, isGated, floor, lightProfile, lightX, lightZ, lightRadius, lightWarmth }
       this.foodCourts = [];  // 2 dedicated NO-LOOT Food Court healing zones (1F & 2F)
       this.foodPickups = []; // Finite one-time food healing items inside Food Courts
@@ -868,14 +936,15 @@
       this.escalatorBases = [];
       this.escalatorTops = [];
       this.spawnPoints = [];
-      this.cellSize = 2.0;
+      this.wingLengths = { north: 70, south: 70, east: 78, west: 78 };
+      this.cellSize = MALL_SCALE_CONFIG.navCellSize;
       this.gridW = 0;
       this.gridH = 0;
       this.blocked = null;
       this.dist = null;
       this.flowX = null;
       this.flowZ = null;
-      this.bfsQueue = new Int32Array(12288);
+      this.bfsQueue = new Int32Array(16384);
     }
 
     generate(seed) {
@@ -885,6 +954,8 @@
       this.visuals = [];
       this.glassVisuals = [];
       this.ramps = [];
+      this.escalators = [];
+      this.floor2Occluders = [];
       this.stores = [];
       this.foodCourts = [];
       this.foodPickups = [];
@@ -900,88 +971,95 @@
       this.spawnPoints = [];
 
       const ext = this.halfExtent;
-      const wellHalf = 11.5;   // Open central Grand Court Atrium well
-      const mezOuter = 20.5;   // 2nd-story mezzanine outer edge
-      const wingHalfW = 7.6;
+      const wellHalf = this.wellHalf;   // 18.0 -> 36x36 open central Grand Court Atrium well
+      const mezOuter = this.mezOuter;   // 31.0 -> 13u-wide 2nd-story mezzanine balconies
+      const wingHalfW = this.wingHalfW; // 12.0 -> 24u-wide grand concourses
 
-      // 1) Main Floor 1 Glossy Porcelain Terrazzo Slab (bright realistic mall tile!)
-      this.visuals.push({ x: 0, y: -0.5, z: 0, sx: ext * 2 + 8, sy: 1, sz: ext * 2 + 8, ry: 0, rz: 0, col: [0.73, 0.76, 0.80], mat: MAT_GLOSSY_TILE });
+      // 1) Main Floor 1 Glossy Porcelain Terrazzo Slab (bright realistic mall tile across 236x236 footprint!)
+      this.visuals.push({ x: 0, y: -0.5, z: 0, sx: ext * 2 + 12, sy: 1, sz: ext * 2 + 12, ry: 0, rz: 0, col: [0.73, 0.76, 0.80], mat: MAT_GLOSSY_TILE });
       // Grand Court Atrium polished ivory limestone terrazzo, polished slate-blue marble & champagne-gold center diamond
       this.visuals.push({ x: 0, y: 0.012, z: 0, sx: mezOuter * 2, sy: 0.024, sz: mezOuter * 2, ry: 0, rz: 0, col: [0.80, 0.79, 0.75], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: 0, y: 0.022, z: 0, sx: 15, sy: 0.024, sz: 15, ry: 0, rz: 0, col: [0.36, 0.50, 0.58], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: 0, y: 0.032, z: 0, sx: 5.2, sy: 0.024, sz: 5.2, ry: 0.785, rz: 0, col: [0.78, 0.66, 0.38], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: 0, y: 0.022, z: 0, sx: 24.0, sy: 0.024, sz: 24.0, ry: 0, rz: 0, col: [0.36, 0.50, 0.58], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: 0, y: 0.032, z: 0, sx: 8.6, sy: 0.024, sz: 8.6, ry: 0.785, rz: 0, col: [0.78, 0.66, 0.38], mat: MAT_GLOSSY_TILE });
 
-      // Grand Court Center Fountain (5.6 x 5.6 stone rim at 0..0.85 + shimmering water basin at y=0.25!)
+      // Grand Court Center Fountain (8.4 x 8.4 stone rim at 0..0.85 + shimmering water basin at y=0.25!)
       this.addGrandCourtFountain();
 
-      // 4 Tall Grand Court Atrium Columns supporting the 2F Mezzanine (neutral stone + brushed steel collars + bright-white skylight fixtures)
+      // 4 Tall Grand Court Atrium Columns supporting the 2F Mezzanine & high skylight roof (0..20.0)
+      const colTopY = FLOOR2_Y + 11.2;
       for (const sx of [-wellHalf, wellHalf]) {
         for (const sz of [-wellHalf, wellHalf]) {
-          this.addWall(sx - 0.9, sx + 0.9, sz - 0.9, sz + 0.9, 0, 10.6, MALL_WALL_LIGHT, 0);
+          this.addWall(sx - 1.1, sx + 1.1, sz - 1.1, sz + 1.1, 0, colTopY, MALL_WALL_LIGHT, 0);
           // Brushed stainless architectural ring at mezzanine deck level
-          this.visuals.push({ x: sx, y: FLOOR2_Y - 0.15, z: sz, sx: 2.02, sy: 0.42, sz: 2.02, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+          this.visuals.push({ x: sx, y: FLOOR2_Y - 0.16, z: sz, sx: 2.46, sy: 0.48, sz: 2.46, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
           // Bright-white 6000K architectural skylight capital fixture
-          this.visuals.push({ x: sx, y: 10.72, z: sz, sx: 2.35, sy: 0.36, sz: 2.35, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+          this.visuals.push({ x: sx, y: colTopY + 0.16, z: sz, sx: 2.85, sy: 0.42, sz: 2.85, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
         }
       }
 
-      // 2) FLOOR 2 WRAP-AROUND MEZZANINE BALCONY (Y = 4.6) OVERLOOKING GRAND COURT ATRIUM!
+      // 2) FLOOR 2 WRAP-AROUND MEZZANINE BALCONY (Y = 8.8) OVERLOOKING GRAND COURT ATRIUM!
       const mezCol = [0.75, 0.78, 0.82];
-      const addMezDeck = (minX, maxX, minZ, maxZ) => {
+      const addMezDeck = (minX, maxX, minZ, maxZ, group) => {
         this.ramps.push({ minX, maxX, minZ, maxZ, lowY: FLOOR2_Y, highY: FLOOR2_Y, dir: 'flat' });
         this.visuals.push({
-          x: (minX + maxX) * 0.5, y: FLOOR2_Y - 0.28, z: (minZ + maxZ) * 0.5,
-          sx: maxX - minX, sy: 0.56, sz: maxZ - minZ, ry: 0, rz: 0, col: mezCol, mat: MAT_GLOSSY_TILE
+          x: (minX + maxX) * 0.5, y: FLOOR2_Y - 0.30, z: (minZ + maxZ) * 0.5,
+          sx: maxX - minX, sy: 0.60, sz: maxZ - minZ, ry: 0, rz: 0, col: mezCol, mat: MAT_GLOSSY_TILE,
+          floor2OcclGroup: group
+        });
+        this.floor2Occluders.push({
+          group, minX, maxX, minZ, maxZ,
+          minY: FLOOR2_Y - 0.65, maxY: FLOOR2_Y + 0.96
         });
       };
-      // 4 connected slabs forming the full square mezzanine ring around [-11.5, 11.5]
-      addMezDeck(-mezOuter, mezOuter,  wellHalf, mezOuter);   // North 2F Balcony
-      addMezDeck(-mezOuter, mezOuter, -mezOuter, -wellHalf);  // South 2F Balcony
-      addMezDeck( wellHalf, mezOuter, -wellHalf,  wellHalf);  // East 2F Balcony
-      addMezDeck(-mezOuter, -wellHalf,-wellHalf,  wellHalf);  // West 2F Balcony
+      // 4 connected slabs forming the full square mezzanine ring around [-18.0, 18.0] out to [-31.0, 31.0]
+      addMezDeck(-mezOuter, mezOuter,  wellHalf, mezOuter, 'north');   // North 2F Balcony
+      addMezDeck(-mezOuter, mezOuter, -mezOuter, -wellHalf, 'south');  // South 2F Balcony
+      addMezDeck( wellHalf, mezOuter, -wellHalf,  wellHalf, 'east');   // East 2F Balcony
+      addMezDeck(-mezOuter, -wellHalf,-wellHalf,  wellHalf, 'west');   // West 2F Balcony
 
       // Sleek brushed stainless fascia + recessed bright-white architectural LED cove strips around the inner 2F atrium overlook edge
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.22, z:  wellHalf, sx: wellHalf * 2, sy: 0.26, sz: 0.16, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.22, z: -wellHalf, sx: wellHalf * 2, sy: 0.26, sz: 0.16, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.22, z: 0, sx: 0.16, sy: 0.26, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.22, z: 0, sx: 0.16, sy: 0.26, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.44, z:  wellHalf - 0.04, sx: wellHalf * 2 - 1.8, sy: 0.14, sz: 0.18, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.44, z: -wellHalf + 0.04, sx: wellHalf * 2 - 1.8, sy: 0.14, sz: 0.18, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-      this.visuals.push({ x:  wellHalf - 0.04, y: FLOOR2_Y - 0.44, z: 0, sx: 0.18, sy: 0.14, sz: wellHalf * 2 - 1.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-      this.visuals.push({ x: -wellHalf + 0.04, y: FLOOR2_Y - 0.44, z: 0, sx: 0.18, sy: 0.14, sz: wellHalf * 2 - 1.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.24, z:  wellHalf, sx: wellHalf * 2, sy: 0.30, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: 'north' });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.24, z: -wellHalf, sx: wellHalf * 2, sy: 0.30, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: 'south' });
+      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.24, z: 0, sx: 0.18, sy: 0.30, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: 'east' });
+      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.24, z: 0, sx: 0.18, sy: 0.30, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: 'west' });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.48, z:  wellHalf - 0.05, sx: wellHalf * 2 - 2.4, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: 'north' });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.48, z: -wellHalf + 0.05, sx: wellHalf * 2 - 2.4, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: 'south' });
+      this.visuals.push({ x:  wellHalf - 0.05, y: FLOOR2_Y - 0.48, z: 0, sx: 0.20, sy: 0.16, sz: wellHalf * 2 - 2.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: 'east' });
+      this.visuals.push({ x: -wellHalf + 0.05, y: FLOOR2_Y - 0.48, z: 0, sx: 0.20, sy: 0.16, sz: wellHalf * 2 - 2.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: 'west' });
 
       // 2F Outer Guard Walls (neutral stone + dark granite baseboard + bright-white upper ceiling light cove bars!)
-      this.addWall(-mezOuter - 0.4, mezOuter + 0.4, mezOuter - 0.5, mezOuter + 0.4, FLOOR2_Y, FLOOR2_Y + 3.0, MALL_WALL_MID, 2);
-      this.addWall(-mezOuter - 0.4, mezOuter + 0.4, -mezOuter - 0.4, -mezOuter + 0.5, FLOOR2_Y, FLOOR2_Y + 3.0, MALL_WALL_MID, 2);
-      this.addWall(mezOuter - 0.5, mezOuter + 0.4, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, MALL_WALL_MID, 2);
-      this.addWall(-mezOuter - 0.4, -mezOuter + 0.5, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + 3.0, MALL_WALL_MID, 2);
+      const wall2H = 3.6;
+      this.addWall(-mezOuter - 0.5, mezOuter + 0.5, mezOuter - 0.6, mezOuter + 0.5, FLOOR2_Y, FLOOR2_Y + wall2H, MALL_WALL_MID, 2);
+      this.addWall(-mezOuter - 0.5, mezOuter + 0.5, -mezOuter - 0.5, -mezOuter + 0.6, FLOOR2_Y, FLOOR2_Y + wall2H, MALL_WALL_MID, 2);
+      this.addWall(mezOuter - 0.6, mezOuter + 0.5, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + wall2H, MALL_WALL_MID, 2);
+      this.addWall(-mezOuter - 0.5, -mezOuter + 0.6, -mezOuter, mezOuter, FLOOR2_Y, FLOOR2_Y + wall2H, MALL_WALL_MID, 2);
       // Bright-white 2F perimeter valance light strips (high along inner outer walls — zero camera obstruction)
-      const covY2 = FLOOR2_Y + 2.84;
-      this.visuals.push({ x: 0, y: covY2, z:  mezOuter - 0.58, sx: mezOuter * 2 - 2.4, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-      this.visuals.push({ x: 0, y: covY2, z: -mezOuter + 0.58, sx: mezOuter * 2 - 2.4, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-      this.visuals.push({ x:  mezOuter - 0.58, y: covY2, z: 0, sx: 0.20, sy: 0.16, sz: mezOuter * 2 - 2.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-      this.visuals.push({ x: -mezOuter + 0.58, y: covY2, z: 0, sx: 0.20, sy: 0.16, sz: mezOuter * 2 - 2.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      const covY2 = FLOOR2_Y + wall2H - 0.18;
+      this.visuals.push({ x: 0, y: covY2, z:  mezOuter - 0.68, sx: mezOuter * 2 - 2.8, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: 0, y: covY2, z: -mezOuter + 0.68, sx: mezOuter * 2 - 2.8, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x:  mezOuter - 0.68, y: covY2, z: 0, sx: 0.22, sy: 0.18, sz: mezOuter * 2 - 2.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: -mezOuter + 0.68, y: covY2, z: 0, sx: 0.22, sy: 0.18, sz: mezOuter * 2 - 2.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
 
       // 2F Inner Overlook GLASS Balcony Railings (exact height 0.92 so players can easily mild-hop/vault right off Floor 2 down to Floor 1!)
-      // Leave clean 4.2-wide landing openings for all 4 criss-cross escalators!
-      const addGlassRail = (minX, maxX, minZ, maxZ) => {
+      // Leave clean 4.8-wide landing openings at the outer corners for all 4 criss-cross escalators!
+      const addGlassRail = (minX, maxX, minZ, maxZ, group) => {
         const sx = maxX - minX, sz = maxZ - minZ;
         if (sx < 0.2 || sz < 0.2) return;
         const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
-        // Exact collision footprint (minY = 4.6, maxY = 5.52, height 0.92 on Floor 2 — blocks walking, cleanly hopped!)
+        // Exact collision footprint (minY = FLOOR2_Y, maxY = FLOOR2_Y + 0.92 — blocks walking, cleanly hopped!)
         this.walls.push({ minX, maxX, minZ, maxZ, minY: FLOOR2_Y, maxY: FLOOR2_Y + 0.92, col: BRUSHED_STEEL, floor: 2, isLowObstacle: true, isRailing2F: true, isRailing: true });
         const alongX = sx >= sz;
         const span = alongX ? sx : sz;
         // Brushed stainless base shoe & sleek top handrail bar
-        this.visuals.push({ x: cx, y: FLOOR2_Y + 0.08, z: cz, sx: alongX ? sx : 0.24, sy: 0.16, sz: alongX ? 0.24 : sz, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        this.visuals.push({ x: cx, y: FLOOR2_Y + 0.89, z: cz, sx: alongX ? sx : 0.16, sy: 0.10, sz: alongX ? 0.16 : sz, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.visuals.push({ x: cx, y: FLOOR2_Y + 0.08, z: cz, sx: alongX ? sx : 0.24, sy: 0.16, sz: alongX ? 0.24 : sz, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, floor2OcclGroup: group });
+        this.visuals.push({ x: cx, y: FLOOR2_Y + 0.89, z: cz, sx: alongX ? sx : 0.16, sy: 0.10, sz: alongX ? 0.16 : sz, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: group });
         // Brushed stainless vertical stanchion posts
-        const posts = Math.max(2, Math.round(span / 3.4) + 1);
+        const posts = Math.max(2, Math.round(span / 4.2) + 1);
         for (let p = 0; p < posts; p++) {
           const f = posts > 1 ? p / (posts - 1) : 0.5;
           const px = alongX ? (minX + 0.10 + (sx - 0.20) * f) : cx;
           const pz = alongX ? cz : (minZ + 0.10 + (sz - 0.20) * f);
-          this.visuals.push({ x: px, y: FLOOR2_Y + 0.48, z: pz, sx: 0.12, sy: 0.78, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+          this.visuals.push({ x: px, y: FLOOR2_Y + 0.48, z: pz, sx: 0.12, sy: 0.78, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: group });
         }
         // Translucent reflective architectural glass panel (rendered in transparent pass!)
         this.glassVisuals.push({
@@ -989,102 +1067,104 @@
           sx: alongX ? Math.max(0.1, sx - 0.12) : 0.07,
           sy: 0.68,
           sz: alongX ? 0.07 : Math.max(0.1, sz - 0.12),
-          ry: 0, rz: 0, col: [0.64, 0.85, 0.96], mat: MAT_GLASS - 0.30
+          ry: 0, rz: 0, col: [0.64, 0.85, 0.96], mat: MAT_GLASS - 0.30,
+          floor2OcclGroup: group
         });
       };
-      // North inner railing (gap x in [3.2, 7.4] for +Z escalator)
-      addGlassRail(-wellHalf, 3.1, wellHalf - 0.25, wellHalf + 0.25);
-      addGlassRail(7.5, wellHalf,  wellHalf - 0.25, wellHalf + 0.25);
-      // South inner railing (gap x in [-7.4, -3.2] for -Z escalator)
-      addGlassRail(-wellHalf, -7.5, -wellHalf - 0.25, -wellHalf + 0.25);
-      addGlassRail(-3.1, wellHalf,  -wellHalf - 0.25, -wellHalf + 0.25);
-      // East inner railing (gap z in [-7.4, -3.2] for +X escalator)
-      addGlassRail(wellHalf - 0.25, wellHalf + 0.25, -wellHalf, -7.5);
-      addGlassRail(wellHalf - 0.25, wellHalf + 0.25, -3.1, wellHalf);
-      // West inner railing (gap z in [3.2, 7.4] for -X escalator)
-      addGlassRail(-wellHalf - 0.25, -wellHalf + 0.25, -wellHalf, 3.1);
-      addGlassRail(-wellHalf - 0.25, -wellHalf + 0.25, 7.5, wellHalf);
+      // North inner railing (gap x in [12.1, 16.9] for outer-edge +Z escalator)
+      addGlassRail(-wellHalf + 1.1, 12.1, wellHalf - 0.25, wellHalf + 0.25, 'north');
+      // South inner railing (gap x in [-16.9, -12.1] for outer-edge -Z escalator)
+      addGlassRail(-12.1, wellHalf - 1.1, -wellHalf - 0.25, -wellHalf + 0.25, 'south');
+      // East inner railing (gap z in [-16.9, -12.1] for outer-edge +X escalator)
+      addGlassRail(wellHalf - 0.25, wellHalf + 0.25, -12.1, wellHalf - 1.1, 'east');
+      // West inner railing (gap z in [12.1, 16.9] for outer-edge -X escalator)
+      addGlassRail(-wellHalf - 0.25, -wellHalf + 0.25, -wellHalf + 1.1, 12.1, 'west');
 
-      // 3) 4 WIDE CRISS-CROSS SLOPED ESCALATORS (brushed stainless-steel trim + glass side panels + clear directional rail accents)
-      this.addEscalator( 3.2,  7.4,  1.0,  wellHalf, 'z+', [0.18, 0.72, 0.82]); // Ascending +Z
-      this.addEscalator(-7.4, -3.2, -wellHalf, -1.0, 'z-', [0.84, 0.28, 0.34]); // Ascending -Z
-      this.addEscalator( 1.0,  wellHalf, -7.4, -3.2, 'x+', [0.92, 0.62, 0.18]); // Ascending +X
-      this.addEscalator(-wellHalf, -1.0,  3.2,  7.4, 'x-', [0.86, 0.58, 0.22]); // Ascending -X
+      // 3) 4 WIDE CRISS-CROSS SLOPED ESCALATORS along outer edges of enlarged wellHalf=18.0 (zero central clutter, smooth 0 -> 8.8 slope!)
+      this.addEscalator('esc_north',  12.2,  16.8,   2.2,  wellHalf, 'z+', [0.18, 0.72, 0.82]); // Ascending +Z along East edge
+      this.addEscalator('esc_south', -16.8, -12.2, -wellHalf, -2.2,  'z-', [0.84, 0.28, 0.34]); // Ascending -Z along West edge
+      this.addEscalator('esc_east',    2.2,  wellHalf, -16.8, -12.2, 'x+', [0.92, 0.62, 0.18]); // Ascending +X along South edge
+      this.addEscalator('esc_west',  -wellHalf, -2.2,   12.2,  16.8, 'x-', [0.86, 0.58, 0.22]); // Ascending -X along North edge
 
-      // 4) 2F OVERLOOK KIOSKS & CHESTS (4 corners of 2nd-story mezzanine!)
+      // 4) 2F OVERLOOK KIOSKS & CHESTS (4 corners of enlarged 2nd-story mezzanine!)
       const kioskPos = [
-        { x:  16.2, z:  16.2, col: [0.22, 0.92, 1.00] },
-        { x: -16.2, z:  16.2, col: [1.00, 0.44, 0.76] },
-        { x:  16.2, z: -16.2, col: [1.00, 0.80, 0.18] },
-        { x: -16.2, z: -16.2, col: [0.56, 0.42, 1.00] }
+        { x:  24.8, z:  24.8, col: [0.22, 0.92, 1.00] },
+        { x: -24.8, z:  24.8, col: [1.00, 0.44, 0.76] },
+        { x:  24.8, z: -24.8, col: [1.00, 0.80, 0.18] },
+        { x: -24.8, z: -24.8, col: [0.56, 0.42, 1.00] }
       ];
       kioskPos.forEach((kp, idx) => {
         const kName = KIOSK_NAMES[idx % KIOSK_NAMES.length];
         // Polished dark granite counter base + brushed stainless rim + glowing neon topper behind the chest
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.50, z: kp.z, sx: 3.4, sy: 0.96, sz: 3.4, ry: 0.785, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.02, z: kp.z, sx: 3.55, sy: 0.12, sz: 3.55, ry: 0.785, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 2.55, z: kp.z, sx: 3.8, sy: 0.40, sz: 3.8, ry: 0.785, rz: 0, col: kp.col, mat: MAT_UNLIT });
-        // Place kiosk chest slightly toward the atrium walkway so players easily grab it
-        const cx = kp.x - Math.sign(kp.x) * 2.3;
-        const cz = kp.z - Math.sign(kp.z) * 2.3;
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.50, z: kp.z, sx: 4.4, sy: 0.96, sz: 4.4, ry: 0.785, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.02, z: kp.z, sx: 4.58, sy: 0.12, sz: 4.58, ry: 0.785, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 2.75, z: kp.z, sx: 4.8, sy: 0.44, sz: 4.8, ry: 0.785, rz: 0, col: kp.col, mat: MAT_UNLIT });
+        // Place kiosk chest slightly toward the atrium walkway so players easily grab it (strictly outside 2F Food Court)
+        const cx = kp.x - Math.sign(kp.x) * 3.1;
+        const cz = kp.z - Math.sign(kp.z) * 3.1;
         this.kiosks2F.push({ name: kName, x: cx, y: FLOOR2_Y, z: cz, col: kp.col });
       });
 
-      // 5) 4 RANDOMIZED CONCOURSE WINGS (Floor 1)
-      const atrStart = mezOuter + 1.0;
-      const northLen = 40 + Math.floor(rng() * 7);
-      const southLen = 40 + Math.floor(rng() * 7);
-      const eastLen  = 40 + Math.floor(rng() * 10);
-      const westLen  = 40 + Math.floor(rng() * 10);
+      // 5) 4 RANDOMIZED GRAND CONCOURSE WINGS (Floor 1 — 24u wide!)
+      const atrStart = mezOuter + 1.4;
+      const northLen = 68 + Math.floor(rng() * 10);
+      const southLen = 68 + Math.floor(rng() * 10);
+      const eastLen  = 74 + Math.floor(rng() * 12);
+      const westLen  = 74 + Math.floor(rng() * 12);
+      this.wingLengths = { north: northLen, south: southLen, east: eastLen, west: westLen };
 
-      // Polished terrazzo concourse center inlays (glossy decorative stone strips down each wing!)
-      this.visuals.push({ x: 0, y: 0.012, z: (mezOuter + northLen) * 0.5, sx: 4.4, sy: 0.024, sz: northLen - mezOuter, ry: 0, rz: 0, col: [0.58, 0.54, 0.52], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: 0, y: 0.012, z: -(mezOuter + southLen) * 0.5, sx: 4.4, sy: 0.024, sz: southLen - mezOuter, ry: 0, rz: 0, col: [0.58, 0.54, 0.52], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: (mezOuter + eastLen) * 0.5, y: 0.012, z: 0, sx: eastLen - mezOuter, sy: 0.024, sz: 4.4, ry: 0, rz: 0, col: [0.50, 0.58, 0.62], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: -(mezOuter + westLen) * 0.5, y: 0.012, z: 0, sx: westLen - mezOuter, sy: 0.024, sz: 4.4, ry: 0, rz: 0, col: [0.50, 0.58, 0.62], mat: MAT_GLOSSY_TILE });
+      // Polished terrazzo concourse center inlays (glossy decorative stone strips down each 24u-wide grand wing!)
+      this.visuals.push({ x: 0, y: 0.012, z: (mezOuter + northLen) * 0.5, sx: 6.4, sy: 0.024, sz: northLen - mezOuter, ry: 0, rz: 0, col: [0.58, 0.54, 0.52], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: 0, y: 0.012, z: -(mezOuter + southLen) * 0.5, sx: 6.4, sy: 0.024, sz: southLen - mezOuter, ry: 0, rz: 0, col: [0.58, 0.54, 0.52], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: (mezOuter + eastLen) * 0.5, y: 0.012, z: 0, sx: eastLen - mezOuter, sy: 0.024, sz: 6.4, ry: 0, rz: 0, col: [0.50, 0.58, 0.62], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: -(mezOuter + westLen) * 0.5, y: 0.012, z: 0, sx: westLen - mezOuter, sy: 0.024, sz: 6.4, ry: 0, rz: 0, col: [0.50, 0.58, 0.62], mat: MAT_GLOSSY_TILE });
 
-      // East wing dead-end Double Glass Entrance (split end-cap wall around 6.0-wide glass doorway!)
-      this.addWall(eastLen, eastLen + 1.2, -(wingHalfW + 13), -3.1, 0, 6.4, MALL_WALL_LIGHT, 1);
-      this.addWall(eastLen, eastLen + 1.2,  3.1, wingHalfW + 13,    0, 6.4, MALL_WALL_LIGHT, 1);
-      this.addGlassEntrance('door_east', 'EAST MAIN EXIT', eastLen + 0.5, 0, +1, rng, null);
+      // East wing dead-end Double Glass Entrance (split end-cap wall around 7.4-wide glass doorway!)
+      this.addWall(eastLen, eastLen + 1.4, -(wingHalfW + 18), -3.8, 0, 8.0, MALL_WALL_LIGHT, 1);
+      this.addWall(eastLen, eastLen + 1.4,  3.8, wingHalfW + 18,    0, 8.0, MALL_WALL_LIGHT, 1);
+      this.addGlassEntrance('door_east', 'EAST MAIN EXIT', eastLen + 0.6, 0, +1, rng, null);
 
       // West wing dead-end Double Glass Entrance + Backrooms door tucked cleanly on West wing North side wall!
-      this.addWall(-(westLen + 1.2), -westLen, -(wingHalfW + 13), -3.1, 0, 6.4, MALL_WALL_LIGHT, 1);
-      this.addWall(-(westLen + 1.2), -westLen,  3.1, wingHalfW + 13,    0, 6.4, MALL_WALL_LIGHT, 1);
-      this.addGlassEntrance('door_west', 'WEST MAIN EXIT', -(westLen + 0.5), 0, -1, rng, null);
-      this.addWall(-westLen, -(westLen - 7.4), wingHalfW, wingHalfW + 0.85, 0, 5.4, MALL_WALL_LIGHT, 1);
-      this.addBackroomsDoor(-(westLen - 3.7), wingHalfW);
+      this.addWall(-(westLen + 1.4), -westLen, -(wingHalfW + 18), -3.8, 0, 8.0, MALL_WALL_LIGHT, 1);
+      this.addWall(-(westLen + 1.4), -westLen,  3.8, wingHalfW + 18,    0, 8.0, MALL_WALL_LIGHT, 1);
+      this.addGlassEntrance('door_west', 'WEST MAIN EXIT', -(westLen + 0.6), 0, -1, rng, null);
+      this.addWall(-westLen, -(westLen - 10.4), wingHalfW, wingHalfW + 0.95, 0, 6.4, MALL_WALL_LIGHT, 1);
+      this.addBackroomsDoor(-(westLen - 5.2), wingHalfW);
 
       // Two Exterior Side Mall Vestibules with Double Glass Doors (North-East & South-West concourses!)
-      const neZ = northLen - 5.6;
-      const swZ = -(southLen - 5.6);
-      this.addGlassEntrance('door_ne', 'NORTH-EAST VESTIBULE',  wingHalfW + 4.4, neZ, +1, rng,  wingHalfW);
-      this.addGlassEntrance('door_sw', 'SOUTH-WEST VESTIBULE', -(wingHalfW + 4.4), swZ, -1, rng, -wingHalfW);
+      const neZ = northLen - 8.0;
+      const swZ = -(southLen - 8.0);
+      this.addGlassEntrance('door_ne', 'NORTH-EAST VESTIBULE',  wingHalfW + 6.4, neZ, +1, rng,  wingHalfW);
+      this.addGlassEntrance('door_sw', 'SOUTH-WEST VESTIBULE', -(wingHalfW + 6.4), swZ, -1, rng, -wingHalfW);
 
       // 6) TWO LARGE SEARS-STYLE ANCHOR DEPARTMENT STORES (North & South Wing Ends!)
       const anchorPair = ANCHOR_PAIRS[Math.floor(rng() * ANCHOR_PAIRS.length)];
       this.addAnchorStore('north', northLen, wingHalfW, anchorPair[0], [0.98, 0.24, 0.32], 'bright_white');
       this.addAnchorStore('south', southLen, wingHalfW, anchorPair[1], [0.22, 0.62, 1.00], anchorPair[1].includes('SEARS') ? 'bright_white' : 'warm_white');
 
+      // Distributed zone-aware fallback spawn points across all 4 grand wings & atrium edges
       this.spawnPoints.push(
-        { x: 0, z: northLen - 4 }, { x: 0, z: -(southLen - 4) },
-        { x: eastLen - 4, z: 0 },  { x: -(westLen - 4), z: 0 }
+        { x: 0, z: northLen - 5 }, { x: 0, z: (mezOuter + northLen) * 0.5 },
+        { x: 0, z: -(southLen - 5) }, { x: 0, z: -(mezOuter + southLen) * 0.5 },
+        { x: eastLen - 5, z: 0 }, { x: (mezOuter + eastLen) * 0.5, z: 0 },
+        { x: -(westLen - 5), z: 0 }, { x: -(mezOuter + westLen) * 0.5, z: 0 },
+        { x: 24, z: 24 }, { x: -24, z: 24 }, { x: 24, z: -24 }, { x: -24, z: -24 }
       );
 
-      // 7) ENTERABLE INLINE SIDE STORES lining every concourse wing (with 2–3 Gated High-Value Gun/Armory Stores!)
+      // 7) ENTERABLE INLINE SIDE STORES lining every concourse wing (with 3 Gated High-Value Gun/Armory Stores!)
       // Pick a seeded even offset into STORE_CATALOG so adjacent shops cleanly alternate warm_white & bright_white!
       let storeIdx = Math.floor(rng() * (STORE_CATALOG.length / 2)) * 2;
       const inlineSpecs = [];
       const collectAlongZ = (z0, z1, wallX, dirX) => {
         let cur = z0;
-        while (cur + 7.4 < z1) {
-          let len = 9.5 + Math.floor(rng() * 3.5);
-          if (cur + len > z1 || z1 - (cur + len) < 7.4) len = z1 - cur;
-          const depth = 9 + Math.floor(rng() * 3.5);
+        while (cur + 10.5 < z1) {
+          let len = 13.5 + Math.floor(rng() * 5.0);
+          if (cur + len > z1 || z1 - (cur + len) < 10.5) len = z1 - cur;
+          const depth = 13.5 + Math.floor(rng() * 4.5);
           const xA = wallX, xB = wallX + dirX * depth;
           inlineSpecs.push({
             minX: Math.min(xA, xB), maxX: Math.max(xA, xB),
-            minZ: cur + 0.35, maxZ: cur + len - 0.35,
+            minZ: cur + 0.4, maxZ: cur + len - 0.4,
             doorSide: dirX > 0 ? 0 : 1
           });
           cur += len;
@@ -1092,13 +1172,13 @@
       };
       const collectAlongX = (x0, x1, wallZ, dirZ) => {
         let cur = x0;
-        while (cur + 7.4 < x1) {
-          let len = 9.5 + Math.floor(rng() * 3.5);
-          if (cur + len > x1 || x1 - (cur + len) < 7.4) len = x1 - cur;
-          const depth = 9 + Math.floor(rng() * 3.5);
+        while (cur + 10.5 < x1) {
+          let len = 13.5 + Math.floor(rng() * 5.0);
+          if (cur + len > x1 || x1 - (cur + len) < 10.5) len = x1 - cur;
+          const depth = 13.5 + Math.floor(rng() * 4.5);
           const zA = wallZ, zB = wallZ + dirZ * depth;
           inlineSpecs.push({
-            minX: cur + 0.35, maxX: cur + len - 0.35,
+            minX: cur + 0.4, maxX: cur + len - 0.4,
             minZ: Math.min(zA, zB), maxZ: Math.max(zA, zB),
             doorSide: dirZ > 0 ? 2 : 3
           });
@@ -1106,19 +1186,19 @@
         }
       };
 
-      collectAlongZ(atrStart, northLen - 10.6,  wingHalfW, +1);
-      collectAlongZ(atrStart, northLen - 1.2,  -wingHalfW, -1);
-      collectAlongZ(-(southLen - 1.2),  -atrStart,  wingHalfW, +1);
-      collectAlongZ(-(southLen - 10.6), -atrStart, -wingHalfW, -1);
-      collectAlongX(atrStart, eastLen - 1.2,   wingHalfW, +1);
-      // Reserve [20.6, 31.0] x [-20.4, -7.6] for the dedicated 1F EAST/SOUTH FOOD COURT (NO LOOT!)
-      collectAlongX(31.2, eastLen - 1.2,      -wingHalfW, -1);
-      collectAlongX(-(westLen - 7.6), -atrStart,  wingHalfW, +1);
-      collectAlongX(-(westLen - 1.2), -atrStart, -wingHalfW, -1);
+      collectAlongZ(atrStart, northLen - 15.5,  wingHalfW, +1);
+      collectAlongZ(atrStart, northLen - 1.5,  -wingHalfW, -1);
+      collectAlongZ(-(southLen - 1.5),  -atrStart,  wingHalfW, +1);
+      collectAlongZ(-(southLen - 15.5), -atrStart, -wingHalfW, -1);
+      collectAlongX(atrStart, eastLen - 1.5,   wingHalfW, +1);
+      // Reserve [31.5, 47.5] x [-30.5, -12.0] for the dedicated 1F EAST/SOUTH FOOD COURT (NO LOOT!)
+      collectAlongX(48.0, eastLen - 1.5,      -wingHalfW, -1);
+      collectAlongX(-(westLen - 11.0), -atrStart,  wingHalfW, +1);
+      collectAlongX(-(westLen - 1.5), -atrStart, -wingHalfW, -1);
 
-      // Designate 2–3 inline stores (at least 2 guaranteed!) as Gated High-Value Gun/Armory Stores
+      // Designate 3 inline stores (at least 2-3 guaranteed!) as Gated High-Value Gun/Armory Stores
       const gatedMap = new Map();
-      const gatedCount = Math.min(inlineSpecs.length, rng() < 0.45 ? 2 : 3);
+      const gatedCount = Math.min(inlineSpecs.length, rng() < 0.35 ? 2 : 3);
       const gatedOrder = GATED_STORE_CATALOG.slice();
       for (let i = gatedOrder.length - 1; i > 0; i--) {
         const j = Math.floor(rng() * (i + 1));
@@ -1137,7 +1217,7 @@
         const tooClose = chosenGated.some(oIdx => {
           const osp = inlineSpecs[oIdx];
           const ox = (osp.minX + osp.maxX) * 0.5, oz = (osp.minZ + osp.maxZ) * 0.5;
-          return Math.hypot(cx - ox, cz - oz) < 18.0;
+          return Math.hypot(cx - ox, cz - oz) < 28.0;
         });
         if (!tooClose) chosenGated.push(idx);
       }
@@ -1161,18 +1241,18 @@
       this.addConcoursePlanters();
 
       // Outer Mall Containment Walls
-      this.addWall(-ext, ext, ext - 1.2, ext + 1.2, 0, 8.0, [0.46, 0.50, 0.58], 0);
-      this.addWall(-ext, ext, -ext - 1.2, -ext + 1.2, 0, 8.0, [0.46, 0.50, 0.58], 0);
-      this.addWall(ext - 1.2, ext + 1.2, -ext, ext, 0, 8.0, [0.46, 0.50, 0.58], 0);
-      this.addWall(-ext - 1.2, -ext + 1.2, -ext, ext, 0, 8.0, [0.46, 0.50, 0.58], 0);
+      this.addWall(-ext, ext, ext - 1.4, ext + 1.4, 0, 12.0, [0.46, 0.50, 0.58], 0);
+      this.addWall(-ext, ext, -ext - 1.4, -ext + 1.4, 0, 12.0, [0.46, 0.50, 0.58], 0);
+      this.addWall(ext - 1.4, ext + 1.4, -ext, ext, 0, 12.0, [0.46, 0.50, 0.58], 0);
+      this.addWall(-ext - 1.4, -ext + 1.4, -ext, ext, 0, 12.0, [0.46, 0.50, 0.58], 0);
 
       this.buildNavGrid();
     }
 
     addGrandCourtFountain() {
-      const half = 2.8;    // 5.6 x 5.6 square fountain footprint centered at (0, 0)
-      const rimT = 0.56;   // Walkable/hoppable limestone rim thickness
-      const inner = half - rimT; // 2.24 -> 4.48 x 4.48 shimmering water basin inside
+      const half = 4.2;    // 8.4 x 8.4 grand fountain footprint centered at (0, 0) in 36x36 open atrium
+      const rimT = 0.65;   // Walkable/hoppable limestone rim thickness
+      const inner = half - rimT; // 3.55 -> 7.10 x 7.10 shimmering water basin inside
       const rimH = 0.85;   // Exact hoppable border height (minY = 0, maxY = 0.85)
       const waterY = 0.25;
       const stoneCol = [0.85, 0.83, 0.78];
@@ -1197,8 +1277,8 @@
         this.ramps.push({ minX: r.minX, maxX: r.maxX, minZ: r.minZ, maxZ: r.maxZ, lowY: rimH, highY: rimH, dir: 'flat' });
         // Main limestone rim block + dark granite base kickplate + lighter overhanging cap ledge
         this.visuals.push({ x: cx, y: rimH * 0.5, z: cz, sx, sy: rimH, sz, ry: 0, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL });
-        this.visuals.push({ x: cx, y: 0.11, z: cz, sx: sx + 0.06, sy: 0.22, sz: sz + 0.06, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        this.visuals.push({ x: cx, y: rimH - 0.04, z: cz, sx: sx + 0.08, sy: 0.09, sz: sz + 0.08, ry: 0, rz: 0, col: capCol, mat: MAT_GLOSSY_TILE });
+        this.visuals.push({ x: cx, y: 0.11, z: cz, sx: sx + 0.08, sy: 0.22, sz: sz + 0.08, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: cx, y: rimH - 0.04, z: cz, sx: sx + 0.10, sy: 0.09, sz: sz + 0.10, ry: 0, rz: 0, col: capCol, mat: MAT_GLOSSY_TILE });
       }
 
       // 4 decorative corner stone plinth accents (flush at 0.85 so corners remain equally hoppable!)
@@ -1206,7 +1286,7 @@
         for (const sz of [-1, 1]) {
           const cx = sx * (half - rimT * 0.5);
           const cz = sz * (half - rimT * 0.5);
-          this.visuals.push({ x: cx, y: rimH * 0.5 + 0.01, z: cz, sx: 0.68, sy: rimH + 0.02, sz: 0.68, ry: 0, rz: 0, col: capCol, mat: MAT_ARCH_WALL });
+          this.visuals.push({ x: cx, y: rimH * 0.5 + 0.01, z: cz, sx: 0.80, sy: rimH + 0.02, sz: 0.80, ry: 0, rz: 0, col: capCol, mat: MAT_ARCH_WALL });
         }
       }
 
@@ -1218,12 +1298,12 @@
       });
       // Recessed subtle aqua basin cove glow strip
       this.visuals.push({
-        x: 0, y: 0.14, z: 0, sx: inner * 2 - 0.36, sy: 0.04, sz: inner * 2 - 0.36,
+        x: 0, y: 0.14, z: 0, sx: inner * 2 - 0.45, sy: 0.04, sz: inner * 2 - 0.45,
         ry: 0, rz: 0, col: [0.18, 0.68, 0.88], mat: MAT_UNLIT
       });
       // Low decorative central tiered stone nozzle (visual-only so hopping straight across never snags!)
-      this.visuals.push({ x: 0, y: 0.24, z: 0, sx: 1.05, sy: 0.38, sz: 1.05, ry: 0.785, rz: 0, col: capCol, mat: MAT_ARCH_WALL });
-      this.visuals.push({ x: 0, y: 0.48, z: 0, sx: 0.54, sy: 0.24, sz: 0.54, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x: 0, y: 0.26, z: 0, sx: 1.55, sy: 0.42, sz: 1.55, ry: 0.785, rz: 0, col: capCol, mat: MAT_ARCH_WALL });
+      this.visuals.push({ x: 0, y: 0.52, z: 0, sx: 0.78, sy: 0.26, sz: 0.78, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
 
       // Translucent shimmering blue water basin surface at y = 0.25 (layered with animated ripples in renderScene!)
       this.glassVisuals.push({
@@ -1243,14 +1323,18 @@
       const leafColA = [0.20, 0.56, 0.28];
       const leafColB = [0.28, 0.68, 0.34];
 
-      // 6 well-spaced concourse planters & mall benches leaving >= 6.0 units clear on BOTH sides of every concourse!
+      // 10 well-spaced concourse planters & mall benches leaving >= 9.5 units clear on BOTH sides of every 24u-wide concourse!
       const specs = [
-        { x:   0.0, z:  27.5, sx: 3.0, sz: 1.8, kind: 'planter', name: 'NORTH PLANTER' },
-        { x:   0.0, z: -27.5, sx: 3.0, sz: 1.8, kind: 'planter', name: 'SOUTH PLANTER' },
-        { x:  27.0, z:   0.0, sx: 1.8, sz: 3.2, kind: 'bench',   name: 'EAST BENCH' },
-        { x:  34.5, z:   0.0, sx: 1.8, sz: 2.8, kind: 'planter', name: 'EAST PLANTER' },
-        { x: -27.0, z:   0.0, sx: 1.8, sz: 3.2, kind: 'bench',   name: 'WEST BENCH' },
-        { x: -34.5, z:   0.0, sx: 1.8, sz: 2.8, kind: 'planter', name: 'WEST PLANTER' }
+        { x:   0.0, z:  42.0, sx: 4.2, sz: 2.2, kind: 'planter', name: 'NORTH PLANTER A' },
+        { x:   0.0, z:  56.0, sx: 4.0, sz: 2.0, kind: 'bench',   name: 'NORTH BENCH' },
+        { x:   0.0, z: -42.0, sx: 4.2, sz: 2.2, kind: 'planter', name: 'SOUTH PLANTER A' },
+        { x:   0.0, z: -56.0, sx: 4.0, sz: 2.0, kind: 'bench',   name: 'SOUTH BENCH' },
+        { x:  42.0, z:   0.0, sx: 2.2, sz: 4.2, kind: 'bench',   name: 'EAST BENCH A' },
+        { x:  55.0, z:   0.0, sx: 2.2, sz: 4.0, kind: 'planter', name: 'EAST PLANTER' },
+        { x:  66.5, z:   0.0, sx: 2.0, sz: 3.8, kind: 'bench',   name: 'EAST BENCH B' },
+        { x: -42.0, z:   0.0, sx: 2.2, sz: 4.2, kind: 'bench',   name: 'WEST BENCH A' },
+        { x: -55.0, z:   0.0, sx: 2.2, sz: 4.0, kind: 'planter', name: 'WEST PLANTER' },
+        { x: -66.5, z:   0.0, sx: 2.0, sz: 3.8, kind: 'bench',   name: 'WEST BENCH B' }
       ];
 
       for (const sp of specs) {
@@ -1273,12 +1357,12 @@
           this.visuals.push({ x: sp.x, y: h + 0.01, z: sp.z, sx: sp.sx - 0.36, sy: 0.05, sz: sp.sz - 0.36, ry: 0, rz: 0, col: soilCol, mat: MAT_MATTE_FLOOR });
           // Low decorative boxwood shrubs (visual-only, crisp low profile so sightlines & hops stay clean!)
           const alongX = sp.sx >= sp.sz;
-          const offsets = alongX ? [[-0.78, 0], [0, 0], [0.78, 0]] : [[0, -0.72], [0, 0], [0, 0.72]];
+          const offsets = alongX ? [[-1.15, 0], [0, 0], [1.15, 0]] : [[0, -1.10], [0, 0], [0, 1.10]];
           offsets.forEach(([ox, oz], idx) => {
-            const bushH = idx === 1 ? 0.34 : 0.24;
+            const bushH = idx === 1 ? 0.36 : 0.26;
             this.visuals.push({
               x: sp.x + ox, y: h + bushH * 0.5, z: sp.z + oz,
-              sx: 0.62, sy: bushH, sz: 0.62, ry: idx === 1 ? 0.785 : 0.22, rz: 0,
+              sx: 0.72, sy: bushH, sz: 0.72, ry: idx === 1 ? 0.785 : 0.22, rz: 0,
               col: idx === 1 ? leafColB : leafColA, mat: MAT_TOON
             });
           });
@@ -1291,8 +1375,9 @@
       }
     }
 
-    addEscalator(minX, maxX, minZ, maxZ, dir, accent) {
-      this.ramps.push({ minX, maxX, minZ, maxZ, lowY: 0, highY: FLOOR2_Y, dir });
+    addEscalator(id, minX, maxX, minZ, maxZ, dir, accent) {
+      this.ramps.push({ minX, maxX, minZ, maxZ, lowY: 0, highY: FLOOR2_Y, dir, escalatorId: id });
+      this.escalators.push({ id, minX, maxX, minZ, maxZ, lowY: 0, highY: FLOOR2_Y, dir });
       const cx = (minX + maxX) * 0.5;
       const cz = (minZ + maxZ) * 0.5;
       const wX = maxX - minX, wZ = maxZ - minZ;
@@ -1308,48 +1393,48 @@
       else if (dir === 'z+') { ry = -Math.PI * 0.5; rz = ang; }
       else if (dir === 'z-') { ry =  Math.PI * 0.5; rz = ang; }
 
-      // Main sloped ribbed steel escalator treads
-      this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 - 0.16, z: cz, sx: hyp + 0.3, sy: 0.34, sz: width, ry, rz, col: [0.30, 0.33, 0.39], mat: MAT_METAL });
+      // Main sloped ribbed steel escalator treads (tagged with escalatorId for dynamic sightline culling!)
+      this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 - 0.18, z: cz, sx: hyp + 0.35, sy: 0.38, sz: width, ry, rz, col: [0.30, 0.33, 0.39], mat: MAT_METAL, escalatorId: id });
       // Brushed stainless-steel side skirting + translucent glass balustrade + safety handrail
       const sideOff = width * 0.5 - 0.18;
       if (dir === 'x+' || dir === 'x-') {
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.12, z: cz - sideOff, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.12, z: cz + sideOff, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.glassVisuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.44, z: cz - sideOff, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28 });
-        this.glassVisuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.44, z: cz + sideOff, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28 });
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.68, z: cz - sideOff, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT });
-        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.68, z: cz + sideOff, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.12, z: cz - sideOff, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.12, z: cz + sideOff, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id });
+        this.glassVisuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.44, z: cz - sideOff, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28, escalatorId: id });
+        this.glassVisuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.44, z: cz + sideOff, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28, escalatorId: id });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.68, z: cz - sideOff, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT, escalatorId: id });
+        this.visuals.push({ x: cx, y: FLOOR2_Y * 0.5 + 0.68, z: cz + sideOff, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT, escalatorId: id });
       } else {
-        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.12, z: cz, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.12, z: cz, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.glassVisuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.44, z: cz, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28 });
-        this.glassVisuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.44, z: cz, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28 });
-        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.68, z: cz, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT });
-        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.68, z: cz, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT });
+        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.12, z: cz, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id });
+        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.12, z: cz, sx: hyp, sy: 0.28, sz: 0.22, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id });
+        this.glassVisuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.44, z: cz, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28, escalatorId: id });
+        this.glassVisuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.44, z: cz, sx: hyp - 0.2, sy: 0.44, sz: 0.08, ry, rz, col: [0.68, 0.86, 0.96], mat: MAT_GLASS - 0.28, escalatorId: id });
+        this.visuals.push({ x: cx - sideOff, y: FLOOR2_Y * 0.5 + 0.68, z: cz, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT, escalatorId: id });
+        this.visuals.push({ x: cx + sideOff, y: FLOOR2_Y * 0.5 + 0.68, z: cz, sx: hyp, sy: 0.12, sz: 0.20, ry, rz, col: accent, mat: MAT_UNLIT, escalatorId: id });
       }
 
       // Record base & top anchor waypoints for smart 2-story zombie pathing!
       if (dir === 'z+') {
-        this.escalatorBases.push({ x: cx, z: minZ - 0.8, tx: cx, tz: maxZ + 1.4 });
-        this.escalatorTops.push({ x: cx, z: maxZ + 1.4, bx: cx, bz: minZ - 0.8 });
+        this.escalatorBases.push({ id, x: cx, z: minZ - 1.2, tx: cx, tz: maxZ + 1.8 });
+        this.escalatorTops.push({ id, x: cx, z: maxZ + 1.8, bx: cx, bz: minZ - 1.2 });
       } else if (dir === 'z-') {
-        this.escalatorBases.push({ x: cx, z: maxZ + 0.8, tx: cx, tz: minZ - 1.4 });
-        this.escalatorTops.push({ x: cx, z: minZ - 1.4, bx: cx, bz: maxZ + 0.8 });
+        this.escalatorBases.push({ id, x: cx, z: maxZ + 1.2, tx: cx, tz: minZ - 1.8 });
+        this.escalatorTops.push({ id, x: cx, z: minZ - 1.8, bx: cx, bz: maxZ + 1.2 });
       } else if (dir === 'x+') {
-        this.escalatorBases.push({ x: minX - 0.8, z: cz, tx: maxX + 1.4, tz: cz });
-        this.escalatorTops.push({ x: maxX + 1.4, z: cz, bx: minX - 0.8, bz: cz });
+        this.escalatorBases.push({ id, x: minX - 1.2, z: cz, tx: maxX + 1.8, tz: cz });
+        this.escalatorTops.push({ id, x: maxX + 1.8, z: cz, bx: minX - 1.2, bz: cz });
       } else if (dir === 'x-') {
-        this.escalatorBases.push({ x: maxX + 0.8, z: cz, tx: minX - 1.4, tz: cz });
-        this.escalatorTops.push({ x: minX - 1.4, z: cz, bx: maxX + 0.8, bz: cz });
+        this.escalatorBases.push({ id, x: maxX + 1.2, z: cz, tx: minX - 1.8, tz: cz });
+        this.escalatorTops.push({ id, x: minX - 1.8, z: cz, bx: maxX + 1.2, bz: cz });
       }
     }
 
     addAnchorStore(side, wingEnd, wingHalfW, name, neonCol, lightProfile = 'bright_white') {
-      const halfW = 16.5;
-      const depth = 21.0;
-      const doorHalf = 5.6; // Wide SEARS-style department store entrance!
-      const h = 6.8;
-      const t = 1.0;
+      const halfW = 24.5;
+      const depth = 31.0;
+      const doorHalf = 7.8; // Wide SEARS-style department store entrance!
+      const h = 8.4;
+      const t = 1.2;
       const isWarm = lightProfile === 'warm_white';
       const wallCol = isWarm ? [0.85, 0.83, 0.78] : MALL_WALL_LIGHT;
       const fixtureCol = isWarm ? CEIL_WARM_COL : CEIL_BRIGHT_COL;
@@ -1363,13 +1448,13 @@
       // Department Store glossy retail floor (crisp porcelain for bright_white, warm travertine for warm_white) + crimson shrine carpet
       this.visuals.push({
         x: 0, y: 0.015, z: centerZ,
-        sx: halfW * 2 - 1, sy: 0.03, sz: depth - 1, ry: 0, rz: 0,
+        sx: halfW * 2 - 1.2, sy: 0.03, sz: depth - 1.2, ry: 0, rz: 0,
         col: isWarm ? [0.76, 0.68, 0.56] : [0.79, 0.82, 0.86],
         mat: isWarm ? MAT_WARM_TILE : MAT_GLOSSY_TILE
       });
       this.visuals.push({
         x: 0, y: 0.028, z: centerZ,
-        sx: 9.0, sy: 0.03, sz: 9.0, ry: 0.785, rz: 0,
+        sx: 13.5, sy: 0.03, sz: 13.5, ry: 0.785, rz: 0,
         col: [0.46, 0.14, 0.20], mat: MAT_MATTE_FLOOR
       });
 
@@ -1382,26 +1467,26 @@
       this.addWall( halfW - t, halfW, minZ, maxZ, 0, h, wallCol, 1);
 
       // Glowing interior perimeter ceiling light bars (flush to upper walls so camera view stays clear!)
-      const barY = h - 0.28;
-      const backInZ = isNorth ? (backZ - t * 0.5 - 0.18) : (backZ + t * 0.5 + 0.18);
-      this.visuals.push({ x: 0, y: barY, z: backInZ, sx: halfW * 2 - 3.6, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-      this.visuals.push({ x: -halfW + t + 0.18, y: barY, z: centerZ, sx: 0.26, sy: 0.22, sz: depth - 3.6, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-      this.visuals.push({ x:  halfW - t - 0.18, y: barY, z: centerZ, sx: 0.26, sy: 0.22, sz: depth - 3.6, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+      const barY = h - 0.30;
+      const backInZ = isNorth ? (backZ - t * 0.5 - 0.20) : (backZ + t * 0.5 + 0.20);
+      this.visuals.push({ x: 0, y: barY, z: backInZ, sx: halfW * 2 - 4.4, sy: 0.24, sz: 0.28, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+      this.visuals.push({ x: -halfW + t + 0.20, y: barY, z: centerZ, sx: 0.28, sy: 0.24, sz: depth - 4.4, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+      this.visuals.push({ x:  halfW - t - 0.20, y: barY, z: centerZ, sx: 0.28, sy: 0.24, sz: depth - 4.4, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
 
       // Massive glowing SEARS-style Neon Anchor Marquee Banner + brushed stainless entrance lintel!
-      const signZ = isNorth ? frontZ - 0.55 : frontZ + 0.55;
-      this.visuals.push({ x: 0, y: h + 0.7, z: signZ, sx: 22.0, sy: 1.5, sz: 0.55, ry: 0, rz: 0, col: neonCol, mat: MAT_UNLIT });
-      this.visuals.push({ x: 0, y: h - 0.1, z: frontZ, sx: doorHalf * 2 + 1.2, sy: 0.65, sz: 1.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      const signZ = isNorth ? frontZ - 0.65 : frontZ + 0.65;
+      this.visuals.push({ x: 0, y: h + 0.85, z: signZ, sx: 30.0, sy: 1.75, sz: 0.62, ry: 0, rz: 0, col: neonCol, mat: MAT_UNLIT });
+      this.visuals.push({ x: 0, y: h - 0.12, z: frontZ, sx: doorHalf * 2 + 1.4, sy: 0.72, sz: 1.35, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
       // Recessed bright/warm entrance soffit light strip under anchor header
-      this.visuals.push({ x: 0, y: h - 0.48, z: frontZ, sx: doorHalf * 2 - 0.6, sy: 0.14, sz: 0.42, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+      this.visuals.push({ x: 0, y: h - 0.52, z: frontZ, sx: doorHalf * 2 - 0.8, sy: 0.16, sz: 0.46, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
 
       // 4 Interior Department Store Display Pillars (neutral stone + glowing light collars + accent rings)
-      for (const px of [-8.8, 8.8]) {
-        for (const pzOff of [-4.6, 4.6]) {
+      for (const px of [-13.0, 13.0]) {
+        for (const pzOff of [-7.2, 7.2]) {
           const pz = centerZ + pzOff;
-          this.addWall(px - 1.1, px + 1.1, pz - 1.1, pz + 1.1, 0, h - 0.4, MALL_WALL_MID, 1);
-          this.visuals.push({ x: px, y: 2.3, z: pz, sx: 2.42, sy: 0.34, sz: 2.42, ry: 0, rz: 0, col: neonCol, mat: MAT_UNLIT });
-          this.visuals.push({ x: px, y: h - 0.65, z: pz, sx: 2.48, sy: 0.24, sz: 2.48, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+          this.addWall(px - 1.3, px + 1.3, pz - 1.3, pz + 1.3, 0, h - 0.4, MALL_WALL_MID, 1);
+          this.visuals.push({ x: px, y: 2.6, z: pz, sx: 2.86, sy: 0.38, sz: 2.86, ry: 0, rz: 0, col: neonCol, mat: MAT_UNLIT });
+          this.visuals.push({ x: px, y: h - 0.70, z: pz, sx: 2.92, sy: 0.28, sz: 2.92, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
         }
       }
 
@@ -1411,7 +1496,7 @@
         name, minX: -halfW, maxX: halfW, minZ, maxZ,
         chestX: 0, chestY: 0, chestZ: centerZ,
         doorX: 0, doorZ: frontZ, col: neonCol, isAnchor: true, floor: 1,
-        lightProfile, lightX: 0, lightZ, lightRadius: 22.5, lightWarmth: isWarm ? 1.15 : -1.15
+        lightProfile, lightX: 0, lightZ, lightRadius: 34.0, lightWarmth: isWarm ? 1.15 : -1.15
       });
       this.shrines.push({
         id: `shrine_${side}`, name, x: 0, y: 0, z: centerZ, triggered: false
@@ -1420,29 +1505,30 @@
 
     addBackroomsDoor(x, wallZ) {
       // Moody fluorescent yellow-lit locked "EMPLOYEES ONLY" maintenance door tucked cleanly on the West wing North side wall!
-      const dz = wallZ - 0.22;
-      this.visuals.push({ x, y: 2.1, z: dz, sx: 3.4, sy: 4.2, sz: 0.45, ry: 0, rz: 0, col: [0.68, 0.62, 0.32], mat: MAT_ARCH_WALL });
-      this.visuals.push({ x, y: 1.9, z: dz - 0.18, sx: 2.3, sy: 3.6, sz: 0.22, ry: 0, rz: 0, col: [0.50, 0.45, 0.28], mat: MAT_ARCH_WALL });
+      const dz = wallZ - 0.24;
+      this.visuals.push({ x, y: 2.4, z: dz, sx: 4.0, sy: 4.8, sz: 0.48, ry: 0, rz: 0, col: [0.68, 0.62, 0.32], mat: MAT_ARCH_WALL });
+      this.visuals.push({ x, y: 2.1, z: dz - 0.20, sx: 2.7, sy: 4.1, sz: 0.24, ry: 0, rz: 0, col: [0.50, 0.45, 0.28], mat: MAT_ARCH_WALL });
       // Buzzing yellow fluorescent strip above door + yellow spill mat on floor
-      this.visuals.push({ x, y: 4.35, z: dz - 0.35, sx: 3.8, sy: 0.32, sz: 0.40, ry: 0, rz: 0, col: [1.0, 0.94, 0.28], mat: MAT_UNLIT });
-      this.visuals.push({ x, y: 0.03, z: dz - 1.8, sx: 4.0, sy: 0.03, sz: 3.2, ry: 0, rz: 0, col: [0.96, 0.84, 0.24], mat: MAT_UNLIT });
-      this.backroomsDoor = { x, y: 0, z: dz - 0.65 };
+      this.visuals.push({ x, y: 5.0, z: dz - 0.38, sx: 4.4, sy: 0.36, sz: 0.42, ry: 0, rz: 0, col: [1.0, 0.94, 0.28], mat: MAT_UNLIT });
+      this.visuals.push({ x, y: 0.03, z: dz - 2.1, sx: 4.8, sy: 0.03, sz: 3.8, ry: 0, rz: 0, col: [0.96, 0.84, 0.24], mat: MAT_UNLIT });
+      this.backroomsDoor = { x, y: 0, z: dz - 0.75 };
     }
 
     addGlassEntrance(id, name, doorX, doorZ, dirX, rng, foyerFromX = null) {
-      const doorW = 6.0;
+      const doorW = 7.4;
       const halfDoor = doorW * 0.5;
-      const vestDepth = 7.6;
-      const vestHalfZ = 4.6;
+      const vestDepth = 9.6;
+      const vestHalfZ = 5.8;
       const extWallCol = [0.36, 0.41, 0.50];
-      const h = 5.4;
+      const h = 7.2;
+      const doorH = 5.2;
 
       // Optional interior side-vestibule foyer hallway connecting concourse to the glass doors
       if (foyerFromX !== null) {
         const minFX = Math.min(foyerFromX, doorX);
         const maxFX = Math.max(foyerFromX, doorX);
-        this.addWall(minFX, maxFX, doorZ - halfDoor - 0.9, doorZ - halfDoor - 0.1, 0, h, MALL_WALL_LIGHT, 1);
-        this.addWall(minFX, maxFX, doorZ + halfDoor + 0.1, doorZ + halfDoor + 0.9, 0, h, MALL_WALL_LIGHT, 1);
+        this.addWall(minFX, maxFX, doorZ - halfDoor - 1.0, doorZ - halfDoor - 0.1, 0, h, MALL_WALL_LIGHT, 1);
+        this.addWall(minFX, maxFX, doorZ + halfDoor + 0.1, doorZ + halfDoor + 1.0, 0, h, MALL_WALL_LIGHT, 1);
         // Glossy polished terrazzo entry runner leading into the side vestibule
         this.visuals.push({
           x: (minFX + maxFX) * 0.5, y: 0.015, z: doorZ,
@@ -1450,14 +1536,14 @@
           col: [0.56, 0.64, 0.70], mat: MAT_GLOSSY_TILE
         });
         // Bright-white vestibule ceiling tubes along foyer walls
-        this.visuals.push({ x: (minFX + maxFX) * 0.5, y: h - 0.25, z: doorZ - halfDoor + 0.05, sx: maxFX - minFX - 0.6, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-        this.visuals.push({ x: (minFX + maxFX) * 0.5, y: h - 0.25, z: doorZ + halfDoor - 0.05, sx: maxFX - minFX - 0.6, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: (minFX + maxFX) * 0.5, y: h - 0.28, z: doorZ - halfDoor + 0.05, sx: maxFX - minFX - 0.6, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: (minFX + maxFX) * 0.5, y: h - 0.28, z: doorZ + halfDoor - 0.05, sx: maxFX - minFX - 0.6, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
       }
 
       // Overhead brushed aluminum transom header & side jamb columns framing the Double Glass Doors
-      this.visuals.push({ x: doorX, y: 4.55, z: doorZ, sx: 0.85, sy: 0.95, sz: doorW + 0.8, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-      this.visuals.push({ x: doorX, y: 2.2, z: doorZ - halfDoor - 0.14, sx: 0.55, sy: 4.4, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      this.visuals.push({ x: doorX, y: 2.2, z: doorZ + halfDoor + 0.14, sx: 0.55, sy: 4.4, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x: doorX, y: doorH + 0.45, z: doorZ, sx: 0.95, sy: 1.05, sz: doorW + 0.9, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      this.visuals.push({ x: doorX, y: doorH * 0.5, z: doorZ - halfDoor - 0.16, sx: 0.60, sy: doorH, sz: 0.32, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x: doorX, y: doorH * 0.5, z: doorZ + halfDoor + 0.16, sx: 0.60, sy: doorH, sz: 0.32, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
 
       // Exterior vestibule pocket directly behind the glass (moody twilight dusk asphalt + enclosing side/back walls)
       const vestMinX = dirX > 0 ? doorX : doorX - vestDepth;
@@ -1469,26 +1555,26 @@
         col: [0.16, 0.20, 0.27], mat: MAT_MATTE_FLOOR
       });
       // Vestibule side walls & back containment wall
-      this.addWall(vestMinX, vestMaxX, doorZ - vestHalfZ - 0.8, doorZ - vestHalfZ, 0, h, extWallCol, 1);
-      this.addWall(vestMinX, vestMaxX, doorZ + vestHalfZ, doorZ + vestHalfZ + 0.8, 0, h, extWallCol, 1);
+      this.addWall(vestMinX, vestMaxX, doorZ - vestHalfZ - 0.9, doorZ - vestHalfZ, 0, h, extWallCol, 1);
+      this.addWall(vestMinX, vestMaxX, doorZ + vestHalfZ, doorZ + vestHalfZ + 0.9, 0, h, extWallCol, 1);
       if (dirX > 0) {
-        this.addWall(vestMaxX, vestMaxX + 0.9, doorZ - vestHalfZ - 0.8, doorZ + vestHalfZ + 0.8, 0, h, extWallCol, 1);
+        this.addWall(vestMaxX, vestMaxX + 1.0, doorZ - vestHalfZ - 0.9, doorZ + vestHalfZ + 0.9, 0, h, extWallCol, 1);
       } else {
-        this.addWall(vestMinX - 0.9, vestMinX, doorZ - vestHalfZ - 0.8, doorZ + vestHalfZ + 0.8, 0, h, extWallCol, 1);
+        this.addWall(vestMinX - 1.0, vestMinX, doorZ - vestHalfZ - 0.9, doorZ + vestHalfZ + 0.9, 0, h, extWallCol, 1);
       }
       // Short return jambs sealing doorway sides to vestibule side walls
-      this.addWall(doorX - 0.35, doorX + 0.35, doorZ - vestHalfZ, doorZ - halfDoor - 0.1, 0, h, MALL_WALL_LIGHT, 1);
-      this.addWall(doorX - 0.35, doorX + 0.35, doorZ + halfDoor + 0.1, doorZ + vestHalfZ, 0, h, MALL_WALL_LIGHT, 1);
+      this.addWall(doorX - 0.40, doorX + 0.40, doorZ - vestHalfZ, doorZ - halfDoor - 0.1, 0, h, MALL_WALL_LIGHT, 1);
+      this.addWall(doorX - 0.40, doorX + 0.40, doorZ + halfDoor + 0.1, doorZ + vestHalfZ, 0, h, MALL_WALL_LIGHT, 1);
 
       // Invisible blocking collision wall across the glass doorway (disabled immediately when breached!)
       const wallRef = {
-        minX: doorX - 0.35, maxX: doorX + 0.35,
+        minX: doorX - 0.40, maxX: doorX + 0.40,
         minZ: doorZ - halfDoor, maxZ: doorZ + halfDoor,
-        minY: 0, maxY: 4.4, col: MALL_WALL_LIGHT, floor: 1, disabled: false
+        minY: 0, maxY: doorH, col: MALL_WALL_LIGHT, floor: 1, disabled: false
       };
       this.walls.push(wallRef);
 
-      // Pack 14 banging zombies visibly pressed right up against the outside of the glass!
+      // Pack 14 banging Romero zombies visibly pressed right up against the outside of the glass!
       const outfits = [
         [0.52, 0.18, 0.24], [0.26, 0.38, 0.54], [0.24, 0.26, 0.31],
         [0.68, 0.52, 0.18], [0.32, 0.40, 0.28], [0.58, 0.16, 0.28]
@@ -1497,25 +1583,25 @@
       for (let i = 0; i < 14; i++) {
         const row = i < 7 ? 0 : 1;
         const slot = i % 7;
-        const offZ = -2.45 + (slot / 6) * 4.9 + (rng() - 0.5) * 0.36;
-        const offX = (row === 0 ? 1.05 : 2.15) + rng() * 0.45;
+        const offZ = -3.0 + (slot / 6) * 6.0 + (rng() - 0.5) * 0.42;
+        const offX = (row === 0 ? 1.15 : 2.35) + rng() * 0.50;
         let kind = 'shambler', scale = 0.96 + rng() * 0.10, col = outfits[Math.floor(rng() * outfits.length)];
         if (i === 2 || i === 10) { kind = 'cop'; scale = 1.28; col = [0.16, 0.24, 0.44]; }
-        else if (i === 4 || i === 8 || i === 12) { kind = 'jogger'; scale = 0.92; col = [0.58, 0.16, 0.28]; }
+        else if (i === 4 || i === 8 || i === 12) { kind = 'lurcher'; scale = 0.92; col = [0.58, 0.16, 0.28]; }
         bangers.push({
           offX, offZ, kind, scale, col,
           phase: rng() * Math.PI * 2,
-          spd: 5.2 + rng() * 2.8
+          spd: 2.4 + rng() * 1.1 // Heavy Romero glass-pounding cadence
         });
       }
 
       this.glassDoors.push({
         id, name, x: doorX, z: doorZ, dirX, dirZ: 0,
-        doorW, doorH: 4.4, wallRef,
+        doorW, doorH, wallRef,
         breached: false, openAnim: 0, rattle: 0, rattleTimer: 0.4 + rng() * 0.6,
-        vestibuleCenterX: doorX + dirX * 3.8,
+        vestibuleCenterX: doorX + dirX * 4.6,
         vestibuleCenterZ: doorZ,
-        insideDropX: doorX - dirX * 2.8,
+        insideDropX: doorX - dirX * 3.4,
         insideDropZ: doorZ,
         bangers
       });
@@ -1535,8 +1621,8 @@
         const tx = sx <= sz ? sx + 0.08 : sx;
         const tz = sz <= sx ? sz + 0.08 : sz;
         this.visuals.push({
-          x: (minX + maxX) * 0.5, y: minY + 0.22, z: (minZ + maxZ) * 0.5,
-          sx: tx, sy: 0.44, sz: tz, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL
+          x: (minX + maxX) * 0.5, y: minY + 0.24, z: (minZ + maxZ) * 0.5,
+          sx: tx, sy: 0.48, sz: tz, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL
         });
       }
     }
@@ -1548,7 +1634,7 @@
       const name = spec.name;
       const lightProfile = isGated ? 'bright_white' : spec.lightProfile;
       const isWarm = lightProfile === 'warm_white';
-      const t = 0.72, h = 4.5, doorW = 4.2;
+      const t = 0.85, h = 6.2, doorW = 5.4;
       // Neutral stone walls subtly matched to the store's lighting finish
       const wallCol = isGated ? [0.76, 0.79, 0.84] : (isWarm ? [0.85, 0.82, 0.77] : MALL_WALL_LIGHT);
       const fixtureCol = isWarm ? CEIL_WARM_COL : CEIL_BRIGHT_COL;
@@ -1556,31 +1642,31 @@
       // Per-store glossy floor: Warm Travertine/Wood Tiles for warm_white vs Crisp Porcelain for bright_white!
       this.visuals.push({
         x: (minX + maxX) * 0.5, y: 0.015, z: (minZ + maxZ) * 0.5,
-        sx: maxX - minX - 0.5, sy: 0.03, sz: maxZ - minZ - 0.5, ry: 0, rz: 0,
+        sx: maxX - minX - 0.6, sy: 0.03, sz: maxZ - minZ - 0.6, ry: 0, rz: 0,
         col: isGated ? [0.76, 0.80, 0.86] : (isWarm ? [0.74, 0.64, 0.49] : [0.81, 0.84, 0.88]),
         mat: isWarm ? MAT_WARM_TILE : MAT_GLOSSY_TILE
       });
 
       let doorX = 0, doorZ = 0, chestX = (minX + maxX) * 0.5, chestZ = (minZ + maxZ) * 0.5;
       const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
-      const barY = h - 0.24;
-      const inW = Math.max(1.5, (maxX - minX) - t * 2 - 1.2);
-      const inD = Math.max(1.5, (maxZ - minZ) - t * 2 - 1.2);
+      const barY = h - 0.28;
+      const inW = Math.max(2.0, (maxX - minX) - t * 2 - 1.4);
+      const inD = Math.max(2.0, (maxZ - minZ) - t * 2 - 1.4);
 
       // Helper to render bold alternating amber/black hazard-stripe marquee accents on gated gun stores
       const addHazardMarquee = (x, z, span, alongZ) => {
-        const segs = Math.max(6, Math.round(span / 1.15));
+        const segs = Math.max(8, Math.round(span / 1.35));
         const segLen = span / segs;
         for (let k = 0; k < segs; k++) {
           const offset = -span * 0.5 + (k + 0.5) * segLen;
           const isAmber = (k % 2) === 0;
           this.visuals.push({
             x: alongZ ? x : x + offset,
-            y: h + 0.45,
+            y: h + 0.50,
             z: alongZ ? z + offset : z,
-            sx: alongZ ? 0.28 : segLen - 0.04,
-            sy: 0.78,
-            sz: alongZ ? segLen - 0.04 : 0.28,
+            sx: alongZ ? 0.30 : segLen - 0.05,
+            sy: 0.88,
+            sz: alongZ ? segLen - 0.05 : 0.30,
             ry: 0, rz: 0,
             col: isAmber ? theme : [0.09, 0.10, 0.13],
             mat: isAmber ? MAT_UNLIT : MAT_METAL
@@ -1597,19 +1683,17 @@
         this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
         this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
         this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-        // Dark fascia backing + store sign (hazard stripes for gated stores!) + concourse bright-white soffit strip
-        this.visuals.push({ x: minX - 0.04, y: h + 0.44, z: midZ, sx: 0.24, sy: 0.96, sz: maxZ - minZ - 0.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        if (isGated) addHazardMarquee(minX - 0.14, midZ, maxZ - minZ - 0.55, true);
-        else this.visuals.push({ x: minX - 0.14, y: h + 0.45, z: midZ, sx: 0.24, sy: 0.72, sz: maxZ - minZ - 0.55, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
-        this.visuals.push({ x: minX - 0.12, y: h - 0.14, z: midZ, sx: 0.22, sy: 0.14, sz: maxZ - minZ - 0.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-        // Interior ceiling light tubes along back & side upper walls (warm-white or bright-white!)
-        this.visuals.push({ x: maxX - t - 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        doorX = minX; doorZ = midZ; chestX = maxX - 2.3; chestZ = midZ;
+        this.visuals.push({ x: minX - 0.04, y: h + 0.48, z: midZ, sx: 0.26, sy: 1.08, sz: maxZ - minZ - 0.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        if (isGated) addHazardMarquee(minX - 0.16, midZ, maxZ - minZ - 0.65, true);
+        else this.visuals.push({ x: minX - 0.16, y: h + 0.50, z: midZ, sx: 0.26, sy: 0.82, sz: maxZ - minZ - 0.65, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
+        this.visuals.push({ x: minX - 0.14, y: h - 0.16, z: midZ, sx: 0.24, sy: 0.16, sz: maxZ - minZ - 0.9, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: maxX - t - 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        doorX = minX; doorZ = midZ; chestX = maxX - 3.2; chestZ = midZ;
         if (isGated) {
-          const offZ = Math.min(2.8, Math.max(1.55, ((maxZ - minZ) - t * 2 - 1.8) * 0.5));
-          chests.push({ x: maxX - 2.2, y: 0, z: midZ }, { x: maxX - 3.4, y: 0, z: midZ - offZ }, { x: maxX - 3.4, y: 0, z: midZ + offZ });
+          const offZ = Math.min(3.8, Math.max(2.0, ((maxZ - minZ) - t * 2 - 2.4) * 0.5));
+          chests.push({ x: maxX - 2.8, y: 0, z: midZ }, { x: maxX - 4.6, y: 0, z: midZ - offZ }, { x: maxX - 4.6, y: 0, z: midZ + offZ });
         }
         sMinX = minX; sMaxX = minX + t; sMinZ = midZ - doorW * 0.5; sMaxZ = midZ + doorW * 0.5; axis = 'z';
       } else if (doorSide === 1) {
@@ -1618,17 +1702,17 @@
         this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
         this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
         this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: maxX + 0.04, y: h + 0.44, z: midZ, sx: 0.24, sy: 0.96, sz: maxZ - minZ - 0.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        if (isGated) addHazardMarquee(maxX + 0.14, midZ, maxZ - minZ - 0.55, true);
-        else this.visuals.push({ x: maxX + 0.14, y: h + 0.45, z: midZ, sx: 0.24, sy: 0.72, sz: maxZ - minZ - 0.55, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
-        this.visuals.push({ x: maxX + 0.12, y: h - 0.14, z: midZ, sx: 0.22, sy: 0.14, sz: maxZ - minZ - 0.8, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-        this.visuals.push({ x: minX + t + 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        doorX = maxX; doorZ = midZ; chestX = minX + 2.3; chestZ = midZ;
+        this.visuals.push({ x: maxX + 0.04, y: h + 0.48, z: midZ, sx: 0.26, sy: 1.08, sz: maxZ - minZ - 0.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        if (isGated) addHazardMarquee(maxX + 0.16, midZ, maxZ - minZ - 0.65, true);
+        else this.visuals.push({ x: maxX + 0.16, y: h + 0.50, z: midZ, sx: 0.26, sy: 0.82, sz: maxZ - minZ - 0.65, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
+        this.visuals.push({ x: maxX + 0.14, y: h - 0.16, z: midZ, sx: 0.24, sy: 0.16, sz: maxZ - minZ - 0.9, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: minX + t + 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        doorX = maxX; doorZ = midZ; chestX = minX + 3.2; chestZ = midZ;
         if (isGated) {
-          const offZ = Math.min(2.8, Math.max(1.55, ((maxZ - minZ) - t * 2 - 1.8) * 0.5));
-          chests.push({ x: minX + 2.2, y: 0, z: midZ }, { x: minX + 3.4, y: 0, z: midZ - offZ }, { x: minX + 3.4, y: 0, z: midZ + offZ });
+          const offZ = Math.min(3.8, Math.max(2.0, ((maxZ - minZ) - t * 2 - 2.4) * 0.5));
+          chests.push({ x: minX + 2.8, y: 0, z: midZ }, { x: minX + 4.6, y: 0, z: midZ - offZ }, { x: minX + 4.6, y: 0, z: midZ + offZ });
         }
         sMinX = maxX - t; sMaxX = maxX; sMinZ = midZ - doorW * 0.5; sMaxZ = midZ + doorW * 0.5; axis = 'z';
       } else if (doorSide === 2) {
@@ -1637,17 +1721,17 @@
         this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
         this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
         this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: midX, y: h + 0.44, z: minZ - 0.04, sx: maxX - minX - 0.2, sy: 0.96, sz: 0.24, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        if (isGated) addHazardMarquee(midX, minZ - 0.14, maxX - minX - 0.55, false);
-        else this.visuals.push({ x: midX, y: h + 0.45, z: minZ - 0.14, sx: maxX - minX - 0.55, sy: 0.72, sz: 0.24, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: h - 0.14, z: minZ - 0.12, sx: maxX - minX - 0.8, sy: 0.14, sz: 0.22, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: minX + t + 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: maxX - t - 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        doorX = midX; doorZ = minZ; chestX = midX; chestZ = maxZ - 2.3;
+        this.visuals.push({ x: midX, y: h + 0.48, z: minZ - 0.04, sx: maxX - minX - 0.2, sy: 1.08, sz: 0.26, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        if (isGated) addHazardMarquee(midX, minZ - 0.16, maxX - minX - 0.65, false);
+        else this.visuals.push({ x: midX, y: h + 0.50, z: minZ - 0.16, sx: maxX - minX - 0.65, sy: 0.82, sz: 0.26, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: h - 0.16, z: minZ - 0.14, sx: maxX - minX - 0.9, sy: 0.16, sz: 0.24, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: minX + t + 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: maxX - t - 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        doorX = midX; doorZ = minZ; chestX = midX; chestZ = maxZ - 3.2;
         if (isGated) {
-          const offX = Math.min(2.8, Math.max(1.55, ((maxX - minX) - t * 2 - 1.8) * 0.5));
-          chests.push({ x: midX, y: 0, z: maxZ - 2.2 }, { x: midX - offX, y: 0, z: maxZ - 3.4 }, { x: midX + offX, y: 0, z: maxZ - 3.4 });
+          const offX = Math.min(3.8, Math.max(2.0, ((maxX - minX) - t * 2 - 2.4) * 0.5));
+          chests.push({ x: midX, y: 0, z: maxZ - 2.8 }, { x: midX - offX, y: 0, z: maxZ - 4.6 }, { x: midX + offX, y: 0, z: maxZ - 4.6 });
         }
         sMinX = midX - doorW * 0.5; sMaxX = midX + doorW * 0.5; sMinZ = minZ; sMaxZ = minZ + t; axis = 'x';
       } else {
@@ -1656,17 +1740,17 @@
         this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
         this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
         this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: midX, y: h + 0.44, z: maxZ + 0.04, sx: maxX - minX - 0.2, sy: 0.96, sz: 0.24, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        if (isGated) addHazardMarquee(midX, maxZ + 0.14, maxX - minX - 0.55, false);
-        else this.visuals.push({ x: midX, y: h + 0.45, z: maxZ + 0.14, sx: maxX - minX - 0.55, sy: 0.72, sz: 0.24, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: h - 0.14, z: maxZ + 0.12, sx: maxX - minX - 0.8, sy: 0.14, sz: 0.22, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.16, sx: inW, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: minX + t + 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: maxX - t - 0.16, y: barY, z: midZ, sx: 0.22, sy: 0.18, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        doorX = midX; doorZ = maxZ; chestX = midX; chestZ = minZ + 2.3;
+        this.visuals.push({ x: midX, y: h + 0.48, z: maxZ + 0.04, sx: maxX - minX - 0.2, sy: 1.08, sz: 0.26, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        if (isGated) addHazardMarquee(midX, maxZ + 0.16, maxX - minX - 0.65, false);
+        else this.visuals.push({ x: midX, y: h + 0.50, z: maxZ + 0.16, sx: maxX - minX - 0.65, sy: 0.82, sz: 0.26, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: h - 0.16, z: maxZ + 0.14, sx: maxX - minX - 0.9, sy: 0.16, sz: 0.24, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT });
+        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: minX + t + 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        this.visuals.push({ x: maxX - t - 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+        doorX = midX; doorZ = maxZ; chestX = midX; chestZ = minZ + 3.2;
         if (isGated) {
-          const offX = Math.min(2.8, Math.max(1.55, ((maxX - minX) - t * 2 - 1.8) * 0.5));
-          chests.push({ x: midX, y: 0, z: minZ + 2.2 }, { x: midX - offX, y: 0, z: minZ + 3.4 }, { x: midX + offX, y: 0, z: minZ + 3.4 });
+          const offX = Math.min(3.8, Math.max(2.0, ((maxX - minX) - t * 2 - 2.4) * 0.5));
+          chests.push({ x: midX, y: 0, z: minZ + 2.8 }, { x: midX - offX, y: 0, z: minZ + 4.6 }, { x: midX + offX, y: 0, z: minZ + 4.6 });
         }
         sMinX = midX - doorW * 0.5; sMaxX = midX + doorW * 0.5; sMinZ = maxZ - t; sMaxZ = maxZ; axis = 'x';
       }
@@ -1674,7 +1758,7 @@
       // Bias store light pool slightly toward doorway for crisp doorway spill onto concourse tiles with minimal neighbor bleed
       const lightX = midX + (doorX - midX) * 0.18;
       const lightZ = midZ + (doorZ - midZ) * 0.18;
-      const lightRadius = Math.max(maxX - minX, maxZ - minZ) * 0.78 + 2.8;
+      const lightRadius = Math.max(maxX - minX, maxZ - minZ) * 0.82 + 4.0;
       const storeObj = {
         name, minX, maxX, minZ, maxZ, chestX, chestY: 0, chestZ,
         chests: isGated ? chests : [{ x: chestX, y: 0, z: chestZ }],
@@ -1694,7 +1778,7 @@
           store: storeObj,
           minX: sMinX, maxX: sMaxX, minZ: sMinZ, maxZ: sMaxZ,
           cx: (sMinX + sMaxX) * 0.5, cz: (sMinZ + sMaxZ) * 0.5,
-          axis, width: doorW, doorSide,
+          axis, width: doorW, height: h, doorSide,
           hp: maxHp, maxHp,
           broken: false, flash: 0, recentHitTimer: 0,
           wallRef
@@ -1747,7 +1831,7 @@
       };
 
       // If player is on Floor 2, guide Floor 1 zombies directly to the 4 criss-cross escalator bases!
-      if (py >= 3.2) {
+      if (py >= FLOOR2_THRESH) {
         for (const eb of this.escalatorBases) enqueueWorld(eb.x, eb.z);
       } else {
         enqueueWorld(px, pz);
@@ -1807,7 +1891,7 @@
     }
 
     resolveWalls(x, z, y, r, ignoreWall = null, ignoreLow = false) {
-      const lim = this.halfExtent - 1.5 - r;
+      const lim = this.halfExtent - 1.8 - r;
       if (x < -lim) x = -lim; else if (x > lim) x = lim;
       if (z < -lim) z = -lim; else if (z > lim) z = lim;
       const walls = this.walls;
@@ -1816,9 +1900,9 @@
         if (w.disabled || w === ignoreWall) continue;
         if (ignoreLow === true && w.isLowObstacle) continue;
         if (ignoreLow === 'low1f' && w.isLowObstacle && w.minY < 0.2 && w.maxY <= 0.95) continue;
-        if (ignoreLow === 'railing2f' && w.isRailing && w.minY >= 4.0 && w.maxY <= 5.8) continue;
+        if (ignoreLow === 'railing2f' && w.isRailing2F) continue;
         // Vertical overlap check — walks cleanly under Floor 2, blocks grounded walking on low obstacles
-        // (2F railings < 5.45, fountain rims < 0.78, planters < 0.71), and lets mild hops vault right over!
+        // (2F railings < FLOOR2_Y + 0.92, fountain rims < 0.85, planters < 0.78), and lets mild hops vault right over!
         if (y + 1.8 <= w.minY || y + 0.07 >= w.maxY) continue;
         if (x + r <= w.minX || x - r >= w.maxX || z + r <= w.minZ || z - r >= w.maxZ) continue;
         const nx = Math.max(w.minX, Math.min(x, w.maxX));
@@ -1904,7 +1988,7 @@
             if ((ix + iz) % 2 !== 0) continue;
             this.visuals.push({
               x: minX + (ix + 0.5) * cw, y: floorY + 0.028, z: minZ + (iz + 0.5) * cd,
-              sx: cw - 0.06, sy: 0.024, sz: cd - 0.06, ry: 0, rz: 0, col: tileDark, mat: MAT_WARM_TILE
+              sx: cw - 0.08, sy: 0.024, sz: cd - 0.08, ry: 0, rz: 0, col: tileDark, mat: MAT_WARM_TILE
             });
           }
         }
@@ -1912,17 +1996,17 @@
 
       const addCafeteriaTable = (tx, floorY, tz, stoolAxis = 'x') => {
         // Pedestal base, brushed steel column & warm cream tabletop (visual props so players glide right up to grab food!)
-        this.visuals.push({ x: tx, y: floorY + 0.06, z: tz, sx: 0.72, sy: 0.10, sz: 0.72, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        this.visuals.push({ x: tx, y: floorY + 0.42, z: tz, sx: 0.18, sy: 0.68, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.visuals.push({ x: tx, y: floorY + 0.78, z: tz, sx: 1.48, sy: 0.10, sz: 1.48, ry: 0, rz: 0, col: [0.94, 0.88, 0.76], mat: MAT_WARM_TILE });
+        this.visuals.push({ x: tx, y: floorY + 0.06, z: tz, sx: 0.78, sy: 0.10, sz: 0.78, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: tx, y: floorY + 0.42, z: tz, sx: 0.20, sy: 0.68, sz: 0.20, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+        this.visuals.push({ x: tx, y: floorY + 0.78, z: tz, sx: 1.68, sy: 0.10, sz: 1.68, ry: 0, rz: 0, col: [0.94, 0.88, 0.76], mat: MAT_WARM_TILE });
         // Pair of low diner stools flanking the table
-        const off = 1.02;
+        const off = 1.15;
         if (stoolAxis === 'x') {
-          this.visuals.push({ x: tx - off, y: floorY + 0.24, z: tz, sx: 0.36, sy: 0.44, sz: 0.36, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
-          this.visuals.push({ x: tx + off, y: floorY + 0.24, z: tz, sx: 0.36, sy: 0.44, sz: 0.36, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
+          this.visuals.push({ x: tx - off, y: floorY + 0.24, z: tz, sx: 0.38, sy: 0.44, sz: 0.38, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
+          this.visuals.push({ x: tx + off, y: floorY + 0.24, z: tz, sx: 0.38, sy: 0.44, sz: 0.38, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
         } else {
-          this.visuals.push({ x: tx, y: floorY + 0.24, z: tz - off, sx: 0.36, sy: 0.44, sz: 0.36, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
-          this.visuals.push({ x: tx, y: floorY + 0.24, z: tz + off, sx: 0.36, sy: 0.44, sz: 0.36, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
+          this.visuals.push({ x: tx, y: floorY + 0.24, z: tz - off, sx: 0.38, sy: 0.44, sz: 0.38, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
+          this.visuals.push({ x: tx, y: floorY + 0.24, z: tz + off, sx: 0.38, sy: 0.44, sz: 0.38, ry: 0, rz: 0, col: stoolCol, mat: MAT_TOON });
         }
       };
 
@@ -1933,48 +2017,48 @@
         id: 'fc_1f',
         name: '1F EAST/SOUTH FOOD COURT',
         floor: 1, y: 0,
-        minX: 20.6, maxX: 31.0, minZ: -20.4, maxZ: -7.6,
-        cx: 25.8, cz: -14.0,
-        signX: 25.8, signY: 5.45, signZ: -7.6,
-        lightX: 25.8, lightZ: -14.0, lightRadius: 16.5, lightWarmth: 1.25 // Cozy 2900K diner light pool!
+        minX: 31.5, maxX: 47.5, minZ: -30.5, maxZ: -12.0,
+        cx: 39.5, cz: -21.25,
+        signX: 39.5, signY: 7.2, signZ: -12.0,
+        lightX: 39.5, lightZ: -21.25, lightRadius: 24.0, lightWarmth: 1.25 // Cozy 2900K diner light pool!
       };
       this.foodCourts.push(fc1);
 
-      addCheckeredDiningFloor(fc1.minX, fc1.maxX, fc1.minZ, fc1.maxZ, 0, 5, 6);
+      addCheckeredDiningFloor(fc1.minX, fc1.maxX, fc1.minZ, fc1.maxZ, 0, 6, 7);
 
       // Back (South) & East enclosing stone walls + short open-plaza corner piers
-      const h1 = 4.5, t1 = 0.72;
+      const h1 = 6.2, t1 = 0.85;
       this.addWall(fc1.minX, fc1.maxX, fc1.minZ, fc1.minZ + t1, 0, h1, warmWall, 1);
       this.addWall(fc1.maxX - t1, fc1.maxX, fc1.minZ, fc1.maxZ, 0, h1, warmWall, 1);
-      this.addWall(fc1.minX, fc1.minX + 0.95, fc1.maxZ - 0.85, fc1.maxZ, 0, h1, warmWall, 1);
-      this.addWall(fc1.maxX - 1.15, fc1.maxX, fc1.maxZ - 0.85, fc1.maxZ, 0, h1, warmWall, 1);
-      this.addWall(fc1.minX, fc1.minX + 0.80, fc1.minZ, fc1.minZ + 1.65, 0, h1, warmWall, 1);
+      this.addWall(fc1.minX, fc1.minX + 1.15, fc1.maxZ - 0.95, fc1.maxZ, 0, h1, warmWall, 1);
+      this.addWall(fc1.maxX - 1.35, fc1.maxX, fc1.maxZ - 0.95, fc1.maxZ, 0, h1, warmWall, 1);
+      this.addWall(fc1.minX, fc1.minX + 0.95, fc1.minZ, fc1.minZ + 2.2, 0, h1, warmWall, 1);
 
       // Overhead dark granite fascia + glowing warm amber FOOD COURT neon headers facing East Concourse & Grand Atrium!
-      this.visuals.push({ x: fc1.cx, y: h1 + 0.44, z: fc1.maxZ + 0.04, sx: fc1.maxX - fc1.minX - 0.2, sy: 0.96, sz: 0.26, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-      this.visuals.push({ x: fc1.cx, y: h1 + 0.45, z: fc1.maxZ + 0.16, sx: fc1.maxX - fc1.minX - 0.7, sy: 0.72, sz: 0.24, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
-      this.visuals.push({ x: fc1.cx, y: h1 - 0.14, z: fc1.maxZ + 0.10, sx: fc1.maxX - fc1.minX - 1.0, sy: 0.16, sz: 0.22, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: fc1.cx, y: h1 + 0.48, z: fc1.maxZ + 0.05, sx: fc1.maxX - fc1.minX - 0.2, sy: 1.08, sz: 0.28, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      this.visuals.push({ x: fc1.cx, y: h1 + 0.50, z: fc1.maxZ + 0.18, sx: fc1.maxX - fc1.minX - 0.8, sy: 0.82, sz: 0.26, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
+      this.visuals.push({ x: fc1.cx, y: h1 - 0.16, z: fc1.maxZ + 0.12, sx: fc1.maxX - fc1.minX - 1.2, sy: 0.18, sz: 0.24, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
       // West-facing warm amber marquee overlooking SE Grand Atrium
-      this.visuals.push({ x: fc1.minX - 0.06, y: h1 + 0.44, z: fc1.cz, sx: 0.26, sy: 0.96, sz: fc1.maxZ - fc1.minZ - 0.4, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-      this.visuals.push({ x: fc1.minX - 0.16, y: h1 + 0.45, z: fc1.cz, sx: 0.22, sy: 0.70, sz: fc1.maxZ - fc1.minZ - 1.0, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
+      this.visuals.push({ x: fc1.minX - 0.06, y: h1 + 0.48, z: fc1.cz, sx: 0.28, sy: 1.08, sz: fc1.maxZ - fc1.minZ - 0.4, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      this.visuals.push({ x: fc1.minX - 0.18, y: h1 + 0.50, z: fc1.cz, sx: 0.24, sy: 0.80, sz: fc1.maxZ - fc1.minZ - 1.2, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
       // Warm-white 2900K interior ceiling light tubes along South & East walls
-      this.visuals.push({ x: fc1.cx, y: h1 - 0.24, z: fc1.minZ + t1 + 0.16, sx: fc1.maxX - fc1.minX - 2.2, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
-      this.visuals.push({ x: fc1.maxX - t1 - 0.16, y: h1 - 0.24, z: fc1.cz, sx: 0.24, sy: 0.20, sz: fc1.maxZ - fc1.minZ - 2.2, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: fc1.cx, y: h1 - 0.28, z: fc1.minZ + t1 + 0.18, sx: fc1.maxX - fc1.minX - 2.6, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: fc1.maxX - t1 - 0.18, y: h1 - 0.28, z: fc1.cz, sx: 0.26, sy: 0.22, sz: fc1.maxZ - fc1.minZ - 2.6, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
 
       // Back Food Service Counter (low solid counter + brushed steel top + glowing warm menu boards!)
-      this.addWall(22.4, 29.2, -19.4, -18.2, 0, 1.02, counterBase, 1);
-      this.visuals.push({ x: 25.8, y: 1.06, z: -18.8, sx: 6.96, sy: 0.10, sz: 1.32, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      for (const mx of [23.8, 25.8, 27.8]) {
-        this.visuals.push({ x: mx, y: 2.95, z: fc1.minZ + t1 + 0.14, sx: 1.65, sy: 0.92, sz: 0.14, ry: 0, rz: 0, col: [1.0, 0.84, 0.42], mat: MAT_UNLIT });
+      this.addWall(34.0, 45.0, -29.2, -27.8, 0, 1.04, counterBase, 1);
+      this.visuals.push({ x: 39.5, y: 1.08, z: -28.5, sx: 11.2, sy: 0.10, sz: 1.52, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      for (const mx of [36.0, 39.5, 43.0]) {
+        this.visuals.push({ x: mx, y: 3.4, z: fc1.minZ + t1 + 0.16, sx: 2.5, sy: 1.15, sz: 0.16, ry: 0, rz: 0, col: [1.0, 0.84, 0.42], mat: MAT_UNLIT });
       }
 
       // 4 Cafeteria Tables + 5 Finite Food Healing Pickups (4 on tables + 1 on counter lip!)
       const fc1Spots = [
-        { x: 23.2, z: -10.8, trayY: 0.84, table: true, axis: 'x' },
-        { x: 27.8, z: -10.8, trayY: 0.84, table: true, axis: 'x' },
-        { x: 23.2, z: -14.8, trayY: 0.84, table: true, axis: 'x' },
-        { x: 27.8, z: -14.8, trayY: 0.84, table: true, axis: 'x' },
-        { x: 25.8, z: -18.0, trayY: 1.12, table: false }
+        { x: 35.6, z: -16.2, trayY: 0.84, table: true, axis: 'x' },
+        { x: 42.8, z: -16.2, trayY: 0.84, table: true, axis: 'x' },
+        { x: 35.6, z: -22.4, trayY: 0.84, table: true, axis: 'x' },
+        { x: 42.8, z: -22.4, trayY: 0.84, table: true, axis: 'x' },
+        { x: 39.5, z: -27.4, trayY: 1.12, table: false }
       ];
       fc1Spots.forEach(sp => { if (sp.table) addCafeteriaTable(sp.x, 0, sp.z, sp.axis); });
       const extra1F = FOOD_CATALOG[Math.floor(rng() * 3)]; // Pretzel, Pizza, or Burger/Combo variety
@@ -2000,33 +2084,33 @@
         id: 'fc_2f',
         name: '2F UPPER MEZZANINE FOOD COURT',
         floor: 2, y: FLOOR2_Y,
-        minX: 11.8, maxX: 19.9, minZ: -1.6, maxZ: 10.6,
-        cx: 15.85, cz: 4.5,
-        signX: 19.6, signY: FLOOR2_Y + 3.45, signZ: 4.5,
-        lightX: 15.85, lightZ: 4.5, lightRadius: 12.0, lightWarmth: 1.2
+        minX: 18.8, maxX: 30.2, minZ: -3.5, maxZ: 13.5,
+        cx: 24.5, cz: 5.0,
+        signX: 29.8, signY: FLOOR2_Y + 3.6, signZ: 5.0,
+        lightX: 24.5, lightZ: 5.0, lightRadius: 18.0, lightWarmth: 1.2
       };
       this.foodCourts.push(fc2);
 
-      addCheckeredDiningFloor(fc2.minX, fc2.maxX, fc2.minZ, fc2.maxZ, FLOOR2_Y, 4, 6);
+      addCheckeredDiningFloor(fc2.minX, fc2.maxX, fc2.minZ, fc2.maxZ, FLOOR2_Y, 5, 7);
 
       // Warm amber FOOD COURT neon header + 2900K warm ceiling strip mounted on East 2F outer wall
-      this.visuals.push({ x: 19.86, y: FLOOR2_Y + 2.38, z: 4.5, sx: 0.24, sy: 0.78, sz: 10.8, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-      this.visuals.push({ x: 19.74, y: FLOOR2_Y + 2.38, z: 4.5, sx: 0.20, sy: 0.56, sz: 10.2, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
-      this.visuals.push({ x: 19.74, y: FLOOR2_Y + 2.86, z: 4.5, sx: 0.22, sy: 0.18, sz: 11.4, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
+      this.visuals.push({ x: 30.26, y: FLOOR2_Y + 2.55, z: 5.0, sx: 0.26, sy: 0.86, sz: 15.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+      this.visuals.push({ x: 30.12, y: FLOOR2_Y + 2.55, z: 5.0, sx: 0.22, sy: 0.62, sz: 14.4, ry: 0, rz: 0, col: amberNeon, mat: MAT_UNLIT });
+      this.visuals.push({ x: 30.12, y: FLOOR2_Y + 3.12, z: 5.0, sx: 0.24, sy: 0.20, sz: 15.8, ry: 0, rz: 0, col: CEIL_WARM_COL, mat: MAT_UNLIT });
 
       // Low 2F Cafe Service Counter against East outer wall (leaves wide open walkway along glass atrium railing!)
-      this.addWall(18.7, 19.8, 0.5, 8.5, FLOOR2_Y, FLOOR2_Y + 1.0, counterBase, 2);
-      this.visuals.push({ x: 19.25, y: FLOOR2_Y + 1.04, z: 4.5, sx: 1.24, sy: 0.10, sz: 8.16, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      for (const mz of [2.1, 4.5, 6.9]) {
-        this.visuals.push({ x: 19.78, y: FLOOR2_Y + 1.62, z: mz, sx: 0.14, sy: 0.62, sz: 1.85, ry: 0, rz: 0, col: [1.0, 0.84, 0.42], mat: MAT_UNLIT });
+      this.addWall(28.8, 30.1, 0.0, 10.0, FLOOR2_Y, FLOOR2_Y + 1.02, counterBase, 2);
+      this.visuals.push({ x: 29.45, y: FLOOR2_Y + 1.06, z: 5.0, sx: 1.44, sy: 0.10, sz: 10.2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      for (const mz of [2.0, 5.0, 8.0]) {
+        this.visuals.push({ x: 30.16, y: FLOOR2_Y + 1.72, z: mz, sx: 0.16, sy: 0.72, sz: 2.3, ry: 0, rz: 0, col: [1.0, 0.84, 0.42], mat: MAT_UNLIT });
       }
 
       // 3 Cafeteria Dining Tables + 1 Counter Lip Spot = 4 Finite Food Pickups on 2F (9 total across the mall!)
       const fc2Spots = [
-        { x: 15.4, z: 0.4, trayY: 0.84, table: true, axis: 'z' },
-        { x: 15.4, z: 4.5, trayY: 0.84, table: true, axis: 'z' },
-        { x: 15.4, z: 8.6, trayY: 0.84, table: true, axis: 'z' },
-        { x: 18.4, z: 4.5, trayY: 1.10, table: false }
+        { x: 23.6, z: -0.2, trayY: 0.84, table: true, axis: 'z' },
+        { x: 23.6, z:  5.0, trayY: 0.84, table: true, axis: 'z' },
+        { x: 23.6, z: 10.2, trayY: 0.84, table: true, axis: 'z' },
+        { x: 28.4, z:  5.0, trayY: 1.12, table: false }
       ];
       fc2Spots.forEach(sp => { if (sp.table) addCafeteriaTable(sp.x, FLOOR2_Y, sp.z, sp.axis); });
       const fc2Menu = shuffleArr(FOOD_CATALOG);
@@ -2048,7 +2132,7 @@
     isInsideFoodCourt(x, y, z) {
       for (let i = 0; i < this.foodCourts.length; i++) {
         const fc = this.foodCourts[i];
-        if (Math.abs(y - fc.y) < 2.2 && x >= fc.minX && x <= fc.maxX && z >= fc.minZ && z <= fc.maxZ) {
+        if (Math.abs(y - fc.y) < 2.4 && x >= fc.minX && x <= fc.maxX && z >= fc.minZ && z <= fc.maxZ) {
           return fc;
         }
       }
@@ -2060,14 +2144,14 @@
       if (fc) {
         return { floor: fc.floor === 2 ? '2F' : '1F', label: 'FOOD COURT', isAnchor: false, inStore: false, inFoodCourt: true };
       }
-      if (y >= 3.2) return { floor: '2F', label: 'MEZZANINE', isAnchor: false, inStore: false, inFoodCourt: false };
+      if (y >= FLOOR2_THRESH) return { floor: '2F', label: 'MEZZANINE', isAnchor: false, inStore: false, inFoodCourt: false };
       for (let i = 0; i < this.stores.length; i++) {
         const s = this.stores[i];
         if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
           return { floor: '1F', label: s.name, isAnchor: s.isAnchor, inStore: true, inFoodCourt: false };
         }
       }
-      if (Math.abs(x) < 20.5 && Math.abs(z) < 20.5) {
+      if (Math.abs(x) < this.mezOuter && Math.abs(z) < this.mezOuter) {
         return { floor: '1F', label: 'GRAND ATRIUM', isAnchor: false, inStore: false, inFoodCourt: false };
       }
       return { floor: '1F', label: 'CONCOURSE', isAnchor: false, inStore: false, inFoodCourt: false };
@@ -2077,7 +2161,7 @@
   // =========================================================================
   // 5. PURE WEBGL2 INSTANCED 3D TOON ENGINE (ZERO EXTERNAL DEPENDENCIES!)
   // =========================================================================
-  const MAX_INSTANCES = 11000;
+  const MAX_INSTANCES = 16000;
   const MAX_STORE_LIGHTS = 12;
   const storeLightBuf = new Float32Array(MAX_STORE_LIGHTS * 4);
   const glCanvas = document.getElementById('glCanvas');
@@ -2139,7 +2223,7 @@
       float matCode = vColor.a;
       float dist = length(vWorldPos - uCamPos);
       vec3 fogCol = vec3(0.133, 0.173, 0.251); // Moody twilight dusk #222c40
-      float fog = smoothstep(68.0, 175.0, dist);
+      float fog = smoothstep(95.0, 265.0, dist);
 
       // 1) Unlit / Emissive / Flat Translucent (-1.5 < a < 0.0)
       if (matCode < 0.0 && matCode > -1.5) {
@@ -2167,7 +2251,7 @@
       }
 
       // Accumulate nearest 12 Per-Store Lighting Pools (Warm White ~2900K vs Bright White ~6000K)
-      float floor1Mask = 1.0 - smoothstep(3.8, 4.5, vWorldPos.y);
+      float floor1Mask = 1.0 - smoothstep(7.2, 8.6, vWorldPos.y);
       float warmWeight = 0.0;
       float coolWeight = 0.0;
       vec3 storeSpecAccum = vec3(0.0);
@@ -2186,7 +2270,7 @@
           if (isWarm) warmWeight += falloff;
           else coolWeight += falloff;
 
-          vec3 lightPos = vec3(sl.x, 4.35, sl.z);
+          vec3 lightPos = vec3(sl.x, 6.0, sl.z);
           vec3 toSL = lightPos - vWorldPos;
           float d3 = max(length(toSL), 0.25);
           vec3 slDir = toSL / d3;
@@ -2281,7 +2365,7 @@
 
           // Realistic Overhead Bright-White Ceiling Light Strip Reflections (glide smoothly with camera!)
           vec3 reflDir = reflect(-viewDir, n);
-          float ceilH = (vWorldPos.y > 2.5) ? 10.6 : 6.2;
+          float ceilH = (vWorldPos.y > 6.5) ? 19.8 : 8.6;
           vec2 ceilHit = vWorldPos.xz + reflDir.xz * ((ceilH - vWorldPos.y) / max(reflDir.y, 0.16));
 
           vec2 cGridA = fract(ceilHit * vec2(0.125, 0.1667));
@@ -2323,7 +2407,7 @@
         vec3 ambient = mix(vec3(0.50, 0.54, 0.62), localLightCol * 0.88, hemi);
         vec3 diff = localLightCol * (ndl * 0.38) + vec3(0.86, 0.90, 0.98) * (fill * 0.14);
         // Subtle architectural panel seam & floor-contact AO
-        float hFloor = (vWorldPos.y >= 4.4) ? (vWorldPos.y - 4.6) : vWorldPos.y;
+        float hFloor = (vWorldPos.y >= 8.4) ? (vWorldPos.y - 8.8) : vWorldPos.y;
         float ao = mix(0.76, 1.0, smoothstep(0.0, 0.95, max(0.0, hFloor)));
         float pCoord = fract((vWorldPos.x + vWorldPos.z) * 0.25);
         float joint = 1.0 - smoothstep(0.0, 0.022, min(pCoord, 1.0 - pCoord));
@@ -2547,7 +2631,254 @@
 
   let viewProj = new Float32Array(16);
   let invViewProj = null;
-  let camPos = [0, 22, 26];
+  let camPos = [0, 11.2, 21.0];
+  const camState = {
+    initialized: false,
+    lookX: 0, lookY: 1.15, lookZ: 7.4,
+    pitch: CAMERA_CONFIG.atriumPitchDeg * Math.PI / 180,
+    dist: CAMERA_CONFIG.atriumDist,
+    height: CAMERA_CONFIG.atriumTargetY,
+    leadX: 0, leadZ: 0,
+    segwayZoom: 0,
+    underFloor2: false,
+    zone: 'atrium',
+    hiddenEscalators: new Set(),
+    hiddenFloor2Groups: new Set(),
+    blockingEscalators: [] // Always empty when sightline culling hides intersecting escalators
+  };
+
+  function segmentIntersectsAABB(p0x, p0y, p0z, p1x, p1y, p1z, minX, maxX, minY, maxY, minZ, maxZ) {
+    let tMin = 0.0, tMax = 1.0;
+    const dx = p1x - p0x, dy = p1y - p0y, dz = p1z - p0z;
+    if (Math.abs(dx) < 1e-6) {
+      if (p0x < minX || p0x > maxX) return null;
+    } else {
+      let t1 = (minX - p0x) / dx, t2 = (maxX - p0x) / dx;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return null;
+    }
+    if (Math.abs(dy) < 1e-6) {
+      if (p0y < minY || p0y > maxY) return null;
+    } else {
+      let t1 = (minY - p0y) / dy, t2 = (maxY - p0y) / dy;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return null;
+    }
+    if (Math.abs(dz) < 1e-6) {
+      if (p0z < minZ || p0z > maxZ) return null;
+    } else {
+      let t1 = (minZ - p0z) / dz, t2 = (maxZ - p0z) / dz;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
+      if (tMin > tMax) return null;
+    }
+    return tMin;
+  }
+
+  function raycastCameraWallPullback(lx, ly, lz, cx, cy, cz, playerOn2F) {
+    const totalLen = Math.hypot(cx - lx, cy - ly, cz - lz);
+    if (totalLen < 0.01) return [cx, cy, cz];
+    let bestT = 1.0;
+    const walls = mall.walls;
+    for (let i = 0; i < walls.length; i++) {
+      const w = walls[i];
+      if (w.disabled || w.isLowObstacle || w.isRailing2F || w.isShutter) continue;
+      if (!playerOn2F && w.minY >= FLOOR2_Y - 0.5) continue;
+      const tHit = segmentIntersectsAABB(
+        lx, ly, lz, cx, cy, cz,
+        w.minX - 0.25, w.maxX + 0.25,
+        w.minY, w.maxY,
+        w.minZ - 0.25, w.maxZ + 0.25
+      );
+      if (tHit !== null && tHit > 0.04 && tHit < bestT) {
+        bestT = tHit;
+      }
+    }
+    if (bestT < 1.0) {
+      const minFrac = Math.min(1.0, CAMERA_CONFIG.minPullbackDist / totalLen);
+      const safeT = Math.max(minFrac, bestT - CAMERA_CONFIG.wallPullbackMargin / totalLen);
+      return [
+        lx + (cx - lx) * safeT,
+        ly + (cy - ly) * safeT,
+        lz + (cz - lz) * safeT
+      ];
+    }
+    return [cx, cy, cz];
+  }
+
+  function checkCameraSightlineOcclusion(cPos, px, py, pz, playerOn2F) {
+    camState.hiddenEscalators.clear();
+    camState.hiddenFloor2Groups.clear();
+    camState.blockingEscalators = [];
+
+    const tx = px, ty = py + 1.0, tz = pz;
+    const dx = tx - cPos[0], dz = tz - cPos[2];
+    const hLen = Math.hypot(dx, dz) || 1;
+    // Perpendicular side offsets so we test a 1.3u-wide corridor around the player sightline
+    const perpX = (-dz / hLen) * 0.65;
+    const perpZ = (dx / hLen) * 0.65;
+
+    const testBoxBundle = (minX, maxX, minY, maxY, minZ, maxZ) => {
+      if (segmentIntersectsAABB(cPos[0], cPos[1], cPos[2], tx, ty, tz, minX, maxX, minY, maxY, minZ, maxZ) !== null) return true;
+      if (segmentIntersectsAABB(cPos[0], cPos[1], cPos[2], tx + perpX, ty, tz + perpZ, minX, maxX, minY, maxY, minZ, maxZ) !== null) return true;
+      if (segmentIntersectsAABB(cPos[0], cPos[1], cPos[2], tx - perpX, ty, tz - perpZ, minX, maxX, minY, maxY, minZ, maxZ) !== null) return true;
+      return false;
+    };
+
+    for (let i = 0; i < mall.escalators.length; i++) {
+      const esc = mall.escalators[i];
+      const onThisEsc = px >= esc.minX - 0.35 && px <= esc.maxX + 0.35 &&
+        pz >= esc.minZ - 0.35 && pz <= esc.maxZ + 0.35 &&
+        py > 0.25 && py < FLOOR2_Y - 0.25;
+      if (onThisEsc) continue;
+      // Check full 3D escalator envelope + overhang corridor on Floor 1
+      const pad = 0.45;
+      const hit3D = testBoxBundle(
+        esc.minX - pad, esc.maxX + pad,
+        0.0, FLOOR2_Y + 0.95,
+        esc.minZ - pad, esc.maxZ + pad
+      );
+      if (hit3D) {
+        camState.hiddenEscalators.add(esc.id);
+      }
+    }
+
+    if (!playerOn2F) {
+      for (let i = 0; i < mall.floor2Occluders.length; i++) {
+        const f2 = mall.floor2Occluders[i];
+        const hit2F = testBoxBundle(
+          f2.minX - 0.25, f2.maxX + 0.25,
+          f2.minY - 0.20, f2.maxY + 0.25,
+          f2.minZ - 0.25, f2.maxZ + 0.25
+        );
+        if (hit2F) {
+          camState.hiddenFloor2Groups.add(f2.group);
+        }
+      }
+    }
+  }
+
+  function updateDynamicCamera(dt, instant = false) {
+    if (!run) return;
+    const clampedDt = Math.max(0.001, Math.min(0.1, dt || 0.016));
+    const playerOn2F = run.y >= FLOOR2_THRESH;
+    const dirX = Math.sin(run.camYaw), dirZ = Math.cos(run.camYaw);
+    const pitchOff = run.camPitchOffset || 0;
+    const targetSegZoom = run.mountedSegway ? CAMERA_CONFIG.segwayDistBonus : 0;
+
+    // Velocity lead-ahead (~1.5-2.5u)
+    let rawLeadX = run.vx * CAMERA_CONFIG.leadAheadScale;
+    let rawLeadZ = run.vz * CAMERA_CONFIG.leadAheadScale;
+    const leadMag = Math.hypot(rawLeadX, rawLeadZ);
+    if (leadMag > CAMERA_CONFIG.leadAheadMax) {
+      rawLeadX = (rawLeadX / leadMag) * CAMERA_CONFIG.leadAheadMax;
+      rawLeadZ = (rawLeadZ / leadMag) * CAMERA_CONFIG.leadAheadMax;
+    }
+    const aLead = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.leadDamp * clampedDt));
+    camState.leadX += (rawLeadX - camState.leadX) * aLead;
+    camState.leadZ += (rawLeadZ - camState.leadZ) * aLead;
+    camState.segwayZoom += (targetSegZoom - camState.segwayZoom) * (instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.distDamp * clampedDt)));
+
+    // Determine dynamic camera zone: Floor 2, Open Grand Court Atrium, or Below-2F (overhang/wings/stores)
+    let zone = 'under_2f';
+    let underFloor2 = false;
+    let targetPitch = CAMERA_CONFIG.under2FPitchDeg * Math.PI / 180;
+    let targetDist = CAMERA_CONFIG.under2FDist + camState.segwayZoom;
+    let targetHeight = CAMERA_CONFIG.under2FMaxY - 0.4;
+
+    if (playerOn2F) {
+      zone = 'floor2';
+      underFloor2 = false;
+      targetPitch = Math.max(38 * Math.PI / 180, Math.min(44 * Math.PI / 180, CAMERA_CONFIG.floor2PitchDeg * Math.PI / 180 + pitchOff));
+      targetDist = CAMERA_CONFIG.floor2Dist + camState.segwayZoom;
+      targetHeight = Math.min(FLOOR2_Y + 11.5, Math.max(FLOOR2_Y + 8.5, run.y + CAMERA_CONFIG.floor2HeightOffset));
+    } else {
+      const wellLim = mall.wellHalf - CAMERA_CONFIG.atriumWellMargin;
+      const inOpenWell = Math.abs(run.x) < wellLim && Math.abs(run.z) < wellLim;
+      // Also verify that an elevated atrium camera would not clip through any 2F mezzanine slab
+      let highBlockedBy2F = false;
+      if (inOpenWell) {
+        const testPitch = CAMERA_CONFIG.atriumPitchDeg * Math.PI / 180;
+        const testDist = CAMERA_CONFIG.atriumDist + targetSegZoom;
+        const testH = Math.min(12.5, Math.max(10.0, run.y + 1.1 + Math.sin(testPitch) * testDist));
+        const testHD = Math.cos(testPitch) * testDist;
+        const tcx = run.x + dirX * testHD, tcz = run.z + dirZ * testHD;
+        for (let i = 0; i < mall.floor2Occluders.length; i++) {
+          const f2 = mall.floor2Occluders[i];
+          if (segmentIntersectsAABB(tcx, testH, tcz, run.x, run.y + 1.1, run.z,
+              f2.minX - 0.15, f2.maxX + 0.15, f2.minY - 0.15, FLOOR2_Y + 0.08, f2.minZ - 0.15, f2.maxZ + 0.15) !== null) {
+            highBlockedBy2F = true;
+            break;
+          }
+        }
+      }
+      if (inOpenWell && !highBlockedBy2F) {
+        zone = 'atrium';
+        underFloor2 = false;
+        targetPitch = Math.max(36 * Math.PI / 180, Math.min(42 * Math.PI / 180, CAMERA_CONFIG.atriumPitchDeg * Math.PI / 180 + pitchOff));
+        targetDist = CAMERA_CONFIG.atriumDist + camState.segwayZoom;
+        targetHeight = Math.min(12.5, Math.max(10.0, run.y + 1.1 + Math.sin(targetPitch) * targetDist));
+      } else {
+        zone = 'under_2f';
+        underFloor2 = true;
+        targetPitch = Math.max(26 * Math.PI / 180, Math.min(34 * Math.PI / 180, CAMERA_CONFIG.under2FPitchDeg * Math.PI / 180 + pitchOff));
+        targetDist = CAMERA_CONFIG.under2FDist + camState.segwayZoom;
+        const naturalH = run.y + 1.1 + Math.sin(targetPitch) * targetDist;
+        targetHeight = Math.min(CAMERA_CONFIG.under2FMaxY, Math.max(CAMERA_CONFIG.under2FMinY, naturalH));
+      }
+    }
+
+    const aPitch = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.pitchDamp * clampedDt));
+    const aDist  = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.distDamp * clampedDt));
+    const aH     = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.heightDamp * clampedDt));
+    const aPos   = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.posDamp * clampedDt));
+
+    camState.pitch += (targetPitch - camState.pitch) * aPitch;
+    camState.dist += (targetDist - camState.dist) * aDist;
+    camState.height += (targetHeight - camState.height) * aH;
+    camState.underFloor2 = underFloor2;
+    camState.zone = zone;
+    run.camPitch = camState.pitch;
+
+    // Hard safety cap: when player is physically under/near 2F overhang on Floor 1, camera MUST stay <= FLOOR2_Y - 1.1!
+    const underMezNow = !playerOn2F && (Math.abs(run.x) >= mall.wellHalf - 1.5 || Math.abs(run.z) >= mall.wellHalf - 1.5);
+    if (underFloor2 && underMezNow && camState.height > CAMERA_CONFIG.under2FMaxY) {
+      camState.height = CAMERA_CONFIG.under2FMaxY;
+    }
+
+    const lookX = run.x + camState.leadX;
+    const lookY = run.y + 1.15;
+    const lookZ = run.z + camState.leadZ;
+    camState.lookX = lookX;
+    camState.lookY = lookY;
+    camState.lookZ = lookZ;
+
+    const horizDist = Math.cos(camState.pitch) * camState.dist;
+    const desiredX = lookX + dirX * horizDist;
+    let desiredY = camState.height;
+    if (underFloor2) desiredY = Math.min(CAMERA_CONFIG.under2FMaxY, desiredY);
+    const desiredZ = lookZ + dirZ * horizDist;
+
+    const [pulledX, pulledY, pulledZ] = raycastCameraWallPullback(lookX, lookY, lookZ, desiredX, desiredY, desiredZ, playerOn2F);
+    const finalY = underFloor2 ? Math.min(CAMERA_CONFIG.under2FMaxY, pulledY) : pulledY;
+
+    if (instant || !camState.initialized) {
+      camPos = [pulledX, finalY, pulledZ];
+      camState.initialized = true;
+    } else {
+      camPos[0] += (pulledX - camPos[0]) * aPos;
+      camPos[1] += (finalY - camPos[1]) * aPos;
+      camPos[2] += (pulledZ - camPos[2]) * aPos;
+      if (underFloor2 && underMezNow && camPos[1] > CAMERA_CONFIG.under2FMaxY) {
+        camPos[1] = CAMERA_CONFIG.under2FMaxY;
+      }
+    }
+
+    // Explicit sightline occlusion check against all escalators & 2F mezzanine deck/railings
+    checkCameraSightlineOcclusion(camPos, run.x, run.y, run.z, playerOn2F);
+  }
 
   function projectToScreen(wx, wy, wz) {
     const m = viewProj;
@@ -2629,9 +2960,9 @@
   function makeNewRun(charObj) {
     return {
       char: charObj,
-      x: 0, y: 0.1, z: 4.8, vx: 0, vy: 0, vz: 0,
+      x: 0, y: 0.1, z: 6.4, vx: 0, vy: 0, vz: 0,
       facingYaw: 0, aimYaw: 0, aimX: 0, aimY: 0.8, aimZ: -3.2,
-      camYaw: 0, camPitch: 0.84, // ~48° elevated above-player twin-stick camera!
+      camYaw: 0, camPitch: CAMERA_CONFIG.atriumPitchDeg * Math.PI / 180, camPitchOffset: 0, // Dynamic below-2F camera!
       grounded: true, jumpsUsed: 0, airPeakY: 0.1, sliding: false, slideTimer: 0,
       mountedSegway: null, nearbySegway: null, segwayLowBeepTimer: 0, speedMult: 1.0,
       invuln: 0, shake: 0, auraFlash: 0, muzzleFlash: 0, muzzleBurst: 0, muzzleScale: 1.0, muzzlePos: [0, 1.05, 0],
@@ -2744,21 +3075,21 @@
     };
 
     // (1) 1 at the Grand Court near the fountain (right in view near player start!)
-    const fHalf = mall.fountain ? mall.fountain.half : 2.8;
-    tryPlace(-(fHalf + 1.2), 0, 4.4, 0.55, 'GRAND COURT');
+    const fHalf = mall.fountain ? mall.fountain.half : 4.2;
+    tryPlace(-(fHalf + 1.8), 0, 6.2, 0.55, 'GRAND COURT');
 
     // (2) 4 concourse wings' security kiosks / dead-end-near-door area (1 per wing)
     for (const d of mall.glassDoors) {
       if (d.id === 'door_east') {
-        tryPlace(d.x - 4.8, 0, d.z + 3.2, -Math.PI * 0.5, 'EAST SECURITY');
+        tryPlace(d.x - 6.0, 0, d.z + 4.8, -Math.PI * 0.5, 'EAST SECURITY');
       } else if (d.id === 'door_west') {
-        tryPlace(d.x + 4.8, 0, d.z - 3.2, Math.PI * 0.5, 'WEST SECURITY');
+        tryPlace(d.x + 6.0, 0, d.z - 4.8, Math.PI * 0.5, 'WEST SECURITY');
       } else if (d.id === 'door_ne') {
-        tryPlace(3.8, 0, d.z - 2.4, Math.PI, 'NORTH SECURITY');
+        tryPlace(5.2, 0, d.z - 3.6, Math.PI, 'NORTH SECURITY');
       } else if (d.id === 'door_sw') {
-        tryPlace(-3.8, 0, d.z + 2.4, 0, 'SOUTH SECURITY');
+        tryPlace(-5.2, 0, d.z + 3.6, 0, 'SOUTH SECURITY');
       } else {
-        tryPlace(d.insideDropX - d.dirX * 1.8, 0, d.insideDropZ + 2.6, Math.atan2(-d.dirX, 0), 'WING SECURITY');
+        tryPlace(d.insideDropX - d.dirX * 2.2, 0, d.insideDropZ + 3.4, Math.atan2(-d.dirX, 0), 'WING SECURITY');
       }
     }
 
@@ -2766,17 +3097,17 @@
     for (const s of mall.stores) {
       if (!s.isAnchor) continue;
       const isNorth = s.doorZ > 0;
-      const ax = s.doorX + (isNorth ? -4.4 : 4.4);
-      const az = s.doorZ + (isNorth ? -2.8 : 2.8);
+      const ax = s.doorX + (isNorth ? -6.2 : 6.2);
+      const az = s.doorZ + (isNorth ? -3.6 : 3.6);
       tryPlace(ax, 0, az, isNorth ? Math.PI : 0, `${s.name} ENTRY`);
     }
 
-    // (4) 1 on 2F near each escalator top (4 total — strictly outside 2F Food Court!)
+    // (4) 1 on 2F near each outer-edge escalator top (4 total — strictly outside 2F Food Court!)
     const esc2FSpots = [
-      { x:  8.6, z:  15.2, yaw: -Math.PI * 0.5, label: '2F NORTH ESC' },
-      { x: -8.6, z: -15.2, yaw:  Math.PI * 0.5, label: '2F SOUTH ESC' },
-      { x:  15.2, z: -8.8, yaw:  Math.PI,       label: '2F EAST ESC'  },
-      { x: -15.2, z:  8.8, yaw:  0,             label: '2F WEST ESC'  }
+      { x:  9.5, z:  23.0, yaw: -Math.PI * 0.5, label: '2F NORTH ESC' },
+      { x: -9.5, z: -23.0, yaw:  Math.PI * 0.5, label: '2F SOUTH ESC' },
+      { x: 23.5, z: -10.5, yaw:  Math.PI,       label: '2F EAST ESC'  },
+      { x:-23.5, z:  10.5, yaw:  0,             label: '2F WEST ESC'  }
     ];
     for (const sp of esc2FSpots) {
       tryPlace(sp.x, FLOOR2_Y, sp.z, sp.yaw, sp.label);
@@ -2969,7 +3300,10 @@
     spawnProceduralSegways();
 
     mall.rebuildFlow(run.x, run.y, run.z);
-    spawnHordeBurst(34, false);
+    camState.initialized = false;
+    camState.leadX = 0; camState.leadZ = 0; camState.segwayZoom = 0;
+    updateDynamicCamera(0.016, true);
+    spawnHordeBurst(ROMERO_ZOMBIE_CONFIG.initialHordeCount, false);
 
     gameState = 'playing';
     glCanvas.classList.add('playing-cursor');
@@ -3000,9 +3334,13 @@
     return false;
   }
 
+  function rollRomeroSpeed(range) {
+    return +(range.min + Math.random() * (range.max - range.min)).toFixed(2);
+  }
+
   function spawnHordeBurst(count, fastBias, nearPos = null) {
     const mins = run ? run.elapsed / 60 : 0;
-    const hardCap = 520 + (run ? run.doorsBreached * 95 : 0);
+    const hardCap = Math.round((520 + (run ? run.doorsBreached * 95 : 0)) * ROMERO_ZOMBIE_CONFIG.hordeCapMult);
     for (let i = 0; i < count && zombies.length < hardCap; i++) spawnZombie(mins, fastBias, nearPos);
   }
 
@@ -3010,19 +3348,39 @@
     if (nearPos) {
       for (let t = 0; t < 10; t++) {
         const a = Math.random() * Math.PI * 2;
-        const d = 6.5 + Math.random() * 8.5;
+        const d = 8.0 + Math.random() * 11.0;
         const [rx, rz] = mall.resolveWalls(nearPos.x + Math.cos(a) * d, nearPos.z + Math.sin(a) * d, 0, 0.8);
-        if (Math.hypot(rx - run.x, rz - run.z) > 5.0 && !isInsideLockedGatedStore(rx, rz)) return [rx, rz];
+        if (Math.hypot(rx - run.x, rz - run.z) > 6.0 && !isInsideLockedGatedStore(rx, rz)) return [rx, rz];
       }
     }
-    for (let t = 0; t < 10; t++) {
-      const a = Math.random() * Math.PI * 2;
-      const d = 20 + Math.random() * 16;
-      const [rx, rz] = mall.resolveWalls(run.x + Math.cos(a) * d, run.z + Math.sin(a) * d, 0, 0.8);
-      if (Math.hypot(rx - run.x, rz - run.z) > 14.0 && !isInsideLockedGatedStore(rx, rz)) return [rx, rz];
+    // Zone-aware spawning: 35% bias along the player's current wing/atrium corridor approaches so crowds close in!
+    if (run && Math.random() < 0.35) {
+      const wingDist = 20 + Math.random() * 26;
+      const sideJitter = (Math.random() - 0.5) * (mall.wingHalfW * 1.6);
+      const sign = Math.random() < 0.5 ? 1 : -1;
+      const alongZ = Math.abs(run.z) >= Math.abs(run.x);
+      const candX = alongZ ? (run.x * 0.4 + sideJitter) : (run.x + sign * wingDist);
+      const candZ = alongZ ? (run.z + sign * wingDist) : (run.z * 0.4 + sideJitter);
+      const [rx, rz] = mall.resolveWalls(candX, candZ, 0, 0.8);
+      if (Math.hypot(rx - run.x, rz - run.z) > ROMERO_ZOMBIE_CONFIG.zoneSpawnMinDist && !isInsideLockedGatedStore(rx, rz)) {
+        return [rx, rz];
+      }
     }
-    const sp = mall.spawnPoints[Math.floor(Math.random() * mall.spawnPoints.length)];
-    return [sp.x, sp.z];
+    for (let t = 0; t < 12; t++) {
+      const a = Math.random() * Math.PI * 2;
+      const d = ROMERO_ZOMBIE_CONFIG.zoneSpawnMinDist + Math.random() * (ROMERO_ZOMBIE_CONFIG.zoneSpawnMaxDist - ROMERO_ZOMBIE_CONFIG.zoneSpawnMinDist);
+      const [rx, rz] = mall.resolveWalls(run.x + Math.cos(a) * d, run.z + Math.sin(a) * d, 0, 0.8);
+      if (Math.hypot(rx - run.x, rz - run.z) > ROMERO_ZOMBIE_CONFIG.zoneSpawnMinDist && !isInsideLockedGatedStore(rx, rz)) return [rx, rz];
+    }
+    // Pick nearest offscreen mall spawn point to player's current zone
+    let bestSp = mall.spawnPoints[0], bestScore = 1e9;
+    for (let i = 0; i < mall.spawnPoints.length; i++) {
+      const sp = mall.spawnPoints[i];
+      const dist = Math.hypot(sp.x - run.x, sp.z - run.z);
+      const score = Math.abs(dist - 30) + Math.random() * 14;
+      if (dist > 14 && score < bestScore) { bestScore = score; bestSp = sp; }
+    }
+    return [bestSp.x, bestSp.z];
   }
 
   function spawnZombie(mins, fastBias = false, nearPos = null, forcedKind = null, exactPos = null, customCol = null) {
@@ -3030,11 +3388,12 @@
     const r = Math.random();
     const breachCnt = run ? run.doorsBreached : 0;
     let kind = forcedKind || 'shambler';
+    if (kind === 'jogger') kind = 'lurcher';
     if (!forcedKind) {
-      const joggerOdds = (fastBias ? 0.45 : 0.22) + breachCnt * 0.065;
-      const copOdds = joggerOdds + ((mins > 0.25 || breachCnt > 0) ? (0.13 + breachCnt * 0.04) : 0);
+      const lurcherOdds = (fastBias ? 0.42 : 0.22) + breachCnt * 0.06;
+      const copOdds = lurcherOdds + ((mins > 0.25 || breachCnt > 0) ? (0.14 + breachCnt * 0.04) : 0);
       const biterOdds = copOdds + 0.14;
-      if (r < joggerOdds) kind = 'jogger';
+      if (r < lurcherOdds) kind = 'lurcher';
       else if (r < copOdds) kind = 'cop';
       else if (r < biterOdds) kind = 'biter';
     }
@@ -3045,6 +3404,7 @@
       stumbleTimer: 0, stumbleCooldown: 0, fallingFrom2F: false, tumbleAngle: 0,
       railingDiver: Math.random() < 0.34
     };
+    const spCfg = ROMERO_ZOMBIE_CONFIG.speeds;
     if (kind === 'shambler') {
       const shopperOutfits = [
         [0.52, 0.18, 0.24], // muted burgundy hoodie
@@ -3053,14 +3413,14 @@
         [0.68, 0.52, 0.18], // mustard sweater
         [0.32, 0.40, 0.28]  // muted olive parka
       ];
-      Object.assign(zObj, { hp: 24 * hpScale, maxHp: 24 * hpScale, spd: 4.8, rad: 0.52, dmg: 9, scale: 1.0,
+      Object.assign(zObj, { hp: 24 * hpScale, maxHp: 24 * hpScale, spd: rollRomeroSpeed(spCfg.shambler), rad: 0.52, dmg: 9, scale: 1.0,
         col: customCol || shopperOutfits[Math.floor(Math.random() * shopperOutfits.length)] });
-    } else if (kind === 'jogger') {
-      Object.assign(zObj, { hp: 18 * hpScale, maxHp: 18 * hpScale, spd: 7.5, rad: 0.46, dmg: 8, scale: 0.92, col: customCol || [0.58, 0.16, 0.28] }); // maroon tracksuit
-    } else if (kind === 'cop') {
-      Object.assign(zObj, { hp: 76 * hpScale, maxHp: 76 * hpScale, spd: 4.0, rad: 0.72, dmg: 15, scale: 1.32, col: customCol || [0.16, 0.24, 0.44] }); // navy mall-cop uniform
+    } else if (kind === 'lurcher') {
+      Object.assign(zObj, { hp: 18 * hpScale, maxHp: 18 * hpScale, spd: rollRomeroSpeed(spCfg.lurcher), rad: 0.46, dmg: 8, scale: 0.92, col: customCol || [0.58, 0.16, 0.28] }); // maroon tracksuit Romero lurcher
+    } else if (kind === 'cop' || kind === 'brute') {
+      Object.assign(zObj, { hp: 76 * hpScale, maxHp: 76 * hpScale, spd: rollRomeroSpeed(spCfg.brute), rad: 0.72, dmg: 15, scale: 1.32, col: customCol || [0.16, 0.24, 0.44] }); // navy mall-cop brute
     } else {
-      Object.assign(zObj, { hp: 14 * hpScale, maxHp: 14 * hpScale, spd: 7.0, rad: 0.38, dmg: 7, scale: 0.68, col: customCol || [0.54, 0.42, 0.22] }); // mustard/tan hoodie
+      Object.assign(zObj, { hp: 14 * hpScale, maxHp: 14 * hpScale, spd: rollRomeroSpeed(spCfg.small), rad: 0.38, dmg: 7, scale: 0.68, col: customCol || [0.54, 0.42, 0.22] }); // mustard/tan hoodie small
     }
     zombies.push(zObj);
     return zObj;
@@ -3093,28 +3453,28 @@
     spawnParticles(door.x, 2.2, door.z, [0.68, 0.90, 1.0], 30, 14);
     spawnParticles(door.x, 1.6, door.z, [0.92, 0.98, 1.0], 14, 11);
 
-    // Immediately convert all trapped banging zombies behind the glass into live rushing zombies!
+    // Immediately convert all trapped banging zombies behind the glass into live shambling Romero zombies!
     const mins = run.elapsed / 60;
     for (const b of door.bangers) {
       const zx = door.x + door.dirX * b.offX;
       const zz = door.z + b.offZ;
       const zObj = spawnZombie(mins, true, null, b.kind, [zx, zz], b.col);
       // Burst inward velocity through the shattered glass!
-      zObj.kx = -door.dirX * (6.5 + Math.random() * 5.0);
+      zObj.kx = -door.dirX * (4.5 + Math.random() * 3.5);
     }
     // Escalating bonus breach wave (heavier with every door opened!)
-    const extraJoggers = 2 + run.doorsBreached * 2;
+    const extraLurchers = 3 + run.doorsBreached * 2;
     const extraCops = run.doorsBreached;
-    for (let i = 0; i < extraJoggers; i++) {
-      spawnZombie(mins, true, null, 'jogger', [
-        door.vestibuleCenterX + (Math.random() - 0.5) * 2.2,
-        door.vestibuleCenterZ + (Math.random() - 0.5) * 4.2
+    for (let i = 0; i < extraLurchers; i++) {
+      spawnZombie(mins, true, null, 'lurcher', [
+        door.vestibuleCenterX + (Math.random() - 0.5) * 2.4,
+        door.vestibuleCenterZ + (Math.random() - 0.5) * 4.8
       ]);
     }
     for (let i = 0; i < extraCops; i++) {
       spawnZombie(mins, false, null, 'cop', [
-        door.vestibuleCenterX + (Math.random() - 0.5) * 2.2,
-        door.vestibuleCenterZ + (Math.random() - 0.5) * 4.2
+        door.vestibuleCenterX + (Math.random() - 0.5) * 2.4,
+        door.vestibuleCenterZ + (Math.random() - 0.5) * 4.8
       ]);
     }
     run.breachSurgeTimer = Math.min(run.breachSurgeTimer, 10.0);
@@ -3136,10 +3496,11 @@
     const hpScale = (1 + mins * 0.7) * (isShrineBoss ? 1.18 : 1.0);
     const pick = run.bossCycle % 3;
     run.bossCycle++;
+    // Unstoppable slow Romero juggernauts (1.9 – 2.6 u/s)
     const specs = [
-      { name: 'BIG CHOMP — Food Court Glutton', hp: 540, spd: 4.9, rad: 1.4, dmg: 22, scale: 2.35, col: [0.76, 0.32, 0.14] },
-      { name: 'MANAGER KAREN — Mega-Screamer',  hp: 470, spd: 6.4, rad: 1.25, dmg: 19, scale: 2.15, col: [0.64, 0.18, 0.46] },
-      { name: 'JANITOR JUGGERNAUT — Floor Buffer', hp: 700, spd: 4.3, rad: 1.5, dmg: 25, scale: 2.55, col: [0.16, 0.48, 0.50] }
+      { name: 'BIG CHOMP — Food Court Glutton', hp: 540, spd: 2.15, rad: 1.4, dmg: 22, scale: 2.35, col: [0.76, 0.32, 0.14] },
+      { name: 'MANAGER KAREN — Mega-Screamer',  hp: 470, spd: 2.55, rad: 1.25, dmg: 19, scale: 2.15, col: [0.64, 0.18, 0.46] },
+      { name: 'JANITOR JUGGERNAUT — Floor Buffer', hp: 700, spd: 1.95, rad: 1.5, dmg: 25, scale: 2.55, col: [0.16, 0.48, 0.50] }
     ];
     const s = specs[pick];
     const boss = {
@@ -3163,8 +3524,9 @@
     run.shake = 1.2;
     spawnParticles(shrine.x, 1.8, shrine.z, [1.0, 0.18, 0.26], 34, 15);
     const mins = run.elapsed / 60;
-    for (let i = 0; i < 16 && zombies.length < 520; i++) spawnZombie(mins, true, shrine, 'jogger');
-    for (let i = 0; i < 6 && zombies.length < 520; i++) spawnZombie(mins, false, shrine, 'cop');
+    const shrineCap = Math.round(520 * ROMERO_ZOMBIE_CONFIG.hordeCapMult);
+    for (let i = 0; i < 20 && zombies.length < shrineCap; i++) spawnZombie(mins, true, shrine, 'lurcher');
+    for (let i = 0; i < 8 && zombies.length < shrineCap; i++) spawnZombie(mins, false, shrine, 'cop');
     spawnMiniboss(shrine, true);
     showBanner(`${shrine.name} RISK SHRINE ACTIVATED! ELITE AMBUSH + ANCHOR MINIBOSS FOR DOUBLE GOLDEN LOOT!`, 5.2);
   }
@@ -3274,10 +3636,10 @@
         if (activeBoss === z) activeBoss = null;
         run.bossKills++;
         const gy = mall.sampleFloor(z.x, z.z, z.y)[0];
-        crates.push({ x: z.x, y: gy, z: z.z, isBoss: true, is2F: gy >= 3.0, opened: false, label: z.name });
+        crates.push({ x: z.x, y: gy, z: z.z, isBoss: true, is2F: gy >= FLOOR2_THRESH, opened: false, label: z.name });
         if (z.isShrineBoss) {
           // Huge Risk Shrine Payoff: Second Golden Supply Crate + XP Shower!
-          crates.push({ x: z.x + 2.4, y: gy, z: z.z + 1.4, isBoss: true, is2F: gy >= 3.0, opened: false, label: 'ANCHOR JACKPOT CRATE' });
+          crates.push({ x: z.x + 2.4, y: gy, z: z.z + 1.4, isBoss: true, is2F: gy >= FLOOR2_THRESH, opened: false, label: 'ANCHOR JACKPOT CRATE' });
           for (let k = 0; k < 10; k++) {
             const a = (k / 10) * Math.PI * 2;
             xpGems.push({ x: z.x + Math.cos(a) * 2.2, y: gy + 0.5, z: z.z + Math.sin(a) * 2.2, val: 14, mag: false });
@@ -3356,7 +3718,7 @@
   }
 
   function segmentHitsShutter(x0, z0, x1, z1, y, rad, sh) {
-    if (sh.broken || y < -0.2 || y > 4.6) return null;
+    if (sh.broken || y < -0.2 || y > (sh.height || 6.2) + 0.2) return null;
     const minX = sh.minX - rad, maxX = sh.maxX + rad;
     const minZ = sh.minZ - rad, maxZ = sh.maxZ + rad;
     const dx = x1 - x0, dz = z1 - z0;
@@ -4512,10 +4874,11 @@
     if (run.y <= floorY || stickEscalator) {
       if (!wasGrounded && !stickEscalator && !onSegway) {
         const drop = run.airPeakY - floorY;
-        if (drop >= 3.2) {
-          const rawFall = Math.round(12 + (drop - 3.2) * 3.2);
+        if (drop >= 3.8) {
+          // Taller 8.8u 2F->1F drop: fair chunk capped at 24–32 HP (never instant-kill!)
+          const rawFall = Math.min(30, Math.round(12 + (drop - 3.8) * 3.0));
           const red = Math.min(0.80, run.fallDmgRed || 0);
-          const fallDmg = Math.max(6, Math.round(rawFall * (1 - red)));
+          const fallDmg = Math.max(6, Math.min(32, Math.round(rawFall * (1 - red))));
           run.lastFallDmg = fallDmg;
           run.hp = Math.max(0, run.hp - fallDmg);
           run.shake = Math.min(1.3, run.shake + 0.55);
@@ -4568,6 +4931,9 @@
       SFX.updateSegwayHum(false, 0);
       run.nearbySegway = findNearestSegway(run.x, run.y, run.z, SEGWAY_CONFIG.mountRange, true);
     }
+
+    // Smoothly update dynamic below-2F camera, velocity lead-ahead, Segway zoom-out & sightline occlusion!
+    updateDynamicCamera(dt, false);
 
     // TWIN-STICK AIMING: Arrow keys OR Mouse Raycast onto player's horizontal plane (Y = run.y + 0.8)
     let arrowX = 0, arrowZ = 0;
@@ -4647,11 +5013,11 @@
       mall.rebuildFlow(run.x, run.y, run.z);
     }
 
-    // Escalating Horde Spawner (ramped +45% rate & +95 max active cap per breached Double Glass Door!)
+    // Escalating Romero Horde Spawner (+20% horde cap for bigger 236x236 mall; +45% rate & +95 cap per breached door!)
     const mins = run.elapsed / 60;
     const breachCnt = run.doorsBreached;
-    const cap = Math.min(860, Math.round(58 + mins * 115 + breachCnt * 95));
-    const rate = (6.5 + mins * 11) * (1 + breachCnt * 0.45);
+    const cap = Math.min(1040, Math.round((58 + mins * 115 + breachCnt * 95) * ROMERO_ZOMBIE_CONFIG.hordeCapMult));
+    const rate = (6.5 + mins * 11) * (1 + breachCnt * 0.45) * ROMERO_ZOMBIE_CONFIG.spawnRateMult;
     if (zombies.length < cap) {
       run.spawnAccum += rate * dt;
       while (run.spawnAccum >= 1 && zombies.length < cap) {
@@ -4659,7 +5025,7 @@
         if (breachedDoors.length > 0 && Math.random() < Math.min(0.75, 0.45 + breachCnt * 0.08)) {
           const bd = breachedDoors[Math.floor(Math.random() * breachedDoors.length)];
           const sx = bd.vestibuleCenterX + (Math.random() - 0.5) * 2.4;
-          const sz = bd.vestibuleCenterZ + (Math.random() - 0.5) * 4.4;
+          const sz = bd.vestibuleCenterZ + (Math.random() - 0.5) * 4.8;
           spawnZombie(mins, breachCnt >= 2, null, null, [sx, sz]);
         } else {
           spawnZombie(mins, breachCnt >= 3);
@@ -4672,11 +5038,11 @@
       run.breachSurgeTimer -= dt;
       if (run.breachSurgeTimer <= 0) {
         run.breachSurgeTimer = Math.max(9.0, 16.0 - breachCnt * 1.6);
-        const perDoor = 4 + breachCnt * 2;
+        const perDoor = 5 + breachCnt * 2;
         for (const bd of breachedDoors) {
           for (let k = 0; k < perDoor && zombies.length < cap; k++) {
             const sx = bd.vestibuleCenterX + (Math.random() - 0.5) * 2.6;
-            const sz = bd.vestibuleCenterZ + (Math.random() - 0.5) * 4.4;
+            const sz = bd.vestibuleCenterZ + (Math.random() - 0.5) * 4.8;
             spawnZombie(mins, true, null, null, [sx, sz]);
           }
         }
@@ -4688,7 +5054,7 @@
     run.swarmTimer -= dt;
     if (run.swarmTimer <= 0) {
       run.swarmTimer = 48;
-      spawnHordeBurst(Math.min(95, 36 + Math.round(mins * 20) + breachCnt * 12), true);
+      spawnHordeBurst(Math.min(115, Math.round((36 + Math.round(mins * 20) + breachCnt * 12) * ROMERO_ZOMBIE_CONFIG.hordeCapMult)), true);
       showBanner('BLACK FRIDAY RUSH! MASSIVE ZOMBIE SWARM INCOMING!', 4.2);
     }
 
@@ -4710,7 +5076,7 @@
       arr.push(z);
     }
 
-    const playerOn2F = run.y >= 3.2;
+    const playerOn2F = run.y >= FLOOR2_THRESH;
 
     // Update Zombies (2-Story aware: climbs criss-cross escalators, stumbles over low 1F walls, ~34% railing divers plunge off 2F & SPLAT!)
     for (let i = zombies.length - 1; i >= 0; i--) {
@@ -4730,7 +5096,7 @@
           if (z.hp <= 0) { zombies.splice(i, 1); continue; }
         }
       }
-      z.phase += dt * z.spd * (z.stumbleTimer > 0 ? 3.1 : 2.2);
+      z.phase += dt * Math.max(1.2, z.spd) * (z.stumbleTimer > 0 ? 2.6 : ROMERO_ZOMBIE_CONFIG.gait.phaseRate);
 
       // Airborne 2F Balcony Railing Plunge -> Head-over-heels gravity tumble -> Instant Floor 1 SPLAT!
       if (z.fallingFrom2F) {
@@ -4758,8 +5124,8 @@
 
       const dx = run.x - z.x, dz = run.z - z.z;
       const dist = Math.hypot(dx, dz);
-      const zOn2F = z.y >= 3.2;
-      const zOnEscalator = z.stumbleTimer <= 0 && z.y > 0.95 && z.y < 4.35;
+      const zOn2F = z.y >= FLOOR2_THRESH;
+      const zOnEscalator = z.stumbleTimer <= 0 && z.y > 0.95 && z.y < FLOOR2_Y - 0.35;
       let mx = 0, mz = 0;
 
       if (playerOn2F && !zOn2F) {
@@ -4769,7 +5135,7 @@
           const d = Math.hypot(eb.x - z.x, eb.z - z.z);
           if (d < bestD) { bestD = d; bestE = eb; }
         }
-        if (zOnEscalator || bestD < 4.2) {
+        if (zOnEscalator || bestD < 5.0) {
           // March straight up the escalator toward its 2F top landing!
           const tx = bestE.tx - z.x, tz = bestE.tz - z.z, tl = Math.hypot(tx, tz) || 1;
           mx = tx / tl; mz = tz / tl;
@@ -4781,7 +5147,7 @@
       } else if (!playerOn2F && zOn2F) {
         // RailingDiver regular zombies (~34%) dumbly charge straight across the 2F balcony railing toward a Floor 1 player in/toward the atrium!
         const playerAtriumSide = (dx * (-z.x) + dz * (-z.z)) > 0;
-        if (!z.isBoss && z.railingDiver && run.y < 2.2 && z.y >= 3.8 && playerAtriumSide) {
+        if (!z.isBoss && z.railingDiver && run.y < 2.2 && z.y >= FLOOR2_Y - 0.8 && playerAtriumSide) {
           mx = dist > 0.01 ? dx / dist : 0;
           mz = dist > 0.01 ? dz / dist : 0;
         } else {
@@ -4791,20 +5157,21 @@
             const d = Math.hypot(et.x - z.x, et.z - z.z);
             if (d < bestD) { bestD = d; bestT = et; }
           }
-          const tx = (bestD < 3.6 ? bestT.bx : bestT.x) - z.x;
-          const tz = (bestD < 3.6 ? bestT.bz : bestT.z) - z.z;
+          const tx = (bestD < 4.5 ? bestT.bx : bestT.x) - z.x;
+          const tz = (bestD < 4.5 ? bestT.bz : bestT.z) - z.z;
           const tl = Math.hypot(tx, tz) || 1;
           mx = tx / tl; mz = tz / tl;
         }
       } else if (playerOn2F && zOn2F) {
-        // Both on Floor 2 Mezzanine: chase player around the balcony ring!
-        // If opposite side of atrium well, steer tangentially around well corners
-        if (Math.sign(z.x) !== Math.sign(run.x) && Math.abs(z.z) < 12 && Math.abs(run.z) < 12) {
-          const sideZ = z.z >= 0 ? 15.8 : -15.8;
+        // Both on Floor 2 Mezzanine: chase player around the enlarged balcony ring!
+        const wellEdge = mall.wellHalf + 0.5;
+        const mezMid = (mall.wellHalf + mall.mezOuter) * 0.5;
+        if (Math.sign(z.x) !== Math.sign(run.x) && Math.abs(z.z) < wellEdge && Math.abs(run.z) < wellEdge) {
+          const sideZ = z.z >= 0 ? mezMid : -mezMid;
           const tx = run.x - z.x, tz = sideZ - z.z, tl = Math.hypot(tx, tz) || 1;
           mx = tx / tl; mz = tz / tl;
-        } else if (Math.sign(z.z) !== Math.sign(run.z) && Math.abs(z.x) < 12 && Math.abs(run.x) < 12) {
-          const sideX = z.x >= 0 ? 15.8 : -15.8;
+        } else if (Math.sign(z.z) !== Math.sign(run.z) && Math.abs(z.x) < wellEdge && Math.abs(run.x) < wellEdge) {
+          const sideX = z.x >= 0 ? mezMid : -mezMid;
           const tx = sideX - z.x, tz = run.z - z.z, tl = Math.hypot(tx, tz) || 1;
           mx = tx / tl; mz = tz / tl;
         } else {
@@ -4826,8 +5193,9 @@
       if (z.isBoss) {
         z.ability -= dt;
         if (z.ability <= 0) {
-          z.ability = 3.8;
-          z.kx += mx * 15; z.kz += mz * 15;
+          z.ability = 4.2;
+          // Heavy unstoppable Romero juggernaut lurch-shove (never fast sprint)
+          z.kx += mx * 6.5; z.kz += mz * 6.5;
         }
       }
 
@@ -4861,10 +5229,10 @@
       z.kz *= Math.max(0, 1 - 9 * dt);
 
       // 2F Balcony Railing Dive: ONLY regular railingDiver zombies on 2F when player is on Floor 1!
-      if (!z.isBoss && z.railingDiver && run.y < 2.2 && z.y >= 3.8) {
+      if (!z.isBoss && z.railingDiver && run.y < 2.2 && z.y >= FLOOR2_Y - 0.8) {
         const railHit = mall.findContactWall(
           nextX, nextZ, z.y, z.rad + 0.08,
-          w => w.isRailing && w.minY >= 4.0 && w.maxY <= 5.8
+          w => w.isRailing2F
         );
         if (railHit) {
           z.fallingFrom2F = true;
@@ -5067,7 +5435,7 @@
         const tz = run.z + Math.cos(sideAng) * desiredDist;
         const dx = tx - b.x, dz = tz - b.z;
         const dist = Math.hypot(dx, dz);
-        if (dist > 18.0 || Math.abs(run.y - b.y) > 4.2) {
+        if (dist > 22.0 || Math.abs(run.y - b.y) > FLOOR2_Y - 1.2) {
           // Catch up gracefully across floors/escalators if player zoomed far away
           const [rx, rz] = mall.resolveWalls(tx, tz, run.y, 0.35);
           b.x = rx; b.z = rz; b.y = mall.sampleFloor(rx, rz, run.y)[0];
@@ -5432,34 +5800,41 @@
     gl.enable(gl.BLEND);
     gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
-    // Elevated Above-Player Twin-Stick Camera (~48 deg pitch, distance ~21.5)
-    let lookX = 0, lookY = 2.6, lookZ = 0;
+    // Dynamic Below-2F Camera (below FLOOR2_Y=8.8 on Floor 1 overhang/wings/stores; breathing room in open Grand Court; elevated on Floor 2!)
+    let lookX = 0, lookY = 3.6, lookZ = 0;
+    let renderCamX = camPos[0], renderCamY = camPos[1], renderCamZ = camPos[2];
     if (gameState === 'menu' || !run) {
-      const a = nowSec * 0.22;
-      camPos = [Math.cos(a) * 38, 28, Math.sin(a) * 38];
+      const a = nowSec * 0.20;
+      camPos = [Math.cos(a) * 58, 36, Math.sin(a) * 58];
+      renderCamX = camPos[0]; renderCamY = camPos[1]; renderCamZ = camPos[2];
+      camState.hiddenEscalators.clear();
+      camState.hiddenFloor2Groups.clear();
     } else {
-      const dist = 21.5;
-      const sx = (Math.random() - 0.5) * run.shake * 0.65;
-      const sy = (Math.random() - 0.5) * run.shake * 0.65;
-      const cp = Math.cos(run.camPitch), sp = Math.sin(run.camPitch);
-      camPos = [
-        run.x + Math.sin(run.camYaw) * dist * cp + sx,
-        Math.max(run.y + 4.0, run.y + 2.2 + sp * dist + sy),
-        run.z + Math.cos(run.camYaw) * dist * cp
-      ];
-      lookX = run.x; lookY = run.y + 1.1; lookZ = run.z;
+      if (!camState.initialized) updateDynamicCamera(0.016, true);
+      const sx = (Math.random() - 0.5) * run.shake * 0.60;
+      const sy = (Math.random() - 0.5) * run.shake * 0.45;
+      renderCamX = camPos[0] + sx;
+      renderCamY = camState.underFloor2
+        ? Math.min(CAMERA_CONFIG.under2FMaxY, camPos[1] + sy)
+        : (camPos[1] + sy);
+      renderCamZ = camPos[2];
+      lookX = camState.lookX; lookY = camState.lookY; lookZ = camState.lookZ;
+      // Refresh explicit sightline occlusion against actual rendered camera position
+      checkCameraSightlineOcclusion([renderCamX, renderCamY, renderCamZ], run.x, run.y, run.z, run.y >= FLOOR2_THRESH);
     }
 
-    const proj = mat4Perspective(56 * Math.PI / 180, w / Math.max(1, h), 0.3, 250);
-    const view = mat4LookAt(camPos[0], camPos[1], camPos[2], lookX, lookY, lookZ);
+    const proj = mat4Perspective(56 * Math.PI / 180, w / Math.max(1, h), 0.3, 380);
+    const view = mat4LookAt(renderCamX, renderCamY, renderCamZ, lookX, lookY, lookZ);
     viewProj = mat4Mul(proj, view);
     invViewProj = mat4Invert(viewProj);
 
     instCount = 0;
 
-    // 1) 2-Story Procedural Shopping Mall Geometry (Glossy Tiles, Neutral Stone Walls, Granite/Steel Trim, Ceiling Light Bars)
+    // 1) 2-Story Procedural Shopping Mall Geometry (with dynamic zero-occlusion culling for escalators & 2F deck/railings!)
     for (let i = 0; i < mall.visuals.length; i++) {
       const v = mall.visuals[i];
+      if (v.escalatorId && camState.hiddenEscalators.has(v.escalatorId)) continue;
+      if (v.floor2OcclGroup && camState.hiddenFloor2Groups.has(v.floor2OcclGroup)) continue;
       const mat = v.mat !== undefined ? v.mat : (v.unlit ? MAT_UNLIT : MAT_ARCH_WALL);
       pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat);
     }
@@ -5470,9 +5845,9 @@
         pushBox(sh.x, 0.25, sh.z, 2.2, 0.5, 2.2, 0.785, 0, 0.35, 0.22, 0.26, MAT_METAL);
       } else {
         const pulse = 1 + Math.sin(nowSec * 5.0) * 0.12;
-        pushBox(sh.x, 0.14, sh.z, 4.4 * pulse, 0.10, 4.4 * pulse, nowSec * 1.1, 0, 1.0, 0.14, 0.24, -0.78);
-        pushBox(sh.x, 1.7 + Math.sin(nowSec * 3.5) * 0.25, sh.z, 1.15, 2.2, 1.15, nowSec * 1.8, 0.35, 1.0, 0.18, 0.28, -1.0);
-        pushBox(sh.x, 7.5, sh.z, 0.55, 15.0, 0.55, nowSec * 0.9, 0, 1.0, 0.12, 0.22, -0.45);
+        pushBox(sh.x, 0.14, sh.z, 4.8 * pulse, 0.10, 4.8 * pulse, nowSec * 1.1, 0, 1.0, 0.14, 0.24, -0.78);
+        pushBox(sh.x, 1.7 + Math.sin(nowSec * 3.5) * 0.25, sh.z, 1.25, 2.4, 1.25, nowSec * 1.8, 0.35, 1.0, 0.18, 0.28, -1.0);
+        pushBox(sh.x, 9.0, sh.z, 0.60, 18.0, 0.60, nowSec * 0.9, 0, 1.0, 0.12, 0.22, -0.45);
       }
     }
 
@@ -5480,11 +5855,12 @@
     for (const d of mall.glassDoors) {
       const pw = d.doorW * 0.5 - 0.06;
       const hpw = pw * 0.5;
+      const dh = d.doorH || 5.2;
       const ang = d.openAnim * 1.68;
       const rattleOff = d.breached ? 0 : Math.sin(nowSec * 36 + d.z) * d.rattle * 0.085;
       // Overhead glowing EXIT / BREACH indicator strip above transom
       const alarmPulse = d.breached ? (0.5 + 0.5 * Math.sin(nowSec * 12.0)) : 1.0;
-      pushBox(d.x - d.dirX * 0.28, 4.72, d.z, 0.28, 0.42, 2.35, 0, 0,
+      pushBox(d.x - d.dirX * 0.30, dh + 0.55, d.z, 0.30, 0.46, 2.8, 0, 0,
         d.breached ? 1.0 : 0.92,
         d.breached ? (0.12 + 0.14 * alarmPulse) : 0.28,
         d.breached ? 0.18 : 0.24, -1.0);
@@ -5499,13 +5875,13 @@
         const cz = hz + dirPz * hpw;
         const ry = Math.atan2(dirPx, dirPz);
         // Top aluminum rail & bottom kick-plate
-        pushBox(cx, 3.98, cz, 0.18, 0.22, pw, ry, 0, 0.72, 0.76, 0.82, MAT_METAL);
-        pushBox(cx, 0.24, cz, 0.18, 0.48, pw, ry, 0, 0.62, 0.66, 0.72, MAT_METAL);
+        pushBox(cx, dh - 0.36, cz, 0.20, 0.24, pw, ry, 0, 0.72, 0.76, 0.82, MAT_METAL);
+        pushBox(cx, 0.26, cz, 0.20, 0.52, pw, ry, 0, 0.62, 0.66, 0.72, MAT_METAL);
         // Outer hinge stile & inner meeting stile
-        pushBox(cx - dirPx * (hpw - 0.10), 2.10, cz - dirPz * (hpw - 0.10), 0.18, 4.10, 0.20, ry, 0, 0.70, 0.74, 0.80, MAT_METAL);
-        pushBox(cx + dirPx * (hpw - 0.10), 2.10, cz + dirPz * (hpw - 0.10), 0.18, 4.10, 0.20, ry, 0, 0.70, 0.74, 0.80, MAT_METAL);
+        pushBox(cx - dirPx * (hpw - 0.10), dh * 0.48, cz - dirPz * (hpw - 0.10), 0.20, dh - 0.24, 0.22, ry, 0, 0.70, 0.74, 0.80, MAT_METAL);
+        pushBox(cx + dirPx * (hpw - 0.10), dh * 0.48, cz + dirPz * (hpw - 0.10), 0.20, dh - 0.24, 0.22, ry, 0, 0.70, 0.74, 0.80, MAT_METAL);
         // Horizontal brushed aluminum crash push-bar
-        pushBox(cx, 1.48, cz, 0.28, 0.15, pw - 0.42, ry, 0, 0.86, 0.90, 0.95, MAT_METAL);
+        pushBox(cx, 1.56, cz, 0.28, 0.16, pw - 0.46, ry, 0, 0.86, 0.90, 0.95, MAT_METAL);
       }
 
       // Visible Banging Horde packed right behind the closed glass doors!
@@ -5516,18 +5892,18 @@
           const b = d.bangers[bi];
           const s = b.scale;
           const lunge = Math.pow(Math.max(0, Math.sin(nowSec * b.spd + b.phase)), 3);
-          const wob = Math.sin(nowSec * (b.spd * 0.8) + b.phase) * 0.20;
-          const hop = lunge * 0.14 * s;
+          const wob = Math.sin(nowSec * (b.spd * 0.8) + b.phase) * 0.24;
+          const hop = lunge * 0.12 * s;
           const bx = d.x + d.dirX * (b.offX - lunge * 0.46);
-          const bz = d.z + b.offZ + Math.sin(nowSec * 2.4 + b.phase) * 0.12;
+          const bz = d.z + b.offZ + Math.sin(nowSec * 1.8 + b.phase) * 0.12;
           // Grounded dark contact shadow
           pushBox(bx, 0.055, bz, 1.0 * s, 0.024, 1.0 * s, 0.785, 0, 0.05, 0.07, 0.12, -0.44);
           // Body (grounded mall-shopper clothes) & sage-olive Zombieville head
           pushBox(bx, 0.62 * s + hop, bz, 0.70 * s, 0.90 * s, 0.46 * s, yawIn, wob, b.col[0], b.col[1], b.col[2], 1);
           pushBox(bx, 1.36 * s + hop, bz, 0.62 * s, 0.60 * s, 0.62 * s, yawIn, wob * 0.6, 0.42, 0.62, 0.38, 1);
           // Raised arms slamming forward against the glass!
-          const armFwd = (0.44 + lunge * 0.22) * s;
-          pushBox(bx + sinY * armFwd, (1.02 + lunge * 0.28) * s + hop, bz + cosY * armFwd, 0.88 * s, 0.22 * s, 0.62 * s, yawIn, wob, 0.42, 0.62, 0.38, 1);
+          const armFwd = (0.46 + lunge * 0.22) * s;
+          pushBox(bx + sinY * armFwd, (1.02 + lunge * 0.26) * s + hop, bz + cosY * armFwd, 0.88 * s, 0.22 * s, 0.62 * s, yawIn, wob, 0.42, 0.62, 0.38, 1);
           // Dark comic eye sockets staring straight through the glass
           const efX = sinY * 0.315 * s, efZ = cosY * 0.315 * s;
           const esX = cosY * 0.145 * s, esZ = -sinY * 0.145 * s;
@@ -5544,17 +5920,18 @@
       const alongX = sh.axis === 'x';
       const ryBase = alongX ? 0 : Math.PI * 0.5;
       const halfW = sh.width * 0.5;
+      const shH = sh.height || 6.2;
 
       // Vertical brushed-steel guide rails (remain mounted in jambs even after shutter is blown open)
       if (alongX) {
-        pushBox(sh.cx - halfW + 0.08, 2.2, sh.cz, 0.24, 4.4, 0.62, 0, 0, 0.28, 0.32, 0.38, MAT_METAL);
-        pushBox(sh.cx + halfW - 0.08, 2.2, sh.cz, 0.24, 4.4, 0.62, 0, 0, 0.28, 0.32, 0.38, MAT_METAL);
+        pushBox(sh.cx - halfW + 0.08, shH * 0.5, sh.cz, 0.26, shH, 0.68, 0, 0, 0.28, 0.32, 0.38, MAT_METAL);
+        pushBox(sh.cx + halfW - 0.08, shH * 0.5, sh.cz, 0.26, shH, 0.68, 0, 0, 0.28, 0.32, 0.38, MAT_METAL);
       } else {
-        pushBox(sh.cx, 2.2, sh.cz - halfW + 0.08, 0.62, 4.4, 0.24, 0, 0, 0.28, 0.32, 0.38, MAT_METAL);
-        pushBox(sh.cx, 2.2, sh.cz + halfW - 0.08, 0.62, 4.4, 0.24, 0, 0, 0.28, 0.32, 0.38, MAT_METAL);
+        pushBox(sh.cx, shH * 0.5, sh.cz - halfW + 0.08, 0.68, shH, 0.26, 0, 0, 0.28, 0.32, 0.38, MAT_METAL);
+        pushBox(sh.cx, shH * 0.5, sh.cz + halfW - 0.08, 0.68, shH, 0.26, 0, 0, 0.28, 0.32, 0.38, MAT_METAL);
       }
       // Overhead steel shutter drum housing
-      pushBox(sh.cx, 4.28, sh.cz, sh.width + 0.26, 0.46, 0.72, ryBase, 0, 0.23, 0.26, 0.32, MAT_METAL);
+      pushBox(sh.cx, shH - 0.24, sh.cz, sh.width + 0.28, 0.52, 0.78, ryBase, 0, 0.23, 0.26, 0.32, MAT_METAL);
 
       if (!sh.broken) {
         const hpFrac = Math.max(0, sh.hp / sh.maxHp);
@@ -5565,30 +5942,32 @@
 
         // Subtle glowing amber hazard bar at the top of the intact shutter
         const pGlow = 0.86 + 0.14 * Math.sin(nowSec * 4.5 + sh.cx);
-        pushBox(sh.cx + ox, 3.98, sh.cz + oz, sh.width - 0.14, 0.15, 0.50, ryBase, 0,
+        pushBox(sh.cx + ox, shH - 0.58, sh.cz + oz, sh.width - 0.14, 0.18, 0.54, ryBase, 0,
           1.0, Math.min(1, 0.72 * pGlow + f * 0.28), Math.min(1, 0.10 + f * 0.85), MAT_UNLIT);
 
-        // 9 corrugated horizontal metallic steel slats (buckling <65% HP, blown-out gaps <30% HP, bright white hit flash!)
-        for (let si = 0; si < 9; si++) {
-          if (hpFrac < 0.30 && (si === 2 || si === 5 || si === 7)) continue;
+        // 11 corrugated horizontal metallic steel slats spanning scaled doorway height
+        const slatCount = 11;
+        const slatStep = (shH - 1.0) / slatCount;
+        for (let si = 0; si < slatCount; si++) {
+          if (hpFrac < 0.30 && (si === 2 || si === 5 || si === 8)) continue;
           const baseV = (si % 2 === 0) ? 0.56 : 0.42;
-          const ribThick = (si % 2 === 0) ? 0.36 : 0.24;
+          const ribThick = (si % 2 === 0) ? 0.38 : 0.26;
           let slatW = sh.width - 0.32;
-          let slatH = 0.36;
+          let slatH = slatStep * 0.88;
           let tilt = 0;
           let shiftAlong = 0;
           let dark = 1.0;
 
-          if (hpFrac < 0.65 && (si === 3 || si === 6)) {
+          if (hpFrac < 0.65 && (si === 3 || si === 7)) {
             tilt = (si === 3) ? 0.075 : -0.085;
             slatW *= 0.86;
-            shiftAlong = (si === 3) ? -0.22 : 0.22;
+            shiftAlong = (si === 3) ? -0.26 : 0.26;
             dark = 0.78;
           }
           if (hpFrac < 0.30) {
             tilt += ((si % 2 === 0) ? 1 : -1) * 0.11;
-            slatW *= (si === 4) ? 0.72 : 0.90;
-            slatH = 0.30;
+            slatW *= (si === 5) ? 0.72 : 0.90;
+            slatH *= 0.82;
             dark = 0.66;
           }
 
@@ -5598,12 +5977,12 @@
           const mat = f > 0.52 ? MAT_UNLIT : MAT_METAL;
           const sxPos = sh.cx + ox + (alongX ? shiftAlong : 0);
           const szPos = sh.cz + oz + (alongX ? 0 : shiftAlong);
-          pushBox(sxPos, 0.38 + si * 0.405, szPos, slatW, slatH, ribThick, ryBase, tilt, r, g, b, mat);
+          pushBox(sxPos, 0.42 + si * slatStep, szPos, slatW, slatH, ribThick, ryBase, tilt, r, g, b, mat);
         }
 
         // Heavy steel bottom lock bar
         if (hpFrac >= 0.30) {
-          pushBox(sh.cx + ox, 0.13, sh.cz + oz, sh.width - 0.24, 0.18, 0.44, ryBase, 0,
+          pushBox(sh.cx + ox, 0.14, sh.cz + oz, sh.width - 0.24, 0.20, 0.48, ryBase, 0,
             0.25 + 0.75 * f, 0.27 + 0.73 * f, 0.31 + 0.69 * f, MAT_METAL);
         }
       }
@@ -5955,16 +6334,20 @@
         }
       }
 
-      // 3) GPU-Instanced Zombies (Zombieville 3D sage-olive skin, comic eye sockets, stumble pitch & 2F head-over-heels tumble!)
+      // 3) GPU-Instanced George A. Romero Shambling Zombies (heavier side-to-side lurch, uneven foot-drag bob, forward-reaching arms & 2F plunge!)
+      const gaitCfg = ROMERO_ZOMBIE_CONFIG.gait;
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
         const s = z.scale;
         const isFalling = !!z.fallingFrom2F;
         const isStumbling = !isFalling && z.stumbleTimer > 0;
+        const limp = Math.sin(z.phase) + 0.36 * Math.sin(z.phase * 2.0 + 0.65);
         const wob = isFalling
           ? Math.sin((z.tumbleAngle || 0) * 1.3) * 0.65
-          : (isStumbling ? Math.sin(z.phase * 1.4) * 0.42 : Math.sin(z.phase) * 0.18);
-        const hop = isFalling ? 0 : Math.abs(Math.sin(z.phase)) * (isStumbling ? 0.22 : 0.16) * s;
+          : (isStumbling ? Math.sin(z.phase * 1.4) * 0.44 : limp * gaitCfg.swayAmp);
+        const dragBob = Math.max(0, Math.sin(z.phase) * 0.65 + Math.sin(z.phase * 2.0) * 0.35);
+        const hop = isFalling ? 0 : (isStumbling ? Math.abs(Math.sin(z.phase)) * 0.22 : dragBob * gaitCfg.dragBobAmp) * s;
+        const shambleLean = gaitCfg.lurchPitch + Math.sin(z.phase) * 0.04;
         const pitchX = isFalling
           ? (z.tumbleAngle || 0)
           : (isStumbling ? (0.44 + Math.sin(z.phase * 1.2) * 0.22) : 0);
@@ -5981,35 +6364,41 @@
         const distManh = Math.abs(z.x - run.x) + Math.abs(z.z - run.z);
 
         // Subtle dark contact shadow disc under nearby zombies & bosses (projects onto floor below while airborne!)
-        if (z.isBoss || isFalling || distManh < 36) {
+        if (z.isBoss || isFalling || distManh < 42) {
           const shFloor = isFalling ? mall.sampleFloor(z.x, z.z, Math.min(1.4, z.y))[0] : z.y;
-          const shScale = isFalling ? Math.max(0.45, 1.0 - Math.max(0, z.y - shFloor) * 0.11) : 1.0;
+          const shScale = isFalling ? Math.max(0.45, 1.0 - Math.max(0, z.y - shFloor) * 0.07) : 1.0;
           pushBox(z.x, shFloor + 0.055, z.z, 1.05 * s * shScale, 0.024, 1.05 * s * shScale, 0.785, 0, 0.05, 0.07, 0.12, -0.44);
         }
 
         if (pitchX === 0) {
-          pushBox(z.x, z.y + 0.62 * s + hop, z.z, 0.70 * s, 0.90 * s, 0.46 * s, yaw, wob, br, bg, bb, 1);
-          pushBox(z.x, z.y + 1.36 * s + hop, z.z, 0.62 * s, 0.60 * s, 0.62 * s, yaw, wob * 0.7, hr, hg, hb, 1);
-          if (z.isBoss || distManh < 28) {
-            const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-            const ax = sinY * 0.42 * s, az = cosY * 0.42 * s;
-            pushBox(z.x + ax, z.y + 0.90 * s + hop, z.z + az, 0.88 * s, 0.22 * s, 0.58 * s, yaw, wob, hr, hg, hb, 1);
+          const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+          // Hunched Romero torso & forward-tilted head
+          pushBox(z.x + sinY * 0.04 * s, z.y + 0.62 * s + hop, z.z + cosY * 0.04 * s, 0.70 * s, 0.90 * s, 0.46 * s, yaw, wob, br, bg, bb, 1, shambleLean);
+          pushBox(z.x + sinY * 0.10 * s, z.y + 1.35 * s + hop, z.z + cosY * 0.10 * s, 0.62 * s, 0.60 * s, 0.62 * s, yaw, wob * 0.75, hr, hg, hb, 1, shambleLean * 0.65);
+          if (z.isBoss || distManh < 34) {
+            // Outstretched alternating Romero reaching arms
+            const armReach = gaitCfg.armReachFwd * s;
+            const reachAlt = Math.sin(z.phase) * 0.09 * s;
+            const armLatX = cosY * 0.36 * s, armLatZ = -sinY * 0.36 * s;
+            const lFwd = armReach + reachAlt, rFwd = armReach - reachAlt;
+            pushBox(z.x + sinY * lFwd + armLatX, z.y + (0.94 + Math.sin(z.phase) * 0.04) * s + hop, z.z + cosY * lFwd + armLatZ, 0.22 * s, 0.21 * s, 0.66 * s, yaw, wob * 0.8, hr, hg, hb, 1, -0.10);
+            pushBox(z.x + sinY * rFwd - armLatX, z.y + (0.94 - Math.sin(z.phase) * 0.04) * s + hop, z.z + cosY * rFwd - armLatZ, 0.22 * s, 0.21 * s, 0.66 * s, yaw, wob * 0.8, hr, hg, hb, 1, -0.10);
             // Dark comic eye sockets (with intense glowing amber-red glint on bosses)
-            const efX = sinY * 0.315 * s, efZ = cosY * 0.315 * s;
+            const efX = sinY * 0.41 * s, efZ = cosY * 0.41 * s;
             const esX = cosY * 0.145 * s, esZ = -sinY * 0.145 * s;
-            const eyeY = z.y + 1.40 * s + hop;
+            const eyeY = z.y + 1.39 * s + hop;
             const eyeSz = (z.isBoss ? 0.145 : 0.13) * s;
             const er = z.isBoss ? 0.18 : 0.06, eg = 0.07, eb = 0.10;
-            pushBox(z.x + efX + esX, eyeY, z.z + efZ + esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.7, er, eg, eb, -1);
-            pushBox(z.x + efX - esX, eyeY, z.z + efZ - esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.7, er, eg, eb, -1);
+            pushBox(z.x + efX + esX, eyeY, z.z + efZ + esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.75, er, eg, eb, -1);
+            pushBox(z.x + efX - esX, eyeY, z.z + efZ - esZ, eyeSz, eyeSz, 0.06 * s, yaw, wob * 0.75, er, eg, eb, -1);
             if (z.isBoss) {
-              const pfX = sinY * 0.35 * s, pfZ = cosY * 0.35 * s;
+              const pfX = sinY * 0.45 * s, pfZ = cosY * 0.45 * s;
               pushBox(z.x + pfX + esX, eyeY, z.z + pfZ + esZ, 0.06 * s, 0.06 * s, 0.04 * s, yaw, 0, 1.0, 0.32, 0.16, -1);
               pushBox(z.x + pfX - esX, eyeY, z.z + pfZ - esZ, 0.06 * s, 0.06 * s, 0.04 * s, yaw, 0, 1.0, 0.32, 0.16, -1);
             }
           }
           if (z.isBoss) {
-            pushBox(z.x, z.y + 1.84 * s + hop, z.z, 0.80 * s, 0.38 * s, 0.80 * s, yaw, 0, 1.0, 0.84, 0.16, -1);
+            pushBox(z.x + sinY * 0.10 * s, z.y + 1.84 * s + hop, z.z + cosY * 0.10 * s, 0.80 * s, 0.38 * s, 0.80 * s, yaw, 0, 1.0, 0.84, 0.16, -1);
           }
         } else {
           // Clumsy forward-pitch stumble or wild head-over-heels 2F plunge rotated cohesively around center of mass!
@@ -6023,8 +6412,8 @@
           };
           pushPart(0, -0.23 * s, 0, 0.70 * s, 0.90 * s, 0.46 * s, wob, br, bg, bb, 1);
           pushPart(0,  0.51 * s, 0, 0.62 * s, 0.60 * s, 0.62 * s, wob * 0.7, hr, hg, hb, 1);
-          if (isFalling || distManh < 28) {
-            pushPart(0, 0.05 * s, 0.42 * s, 0.88 * s, 0.22 * s, 0.58 * s, wob, hr, hg, hb, 1);
+          if (isFalling || distManh < 34) {
+            pushPart(0, 0.05 * s, 0.46 * s, 0.88 * s, 0.22 * s, 0.62 * s, wob, hr, hg, hb, 1);
             pushPart( 0.145 * s, 0.55 * s, 0.315 * s, 0.13 * s, 0.13 * s, 0.06 * s, wob * 0.7, 0.06, 0.07, 0.10, -1);
             pushPart(-0.145 * s, 0.55 * s, 0.315 * s, 0.13 * s, 0.13 * s, 0.06 * s, wob * 0.7, 0.06, 0.07, 0.10, -1);
           }
@@ -6210,29 +6599,32 @@
     // 8) Translucent Reflective Architectural Glass (2F Mezzanine Balcony Railings, Escalator Glass, Fountain Water & Double Glass Doors)
     for (let i = 0; i < mall.glassVisuals.length; i++) {
       const gv = mall.glassVisuals[i];
+      if (gv.escalatorId && camState.hiddenEscalators.has(gv.escalatorId)) continue;
+      if (gv.floor2OcclGroup && camState.hiddenFloor2Groups.has(gv.floor2OcclGroup)) continue;
       pushBox(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, gv.col[0], gv.col[1], gv.col[2], gv.mat);
     }
     if (mall.fountain) {
       const fn = mall.fountain;
-      // Animated shimmering surface ripples across the blue fountain basin
-      const ripA = 1.65 + Math.sin(nowSec * 3.1) * 0.45;
-      const ripB = 2.75 + Math.cos(nowSec * 2.4) * 0.40;
+      // Animated shimmering surface ripples across the enlarged blue fountain basin
+      const ripA = 2.55 + Math.sin(nowSec * 3.1) * 0.65;
+      const ripB = 4.35 + Math.cos(nowSec * 2.4) * 0.58;
       pushBox(fn.cx, fn.waterY + 0.075, fn.cz, ripA, 0.025, ripA, nowSec * 0.25, 0, 0.56, 0.92, 1.0, -0.32);
       pushBox(fn.cx, fn.waterY + 0.065, fn.cz, ripB, 0.020, ripB, -nowSec * 0.18, 0, 0.40, 0.86, 1.0, -0.22);
       // Sparkling central water plume & dancing water droplets
-      const jetH = 0.72 + Math.sin(nowSec * 8.5) * 0.12;
-      pushBox(fn.cx, 0.60 + jetH * 0.5, fn.cz, 0.22, jetH, 0.22, nowSec * 2.2, 0, 0.68, 0.94, 1.0, -0.58);
+      const jetH = 1.05 + Math.sin(nowSec * 8.5) * 0.16;
+      pushBox(fn.cx, 0.64 + jetH * 0.5, fn.cz, 0.28, jetH, 0.28, nowSec * 2.2, 0, 0.68, 0.94, 1.0, -0.58);
       for (let d = 0; d < 4; d++) {
         const a = nowSec * 2.6 + d * (Math.PI * 0.5);
         const dropT = (nowSec * 2.2 + d * 0.25) % 1.0;
-        const dr = 0.22 + dropT * 0.95;
-        const dy = 0.62 + 0.78 * (1 - (2 * dropT - 1) * (2 * dropT - 1));
-        pushBox(fn.cx + Math.cos(a) * dr, dy, fn.cz + Math.sin(a) * dr, 0.12, 0.12, 0.12, a, 0, 0.78, 0.96, 1.0, -0.72);
+        const dr = 0.30 + dropT * 1.45;
+        const dy = 0.68 + 0.96 * (1 - (2 * dropT - 1) * (2 * dropT - 1));
+        pushBox(fn.cx + Math.cos(a) * dr, dy, fn.cz + Math.sin(a) * dr, 0.14, 0.14, 0.14, a, 0, 0.78, 0.96, 1.0, -0.72);
       }
     }
     for (const d of mall.glassDoors) {
       const pw = d.doorW * 0.5 - 0.06;
       const hpw = pw * 0.5;
+      const dh = d.doorH || 5.2;
       const ang = d.openAnim * 1.68;
       const rattleOff = d.breached ? 0 : Math.sin(nowSec * 36 + d.z) * d.rattle * 0.085;
       for (const side of [-1, 1]) {
@@ -6244,9 +6636,9 @@
         const cz = hz + dirPz * hpw;
         const ry = Math.atan2(dirPx, dirPz);
         // Translucent reflective mall glass pane (keeps banging horde crisp & visible behind the glass!)
-        pushBox(cx, 2.18, cz, 0.07, 3.48, pw - 0.34, ry, 0, 0.56, 0.82, 0.96, MAT_GLASS - 0.32);
+        pushBox(cx, dh * 0.49, cz, 0.07, dh - 1.0, pw - 0.36, ry, 0, 0.56, 0.82, 0.96, MAT_GLASS - 0.32);
         // Crisp glass sheen highlight strip
-        pushBox(cx + dirPx * 0.35, 2.25, cz + dirPz * 0.35, 0.09, 3.10, 0.24, ry, 0, 0.88, 0.97, 1.0, -0.18);
+        pushBox(cx + dirPx * 0.38, dh * 0.50, cz + dirPz * 0.38, 0.09, dh - 1.4, 0.26, ry, 0, 0.88, 0.97, 1.0, -0.18);
       }
     }
 
@@ -6289,7 +6681,7 @@
     // Single GPU Instanced Draw Call!
     gl.useProgram(prog);
     gl.uniformMatrix4fv(uViewProjLoc, false, viewProj);
-    gl.uniform3fv(uCamPosLoc, camPos);
+    gl.uniform3f(uCamPosLoc, renderCamX, renderCamY, renderCamZ);
     if (run && run.muzzleFlash > 0.005) {
       gl.uniform4f(uFlashLightLoc, run.muzzlePos[0], run.muzzlePos[1], run.muzzlePos[2], run.muzzleFlash);
     } else {
@@ -6326,9 +6718,9 @@
       // Store & Anchor Store Marquee Signs
       fxCtx.textAlign = 'center';
       for (const s of mall.stores) {
-        const maxD = s.isAnchor ? 48 : (s.isGated ? 36 : 28);
+        const maxD = s.isAnchor ? 64 : (s.isGated ? 46 : 36);
         if (Math.hypot(s.doorX - run.x, s.doorZ - run.z) > maxD) continue;
-        const pt = projectToScreen(s.doorX, s.isAnchor ? 8.3 : 5.3, s.doorZ);
+        const pt = projectToScreen(s.doorX, s.isAnchor ? 9.6 : 6.9, s.doorZ);
         if (!pt) continue;
         fxCtx.font = s.isAnchor ? '900 14px system-ui, sans-serif' : (s.isGated ? '900 12px system-ui, sans-serif' : '900 11px system-ui, sans-serif');
         let label = s.isAnchor ? `★ ${s.name} ★` : s.name;
@@ -6349,12 +6741,12 @@
         fxCtx.fillText(label, pt[0], pt[1]);
       }
 
-      // Gated Store Destructible Security Shutter Health Bars (nearby <24 units or recently shot!)
+      // Gated Store Destructible Security Shutter Health Bars (nearby <30 units or recently shot!)
       for (const sh of mall.shutters) {
         if (sh.broken) continue;
         const distS = Math.hypot(sh.cx - run.x, sh.cz - run.z);
-        if (distS > 24 && sh.recentHitTimer <= 0) continue;
-        const pt = projectToScreen(sh.cx, 3.85, sh.cz);
+        if (distS > 30 && sh.recentHitTimer <= 0) continue;
+        const pt = projectToScreen(sh.cx, 5.1, sh.cz);
         if (!pt) continue;
         const hpPct = Math.max(0, Math.min(1, sh.hp / sh.maxHp));
         fxCtx.font = '900 11px system-ui, sans-serif';
@@ -6707,11 +7099,13 @@
     mapCtx.fillStyle = '#0b0f1b';
     mapCtx.fillRect(0, 0, mw, mh);
 
-    // 2F Mezzanine Balcony Ring highlight
+    // 2F Mezzanine Balcony Ring highlight (scaled proportionally to wellHalf=18 & mezOuter=31!)
     mapCtx.strokeStyle = loc.floor === '2F' ? 'rgba(167,139,250,0.75)' : 'rgba(148,163,184,0.32)';
-    mapCtx.lineWidth = 6;
-    const m0 = toX(-16), m1 = toX(16);
-    mapCtx.strokeRect(m0, toY(-16), m1 - m0, toY(16) - toY(-16));
+    const mezMid = (mall.wellHalf + mall.mezOuter) * 0.5;
+    const mezBandW = Math.max(4, ((mall.mezOuter - mall.wellHalf) / (ext * 2)) * mw);
+    mapCtx.lineWidth = mezBandW;
+    const m0 = toX(-mezMid), m1 = toX(mezMid);
+    mapCtx.strokeRect(m0, toY(-mezMid), m1 - m0, toY(mezMid) - toY(-mezMid));
 
     // Store & Anchor Store interiors
     for (const s of mall.stores) {
@@ -7072,7 +7466,10 @@
       const dx = e.clientX - lastDragX, dy = e.clientY - lastDragY;
       lastDragX = e.clientX; lastDragY = e.clientY;
       run.camYaw -= dx * 0.0065;
-      run.camPitch = Math.max(0.45, Math.min(1.22, run.camPitch + dy * 0.0055));
+      run.camPitchOffset = Math.max(
+        CAMERA_CONFIG.pitchOffsetMin,
+        Math.min(CAMERA_CONFIG.pitchOffsetMax, (run.camPitchOffset || 0) + dy * 0.0045)
+      );
     }
   });
   glCanvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -7188,6 +7585,59 @@
     return spawnSegwayAt(x, z, charge, opts);
   }
 
+  function debugGetMallDimensions() {
+    return {
+      halfExtent: mall.halfExtent,
+      floor2Y: mall.floor2Y,
+      wellHalf: mall.wellHalf,
+      mezOuter: mall.mezOuter,
+      wingHalfW: mall.wingHalfW,
+      navCellSize: mall.cellSize,
+      navGridW: mall.gridW,
+      navGridH: mall.gridH
+    };
+  }
+
+  function debugGetCameraState() {
+    return {
+      pos: [camPos[0], camPos[1], camPos[2]],
+      lookAt: [camState.lookX, camState.lookY, camState.lookZ],
+      yaw: run ? run.camYaw : 0,
+      pitch: camState.pitch,
+      pitchDeg: +(camState.pitch * 180 / Math.PI).toFixed(2),
+      dist: camState.dist,
+      underFloor2: !!camState.underFloor2,
+      zone: camState.zone,
+      occludedEscalators: Array.from(camState.blockingEscalators),
+      hiddenEscalators: Array.from(camState.hiddenEscalators),
+      hiddenFloor2Groups: Array.from(camState.hiddenFloor2Groups),
+      segwayZoom: camState.segwayZoom
+    };
+  }
+
+  function debugGetZombieSpeeds() {
+    const sample = zombies.slice(0, 40).map(z => ({
+      kind: z.kind,
+      isBoss: !!z.isBoss,
+      spd: z.spd
+    }));
+    let minSpd = Infinity, maxSpd = 0, sum = 0;
+    for (let i = 0; i < zombies.length; i++) {
+      const sp = zombies[i].spd;
+      if (sp < minSpd) minSpd = sp;
+      if (sp > maxSpd) maxSpd = sp;
+      sum += sp;
+    }
+    return {
+      count: zombies.length,
+      min: zombies.length ? minSpd : 0,
+      max: zombies.length ? maxSpd : 0,
+      avg: zombies.length ? +(sum / zombies.length).toFixed(2) : 0,
+      sample,
+      config: ROMERO_ZOMBIE_CONFIG
+    };
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
@@ -7203,6 +7653,11 @@
     getSplatDecals: () => splatDecals,
     getXpGems: () => xpGems,
     getGameState: () => gameState,
+    getMallDimensions: debugGetMallDimensions,
+    getCameraState: debugGetCameraState,
+    getZombieSpeeds: debugGetZombieSpeeds,
+    updateDynamicCamera,
+    renderScene,
     startRun,
     spawnZombie,
     spawnMiniboss,
@@ -7237,6 +7692,9 @@
     NANOTECH_CONFIG,
     CHEST_LOOT_CONFIG,
     SEGWAY_CONFIG,
+    MALL_SCALE_CONFIG,
+    CAMERA_CONFIG,
+    ROMERO_ZOMBIE_CONFIG,
     CHARACTERS
   };
 
