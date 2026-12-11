@@ -740,6 +740,19 @@ namespace LetThemEat.UI
                 }
             }
 
+            // Mall Bathrooms (Restroom) alcoves tint
+            if (_gm.Mall.Bathrooms != null)
+            {
+                Color bathTint = new Color(0.145f, 0.800f, 0.969f, 0.30f);
+                for (int i = 0; i < _gm.Mall.Bathrooms.Count; i++)
+                {
+                    var b = _gm.Mall.Bathrooms[i];
+                    float bx0 = ToX(b.BoundsXZ.xMin), bx1 = ToX(b.BoundsXZ.xMax);
+                    float by0 = ToY(b.BoundsXZ.yMax), by1 = ToY(b.BoundsXZ.yMin);
+                    DrawRect(new Rect(bx0, by0, Mathf.Max(3f, bx1 - bx0), Mathf.Max(3f, by1 - by0)), bathTint);
+                }
+            }
+
             // Mall Walls
             if (_gm.Mall.Walls != null)
             {
@@ -751,6 +764,21 @@ namespace LetThemEat.UI
                     float x0 = ToX(wall.MinX), x1 = ToX(wall.MaxX);
                     float y0 = ToY(wall.MaxZ), y1 = ToY(wall.MinZ);
                     DrawRect(new Rect(x0, y0, Mathf.Max(1.5f, x1 - x0), Mathf.Max(1.5f, y1 - y0)), wallCol);
+                }
+            }
+
+            // 4 Full-Width Exterior Glass Entrance Doors (cyan when sealed, red when breached)
+            if (_gm.Mall.GlassDoors != null)
+            {
+                for (int i = 0; i < _gm.Mall.GlassDoors.Count; i++)
+                {
+                    var d = _gm.Mall.GlassDoors[i];
+                    float dx = ToX(d.DoorCenter.x);
+                    float dy = ToY(d.DoorCenter.z);
+                    bool horiz = Mathf.Abs(d.InwardNormal.z) > 0.5f;
+                    float dw = horiz ? 7f : 3f;
+                    float dh = horiz ? 3f : 7f;
+                    DrawRect(new Rect(dx - dw * 0.5f, dy - dh * 0.5f, dw, dh), d.IsOpen ? ColRed : ColCyan);
                 }
             }
 

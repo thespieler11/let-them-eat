@@ -825,12 +825,13 @@ namespace LetThemEat.Horde
             }
 
             // Zone-aware ring around the player's current mall wing/zone so crowds steadily close in!
-            for (int tries = 0; tries < 10; tries++)
+            for (int tries = 0; tries < 14; tries++)
             {
                 float angle = UnityEngine.Random.value * Mathf.PI * 2f;
                 float dist = UnityEngine.Random.Range(minR, maxR);
                 Vector3 candidate = new Vector3(pPos.x + Mathf.Cos(angle) * dist, 0f, pPos.z + Mathf.Sin(angle) * dist);
                 Vector2 resolved = _mall.ResolveWallsXZ(candidate.x, candidate.z, 0.8f, 0f);
+                if (!_mall.IsPointInsideMallInterior(resolved.x, resolved.y, -0.5f)) continue;
                 float dx = resolved.x - pPos.x;
                 float dz = resolved.y - pPos.z;
                 if (dx * dx + dz * dz > 16f * 16f)

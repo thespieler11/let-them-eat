@@ -621,7 +621,10 @@
     navCellSize: 3.6            // ~109x109 fast flow-field nav grid across 392x392
   };
 
-  // DYNAMIC BELOW-2F CAMERA CONFIG (smooth damped boom, below 2F overhang, lead-ahead & Segway zoom-out)
+  const MALL_LAYOUT_TYPES = ['LONG_SPINE', 'H_MALL', 'ASYM_CROSS'];
+  const STORE_SHAPES = ['l_shape', 'recessed_entry', 'wide_flagship', 'deep_aisle'];
+
+  // DYNAMIC BELOW-2F CAMERA CONFIG (facing auto-follow, backpedal guard, below 2F overhang, lead-ahead & Segway zoom-out)
   const CAMERA_CONFIG = {
     under2FMaxY: 7.65,          // Strictly <= FLOOR2_Y - 1.1 (7.7u) below 8.8u 2F deck
     under2FMinY: 5.8,
@@ -645,7 +648,12 @@
     wallPullbackMargin: 0.85,
     minPullbackDist: 5.2,
     pitchOffsetMin: -0.14,
-    pitchOffsetMax: 0.18
+    pitchOffsetMax: 0.18,
+    cameraFollowFacing: true,   // Dynamically orbit camYaw behind player facing/movement direction
+    facingFollowSpeed: 2.4,     // Exponential damping rate (2.2–2.8 rad/s)
+    backpedalDotThreshold: -0.55, // Hold yaw when kiting zombies backward (dot(moveDir, camFwd) < -0.55)
+    manualOverrideHoldSec: 2.0, // Pause auto-follow for ~2.0s after Q/E or RMB-drag
+    storeOcclusionGraceSec: 0.12 // Anti-flicker hysteresis grace window for store cutaway
   };
 
   // GEORGE A. ROMERO (DAWN OF THE DEAD) SLOW SHAMBLING ZOMBIES CONFIG — NO FAST SPRINTERS!
@@ -1066,18 +1074,25 @@
   class MallWorld {
     constructor() {
       this.seed = 1998;
+      this.layoutType = 'LONG_SPINE';
       this.halfExtent = MALL_SCALE_CONFIG.halfExtent;
       this.floor2Y = MALL_SCALE_CONFIG.floor2Y;
       this.wellHalf = MALL_SCALE_CONFIG.wellHalf;
       this.mezOuter = MALL_SCALE_CONFIG.mezOuter;
       this.wingHalfW = MALL_SCALE_CONFIG.wingHalfW;
-      this.walls = [];       // { minX, maxX, minZ, maxZ, minY, maxY, col, floor }
-      this.visuals = [];     // static opaque/emissive boxes { x,y,z, sx,sy,sz, ry, rz, col, unlit, mat, escalatorId?, floor2OcclGroup? }
+      this.walls = [];       // { minX, maxX, minZ, maxZ, minY, maxY, col, floor, cutawayStoreId? }
+      this.visuals = [];     // static opaque/emissive boxes { x,y,z, sx,sy,sz, ry, rz, col, unlit, mat, escalatorId?, floor2OcclGroup?, cutawayStoreId?, cutawayAlways? }
       this.glassVisuals = [];// static translucent architectural glass boxes drawn in transparent pass
       this.ramps = [];       // { minX, maxX, minZ, maxZ, lowY, highY, dir } dir: 'flat'|'x+'|'x-'|'z+'|'z-'
       this.escalators = [];  // { id, minX, maxX, minZ, maxZ, lowY, highY, dir } for dynamic sightline occlusion
       this.floor2Occluders = []; // { group, minX, maxX, minZ, maxZ, minY, maxY } for 2F overhang occlusion
-      this.stores = [];      // { name, archetype, minX, maxX, minZ, maxZ, chestX, chestY, chestZ, chests, doorX, doorZ, col, isAnchor, isGated, floor, lightProfile, lightX, lightZ, lightRadius, lightWarmth }
+      this.storeOccluders = [];  // { storeId, minX, maxX, minZ, maxZ, isSmall, pieces: [{ minX, maxX, minY, maxY, minZ, maxZ, wallRole }] }
+      this.stores = [];      // { storeId, shape, name, archetype, minX, maxX, minZ, maxZ, rects, chestX, chestY, chestZ, chests, doorX, doorZ, col, isAnchor, isGated, floor, lightProfile, lightX, lightZ, lightRadius, lightWarmth }
+      this.storeShapeCounts = { l_shape: 0, recessed_entry: 0, wide_flagship: 0, deep_aisle: 0 };
+      this.bathrooms = [];   // Branching dead-end Mall Bathrooms (Restrooms)
+      this.vendingNooks = [];// Branching dead-end service / vending alcoves
+      this.corridorRects = []; // { minX, maxX, minZ, maxZ, axis } for minimap & planters
+      this.walkableZones = []; // { minX, maxX, minZ, maxZ } for clean interior checks across all 3 mall shapes
       this.foodCourts = [];  // 2 dedicated NO-LOOT Food Court healing zones (1F & 2F)
       this.foodPickups = []; // Finite one-time food healing items inside Food Courts
       this.shutters = [];    // { store, minX, maxX, minZ, maxZ, cx, cz, axis, width, hp, maxHp, broken, flash, recentHitTimer, wallRef, doorSide }
@@ -1090,7 +1105,7 @@
       this.escalatorBases = [];
       this.escalatorTops = [];
       this.spawnPoints = [];
-      this.wingLengths = { north: 174, south: 174, east: 174, west: 174 };
+      this.wingLengths = { north: 174, south: 110, east: 100, west: 100 };
       this.cellSize = MALL_SCALE_CONFIG.navCellSize;
       this.gridW = 0;
       this.gridH = 0;
@@ -1101,7 +1116,7 @@
       this.bfsQueue = new Int32Array(20480);
     }
 
-    generate(seed) {
+    generate(seed, forcedLayout = null) {
       this.seed = seed;
       const rng = mulberry32(seed);
       this.walls = [];
@@ -1110,7 +1125,13 @@
       this.ramps = [];
       this.escalators = [];
       this.floor2Occluders = [];
+      this.storeOccluders = [];
       this.stores = [];
+      this.storeShapeCounts = { l_shape: 0, recessed_entry: 0, wide_flagship: 0, deep_aisle: 0 };
+      this.bathrooms = [];
+      this.vendingNooks = [];
+      this.corridorRects = [];
+      this.walkableZones = [];
       this.foodCourts = [];
       this.foodPickups = [];
       this.shutters = [];
@@ -1124,6 +1145,11 @@
       this.escalatorTops = [];
       this.spawnPoints = [];
 
+      const validLayout = forcedLayout && MALL_LAYOUT_TYPES.includes(forcedLayout)
+        ? forcedLayout
+        : MALL_LAYOUT_TYPES[Math.floor(rng() * MALL_LAYOUT_TYPES.length)];
+      this.layoutType = validLayout;
+
       const ext = this.halfExtent;
       const wellHalf = this.wellHalf;   // 18.0 -> 36x36 open central Grand Court Atrium well
       const mezOuter = this.mezOuter;   // 31.0 -> 13u-wide 2nd-story mezzanine balconies
@@ -1135,6 +1161,8 @@
       this.visuals.push({ x: 0, y: 0.012, z: 0, sx: mezOuter * 2, sy: 0.024, sz: mezOuter * 2, ry: 0, rz: 0, col: [0.95, 0.94, 0.91], mat: MAT_GLOSSY_TILE });
       this.visuals.push({ x: 0, y: 0.022, z: 0, sx: 24.0, sy: 0.024, sz: 24.0, ry: 0, rz: 0, col: [0.58, 0.72, 0.80], mat: MAT_GLOSSY_TILE });
       this.visuals.push({ x: 0, y: 0.032, z: 0, sx: 8.6, sy: 0.024, sz: 8.6, ry: 0.785, rz: 0, col: [0.90, 0.80, 0.56], mat: MAT_GLOSSY_TILE });
+      this.walkableZones.push({ minX: -mezOuter, maxX: mezOuter, minZ: -mezOuter, maxZ: mezOuter });
+      this.corridorRects.push({ minX: -mezOuter, maxX: mezOuter, minZ: -mezOuter, maxZ: mezOuter, axis: 'atrium' });
 
       // Grand Court Center Fountain (8.4 x 8.4 stone rim at 0..0.85 + shimmering water basin at y=0.25!)
       this.addGrandCourtFountain();
@@ -1244,98 +1272,324 @@
         this.kiosks2F.push({ name: kName, x: cx, y: FLOOR2_Y, z: cz, col: kp.col });
       });
 
-      // 5) 4 LONG DEAD RISING MEGA-MALL CARDINAL CORRIDORS (stretching out to ±172..176, 24u wide!)
+      // 5) PROCEDURAL MALL ARCHETYPE GEOMETRY (LONG_SPINE | H_MALL | ASYM_CROSS) + BRANCHING BATHROOMS & VENDING NOOKS
       const atrStart = mezOuter + 1.4;
-      const northLen = 172 + Math.floor(rng() * 5); // 172..176
-      const southLen = 172 + Math.floor(rng() * 5);
-      const eastLen  = 172 + Math.floor(rng() * 5);
-      const westLen  = 172 + Math.floor(rng() * 5);
-      this.wingLengths = { north: northLen, south: southLen, east: eastLen, west: westLen };
-
-      // Subtle glossy pearl-gray decorative concourse center runner inlays down all 4 long wings
-      this.visuals.push({ x: 0, y: 0.010, z: (mezOuter + northLen) * 0.5, sx: 5.6, sy: 0.020, sz: northLen - mezOuter, ry: 0, rz: 0, col: [0.87, 0.89, 0.92], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: 0, y: 0.010, z: -(mezOuter + southLen) * 0.5, sx: 5.6, sy: 0.020, sz: southLen - mezOuter, ry: 0, rz: 0, col: [0.87, 0.89, 0.92], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: (mezOuter + eastLen) * 0.5, y: 0.010, z: 0, sx: eastLen - mezOuter, sy: 0.020, sz: 5.6, ry: 0, rz: 0, col: [0.87, 0.89, 0.92], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: -(mezOuter + westLen) * 0.5, y: 0.010, z: 0, sx: westLen - mezOuter, sy: 0.020, sz: 5.6, ry: 0, rz: 0, col: [0.87, 0.89, 0.92], mat: MAT_GLOSSY_TILE });
-
-      // ALWAYS 4 FULL-WIDTH (24.0u = wingHalfW * 2) COMMERCIAL GLASS ENTRANCE BANKS AT ALL 4 CORRIDOR DEAD-ENDS!
-      // Each has a sunlit daytime exterior parking lot + parked cartoon cars + strict one-way player threshold blocker!
-      this.addGlassEntrance('door_north', 'NORTH PLAZA ENTRANCE', 0,  northLen,  0, +1, rng);
-      this.addGlassEntrance('door_south', 'SOUTH PLAZA ENTRANCE', 0, -southLen,  0, -1, rng);
-      this.addGlassEntrance('door_east',  'EAST PLAZA ENTRANCE',   eastLen, 0, +1,  0, rng);
-      this.addGlassEntrance('door_west',  'WEST PLAZA ENTRANCE',  -westLen, 0, -1,  0, rng);
-
-      // Pinned Secret Backrooms Door ("EMPLOYEES ONLY") tucked cleanly on West wing North side wall near West entrance!
-      this.addWall(-(westLen - 0.5), -(westLen - 12.0), wingHalfW, wingHalfW + 0.95, 0, 6.4, MALL_WALL_LIGHT, 1);
-      this.addBackroomsDoor(-(westLen - 6.2), wingHalfW);
-
-      // 6) TWO LARGE SEARS-STYLE ANCHOR DEPARTMENT STORES BRANCHING OFF THE SIDES OF CORRIDORS (NEVER BLOCKING EXTERIOR DOORS!)
       const anchorPair = ANCHOR_PAIRS[Math.floor(rng() * ANCHOR_PAIRS.length)];
-      this.addAnchorStore('north_east', 110.0, wingHalfW, anchorPair[0], [0.98, 0.24, 0.32], 'bright_white');
-      this.addAnchorStore('south_west', -110.0, wingHalfW, anchorPair[1], [0.22, 0.62, 1.00], anchorPair[1].includes('SEARS') ? 'bright_white' : 'warm_white');
-
-      // Distributed zone-aware fallback spawn points across all 4 sprawling wings & atrium edges
-      this.spawnPoints.push(
-        { x: 0, z: 58 }, { x: 0, z: 108 }, { x: 0, z: northLen - 14 },
-        { x: 0, z: -58 }, { x: 0, z: -108 }, { x: 0, z: -(southLen - 14) },
-        { x: 58, z: 0 }, { x: 108, z: 0 }, { x: eastLen - 14, z: 0 },
-        { x: -58, z: 0 }, { x: -108, z: 0 }, { x: -(westLen - 14), z: 0 },
-        { x: 24, z: 24 }, { x: -24, z: 24 }, { x: 24, z: -24 }, { x: -24, z: -24 }
-      );
-
-      // 7) DISTINCT WILLAMETTE-STYLE INLINE SIDE STORES lining all 4 long corridors (with 3 Gated High-Value Gun/Armory Stores!)
-      let storeIdx = Math.floor(rng() * STORE_CATALOG.length);
       const inlineSpecs = [];
-      const collectAlongZ = (z0, z1, wallX, dirX) => {
+      let shapeCycle = Math.floor(rng() * STORE_SHAPES.length);
+      let bathIdx = 0;
+      let vendIdx = 0;
+
+      const pickNextShape = (remLen, maxDepth) => {
+        const candidates = STORE_SHAPES;
+        for (let attempt = 0; attempt < 4; attempt++) {
+          const sh = candidates[(shapeCycle + attempt) % candidates.length];
+          if (sh === 'wide_flagship' && remLen < 22.0) continue;
+          if (sh === 'deep_aisle' && maxDepth < 19.5) continue;
+          shapeCycle = (shapeCycle + attempt + 1) % candidates.length;
+          return sh;
+        }
+        const sh = candidates[shapeCycle % candidates.length];
+        shapeCycle = (shapeCycle + 1) % candidates.length;
+        return sh;
+      };
+
+      const addFillerWallZ = (z0, z1, wallX, dirX) => {
+        if (z1 - z0 < 0.35) return;
+        const x0 = dirX > 0 ? wallX : wallX - 0.90;
+        const x1 = dirX > 0 ? wallX + 0.90 : wallX;
+        this.addWall(x0, x1, z0, z1, 0, 6.4, MALL_WALL_LIGHT, 1);
+      };
+      const addFillerWallX = (x0, x1, wallZ, dirZ) => {
+        if (x1 - x0 < 0.35) return;
+        const z0 = dirZ > 0 ? wallZ : wallZ - 0.90;
+        const z1 = dirZ > 0 ? wallZ + 0.90 : wallZ;
+        this.addWall(x0, x1, z0, z1, 0, 6.4, MALL_WALL_LIGHT, 1);
+      };
+
+      const collectAlongZ = (z0, z1, wallX, dirX, maxDepth = 25.0) => {
+        if (z1 - z0 < 14.5) {
+          addFillerWallZ(z0, z1, wallX, dirX);
+          return;
+        }
         let cur = z0;
-        while (cur + 14.0 < z1) {
-          let len = 18.0 + Math.floor(rng() * 5.0);
-          if (cur + len > z1 || z1 - (cur + len) < 14.0) len = z1 - cur;
-          const depth = 15.0 + Math.floor(rng() * 4.0);
+        while (cur + 14.5 <= z1) {
+          const rem = z1 - cur;
+          const shape = pickNextShape(rem, maxDepth);
+          let len = shape === 'wide_flagship' ? (24.0 + Math.floor(rng() * 4.0))
+            : shape === 'deep_aisle' ? (16.5 + Math.floor(rng() * 2.5))
+            : shape === 'l_shape' ? (20.5 + Math.floor(rng() * 3.5))
+            : (19.0 + Math.floor(rng() * 3.5));
+          if (cur + len > z1 || z1 - (cur + len) < 14.5) len = z1 - cur;
+          let depth = shape === 'deep_aisle' ? Math.min(maxDepth, 22.0 + Math.floor(rng() * 3.0))
+            : shape === 'l_shape' ? Math.min(maxDepth, 20.5 + Math.floor(rng() * 2.0))
+            : Math.min(maxDepth, 16.0 + Math.floor(rng() * 2.5));
           const xA = wallX, xB = wallX + dirX * depth;
           inlineSpecs.push({
             minX: Math.min(xA, xB), maxX: Math.max(xA, xB),
-            minZ: cur + 0.4, maxZ: cur + len - 0.4,
-            doorSide: dirX > 0 ? 0 : 1
+            minZ: cur + 0.35, maxZ: cur + len - 0.35,
+            doorSide: dirX > 0 ? 0 : 1,
+            shape
           });
           cur += len;
         }
+        if (cur < z1 - 0.35) addFillerWallZ(cur, z1, wallX, dirX);
       };
-      const collectAlongX = (x0, x1, wallZ, dirZ) => {
+
+      const collectAlongX = (x0, x1, wallZ, dirZ, maxDepth = 25.0) => {
+        if (x1 - x0 < 14.5) {
+          addFillerWallX(x0, x1, wallZ, dirZ);
+          return;
+        }
         let cur = x0;
-        while (cur + 14.0 < x1) {
-          let len = 18.0 + Math.floor(rng() * 5.0);
-          if (cur + len > x1 || x1 - (cur + len) < 14.0) len = x1 - cur;
-          const depth = 15.0 + Math.floor(rng() * 4.0);
+        while (cur + 14.5 <= x1) {
+          const rem = x1 - cur;
+          const shape = pickNextShape(rem, maxDepth);
+          let len = shape === 'wide_flagship' ? (24.0 + Math.floor(rng() * 4.0))
+            : shape === 'deep_aisle' ? (16.5 + Math.floor(rng() * 2.5))
+            : shape === 'l_shape' ? (20.5 + Math.floor(rng() * 3.5))
+            : (19.0 + Math.floor(rng() * 3.5));
+          if (cur + len > x1 || x1 - (cur + len) < 14.5) len = x1 - cur;
+          let depth = shape === 'deep_aisle' ? Math.min(maxDepth, 22.0 + Math.floor(rng() * 3.0))
+            : shape === 'l_shape' ? Math.min(maxDepth, 20.5 + Math.floor(rng() * 2.0))
+            : Math.min(maxDepth, 16.0 + Math.floor(rng() * 2.5));
           const zA = wallZ, zB = wallZ + dirZ * depth;
           inlineSpecs.push({
-            minX: cur + 0.4, maxX: cur + len - 0.4,
+            minX: cur + 0.35, maxX: cur + len - 0.35,
             minZ: Math.min(zA, zB), maxZ: Math.max(zA, zB),
-            doorSide: dirZ > 0 ? 2 : 3
+            doorSide: dirZ > 0 ? 2 : 3,
+            shape
           });
           cur += len;
         }
+        if (cur < x1 - 0.35) addFillerWallX(cur, x1, wallZ, dirZ);
       };
 
-      // North corridor: East side branches into Anchor #1 at z in [86, 134]; West side runs full length
-      collectAlongZ(atrStart, 85.0,  wingHalfW, +1);
-      collectAlongZ(135.0, northLen - 1.5,  wingHalfW, +1);
-      collectAlongZ(atrStart, northLen - 1.5, -wingHalfW, -1);
+      const addConcourseRunner = (minX, maxX, minZ, maxZ, axis) => {
+        this.corridorRects.push({ minX, maxX, minZ, maxZ, axis });
+        this.walkableZones.push({ minX, maxX, minZ, maxZ });
+        const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
+        if (axis === 'z') {
+          this.visuals.push({ x: cx, y: 0.010, z: cz, sx: 5.6, sy: 0.020, sz: maxZ - minZ, ry: 0, rz: 0, col: [0.87, 0.89, 0.92], mat: MAT_GLOSSY_TILE });
+        } else {
+          this.visuals.push({ x: cx, y: 0.010, z: cz, sx: maxX - minX, sy: 0.020, sz: 5.6, ry: 0, rz: 0, col: [0.87, 0.89, 0.92], mat: MAT_GLOSSY_TILE });
+        }
+      };
 
-      // South corridor: West side branches into Anchor #2 at z in [-134, -86]; East side runs full length
-      collectAlongZ(-(southLen - 1.5), -atrStart,  wingHalfW, +1);
-      collectAlongZ(-(southLen - 1.5), -135.0, -wingHalfW, -1);
-      collectAlongZ(-85.0, -atrStart, -wingHalfW, -1);
+      // Atrium fallback spawn points
+      this.spawnPoints.push(
+        { x: 24, z: 24 }, { x: -24, z: 24 }, { x: 24, z: -24 }, { x: -24, z: -24 }
+      );
 
-      // East corridor: North side runs full length; South side reserves [31.5, 47.5] for 1F Food Court (NO LOOT!)
-      collectAlongX(atrStart, eastLen - 1.5,  wingHalfW, +1);
-      collectAlongX(48.5, eastLen - 1.5,     -wingHalfW, -1);
+      if (this.layoutType === 'H_MALL') {
+        // =====================================================================
+        // H_MALL: Two Long Parallel North-South Concourses + Central Grand Court E-W Crossbar!
+        // =====================================================================
+        const hX = 94 + Math.floor(rng() * 5); // 94..98 (West concourse at -hX, East concourse at +hX)
+        const legNW = 148 + Math.floor(rng() * 11); // 148..158
+        const legSW = 148 + Math.floor(rng() * 11);
+        const legNE = 148 + Math.floor(rng() * 11);
+        const legSE = 148 + Math.floor(rng() * 11);
+        this.wingLengths = {
+          north: Math.max(legNW, legNE),
+          south: Math.max(legSW, legSE),
+          east: hX + wingHalfW,
+          west: hX + wingHalfW
+        };
+        const innerEdge = hX - wingHalfW; // 82..86
+        const outerEdge = hX + wingHalfW; // 106..110
 
-      // West corridor: North side reserves [-(westLen - 12.0), -westLen] for Backrooms Door; South side runs full length
-      collectAlongX(-(westLen - 12.5), -atrStart,  wingHalfW, +1);
-      collectAlongX(-(westLen - 1.5),  -atrStart, -wingHalfW, -1);
+        // Concourse floor runners: E-W Crossbar + West N-S Leg + East N-S Leg
+        addConcourseRunner(-innerEdge, -mezOuter, -wingHalfW, wingHalfW, 'x');
+        addConcourseRunner( mezOuter,   innerEdge, -wingHalfW, wingHalfW, 'x');
+        addConcourseRunner(-outerEdge, -innerEdge, -legSW, legNW, 'z');
+        addConcourseRunner( innerEdge,  outerEdge, -legSE, legNE, 'z');
 
-      // Designate 3 inline stores as Gated High-Value Gun/Armory Stores (well distributed across the mega-mall)
+        // Seal Grand Court North & South 1F perimeter walls (no N/S corridors from Grand Court in H_MALL)
+        this.addWall(-mezOuter - 0.5, mezOuter + 0.5,  mezOuter, mezOuter + 0.95, 0, 6.4, MALL_WALL_LIGHT, 1);
+        this.addWall(-mezOuter - 0.5, mezOuter + 0.5, -mezOuter - 0.95, -mezOuter, 0, 6.4, MALL_WALL_LIGHT, 1);
+        this.addWall( mezOuter, mezOuter + 0.95,  wingHalfW, mezOuter + 0.5, 0, 6.4, MALL_WALL_LIGHT, 1);
+        this.addWall(-mezOuter - 0.95, -mezOuter,  wingHalfW, mezOuter + 0.5, 0, 6.4, MALL_WALL_LIGHT, 1);
+        this.addWall(-mezOuter - 0.95, -mezOuter, -mezOuter - 0.5, -wingHalfW, 0, 6.4, MALL_WALL_LIGHT, 1);
+
+        // 4 Full-Width (24u) Commercial Glass Entrance Banks at all 4 outer ends of the H-legs!
+        this.addGlassEntrance('door_nw', 'NW PLAZA ENTRANCE', -hX,  legNW, 0, +1, rng);
+        this.addGlassEntrance('door_sw', 'SW PLAZA ENTRANCE', -hX, -legSW, 0, -1, rng);
+        this.addGlassEntrance('door_ne', 'NE PLAZA ENTRANCE',  hX,  legNE, 0, +1, rng);
+        this.addGlassEntrance('door_se', 'SE PLAZA ENTRANCE',  hX, -legSE, 0, -1, rng);
+
+        // 2 Side-Branched Anchor Dept Stores on outer flanks of East & West N-S concourses
+        this.addAnchorStore('h_east',  72.0, outerEdge, +1, anchorPair[0], [0.98, 0.24, 0.32], 'bright_white');
+        this.addAnchorStore('h_west', -72.0, -outerEdge, -1, anchorPair[1], [0.22, 0.62, 1.00], anchorPair[1].includes('SEARS') ? 'bright_white' : 'warm_white');
+
+        // Pinned Backrooms Door on North wall of West Crossbar
+        this.addWall(-60.0, -48.0, wingHalfW, wingHalfW + 0.95, 0, 6.4, MALL_WALL_LIGHT, 1);
+        this.addBackroomsDoor(-54.0, wingHalfW);
+
+        // Branching Dead-End Mall Bathrooms (2) off West & East N-S concourses + Vending Nooks (2)
+        this.addRestroom(outerEdge, outerEdge + 16.0, -76.0, -60.0, 0, rng, bathIdx++);
+        this.addRestroom(-outerEdge - 16.0, -outerEdge, 60.0, 76.0, 1, rng, bathIdx++);
+        this.addVendingNook(48.5, 60.0, -wingHalfW - 9.5, -wingHalfW, 3, rng, vendIdx++);
+        this.addVendingNook(-innerEdge + 0.0, -innerEdge + 10.5, 13.5, 25.5, 0, rng, vendIdx++);
+
+        // Crossbar inline stores (clamped maxDepth=17 so they stay cleanly inside x in [-60..60] away from N-S leg inner stores!)
+        collectAlongX(atrStart, 60.0, wingHalfW, +1, 17.5);
+        addFillerWallX(60.0, innerEdge + 0.5, wingHalfW, +1);
+        addFillerWallX(60.0, innerEdge + 0.5, -wingHalfW, -1);
+        collectAlongX(-47.5, -atrStart, wingHalfW, +1, 17.5);
+        addFillerWallX(-innerEdge - 0.5, -60.0, wingHalfW, +1);
+        collectAlongX(-60.0, -atrStart, -wingHalfW, -1, 17.5);
+        addFillerWallX(-innerEdge - 0.5, -60.0, -wingHalfW, -1);
+
+        // East N-S Concourse inline stores (outer East side & inner West side)
+        collectAlongZ(-legSE + 1.5, -76.5, outerEdge, +1, 24.0);
+        collectAlongZ(-59.5, 47.0, outerEdge, +1, 24.0);
+        collectAlongZ(97.0, legNE - 1.5, outerEdge, +1, 24.0);
+        collectAlongZ(13.0, legNE - 1.5, innerEdge, -1, 20.0);
+        collectAlongZ(-legSE + 1.5, -13.0, innerEdge, -1, 20.0);
+
+        // West N-S Concourse inline stores (outer West side & inner East side)
+        collectAlongZ(-legSW + 1.5, -97.0, -outerEdge, -1, 24.0);
+        collectAlongZ(-47.0, 59.5, -outerEdge, -1, 24.0);
+        collectAlongZ(76.5, legNW - 1.5, -outerEdge, -1, 24.0);
+        collectAlongZ(26.0, legNW - 1.5, -innerEdge, +1, 20.0);
+        collectAlongZ(-legSW + 1.5, -13.0, -innerEdge, +1, 20.0);
+
+        // Distributed spawn points along crossbar & both parallel N-S legs
+        this.spawnPoints.push(
+          { x: -56, z: 0 }, { x: 56, z: 0 },
+          { x: -hX, z: 0 }, { x: -hX, z: 58 }, { x: -hX, z: 112 }, { x: -hX, z: legNW - 14 },
+          { x: -hX, z: -58 }, { x: -hX, z: -112 }, { x: -hX, z: -(legSW - 14) },
+          { x:  hX, z: 0 }, { x:  hX, z: 58 }, { x:  hX, z: 112 }, { x:  hX, z: legNE - 14 },
+          { x:  hX, z: -58 }, { x:  hX, z: -112 }, { x:  hX, z: -(legSE - 14) }
+        );
+      } else {
+        // =====================================================================
+        // LONG_SPINE (1 loooong ~176u spine + 3 shorter wings) OR ASYM_CROSS (4 varied wings 95..176u)
+        // =====================================================================
+        let northLen, southLen, eastLen, westLen, spineDir = 'north';
+        if (this.layoutType === 'LONG_SPINE') {
+          spineDir = rng() < 0.5 ? 'north' : 'south';
+          if (spineDir === 'north') {
+            northLen = 174 + Math.floor(rng() * 3); // 174..176u loooong promenade
+            southLen = 106 + Math.floor(rng() * 12); // 106..117u shorter wing
+          } else {
+            southLen = 174 + Math.floor(rng() * 3); // 174..176u loooong promenade
+            northLen = 106 + Math.floor(rng() * 12); // 106..117u shorter wing
+          }
+          eastLen = 90 + Math.floor(rng() * 18); // 90..107u shorter wing
+          westLen = 90 + Math.floor(rng() * 18); // 90..107u shorter wing
+        } else {
+          // ASYM_CROSS: 4 visibly distinct wing lengths across 95..176u!
+          const nsLens = [166 + Math.floor(rng() * 11), 112 + Math.floor(rng() * 16)];
+          if (rng() < 0.5) nsLens.reverse();
+          const ewLens = [138 + Math.floor(rng() * 18), 95 + Math.floor(rng() * 13)];
+          if (rng() < 0.5) ewLens.reverse();
+          northLen = nsLens[0];
+          southLen = nsLens[1];
+          eastLen  = ewLens[0];
+          westLen  = ewLens[1];
+          spineDir = northLen >= southLen ? 'north' : 'south';
+        }
+        this.wingLengths = { north: northLen, south: southLen, east: eastLen, west: westLen };
+
+        addConcourseRunner(-wingHalfW, wingHalfW, mezOuter, northLen, 'z');
+        addConcourseRunner(-wingHalfW, wingHalfW, -southLen, -mezOuter, 'z');
+        addConcourseRunner(mezOuter, eastLen, -wingHalfW, wingHalfW, 'x');
+        addConcourseRunner(-westLen, -mezOuter, -wingHalfW, wingHalfW, 'x');
+
+        // 4 Full-Width (24u) Commercial Glass Entrance Banks at all 4 corridor ends!
+        this.addGlassEntrance('door_north', 'NORTH PLAZA ENTRANCE', 0,  northLen,  0, +1, rng);
+        this.addGlassEntrance('door_south', 'SOUTH PLAZA ENTRANCE', 0, -southLen,  0, -1, rng);
+        this.addGlassEntrance('door_east',  'EAST PLAZA ENTRANCE',   eastLen, 0, +1,  0, rng);
+        this.addGlassEntrance('door_west',  'WEST PLAZA ENTRANCE',  -westLen, 0, -1,  0, rng);
+
+        // Pinned Secret Backrooms Door ("EMPLOYEES ONLY") on West wing North side wall near West entrance!
+        this.addWall(-(westLen - 0.5), -(westLen - 12.0), wingHalfW, wingHalfW + 0.95, 0, 6.4, MALL_WALL_LIGHT, 1);
+        this.addBackroomsDoor(-(westLen - 6.2), wingHalfW);
+
+        // 2 Side-Branched Anchor Department Stores positioned safely within actual North & South wing lengths
+        const ancNorthZ = northLen >= 150 ? 114.0 : Math.max(60.0, Math.min(82.0, northLen - 40.0));
+        const ancSouthZ = -(southLen >= 150 ? 114.0 : Math.max(60.0, Math.min(82.0, southLen - 40.0)));
+        this.addAnchorStore('north_east', ancNorthZ,  wingHalfW, +1, anchorPair[0], [0.98, 0.24, 0.32], 'bright_white');
+        this.addAnchorStore('south_west', ancSouthZ, -wingHalfW, -1, anchorPair[1], [0.22, 0.62, 1.00], anchorPair[1].includes('SEARS') ? 'bright_white' : 'warm_white');
+
+        // Branching Dead-End Mall Bathrooms (2) & Vending Nooks (2) off the long spine & wings!
+        // North East side: anchor is [ancNorthZ-24, ancNorthZ+24]
+        const nAncMin = ancNorthZ - 24.0, nAncMax = ancNorthZ + 24.0;
+        const sAncMin = ancSouthZ - 24.0, sAncMax = ancSouthZ + 24.0;
+
+        if (northLen >= 150) {
+          // Put Bathroom #1 + Vending #1 off the long North spine!
+          this.addRestroom(wingHalfW, wingHalfW + 16.0, 72.0, 88.0, 0, rng, bathIdx++);
+          collectAlongZ(atrStart, 71.5, wingHalfW, +1);
+          addFillerWallZ(88.0, nAncMin, wingHalfW, +1);
+          collectAlongZ(nAncMax + 0.5, northLen - 1.5, wingHalfW, +1);
+
+          this.addVendingNook(-wingHalfW - 9.5, -wingHalfW, 96.0, 108.0, 1, rng, vendIdx++);
+          this.addRestroom(-wingHalfW - 16.0, -wingHalfW, 109.0, 125.0, 1, rng, bathIdx++);
+          collectAlongZ(atrStart, 95.5, -wingHalfW, -1);
+          collectAlongZ(125.5, northLen - 1.5, -wingHalfW, -1);
+        } else {
+          collectAlongZ(atrStart, nAncMin - 0.5, wingHalfW, +1);
+          collectAlongZ(nAncMax + 0.5, northLen - 1.5, wingHalfW, +1);
+
+          const bZ0 = Math.min(58.0, northLen - 34.0);
+          this.addRestroom(-wingHalfW - 16.0, -wingHalfW, bZ0, bZ0 + 16.0, 1, rng, bathIdx++);
+          collectAlongZ(atrStart, bZ0 - 0.5, -wingHalfW, -1);
+          collectAlongZ(bZ0 + 16.5, northLen - 1.5, -wingHalfW, -1);
+        }
+
+        if (southLen >= 150) {
+          // Put Bathroom + Vending off the long South spine!
+          this.addRestroom(-wingHalfW - 16.0, -wingHalfW, -88.0, -72.0, 1, rng, bathIdx++);
+          collectAlongZ(-(southLen - 1.5), sAncMin - 0.5, -wingHalfW, -1);
+          addFillerWallZ(sAncMax, -88.0, -wingHalfW, -1);
+          collectAlongZ(-71.5, -atrStart, -wingHalfW, -1);
+
+          this.addRestroom(wingHalfW, wingHalfW + 16.0, -125.0, -109.0, 0, rng, bathIdx++);
+          this.addVendingNook(wingHalfW, wingHalfW + 9.5, -108.0, -96.0, 0, rng, vendIdx++);
+          collectAlongZ(-(southLen - 1.5), -125.5, wingHalfW, +1);
+          collectAlongZ(-95.5, -atrStart, wingHalfW, +1);
+        } else {
+          collectAlongZ(-(southLen - 1.5), sAncMin - 0.5, -wingHalfW, -1);
+          collectAlongZ(sAncMax + 0.5, -atrStart, -wingHalfW, -1);
+
+          const vZ1 = -Math.min(56.0, southLen - 30.0);
+          this.addVendingNook(wingHalfW, wingHalfW + 9.5, vZ1 - 12.0, vZ1, 0, rng, vendIdx++);
+          collectAlongZ(-(southLen - 1.5), vZ1 - 12.5, wingHalfW, +1);
+          collectAlongZ(vZ1 + 0.5, -atrStart, wingHalfW, +1);
+        }
+
+        // East corridor: North side has a vending nook + inline stores; South side reserves [31.5, 47.5] for 1F Food Court (NO LOOT!)
+        if (eastLen >= 115) {
+          this.addVendingNook(56.0, 68.0, wingHalfW, wingHalfW + 9.5, 2, rng, vendIdx++);
+          collectAlongX(atrStart, 55.5, wingHalfW, +1);
+          collectAlongX(68.5, eastLen - 1.5, wingHalfW, +1);
+        } else {
+          collectAlongX(atrStart, eastLen - 1.5, wingHalfW, +1);
+        }
+        collectAlongX(48.5, eastLen - 1.5, -wingHalfW, -1);
+
+        // West corridor: North side reserves [-(westLen - 12.0), -westLen] for Backrooms Door; South side runs full length
+        collectAlongX(-(westLen - 12.5), -atrStart, wingHalfW, +1);
+        collectAlongX(-(westLen - 1.5),  -atrStart, -wingHalfW, -1);
+
+        // Distributed spawn points matching actual wing lengths!
+        const pushWingSpawns = (axis, sign, len) => {
+          for (let d = 54; d < len - 16; d += 44) {
+            this.spawnPoints.push(axis === 'z' ? { x: 0, z: sign * d } : { x: sign * d, z: 0 });
+          }
+          this.spawnPoints.push(axis === 'z' ? { x: 0, z: sign * (len - 14) } : { x: sign * (len - 14), z: 0 });
+        };
+        pushWingSpawns('z', +1, northLen);
+        pushWingSpawns('z', -1, southLen);
+        pushWingSpawns('x', +1, eastLen);
+        pushWingSpawns('x', -1, westLen);
+      }
+
+      // Designate 3 inline stores as Gated High-Value Gun/Armory Stores (well distributed across the mall)
+      let storeIdx = Math.floor(rng() * STORE_CATALOG.length);
       const gatedMap = new Map();
       const gatedCount = Math.min(inlineSpecs.length, 3);
       const gatedOrder = GATED_STORE_CATALOG.slice();
@@ -1356,7 +1610,7 @@
         const tooClose = chosenGated.some(oIdx => {
           const osp = inlineSpecs[oIdx];
           const ox = (osp.minX + osp.maxX) * 0.5, oz = (osp.minZ + osp.maxZ) * 0.5;
-          return Math.hypot(cx - ox, cz - oz) < 55.0;
+          return Math.hypot(cx - ox, cz - oz) < 52.0;
         });
         if (!tooClose) chosenGated.push(idx);
       }
@@ -1370,13 +1624,13 @@
 
       inlineSpecs.forEach((sp, i) => {
         const gatedSpec = gatedMap.get(i) || null;
-        this.addStore(sp.minX, sp.maxX, sp.minZ, sp.maxZ, sp.doorSide, rng, storeIdx++, gatedSpec);
+        this.addStore(sp.minX, sp.maxX, sp.minZ, sp.maxZ, sp.doorSide, rng, storeIdx++, gatedSpec, sp.shape);
       });
 
       // 8) TWO DEDICATED FOOD COURT FINITE HEALING ZONES (1F East/South & 2F Upper Mezzanine — STRICTLY NO LOOT!)
       this.addFoodCourts(rng);
 
-      // 9) LOW HOPPABLE CONCOURSE PLANTERS & BENCHES along all 4 long corridors
+      // 9) LOW HOPPABLE CONCOURSE PLANTERS & BENCHES along all actual corridors of the active layout
       this.addConcoursePlanters();
 
       // Outer World Containment Perimeter at ±halfExtent (196)
@@ -1454,16 +1708,36 @@
       const leafColA = [0.20, 0.56, 0.28];
       const leafColB = [0.28, 0.68, 0.34];
 
-      // Well-spaced low hoppable planters & benches down all 4 long corridors (leaving >= 9.5u clear on BOTH sides!)
+      // Dynamically place well-spaced low hoppable planters & benches down every active corridor (leaving >= 9.5u clear on BOTH sides!)
       const specs = [];
-      const offsets = [44, 72, 102, 132, 156];
-      offsets.forEach((d, idx) => {
-        const k = idx % 2 === 0 ? 'planter' : 'bench';
-        specs.push({ x: 0, z:  d, sx: 4.2, sz: 2.2, kind: k, name: `NORTH ${k.toUpperCase()} ${idx}` });
-        specs.push({ x: 0, z: -d, sx: 4.2, sz: 2.2, kind: k, name: `SOUTH ${k.toUpperCase()} ${idx}` });
-        specs.push({ x:  d, z: 0, sx: 2.2, sz: 4.2, kind: k === 'planter' ? 'bench' : 'planter', name: `EAST ${k.toUpperCase()} ${idx}` });
-        specs.push({ x: -d, z: 0, sx: 2.2, sz: 4.2, kind: k === 'planter' ? 'bench' : 'planter', name: `WEST ${k.toUpperCase()} ${idx}` });
-      });
+      let pIdx = 0;
+      const nearAnyDoor = (px, pz) => {
+        for (let i = 0; i < this.glassDoors.length; i++) {
+          const d = this.glassDoors[i];
+          if (Math.hypot(px - d.x, pz - d.z) < 18.0) return true;
+        }
+        return false;
+      };
+      for (const cr of this.corridorRects) {
+        if (cr.axis === 'atrium') continue;
+        const cx = (cr.minX + cr.maxX) * 0.5;
+        const cz = (cr.minZ + cr.maxZ) * 0.5;
+        if (cr.axis === 'z') {
+          for (let z = cr.minZ + 16; z <= cr.maxZ - 16; z += 30) {
+            // Skip T-junction center of H_MALL legs (z in [-18, 18])
+            if (this.layoutType === 'H_MALL' && Math.abs(z) < 20) continue;
+            if (nearAnyDoor(cx, z)) continue;
+            const k = (pIdx++ % 2 === 0) ? 'planter' : 'bench';
+            specs.push({ x: cx, z, sx: 4.2, sz: 2.2, kind: k, name: `CONCOURSE ${k.toUpperCase()} ${pIdx}` });
+          }
+        } else if (cr.axis === 'x') {
+          for (let x = cr.minX + 16; x <= cr.maxX - 16; x += 30) {
+            if (nearAnyDoor(x, cz)) continue;
+            const k = (pIdx++ % 2 === 0) ? 'bench' : 'planter';
+            specs.push({ x, z: cz, sx: 2.2, sz: 4.2, kind: k, name: `CONCOURSE ${k.toUpperCase()} ${pIdx}` });
+          }
+        }
+      }
 
       for (const sp of specs) {
         const minX = sp.x - sp.sx * 0.5, maxX = sp.x + sp.sx * 0.5;
@@ -1549,9 +1823,7 @@
     }
 
     // Side-Branched Anchor Department Stores (branching cleanly off corridor sides so ALL 4 corridor ends stay open for full-width exterior doors!)
-    addAnchorStore(branchSide, centerZ, wingHalfW, name, neonCol, lightProfile = 'bright_white') {
-      const isEast = branchSide === 'north_east';
-      const dirX = isEast ? +1 : -1;
+    addAnchorStore(branchSide, centerZ, frontX, dirX, name, neonCol, lightProfile = 'bright_white') {
       const halfSpanZ = 24.0; // 48u wide storefront along corridor
       const depth = 34.0;     // 34u deep department store floor
       const doorHalf = 8.0;   // Wide 16u SEARS-style side archway!
@@ -1561,13 +1833,14 @@
       const wallCol = isWarm ? [0.89, 0.86, 0.81] : MALL_WALL_LIGHT;
       const fixtureCol = isWarm ? CEIL_WARM_COL : CEIL_BRIGHT_COL;
 
-      const frontX = dirX * wingHalfW;
       const backX = frontX + dirX * depth;
       const minX = Math.min(frontX, backX);
       const maxX = Math.max(frontX, backX);
       const centerX = (minX + maxX) * 0.5;
       const minZ = centerZ - halfSpanZ;
       const maxZ = centerZ + halfSpanZ;
+
+      this.walkableZones.push({ minX, maxX, minZ, maxZ });
 
       // Department Store glossy floor + crimson Risk Shrine diamond carpet
       this.visuals.push({
@@ -1615,7 +1888,9 @@
 
       const lightX = centerX + (frontX - centerX) * 0.22;
       this.stores.push({
+        storeId: `anchor_${branchSide}`, shape: 'anchor',
         name, archetype: 'anchor', minX, maxX, minZ, maxZ,
+        rects: [{ minX, maxX, minZ, maxZ }],
         chestX: centerX, chestY: 0, chestZ: centerZ,
         doorX: frontX, doorZ: centerZ, doorDirX: dirX, col: neonCol, isAnchor: true, floor: 1,
         lightProfile, lightX, lightZ: centerZ, lightRadius: 36.0, lightWarmth: isWarm ? 1.15 : -1.15
@@ -1825,26 +2100,47 @@
       });
     }
 
-    addWall(minX, maxX, minZ, maxZ, minY, maxY, col, floor = 1) {
-      if (maxX - minX < 0.15 || maxZ - minZ < 0.15) return;
+    addWall(minX, maxX, minZ, maxZ, minY, maxY, col, floor = 1, opts = null) {
+      if (maxX - minX < 0.15 || maxZ - minZ < 0.15) return null;
       const h = maxY - minY;
       const sx = maxX - minX, sz = maxZ - minZ;
-      this.walls.push({ minX, maxX, minZ, maxZ, minY, maxY, col, floor });
-      this.visuals.push({
+      const cutawayStoreId = opts && opts.cutawayStoreId ? opts.cutawayStoreId : null;
+      const cutawayAlways = !!(opts && opts.cutawayAlways);
+      const wallObj = { minX, maxX, minZ, maxZ, minY, maxY, col, floor };
+      if (cutawayStoreId) {
+        wallObj.cutawayStoreId = cutawayStoreId;
+        wallObj.wallRole = (opts && opts.wallRole) || 'wall';
+      }
+      if (opts && opts.isLowObstacle) wallObj.isLowObstacle = true;
+      if (opts && opts.isFixture) wallObj.isFixture = true;
+      this.walls.push(wallObj);
+
+      const vis = {
         x: (minX + maxX) * 0.5, y: minY + h * 0.5, z: (minZ + maxZ) * 0.5,
-        sx, sy: h, sz, ry: 0, rz: 0, col, mat: MAT_ARCH_WALL
-      });
-      if ((minY === 0 && maxY >= 4.0) || (Math.abs(minY - FLOOR2_Y) < 0.1 && h >= 2.0)) {
+        sx, sy: h, sz, ry: 0, rz: 0, col, mat: (opts && opts.mat !== undefined) ? opts.mat : MAT_ARCH_WALL
+      };
+      if (cutawayStoreId) {
+        vis.cutawayStoreId = cutawayStoreId;
+        vis.cutawayAlways = cutawayAlways;
+      }
+      this.visuals.push(vis);
+      if (!(opts && opts.noBaseboard) && ((minY === 0 && maxY >= 4.0) || (Math.abs(minY - FLOOR2_Y) < 0.1 && h >= 2.0))) {
         const tx = sx <= sz ? sx + 0.08 : sx;
         const tz = sz <= sx ? sz + 0.08 : sz;
-        this.visuals.push({
+        const baseVis = {
           x: (minX + maxX) * 0.5, y: minY + 0.24, z: (minZ + maxZ) * 0.5,
           sx: tx, sy: 0.48, sz: tz, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL
-        });
+        };
+        if (cutawayStoreId) {
+          baseVis.cutawayStoreId = cutawayStoreId;
+          baseVis.cutawayAlways = cutawayAlways;
+        }
+        this.visuals.push(baseVis);
       }
+      return wallObj;
     }
 
-    addStore(minX, maxX, minZ, maxZ, doorSide, rng, idx, gatedSpec = null) {
+    addStore(minX, maxX, minZ, maxZ, doorSide, rng, idx, gatedSpec = null, forcedShape = null) {
       const isGated = !!gatedSpec;
       const spec = gatedSpec || STORE_CATALOG[idx % STORE_CATALOG.length];
       const archetype = spec.archetype || 'clothing';
@@ -1853,283 +2149,537 @@
       const name = spec.name;
       const lightProfile = isGated ? 'bright_white' : spec.lightProfile;
       const isWarm = lightProfile === 'warm_white';
-      const t = 0.85, h = 6.2, doorW = 6.0;
+      const t = 0.85, h = 6.2;
       const wallCol = spec.wallCol || (isWarm ? [0.88, 0.85, 0.79] : MALL_WALL_LIGHT);
       const floorCol = spec.floorCol || (isWarm ? [0.76, 0.64, 0.48] : [0.88, 0.90, 0.93]);
       const floorMat = spec.floorMat !== undefined ? spec.floorMat : (isWarm ? MAT_WARM_TILE : MAT_GLOSSY_TILE);
       const fixtureCol = isWarm ? CEIL_WARM_COL : CEIL_BRIGHT_COL;
 
+      const storeId = `store_${idx}`;
+      const shape = (forcedShape && STORE_SHAPES.includes(forcedShape))
+        ? forcedShape
+        : STORE_SHAPES[idx % STORE_SHAPES.length];
+      this.storeShapeCounts[shape] = (this.storeShapeCounts[shape] || 0) + 1;
+
       const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
       const storeW = maxX - minX, storeD = maxZ - minZ;
 
-      // Custom Store Interior Floor Finish
-      this.visuals.push({
-        x: midX, y: 0.015, z: midZ,
-        sx: storeW - 0.6, sy: 0.03, sz: storeD - 0.6, ry: 0, rz: 0,
-        col: floorCol, mat: floorMat
-      });
-
-      let doorX = 0, doorZ = 0, chestX = midX, chestZ = midZ;
-      const barY = h - 0.28;
-      const inW = Math.max(2.0, storeW - t * 2 - 1.4);
-      const inD = Math.max(2.0, storeD - t * 2 - 1.4);
-
-      // Local coordinate helper: u along storefront (-halfSpan..+halfSpan), v depth inward from doorway (0..depthSpan)
-      let inDirX = 0, inDirZ = 0, latX = 0, latZ = 0, spanLen = 0, depthLen = 0;
+      // Local coordinate frame: u along storefront (-hs..+hs), v depth inward from corridor (0..depthLen)
+      let doorX = 0, doorZ = 0, inDirX = 0, inDirZ = 0, latX = 0, latZ = 0, spanLen = 0, depthLen = 0;
       if (doorSide === 0)      { doorX = minX; doorZ = midZ; inDirX =  1; inDirZ =  0; latX = 0; latZ = 1; spanLen = storeD; depthLen = storeW; }
       else if (doorSide === 1) { doorX = maxX; doorZ = midZ; inDirX = -1; inDirZ =  0; latX = 0; latZ = 1; spanLen = storeD; depthLen = storeW; }
       else if (doorSide === 2) { doorX = midX; doorZ = minZ; inDirX =  0; inDirZ =  1; latX = 1; latZ = 0; spanLen = storeW; depthLen = storeD; }
       else                     { doorX = midX; doorZ = maxZ; inDirX =  0; inDirZ = -1; latX = 1; latZ = 0; spanLen = storeW; depthLen = storeD; }
       const frontAlongZ = (doorSide === 0 || doorSide === 1);
+      const hs = spanLen * 0.5;
+      const inHS = Math.max(4.8, hs - t);
+      const occlPieces = [];
+      const storeRects = [];
+
+      const localToWorld = (u, v) => [
+        doorX + inDirX * v + latX * u,
+        doorZ + inDirZ * v + latZ * u
+      ];
+      const localBounds = (u0, u1, v0, v1) => {
+        const [x0, z0] = localToWorld(u0, v0);
+        const [x1, z1] = localToWorld(u1, v1);
+        return [Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)];
+      };
+      const addStoreWall = (u0, u1, v0, v1, minY, maxY, col, wallRole = 'wall', cutawayAlways = false) => {
+        const [wx0, wx1, wz0, wz1] = localBounds(u0, u1, v0, v1);
+        if (wx1 - wx0 < 0.12 || wz1 - wz0 < 0.12) return null;
+        occlPieces.push({ minX: wx0, maxX: wx1, minY, maxY, minZ: wz0, maxZ: wz1, wallRole });
+        return this.addWall(wx0, wx1, wz0, wz1, minY, maxY, col, 1, {
+          cutawayStoreId: storeId, cutawayAlways, wallRole
+        });
+      };
+      const addCutawayVisual = (u, v, y, dU, sy, dV, col, mat, wallRole = 'sign', cutawayAlways = true, ryOff = 0) => {
+        const [wx, wz] = localToWorld(u, v);
+        const sx = frontAlongZ ? dV : dU;
+        const sz = frontAlongZ ? dU : dV;
+        this.visuals.push({
+          x: wx, y, z: wz, sx, sy, sz, ry: ryOff, rz: 0, col, mat,
+          cutawayStoreId: storeId, cutawayAlways
+        });
+        occlPieces.push({
+          minX: wx - sx * 0.5, maxX: wx + sx * 0.5,
+          minY: y - sy * 0.5, maxY: y + sy * 0.5,
+          minZ: wz - sz * 0.5, maxZ: wz + sz * 0.5,
+          wallRole
+        });
+      };
+      const addCutawayGlass = (u, v, y, dU, sy, dV, col, mat, wallRole = 'mullion', cutawayAlways = true) => {
+        const [wx, wz] = localToWorld(u, v);
+        const sx = frontAlongZ ? dV : dU;
+        const sz = frontAlongZ ? dU : dV;
+        this.glassVisuals.push({
+          x: wx, y, z: wz, sx, sy, sz, ry: 0, rz: 0, col, mat,
+          cutawayStoreId: storeId, cutawayAlways
+        });
+        occlPieces.push({
+          minX: wx - sx * 0.5, maxX: wx + sx * 0.5,
+          minY: y - sy * 0.5, maxY: y + sy * 0.5,
+          minZ: wz - sz * 0.5, maxZ: wz + sz * 0.5,
+          wallRole
+        });
+      };
+      // Interior prop boxes & fixtures are NEVER cut away — floors, shelves, counters, registers, islands stay 100% visible!
       const propBox = (u, v, y, dU, sy, dV, col, mat = MAT_TOON, ryOff = 0) => {
-        const wx = doorX + inDirX * v + latX * u;
-        const wz = doorZ + inDirZ * v + latZ * u;
+        const [wx, wz] = localToWorld(u, v);
         const sx = frontAlongZ ? dV : dU;
         const sz = frontAlongZ ? dU : dV;
         this.visuals.push({ x: wx, y, z: wz, sx, sy, sz, ry: ryOff, rz: 0, col, mat });
       };
+      const propGlass = (u, v, y, dU, sy, dV, col, mat = MAT_GLASS - 0.30, ryOff = 0) => {
+        const [wx, wz] = localToWorld(u, v);
+        const sx = frontAlongZ ? dV : dU;
+        const sz = frontAlongZ ? dU : dV;
+        this.glassVisuals.push({ x: wx, y, z: wz, sx, sy, sz, ry: ryOff, rz: 0, col, mat });
+      };
+      const addFixtureCollider = (u, v, dU, dV, maxY = 1.15) => {
+        const [wx0, wx1, wz0, wz1] = localBounds(u - dU * 0.5, u + dU * 0.5, v - dV * 0.5, v + dV * 0.5);
+        this.walls.push({
+          minX: wx0, maxX: wx1, minZ: wz0, maxZ: wz1, minY: 0, maxY,
+          col: GRANITE_BASE, floor: 1, isLowObstacle: true, isFixture: true
+        });
+      };
 
-      const addHazardMarquee = (x, z, span, alongZ) => {
+      // Reusable Free-Standing Double-Sided Gondola Shelf stocked with colorful cartoon merchandise boxes/bottles!
+      const merchPalettes = {
+        arcade:    [[0.14, 0.94, 1.0], [1.0, 0.24, 0.78], [0.36, 1.0, 0.48], [1.0, 0.84, 0.16]],
+        toy:       [[0.96, 0.22, 0.24], [0.20, 0.64, 0.98], [1.0, 0.84, 0.14], [0.24, 0.86, 0.38]],
+        clothing:  [[0.96, 0.38, 0.58], [0.24, 0.62, 0.96], [0.98, 0.84, 0.28], [0.94, 0.95, 0.96]],
+        bookstore: [[0.76, 0.20, 0.22], [0.18, 0.48, 0.30], [0.22, 0.40, 0.70], [0.90, 0.68, 0.22]],
+        music:     [[1.0, 0.44, 0.16], [0.84, 0.26, 0.96], [0.20, 0.88, 0.96], [1.0, 0.84, 0.18]],
+        sports:    [[0.96, 0.44, 0.10], [0.20, 0.78, 0.44], [0.94, 0.96, 0.98], [0.18, 0.56, 0.94]],
+        hardware:  [[0.90, 0.18, 0.16], [0.98, 0.82, 0.16], [0.22, 0.48, 0.86], [0.92, 0.94, 0.96]],
+        pharmacy:  [[0.22, 0.88, 0.76], [0.96, 0.38, 0.44], [0.96, 0.98, 1.0], [0.32, 0.72, 0.98]],
+        armory:    [[0.40, 0.44, 0.50], [0.62, 0.36, 0.18], [0.96, 0.72, 0.14], [0.28, 0.34, 0.28]]
+      };
+      const pal = merchPalettes[archetype] || merchPalettes.toy;
+
+      const addGondolaShelf = (u, v, lenV, alongU = false) => {
+        const w = 1.32;
+        const dU = alongU ? lenV : w;
+        const dV = alongU ? w : lenV;
+        addFixtureCollider(u, v, dU, dV, 1.48);
+        // Dark steel base kickplate & central vertical pegboard divider
+        propBox(u, v, 0.11, dU, 0.22, dV, GRANITE_BASE, MAT_METAL);
+        propBox(u, v, 0.84, alongU ? lenV - 0.16 : 0.14, 1.46, alongU ? 0.14 : lenV - 0.16, [0.86, 0.88, 0.90], MAT_ARCH_WALL);
+        // 3 double-sided shelf decks + endcap uprights
+        for (const sy of [0.44, 0.92, 1.38]) {
+          propBox(u, v, sy, dU - 0.06, 0.07, dV - 0.06, isWarm ? [0.64, 0.44, 0.26] : BRUSHED_STEEL, isWarm ? MAT_WARM_TILE : MAT_METAL);
+        }
+        propBox(u, v, 1.62, alongU ? lenV : 0.34, 0.14, alongU ? 0.34 : lenV, awningCol, MAT_TOON);
+        // Colorful merchandise boxes/bottles stocked on BOTH sides of every tier!
+        const items = Math.max(2, Math.floor(lenV / 1.35));
+        for (let k = 0; k < items; k++) {
+          const off = -lenV * 0.5 + (k + 0.5) * (lenV / items);
+          for (const side of [-1, 1]) {
+            const cA = pal[(k * 2 + (side > 0 ? 1 : 0)) % pal.length];
+            const cB = pal[(k * 2 + 2 + (side > 0 ? 0 : 1)) % pal.length];
+            const mu = alongU ? (u + off) : (u + side * 0.36);
+            const mv = alongU ? (v + side * 0.36) : (v + off);
+            propBox(mu, mv, 0.64, alongU ? 0.62 : 0.40, 0.34, alongU ? 0.40 : 0.62, cA, MAT_TOON);
+            propBox(mu, mv, 1.12, alongU ? 0.54 : 0.38, 0.32, alongU ? 0.38 : 0.54, cB, MAT_TOON);
+            if (k % 2 === 0) {
+              propBox(mu, mv, 1.54, alongU ? 0.42 : 0.34, 0.24, alongU ? 0.34 : 0.42, pal[(k + 3) % pal.length], MAT_TOON);
+            }
+          }
+        }
+      };
+
+      // Reusable Checkout Counter with Chunky Retro Cash Register (tilted keypad, glowing green price screen, cash drawer & impulse candy rack!)
+      const addCheckoutCounter = (u, v, widthU = 3.0, lReturnDir = 0) => {
+        const dV = 1.08;
+        const cCol = isWarm ? [0.46, 0.30, 0.18] : [0.24, 0.28, 0.36];
+        const topCol = isWarm ? [0.88, 0.82, 0.72] : BRUSHED_STEEL;
+        addFixtureCollider(u, v, widthU, dV, 1.05);
+        // Counter desk body & top lip
+        propBox(u, v, 0.48, widthU, 0.94, dV, cCol, isWarm ? MAT_WARM_TILE : MAT_ARCH_WALL);
+        propBox(u, v, 0.99, widthU + 0.10, 0.10, dV + 0.12, topCol, MAT_METAL);
+        propBox(u, v - dV * 0.5 - 0.04, 0.78, widthU - 0.30, 0.14, 0.08, theme, MAT_UNLIT);
+        // Optional L-return wing for checkout desk
+        if (lReturnDir !== 0) {
+          const lu = u + lReturnDir * (widthU * 0.5 - 0.50);
+          const lv = v + 1.05;
+          addFixtureCollider(lu, lv, 1.00, 1.15, 1.05);
+          propBox(lu, lv, 0.48, 0.98, 0.94, 1.12, cCol, isWarm ? MAT_WARM_TILE : MAT_ARCH_WALL);
+          propBox(lu, lv, 0.99, 1.08, 0.10, 1.22, topCol, MAT_METAL);
+        }
+        // Chunky Retro Cash Register sitting on counter!
+        const ru = u - widthU * 0.16;
+        const rv = v;
+        propBox(ru, rv, 1.11, 0.64, 0.14, 0.52, [0.24, 0.25, 0.28], MAT_METAL); // Cash drawer base
+        propBox(ru, rv - 0.27, 1.11, 0.22, 0.06, 0.04, BRUSHED_STEEL, MAT_METAL); // Drawer handle/lock
+        propBox(ru, rv + 0.04, 1.32, 0.58, 0.30, 0.42, [0.84, 0.80, 0.70], MAT_TOON); // Retro beige register body
+        propBox(ru, rv - 0.12, 1.27, 0.48, 0.10, 0.22, [0.34, 0.36, 0.40], MAT_TOON); // Tilted keypad deck
+        propBox(ru + 0.10, rv + 0.14, 1.56, 0.36, 0.20, 0.14, [0.20, 0.22, 0.26], MAT_METAL); // Display turret
+        propBox(ru + 0.10, rv + 0.06, 1.56, 0.28, 0.11, 0.05, [0.16, 0.98, 0.44], MAT_UNLIT); // Glowing green LCD price display!
+        propBox(ru - 0.20, rv + 0.12, 1.54, 0.10, 0.18, 0.08, [0.98, 0.98, 0.96], MAT_TOON); // Receipt paper roll
+        // Impulse candy rack on customer-facing front of counter
+        const cu = u + widthU * 0.26;
+        const cv = v - dV * 0.5 - 0.14;
+        propBox(cu, cv, 0.52, 0.92, 0.72, 0.22, [0.20, 0.22, 0.28], MAT_METAL);
+        propBox(cu - 0.26, cv - 0.06, 0.68, 0.22, 0.16, 0.14, [0.96, 0.22, 0.24], MAT_TOON);
+        propBox(cu,        cv - 0.06, 0.68, 0.22, 0.16, 0.14, [1.00, 0.84, 0.16], MAT_TOON);
+        propBox(cu + 0.26, cv - 0.06, 0.68, 0.22, 0.16, 0.14, [0.18, 0.86, 0.98], MAT_TOON);
+        propBox(cu - 0.16, cv - 0.06, 0.42, 0.28, 0.14, 0.14, [0.28, 0.86, 0.42], MAT_TOON);
+        propBox(cu + 0.18, cv - 0.06, 0.42, 0.28, 0.14, 0.14, [0.96, 0.48, 0.16], MAT_TOON);
+      };
+
+      // Reusable Store-Themed Free-Standing Island (walkable >= 2.6u clearance all around!)
+      const addThemedIsland = (u, v) => {
+        if (archetype === 'clothing') {
+          // Round carousel clothing rack + folded-shirt boutique display table
+          addFixtureCollider(u, v, 2.2, 2.2, 1.45);
+          propBox(u, v, 0.46, 1.9, 0.88, 1.9, [0.92, 0.88, 0.80], MAT_WARM_TILE);
+          propBox(u, v, 0.98, 1.5, 0.18, 0.7, pal[0], MAT_TOON);
+          propBox(u, v, 0.98, 0.7, 0.18, 1.5, pal[1], MAT_TOON);
+          propBox(u, v, 1.52, 0.16, 1.15, 0.16, BRUSHED_STEEL, MAT_METAL);
+          propBox(u, v, 1.88, 1.6, 0.10, 1.6, BRUSHED_STEEL, MAT_METAL, 0.785);
+          propBox(u - 0.55, v, 1.48, 0.44, 0.72, 0.62, pal[2], MAT_TOON);
+          propBox(u + 0.55, v, 1.48, 0.44, 0.72, 0.62, pal[0], MAT_TOON);
+        } else if (archetype === 'armory' || archetype === 'toy') {
+          // Glass display case vitrine (non-cutaway glass so interior goods stay 100% visible!)
+          addFixtureCollider(u, v, 2.5, 1.5, 1.25);
+          propBox(u, v, 0.36, 2.4, 0.70, 1.4, archetype === 'armory' ? [0.20, 0.23, 0.28] : [0.96, 0.88, 0.26], MAT_METAL);
+          propBox(u, v, 0.74, 2.36, 0.06, 1.36, theme, MAT_UNLIT);
+          propBox(u - 0.58, v, 0.92, 0.62, 0.30, 0.52, pal[0], MAT_TOON);
+          propBox(u + 0.58, v, 0.92, 0.62, 0.30, 0.52, pal[1], MAT_TOON);
+          propGlass(u, v, 1.02, 2.42, 0.54, 1.42, [0.72, 0.90, 0.98], MAT_GLASS - 0.24);
+        } else if (archetype === 'bookstore') {
+          // Tall double-sided dark walnut book stack & reading lamp desk
+          addFixtureCollider(u, v, 2.3, 1.6, 1.65);
+          propBox(u, v, 0.92, 2.2, 1.82, 1.2, [0.34, 0.20, 0.12], MAT_WARM_TILE);
+          for (const by of [0.52, 1.06, 1.56]) {
+            propBox(u, v - 0.42, by, 1.85, 0.32, 0.34, pal[Math.round(by * 2) % pal.length], MAT_TOON);
+            propBox(u, v + 0.42, by, 1.85, 0.32, 0.34, pal[(Math.round(by * 2) + 1) % pal.length], MAT_TOON);
+          }
+          propBox(u, v, 2.02, 0.44, 0.36, 0.44, [1.0, 0.86, 0.46], MAT_UNLIT);
+        } else if (archetype === 'arcade') {
+          // Central back-to-back 4-cabinet retro arcade island!
+          addFixtureCollider(u, v, 2.4, 2.2, 1.85);
+          for (const su of [-0.62, 0.62]) {
+            for (const sv of [-0.55, 0.55]) {
+              const sc = pal[(su > 0 ? 1 : 0) + (sv > 0 ? 2 : 0)];
+              propBox(u + su, v + sv, 1.06, 1.02, 2.10, 0.96, [0.14, 0.16, 0.24], MAT_TOON);
+              propBox(u + su, v + sv + Math.sign(sv) * 0.46, 1.38, 0.72, 0.56, 0.10, sc, MAT_UNLIT);
+              propBox(u + su, v + sv + Math.sign(sv) * 0.40, 2.02, 0.88, 0.22, 0.20, sc, MAT_UNLIT);
+            }
+          }
+        } else if (archetype === 'music') {
+          // Vinyl listening crate table with colorful LP sleeves & glowing neon turntable deck
+          addFixtureCollider(u, v, 2.5, 1.6, 1.20);
+          propBox(u, v, 0.50, 2.4, 0.98, 1.5, [0.24, 0.18, 0.30], MAT_TOON);
+          for (let ri = -2; ri <= 2; ri++) {
+            propBox(u + ri * 0.42, v - 0.24, 1.12, 0.22, 0.34, 0.68, pal[(ri + 4) % pal.length], MAT_TOON);
+          }
+          propBox(u + 0.55, v + 0.35, 1.06, 0.72, 0.14, 0.56, [0.12, 0.14, 0.18], MAT_METAL);
+          propBox(u + 0.55, v + 0.35, 1.15, 0.46, 0.05, 0.46, [0.20, 0.90, 1.0], MAT_UNLIT);
+        } else if (archetype === 'sports') {
+          // Sports gear island with basketball rack & gear crates
+          addFixtureCollider(u, v, 2.4, 1.6, 1.45);
+          propBox(u, v, 0.48, 2.3, 0.92, 1.5, [0.20, 0.26, 0.34], MAT_METAL);
+          for (let bi = -1; bi <= 1; bi++) {
+            propBox(u + bi * 0.72, v, 1.24, 0.56, 0.56, 0.56, [0.96, 0.44, 0.10], MAT_TOON);
+          }
+          propBox(u, v, 1.62, 2.2, 0.10, 0.20, theme, MAT_UNLIT);
+        } else if (archetype === 'hardware') {
+          // Wooden pallet island stacked with paint buckets & red toolboxes
+          addFixtureCollider(u, v, 2.4, 2.0, 1.35);
+          propBox(u, v, 0.14, 2.3, 0.26, 1.9, [0.58, 0.40, 0.22], MAT_WARM_TILE);
+          propBox(u - 0.55, v - 0.38, 0.62, 0.88, 0.72, 0.82, [0.90, 0.18, 0.16], MAT_TOON);
+          propBox(u + 0.55, v - 0.38, 0.62, 0.82, 0.70, 0.82, [0.98, 0.82, 0.16], MAT_TOON);
+          propBox(u - 0.45, v + 0.45, 0.68, 0.64, 0.84, 0.64, [0.94, 0.96, 0.98], MAT_TOON);
+          propBox(u + 0.52, v + 0.45, 0.68, 0.64, 0.84, 0.64, [0.20, 0.48, 0.86], MAT_TOON);
+          propBox(u, v - 0.20, 1.18, 0.96, 0.44, 0.76, [0.96, 0.48, 0.12], MAT_TOON);
+        } else {
+          // Pharmacy service island & emerald RX consultation booth
+          addFixtureCollider(u, v, 2.5, 1.6, 1.25);
+          propBox(u, v, 0.50, 2.4, 0.98, 1.5, [0.94, 0.98, 0.98], MAT_ARCH_WALL);
+          propBox(u, v, 1.04, 2.48, 0.10, 1.56, [0.20, 0.84, 0.74], MAT_GLOSSY_TILE);
+          propBox(u, v, 1.56, 0.24, 0.76, 0.16, [0.16, 0.94, 0.56], MAT_UNLIT);
+          propBox(u, v, 1.56, 0.76, 0.24, 0.16, [0.16, 0.94, 0.56], MAT_UNLIT);
+        }
+      };
+
+      const addHazardMarqueeLocal = (vFront, span) => {
         const segs = Math.max(8, Math.round(span / 1.35));
         const segLen = span / segs;
         for (let k = 0; k < segs; k++) {
           const offset = -span * 0.5 + (k + 0.5) * segLen;
           const isAmber = (k % 2) === 0;
-          this.visuals.push({
-            x: alongZ ? x : x + offset, y: h + 0.50, z: alongZ ? z + offset : z,
-            sx: alongZ ? 0.30 : segLen - 0.05, sy: 0.88, sz: alongZ ? segLen - 0.05 : 0.30,
-            ry: 0, rz: 0, col: isAmber ? theme : [0.09, 0.10, 0.13], mat: isAmber ? MAT_UNLIT : MAT_METAL
-          });
+          addCutawayVisual(offset, vFront - 0.18, h + 0.50, segLen - 0.05, 0.88, 0.30,
+            isAmber ? theme : [0.09, 0.10, 0.13], isAmber ? MAT_UNLIT : MAT_METAL, 'sign', true);
         }
       };
 
+      // =======================================================================
+      // BUILD DYNAMIC STORE FOOTPRINT (l_shape | recessed_entry | wide_flagship | deep_aisle)
+      // =======================================================================
+      let doorW = 6.0;
+      let vEntry = 0.0;
+      let chestU = 0, chestV = depthLen - 3.4;
       const chests = [];
-      let sMinX = 0, sMaxX = 0, sMinZ = 0, sMaxZ = 0, axis = 'z';
+      const barY = h - 0.28;
 
-      if (doorSide === 0) {
-        this.addWall(minX, minX + t, minZ, midZ - doorW * 0.5, 0, h, wallCol, 1);
-        this.addWall(minX, minX + t, midZ + doorW * 0.5, maxZ, 0, h, wallCol, 1);
-        this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
-        this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
-        this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: minX - 0.04, y: h + 0.48, z: midZ, sx: 0.28, sy: 1.12, sz: storeD - 0.2, ry: 0, rz: 0, col: awningCol, mat: MAT_TOON });
-        if (isGated) addHazardMarquee(minX - 0.18, midZ, storeD - 0.65, true);
-        else this.visuals.push({ x: minX - 0.18, y: h + 0.52, z: midZ, sx: 0.26, sy: 0.78, sz: storeD - 1.1, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
-        // Storefront striped awning lip overhanging corridor
-        this.visuals.push({ x: minX - 0.42, y: h - 0.36, z: midZ, sx: 0.78, sy: 0.30, sz: storeD - 0.5, ry: 0, rz: 0, col: awningCol, mat: MAT_TOON });
-        this.visuals.push({ x: maxX - t - 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        chestX = maxX - 3.6; chestZ = midZ;
-        if (isGated) {
-          const offZ = Math.min(4.2, Math.max(2.2, (storeD - t * 2 - 2.6) * 0.45));
-          chests.push({ x: maxX - 3.2, y: 0, z: midZ }, { x: maxX - 5.2, y: 0, z: midZ - offZ }, { x: maxX - 5.2, y: 0, z: midZ + offZ });
+      if (shape === 'l_shape') {
+        // 1) L-SHAPED CORNER / BACKROOM STORE: main sales floor + deeper L-shaped stockroom wing!
+        const mainD = Math.max(12.2, depthLen * 0.64);
+        const lSide = (idx % 2 === 0) ? 1 : -1; // Wing extends on +u or -u half
+        const stepU = -lSide * 1.1; // Wide open internal elbow (> 8u wide!)
+        doorW = 6.0;
+        // Floor rects: main sales floor + L-wing backroom
+        const [m0, m1, mz0, mz1] = localBounds(-hs + 0.3, hs - 0.3, 0.3, mainD - 0.2);
+        this.visuals.push({ x: (m0 + m1) * 0.5, y: 0.015, z: (mz0 + mz1) * 0.5, sx: m1 - m0, sy: 0.03, sz: mz1 - mz0, ry: 0, rz: 0, col: floorCol, mat: floorMat });
+        storeRects.push({ minX: m0, maxX: m1, minZ: mz0, maxZ: mz1 });
+        this.walkableZones.push({ minX: m0, maxX: m1, minZ: mz0, maxZ: mz1 });
+
+        const lu0 = lSide > 0 ? stepU : (-hs + 0.3);
+        const lu1 = lSide > 0 ? (hs - 0.3) : stepU;
+        const [l0, l1, lz0, lz1] = localBounds(lu0, lu1, mainD - 0.4, depthLen - 0.3);
+        this.visuals.push({ x: (l0 + l1) * 0.5, y: 0.015, z: (lz0 + lz1) * 0.5, sx: l1 - l0, sy: 0.03, sz: lz1 - lz0, ry: 0, rz: 0, col: floorCol, mat: floorMat });
+        storeRects.push({ minX: l0, maxX: l1, minZ: lz0, maxZ: lz1 });
+        this.walkableZones.push({ minX: l0, maxX: l1, minZ: lz0, maxZ: lz1 });
+
+        // Front walls flanking 6u doorway
+        addStoreWall(-hs, -doorW * 0.5, 0, t, 0, h, wallCol, 'front', true);
+        addStoreWall(doorW * 0.5, hs, 0, t, 0, h, wallCol, 'front', true);
+        // Side walls: L-wing side goes full depthLen, shallow side stops at mainD
+        if (lSide > 0) {
+          addStoreWall(-hs, -hs + t, 0, mainD, 0, h, wallCol, 'side');
+          addStoreWall(hs - t, hs, 0, depthLen, 0, h, wallCol, 'side');
+          addStoreWall(-hs, stepU + t, mainD - t, mainD, 0, h, wallCol, 'back');
+          addStoreWall(stepU, stepU + t, mainD - t, depthLen, 0, h, wallCol, 'back');
+          addStoreWall(stepU, hs, depthLen - t, depthLen, 0, h, wallCol, 'back');
+        } else {
+          addStoreWall(-hs, -hs + t, 0, depthLen, 0, h, wallCol, 'side');
+          addStoreWall(hs - t, hs, 0, mainD, 0, h, wallCol, 'side');
+          addStoreWall(stepU - t, hs, mainD - t, mainD, 0, h, wallCol, 'back');
+          addStoreWall(stepU - t, stepU, mainD - t, depthLen, 0, h, wallCol, 'back');
+          addStoreWall(-hs, stepU, depthLen - t, depthLen, 0, h, wallCol, 'back');
         }
-        sMinX = minX; sMaxX = minX + t; sMinZ = midZ - doorW * 0.5; sMaxZ = midZ + doorW * 0.5; axis = 'z';
-      } else if (doorSide === 1) {
-        this.addWall(maxX - t, maxX, minZ, midZ - doorW * 0.5, 0, h, wallCol, 1);
-        this.addWall(maxX - t, maxX, midZ + doorW * 0.5, maxZ, 0, h, wallCol, 1);
-        this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
-        this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
-        this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: maxX + 0.04, y: h + 0.48, z: midZ, sx: 0.28, sy: 1.12, sz: storeD - 0.2, ry: 0, rz: 0, col: awningCol, mat: MAT_TOON });
-        if (isGated) addHazardMarquee(maxX + 0.18, midZ, storeD - 0.65, true);
-        else this.visuals.push({ x: maxX + 0.18, y: h + 0.52, z: midZ, sx: 0.26, sy: 0.78, sz: storeD - 1.1, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
-        this.visuals.push({ x: maxX + 0.42, y: h - 0.36, z: midZ, sx: 0.78, sy: 0.30, sz: storeD - 0.5, ry: 0, rz: 0, col: awningCol, mat: MAT_TOON });
-        this.visuals.push({ x: minX + t + 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        chestX = minX + 3.6; chestZ = midZ;
+        // Overhead marquee, awning & ceiling light bars (all cutaway-tagged!)
+        addCutawayVisual(0, -0.04, h + 0.48, spanLen - 0.2, 1.12, 0.28, awningCol, MAT_TOON, 'sign', true);
+        if (isGated) addHazardMarqueeLocal(0, spanLen - 0.65);
+        else addCutawayVisual(0, -0.18, h + 0.52, spanLen - 1.1, 0.78, 0.26, theme, MAT_UNLIT, 'sign', true);
+        addCutawayVisual(0, -0.42, h - 0.36, spanLen - 0.5, 0.30, 0.78, awningCol, MAT_TOON, 'awning', true);
+        addCutawayVisual(0, mainD - t - 0.18, barY, Math.max(2.0, spanLen - 3.2), 0.20, 0.24, fixtureCol, MAT_UNLIT, 'light', true);
+
+        // Interior free-standing layout (>= 3.0u aisle clearances!):
+        // Checkout counter on shallow-side corner + gondola shelf in main floor + themed island in L-wing elbow!
+        addCheckoutCounter(-lSide * (inHS - 2.3), mainD - 2.6, 2.8, lSide);
+        addGondolaShelf(lSide * 2.2, Math.max(5.4, mainD * 0.48), Math.min(4.8, mainD - 6.8), false);
+        addThemedIsland(-lSide * 2.0, 5.2);
+        // Hidden/rewarding chest in the L-wing stockroom alcove!
+        chestU = lSide * Math.max(2.4, inHS * 0.52);
+        chestV = depthLen - 3.2;
         if (isGated) {
-          const offZ = Math.min(4.2, Math.max(2.2, (storeD - t * 2 - 2.6) * 0.45));
-          chests.push({ x: minX + 3.2, y: 0, z: midZ }, { x: minX + 5.2, y: 0, z: midZ - offZ }, { x: minX + 5.2, y: 0, z: midZ + offZ });
+          chests.push(
+            { u: chestU, v: chestV },
+            { u: lSide * Math.max(1.8, inHS * 0.45), v: mainD - 2.2 },
+            { u: 0, v: mainD - 2.8 }
+          );
         }
-        sMinX = maxX - t; sMaxX = maxX; sMinZ = midZ - doorW * 0.5; sMaxZ = midZ + doorW * 0.5; axis = 'z';
-      } else if (doorSide === 2) {
-        this.addWall(minX, midX - doorW * 0.5, minZ, minZ + t, 0, h, wallCol, 1);
-        this.addWall(midX + doorW * 0.5, maxX, minZ, minZ + t, 0, h, wallCol, 1);
-        this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-        this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
-        this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: midX, y: h + 0.48, z: minZ - 0.04, sx: storeW - 0.2, sy: 1.12, sz: 0.28, ry: 0, rz: 0, col: awningCol, mat: MAT_TOON });
-        if (isGated) addHazardMarquee(midX, minZ - 0.18, storeW - 0.65, false);
-        else this.visuals.push({ x: midX, y: h + 0.52, z: minZ - 0.18, sx: storeW - 1.1, sy: 0.78, sz: 0.26, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: h - 0.36, z: minZ - 0.42, sx: storeW - 0.5, sy: 0.30, sz: 0.78, ry: 0, rz: 0, col: awningCol, mat: MAT_TOON });
-        this.visuals.push({ x: midX, y: barY, z: maxZ - t - 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: minX + t + 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: maxX - t - 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        chestX = midX; chestZ = maxZ - 3.6;
+      } else if (shape === 'recessed_entry') {
+        // 2) RECESSED-ENTRY SHOWCASE STORE: recessed 3.2u glass vestibule flanked by stepped display window bays!
+        const recV = 3.2;
+        const entryHalf = 3.2;
+        vEntry = recV;
+        doorW = 5.8;
+        const [f0, f1, fz0, fz1] = localBounds(-hs + 0.3, hs - 0.3, 0.3, depthLen - 0.3);
+        this.visuals.push({ x: (f0 + f1) * 0.5, y: 0.015, z: (fz0 + fz1) * 0.5, sx: f1 - f0, sy: 0.03, sz: fz1 - fz0, ry: 0, rz: 0, col: floorCol, mat: floorMat });
+        storeRects.push({ minX: f0, maxX: f1, minZ: fz0, maxZ: fz1 });
+        this.walkableZones.push({ minX: f0, maxX: f1, minZ: fz0, maxZ: fz1 });
+
+        // Side & back walls
+        addStoreWall(-hs, -hs + t, 0, depthLen, 0, h, wallCol, 'side');
+        addStoreWall(hs - t, hs, 0, depthLen, 0, h, wallCol, 'side');
+        addStoreWall(-hs, hs, depthLen - t, depthLen, 0, h, wallCol, 'back');
+        // Stepped window bay plinths & recessed vestibule glass returns on BOTH sides!
+        for (const side of [-1, 1]) {
+          const bayU0 = side < 0 ? (-hs + t) : entryHalf;
+          const bayU1 = side < 0 ? -entryHalf : (hs - t);
+          const bayMidU = (bayU0 + bayU1) * 0.5;
+          const baySpan = Math.max(1.6, bayU1 - bayU0);
+          // Front showcase window solid lower bulkhead + glass display window + upper transom (all cutaway!)
+          addStoreWall(bayU0, bayU1, 0, 0.65, 0, 0.85, wallCol, 'front', true);
+          addCutawayGlass(bayMidU, 0.32, 2.75, baySpan - 0.2, 3.8, 0.10, [0.66, 0.88, 0.98], MAT_GLASS - 0.28, 'mullion', true);
+          addCutawayVisual(bayMidU, 0.32, 5.4, baySpan, 1.6, 0.45, wallCol, MAT_ARCH_WALL, 'front', true);
+          // Angled/stepped side glass return framing the recessed entry vestibule
+          addStoreWall(side * entryHalf - 0.28, side * entryHalf + 0.28, 0, recV + t, 0, 0.85, wallCol, 'mullion', true);
+          addCutawayGlass(side * entryHalf, recV * 0.5, 2.75, 0.10, 3.8, recV - 0.2, [0.66, 0.88, 0.98], MAT_GLASS - 0.28, 'mullion', true);
+          addCutawayVisual(side * entryHalf, 0.22, h * 0.5, 0.34, h, 0.34, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
+          addCutawayVisual(side * entryHalf, recV, h * 0.5, 0.36, h, 0.36, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
+          // Showcase display pedestal + glowing spotlight merchandise inside each window bay (stays visible!)
+          propBox(bayMidU, recV * 0.56, 0.42, Math.max(1.2, baySpan - 0.9), 0.82, 1.5, [0.92, 0.90, 0.86], MAT_GLOSSY_TILE);
+          propBox(bayMidU, recV * 0.56, 1.16, 0.88, 0.64, 0.88, pal[side > 0 ? 0 : 1], MAT_TOON, side * 0.35);
+          propBox(bayMidU, recV * 0.56, 1.72, 0.54, 0.42, 0.54, theme, MAT_UNLIT, -side * 0.25);
+        }
+        // Overhead recessed vestibule header, awning & marquee (cutaway!)
+        addCutawayVisual(0, recV * 0.5, h - 0.25, entryHalf * 2 + 0.6, 0.55, recV + 0.5, GRANITE_BASE, MAT_METAL, 'awning', true);
+        addCutawayVisual(0, -0.04, h + 0.48, spanLen - 0.2, 1.12, 0.28, awningCol, MAT_TOON, 'sign', true);
+        if (isGated) addHazardMarqueeLocal(0, spanLen - 0.65);
+        else addCutawayVisual(0, -0.18, h + 0.52, spanLen - 1.1, 0.78, 0.26, theme, MAT_UNLIT, 'sign', true);
+        addCutawayVisual(0, -0.44, h - 0.36, spanLen - 0.5, 0.30, 0.82, awningCol, MAT_TOON, 'awning', true);
+        addCutawayVisual(0, depthLen - t - 0.18, barY, Math.max(2.0, spanLen - 3.2), 0.20, 0.24, fixtureCol, MAT_UNLIT, 'light', true);
+
+        // Interior fixtures past vestibule (v from recV + 3.8..depthLen - 3.0)
+        const intMidV = (recV + depthLen) * 0.5;
+        addThemedIsland(0, intMidV - 0.6);
+        addCheckoutCounter(inHS - 2.3, depthLen - 3.0, 2.8, -1);
+        if (inHS >= 7.6) addGondolaShelf(-(inHS - 2.6), intMidV + 0.4, Math.min(4.6, depthLen - recV - 5.4), false);
+        chestU = -(inHS * 0.36);
+        chestV = depthLen - 3.0;
         if (isGated) {
-          const offX = Math.min(4.2, Math.max(2.2, (storeW - t * 2 - 2.6) * 0.45));
-          chests.push({ x: midX, y: 0, z: maxZ - 3.2 }, { x: midX - offX, y: 0, z: maxZ - 5.2 }, { x: midX + offX, y: 0, z: maxZ - 5.2 });
+          chests.push(
+            { u: 0, v: depthLen - 2.8 },
+            { u: -Math.min(3.8, inHS - 2.2), v: depthLen - 4.0 },
+            { u:  Math.min(3.8, inHS - 2.2), v: intMidV + 1.2 }
+          );
         }
-        sMinX = midX - doorW * 0.5; sMaxX = midX + doorW * 0.5; sMinZ = minZ; sMaxZ = minZ + t; axis = 'x';
+      } else if (shape === 'wide_flagship') {
+        // 3) WIDE OPEN-FRONT FLAGSHIP: extra-wide double-bay opening + central promotional island + twin checkout counters!
+        doorW = isGated ? Math.min(7.8, spanLen * 0.42) : Math.min(13.6, spanLen * 0.58);
+        const [f0, f1, fz0, fz1] = localBounds(-hs + 0.3, hs - 0.3, 0.3, depthLen - 0.3);
+        this.visuals.push({ x: (f0 + f1) * 0.5, y: 0.015, z: (fz0 + fz1) * 0.5, sx: f1 - f0, sy: 0.03, sz: fz1 - fz0, ry: 0, rz: 0, col: floorCol, mat: floorMat });
+        storeRects.push({ minX: f0, maxX: f1, minZ: fz0, maxZ: fz1 });
+        this.walkableZones.push({ minX: f0, maxX: f1, minZ: fz0, maxZ: fz1 });
+
+        // Flanking sleek front piers & steel portal mullions
+        addStoreWall(-hs, -doorW * 0.5, 0, t, 0, h, wallCol, 'front', true);
+        addStoreWall(doorW * 0.5, hs, 0, t, 0, h, wallCol, 'front', true);
+        addStoreWall(-hs, -hs + t, 0, depthLen, 0, h, wallCol, 'side');
+        addStoreWall(hs - t, hs, 0, depthLen, 0, h, wallCol, 'side');
+        addStoreWall(-hs, hs, depthLen - t, depthLen, 0, h, wallCol, 'back');
+        addCutawayVisual(-doorW * 0.5, 0.2, h * 0.5, 0.34, h, 0.92, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
+        addCutawayVisual( doorW * 0.5, 0.2, h * 0.5, 0.34, h, 0.92, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
+        // Bold double-bay flagship marquee & twin striped awning canopy (cutaway!)
+        addCutawayVisual(0, -0.06, h + 0.58, spanLen - 0.2, 1.32, 0.34, awningCol, MAT_TOON, 'sign', true);
+        if (isGated) addHazardMarqueeLocal(0, spanLen - 0.65);
+        else addCutawayVisual(0, -0.22, h + 0.60, spanLen - 1.0, 0.92, 0.28, theme, MAT_UNLIT, 'sign', true);
+        addCutawayVisual(0, -0.52, h - 0.30, spanLen - 0.4, 0.34, 1.05, awningCol, MAT_TOON, 'awning', true);
+        addCutawayVisual(0, depthLen - t - 0.18, barY, Math.max(2.0, spanLen - 3.2), 0.20, 0.24, fixtureCol, MAT_UNLIT, 'light', true);
+
+        // Central promotional island + flanking free-standing gondola shelves + TWIN checkout counters with cash registers!
+        addThemedIsland(0, depthLen * 0.44);
+        const wingU = Math.max(4.4, inHS - 3.6);
+        if (inHS >= 7.8) {
+          addGondolaShelf(-wingU, depthLen * 0.44, Math.min(5.2, depthLen - 7.8), false);
+          addGondolaShelf( wingU, depthLen * 0.44, Math.min(5.2, depthLen - 7.8), false);
+        }
+        addCheckoutCounter(-(inHS - 2.6), depthLen - 3.2, 2.8, 1);
+        addCheckoutCounter( (inHS - 2.6), depthLen - 3.2, 2.8, -1);
+        chestU = 0;
+        chestV = depthLen - 3.0;
+        if (isGated) {
+          chests.push(
+            { u: 0, v: depthLen - 2.8 },
+            { u: -3.2, v: depthLen - 4.4 },
+            { u:  3.2, v: depthLen - 4.4 }
+          );
+        }
       } else {
-        this.addWall(minX, midX - doorW * 0.5, maxZ - t, maxZ, 0, h, wallCol, 1);
-        this.addWall(midX + doorW * 0.5, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-        this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
-        this.addWall(minX, minX + t, minZ, maxZ, 0, h, wallCol, 1);
-        this.addWall(maxX - t, maxX, minZ, maxZ, 0, h, wallCol, 1);
-        this.visuals.push({ x: midX, y: h + 0.48, z: maxZ + 0.04, sx: storeW - 0.2, sy: 1.12, sz: 0.28, ry: 0, rz: 0, col: awningCol, mat: MAT_TOON });
-        if (isGated) addHazardMarquee(midX, maxZ + 0.18, storeW - 0.65, false);
-        else this.visuals.push({ x: midX, y: h + 0.52, z: maxZ + 0.18, sx: storeW - 1.1, sy: 0.78, sz: 0.26, ry: 0, rz: 0, col: theme, mat: MAT_UNLIT });
-        this.visuals.push({ x: midX, y: h - 0.36, z: maxZ + 0.42, sx: storeW - 0.5, sy: 0.30, sz: 0.78, ry: 0, rz: 0, col: awningCol, mat: MAT_TOON });
-        this.visuals.push({ x: midX, y: barY, z: minZ + t + 0.18, sx: inW, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: minX + t + 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        this.visuals.push({ x: maxX - t - 0.18, y: barY, z: midZ, sx: 0.24, sy: 0.20, sz: inD, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-        chestX = midX; chestZ = minZ + 3.6;
-        if (isGated) {
-          const offX = Math.min(4.2, Math.max(2.2, (storeW - t * 2 - 2.6) * 0.45));
-          chests.push({ x: midX, y: 0, z: minZ + 3.2 }, { x: midX - offX, y: 0, z: minZ + 5.2 }, { x: midX + offX, y: 0, z: minZ + 5.2 });
+        // 4) DEEP SPLIT-AISLE SHOP: narrower storefront opening into a deeper two-aisle layout with back checkout counter!
+        doorW = 5.8;
+        const [f0, f1, fz0, fz1] = localBounds(-hs + 0.3, hs - 0.3, 0.3, depthLen - 0.3);
+        this.visuals.push({ x: (f0 + f1) * 0.5, y: 0.015, z: (fz0 + fz1) * 0.5, sx: f1 - f0, sy: 0.03, sz: fz1 - fz0, ry: 0, rz: 0, col: floorCol, mat: floorMat });
+        storeRects.push({ minX: f0, maxX: f1, minZ: fz0, maxZ: fz1 });
+        this.walkableZones.push({ minX: f0, maxX: f1, minZ: fz0, maxZ: fz1 });
+
+        addStoreWall(-hs, -doorW * 0.5, 0, t, 0, h, wallCol, 'front', true);
+        addStoreWall(doorW * 0.5, hs, 0, t, 0, h, wallCol, 'front', true);
+        addStoreWall(-hs, -hs + t, 0, depthLen, 0, h, wallCol, 'side');
+        addStoreWall(hs - t, hs, 0, depthLen, 0, h, wallCol, 'side');
+        addStoreWall(-hs, hs, depthLen - t, depthLen, 0, h, wallCol, 'back');
+        addCutawayVisual(0, -0.04, h + 0.48, spanLen - 0.2, 1.12, 0.28, awningCol, MAT_TOON, 'sign', true);
+        if (isGated) addHazardMarqueeLocal(0, spanLen - 0.65);
+        else addCutawayVisual(0, -0.18, h + 0.52, spanLen - 1.1, 0.78, 0.26, theme, MAT_UNLIT, 'sign', true);
+        addCutawayVisual(0, -0.42, h - 0.36, spanLen - 0.5, 0.30, 0.78, awningCol, MAT_TOON, 'awning', true);
+        addCutawayVisual(0, depthLen - t - 0.18, barY, Math.max(2.0, spanLen - 3.2), 0.20, 0.24, fixtureCol, MAT_UNLIT, 'light', true);
+
+        // Two-aisle split: central gondola shelf spine (+ second tandem gondola if extra deep!) leaving >= 4.2u on BOTH left & right aisles!
+        const spineLen = Math.min(7.2, Math.max(4.4, depthLen - 11.4));
+        addGondolaShelf(0, 4.8 + spineLen * 0.5, spineLen, false);
+        if (depthLen >= 21.0) {
+          addThemedIsland(0, 4.8 + spineLen + 3.4);
         }
-        sMinX = midX - doorW * 0.5; sMaxX = midX + doorW * 0.5; sMinZ = maxZ - t; sMaxZ = maxZ; axis = 'x';
+        // Back checkout counter with cash register + accessible chest tucked beside it!
+        addCheckoutCounter(inHS - 2.4, depthLen - 3.2, 2.9, -1);
+        chestU = -(inHS - 2.6);
+        chestV = depthLen - 3.2;
+        if (isGated) {
+          chests.push(
+            { u: chestU, v: chestV },
+            { u: 0, v: depthLen - 3.0 },
+            { u: -(inHS - 2.6), v: depthLen - 6.2 }
+          );
+        }
       }
 
-      // === THEMED PROCEDURAL INTERIOR PROPS (tucked cleanly along side/back walls — wide open central path to chests!) ===
-      const sideU = Math.max(3.6, spanLen * 0.5 - t - 1.15);
-      const midV = depthLen * 0.5;
-      const backV = depthLen - t - 1.05;
-
+      // === PERIMETER WALL ACCENT DECOR (tucked tightly against side walls <= 0.9u deep so aisles stay >= 2.6u wide!) ===
+      const sideU = Math.max(3.6, inHS - 0.62);
+      const wallMidV = Math.min(depthLen * 0.48, shape === 'l_shape' ? depthLen * 0.34 : depthLen * 0.50);
+      const wallRun = Math.min(7.6, Math.max(3.6, (shape === 'l_shape' ? depthLen * 0.55 : depthLen) - 6.2));
       if (archetype === 'arcade') {
-        // Neon carpet center runner + rows of glowing retro arcade cabinets along both side walls!
-        propBox(0, midV, 0.032, 3.6, 0.02, depthLen - 3.0, [0.88, 0.18, 0.72], MAT_UNLIT);
-        const scrCols = [[0.14, 0.96, 1.0], [1.0, 0.26, 0.78], [0.30, 1.0, 0.44]];
+        propBox(0, wallMidV, 0.032, 3.0, 0.02, wallRun + 2.0, [0.88, 0.18, 0.72], MAT_UNLIT);
         for (const side of [-1, 1]) {
-          for (let ci = 0; ci < 3; ci++) {
-            const vPos = 3.4 + ci * 3.2;
-            if (vPos > depthLen - 2.6) break;
-            const sc = scrCols[(ci + (side > 0 ? 1 : 0)) % scrCols.length];
-            propBox(side * sideU, vPos, 1.18, 1.15, 2.32, 1.35, [0.14, 0.16, 0.24], MAT_TOON);
-            propBox(side * (sideU - 0.56), vPos, 1.48, 0.10, 0.72, 0.92, sc, MAT_UNLIT); // Glowing CRT screen!
-            propBox(side * (sideU - 0.48), vPos, 2.22, 0.22, 0.28, 1.24, sc, MAT_UNLIT); // Cabinet marquee header!
+          for (let ci = 0; ci < 2; ci++) {
+            const vPos = Math.max(vEntry + 2.8, wallMidV - 1.8 + ci * 3.4);
+            if (vPos > depthLen - 3.2) break;
+            const sc = pal[(ci + (side > 0 ? 1 : 0)) % pal.length];
+            propBox(side * sideU, vPos, 1.12, 0.88, 2.20, 1.25, [0.14, 0.16, 0.24], MAT_TOON);
+            propBox(side * (sideU - 0.44), vPos, 1.44, 0.08, 0.68, 0.86, sc, MAT_UNLIT);
           }
-        }
-      } else if (archetype === 'toy') {
-        // Colorful primary checkerboard floor squares + chunky toy shelves + giant stacked alphabet blocks!
-        const toyCols = [[0.96, 0.24, 0.24], [0.22, 0.64, 0.98], [1.0, 0.84, 0.14], [0.26, 0.84, 0.36]];
-        for (let ix = -1; ix <= 1; ix++) {
-          for (let iv = 0; iv < 3; iv++) {
-            if ((ix + iv) % 2 !== 0) continue;
-            propBox(ix * 3.4, 3.6 + iv * 3.6, 0.032, 2.6, 0.02, 2.6, toyCols[(Math.abs(ix) + iv) % toyCols.length], MAT_GLOSSY_TILE);
-          }
-        }
-        for (const side of [-1, 1]) {
-          propBox(side * sideU, midV - 0.6, 1.25, 1.05, 2.45, Math.min(8.2, depthLen - 4.4), [0.98, 0.92, 0.24], MAT_TOON);
-          propBox(side * (sideU - 0.22), midV - 2.0, 1.80, 0.75, 0.56, 1.4, [0.96, 0.24, 0.26], MAT_TOON);
-          propBox(side * (sideU - 0.22), midV + 0.8, 1.20, 0.75, 0.56, 1.4, [0.20, 0.68, 0.98], MAT_TOON);
-          // Giant stacked cartoon blocks in back corners
-          propBox(side * (sideU - 0.35), backV - 0.3, 0.60, 1.18, 1.18, 1.18, side > 0 ? [0.96, 0.24, 0.24] : [0.20, 0.64, 0.98], MAT_TOON, 0.22);
-          propBox(side * (sideU - 0.35), backV - 0.3, 1.68, 0.96, 0.96, 0.96, [1.00, 0.84, 0.16], MAT_TOON, -0.35);
-        }
-      } else if (archetype === 'clothing') {
-        // Boutique clothing racks with colorful hanging apparel + folded-shirt display tables!
-        const shirtCols = [[0.96, 0.34, 0.54], [0.24, 0.64, 0.96], [0.98, 0.84, 0.28], [0.92, 0.94, 0.96]];
-        for (const side of [-1, 1]) {
-          // Brushed steel clothing rack rail
-          propBox(side * sideU, midV, 1.85, 0.14, 0.10, Math.min(8.4, depthLen - 4.6), BRUSHED_STEEL, MAT_METAL);
-          propBox(side * sideU, midV - 3.0, 0.94, 0.22, 1.86, 0.22, BRUSHED_STEEL, MAT_METAL);
-          propBox(side * sideU, midV + 3.0, 0.94, 0.22, 1.86, 0.22, BRUSHED_STEEL, MAT_METAL);
-          // Hanging clothes blocks
-          for (let ci = 0; ci < 4; ci++) {
-            propBox(side * sideU, midV - 2.1 + ci * 1.4, 1.28, 0.62, 0.92, 0.86, shirtCols[(ci + (side > 0 ? 2 : 0)) % shirtCols.length], MAT_TOON);
-          }
-          // Folded-shirt boutique display table near back corner
-          propBox(side * (sideU - 1.2), backV - 1.0, 0.48, 1.6, 0.94, 1.6, [0.94, 0.90, 0.82], MAT_WARM_TILE);
-          propBox(side * (sideU - 1.2), backV - 1.0, 1.06, 0.95, 0.22, 0.95, shirtCols[side > 0 ? 0 : 1], MAT_TOON);
-        }
-      } else if (archetype === 'bookstore') {
-        // Tall dark walnut bookshelves lined with colorful book spines + cozy warm reading table!
-        const bookCols = [[0.76, 0.20, 0.22], [0.18, 0.46, 0.30], [0.22, 0.38, 0.68], [0.88, 0.66, 0.22]];
-        for (const side of [-1, 1]) {
-          propBox(side * sideU, midV, 1.55, 0.92, 3.05, Math.min(9.2, depthLen - 4.0), [0.34, 0.20, 0.12], MAT_WARM_TILE);
-          for (let bi = 0; bi < 3; bi++) {
-            const by = 0.72 + bi * 0.86;
-            propBox(side * (sideU - 0.32), midV - 1.8, by, 0.42, 0.44, 2.4, bookCols[(bi + (side > 0 ? 1 : 0)) % bookCols.length], MAT_TOON);
-            propBox(side * (sideU - 0.32), midV + 1.8, by, 0.42, 0.44, 2.4, bookCols[(bi + 2) % bookCols.length], MAT_TOON);
-          }
-        }
-        // Cozy reading table with warm lamp off to the side near the back
-        propBox(sideU - 2.2, backV - 1.2, 0.44, 1.9, 0.86, 1.9, [0.42, 0.26, 0.15], MAT_WARM_TILE);
-        propBox(sideU - 2.2, backV - 1.2, 1.18, 0.44, 0.46, 0.44, [1.0, 0.86, 0.48], MAT_UNLIT);
-      } else if (archetype === 'music') {
-        // Retro vinyl listening bins + glowing album poster wall panels!
-        const albCols = [[1.0, 0.42, 0.16], [0.86, 0.26, 0.96], [0.20, 0.88, 0.96], [1.0, 0.84, 0.18]];
-        for (const side of [-1, 1]) {
-          // Vinyl record bin tables
-          propBox(side * sideU, midV, 0.56, 1.35, 1.08, Math.min(8.2, depthLen - 4.4), [0.26, 0.18, 0.30], MAT_TOON);
-          for (let ri = 0; ri < 4; ri++) {
-            propBox(side * sideU, midV - 2.4 + ri * 1.6, 1.18, 0.98, 0.34, 0.24, albCols[(ri + (side > 0 ? 1 : 0)) % albCols.length], MAT_TOON);
-          }
-          // Bright framed poster wall panels above the bins
-          for (let pi = 0; pi < 3; pi++) {
-            propBox(side * (sideU + 0.52), midV - 2.4 + pi * 2.4, 2.85, 0.12, 1.45, 1.45, albCols[(pi + (side > 0 ? 2 : 0)) % albCols.length], MAT_UNLIT);
-          }
-        }
-      } else if (archetype === 'sports') {
-        // White sports court center stripe + gear racks with basketballs/equipment boxes!
-        propBox(0, midV, 0.032, 0.28, 0.02, depthLen - 3.2, [0.96, 0.98, 0.98], MAT_UNLIT);
-        propBox(0, midV, 0.032, spanLen - 3.4, 0.02, 0.28, [0.96, 0.98, 0.98], MAT_UNLIT);
-        for (const side of [-1, 1]) {
-          propBox(side * sideU, midV, 1.35, 1.05, 2.65, Math.min(8.4, depthLen - 4.4), [0.22, 0.26, 0.32], MAT_METAL);
-          // Orange basketball display row + bright sports gear crates
-          for (let bi = 0; bi < 4; bi++) {
-            propBox(side * (sideU - 0.24), midV - 2.4 + bi * 1.6, 1.65, 0.58, 0.58, 0.58, [0.96, 0.44, 0.10], MAT_TOON);
-            propBox(side * (sideU - 0.24), midV - 2.4 + bi * 1.6, 0.78, 0.68, 0.52, 0.96, [0.94, 0.96, 0.98], MAT_TOON);
-          }
-        }
-      } else if (archetype === 'hardware') {
-        // Tall industrial orange warehouse pallet racking + stacked toolboxes/paint buckets!
-        for (const side of [-1, 1]) {
-          // Orange steel uprights & crossbeams
-          for (const vOff of [-3.4, 0, 3.4]) {
-            propBox(side * sideU, midV + vOff, 2.0, 1.15, 3.9, 0.22, [0.96, 0.42, 0.08], MAT_METAL);
-          }
-          propBox(side * sideU, midV, 1.25, 1.12, 0.18, 7.2, [0.96, 0.42, 0.08], MAT_METAL);
-          propBox(side * sideU, midV, 2.55, 1.12, 0.18, 7.2, [0.96, 0.42, 0.08], MAT_METAL);
-          // Red toolboxes & yellow/white paint cans on shelves
-          propBox(side * sideU, midV - 1.7, 1.68, 0.85, 0.66, 1.8, [0.88, 0.16, 0.16], MAT_TOON);
-          propBox(side * sideU, midV + 1.7, 1.68, 0.85, 0.66, 1.8, [0.96, 0.82, 0.16], MAT_TOON);
-          propBox(side * sideU, midV - 1.5, 2.98, 0.82, 0.68, 1.6, [0.92, 0.94, 0.96], MAT_TOON);
-          propBox(side * sideU, midV + 1.6, 2.98, 0.82, 0.68, 1.6, [0.22, 0.46, 0.84], MAT_TOON);
         }
       } else if (archetype === 'pharmacy') {
-        // Clinical white/mint medicine aisles + pharmacy counter with glowing emerald RX cross!
-        for (const side of [-1, 1]) {
-          propBox(side * sideU, midV - 0.8, 1.15, 0.92, 2.25, Math.min(7.8, depthLen - 4.8), [0.94, 0.98, 0.98], MAT_ARCH_WALL);
-          propBox(side * (sideU - 0.24), midV - 0.8, 1.65, 0.42, 0.34, 6.2, [0.22, 0.86, 0.74], MAT_TOON);
-          propBox(side * (sideU - 0.24), midV - 0.8, 0.92, 0.42, 0.34, 6.2, [0.96, 0.36, 0.42], MAT_TOON);
-        }
-        // Back wall glowing green pharmacy cross emblem
-        propBox(0, backV + 0.50, 3.4, 0.42, 1.55, 0.16, [0.16, 0.94, 0.56], MAT_UNLIT);
-        propBox(0, backV + 0.50, 3.4, 1.55, 0.42, 0.16, [0.16, 0.94, 0.56], MAT_UNLIT);
+        propBox(0, depthLen - t - 0.12, 3.3, 0.42, 1.50, 0.14, [0.16, 0.94, 0.56], MAT_UNLIT);
+        propBox(0, depthLen - t - 0.12, 3.3, 1.50, 0.42, 0.14, [0.16, 0.94, 0.56], MAT_UNLIT);
       } else if (archetype === 'armory') {
-        // Gated Gun / Armory / Pawn Store: dark slate tactical wall pegboards, glowing amber strips & weapon display racks!
         for (const side of [-1, 1]) {
-          propBox(side * sideU, midV, 1.75, 0.34, 2.4, Math.min(8.6, depthLen - 4.2), [0.18, 0.20, 0.25], MAT_METAL);
-          propBox(side * (sideU - 0.18), midV, 3.02, 0.22, 0.14, Math.min(8.4, depthLen - 4.4), [1.0, 0.72, 0.12], MAT_UNLIT);
-          // Chunky dark weapon silhouettes mounted horizontally on the rack
-          for (let wi = 0; wi < 3; wi++) {
-            propBox(side * (sideU - 0.24), midV - 2.4 + wi * 2.4, 2.15, 0.18, 0.24, 1.75, [0.38, 0.42, 0.48], MAT_METAL);
-            propBox(side * (sideU - 0.24), midV - 2.4 + wi * 2.4, 1.35, 0.18, 0.22, 1.50, [0.58, 0.34, 0.16], MAT_TOON);
+          propBox(side * sideU, wallMidV, 1.75, 0.30, 2.3, wallRun, [0.18, 0.20, 0.25], MAT_METAL);
+          propBox(side * (sideU - 0.16), wallMidV, 2.95, 0.18, 0.14, wallRun - 0.2, [1.0, 0.72, 0.12], MAT_UNLIT);
+        }
+      } else if (archetype === 'music') {
+        for (const side of [-1, 1]) {
+          for (let pi = 0; pi < 3; pi++) {
+            propBox(side * (inHS - 0.10), wallMidV - 2.2 + pi * 2.2, 2.75, 0.10, 1.35, 1.35, pal[(pi + (side > 0 ? 1 : 0)) % pal.length], MAT_UNLIT);
           }
-          // Tactical glass-top display counter near front corners
-          propBox(side * (sideU - 1.2), 3.4, 0.52, 1.3, 1.0, 2.6, [0.22, 0.25, 0.30], MAT_METAL);
-          propBox(side * (sideU - 1.2), 3.4, 1.04, 1.34, 0.08, 2.64, [0.96, 0.72, 0.14], MAT_UNLIT);
+        }
+      } else {
+        for (const side of [-1, 1]) {
+          propBox(side * sideU, wallMidV, 1.12, 0.76, 2.20, wallRun, isWarm ? [0.42, 0.26, 0.16] : [0.84, 0.88, 0.92], isWarm ? MAT_WARM_TILE : MAT_ARCH_WALL);
+          propBox(side * (sideU - 0.22), wallMidV, 1.60, 0.34, 0.30, wallRun - 0.8, pal[side > 0 ? 0 : 1], MAT_TOON);
+          propBox(side * (sideU - 0.22), wallMidV, 0.94, 0.34, 0.30, wallRun - 0.8, pal[side > 0 ? 2 : 3], MAT_TOON);
         }
       }
+
+      // Register store occluder AABB + pieces for dynamic camera sightline cutaway!
+      this.storeOccluders.push({
+        storeId, minX, maxX, minZ, maxZ, isSmall: true, pieces: occlPieces
+      });
+
+      const [chestX, chestZ] = localToWorld(chestU, chestV);
+      const worldChests = isGated
+        ? chests.map(c => { const [cx, cz] = localToWorld(c.u, c.v); return { x: cx, y: 0, z: cz }; })
+        : [{ x: chestX, y: 0, z: chestZ }];
 
       const lightX = midX + (doorX - midX) * 0.18;
       const lightZ = midZ + (doorZ - midZ) * 0.18;
       const lightRadius = Math.max(storeW, storeD) * 0.85 + 4.5;
       const storeObj = {
-        name, archetype, minX, maxX, minZ, maxZ, chestX, chestY: 0, chestZ,
-        chests: isGated ? chests : [{ x: chestX, y: 0, z: chestZ }],
+        storeId, shape, name, archetype, minX, maxX, minZ, maxZ, rects: storeRects,
+        chestX, chestY: 0, chestZ,
+        chests: worldChests,
         doorX, doorZ, col: theme, isAnchor: false, isGated, floor: 1,
         lightProfile, lightX, lightZ, lightRadius, lightWarmth: isWarm ? 1.0 : -1.0
       };
       this.stores.push(storeObj);
 
       if (isGated) {
+        const [sMinX, sMaxX, sMinZ, sMaxZ] = localBounds(-doorW * 0.5, doorW * 0.5, vEntry, vEntry + t);
+        const axis = frontAlongZ ? 'z' : 'x';
         const wallRef = {
           minX: sMinX, maxX: sMaxX, minZ: sMinZ, maxZ: sMaxZ,
           minY: 0, maxY: h, col: [0.46, 0.50, 0.56], floor: 1, disabled: false, isShutter: true
@@ -2146,6 +2696,191 @@
           wallRef
         });
       }
+    }
+
+    // Branching Dead-End Mall Bathroom (Restroom) Alcove: tiled floor, privacy stalls with toilets, sink counter + mirror, RESTROOMS sign & cheeky stash!
+    addRestroom(minX, maxX, minZ, maxZ, doorSide, rng, idx) {
+      const bathId = `restroom_${idx}`;
+      const t = 0.85, h = 6.2, doorW = 4.6;
+      const wallCol = [0.84, 0.92, 0.94];
+      const tileA = [0.86, 0.95, 0.97];
+      const tileB = [0.62, 0.84, 0.90];
+      const stallCol = [0.22, 0.56, 0.66];
+      const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
+      const storeW = maxX - minX, storeD = maxZ - minZ;
+
+      let doorX = 0, doorZ = 0, inDirX = 0, inDirZ = 0, latX = 0, latZ = 0, spanLen = 0, depthLen = 0;
+      if (doorSide === 0)      { doorX = minX; doorZ = midZ; inDirX =  1; inDirZ =  0; latX = 0; latZ = 1; spanLen = storeD; depthLen = storeW; }
+      else if (doorSide === 1) { doorX = maxX; doorZ = midZ; inDirX = -1; inDirZ =  0; latX = 0; latZ = 1; spanLen = storeD; depthLen = storeW; }
+      else if (doorSide === 2) { doorX = midX; doorZ = minZ; inDirX =  0; inDirZ =  1; latX = 1; latZ = 0; spanLen = storeW; depthLen = storeD; }
+      else                     { doorX = midX; doorZ = maxZ; inDirX =  0; inDirZ = -1; latX = 1; latZ = 0; spanLen = storeW; depthLen = storeD; }
+      const frontAlongZ = (doorSide === 0 || doorSide === 1);
+      const hs = spanLen * 0.5;
+      const occlPieces = [];
+
+      const toW = (u, v) => [doorX + inDirX * v + latX * u, doorZ + inDirZ * v + latZ * u];
+      const boundsUV = (u0, u1, v0, v1) => {
+        const [x0, z0] = toW(u0, v0);
+        const [x1, z1] = toW(u1, v1);
+        return [Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)];
+      };
+      const addBathWall = (u0, u1, v0, v1, wallRole = 'wall', cutawayAlways = false) => {
+        const [wx0, wx1, wz0, wz1] = boundsUV(u0, u1, v0, v1);
+        occlPieces.push({ minX: wx0, maxX: wx1, minY: 0, maxY: h, minZ: wz0, maxZ: wz1, wallRole });
+        this.addWall(wx0, wx1, wz0, wz1, 0, h, wallCol, 1, { cutawayStoreId: bathId, cutawayAlways, wallRole });
+      };
+      const propUV = (u, v, y, dU, sy, dV, col, mat = MAT_TOON, ryOff = 0, cutaway = false) => {
+        const [wx, wz] = toW(u, v);
+        const sx = frontAlongZ ? dV : dU;
+        const sz = frontAlongZ ? dU : dV;
+        const vis = { x: wx, y, z: wz, sx, sy, sz, ry: ryOff, rz: 0, col, mat };
+        if (cutaway) {
+          vis.cutawayStoreId = bathId;
+          vis.cutawayAlways = true;
+          occlPieces.push({ minX: wx - sx * 0.5, maxX: wx + sx * 0.5, minY: y - sy * 0.5, maxY: y + sy * 0.5, minZ: wz - sz * 0.5, maxZ: wz + sz * 0.5, wallRole: 'sign' });
+        }
+        this.visuals.push(vis);
+      };
+
+      this.walkableZones.push({ minX, maxX, minZ, maxZ });
+
+      // Checkered aqua-white ceramic bathroom tile floor (never cut away!)
+      this.visuals.push({ x: midX, y: 0.015, z: midZ, sx: storeW - 0.6, sy: 0.03, sz: storeD - 0.6, ry: 0, rz: 0, col: tileA, mat: MAT_GLOSSY_TILE });
+      const cols = 5, rows = 5;
+      const cw = (spanLen - 1.8) / cols, cd = (depthLen - 1.8) / rows;
+      for (let iu = 0; iu < cols; iu++) {
+        for (let iv = 0; iv < rows; iv++) {
+          if ((iu + iv) % 2 !== 0) continue;
+          const pu = -hs + 0.9 + (iu + 0.5) * cw;
+          const pv = 0.9 + (iv + 0.5) * cd;
+          propUV(pu, pv, 0.028, cw - 0.06, 0.022, cd - 0.06, tileB, MAT_GLOSSY_TILE);
+        }
+      }
+
+      // Perimeter cutaway walls + doorway + glowing cyan RESTROOMS overhead sign
+      addBathWall(-hs, -doorW * 0.5, 0, t, 'front', true);
+      addBathWall(doorW * 0.5, hs, 0, t, 'front', true);
+      addBathWall(-hs, -hs + t, 0, depthLen, 'side');
+      addBathWall(hs - t, hs, 0, depthLen, 'side');
+      addBathWall(-hs, hs, depthLen - t, depthLen, 'back');
+      propUV(0, -0.06, h + 0.44, spanLen - 0.4, 1.05, 0.28, [0.12, 0.24, 0.36], MAT_METAL, 0, true);
+      propUV(0, -0.20, h + 0.46, spanLen - 2.4, 0.68, 0.24, [0.22, 0.86, 1.00], MAT_UNLIT, 0, true);
+      propUV(0, -0.34, h - 0.32, spanLen - 0.6, 0.26, 0.68, [0.16, 0.44, 0.58], MAT_TOON, 0, true);
+
+      // 3 Privacy Stalls with chunky cartoon white toilets along the -u wall!
+      const stallBaseU = -(hs - t - 1.55);
+      for (let si = 0; si < 3; si++) {
+        const sv = 3.6 + si * 3.4;
+        if (sv + 1.6 > depthLen - t) break;
+        // Stall divider walls & front door panel (middle door slightly ajar!)
+        propUV(stallBaseU, sv - 1.65, 1.15, 2.8, 1.95, 0.14, stallCol, MAT_METAL);
+        propUV(stallBaseU, sv + 1.65, 1.15, 2.8, 1.95, 0.14, stallCol, MAT_METAL);
+        propUV(stallBaseU + 1.38, sv + (si === 1 ? 0.35 : 0), 1.15, 0.12, 1.85, 2.5, [0.18, 0.48, 0.58], MAT_METAL, si === 1 ? 0.42 : 0);
+        // Chunky cartoon porcelain toilet (tank + bowl + seat)
+        propUV(stallBaseU - 0.85, sv, 0.72, 0.52, 0.88, 0.82, [0.96, 0.98, 0.99], MAT_GLOSSY_TILE);
+        propUV(stallBaseU - 0.32, sv, 0.36, 0.76, 0.52, 0.64, [0.95, 0.97, 0.99], MAT_GLOSSY_TILE);
+        propUV(stallBaseU - 0.32, sv, 0.65, 0.72, 0.08, 0.62, [0.84, 0.90, 0.94], MAT_TOON);
+      }
+
+      // Opposite +u wall: Marble Sink Vanity Counter + 3 Sinks + Reflective Wall Mirror + Bright Vanity Light!
+      const sinkU = hs - t - 0.95;
+      const sinkLen = Math.min(9.6, depthLen - 4.8);
+      const sinkMidV = depthLen * 0.52;
+      const [sx0, sx1, sz0, sz1] = boundsUV(sinkU - 0.85, sinkU + 0.85, sinkMidV - sinkLen * 0.5, sinkMidV + sinkLen * 0.5);
+      this.walls.push({ minX: sx0, maxX: sx1, minZ: sz0, maxZ: sz1, minY: 0, maxY: 0.98, col: GRANITE_BASE, floor: 1, isLowObstacle: true, isFixture: true });
+      propUV(sinkU, sinkMidV, 0.46, 1.45, 0.90, sinkLen, [0.86, 0.90, 0.92], MAT_GLOSSY_TILE);
+      propUV(sinkU, sinkMidV, 0.94, 1.54, 0.10, sinkLen + 0.12, [0.95, 0.97, 0.98], MAT_GLOSSY_TILE);
+      for (let ki = -1; ki <= 1; ki++) {
+        const kv = sinkMidV + ki * (sinkLen * 0.28);
+        propUV(sinkU - 0.06, kv, 1.01, 0.78, 0.06, 0.98, [0.76, 0.88, 0.92], MAT_METAL);
+        propUV(sinkU + 0.42, kv, 1.12, 0.16, 0.24, 0.16, BRUSHED_STEEL, MAT_METAL);
+      }
+      // Wall mirror & bright vanity light bar (cutaway with side wall)
+      propUV(hs - t - 0.12, sinkMidV, 2.05, 0.12, 1.55, sinkLen - 0.4, [0.74, 0.90, 0.98], MAT_METAL, 0, true);
+      propUV(hs - t - 0.18, sinkMidV, 3.02, 0.24, 0.20, sinkLen - 0.6, CEIL_BRIGHT_COL, MAT_UNLIT, 0, true);
+
+      // Cheeky hidden restroom chest in back-center alcove (guaranteed on first restroom, 50% on extras!)
+      const hasChest = (idx === 0 || rng() < 0.55);
+      const [chestX, chestZ] = toW(0.4, depthLen - 2.6);
+      const [signX, signZ] = toW(0, 0);
+
+      this.storeOccluders.push({ storeId: bathId, minX, maxX, minZ, maxZ, isSmall: true, pieces: occlPieces });
+      this.bathrooms.push({
+        id: bathId, name: 'RESTROOMS', minX, maxX, minZ, maxZ,
+        doorX, doorZ, signX, signZ,
+        hasChest, chestX, chestZ
+      });
+    }
+
+    // Branching Dead-End Vending & Service Nook (glowing retro soda/snack machines off concourse!)
+    addVendingNook(minX, maxX, minZ, maxZ, doorSide, rng, idx) {
+      const nookId = `vending_${idx}`;
+      const t = 0.75, h = 5.4;
+      const wallCol = [0.80, 0.82, 0.86];
+      const midX = (minX + maxX) * 0.5, midZ = (minZ + maxZ) * 0.5;
+      const storeW = maxX - minX, storeD = maxZ - minZ;
+
+      let doorX = 0, doorZ = 0, inDirX = 0, inDirZ = 0, latX = 0, latZ = 0, spanLen = 0, depthLen = 0;
+      if (doorSide === 0)      { doorX = minX; doorZ = midZ; inDirX =  1; inDirZ =  0; latX = 0; latZ = 1; spanLen = storeD; depthLen = storeW; }
+      else if (doorSide === 1) { doorX = maxX; doorZ = midZ; inDirX = -1; inDirZ =  0; latX = 0; latZ = 1; spanLen = storeD; depthLen = storeW; }
+      else if (doorSide === 2) { doorX = midX; doorZ = minZ; inDirX =  0; inDirZ =  1; latX = 1; latZ = 0; spanLen = storeW; depthLen = storeD; }
+      else                     { doorX = midX; doorZ = maxZ; inDirX =  0; inDirZ = -1; latX = 1; latZ = 0; spanLen = storeW; depthLen = storeD; }
+      const frontAlongZ = (doorSide === 0 || doorSide === 1);
+      const hs = spanLen * 0.5;
+      const occlPieces = [];
+
+      const toW = (u, v) => [doorX + inDirX * v + latX * u, doorZ + inDirZ * v + latZ * u];
+      const boundsUV = (u0, u1, v0, v1) => {
+        const [x0, z0] = toW(u0, v0);
+        const [x1, z1] = toW(u1, v1);
+        return [Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)];
+      };
+      const addNookWall = (u0, u1, v0, v1, wallRole = 'wall') => {
+        const [wx0, wx1, wz0, wz1] = boundsUV(u0, u1, v0, v1);
+        occlPieces.push({ minX: wx0, maxX: wx1, minY: 0, maxY: h, minZ: wz0, maxZ: wz1, wallRole });
+        this.addWall(wx0, wx1, wz0, wz1, 0, h, wallCol, 1, { cutawayStoreId: nookId, cutawayAlways: false, wallRole });
+      };
+      const propUV = (u, v, y, dU, sy, dV, col, mat = MAT_TOON, cutaway = false) => {
+        const [wx, wz] = toW(u, v);
+        const sx = frontAlongZ ? dV : dU;
+        const sz = frontAlongZ ? dU : dV;
+        const vis = { x: wx, y, z: wz, sx, sy, sz, ry: 0, rz: 0, col, mat };
+        if (cutaway) {
+          vis.cutawayStoreId = nookId;
+          vis.cutawayAlways = true;
+          occlPieces.push({ minX: wx - sx * 0.5, maxX: wx + sx * 0.5, minY: y - sy * 0.5, maxY: y + sy * 0.5, minZ: wz - sz * 0.5, maxZ: wz + sz * 0.5, wallRole: 'sign' });
+        }
+        this.visuals.push(vis);
+      };
+
+      this.walkableZones.push({ minX, maxX, minZ, maxZ });
+      this.visuals.push({ x: midX, y: 0.015, z: midZ, sx: storeW - 0.5, sy: 0.03, sz: storeD - 0.5, ry: 0, rz: 0, col: [0.80, 0.82, 0.86], mat: MAT_GLOSSY_TILE });
+
+      // Open-front recessed service alcove (side walls + back wall + overhead fascia)
+      addNookWall(-hs, -hs + t, 0, depthLen, 'side');
+      addNookWall(hs - t, hs, 0, depthLen, 'side');
+      addNookWall(-hs, hs, depthLen - t, depthLen, 'back');
+      propUV(0, 0.1, h - 0.25, spanLen - 0.2, 0.52, 0.55, GRANITE_BASE, MAT_METAL, true);
+      propUV(0, -0.15, h + 0.22, spanLen - 1.6, 0.42, 0.22, [0.98, 0.68, 0.18], MAT_UNLIT, true);
+
+      // 3 Glowing Retro Vending Machines along back wall (Cola Red, Fizzy Blue, Snack Gold!)
+      const vmCols = [
+        { body: [0.88, 0.16, 0.20], glow: [1.00, 0.88, 0.82] },
+        { body: [0.16, 0.48, 0.90], glow: [0.76, 0.96, 1.00] },
+        { body: [0.22, 0.24, 0.30], glow: [1.00, 0.86, 0.34] }
+      ];
+      const backV = depthLen - t - 0.95;
+      vmCols.forEach((vm, vi) => {
+        const vu = (vi - 1) * 2.55;
+        if (Math.abs(vu) + 1.0 > hs - t) return;
+        propUV(vu, backV, 1.32, 1.75, 2.58, 1.25, vm.body, MAT_TOON);
+        propUV(vu - 0.15, backV - 0.64, 1.56, 1.18, 1.48, 0.08, vm.glow, MAT_UNLIT);
+        propUV(vu + 0.58, backV - 0.64, 1.35, 0.28, 0.64, 0.10, GRANITE_BASE, MAT_METAL);
+        propUV(vu, backV - 0.64, 0.42, 1.25, 0.42, 0.10, [0.10, 0.12, 0.15], MAT_METAL);
+      });
+
+      this.storeOccluders.push({ storeId: nookId, minX, maxX, minZ, maxZ, isSmall: true, pieces: occlPieces });
+      this.vendingNooks.push({ id: nookId, name: 'VENDING NOOK', minX, maxX, minZ, maxZ, doorX, doorZ });
     }
 
     buildNavGrid() {
@@ -2255,15 +2990,54 @@
 
     // Strict One-Way Threshold Enforcement: Player & Segways can NEVER exit past ANY of the 4 exterior doors (even when wide open!)
     clampPlayerInsideThresholds(x, z, r = 0.55) {
-      const minX = -(this.wingLengths.west - 0.85) + r;
-      const maxX =  (this.wingLengths.east - 0.85) - r;
-      const minZ = -(this.wingLengths.south - 0.85) + r;
-      const maxZ =  (this.wingLengths.north - 0.85) - r;
-      if (x < minX) x = minX;
-      else if (x > maxX) x = maxX;
-      if (z < minZ) z = minZ;
-      else if (z > maxZ) z = maxZ;
+      const maxOut = -0.85 - r;
+      for (let i = 0; i < this.glassDoors.length; i++) {
+        const d = this.glassDoors[i];
+        const dx = x - d.x, dz = z - d.z;
+        const tx = -d.dirZ, tz = d.dirX;
+        const lat = Math.abs(dx * tx + dz * tz);
+        if (lat <= d.doorW * 0.5 + 3.5) {
+          const outDot = dx * d.dirX + dz * d.dirZ;
+          if (outDot > maxOut) {
+            const push = outDot - maxOut;
+            x -= d.dirX * push;
+            z -= d.dirZ * push;
+          }
+        }
+      }
+      if (this.layoutType !== 'H_MALL') {
+        const minX = -(this.wingLengths.west - 0.85) + r;
+        const maxX =  (this.wingLengths.east - 0.85) - r;
+        const minZ = -(this.wingLengths.south - 0.85) + r;
+        const maxZ =  (this.wingLengths.north - 0.85) - r;
+        if (Math.abs(z) <= this.wingHalfW + 1.5) {
+          if (x < minX) x = minX;
+          else if (x > maxX) x = maxX;
+        }
+        if (Math.abs(x) <= this.wingHalfW + 1.5) {
+          if (z < minZ) z = minZ;
+          else if (z > maxZ) z = maxZ;
+        }
+      }
       return [x, z];
+    }
+
+    isInsideInterior(x, z) {
+      for (let i = 0; i < this.glassDoors.length; i++) {
+        const d = this.glassDoors[i];
+        const dx = x - d.x, dz = z - d.z;
+        const tx = -d.dirZ, tz = d.dirX;
+        if (Math.abs(dx * tx + dz * tz) <= d.doorW * 0.5 + 6.0) {
+          if (dx * d.dirX + dz * d.dirZ > -1.5) return false;
+        }
+      }
+      for (let i = 0; i < this.walkableZones.length; i++) {
+        const wz = this.walkableZones[i];
+        if (x >= wz.minX + 0.6 && x <= wz.maxX - 0.6 && z >= wz.minZ + 0.6 && z <= wz.maxZ - 0.6) {
+          return true;
+        }
+      }
+      return false;
     }
 
     resolveWalls(x, z, y, r, ignoreWall = null, ignoreLow = false, entityType = 'player') {
@@ -2402,6 +3176,7 @@
         lightX: 39.5, lightZ: -21.25, lightRadius: 24.0, lightWarmth: 1.25 // Cozy 2900K diner light pool!
       };
       this.foodCourts.push(fc1);
+      this.walkableZones.push({ minX: fc1.minX, maxX: fc1.maxX, minZ: fc1.minZ, maxZ: fc1.maxZ });
 
       addCheckeredDiningFloor(fc1.minX, fc1.maxX, fc1.minZ, fc1.maxZ, 0, 6, 7);
 
@@ -2524,6 +3299,12 @@
         return { floor: fc.floor === 2 ? '2F' : '1F', label: 'FOOD COURT', isAnchor: false, inStore: false, inFoodCourt: true };
       }
       if (y >= FLOOR2_THRESH) return { floor: '2F', label: 'MEZZANINE', isAnchor: false, inStore: false, inFoodCourt: false };
+      for (let i = 0; i < this.bathrooms.length; i++) {
+        const b = this.bathrooms[i];
+        if (x >= b.minX && x <= b.maxX && z >= b.minZ && z <= b.maxZ) {
+          return { floor: '1F', label: 'RESTROOMS', isAnchor: false, inStore: true, inFoodCourt: false };
+        }
+      }
       for (let i = 0; i < this.stores.length; i++) {
         const s = this.stores[i];
         if (x >= s.minX && x <= s.maxX && z >= s.minZ && z <= s.maxZ) {
@@ -2540,9 +3321,10 @@
   // =========================================================================
   // 5. PURE WEBGL2 INSTANCED 3D TOON ENGINE (ZERO EXTERNAL DEPENDENCIES!)
   // =========================================================================
-  const MAX_INSTANCES = 28000;
+  const MAX_INSTANCES = 40000;
   const MAX_STORE_LIGHTS = 12;
   const storeLightBuf = new Float32Array(MAX_STORE_LIGHTS * 4);
+  const doorExteriorBuf = new Float32Array(4 * 4);
   const glCanvas = document.getElementById('glCanvas');
   const fxCanvas = document.getElementById('fxCanvas');
   const fxCtx = fxCanvas.getContext('2d');
@@ -2589,6 +3371,7 @@
     uniform vec4 uFlashLight;
     uniform vec4 uStoreLights[12];
     uniform int uStoreLightCount;
+    uniform vec4 uDoorExteriors[4];
     out vec4 outColor;
 
     float hash21(vec2 p) {
@@ -2601,8 +3384,16 @@
       vec3 baseCol = vColor.rgb;
       float matCode = vColor.a;
       float dist = length(vWorldPos - uCamPos);
-      // Smoothly transition to bright sunny daytime sky fog outside the mall perimeter!
-      float outsideMask = smoothstep(168.0, 174.5, max(abs(vWorldPos.x), abs(vWorldPos.z)));
+      // Smoothly transition to bright sunny daytime sky fog outside ANY of the 4 exterior doors across all mall layouts!
+      float outsideMask = 0.0;
+      for (int di = 0; di < 4; di++) {
+        vec4 de = uDoorExteriors[di];
+        vec2 rel = vWorldPos.xz - de.xy;
+        float outD = dot(rel, de.zw);
+        float latD = abs(rel.x * (-de.w) + rel.y * de.z);
+        float dm = smoothstep(-1.5, 4.5, outD) * (1.0 - smoothstep(28.0, 42.0, latD));
+        outsideMask = max(outsideMask, dm);
+      }
       vec3 fogCol = mix(vec3(0.20, 0.24, 0.31), vec3(0.62, 0.84, 0.99), outsideMask);
       float fog = smoothstep(110.0, 320.0, dist);
 
@@ -2915,6 +3706,7 @@
   const uFlashLightLoc = gl.getUniformLocation(prog, 'uFlashLight');
   const uStoreLightsLoc = gl.getUniformLocation(prog, 'uStoreLights');
   const uStoreLightCountLoc = gl.getUniformLocation(prog, 'uStoreLightCount');
+  const uDoorExteriorsLoc = gl.getUniformLocation(prog, 'uDoorExteriors');
 
   const CUBE_VERTS = new Float32Array([
     -0.5,-0.5, 0.5, 0,0,1,  0.5,-0.5, 0.5, 0,0,1,  0.5, 0.5, 0.5, 0,0,1,
@@ -3068,6 +3860,8 @@
   let viewProj = new Float32Array(16);
   let invViewProj = null;
   let camPos = [0, 11.2, 21.0];
+  let lastMouseAimTime = 0;
+  let lastArrowAiming = false;
   const camState = {
     initialized: false,
     lookX: 0, lookY: 1.15, lookZ: 7.4,
@@ -3078,10 +3872,22 @@
     segwayZoom: 0,
     underFloor2: false,
     zone: 'atrium',
+    manualOverrideTimer: 0,
+    followingFacing: false,
+    isBackpedaling: false,
     hiddenEscalators: new Set(),
     hiddenFloor2Groups: new Set(),
+    hiddenStores: new Set(),
+    hiddenStoreInfo: new Map(),
+    storeOcclusionTimers: new Map(),
     blockingEscalators: [] // Always empty when sightline culling hides intersecting escalators
   };
+
+  function wrapAngle(a) {
+    while (a > Math.PI) a -= Math.PI * 2;
+    while (a <= -Math.PI) a += Math.PI * 2;
+    return a;
+  }
 
   function segmentIntersectsAABB(p0x, p0y, p0z, p1x, p1y, p1z, minX, maxX, minY, maxY, minZ, maxZ) {
     let tMin = 0.0, tMax = 1.0;
@@ -3120,8 +3926,10 @@
     const walls = mall.walls;
     for (let i = 0; i < walls.length; i++) {
       const w = walls[i];
-      if (w.disabled || w.isLowObstacle || w.isRailing2F || w.isShutter) continue;
+      if (w.disabled || w.isLowObstacle || w.isRailing2F || w.isShutter || w.isPlayerThreshold) continue;
       if (!playerOn2F && w.minY >= FLOOR2_Y - 0.5) continue;
+      // Let small inline store cutaway smoothly hide occluding store walls instead of jamming the camera into the player!
+      if (w.cutawayStoreId && camState.hiddenStores.has(w.cutawayStoreId)) continue;
       const tHit = segmentIntersectsAABB(
         lx, ly, lz, cx, cy, cz,
         w.minX - 0.25, w.maxX + 0.25,
@@ -3144,7 +3952,85 @@
     return [cx, cy, cz];
   }
 
-  function checkCameraSightlineOcclusion(cPos, px, py, pz, playerOn2F) {
+  // Dynamic Camera->Player Store Cutaway with ~0.12s anti-flicker hysteresis!
+  // Hides occluding store walls, front mullions, awnings & overhead signs while keeping floors, shelves, counters, registers, chests & zombies 100% visible!
+  function checkStoreOcclusion(cPos, px, py, pz, playerOn2F, dt = 0) {
+    if (playerOn2F) {
+      if (dt > 0) {
+        for (const [sid, rem] of camState.storeOcclusionTimers) {
+          const nr = rem - dt;
+          if (nr <= 0) {
+            camState.storeOcclusionTimers.delete(sid);
+            camState.hiddenStores.delete(sid);
+            camState.hiddenStoreInfo.delete(sid);
+          } else {
+            camState.storeOcclusionTimers.set(sid, nr);
+          }
+        }
+      }
+      return;
+    }
+
+    const tx = px, ty = py + 1.0, tz = pz;
+    const toCamDx = cPos[0] - px, toCamDz = cPos[2] - pz;
+    const hLen = Math.hypot(toCamDx, toCamDz) || 1;
+    const toCamX = toCamDx / hLen, toCamZ = toCamDz / hLen;
+    const perpX = -toCamZ * 0.72;
+    const perpZ =  toCamX * 0.72;
+
+    const testRayBundle = (minX, maxX, minY, maxY, minZ, maxZ) => {
+      if (segmentIntersectsAABB(cPos[0], cPos[1], cPos[2], tx, ty, tz, minX, maxX, minY, maxY, minZ, maxZ) !== null) return true;
+      if (segmentIntersectsAABB(cPos[0], cPos[1], cPos[2], tx + perpX, ty, tz + perpZ, minX, maxX, minY, maxY, minZ, maxZ) !== null) return true;
+      if (segmentIntersectsAABB(cPos[0], cPos[1], cPos[2], tx - perpX, ty, tz - perpZ, minX, maxX, minY, maxY, minZ, maxZ) !== null) return true;
+      return false;
+    };
+
+    const grace = CAMERA_CONFIG.storeOcclusionGraceSec;
+    const hitNow = new Set();
+    for (let i = 0; i < mall.storeOccluders.length; i++) {
+      const so = mall.storeOccluders[i];
+      const insideStore = px >= so.minX - 0.85 && px <= so.maxX + 0.85 && pz >= so.minZ - 0.85 && pz <= so.maxZ + 0.85;
+      let occluded = insideStore;
+      if (!occluded) {
+        const hitOuter = testRayBundle(so.minX - 0.35, so.maxX + 0.35, 0.0, 7.6, so.minZ - 0.35, so.maxZ + 0.35);
+        if (hitOuter) {
+          for (let pi = 0; pi < so.pieces.length; pi++) {
+            const p = so.pieces[pi];
+            if (testRayBundle(p.minX - 0.25, p.maxX + 0.25, p.minY - 0.1, p.maxY + 0.2, p.minZ - 0.25, p.maxZ + 0.25)) {
+              occluded = true;
+              break;
+            }
+          }
+        }
+      }
+      if (occluded) {
+        hitNow.add(so.storeId);
+        camState.storeOcclusionTimers.set(so.storeId, grace);
+        camState.hiddenStores.add(so.storeId);
+        camState.hiddenStoreInfo.set(so.storeId, {
+          hideAll: !insideStore,
+          px, pz, toCamX, toCamZ
+        });
+      }
+    }
+
+    if (dt > 0) {
+      for (const [sid, rem] of camState.storeOcclusionTimers) {
+        if (hitNow.has(sid)) continue;
+        const nr = rem - dt;
+        if (nr <= 0) {
+          camState.storeOcclusionTimers.delete(sid);
+          camState.hiddenStores.delete(sid);
+          camState.hiddenStoreInfo.delete(sid);
+        } else {
+          camState.storeOcclusionTimers.set(sid, nr);
+          camState.hiddenStores.add(sid);
+        }
+      }
+    }
+  }
+
+  function checkCameraSightlineOcclusion(cPos, px, py, pz, playerOn2F, dt = 0) {
     camState.hiddenEscalators.clear();
     camState.hiddenFloor2Groups.clear();
     camState.blockingEscalators = [];
@@ -3194,12 +4080,78 @@
         }
       }
     }
+
+    // Refresh small-store cutaway occlusion against current sightline
+    checkStoreOcclusion(cPos, px, py, pz, playerOn2F, dt);
   }
 
   function updateDynamicCamera(dt, instant = false) {
     if (!run) return;
     const clampedDt = Math.max(0.001, Math.min(0.1, dt || 0.016));
     const playerOn2F = run.y >= FLOOR2_THRESH;
+
+    if (instant) {
+      camState.manualOverrideTimer = 0;
+      camState.followingFacing = false;
+      camState.isBackpedaling = false;
+      camState.hiddenStores.clear();
+      camState.hiddenStoreInfo.clear();
+      camState.storeOcclusionTimers.clear();
+    } else {
+      if (keys['KeyQ'] || keys['KeyE'] || draggingCam) {
+        camState.manualOverrideTimer = CAMERA_CONFIG.manualOverrideHoldSec;
+      } else if (camState.manualOverrideTimer > 0) {
+        camState.manualOverrideTimer = Math.max(0, camState.manualOverrideTimer - clampedDt);
+      }
+
+      // Dynamic Camera Facing Player Direction with backpedal guard & manual override pause!
+      const camFwdX = -Math.sin(run.camYaw), camFwdZ = -Math.cos(run.camYaw);
+      const hSpd = Math.hypot(run.vx, run.vz);
+      let isBackpedaling = false;
+      if (hSpd > 0.35) {
+        const mvX = run.vx / hSpd, mvZ = run.vz / hSpd;
+        const moveDotCam = mvX * camFwdX + mvZ * camFwdZ;
+        if (moveDotCam < CAMERA_CONFIG.backpedalDotThreshold) {
+          isBackpedaling = true;
+        }
+      }
+      camState.isBackpedaling = isBackpedaling;
+
+      const autoFollowAllowed = CAMERA_CONFIG.cameraFollowFacing
+        && camState.manualOverrideTimer <= 0
+        && !draggingCam && !keys['KeyQ'] && !keys['KeyE']
+        && !isBackpedaling;
+
+      if (autoFollowAllowed && hSpd > 0.45) {
+        const mvX = run.vx / hSpd, mvZ = run.vz / hSpd;
+        let targetFaceYaw = run.mountedSegway ? run.mountedSegway.yaw : Math.atan2(mvX, mvZ);
+        if (!run.mountedSegway && lastMouseAimTime > 0 && (performance.now() - lastMouseAimTime) < 350) {
+          const fx = Math.sin(run.facingYaw), fz = Math.cos(run.facingYaw);
+          if (fx * camFwdX + fz * camFwdZ > -0.35) {
+            targetFaceYaw = Math.atan2(mvX * 0.72 + fx * 0.28, mvZ * 0.72 + fz * 0.28);
+          }
+        }
+        const desiredCamYaw = wrapAngle(targetFaceYaw + Math.PI);
+        const yawDiff = wrapAngle(desiredCamYaw - run.camYaw);
+        const aYaw = 1 - Math.exp(-CAMERA_CONFIG.facingFollowSpeed * clampedDt);
+        run.camYaw = wrapAngle(run.camYaw + yawDiff * aYaw);
+        camState.followingFacing = true;
+      } else if (autoFollowAllowed && lastArrowAiming) {
+        const fx = Math.sin(run.facingYaw), fz = Math.cos(run.facingYaw);
+        if (fx * camFwdX + fz * camFwdZ >= CAMERA_CONFIG.backpedalDotThreshold) {
+          const desiredCamYaw = wrapAngle(run.facingYaw + Math.PI);
+          const yawDiff = wrapAngle(desiredCamYaw - run.camYaw);
+          const aYaw = 1 - Math.exp(-(CAMERA_CONFIG.facingFollowSpeed * 0.55) * clampedDt);
+          run.camYaw = wrapAngle(run.camYaw + yawDiff * aYaw);
+          camState.followingFacing = true;
+        } else {
+          camState.followingFacing = false;
+        }
+      } else {
+        camState.followingFacing = false;
+      }
+    }
+
     const dirX = Math.sin(run.camYaw), dirZ = Math.cos(run.camYaw);
     const pitchOff = run.camPitchOffset || 0;
     const targetSegZoom = run.mountedSegway ? CAMERA_CONFIG.segwayDistBonus : 0;
@@ -3297,6 +4249,9 @@
     if (underFloor2) desiredY = Math.min(CAMERA_CONFIG.under2FMaxY, desiredY);
     const desiredZ = lookZ + dirZ * horizDist;
 
+    // Run store occlusion against desired camera sightline BEFORE wall pullback so small-store walls cut away cleanly!
+    checkStoreOcclusion([desiredX, desiredY, desiredZ], run.x, run.y, run.z, playerOn2F, instant ? 0 : clampedDt);
+
     const [pulledX, pulledY, pulledZ] = raycastCameraWallPullback(lookX, lookY, lookZ, desiredX, desiredY, desiredZ, playerOn2F);
     const finalY = underFloor2 ? Math.min(CAMERA_CONFIG.under2FMaxY, pulledY) : pulledY;
 
@@ -3312,8 +4267,8 @@
       }
     }
 
-    // Explicit sightline occlusion check against all escalators & 2F mezzanine deck/railings
-    checkCameraSightlineOcclusion(camPos, run.x, run.y, run.z, playerOn2F);
+    // Explicit sightline occlusion check against all escalators, 2F mezzanine deck/railings & small stores
+    checkCameraSightlineOcclusion(camPos, run.x, run.y, run.z, playerOn2F, 0);
   }
 
   function projectToScreen(wx, wy, wz) {
@@ -3354,6 +4309,7 @@
   const mall = new MallWorld();
   let selectedCharId = 'buck';
   let mallSeed = Math.floor(1000 + Math.random() * 8999);
+  let mallLayoutOverride = null;
   let gameState = 'menu';
   let run = null;
   let zombies = [];
@@ -3721,12 +4677,15 @@
     return false;
   }
 
-  function startRun() {
+  function startRun(forcedLayout = null) {
     SFX.unlock();
     SFX.updateSegwayHum(false, 0);
     const charObj = CHARACTERS.find(c => c.id === selectedCharId) || CHARACTERS[0];
-    mall.generate(mallSeed);
+    const useLayout = (forcedLayout && MALL_LAYOUT_TYPES.includes(forcedLayout)) ? forcedLayout : mallLayoutOverride;
+    mall.generate(mallSeed, useLayout);
     run = makeNewRun(charObj);
+    lastMouseAimTime = 0;
+    lastArrowAiming = false;
     zombies = [];
     projectiles = [];
     firePools = [];
@@ -3762,6 +4721,12 @@
         if (mall.isInsideFoodCourt(s.chestX, 0, s.chestZ)) continue;
         crates.push({ x: s.chestX, y: 0, z: s.chestZ, isBoss: false, is2F: false, opened: false, label: s.name });
       }
+    }
+    // Occasional Cheeky Mall Restroom Stash Chests (never inside Food Courts!)
+    for (const b of mall.bathrooms) {
+      if (!b.hasChest) continue;
+      if (mall.isInsideFoodCourt(b.chestX, 0, b.chestZ)) continue;
+      crates.push({ x: b.chestX, y: 0, z: b.chestZ, isBoss: false, is2F: false, opened: false, label: 'RESTROOM STASH' });
     }
     // 2F Mezzanine Overlook Kiosk Chests (strictly outside 2F Food Court!)
     for (const k of mall.kiosks2F) {
@@ -3814,8 +4779,7 @@
   }
 
   function isInsideMallInterior(x, z) {
-    return x > -(mall.wingLengths.west - 2.0) && x < (mall.wingLengths.east - 2.0)
-        && z > -(mall.wingLengths.south - 2.0) && z < (mall.wingLengths.north - 2.0);
+    return mall.isInsideInterior(x, z);
   }
 
   function rollRomeroSpeed(range) {
@@ -5452,9 +6416,15 @@
       }
     }
 
-    // Camera Q/E keyboard rotation
-    if (keys['KeyQ']) run.camYaw += 2.2 * dt;
-    if (keys['KeyE']) run.camYaw -= 2.2 * dt;
+    // Camera Q/E keyboard rotation (pauses auto-follow for manualOverrideHoldSec!)
+    if (keys['KeyQ']) {
+      run.camYaw = wrapAngle(run.camYaw + 2.2 * dt);
+      camState.manualOverrideTimer = CAMERA_CONFIG.manualOverrideHoldSec;
+    }
+    if (keys['KeyE']) {
+      run.camYaw = wrapAngle(run.camYaw - 2.2 * dt);
+      camState.manualOverrideTimer = CAMERA_CONFIG.manualOverrideHoldSec;
+    }
 
     // Movement Input (WASD strictly — Arrow keys are reserved for twin-stick aiming & shooting!)
     let inX = 0, inZ = 0;
@@ -5600,9 +6570,6 @@
       run.nearbySegway = findNearestSegway(run.x, run.y, run.z, SEGWAY_CONFIG.mountRange, true);
     }
 
-    // Smoothly update dynamic below-2F camera, velocity lead-ahead, Segway zoom-out & sightline occlusion!
-    updateDynamicCamera(dt, false);
-
     // TWIN-STICK AIMING: Arrow keys OR Mouse Raycast onto player's horizontal plane (Y = run.y + 0.8)
     let arrowX = 0, arrowZ = 0;
     if (keys['ArrowUp'])    arrowZ -= 1;
@@ -5610,7 +6577,9 @@
     if (keys['ArrowLeft'])  arrowX -= 1;
     if (keys['ArrowRight']) arrowX += 1;
     const arrowAiming = arrowX !== 0 || arrowZ !== 0;
+    lastArrowAiming = arrowAiming;
 
+    const mouseAimFresh = mouseLeftDown || (lastMouseAimTime > 0 && (performance.now() - lastMouseAimTime) < 1200);
     if (arrowAiming) {
       const al = Math.hypot(arrowX, arrowZ) || 1;
       const ax = rightX * (arrowX / al) - fwdX * (arrowZ / al);
@@ -5619,7 +6588,8 @@
       run.aimX = run.x + ax * 10.5;
       run.aimY = run.y + 0.8;
       run.aimZ = run.z + az * 10.5;
-    } else {
+      run.facingYaw = run.aimYaw;
+    } else if (mouseAimFresh) {
       const hit = raycastMouseToPlane(mouseClientX, mouseClientY, run.y + 0.8);
       if (hit) {
         const dx = hit[0] - run.x, dz = hit[2] - run.z;
@@ -5632,8 +6602,22 @@
           run.aimZ = run.z + (dz / d) * clampD;
         }
       }
+      run.facingYaw = run.aimYaw;
+    } else if (riderHorizSpd > 0.45) {
+      const mvDotCam = (run.vx / riderHorizSpd) * fwdX + (run.vz / riderHorizSpd) * fwdZ;
+      // When backpedaling without mouse/arrow aim, keep facing forward toward incoming zombies; otherwise face movement direction!
+      const nextYaw = mvDotCam < CAMERA_CONFIG.backpedalDotThreshold
+        ? Math.atan2(fwdX, fwdZ)
+        : Math.atan2(run.vx, run.vz);
+      run.aimYaw = nextYaw;
+      run.facingYaw = nextYaw;
+      run.aimX = run.x + Math.sin(nextYaw) * 10.5;
+      run.aimY = run.y + 0.8;
+      run.aimZ = run.z + Math.cos(nextYaw) * 10.5;
     }
-    run.facingYaw = run.aimYaw;
+
+    // Smoothly update dynamic facing camera, below-2F boom, velocity lead-ahead, Segway zoom-out & store/escalator sightline cutaway!
+    updateDynamicCamera(dt, false);
 
     // Check Anchor Risk Shrines!
     for (const sh of mall.shrines) {
@@ -6524,6 +7508,9 @@
       renderCamX = camPos[0]; renderCamY = camPos[1]; renderCamZ = camPos[2];
       camState.hiddenEscalators.clear();
       camState.hiddenFloor2Groups.clear();
+      camState.hiddenStores.clear();
+      camState.hiddenStoreInfo.clear();
+      camState.storeOcclusionTimers.clear();
     } else {
       if (!camState.initialized) updateDynamicCamera(0.016, true);
       const sx = (Math.random() - 0.5) * run.shake * 0.60;
@@ -6534,8 +7521,8 @@
         : (camPos[1] + sy);
       renderCamZ = camPos[2];
       lookX = camState.lookX; lookY = camState.lookY; lookZ = camState.lookZ;
-      // Refresh explicit sightline occlusion against actual rendered camera position
-      checkCameraSightlineOcclusion([renderCamX, renderCamY, renderCamZ], run.x, run.y, run.z, run.y >= FLOOR2_THRESH);
+      // Refresh explicit sightline occlusion against actual rendered camera position (dt=0 so hysteresis isn't double-decremented)
+      checkCameraSightlineOcclusion([renderCamX, renderCamY, renderCamZ], run.x, run.y, run.z, run.y >= FLOOR2_THRESH, 0);
     }
 
     const proj = mat4Perspective(56 * Math.PI / 180, w / Math.max(1, h), 0.3, 480);
@@ -6545,11 +7532,18 @@
 
     instCount = 0;
 
-    // 1) 2-Story Procedural Shopping Mall Geometry (with dynamic zero-occlusion culling for escalators & 2F deck/railings!)
+    // 1) 2-Story Procedural Shopping Mall Geometry (with dynamic zero-occlusion culling for escalators, 2F deck/railings & small store walls/awnings/signs!)
+    const isCutawayHidden = (item) => {
+      if (!item.cutawayStoreId || !camState.hiddenStores.has(item.cutawayStoreId)) return false;
+      const info = camState.hiddenStoreInfo.get(item.cutawayStoreId);
+      if (!info || info.hideAll || item.cutawayAlways) return true;
+      return ((item.x - info.px) * info.toCamX + (item.z - info.pz) * info.toCamZ) > -1.5;
+    };
     for (let i = 0; i < mall.visuals.length; i++) {
       const v = mall.visuals[i];
       if (v.escalatorId && camState.hiddenEscalators.has(v.escalatorId)) continue;
       if (v.floor2OcclGroup && camState.hiddenFloor2Groups.has(v.floor2OcclGroup)) continue;
+      if (isCutawayHidden(v)) continue;
       const mat = v.mat !== undefined ? v.mat : (v.unlit ? MAT_UNLIT : MAT_ARCH_WALL);
       pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat);
     }
@@ -7435,11 +8429,12 @@
       }
     }
 
-    // 8) Translucent Reflective Architectural Glass (2F Mezzanine Balcony Railings, Escalator Glass, Fountain Water & Double Glass Doors)
+    // 8) Translucent Reflective Architectural Glass (2F Mezzanine Balcony Railings, Escalator Glass, Storefront Windows, Fountain Water & Double Glass Doors)
     for (let i = 0; i < mall.glassVisuals.length; i++) {
       const gv = mall.glassVisuals[i];
       if (gv.escalatorId && camState.hiddenEscalators.has(gv.escalatorId)) continue;
       if (gv.floor2OcclGroup && camState.hiddenFloor2Groups.has(gv.floor2OcclGroup)) continue;
+      if (isCutawayHidden(gv)) continue;
       pushBox(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, gv.col[0], gv.col[1], gv.col[2], gv.mat);
     }
     if (mall.fountain) {
@@ -7520,6 +8515,19 @@
       storeLightBuf[o + 2] = s.lightRadius;
       storeLightBuf[o + 3] = s.lightWarmth;
     }
+    for (let di = 0; di < 4; di++) {
+      const o = di * 4;
+      const d = mall.glassDoors[di];
+      if (d) {
+        doorExteriorBuf[o + 0] = d.x;
+        doorExteriorBuf[o + 1] = d.z;
+        doorExteriorBuf[o + 2] = d.dirX;
+        doorExteriorBuf[o + 3] = d.dirZ;
+      } else {
+        doorExteriorBuf[o + 0] = 9999; doorExteriorBuf[o + 1] = 9999;
+        doorExteriorBuf[o + 2] = 0; doorExteriorBuf[o + 3] = 1;
+      }
+    }
 
     // Single GPU Instanced Draw Call!
     gl.useProgram(prog);
@@ -7532,6 +8540,7 @@
     }
     gl.uniform4fv(uStoreLightsLoc, storeLightBuf);
     gl.uniform1i(uStoreLightCountLoc, lightCount);
+    if (uDoorExteriorsLoc) gl.uniform4fv(uDoorExteriorsLoc, doorExteriorBuf);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
     gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, instCount * FLOATS_PER_INST));
@@ -7558,9 +8567,10 @@
         fxCtx.restore();
       }
 
-      // Store & Anchor Store Marquee Signs
+      // Store & Anchor Store Marquee Signs (hide overhead sign of cut-away small stores so view stays unobstructed!)
       fxCtx.textAlign = 'center';
       for (const s of mall.stores) {
+        if (!s.isAnchor && s.storeId && camState.hiddenStores.has(s.storeId)) continue;
         const maxD = s.isAnchor ? 64 : (s.isGated ? 46 : 36);
         if (Math.hypot(s.doorX - run.x, s.doorZ - run.z) > maxD) continue;
         const pt = projectToScreen(s.doorX, s.isAnchor ? 9.6 : 6.9, s.doorZ);
@@ -7581,6 +8591,24 @@
           fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - th + 4, tw, th);
         }
         fxCtx.fillStyle = `rgb(${Math.round(s.col[0]*255)},${Math.round(s.col[1]*255)},${Math.round(s.col[2]*255)})`;
+        fxCtx.fillText(label, pt[0], pt[1]);
+      }
+
+      // Branching Mall Bathroom (Restrooms) Floating Signs
+      fxCtx.font = '900 11px system-ui, sans-serif';
+      for (const b of mall.bathrooms) {
+        if (camState.hiddenStores.has(b.id)) continue;
+        if (Math.hypot(b.signX - run.x, b.signZ - run.z) > 36) continue;
+        const pt = projectToScreen(b.signX, 6.8, b.signZ);
+        if (!pt) continue;
+        const label = 'RESTROOMS';
+        const tw = fxCtx.measureText(label).width + 14;
+        fxCtx.fillStyle = 'rgba(10, 26, 40, 0.90)';
+        fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 13, tw, 18);
+        fxCtx.strokeStyle = '#38bdf8';
+        fxCtx.lineWidth = 1.5;
+        fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 13, tw, 18);
+        fxCtx.fillStyle = '#7dd3fc';
         fxCtx.fillText(label, pt[0], pt[1]);
       }
 
@@ -7931,6 +8959,13 @@
     mapCtx.fillStyle = '#14121d';
     mapCtx.fillRect(0, 0, mw, mh);
 
+    // Concourse Corridor Silhouette (makes LONG_SPINE, H_MALL, and ASYM_CROSS shapes immediately readable!)
+    mapCtx.fillStyle = '#24293d';
+    for (const cr of mall.corridorRects) {
+      const x0 = toX(cr.minX), y0 = toY(cr.minZ);
+      mapCtx.fillRect(x0, y0, toX(cr.maxX) - x0, toY(cr.maxZ) - y0);
+    }
+
     // 2F Mezzanine Balcony Ring highlight (scaled proportionally to wellHalf=18 & mezOuter=31!)
     mapCtx.strokeStyle = loc.floor === '2F' ? 'rgba(167,139,250,0.75)' : 'rgba(148,163,184,0.32)';
     const mezMid = (mall.wellHalf + mall.mezOuter) * 0.5;
@@ -7939,13 +8974,35 @@
     const m0 = toX(-mezMid), m1 = toX(mezMid);
     mapCtx.strokeRect(m0, toY(-mezMid), m1 - m0, toY(mezMid) - toY(-mezMid));
 
-    // Store & Anchor Store interiors
+    // Store & Anchor Store interiors (using exact multi-rect footprints so L-shaped stores pop!)
     for (const s of mall.stores) {
       mapCtx.fillStyle = s.isGated
         ? 'rgba(245,158,11,0.28)'
-        : `rgba(${Math.round(s.col[0]*255)},${Math.round(s.col[1]*255)},${Math.round(s.col[2]*255)},${s.isAnchor ? 0.30 : 0.20})`;
-      const x0 = toX(s.minX), y0 = toY(s.minZ);
-      mapCtx.fillRect(x0, y0, toX(s.maxX) - x0, toY(s.maxZ) - y0);
+        : `rgba(${Math.round(s.col[0]*255)},${Math.round(s.col[1]*255)},${Math.round(s.col[2]*255)},${s.isAnchor ? 0.30 : 0.22})`;
+      if (s.rects && s.rects.length) {
+        for (const rc of s.rects) {
+          const x0 = toX(rc.minX), y0 = toY(rc.minZ);
+          mapCtx.fillRect(x0, y0, toX(rc.maxX) - x0, toY(rc.maxZ) - y0);
+        }
+      } else {
+        const x0 = toX(s.minX), y0 = toY(s.minZ);
+        mapCtx.fillRect(x0, y0, toX(s.maxX) - x0, toY(s.maxZ) - y0);
+      }
+    }
+
+    // Branching Dead-End Mall Bathrooms (Restrooms — crisp aqua highlight!) & Vending Nooks
+    for (const b of mall.bathrooms) {
+      const x0 = toX(b.minX), y0 = toY(b.minZ);
+      mapCtx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+      mapCtx.fillRect(x0, y0, toX(b.maxX) - x0, toY(b.maxZ) - y0);
+      mapCtx.strokeStyle = 'rgba(125, 211, 252, 0.80)';
+      mapCtx.lineWidth = 1.2;
+      mapCtx.strokeRect(x0, y0, toX(b.maxX) - x0, toY(b.maxZ) - y0);
+    }
+    for (const vn of mall.vendingNooks) {
+      const x0 = toX(vn.minX), y0 = toY(vn.minZ);
+      mapCtx.fillStyle = 'rgba(251, 146, 60, 0.26)';
+      mapCtx.fillRect(x0, y0, toX(vn.maxX) - x0, toY(vn.maxZ) - y0);
     }
 
     // Dedicated Food Court Zones (warm soft-emerald/amber tint — NO LOOT, HEALING ONLY!)
@@ -7959,10 +9016,10 @@
       mapCtx.strokeRect(x0, y0, rw, rh);
     }
 
-    // Mall Walls (1F)
+    // Mall Walls (1F structural walls — skip fixtures & player threshold lines)
     mapCtx.fillStyle = '#5c6985';
     for (const w of mall.walls) {
-      if (w.minY > 1.5 || w.disabled || w.isShutter || w.isFountainRim || w.isPlanter) continue;
+      if (w.minY > 1.5 || w.disabled || w.isShutter || w.isFountainRim || w.isPlanter || w.isFixture || w.isPlayerThreshold) continue;
       const x0 = toX(w.minX), y0 = toY(w.minZ);
       mapCtx.fillRect(x0, y0, Math.max(1.4, toX(w.maxX) - x0), Math.max(1.4, toY(w.maxZ) - y0));
     }
@@ -8257,12 +9314,14 @@
   }
 
   document.getElementById('btnRerollMall').onclick = () => {
+    mallLayoutOverride = null;
     mallSeed = Math.floor(1000 + Math.random() * 8999);
     mall.generate(mallSeed);
-    document.getElementById('menuSeed').textContent = mallSeed;
+    document.getElementById('menuSeed').textContent = `${mallSeed} • ${mall.layoutType}`;
   };
-  document.getElementById('btnStartRun').onclick = startRun;
+  document.getElementById('btnStartRun').onclick = () => startRun();
   document.getElementById('btnPlayAgain').onclick = () => {
+    mallLayoutOverride = null;
     mallSeed = Math.floor(1000 + Math.random() * 8999);
     startRun();
   };
@@ -8271,6 +9330,7 @@
   if (btnResumeEl) btnResumeEl.onclick = resumeGame;
   const btnPauseRestartEl = document.getElementById('btnPauseRestart');
   if (btnPauseRestartEl) btnPauseRestartEl.onclick = () => {
+    mallLayoutOverride = null;
     mallSeed = Math.floor(1000 + Math.random() * 8999);
     startRun();
   };
@@ -8357,10 +9417,12 @@
     mouseClientY = e.clientY;
     if (e.button === 0) {
       mouseLeftDown = true;
+      lastMouseAimTime = performance.now();
     } else if (e.button === 2 || e.button === 1) {
       draggingCam = true;
       lastDragX = e.clientX;
       lastDragY = e.clientY;
+      camState.manualOverrideTimer = CAMERA_CONFIG.manualOverrideHoldSec;
     }
   });
   window.addEventListener('mouseup', e => {
@@ -8379,11 +9441,14 @@
     if (draggingCam) {
       const dx = e.clientX - lastDragX, dy = e.clientY - lastDragY;
       lastDragX = e.clientX; lastDragY = e.clientY;
-      run.camYaw -= dx * 0.0065;
+      run.camYaw = wrapAngle(run.camYaw - dx * 0.0065);
+      camState.manualOverrideTimer = CAMERA_CONFIG.manualOverrideHoldSec;
       run.camPitchOffset = Math.max(
         CAMERA_CONFIG.pitchOffsetMin,
         Math.min(CAMERA_CONFIG.pitchOffsetMax, (run.camPitchOffset || 0) + dy * 0.0045)
       );
+    } else {
+      lastMouseAimTime = performance.now();
     }
   });
   glCanvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -8501,6 +9566,10 @@
 
   function debugGetMallDimensions() {
     return {
+      layoutType: mall.layoutType,
+      storeShapeCounts: { ...mall.storeShapeCounts },
+      bathroomCount: mall.bathrooms.length,
+      vendingNookCount: mall.vendingNooks.length,
       halfExtent: mall.halfExtent,
       floor2Y: mall.floor2Y,
       wellHalf: mall.wellHalf,
@@ -8513,6 +9582,22 @@
       navGridW: mall.gridW,
       navGridH: mall.gridH
     };
+  }
+
+  function rerollMallWithLayout(layoutType, seed = null) {
+    const valid = MALL_LAYOUT_TYPES.includes(layoutType) ? layoutType : null;
+    mallLayoutOverride = valid;
+    mallSeed = (typeof seed === 'number' && Number.isFinite(seed))
+      ? (seed | 0)
+      : Math.floor(1000 + Math.random() * 8999);
+    if (gameState === 'playing' || run) {
+      startRun(valid);
+    } else {
+      mall.generate(mallSeed, valid);
+      const seedEl = document.getElementById('menuSeed');
+      if (seedEl) seedEl.textContent = `${mallSeed} • ${mall.layoutType}`;
+    }
+    return debugGetMallDimensions();
   }
 
   function debugGetExteriorDoors() {
@@ -8539,6 +9624,13 @@
       pos: [camPos[0], camPos[1], camPos[2]],
       lookAt: [camState.lookX, camState.lookY, camState.lookZ],
       yaw: run ? run.camYaw : 0,
+      camYaw: run ? run.camYaw : 0,
+      facingYaw: run ? run.facingYaw : 0,
+      followingFacing: !!camState.followingFacing,
+      isBackpedaling: !!camState.isBackpedaling,
+      manualOverrideTimer: +camState.manualOverrideTimer.toFixed(2),
+      occludedStores: Array.from(camState.hiddenStores),
+      occludedStoreCount: camState.hiddenStores.size,
       pitch: camState.pitch,
       pitchDeg: +(camState.pitch * 180 / Math.PI).toFixed(2),
       dist: camState.dist,
@@ -8595,9 +9687,11 @@
     getExteriorDoors: debugGetExteriorDoors,
     getGameState: () => gameState,
     getMallDimensions: debugGetMallDimensions,
+    rerollMallWithLayout,
     getCameraState: debugGetCameraState,
     getZombieSpeeds: debugGetZombieSpeeds,
     updateDynamicCamera,
+    checkStoreOcclusion,
     renderScene,
     startRun,
     pauseGame,
@@ -8626,6 +9720,7 @@
     forceHackjob: debugForceHackjob,
     getLoadout: debugGetLoadout,
     grantPickup: debugGrantPickup,
+    keys,
     SFX,
     WEAPONS,
     EVOLVED_WEAPONS,
@@ -8639,6 +9734,8 @@
     CHEST_LOOT_CONFIG,
     SEGWAY_CONFIG,
     MALL_SCALE_CONFIG,
+    MALL_LAYOUT_TYPES,
+    STORE_SHAPES,
     CAMERA_CONFIG,
     ROMERO_ZOMBIE_CONFIG,
     CHARACTERS

@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using LetThemEat.Core;
 using LetThemEat.Data;
@@ -7,7 +8,7 @@ namespace LetThemEat.Player
 {
     /// <summary>
     /// Twin-Stick Shooter + Megabonk 3D Movement Controller:
-    /// - High elevated above-player camera overlooking both stories of the mall (Q/E rotates angle)
+    /// - Dynamic facing-follow & below-2F camera overlooking both stories of the mall (Q/E/LB/RB/RMB overrides angle)
     /// - WASD moves relative to camera (Left Stick)
     /// - Mouse cursor raycasts onto player's floor plane (or Arrow Keys) to aim 360 degrees (Right Stick)
     /// - Left-Click Hold (or Arrow Keys) fires weapons strictly in your aimed direction!
@@ -32,6 +33,8 @@ namespace LetThemEat.Player
         public bool IsGrounded { get; private set; }
         public bool IsSliding { get; private set; }
         public float CameraYaw { get; private set; }
+        public float FacingYaw { get; private set; }
+        public bool IsCameraFollowingFacing { get; private set; }
         public float CameraPitch { get; private set; } = 39f; // Dynamic below-2F / atrium / 2F camera
         public CameraConfig CameraCfg { get; private set; } = new CameraConfig();
         public Vector3 CurrentCameraPos { get; private set; }
@@ -39,6 +42,8 @@ namespace LetThemEat.Player
         public bool CameraUnderFloor2 { get; private set; }
         public int OccludedEscalatorCount { get; private set; }
         public int OccludedDeckPieceCount { get; private set; }
+        public int OccludedStoreCount { get; private set; }
+        public string[] OccludedStoreIds { get; private set; } = System.Array.Empty<string>();
         public float InvulnTimer { get; private set; }
         public float ScreenShake { get; set; }
         public string LastFallDamageText { get; private set; } = "";
@@ -80,13 +85,15 @@ namespace LetThemEat.Player
         private int _lastRigSignature = int.MinValue;
         private Camera _cam;
 
-        // Dynamic camera exponential-damping state (spec 014)
+        // Dynamic camera exponential-damping & facing-follow state (spec 014 / spec 017)
         private float _camCurrentPitch = 39f;
         private float _camCurrentDist = 18.5f;
         private float _camCurrentHeight = 11.2f;
         private Vector3 _camLeadOffset;
         private Vector3 _camBasePos;
         private bool _camInitialized;
+        private float _manualCameraOverrideTimer;
+        private readonly List<string> _occludedStoreIdsBuf = new List<string>(16);
 
         // Auto-Aim 180° floor cone & target rings (zero-asset procedural visuals)
         private GameObject _autoConeRoot;
@@ -114,6 +121,9 @@ namespace LetThemEat.Player
             IsManualOverrideActive = false;
             _hasManualAimSet = false;
             CameraYaw = 0f;
+            FacingYaw = 0f;
+            IsCameraFollowingFacing = false;
+            _manualCameraOverrideTimer = 0f;
             CameraPitch = CameraCfg.atriumPitchDeg;
             _camCurrentPitch = CameraCfg.atriumPitchDeg;
             _camCurrentDist = CameraCfg.atriumDist;
@@ -124,6 +134,9 @@ namespace LetThemEat.Player
             CameraUnderFloor2 = false;
             OccludedEscalatorCount = 0;
             OccludedDeckPieceCount = 0;
+            OccludedStoreCount = 0;
+            OccludedStoreIds = System.Array.Empty<string>();
+            _occludedStoreIdsBuf.Clear();
             InvulnTimer = 0f;
             IsGrounded = true;
             IsSliding = false;
@@ -159,9 +172,14 @@ namespace LetThemEat.Player
                 Pos = CurrentCameraPos,
                 Pitch = CameraPitch,
                 Dist = CurrentCameraDist,
+                CamYaw = CameraYaw,
+                FacingYaw = FacingYaw,
+                FollowingFacing = IsCameraFollowingFacing,
                 UnderFloor2 = CameraUnderFloor2,
                 OccludedEscalators = OccludedEscalatorCount,
-                OccludedDeckPieces = OccludedDeckPieceCount
+                OccludedDeckPieces = OccludedDeckPieceCount,
+                OccludedStores = OccludedStoreCount,
+                OccludedStoreIds = OccludedStoreIds ?? System.Array.Empty<string>()
             };
         }
 
@@ -817,9 +835,28 @@ namespace LetThemEat.Player
 
             SyncArmRigIfNeeded();
 
-            // Optional camera angle rotation (Q/E, LB/RB, or Right-Mouse drag)
-            if (ControlInput.MouseRightHeld) CameraYaw += ControlInput.MouseDeltaX * 3.0f;
-            if (Mathf.Abs(ControlInput.CameraRotate) > 0.01f) CameraYaw += ControlInput.CameraRotate * 110f * dt;
+            // Optional manual camera rotation (Q/E, LB/RB, or Right-Mouse drag) pauses auto-follow for manualOverrideHoldSec
+            var camCfg = CameraCfg ?? new CameraConfig();
+            bool manualCamInput = false;
+            if (ControlInput.MouseRightHeld)
+            {
+                CameraYaw += ControlInput.MouseDeltaX * 3.0f;
+                if (Mathf.Abs(ControlInput.MouseDeltaX) > 0.001f) manualCamInput = true;
+            }
+            if (Mathf.Abs(ControlInput.CameraRotate) > 0.01f)
+            {
+                CameraYaw += ControlInput.CameraRotate * 110f * dt;
+                manualCamInput = true;
+            }
+            if (manualCamInput)
+            {
+                _manualCameraOverrideTimer = camCfg.manualOverrideHoldSec;
+                CameraYaw = Mathf.DeltaAngle(0f, CameraYaw);
+            }
+            else if (_manualCameraOverrideTimer > 0f)
+            {
+                _manualCameraOverrideTimer = Mathf.Max(0f, _manualCameraOverrideTimer - dt);
+            }
 
             // LEFT STICK / WASD — Movement relative to camera
             Vector2 moveAxes = ControlInput.MoveAxes;
@@ -930,6 +967,49 @@ namespace LetThemEat.Player
 
                 bool autoPull = ManualAutoFire && (rsDeflected || arrowAiming || ControlInput.MouseMoved || _hasManualAimSet);
                 IsFiring = manualTrigger || autoPull;
+            }
+
+            // Dynamic Facing-Follow Camera Orbit (spec 017):
+            // Smoothly rotates CameraYaw behind player facing/movement with backpedal guard & manual override hold.
+            Vector3 flatFacing = new Vector3(FacingDirection.x, 0f, FacingDirection.z);
+            if (flatFacing.sqrMagnitude < 0.0001f) flatFacing = Vector3.forward;
+            else flatFacing.Normalize();
+            FacingYaw = Mathf.Atan2(flatFacing.x, flatFacing.z) * Mathf.Rad2Deg;
+
+            IsCameraFollowingFacing = false;
+            if (camCfg.cameraFollowFacing && _manualCameraOverrideTimer <= 0f)
+            {
+                Vector3 driveDir = Vector3.zero;
+                float minMag = Mathf.Max(0.05f, camCfg.facingMoveMinMag);
+                if (moveInput.sqrMagnitude >= minMag * minMag)
+                {
+                    driveDir = moveInput.normalized;
+                }
+                else if (IsMountedOnSegway)
+                {
+                    Vector3 segFlat = new Vector3(Velocity.x, 0f, Velocity.z);
+                    if (segFlat.sqrMagnitude > 0.35f) driveDir = segFlat.normalized;
+                }
+
+                if (driveDir.sqrMagnitude > 0.01f)
+                {
+                    // Backpedal guard: when walking backward relative to current camera (dot < -0.55), hold yaw!
+                    float moveDotCam = Vector3.Dot(driveDir, camFwd);
+                    if (moveDotCam >= camCfg.backpedalDotThreshold)
+                    {
+                        Vector3 desiredLookDir = driveDir;
+                        if (AimMode == AimControlMode.Auto && !IsManualOverrideActive &&
+                            Vector3.Dot(flatFacing, camFwd) >= camCfg.backpedalDotThreshold)
+                        {
+                            desiredLookDir = flatFacing;
+                        }
+                        float targetYaw = Mathf.Atan2(desiredLookDir.x, desiredLookDir.z) * Mathf.Rad2Deg;
+                        float followRate = Mathf.Max(0.1f, camCfg.facingFollowSpeed);
+                        float yawAlpha = 1f - Mathf.Exp(-followRate * Mathf.Max(0.001f, dt));
+                        CameraYaw = Mathf.DeltaAngle(0f, Mathf.LerpAngle(CameraYaw, targetYaw, yawAlpha));
+                        IsCameraFollowingFacing = true;
+                    }
+                }
             }
 
             // Update independent cartoon starburst muzzle flashes across all active arms
@@ -1345,10 +1425,15 @@ namespace LetThemEat.Player
             CurrentCameraPos = finalCamPos;
             CurrentCameraDist = Vector3.Distance(finalCamPos, lookTarget);
 
-            // Explicit zero-occlusion check: hide any escalator or 2F deck/railing intersecting camera->player on Floor 1
-            Mall.UpdateSightlineOcclusion(finalCamPos, pos, !onFloor2, safeDt, out int occEsc, out int occDeck);
+            // Explicit zero-occlusion check: hide escalators, 2F deck/railings, and occluding store walls/signs on Floor 1
+            _occludedStoreIdsBuf.Clear();
+            Mall.UpdateSightlineOcclusion(
+                finalCamPos, pos, !onFloor2, safeDt,
+                out int occEsc, out int occDeck, out int occStores, _occludedStoreIdsBuf);
             OccludedEscalatorCount = occEsc;
             OccludedDeckPieceCount = occDeck;
+            OccludedStoreCount = occStores;
+            OccludedStoreIds = _occludedStoreIdsBuf.Count > 0 ? _occludedStoreIdsBuf.ToArray() : System.Array.Empty<string>();
         }
 
         public bool TryTakeDamage(float rawDamage, Vector3 knockDir, out float thornsReflect)

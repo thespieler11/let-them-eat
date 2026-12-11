@@ -366,10 +366,74 @@ namespace LetThemEat.Data
         public float roofHeight = 22.0f;
     }
 
+    public enum MallLayoutType
+    {
+        LongSpine = 0,
+        HMall = 1,
+        AsymCross = 2
+    }
+
+    public enum StoreShapeType
+    {
+        LShape = 0,
+        RecessedEntry = 1,
+        WideFlagship = 2,
+        DeepAisle = 3
+    }
+
+    [Serializable]
+    public struct StoreShapeCounts
+    {
+        public int LShape;
+        public int RecessedEntry;
+        public int WideFlagship;
+        public int DeepAisle;
+
+        public int Total => LShape + RecessedEntry + WideFlagship + DeepAisle;
+    }
+
+    public static class MallLayoutNames
+    {
+        public static string GetName(MallLayoutType layout)
+        {
+            switch (layout)
+            {
+                case MallLayoutType.LongSpine: return "LONG_SPINE";
+                case MallLayoutType.HMall:     return "H_MALL";
+                case MallLayoutType.AsymCross: return "ASYM_CROSS";
+                default:                       return "LONG_SPINE";
+            }
+        }
+
+        public static bool TryParse(string name, out MallLayoutType layout)
+        {
+            layout = MallLayoutType.LongSpine;
+            if (string.IsNullOrEmpty(name)) return false;
+            string norm = name.Trim().ToUpperInvariant().Replace("-", "_").Replace(" ", "_");
+            if (norm == "LONG_SPINE" || norm == "LONGSPINE")
+            {
+                layout = MallLayoutType.LongSpine;
+                return true;
+            }
+            if (norm == "H_MALL" || norm == "HMALL")
+            {
+                layout = MallLayoutType.HMall;
+                return true;
+            }
+            if (norm == "ASYM_CROSS" || norm == "ASYMCROSS" || norm == "CROSS")
+            {
+                layout = MallLayoutType.AsymCross;
+                return true;
+            }
+            return false;
+        }
+    }
+
     /// <summary>
-    /// Dynamic below-2F camera configuration (spec 014).
+    /// Dynamic below-2F + facing-follow camera configuration (spec 014 / spec 017).
     /// Keeps camera below Floor2Y under overhang/wings/stores, glides higher in open Grand Court atrium,
-    /// and elevates smoothly above Floor 2 when on the upper mezzanine.
+    /// elevates smoothly above Floor 2 when on the upper mezzanine, and smoothly orbits CameraYaw to follow
+    /// behind player facing/movement with a backpedal guard and manual override hold.
     /// </summary>
     [Serializable]
     public class CameraConfig
@@ -390,6 +454,13 @@ namespace LetThemEat.Data
         public float floor2PitchDeg = 41f;
         public float floor2Dist = 17.5f;
         public float floor2PlayerThresholdOffset = 1.5f;
+
+        // Dynamic facing-follow camera orbit (spec 017)
+        public bool cameraFollowFacing = true;
+        public float facingFollowSpeed = 2.4f;
+        public float backpedalDotThreshold = -0.55f;
+        public float manualOverrideHoldSec = 2.0f;
+        public float facingMoveMinMag = 0.15f;
 
         // Dynamic feel: exponential damping, velocity lead-ahead, Segway zoom-out, wall pullback
         public float posSmoothRate = 8.5f;
@@ -442,6 +513,10 @@ namespace LetThemEat.Data
         public float WingHalfW;
         public int ExteriorDoorCount;
         public float ExteriorDoorSpan;
+        public MallLayoutType LayoutType;
+        public string LayoutTypeName;
+        public StoreShapeCounts StoreShapeCounts;
+        public int BathroomCount;
     }
 
     public struct ExteriorDoorDebugInfo
@@ -477,9 +552,14 @@ namespace LetThemEat.Data
         public Vector3 Pos;
         public float Pitch;
         public float Dist;
+        public float CamYaw;
+        public float FacingYaw;
+        public bool FollowingFacing;
         public bool UnderFloor2;
         public int OccludedEscalators;
         public int OccludedDeckPieces;
+        public int OccludedStores;
+        public string[] OccludedStoreIds;
     }
 
     public struct ZombieSpeedsDebugState

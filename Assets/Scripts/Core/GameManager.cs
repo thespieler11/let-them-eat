@@ -386,6 +386,7 @@ namespace LetThemEat.Core
             float doorSpan = (Mall != null && Mall.GlassDoors != null && Mall.GlassDoors.Count > 0)
                 ? Mall.GlassDoors[0].DoorWidth
                 : (Mall != null ? Mall.WingHalfW * 2f : scaleCfg.exteriorDoorSpan);
+            MallLayoutType layout = Mall != null ? Mall.LayoutType : MallLayoutType.LongSpine;
             return new MallDimensionsDebugState
             {
                 HalfExtent = Mall != null ? Mall.HalfExtent : scaleCfg.halfExtent,
@@ -394,8 +395,41 @@ namespace LetThemEat.Core
                 MezOuter = Mall != null ? Mall.MezOuter : scaleCfg.mezOuter,
                 WingHalfW = Mall != null ? Mall.WingHalfW : scaleCfg.wingHalfW,
                 ExteriorDoorCount = doorCount,
-                ExteriorDoorSpan = doorSpan
+                ExteriorDoorSpan = doorSpan,
+                LayoutType = layout,
+                LayoutTypeName = MallLayoutNames.GetName(layout),
+                StoreShapeCounts = Mall != null ? Mall.ShapeCounts : default,
+                BathroomCount = Mall != null ? Mall.BathroomCount : 0
             };
+        }
+
+        public MallDimensionsDebugState DebugRerollMallWithLayout(MallLayoutType layoutType, int? customSeed = null)
+        {
+            MallSeed = customSeed.HasValue ? customSeed.Value : UnityEngine.Random.Range(1000, 99999);
+            var scaleCfg = Database != null ? Database.MallScale : null;
+            if (Mall != null)
+            {
+                Mall.Generate(MallSeed, scaleCfg, layoutType);
+            }
+
+            if (State == GameState.Playing && Database != null && Mall != null)
+            {
+                Player?.Initialize(Stats, Mall, _mainCam, Database.Camera);
+                Player?.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
+                Horde?.Initialize(Mall, Player, Stats, Database.RomeroZombies);
+                Weapons?.Initialize(Player, Stats, Horde, Mall, Database);
+                Loot?.Initialize(Mall, Player, Stats);
+                Segways?.Initialize(Mall, Player, Horde, Database);
+            }
+
+            return DebugGetMallDimensions();
+        }
+
+        public MallDimensionsDebugState DebugRerollMallWithLayout(string layoutName, int? customSeed = null)
+        {
+            MallLayoutType parsed = MallLayoutType.LongSpine;
+            MallLayoutNames.TryParse(layoutName, out parsed);
+            return DebugRerollMallWithLayout(parsed, customSeed);
         }
 
         public ExteriorDoorDebugInfo[] DebugGetExteriorDoors()
@@ -454,9 +488,14 @@ namespace LetThemEat.Core
                 Pos = _mainCam != null ? _mainCam.transform.position : Vector3.zero,
                 Pitch = 0f,
                 Dist = 0f,
+                CamYaw = 0f,
+                FacingYaw = 0f,
+                FollowingFacing = false,
                 UnderFloor2 = false,
                 OccludedEscalators = 0,
-                OccludedDeckPieces = 0
+                OccludedDeckPieces = 0,
+                OccludedStores = 0,
+                OccludedStoreIds = System.Array.Empty<string>()
             };
         }
 
