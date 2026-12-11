@@ -76,7 +76,8 @@ namespace LetThemEat.Mall
         AnchorDepartment,
         FoodCourt,
         Kiosk,
-        Restroom
+        Restroom,
+        ShoeStore
     }
 
     public struct StoreRoomInfo
@@ -407,25 +408,32 @@ namespace LetThemEat.Mall
 
         private static readonly StoreArchetype[] InlineArchetypes =
         {
-            StoreArchetype.Arcade,
-            StoreArchetype.ToyStore,
-            StoreArchetype.Clothing,
             StoreArchetype.Bookstore,
-            StoreArchetype.RecordShop,
+            StoreArchetype.Clothing,
+            StoreArchetype.ShoeStore,
             StoreArchetype.Sports,
-            StoreArchetype.Hardware,
+            StoreArchetype.Arcade,
+            StoreArchetype.RecordShop,
+            StoreArchetype.ToyStore,
             StoreArchetype.Pharmacy
         };
 
         private static readonly string[] GatedStoreNames =
         {
-            "GUNS & AMMO", "PAWN & FIREARMS", "SURPLUS ARMORY"
+            "IRON SIGHTS ARMORY", "SURPLUS & TACTICAL", "GUNS & AMMO"
         };
 
         private static readonly string[] AnchorStoreNames =
         {
-            "SEARS-ISH ANCHOR", "WOODFIELD DEPT. STORE", "MEGA-PENNEY ANCHOR", "NORTHSTAR DEPT."
+            "SEARS-ISH MEGASTORE", "PENNEY PALACE", "WOODFIELD DEPT. STORE", "NORTHSTAR MEGASTORE"
         };
+
+        // Spec 023: Real KayKit CC0 Mall Props & Quaternius CC0 Wall Gun caching
+        public int CC0PropsPlacedCount { get; private set; }
+        private readonly Dictionary<string, GameObject> _cc0PropPrefabCache = new Dictionary<string, GameObject>(16);
+        private Texture2D _kaykitFurnitureTex;
+        private Texture2D _kaykitRestaurantTex;
+        private bool _kaykitTexturesLoaded;
 
         private enum SlotKind
         {
@@ -554,6 +562,7 @@ namespace LetThemEat.Mall
             _stringLightRenderers.Clear();
             _stringLightBaseColors.Clear();
             Floor2WalkwayCount = 0;
+            CC0PropsPlacedCount = 0;
             _nextPhysicsPropId = 1;
             _nextStorefrontWindowId = 1;
             _controlRoomDoorWallIndex = -1;
@@ -775,6 +784,10 @@ namespace LetThemEat.Mall
 
             // 6. Biome-Specific Atmospheric Decor Pass (Black Friday banners/lights, Flooded puddles/flicker, Backrooms sodium ducts/grid)
             BuildBiomeSpecificDecor(rng);
+
+            // 7. Mall-Wide Architectural Richness (Spec 023): Vaulted skylight truss ribs, fluted columns w/ plinths & capitals,
+            //    hanging directional mall directories, and potted palms + KayKit seating islands!
+            BuildMallArchitecturalDetails(rng);
 
             // 2F mezzanine zombie spawn points (all 4 corners + 4 mid-balconies — valid across all 3 layouts!)
             ZombieSpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
@@ -1976,28 +1989,109 @@ namespace LetThemEat.Mall
             CreateStorePointLight($"{storeName}_AnchorLight", new Vector3(midX, 8.6f, midZ), lightColor, range: 44f, intensity: 2.25f);
             BuildStoreCeilingLightStrips(minX + t + 0.45f, maxX - t - 0.45f, minZ + t + 0.45f, maxZ - t - 0.45f, h - 0.65f, lightColor, isAnchor: true);
 
-            // Department Store interior display pillars (wide walkable spacing around center)
+            // Department Store interior fluted display pillars (wide walkable spacing around center)
             float pLat = Mathf.Min(9.8f, halfU * 0.50f);
             AddFrameWallBox(frame, storeId, boundsXZ, -pLat - 1.2f, -pLat + 1.2f, depthV * 0.46f, depthV * 0.46f + 2.4f, 0f, h - 0.4f, wallCol, isFacadeOrSign: false, isSmallStore: false);
             AddFrameWallBox(frame, storeId, boundsXZ, pLat - 1.2f, pLat + 1.2f, depthV * 0.46f, depthV * 0.46f + 2.4f, 0f, h - 0.4f, wallCol, isFacadeOrSign: false, isSmallStore: false);
+            // Stepped plinths & capitals on anchor archway columns
+            Color stonePlinth = new Color(0.76f, 0.78f, 0.82f);
+            Color brushedSteel = new Color(0.78f, 0.82f, 0.88f);
+            for (int side = -1; side <= 1; side += 2)
+            {
+                float archU = side * (doorW * 0.5f + 0.55f);
+                CreateFrameLocalBox("AnchorArchColPlinth", frame, archU, 0.45f, -0.25f, 1.35f, 0.90f, 1.35f, stonePlinth, 0f, 0.45f);
+                CreateFrameLocalBox("AnchorArchColShaft", frame, archU, h * 0.5f, -0.25f, 1.02f, h - 1.4f, 1.02f, Color.Lerp(wallCol, Color.white, 0.25f), 0f, 0.50f);
+                CreateFrameLocalBox("AnchorArchColCapital", frame, archU, h - 0.35f, -0.25f, 1.45f, 0.70f, 1.45f, brushedSteel, 0f, 0.78f, 0.75f);
+            }
 
-            // Free-standing department store checkout counter with cash register + twin gondola racks (wide >= 4u aisles!)
-            BuildCheckoutCounterWithRegister(frame, -pLat * 0.9f, depthV * 0.24f, 4.4f, theme, faceCorridor: true);
-            BuildFreeStandingGondolaShelf(frame, 0f, depthV * 0.50f, 1.3f, 6.2f, theme);
+            // Free-standing department store checkout bank + center aisle gondola
+            BuildCheckoutCounterWithRegister(frame, -pLat * 0.82f, depthV * 0.22f, 4.4f, theme, faceCorridor: true);
+            BuildCheckoutCounterWithRegister(frame, pLat * 0.82f, depthV * 0.22f, 4.4f, theme, faceCorridor: true);
+            BuildFreeStandingGondolaShelf(frame, 0f, depthV * 0.48f, 1.3f, 6.2f, theme);
 
-            // Visual department store merchandise racks along both side walls
-            Color deptRack = Color.Lerp(theme, new Color(0.25f, 0.28f, 0.34f), 0.55f);
-            CreateFrameLocalBox("AnchorMerchSideL", frame, -halfU + 1.8f, 1.4f, depthV * 0.5f, 1.0f, 2.8f, Mathf.Min(18f, depthV * 0.55f), deptRack, smoothness: 0.40f);
-            CreateFrameLocalBox("AnchorMerchSideR", frame, halfU - 1.8f, 1.4f, depthV * 0.5f, 1.0f, 2.8f, Mathf.Min(18f, depthV * 0.55f), deptRack, smoothness: 0.40f);
+            // --- 4 DISTINCT SEARS-STYLE INTERIOR DEPARTMENT ZONES (Spec 023) ---
+            var anchorRoot = new GameObject($"AnchorDepartments_{storeId}").transform;
+            anchorRoot.SetParent(_mallRoot.transform, false);
+            anchorRoot.position = frame.ToWorld(0f, 0f, 0f);
+            anchorRoot.rotation = Quaternion.LookRotation(new Vector3(frame.InX, 0f, frame.InZ), Vector3.up);
 
-            // Front walls flanking wide 14u archway + side walls + back wall (front walls & marquee cut away cleanly if blocking sightline!)
+            // Zone 1 (Front-Left): APPLIANCES — row of real KayKit fridge_A + white stainless washers!
+            Color applianceWhite = new Color(0.94f, 0.96f, 0.98f);
+            for (int a = 0; a < 3; a++)
+            {
+                float vz = depthV * 0.34f + a * 2.4f;
+                TryPlaceCC0Prop("fridge_A", anchorRoot, new Vector3(-halfU + 2.0f, 0f, vz), 90f, new Vector3(1.25f, 2.25f, 1.05f), applianceWhite, useRestaurantTex: true);
+                CreateLocalBox($"WasherUnit_{a}", anchorRoot, new Vector3(-halfU + 2.0f, 0.62f, vz + 1.15f), new Vector3(0.95f, 1.24f, 0.92f), applianceWhite, 0f, 0.72f);
+                CreateLocalBox($"WasherDrum_{a}", anchorRoot, new Vector3(-halfU + 2.49f, 0.68f, vz + 1.15f), new Vector3(0.06f, 0.56f, 0.56f), new Color(0.20f, 0.24f, 0.30f), 0f, 0.85f, 0.6f);
+            }
+
+            // Zone 2 (Front-Right): HOME GOODS — warm area rug + KayKit couch, armchairs, book_set & cactus!
+            float homeU = halfU - 3.6f;
+            float homeV = depthV * 0.40f;
+            CreateLocalBox("HomeGoodsRug", anchorRoot, new Vector3(homeU, 0.05f, homeV), new Vector3(5.2f, 0.04f, 6.2f), new Color(0.68f, 0.26f, 0.24f), 0f, 0.15f);
+            TryPlaceCC0Prop("couch", anchorRoot, new Vector3(homeU + 1.2f, 0.05f, homeV), -90f, new Vector3(2.4f, 1.15f, 1.1f), new Color(0.32f, 0.44f, 0.58f), useRestaurantTex: false);
+            TryPlaceCC0Prop("armchair", anchorRoot, new Vector3(homeU - 0.8f, 0.05f, homeV - 1.8f), 35f, new Vector3(1.15f, 1.05f, 1.15f), new Color(0.76f, 0.44f, 0.22f), useRestaurantTex: false);
+            TryPlaceCC0Prop("armchair", anchorRoot, new Vector3(homeU - 0.8f, 0.05f, homeV + 1.8f), 145f, new Vector3(1.15f, 1.05f, 1.15f), new Color(0.76f, 0.44f, 0.22f), useRestaurantTex: false);
+            TryPlaceCC0Prop("book_set", anchorRoot, new Vector3(homeU - 0.2f, 0.42f, homeV), 15f, new Vector3(0.62f, 0.42f, 0.46f), new Color(0.28f, 0.54f, 0.78f), useRestaurantTex: false);
+            TryPlaceCC0Prop("cactus_medium_A", anchorRoot, new Vector3(homeU + 1.4f, 0.05f, homeV + 2.4f), 0f, new Vector3(0.85f, 1.35f, 0.85f), new Color(0.22f, 0.62f, 0.30f), useRestaurantTex: false);
+
+            // Zone 3 (Back-Left): APPAREL — circular chrome racks + posed boutique mannequins!
+            float appU = -halfU + 4.4f;
+            float appV = depthV * 0.72f;
+            Color[] apparelCols = { new Color(0.92f, 0.28f, 0.44f), new Color(0.22f, 0.56f, 0.90f), new Color(0.98f, 0.78f, 0.20f) };
+            for (int r = 0; r < 2; r++)
+            {
+                float rz = appV + (r == 0 ? -2.2f : 2.2f);
+                CreateLocalBox($"ApparelRackPole_{r}", anchorRoot, new Vector3(appU, 0.90f, rz), new Vector3(0.16f, 1.80f, 0.16f), brushedSteel, 0f, 0.85f, 0.85f);
+                CreateLocalBox($"ApparelRackRing_{r}", anchorRoot, new Vector3(appU, 1.65f, rz), new Vector3(1.65f, 0.12f, 1.65f), brushedSteel, 0f, 0.85f, 0.85f);
+                CreateLocalBox($"ApparelGarments_{r}", anchorRoot, new Vector3(appU, 1.18f, rz), new Vector3(1.50f, 0.84f, 1.50f), apparelCols[r % apparelCols.Length]);
+            }
+            // Posed department mannequin pedestal
+            CreateLocalBox("AnchorMannequinPlinth", anchorRoot, new Vector3(appU + 2.6f, 0.22f, appV), new Vector3(1.35f, 0.44f, 1.35f), new Color(0.95f, 0.94f, 0.90f));
+            CreateLocalBox("AnchorMannequinBody", anchorRoot, new Vector3(appU + 2.6f, 1.15f, appV), new Vector3(0.50f, 0.95f, 0.30f), apparelCols[2], 0.15f);
+            CreateLocalBox("AnchorMannequinHead", anchorRoot, new Vector3(appU + 2.6f, 1.80f, appV), new Vector3(0.28f, 0.30f, 0.28f), new Color(0.96f, 0.92f, 0.86f));
+
+            // Zone 4 (Back-Right): HARDWARE CORNER — safety-orange steel racks + KayKit crates & cabinet!
+            float hwU = halfU - 2.2f;
+            float hwV = depthV * 0.72f;
+            Color safetyOrange = new Color(0.98f, 0.44f, 0.08f);
+            CreateLocalBox("HardwareRackShelfL", anchorRoot, new Vector3(hwU, 1.65f, hwV), new Vector3(1.10f, 3.30f, 6.2f), safetyOrange);
+            TryPlaceCC0Prop("crate", anchorRoot, new Vector3(hwU - 1.55f, 0f, hwV - 1.4f), 12f, new Vector3(1.15f, 0.92f, 1.15f), new Color(0.72f, 0.54f, 0.32f), useRestaurantTex: true);
+            TryPlaceCC0Prop("crate", anchorRoot, new Vector3(hwU - 1.55f, 0.92f, hwV - 1.4f), -18f, new Vector3(0.95f, 0.78f, 0.95f), new Color(0.68f, 0.50f, 0.28f), useRestaurantTex: true);
+            TryPlaceCC0Prop("cabinet_medium", anchorRoot, new Vector3(hwU - 1.55f, 0f, hwV + 1.5f), -90f, new Vector3(1.35f, 1.15f, 0.85f), new Color(0.32f, 0.36f, 0.42f), useRestaurantTex: false);
+
+            // 4 Hanging Colored Aisle Department Banners suspended cleanly high overhead (y = 8.4u)
+            Color[] bannerCols =
+            {
+                new Color(0.22f, 0.72f, 0.96f), // Appliances
+                new Color(0.86f, 0.38f, 0.26f), // Home Goods
+                new Color(0.94f, 0.32f, 0.62f), // Apparel
+                new Color(0.98f, 0.54f, 0.12f)  // Hardware
+            };
+            Vector3[] bannerCoords =
+            {
+                new Vector3(-halfU * 0.55f, 8.2f, depthV * 0.36f),
+                new Vector3(halfU * 0.55f, 8.2f, depthV * 0.36f),
+                new Vector3(-halfU * 0.55f, 8.2f, depthV * 0.72f),
+                new Vector3(halfU * 0.55f, 8.2f, depthV * 0.72f)
+            };
+            for (int b = 0; b < 4; b++)
+            {
+                CreateLocalBox($"DeptBanner_{b}", anchorRoot, bannerCoords[b], new Vector3(4.8f, 1.25f, 0.18f), bannerCols[b], 0.65f);
+                CreateLocalBox($"DeptBannerRodL_{b}", anchorRoot, bannerCoords[b] + new Vector3(-2.0f, 2.8f, 0f), new Vector3(0.08f, 4.6f, 0.08f), brushedSteel);
+                CreateLocalBox($"DeptBannerRodR_{b}", anchorRoot, bannerCoords[b] + new Vector3(2.0f, 2.8f, 0f), new Vector3(0.08f, 4.6f, 0.08f), brushedSteel);
+            }
+
+            // Front walls flanking wide archway + side walls + back wall (front walls & marquee cut away cleanly if blocking sightline!)
             AddFrameWallBox(frame, storeId, boundsXZ, -halfU, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
             AddFrameWallBox(frame, storeId, boundsXZ, doorW * 0.5f, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
             AddFrameWallBox(frame, storeId, boundsXZ, -halfU, halfU, depthV - t, depthV, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: false);
             AddFrameWallBox(frame, storeId, boundsXZ, -halfU, -halfU + t, 0f, depthV, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: false);
             AddFrameWallBox(frame, storeId, boundsXZ, halfU - t, halfU, 0f, depthV, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: false);
 
-            var signGo = CreateFrameLocalBox("AnchorNeonSign", frame, 0f, h + 0.75f, -0.14f, Mathf.Min(22f, frame.SpanU - 2f), 1.6f, 0.6f, theme, emissiveStrength: 0.90f);
+            var fasciaGo = CreateFrameLocalBox("AnchorDimensionalFascia", frame, 0f, h + 0.25f, -0.35f, frame.SpanU + 0.6f, 1.2f, 0.85f, new Color(0.20f, 0.24f, 0.30f));
+            var signGo = CreateFrameLocalBox("AnchorNeonSign", frame, 0f, h + 0.95f, -0.52f, Mathf.Min(22f, frame.SpanU - 2f), 1.65f, 0.55f, theme, emissiveStrength: 0.95f);
+            RegisterStoreVisualOccluder(storeId, boundsXZ, fasciaGo, isFacadeOrSign: true, isSmallStore: false);
             RegisterStoreVisualOccluder(storeId, boundsXZ, signGo, isFacadeOrSign: true, isSmallStore: false);
 
             Vector3 doorwayPos = frame.ToWorld(0f, 0f, 0f);
@@ -2800,6 +2894,16 @@ namespace LetThemEat.Mall
                     break;
                 }
 
+                case StoreArchetype.ShoeStore:
+                {
+                    // Cushioned athletic try-on bench + illuminated mini sneaker plinth!
+                    CreateFrameLocalBox("ShoeIslandBench", frame, uCenter, 0.34f, vCenter, islandW, 0.68f, islandD * 0.72f, new Color(0.16f, 0.18f, 0.24f));
+                    CreateFrameLocalBox("ShoeIslandCushion", frame, uCenter, 0.72f, vCenter, islandW - 0.16f, 0.14f, islandD * 0.64f, new Color(1.00f, 0.34f, 0.14f));
+                    CreateFrameLocalBox("ShoeIslandSneakerL", frame, uCenter - 0.55f, 0.90f, vCenter, 0.42f, 0.18f, 0.20f, new Color(0.18f, 0.88f, 1.00f), 0.30f);
+                    CreateFrameLocalBox("ShoeIslandSneakerR", frame, uCenter + 0.55f, 0.90f, vCenter, 0.42f, 0.18f, 0.20f, new Color(1.00f, 0.84f, 0.16f), 0.30f);
+                    break;
+                }
+
                 default: // Pharmacy
                 {
                     Color clinWhite = new Color(0.96f, 0.98f, 0.99f);
@@ -2992,9 +3096,9 @@ namespace LetThemEat.Mall
                 case StoreArchetype.Arcade:
                     return new StorePersonalityProfile
                     {
-                        StoreName = rng.Next(0, 2) == 0 ? "ARCADE 99" : "PIXEL PALACE",
+                        StoreName = rng.Next(0, 2) == 0 ? "GAME STOPPER" : "PIXEL PALACE",
                         ThemeColor = new Color(0.14f, 0.94f, 1.00f),       // Electric cyan
-                        AwningColor = new Color(0.92f, 0.16f, 0.82f),      // Neon magenta
+                        AwningColor = new Color(0.68f, 0.18f, 0.96f),      // Electric purple
                         FloorColor = new Color(0.15f, 0.13f, 0.28f),       // Dark neon indigo arcade carpet
                         GroutColor = new Color(0.28f, 0.18f, 0.48f),
                         WallColor = new Color(0.20f, 0.18f, 0.30f),
@@ -3008,9 +3112,9 @@ namespace LetThemEat.Mall
                 case StoreArchetype.ToyStore:
                     return new StorePersonalityProfile
                     {
-                        StoreName = rng.Next(0, 2) == 0 ? "TOY PLANET" : "KIDZ ZONE",
+                        StoreName = rng.Next(0, 2) == 0 ? "TOY KINGDOM" : "TOY PLANET",
                         ThemeColor = new Color(1.00f, 0.82f, 0.12f),       // Sunny yellow
-                        AwningColor = new Color(0.96f, 0.24f, 0.22f),      // Cheerful toy red
+                        AwningColor = new Color(0.96f, 0.24f, 0.22f),      // Primary toy red
                         FloorColor = new Color(0.96f, 0.92f, 0.78f),       // Bright cheerful checkerboard cream-yellow
                         GroutColor = new Color(0.86f, 0.38f, 0.32f),
                         WallColor = new Color(0.95f, 0.92f, 0.84f),
@@ -3024,9 +3128,9 @@ namespace LetThemEat.Mall
                 case StoreArchetype.Clothing:
                     return new StorePersonalityProfile
                     {
-                        StoreName = rng.Next(0, 2) == 0 ? "THREADS BOUTIQUE" : "DENIM CO.",
+                        StoreName = rng.Next(0, 2) == 0 ? "URBAN THREADS" : "MALL COUTURE",
                         ThemeColor = new Color(0.96f, 0.44f, 0.56f),       // Boutique coral-rose
-                        AwningColor = new Color(0.30f, 0.36f, 0.48f),      // Denim slate
+                        AwningColor = new Color(0.26f, 0.32f, 0.46f),      // Denim slate
                         FloorColor = new Color(0.84f, 0.74f, 0.60f),       // Warm boutique wood-cream
                         GroutColor = new Color(0.52f, 0.43f, 0.33f),
                         WallColor = new Color(0.92f, 0.88f, 0.82f),
@@ -3037,10 +3141,26 @@ namespace LetThemEat.Mall
                         LightStyle = StoreLightStyle.WarmWhite
                     };
 
+                case StoreArchetype.ShoeStore:
+                    return new StorePersonalityProfile
+                    {
+                        StoreName = rng.Next(0, 2) == 0 ? "SNEAKER VAULT" : "SOLE STATION",
+                        ThemeColor = new Color(1.00f, 0.34f, 0.14f),       // Athletic crimson-orange
+                        AwningColor = new Color(0.14f, 0.16f, 0.22f),      // Referee charcoal
+                        FloorColor = new Color(0.88f, 0.89f, 0.92f),       // Crisp athletic light concrete
+                        GroutColor = new Color(0.32f, 0.34f, 0.40f),
+                        WallColor = new Color(0.94f, 0.95f, 0.97f),
+                        PointLightColor = BrightWhiteLightColor,
+                        FloorSmoothness = 0.82f,
+                        TileScale = 0.62f,
+                        LightIntensity = 2.25f,
+                        LightStyle = StoreLightStyle.BrightWhite
+                    };
+
                 case StoreArchetype.Bookstore:
                     return new StorePersonalityProfile
                     {
-                        StoreName = rng.Next(0, 2) == 0 ? "PAGES & BREW" : "BOOK NOOK",
+                        StoreName = rng.Next(0, 2) == 0 ? "PAGES & CHAPTERS" : "BOOK NOOK",
                         ThemeColor = new Color(0.16f, 0.56f, 0.34f),       // Rich forest green
                         AwningColor = new Color(0.56f, 0.16f, 0.22f),      // Classic burgundy
                         FloorColor = new Color(0.48f, 0.32f, 0.20f),       // Warm walnut hardwood
@@ -3056,7 +3176,7 @@ namespace LetThemEat.Mall
                 case StoreArchetype.RecordShop:
                     return new StorePersonalityProfile
                     {
-                        StoreName = rng.Next(0, 2) == 0 ? "VINYL VAULT" : "SOUND WAVE",
+                        StoreName = rng.Next(0, 2) == 0 ? "VINYL VAULT" : "SHRED & SOUND",
                         ThemeColor = new Color(0.68f, 0.30f, 0.96f),       // Retro purple
                         AwningColor = new Color(0.98f, 0.64f, 0.14f),      // Warm vinyl amber
                         FloorColor = new Color(0.28f, 0.24f, 0.34f),       // Dark retro slate-plum
@@ -3072,7 +3192,7 @@ namespace LetThemEat.Mall
                 case StoreArchetype.Sports:
                     return new StorePersonalityProfile
                     {
-                        StoreName = rng.Next(0, 2) == 0 ? "MALL SPORTS" : "PRO GEAR",
+                        StoreName = rng.Next(0, 2) == 0 ? "PRO ATHLETICS" : "CAMP & FIELD",
                         ThemeColor = new Color(0.18f, 0.82f, 0.42f),       // Crisp athletic emerald
                         AwningColor = new Color(0.96f, 0.78f, 0.18f),      // Varsity gold
                         FloorColor = new Color(0.78f, 0.89f, 0.79f),       // Crisp green-white sports court
@@ -3120,7 +3240,7 @@ namespace LetThemEat.Mall
                 default: // GatedGunArmory
                     return new StorePersonalityProfile
                     {
-                        StoreName = !string.IsNullOrEmpty(gatedNameOverride) ? gatedNameOverride : "GUNS & AMMO",
+                        StoreName = !string.IsNullOrEmpty(gatedNameOverride) ? gatedNameOverride : "IRON SIGHTS ARMORY",
                         ThemeColor = HazardAmberColor,
                         AwningColor = HazardBlackColor,
                         FloorColor = new Color(0.26f, 0.29f, 0.34f),       // Tactical dark slate
@@ -3505,10 +3625,22 @@ namespace LetThemEat.Mall
             }
             else
             {
-                var signGo = CreateFrameLocalBox("StoreNeonSign", frame, uMid, h + 0.56f, facadeV - 0.12f, span - 0.7f, 0.96f, 0.46f, profile.ThemeColor, emissiveStrength: 0.90f);
-                var awningGo = CreateFrameLocalBox("StoreAwningTrim", frame, uMid, h - 0.24f, facadeV - 0.42f, span - 0.4f, 0.34f, 0.95f, profile.AwningColor, emissiveStrength: 0.25f);
+                // Multi-layered dimensional mall storefront facade: recessed soffit, cornice frame, illuminated sign & pilasters!
+                Color fasciaDark = Color.Lerp(profile.AwningColor, new Color(0.14f, 0.16f, 0.22f), 0.55f);
+                var soffitGo = CreateFrameLocalBox("StoreRecessedSoffit", frame, uMid, h - 0.08f, facadeV - 0.34f, span + 0.15f, 0.20f, 0.88f, fasciaDark);
+                var corniceGo = CreateFrameLocalBox("StoreFasciaCornice", frame, uMid, h + 1.12f, facadeV - 0.28f, span + 0.22f, 0.24f, 0.62f, chrome, 0f, 0.78f, 0.65f);
+                var signBackGo = CreateFrameLocalBox("StoreSignBacking", frame, uMid, h + 0.54f, facadeV - 0.18f, span - 0.35f, 1.06f, 0.38f, fasciaDark);
+                var signGo = CreateFrameLocalBox("StoreNeonSign", frame, uMid, h + 0.56f, facadeV - 0.36f, span - 0.95f, 0.78f, 0.18f, profile.ThemeColor, emissiveStrength: 0.95f);
+                var awningGo = CreateFrameLocalBox("StoreAwningTrim", frame, uMid, h - 0.30f, facadeV - 0.52f, span - 0.25f, 0.30f, 0.88f, profile.AwningColor, emissiveStrength: 0.28f);
+                var pilasterL = CreateFrameLocalBox("StorePilasterL", frame, uMin + 0.22f, h * 0.5f, facadeV - 0.12f, 0.36f, h, 0.32f, profile.AwningColor, 0f, 0.55f);
+                var pilasterR = CreateFrameLocalBox("StorePilasterR", frame, uMax - 0.22f, h * 0.5f, facadeV - 0.12f, 0.36f, h, 0.32f, profile.AwningColor, 0f, 0.55f);
+                RegisterStoreVisualOccluder(storeId, storeBoundsXZ, soffitGo, isFacadeOrSign: true, isSmallStore: true);
+                RegisterStoreVisualOccluder(storeId, storeBoundsXZ, corniceGo, isFacadeOrSign: true, isSmallStore: true);
+                RegisterStoreVisualOccluder(storeId, storeBoundsXZ, signBackGo, isFacadeOrSign: true, isSmallStore: true);
                 RegisterStoreVisualOccluder(storeId, storeBoundsXZ, signGo, isFacadeOrSign: true, isSmallStore: true);
                 RegisterStoreVisualOccluder(storeId, storeBoundsXZ, awningGo, isFacadeOrSign: true, isSmallStore: true);
+                RegisterStoreVisualOccluder(storeId, storeBoundsXZ, pilasterL, isFacadeOrSign: true, isSmallStore: true);
+                RegisterStoreVisualOccluder(storeId, storeBoundsXZ, pilasterR, isFacadeOrSign: true, isSmallStore: true);
             }
         }
 
@@ -3709,6 +3841,22 @@ namespace LetThemEat.Mall
                     CreateFrameLocalBox("BookLampShade", frame, uCenter + plinthW * 0.28f, topY + 0.62f, vCenter, 0.36f, 0.32f, 0.36f, new Color(1.00f, 0.88f, 0.52f), 0.95f);
                     break;
 
+                case StoreArchetype.ShoeStore:
+                    // Illuminated stepped sneaker pedestal showcasing colorful high-tops!
+                    CreateFrameLocalBox("SneakerRiserA", frame, uCenter - plinthW * 0.22f, topY + 0.14f, vCenter, 0.56f, 0.28f, 0.44f, new Color(0.16f, 0.18f, 0.24f), 0.15f);
+                    CreateFrameLocalBox("SneakerRiserB", frame, uCenter + plinthW * 0.20f, topY + 0.26f, vCenter, 0.56f, 0.52f, 0.44f, new Color(0.16f, 0.18f, 0.24f), 0.15f);
+                    CreateFrameLocalBox("DisplaySneakerRed", frame, uCenter - plinthW * 0.22f, topY + 0.36f, vCenter, 0.40f, 0.18f, 0.18f, new Color(1.00f, 0.24f, 0.18f), 0.35f);
+                    CreateFrameLocalBox("DisplaySneakerCyan", frame, uCenter + plinthW * 0.20f, topY + 0.60f, vCenter, 0.40f, 0.18f, 0.18f, new Color(0.18f, 0.88f, 1.00f), 0.35f);
+                    break;
+
+                case StoreArchetype.Pharmacy:
+                    // Backlit emerald RX emblem + medicine bottle showcase
+                    CreateFrameLocalBox("WindowRxCrossH", frame, uCenter - plinthW * 0.16f, topY + 0.48f, vCenter, 0.62f, 0.18f, 0.14f, new Color(0.18f, 0.92f, 0.66f), 1.15f);
+                    CreateFrameLocalBox("WindowRxCrossV", frame, uCenter - plinthW * 0.16f, topY + 0.48f, vCenter, 0.18f, 0.62f, 0.14f, new Color(0.18f, 0.92f, 0.66f), 1.15f);
+                    CreateFrameLocalBox("WindowRxBottleA", frame, uCenter + plinthW * 0.22f, topY + 0.22f, vCenter, 0.20f, 0.44f, 0.20f, new Color(0.98f, 0.54f, 0.12f), 0.25f);
+                    CreateFrameLocalBox("WindowRxBottleB", frame, uCenter + plinthW * 0.36f, topY + 0.18f, vCenter, 0.18f, 0.36f, 0.18f, new Color(0.24f, 0.72f, 0.98f), 0.25f);
+                    break;
+
                 case StoreArchetype.Hardware:
                     // Bright red steel toolbox + yellow power-tool display box
                     CreateFrameLocalBox("ToolboxBody", frame, uCenter - plinthW * 0.16f, topY + 0.26f, vCenter, 0.72f, 0.52f, 0.42f, new Color(0.92f, 0.16f, 0.16f), 0.12f);
@@ -3749,7 +3897,8 @@ namespace LetThemEat.Mall
             {
                 case StoreArchetype.Arcade:
                 {
-                    // Rows of glowing arcade cabinets with bright colored screens & joystick decks along both side walls!
+                    // GAMES STORE (GAME STOPPER / PIXEL PALACE): rows of lit upright retro arcade cabinets,
+                    // console demo kiosks, game-box wall shelves & glowing glass controller counter!
                     Color[] cabCols = { new Color(0.95f, 0.22f, 0.45f), new Color(0.18f, 0.88f, 1.00f), new Color(1.00f, 0.80f, 0.14f), new Color(0.68f, 0.28f, 1.00f) };
                     for (int side = -1; side <= 1; side += 2)
                     {
@@ -3762,40 +3911,59 @@ namespace LetThemEat.Mall
                             CreateLocalBox("ArcadeCabScreen", root, new Vector3(x - side * 0.54f, 1.48f, z), new Vector3(0.08f, 0.72f, 0.88f), c, 1.35f);
                             CreateLocalBox("ArcadeCabMarquee", root, new Vector3(x - side * 0.52f, 2.12f, z), new Vector3(0.10f, 0.24f, 1.05f), c, 1.15f);
                             CreateLocalBox("ArcadeControlDeck", root, new Vector3(x - side * 0.62f, 0.96f, z), new Vector3(0.40f, 0.14f, 1.00f), new Color(0.24f, 0.26f, 0.34f));
+                            CreateLocalBox("ArcadeJoystick", root, new Vector3(x - side * 0.70f, 1.09f, z - 0.18f), new Vector3(0.08f, 0.16f, 0.08f), new Color(1.00f, 0.22f, 0.26f), 0.75f);
                         }
                     }
+                    // Back-wall game-box shelves + glowing glass controller showcase counter
+                    CreateLocalBox("GameBoxBackShelf", root, new Vector3(0f, 1.55f, halfD + 0.38f), new Vector3(halfW * 1.45f, 3.10f, 0.45f), new Color(0.16f, 0.14f, 0.28f));
+                    for (int row = 0; row < 3; row++)
+                    {
+                        CreateLocalBox($"GameCasesRow_{row}", root, new Vector3(0f, 0.78f + row * 0.82f, halfD + 0.24f), new Vector3(halfW * 1.30f, 0.36f, 0.22f), cabCols[row % cabCols.Length], 0.55f);
+                    }
+                    CreateLocalBox("ControllerGlassCounter", root, new Vector3(-halfW * 0.42f, 0.54f, halfD - 0.95f), new Vector3(2.4f, 1.08f, 0.90f), new Color(0.18f, 0.84f, 0.98f), 0.45f);
+                    TryPlaceCC0Prop("chair_A", root, new Vector3(halfW * 0.45f, 0f, halfD - 1.0f), 180f, new Vector3(0.85f, 1.05f, 0.85f), cabCols[3], useRestaurantTex: false);
                     break;
                 }
 
                 case StoreArchetype.ToyStore:
                 {
-                    // Chunky colorful toy shelves + giant stacked alphabet/toy blocks in the back corners!
+                    // TOY STORE (TOY KINGDOM): giant stacked alphabet blocks, colorful multi-tier toy aisles,
+                    // giant robot centerpiece plinth, overhead pennant bunting!
                     Color toyRed = new Color(0.96f, 0.24f, 0.24f);
                     Color toyBlue = new Color(0.20f, 0.64f, 0.98f);
                     Color toyYellow = new Color(1.00f, 0.84f, 0.16f);
                     Color toyGreen = new Color(0.28f, 0.86f, 0.42f);
+                    Color[] bunting = { toyRed, toyYellow, toyBlue, toyGreen };
 
                     for (int side = -1; side <= 1; side += 2)
                     {
                         float x = side * halfW;
-                        CreateLocalBox("ToyShelfFrame", root, new Vector3(x, 1.30f, -0.4f), new Vector3(0.95f, 2.60f, halfD * 1.1f), toyYellow);
+                        CreateLocalBox("ToyShelfFrame", root, new Vector3(x, 1.30f, -0.4f), new Vector3(0.95f, 2.60f, halfD * 1.15f), toyYellow);
                         CreateLocalBox("ToyBoxRow1", root, new Vector3(x - side * 0.28f, 0.85f, -1.2f), new Vector3(0.55f, 0.55f, 1.4f), toyRed);
                         CreateLocalBox("ToyBoxRow2", root, new Vector3(x - side * 0.28f, 1.65f, 0.6f), new Vector3(0.55f, 0.55f, 1.4f), toyBlue);
                         CreateLocalBox("ToyBoxRow3", root, new Vector3(x - side * 0.28f, 2.25f, -0.4f), new Vector3(0.55f, 0.45f, 1.2f), toyGreen);
                     }
-                    // Giant stacked cartoon toy blocks in back-left & back-right corners
+                    // Giant stacked alphabet blocks in back corners + plush/robot centerpiece plinth
                     CreateLocalBox("GiantBlockBaseL", root, new Vector3(-halfW + 0.4f, 0.65f, halfD - 0.3f), new Vector3(1.3f, 1.3f, 1.3f), toyRed);
                     CreateLocalBox("GiantBlockTopL", root, new Vector3(-halfW + 0.4f, 1.75f, halfD - 0.3f), new Vector3(0.95f, 0.95f, 0.95f), toyYellow);
                     CreateLocalBox("GiantBlockBaseR", root, new Vector3(halfW - 0.4f, 0.65f, halfD - 0.3f), new Vector3(1.3f, 1.3f, 1.3f), toyBlue);
                     CreateLocalBox("GiantBlockTopR", root, new Vector3(halfW - 0.4f, 1.75f, halfD - 0.3f), new Vector3(0.95f, 0.95f, 0.95f), toyGreen);
+                    // Overhead colorful pennant bunting across the ceiling!
+                    for (int p = -2; p <= 2; p++)
+                    {
+                        CreateLocalBox($"ToyBunting_{p}", root, new Vector3(p * (halfW * 0.38f), 3.75f, 0f), new Vector3(0.55f, 0.50f, 0.10f), bunting[(p + 4) % bunting.Length], 0.45f);
+                    }
+                    TryPlaceCC0Prop("crate", root, new Vector3(0f, 0f, halfD - 0.45f), 8f, new Vector3(1.1f, 0.85f, 1.1f), toyYellow, useRestaurantTex: true);
                     break;
                 }
 
                 case StoreArchetype.Clothing:
                 {
-                    // Chrome boutique clothing racks with colorful hanging garments & folded-shirt display tables
+                    // CLOTHING STORE (URBAN THREADS / MALL COUTURE): chrome Z-racks hung with colorful garments,
+                    // folded-denim tiered tables, full-length wall mirrors, curtained fitting-room cubicles & KayKit armchair lounge!
                     Color chrome = new Color(0.84f, 0.88f, 0.92f);
                     Color oak = new Color(0.74f, 0.56f, 0.36f);
+                    Color mirrorCol = new Color(0.78f, 0.90f, 0.98f);
                     Color[] garmentCols = { new Color(0.94f, 0.34f, 0.50f), new Color(0.24f, 0.50f, 0.86f), new Color(0.96f, 0.78f, 0.28f), new Color(0.32f, 0.76f, 0.64f) };
                     for (int side = -1; side <= 1; side += 2)
                     {
@@ -3807,37 +3975,85 @@ namespace LetThemEat.Mall
                         {
                             CreateLocalBox("HangingGarments", root, new Vector3(x, 1.24f, g * 1.6f), new Vector3(0.58f, 0.92f, 1.15f), garmentCols[(g + 2 + (side > 0 ? 1 : 0)) % garmentCols.Length]);
                         }
+                        // Full-length reflective wall mirror
+                        CreateLocalBox("BoutiqueMirror", root, new Vector3(side * (halfW + 0.44f), 1.45f, -0.4f), new Vector3(0.08f, 2.35f, 1.10f), mirrorCol, 0.22f, 0.95f, 0.75f);
                     }
-                    // Folded-shirt boutique display table near back corner
-                    CreateLocalBox("FoldedTable", root, new Vector3(-halfW * 0.55f, 0.44f, halfD - 0.5f), new Vector3(2.2f, 0.88f, 1.2f), oak);
-                    CreateLocalBox("FoldedStackA", root, new Vector3(-halfW * 0.55f - 0.45f, 1.02f, halfD - 0.5f), new Vector3(0.65f, 0.30f, 0.65f), garmentCols[0]);
-                    CreateLocalBox("FoldedStackB", root, new Vector3(-halfW * 0.55f + 0.45f, 1.02f, halfD - 0.5f), new Vector3(0.65f, 0.36f, 0.65f), garmentCols[1]);
+                    // Curtained back fitting-room cubicles + folded denim table + KayKit lounge armchair!
+                    CreateLocalBox("FittingRoomCurtainL", root, new Vector3(-halfW * 0.56f, 1.30f, halfD + 0.15f), new Vector3(1.65f, 2.50f, 0.16f), new Color(0.68f, 0.22f, 0.34f));
+                    CreateLocalBox("FittingRoomCurtainR", root, new Vector3(halfW * 0.56f, 1.30f, halfD + 0.15f), new Vector3(1.65f, 2.50f, 0.16f), new Color(0.24f, 0.34f, 0.56f));
+                    CreateLocalBox("FoldedTable", root, new Vector3(-halfW * 0.50f, 0.44f, halfD - 0.85f), new Vector3(2.2f, 0.88f, 1.2f), oak);
+                    CreateLocalBox("FoldedStackA", root, new Vector3(-halfW * 0.50f - 0.45f, 1.02f, halfD - 0.85f), new Vector3(0.65f, 0.30f, 0.65f), garmentCols[0]);
+                    CreateLocalBox("FoldedStackB", root, new Vector3(-halfW * 0.50f + 0.45f, 1.02f, halfD - 0.85f), new Vector3(0.65f, 0.36f, 0.65f), garmentCols[1]);
+                    TryPlaceCC0Prop("armchair", root, new Vector3(halfW * 0.48f, 0f, halfD - 0.95f), 200f, new Vector3(1.10f, 1.00f, 1.10f), garmentCols[0], useRestaurantTex: false);
+                    break;
+                }
+
+                case StoreArchetype.ShoeStore:
+                {
+                    // SHOE STORE (SNEAKER VAULT / SOLE STATION): angled illuminated sneaker display walls lined with
+                    // miniature colorful shoe pairs, cushioned try-on benches, angled floor mirrors & stacked shoebox stock wall!
+                    Color wallPanel = new Color(0.16f, 0.18f, 0.24f);
+                    Color[] sneakerCols = { new Color(1.00f, 0.22f, 0.20f), new Color(0.18f, 0.88f, 1.00f), new Color(1.00f, 0.84f, 0.16f), new Color(0.30f, 0.92f, 0.44f), new Color(0.96f, 0.96f, 0.98f) };
+                    for (int side = -1; side <= 1; side += 2)
+                    {
+                        float x = side * (halfW + 0.28f);
+                        CreateLocalBox("SneakerDisplayWall", root, new Vector3(x, 1.75f, 0f), new Vector3(0.32f, 3.20f, halfD * 1.45f), wallPanel);
+                        for (int row = 0; row < 3; row++)
+                        {
+                            float ry = 0.85f + row * 0.82f;
+                            CreateLocalBox($"SneakerLightStrip_{row}", root, new Vector3(x - side * 0.18f, ry - 0.12f, 0f), new Vector3(0.28f, 0.06f, halfD * 1.35f), new Color(0.95f, 0.98f, 1.00f), 0.95f);
+                            for (int k = -2; k <= 2; k++)
+                            {
+                                Color sc = sneakerCols[(k + row + 6) % sneakerCols.Length];
+                                CreateLocalBox($"SneakerPair_{row}_{k}", root, new Vector3(x - side * 0.22f, ry + 0.04f, k * 1.05f), new Vector3(0.28f, 0.16f, 0.42f), sc, 0.20f);
+                            }
+                        }
+                    }
+                    // Cushioned try-on bench + angled floor mirror + back-wall stacked colorful shoeboxes!
+                    CreateLocalBox("TryOnBench", root, new Vector3(0f, 0.36f, halfD * 0.15f), new Vector3(1.10f, 0.56f, 2.65f), new Color(0.96f, 0.34f, 0.16f));
+                    CreateLocalBox("AngledShoeMirror", root, new Vector3(-halfW * 0.45f, 0.48f, halfD - 0.55f), new Vector3(0.70f, 0.92f, 0.14f), new Color(0.78f, 0.92f, 1.00f), 0.25f, 0.95f, 0.8f);
+                    for (int b = -2; b <= 2; b++)
+                    {
+                        CreateLocalBox($"ShoeboxStack_{b}", root, new Vector3(b * 0.95f, 1.15f, halfD + 0.32f), new Vector3(0.82f, 2.25f, 0.52f), sneakerCols[(b + 5) % sneakerCols.Length]);
+                    }
+                    TryPlaceCC0Prop("chair_A", root, new Vector3(halfW * 0.48f, 0f, halfD - 0.85f), -145f, new Vector3(0.85f, 1.05f, 0.85f), wallPanel, useRestaurantTex: false);
                     break;
                 }
 
                 case StoreArchetype.Bookstore:
                 {
-                    // Tall warm walnut bookshelves lined with colorful book spines + cozy reading table
+                    // BOOKSTORE (PAGES & CHAPTERS): walnut wainscoting, tall multi-tier filled bookshelves w/ colorful book rows,
+                    // rolling wood ladder silhouette, cozy reading rug + KayKit armchair + book_set coffee table + glowing desk lamp!
                     Color walnut = new Color(0.42f, 0.26f, 0.14f);
                     Color[] bookCols = { new Color(0.76f, 0.20f, 0.22f), new Color(0.18f, 0.48f, 0.32f), new Color(0.24f, 0.38f, 0.68f), new Color(0.86f, 0.66f, 0.24f) };
                     for (int side = -1; side <= 1; side += 2)
                     {
                         float x = side * halfW;
-                        CreateLocalBox("BookshelfUnit", root, new Vector3(x, 1.75f, 0f), new Vector3(0.95f, 3.50f, halfD * 1.35f), walnut);
-                        for (int row = 0; row < 3; row++)
+                        CreateLocalBox("WalnutWainscot", root, new Vector3(side * (halfW + 0.42f), 0.55f, 0f), new Vector3(0.10f, 1.10f, halfD * 1.6f), walnut);
+                        CreateLocalBox("BookshelfUnit", root, new Vector3(x, 1.85f, 0f), new Vector3(0.95f, 3.70f, halfD * 1.38f), walnut);
+                        for (int row = 0; row < 4; row++)
                         {
-                            float ry = 0.72f + row * 0.95f;
-                            CreateLocalBox($"BookRow_{row}", root, new Vector3(x - side * 0.32f, ry, 0f), new Vector3(0.46f, 0.52f, halfD * 1.22f), bookCols[(row + (side > 0 ? 1 : 0)) % bookCols.Length]);
+                            float ry = 0.62f + row * 0.82f;
+                            CreateLocalBox($"BookRow_{row}", root, new Vector3(x - side * 0.32f, ry, 0f), new Vector3(0.46f, 0.48f, halfD * 1.24f), bookCols[(row + (side > 0 ? 1 : 0)) % bookCols.Length]);
                         }
                     }
-                    CreateLocalBox("ReadingTable", root, new Vector3(halfW * 0.52f, 0.42f, halfD - 0.55f), new Vector3(2.2f, 0.84f, 1.4f), walnut);
-                    CreateLocalBox("OpenBookProp", root, new Vector3(halfW * 0.52f, 0.90f, halfD - 0.55f), new Vector3(0.72f, 0.10f, 0.52f), new Color(0.96f, 0.94f, 0.86f));
+                    // Rolling wood ladder leaning against left bookshelf!
+                    CreateLocalBox("BookLadderRailA", root, new Vector3(-halfW + 0.68f, 1.85f, -0.35f), new Vector3(0.10f, 3.60f, 0.10f), new Color(0.62f, 0.42f, 0.22f));
+                    CreateLocalBox("BookLadderRailB", root, new Vector3(-halfW + 0.68f, 1.85f, 0.35f), new Vector3(0.10f, 3.60f, 0.10f), new Color(0.62f, 0.42f, 0.22f));
+                    // Cozy reading nook rug + real KayKit armchair + book_set + cactus + glowing desk lamp!
+                    CreateLocalBox("ReadingRug", root, new Vector3(halfW * 0.35f, 0.04f, halfD - 0.75f), new Vector3(3.2f, 0.04f, 2.8f), new Color(0.56f, 0.16f, 0.22f), 0f, 0.15f);
+                    TryPlaceCC0Prop("armchair", root, new Vector3(halfW * 0.50f, 0.04f, halfD - 0.65f), 215f, new Vector3(1.15f, 1.05f, 1.15f), new Color(0.18f, 0.48f, 0.30f), useRestaurantTex: false);
+                    CreateLocalBox("ReadingCoffeeTable", root, new Vector3(-halfW * 0.10f, 0.34f, halfD - 0.70f), new Vector3(1.45f, 0.68f, 1.05f), walnut);
+                    TryPlaceCC0Prop("book_set", root, new Vector3(-halfW * 0.10f, 0.68f, halfD - 0.70f), 18f, new Vector3(0.66f, 0.46f, 0.48f), bookCols[0], useRestaurantTex: false);
+                    CreateLocalBox("ReadingLampGlow", root, new Vector3(-halfW * 0.10f + 0.45f, 1.02f, halfD - 0.70f), new Vector3(0.32f, 0.34f, 0.32f), new Color(1.00f, 0.88f, 0.48f), 1.05f);
+                    TryPlaceCC0Prop("cactus_medium_A", root, new Vector3(-halfW * 0.56f, 0f, halfD - 0.50f), 0f, new Vector3(0.75f, 1.15f, 0.75f), new Color(0.22f, 0.60f, 0.30f), useRestaurantTex: false);
                     break;
                 }
 
                 case StoreArchetype.RecordShop:
                 {
-                    // Vinyl listening-bin crate tables + retro poster wall panels
+                    // MUSIC STORE (VINYL VAULT / SHRED & SOUND): wall-mounted electric guitars & basses, wooden flip-through
+                    // vinyl record bins, headphone listening kiosk, elevated drum-kit display riser & colorful album poster wall!
                     Color binWood = new Color(0.56f, 0.38f, 0.22f);
                     Color[] albumCols = { new Color(0.96f, 0.32f, 0.22f), new Color(0.24f, 0.86f, 0.96f), new Color(1.00f, 0.76f, 0.16f), new Color(0.78f, 0.36f, 1.00f) };
                     for (int side = -1; side <= 1; side += 2)
@@ -3848,35 +4064,52 @@ namespace LetThemEat.Mall
                         {
                             CreateLocalBox("AlbumSleeve", root, new Vector3(x, 1.24f, s * 1.15f), new Vector3(0.92f, 0.42f, 0.14f), albumCols[(s + 4) % albumCols.Length]);
                         }
-                        // Retro poster wall panels above bins
-                        CreateLocalBox("MusicPosterA", root, new Vector3(side * (halfW + 0.42f), 2.85f, -1.8f), new Vector3(0.10f, 1.55f, 1.20f), albumCols[0], 0.45f);
-                        CreateLocalBox("MusicPosterB", root, new Vector3(side * (halfW + 0.42f), 2.85f, 1.8f), new Vector3(0.10f, 1.55f, 1.20f), albumCols[1], 0.45f);
+                        // Wall-mounted electric guitars & album-cover poster panels!
+                        for (int g = -1; g <= 1; g += 2)
+                        {
+                            CreateLocalBox($"WallGuitarBody_{g}", root, new Vector3(side * (halfW + 0.38f), 2.15f, g * 1.65f), new Vector3(0.14f, 0.62f, 0.44f), albumCols[(g + 3) % albumCols.Length], 0.30f);
+                            CreateLocalBox($"WallGuitarNeck_{g}", root, new Vector3(side * (halfW + 0.38f), 2.86f, g * 1.65f), new Vector3(0.08f, 0.82f, 0.12f), new Color(0.90f, 0.76f, 0.52f));
+                        }
+                        CreateLocalBox("MusicPosterMid", root, new Vector3(side * (halfW + 0.42f), 2.85f, 0f), new Vector3(0.10f, 1.45f, 1.20f), albumCols[side > 0 ? 1 : 0], 0.48f);
                     }
+                    // Elevated drum-kit display riser at back wall!
+                    CreateLocalBox("DrumRiser", root, new Vector3(0f, 0.24f, halfD - 0.65f), new Vector3(2.8f, 0.48f, 1.65f), new Color(0.18f, 0.16f, 0.24f));
+                    CreateLocalBox("KickDrum", root, new Vector3(0f, 0.92f, halfD - 0.55f), new Vector3(0.92f, 0.92f, 0.68f), new Color(0.94f, 0.20f, 0.26f), 0.18f);
+                    CreateLocalBox("CymbalStandL", root, new Vector3(-0.92f, 1.38f, halfD - 0.65f), new Vector3(0.62f, 0.07f, 0.62f), new Color(0.98f, 0.82f, 0.22f), 0.45f, 0.88f, 0.82f);
+                    CreateLocalBox("CymbalStandR", root, new Vector3(0.92f, 1.46f, halfD - 0.65f), new Vector3(0.66f, 0.07f, 0.66f), new Color(0.98f, 0.82f, 0.22f), 0.45f, 0.88f, 0.82f);
                     break;
                 }
 
                 case StoreArchetype.Sports:
                 {
-                    // Sports gear racks & basketball/equipment display islands
+                    // SPORTS STORE (PRO ATHLETICS / CAMP & FIELD): green turf inlay, ball-cage bin packed with basketballs
+                    // & soccer balls, jersey wall displays, weight/barbell rack, camping tent display & glowing scoreboard marquee!
                     Color steel = new Color(0.24f, 0.28f, 0.34f);
                     Color ballOrange = new Color(0.96f, 0.46f, 0.12f);
-                    Color turfGreen = new Color(0.20f, 0.72f, 0.34f);
+                    Color turfGreen = new Color(0.18f, 0.68f, 0.30f);
+                    Color[] jerseyCols = { new Color(0.94f, 0.22f, 0.24f), new Color(0.20f, 0.48f, 0.96f), new Color(0.98f, 0.80f, 0.16f) };
+                    CreateLocalBox("SportsTurfInlay", root, new Vector3(0f, 0.04f, 0f), new Vector3(halfW * 1.15f, 0.04f, halfD * 1.15f), turfGreen, 0f, 0.18f);
                     for (int side = -1; side <= 1; side += 2)
                     {
                         float x = side * halfW;
                         CreateLocalBox("SportsRackFrame", root, new Vector3(x, 1.35f, 0f), new Vector3(0.90f, 2.70f, halfD * 1.25f), steel);
                         for (int b = -1; b <= 1; b++)
                         {
-                            CreateLocalBox("BasketballProp", root, new Vector3(x - side * 0.35f, 1.25f, b * 1.6f), new Vector3(0.55f, 0.55f, 0.55f), ballOrange);
+                            CreateLocalBox("BasketballProp", root, new Vector3(x - side * 0.35f, 1.15f, b * 1.55f), new Vector3(0.52f, 0.52f, 0.52f), b == 0 ? Color.white : ballOrange);
+                            CreateLocalBox("WallJersey", root, new Vector3(side * (halfW + 0.40f), 2.55f, b * 1.55f), new Vector3(0.12f, 0.96f, 0.76f), jerseyCols[(b + 3) % jerseyCols.Length], 0.18f);
                         }
                     }
-                    CreateLocalBox("SportsDisplayIsland", root, new Vector3(-halfW * 0.52f, 0.35f, halfD - 0.5f), new Vector3(2.2f, 0.70f, 1.4f), turfGreen);
+                    // Ball-cage bin + weight rack + glowing back-wall scoreboard marquee!
+                    CreateLocalBox("BallCageBin", root, new Vector3(-halfW * 0.48f, 0.65f, halfD - 0.60f), new Vector3(1.55f, 1.30f, 1.35f), steel);
+                    CreateLocalBox("BallCageFill", root, new Vector3(-halfW * 0.48f, 1.32f, halfD - 0.60f), new Vector3(1.25f, 0.42f, 1.05f), ballOrange, 0.15f);
+                    CreateLocalBox("BarbellRack", root, new Vector3(halfW * 0.48f, 0.55f, halfD - 0.60f), new Vector3(1.85f, 0.22f, 0.45f), new Color(0.14f, 0.16f, 0.20f));
+                    CreateLocalBox("ScoreboardMarquee", root, new Vector3(0f, 3.55f, halfD + 0.45f), new Vector3(3.6f, 1.05f, 0.20f), new Color(0.12f, 0.14f, 0.18f));
+                    CreateLocalBox("ScoreboardDigits", root, new Vector3(0f, 3.55f, halfD + 0.34f), new Vector3(2.9f, 0.52f, 0.08f), new Color(1.00f, 0.44f, 0.10f), 1.35f);
                     break;
                 }
 
                 case StoreArchetype.Hardware:
                 {
-                    // Tall industrial orange warehouse steel racking with boxed tools!
                     Color indOrange = new Color(0.98f, 0.44f, 0.08f);
                     Color boxTan = new Color(0.76f, 0.62f, 0.42f);
                     Color steelGray = new Color(0.32f, 0.36f, 0.42f);
@@ -3896,33 +4129,61 @@ namespace LetThemEat.Mall
 
                 case StoreArchetype.Pharmacy:
                 {
-                    // Crisp white medicine aisles + pharmacy counter with glowing green cross sign!
+                    // PHARMACY (MALL PHARMACY): backlit emerald RX bulkhead, clinical mint/white aisles stocked with
+                    // colorful medicine bottle rows, raised glass-divided pharmacist pickup counter & KayKit cabinet/chair!
                     Color clinWhite = new Color(0.96f, 0.98f, 0.99f);
                     Color mintTrim = new Color(0.22f, 0.88f, 0.68f);
+                    Color[] medCols = { new Color(0.98f, 0.56f, 0.14f), new Color(0.24f, 0.76f, 0.98f), new Color(0.96f, 0.30f, 0.42f), new Color(0.32f, 0.90f, 0.56f) };
                     for (int side = -1; side <= 1; side += 2)
                     {
                         float x = side * halfW;
-                        CreateLocalBox("MedGondola", root, new Vector3(x, 1.15f, -0.3f), new Vector3(0.90f, 2.30f, halfD * 1.15f), clinWhite);
-                        CreateLocalBox("MedTrimBand", root, new Vector3(x - side * 0.46f, 2.18f, -0.3f), new Vector3(0.08f, 0.20f, halfD * 1.15f), mintTrim, 0.65f);
+                        CreateLocalBox("MedGondola", root, new Vector3(x, 1.15f, -0.3f), new Vector3(0.90f, 2.30f, halfD * 1.18f), clinWhite);
+                        CreateLocalBox("MedTrimBand", root, new Vector3(x - side * 0.46f, 2.18f, -0.3f), new Vector3(0.08f, 0.20f, halfD * 1.18f), mintTrim, 0.65f);
+                        for (int r = 0; r < 2; r++)
+                        {
+                            CreateLocalBox($"MedBottleRow_{r}", root, new Vector3(x - side * 0.38f, 0.85f + r * 0.72f, -0.3f), new Vector3(0.24f, 0.34f, halfD * 1.05f), medCols[(r + (side > 0 ? 2 : 0)) % medCols.Length], 0.18f);
+                        }
                     }
-                    // Glowing clinical cross on back wall
-                    CreateLocalBox("PharmCrossH", root, new Vector3(0f, 3.6f, halfD + 0.55f), new Vector3(1.6f, 0.42f, 0.16f), mintTrim, 1.15f);
-                    CreateLocalBox("PharmCrossV", root, new Vector3(0f, 3.6f, halfD + 0.55f), new Vector3(0.42f, 1.6f, 0.16f), mintTrim, 1.15f);
+                    // Raised glass-divided pharmacist pickup counter + backlit emerald RX cross bulkhead!
+                    CreateLocalBox("RxPickupCounter", root, new Vector3(0f, 0.56f, halfD - 0.55f), new Vector3(halfW * 1.25f, 1.12f, 0.85f), clinWhite);
+                    CreateLocalBox("RxDividerGlass", root, new Vector3(0f, 1.56f, halfD - 0.55f), new Vector3(halfW * 1.15f, 0.88f, 0.08f), new Color(0.72f, 0.96f, 0.94f), 0.25f);
+                    CreateLocalBox("PharmCrossH", root, new Vector3(0f, 3.6f, halfD + 0.55f), new Vector3(1.6f, 0.42f, 0.16f), mintTrim, 1.25f);
+                    CreateLocalBox("PharmCrossV", root, new Vector3(0f, 3.6f, halfD + 0.55f), new Vector3(0.42f, 1.6f, 0.16f), mintTrim, 1.25f);
+                    TryPlaceCC0Prop("cabinet_medium", root, new Vector3(-halfW * 0.55f, 0f, halfD - 1.35f), 90f, new Vector3(1.20f, 1.05f, 0.75f), clinWhite, useRestaurantTex: false);
+                    TryPlaceCC0Prop("chair_A", root, new Vector3(halfW * 0.55f, 0f, halfD - 1.35f), -90f, new Vector3(0.85f, 1.05f, 0.85f), mintTrim, useRestaurantTex: false);
                     break;
                 }
 
                 case StoreArchetype.GatedGunArmory:
                 {
-                    // Tactical dark slate & amber display counters + wall-mounted weapon racks!
+                    // GUN STORE / ARMORY (IRON SIGHTS ARMORY): tactical pegboard walls mounted with REAL Quaternius 3D guns,
+                    // glass gun display cases, tactical counter, stacked KayKit wooden crates & neon target emblem!
                     Color slateDark = new Color(0.18f, 0.20f, 0.24f);
                     Color gunmetal = new Color(0.30f, 0.34f, 0.40f);
+                    string[] wallGuns = { "Rifle", "Shotgun", "SniperRifle" };
                     for (int side = -1; side <= 1; side += 2)
                     {
                         float x = side * halfW;
-                        CreateLocalBox("ArmoryCounter", root, new Vector3(x, 0.58f, -0.8f), new Vector3(1.05f, 1.16f, halfD * 1.0f), slateDark);
-                        CreateLocalBox("ArmoryCounterAmber", root, new Vector3(x - side * 0.54f, 1.04f, -0.8f), new Vector3(0.08f, 0.14f, halfD * 1.0f), HazardAmberColor, 0.90f);
-                        CreateLocalBox("WeaponPegboard", root, new Vector3(side * (halfW + 0.42f), 2.55f, -0.8f), new Vector3(0.12f, 1.65f, halfD * 1.0f), gunmetal);
+                        CreateLocalBox("ArmoryCounter", root, new Vector3(x, 0.58f, -0.6f), new Vector3(1.05f, 1.16f, halfD * 1.05f), slateDark);
+                        CreateLocalBox("ArmoryGlassTop", root, new Vector3(x, 1.24f, -0.6f), new Vector3(0.96f, 0.22f, halfD * 0.98f), new Color(0.72f, 0.90f, 1.00f), 0.18f);
+                        CreateLocalBox("ArmoryCounterAmber", root, new Vector3(x - side * 0.54f, 1.04f, -0.6f), new Vector3(0.08f, 0.14f, halfD * 1.05f), HazardAmberColor, 0.90f);
+                        CreateLocalBox("WeaponPegboard", root, new Vector3(side * (halfW + 0.42f), 2.55f, -0.6f), new Vector3(0.12f, 1.75f, halfD * 1.10f), gunmetal);
+
+                        // Mount real Quaternius 3D rifles/shotguns/snipers cleanly along the pegboard!
+                        for (int w = 0; w < 2; w++)
+                        {
+                            float wy = 2.15f + w * 0.72f;
+                            string gunKey = wallGuns[(w + (side > 0 ? 1 : 0)) % wallGuns.Length];
+                            TryPlaceCC0WeaponProp(gunKey, root, new Vector3(side * (halfW + 0.28f), wy, -0.6f), new Vector3(0f, side > 0 ? 0f : 180f, 0f), 1.35f, gunmetal);
+                        }
                     }
+                    // Stacked wooden KayKit crates + tactical cabinet + glowing neon target bullseye on back wall!
+                    TryPlaceCC0Prop("crate", root, new Vector3(-halfW * 0.46f, 0f, halfD - 0.55f), 14f, new Vector3(1.10f, 0.85f, 1.10f), new Color(0.68f, 0.52f, 0.30f), useRestaurantTex: true);
+                    TryPlaceCC0Prop("crate", root, new Vector3(-halfW * 0.46f, 0.85f, halfD - 0.55f), -12f, new Vector3(0.90f, 0.72f, 0.90f), new Color(0.62f, 0.46f, 0.26f), useRestaurantTex: true);
+                    TryPlaceCC0Prop("cabinet_medium", root, new Vector3(halfW * 0.46f, 0f, halfD - 0.55f), 180f, new Vector3(1.25f, 1.10f, 0.80f), slateDark, useRestaurantTex: false);
+                    CreateLocalBox("ArmoryTargetOuter", root, new Vector3(0f, 3.20f, halfD + 0.46f), new Vector3(1.65f, 1.65f, 0.12f), new Color(0.96f, 0.20f, 0.16f), 1.10f);
+                    CreateLocalBox("ArmoryTargetMid", root, new Vector3(0f, 3.20f, halfD + 0.38f), new Vector3(1.05f, 1.05f, 0.10f), Color.white, 0.95f);
+                    CreateLocalBox("ArmoryTargetBullseye", root, new Vector3(0f, 3.20f, halfD + 0.30f), new Vector3(0.45f, 0.45f, 0.10f), HazardAmberColor, 1.45f);
                     break;
                 }
             }
@@ -5429,7 +5690,7 @@ namespace LetThemEat.Mall
 
         private void BuildFoodCourtCounter(Vector3 baseCenter, Vector3 size, bool alongZ)
         {
-            // Visual-only warm food service counter + stainless top + glowing menu board
+            // Visual-only warm food service counter + stainless top + glowing menu board + KayKit restaurant CC0 props!
             Color counterBase = new Color(0.62f, 0.36f, 0.22f);
             Color stainlessTop = new Color(0.80f, 0.83f, 0.86f);
             Color menuGlow = new Color(1.00f, 0.84f, 0.46f);
@@ -5442,6 +5703,15 @@ namespace LetThemEat.Mall
                 ? new Vector3(0.14f, 1.15f, Mathf.Max(2.6f, size.z * 0.75f))
                 : new Vector3(Mathf.Max(2.6f, size.x * 0.75f), 1.15f, 0.14f);
             CreateBox("FoodCourtMenuBoard", new Vector3(baseCenter.x, 3.10f, baseCenter.z), menuScale, menuGlow, 0.75f);
+
+            var fcPropRoot = new GameObject("FoodCourtCC0Props").transform;
+            fcPropRoot.SetParent(_mallRoot.transform, false);
+            fcPropRoot.position = new Vector3(baseCenter.x, 0f, baseCenter.z);
+            float yaw = alongZ ? 90f : 0f;
+            TryPlaceCC0Prop("kitchencounter_straight_A", fcPropRoot, Vector3.zero, yaw, new Vector3(1.6f, 1.02f, 1.0f), counterBase, useRestaurantTex: true);
+            TryPlaceCC0Prop("food_burger", fcPropRoot, new Vector3(0f, size.y + 0.10f, 0f), yaw, new Vector3(0.45f, 0.38f, 0.45f), new Color(0.88f, 0.54f, 0.20f), useRestaurantTex: true);
+            Vector3 fridgeOff = alongZ ? new Vector3(0f, 0f, size.z * 0.40f) : new Vector3(size.x * 0.40f, 0f, 0f);
+            TryPlaceCC0Prop("fridge_A", fcPropRoot, fridgeOff, yaw, new Vector3(1.10f, 2.10f, 0.95f), stainlessTop, useRestaurantTex: true);
         }
 
         private void BuildCafeteriaTable(Vector3 floorPos, bool isSmallBistro)
@@ -8020,6 +8290,390 @@ namespace LetThemEat.Mall
                 };
             }
             return arr;
+        }
+
+        // =====================================================================
+        // SPEC 023: REAL KAYKIT CC0 PROPS, QUATERNIUS 3D WALL GUNS &
+        // MALL-WIDE ARCHITECTURAL RICHNESS (TRUSSES, FLUTED COLUMNS, DIRECTORIES, PALM ISLANDS)
+        // =====================================================================
+        private GameObject LoadCachedCC0Prefab(string resourcePath)
+        {
+            if (string.IsNullOrEmpty(resourcePath)) return null;
+            if (_cc0PropPrefabCache.TryGetValue(resourcePath, out var cached)) return cached;
+            var loaded = Resources.Load<GameObject>(resourcePath);
+            _cc0PropPrefabCache[resourcePath] = loaded;
+            return loaded;
+        }
+
+        private void EnsureKayKitPropTextures()
+        {
+            if (_kaykitTexturesLoaded) return;
+            _kaykitTexturesLoaded = true;
+            _kaykitFurnitureTex = Resources.Load<Texture2D>("Models/Props/furniturebits_texture");
+            _kaykitRestaurantTex = Resources.Load<Texture2D>("Models/Props/restaurantbits_texture");
+        }
+
+        private GameObject TryPlaceCC0Prop(
+            string propKey,
+            Transform parent,
+            Vector3 localPos,
+            float localYawDeg,
+            Vector3 targetSize,
+            Color fallbackColor,
+            bool useRestaurantTex = false)
+        {
+            if (parent == null) return null;
+            EnsureKayKitPropTextures();
+            GameObject prefab = LoadCachedCC0Prefab($"Models/Props/{propKey}");
+            if (prefab != null)
+            {
+                var inst = Instantiate(prefab, parent, false);
+                inst.name = $"CC0Prop_{propKey}";
+                inst.transform.localPosition = localPos;
+                inst.transform.localRotation = Quaternion.Euler(0f, localYawDeg, 0f);
+                inst.transform.localScale = Vector3.one;
+
+                var cols = inst.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < cols.Length; i++) Destroy(cols[i]);
+                var anims = inst.GetComponentsInChildren<Animator>(true);
+                for (int i = 0; i < anims.Length; i++)
+                {
+                    if (anims[i].runtimeAnimatorController == null) anims[i].enabled = false;
+                }
+
+                Texture2D tex = useRestaurantTex ? _kaykitRestaurantTex : _kaykitFurnitureTex;
+                var shader = Shader.Find("LetThemEat/ToonMallURP") ?? _litShader ?? Shader.Find("Standard");
+                var renderers = inst.GetComponentsInChildren<Renderer>(true);
+                Bounds combined = default;
+                bool hasBounds = false;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var r = renderers[i];
+                    if (r == null) continue;
+                    var mat = new Material(shader);
+                    Color tint = tex != null ? Color.white : fallbackColor;
+                    mat.color = tint;
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", tint);
+                    if (tex != null)
+                    {
+                        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+                        if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+                    }
+                    r.sharedMaterial = mat;
+                    if (!hasBounds) { combined = r.bounds; hasBounds = true; }
+                    else combined.Encapsulate(r.bounds);
+                }
+
+                if (hasBounds)
+                {
+                    float srcMax = Mathf.Max(0.05f, Mathf.Max(combined.size.x, Mathf.Max(combined.size.y, combined.size.z)));
+                    float dstMax = Mathf.Max(0.15f, Mathf.Max(targetSize.x, Mathf.Max(targetSize.y, targetSize.z)));
+                    float uniformScale = dstMax / srcMax;
+                    inst.transform.localScale = Vector3.one * uniformScale;
+                    Vector3 localMin = parent.InverseTransformPoint(combined.min);
+                    inst.transform.localPosition = new Vector3(
+                        localPos.x,
+                        localPos.y + (localPos.y - localMin.y) * uniformScale,
+                        localPos.z);
+                }
+
+                CC0PropsPlacedCount++;
+                return inst;
+            }
+
+            // Crisp non-blocking sculpted fallback if FBX has not been imported yet
+            var fallback = CreateLocalBox($"FallbackProp_{propKey}", parent,
+                localPos + new Vector3(0f, targetSize.y * 0.5f, 0f), targetSize, fallbackColor, 0f, 0.45f);
+            fallback.transform.localRotation = Quaternion.Euler(0f, localYawDeg, 0f);
+            return fallback;
+        }
+
+        private GameObject TryPlaceCC0WeaponProp(
+            string weaponKey,
+            Transform parent,
+            Vector3 localPos,
+            Vector3 localEuler,
+            float targetLen,
+            Color fallbackColor)
+        {
+            if (parent == null) return null;
+            GameObject prefab = LoadCachedCC0Prefab($"Models/Weapons/{weaponKey}");
+            if (prefab != null)
+            {
+                var inst = Instantiate(prefab, parent, false);
+                inst.name = $"CC0WallGun_{weaponKey}";
+                inst.transform.localPosition = localPos;
+                inst.transform.localRotation = Quaternion.Euler(localEuler);
+                inst.transform.localScale = Vector3.one;
+
+                var cols = inst.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < cols.Length; i++) Destroy(cols[i]);
+
+                var shader = Shader.Find("LetThemEat/ToonMallURP") ?? _litShader ?? Shader.Find("Standard");
+                var renderers = inst.GetComponentsInChildren<Renderer>(true);
+                Bounds combined = default;
+                bool hasBounds = false;
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var r = renderers[i];
+                    if (r == null) continue;
+                    var srcMats = r.sharedMaterials;
+                    if (srcMats != null && srcMats.Length > 0)
+                    {
+                        var styled = new Material[srcMats.Length];
+                        for (int m = 0; m < srcMats.Length; m++)
+                        {
+                            Color c = fallbackColor;
+                            if (srcMats[m] != null)
+                            {
+                                if (srcMats[m].HasProperty("_BaseColor")) c = srcMats[m].GetColor("_BaseColor");
+                                else if (srcMats[m].HasProperty("_Color")) c = srcMats[m].GetColor("_Color");
+                            }
+                            var mat = new Material(shader);
+                            mat.color = c;
+                            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+                            styled[m] = mat;
+                        }
+                        r.sharedMaterials = styled;
+                    }
+                    if (!hasBounds) { combined = r.bounds; hasBounds = true; }
+                    else combined.Encapsulate(r.bounds);
+                }
+
+                if (hasBounds)
+                {
+                    float maxAxis = Mathf.Max(0.05f, Mathf.Max(combined.size.x, Mathf.Max(combined.size.y, combined.size.z)));
+                    inst.transform.localScale = Vector3.one * (targetLen / maxAxis);
+                }
+                CC0PropsPlacedCount++;
+                return inst;
+            }
+
+            var fb = CreateLocalBox($"FallbackWallGun_{weaponKey}", parent, localPos, new Vector3(0.14f, 0.24f, targetLen), fallbackColor, 0f, 0.65f, 0.65f);
+            fb.transform.localRotation = Quaternion.Euler(localEuler);
+            return fb;
+        }
+
+        private void BuildMallArchitecturalDetails(System.Random rng)
+        {
+            if (_mallRoot == null) return;
+            var archRoot = new GameObject("MallArchitecturalDetails_Spec023").transform;
+            archRoot.SetParent(_mallRoot.transform, false);
+
+            float roofY = ScaleConfig != null ? ScaleConfig.roofHeight : 28.0f;
+            float trussY = roofY - 2.6f;
+            Color trussSteel = new Color(0.84f, 0.87f, 0.92f);
+            Color trussDark = new Color(0.28f, 0.32f, 0.38f);
+            Color plinthStone = new Color(0.76f, 0.78f, 0.82f);
+            Color brushedSteel = new Color(0.78f, 0.82f, 0.88f);
+            Color planterStone = new Color(0.84f, 0.82f, 0.78f);
+            Color soilBrown = new Color(0.32f, 0.22f, 0.14f);
+            Color palmTrunk = new Color(0.48f, 0.34f, 0.20f);
+            Color palmFrond = new Color(0.18f, 0.58f, 0.26f);
+
+            // 1. VAULTED GRAND COURT SKYLIGHT TRUSS RIBS (arched architectural steel beams spanning wellHalf*2!)
+            float span = WellHalf * 2f + 12f;
+            for (int r = -2; r <= 2; r++)
+            {
+                float z = r * 11.5f;
+                // Left & right angled vault rafters meeting at a skylight ridge
+                var leftRib = CreateLocalBox($"SkylightRibL_{r}", archRoot, new Vector3(-span * 0.25f, trussY, z), new Vector3(span * 0.52f, 0.55f, 0.55f), trussSteel, 0f, 0.70f, 0.55f);
+                leftRib.transform.localRotation = Quaternion.Euler(0f, 0f, 11f);
+                var rightRib = CreateLocalBox($"SkylightRibR_{r}", archRoot, new Vector3(span * 0.25f, trussY, z), new Vector3(span * 0.52f, 0.55f, 0.55f), trussSteel, 0f, 0.70f, 0.55f);
+                rightRib.transform.localRotation = Quaternion.Euler(0f, 0f, -11f);
+                // Lower horizontal tie chord
+                CreateLocalBox($"SkylightTie_{r}", archRoot, new Vector3(0f, trussY - 1.95f, z), new Vector3(span * 0.94f, 0.26f, 0.26f), trussDark, 0f, 0.65f, 0.65f);
+            }
+            // Longitudinal ridge purlins across Grand Court
+            CreateLocalBox("SkylightRidgeBeam", archRoot, new Vector3(0f, trussY + 2.8f, 0f), new Vector3(0.65f, 0.65f, span), trussSteel, 0f, 0.75f, 0.60f);
+
+            // Corridor overhead skylight truss ribs along N/S and E/W corridors!
+            for (int d = 0; d < GlassDoors.Count; d++)
+            {
+                var door = GlassDoors[d];
+                Vector3 dir = -door.InwardNormal; // outward along corridor
+                bool alongZ = Mathf.Abs(dir.z) > 0.5f;
+                float corridorDist = Mathf.Abs(alongZ ? door.DoorCenter.z : door.DoorCenter.x);
+                for (float dist = MezOuter + 18f; dist < corridorDist - 14f; dist += 24f)
+                {
+                    Vector3 center = alongZ
+                        ? new Vector3(door.DoorCenter.x, trussY - 1.2f, Mathf.Sign(dir.z) * dist)
+                        : new Vector3(Mathf.Sign(dir.x) * dist, trussY - 1.2f, door.DoorCenter.z);
+                    Vector3 ribScale = alongZ
+                        ? new Vector3(WingHalfW * 2f + 1.5f, 0.50f, 0.50f)
+                        : new Vector3(0.50f, 0.50f, WingHalfW * 2f + 1.5f);
+                    CreateLocalBox($"CorridorTruss_{d}_{dist:0}", archRoot, center, ribScale, trussSteel, 0f, 0.68f, 0.55f);
+                }
+            }
+
+            // 2. FLUTED GRAND COURT SUPPORT COLUMNS WITH STEPPED STONE PLINTHS & BRUSHED-STEEL CAPITALS
+            float colOff = WellHalf + 1.4f;
+            for (int i = 0; i < 4; i++)
+            {
+                float sx = (i % 2 == 0 ? -1f : 1f) * colOff;
+                float sz = (i < 2 ? -1f : 1f) * colOff;
+                // Stepped stone plinth base
+                CreateLocalBox($"ColPlinthLow_{i}", archRoot, new Vector3(sx, 0.45f, sz), new Vector3(3.15f, 0.90f, 3.15f), plinthStone, 0f, 0.48f);
+                CreateLocalBox($"ColPlinthMid_{i}", archRoot, new Vector3(sx, 1.05f, sz), new Vector3(2.85f, 0.35f, 2.85f), brushedSteel, 0f, 0.72f, 0.65f);
+                // Vertical architectural flute ribs on all 4 faces
+                for (int f = -1; f <= 1; f += 2)
+                {
+                    CreateLocalBox($"ColFluteX_{i}_{f}", archRoot, new Vector3(sx + f * 0.62f, roofY * 0.5f, sz + 1.28f), new Vector3(0.22f, roofY - 2.4f, 0.14f), Color.white, 0f, 0.55f);
+                    CreateLocalBox($"ColFluteZ_{i}_{f}", archRoot, new Vector3(sx + 1.28f, roofY * 0.5f, sz + f * 0.62f), new Vector3(0.14f, roofY - 2.4f, 0.22f), Color.white, 0f, 0.55f);
+                }
+                // Brushed-steel mezzanine ring collar & top capital
+                CreateLocalBox($"ColMezCollar_{i}", archRoot, new Vector3(sx, Floor2Y - 0.35f, sz), new Vector3(3.25f, 0.65f, 3.25f), brushedSteel, 0f, 0.80f, 0.75f);
+                CreateLocalBox($"ColCapital_{i}", archRoot, new Vector3(sx, roofY - 0.85f, sz), new Vector3(3.40f, 0.90f, 3.40f), brushedSteel, 0f, 0.82f, 0.78f);
+            }
+
+            // 3. HANGING DIRECTIONAL MALL DIRECTORY SIGNS suspended at the 4 Grand Court corridor portals!
+            Color[] dirAccents =
+            {
+                new Color(0.20f, 0.84f, 1.00f),
+                new Color(1.00f, 0.76f, 0.18f),
+                new Color(0.96f, 0.32f, 0.46f),
+                new Color(0.28f, 0.90f, 0.54f)
+            };
+            Vector3[] portalDirs = { Vector3.forward, Vector3.back, Vector3.right, Vector3.left };
+            for (int p = 0; p < 4; p++)
+            {
+                Vector3 pd = portalDirs[p];
+                bool zAxis = Mathf.Abs(pd.z) > 0.5f;
+                Vector3 signPos = pd * (MezOuter - 2.2f) + new Vector3(0f, Floor2Y - 2.45f, 0f);
+                Vector3 bodyScale = zAxis ? new Vector3(8.4f, 1.25f, 0.42f) : new Vector3(0.42f, 1.25f, 8.4f);
+                Vector3 glowScale = zAxis ? new Vector3(7.6f, 0.45f, 0.48f) : new Vector3(0.48f, 0.45f, 7.6f);
+                CreateLocalBox($"DirSignFrame_{p}", archRoot, signPos, bodyScale, trussDark, 0f, 0.55f);
+                CreateLocalBox($"DirSignGlow_{p}", archRoot, signPos + new Vector3(0f, -0.10f, 0f), glowScale, dirAccents[p], 1.05f);
+                Vector3 rodOff = zAxis ? new Vector3(3.6f, 1.45f, 0f) : new Vector3(0f, 1.45f, 3.6f);
+                CreateLocalBox($"DirSignRodA_{p}", archRoot, signPos + rodOff, new Vector3(0.10f, 2.2f, 0.10f), brushedSteel);
+                CreateLocalBox($"DirSignRodB_{p}", archRoot, signPos - new Vector3(rodOff.x, -rodOff.y, rodOff.z), new Vector3(0.10f, 2.2f, 0.10f), brushedSteel);
+            }
+
+            // 4. POTTED PALMS + MULTI-TIER CONCOURSE SEATING ISLANDS + DECORATIVE TRASH BINS (wide walkable clearance!)
+            int islandsPlaced = 0;
+            for (int d = 0; d < GlassDoors.Count; d++)
+            {
+                var door = GlassDoors[d];
+                Vector3 dir = -door.InwardNormal;
+                bool alongZ = Mathf.Abs(dir.z) > 0.5f;
+                float corridorDist = Mathf.Abs(alongZ ? door.DoorCenter.z : door.DoorCenter.x);
+
+                // Place 2 landscaped concourse seating islands per corridor wing well clear of rotundas & doors
+                float[] offsets = { MezOuter + 28f, MezOuter + 76f };
+                for (int k = 0; k < offsets.Length; k++)
+                {
+                    float dist = offsets[k];
+                    if (dist > corridorDist - 28f) continue;
+
+                    Vector3 islandPos = alongZ
+                        ? new Vector3(door.DoorCenter.x, 0f, Mathf.Sign(dir.z) * dist)
+                        : new Vector3(Mathf.Sign(dir.x) * dist, 0f, door.DoorCenter.z);
+
+                    // Skip if overlapping any circular rotunda
+                    bool nearRotunda = false;
+                    for (int r = 0; r < Rotundas.Count; r++)
+                    {
+                        float dx = islandPos.x - Rotundas[r].Center.x;
+                        float dz = islandPos.z - Rotundas[r].Center.z;
+                        if (dx * dx + dz * dz < (Rotundas[r].Radius + 10f) * (Rotundas[r].Radius + 10f))
+                        {
+                            nearRotunda = true;
+                            break;
+                        }
+                    }
+                    if (nearRotunda) continue;
+
+                    var islandRoot = new GameObject($"ConcoursePalmIsland_{islandsPlaced++}").transform;
+                    islandRoot.SetParent(archRoot, false);
+                    islandRoot.position = islandPos;
+                    if (!alongZ) islandRoot.rotation = Quaternion.Euler(0f, 90f, 0f);
+
+                    // Multi-tier stone planter rim (low hoppable visual centerpiece, plenty of wide concourse on both sides!)
+                    CreateLocalBox("PlanterBase", islandRoot, new Vector3(0f, 0.34f, 0f), new Vector3(3.2f, 0.68f, 6.2f), planterStone, 0f, 0.45f);
+                    CreateLocalBox("PlanterSoil", islandRoot, new Vector3(0f, 0.66f, 0f), new Vector3(2.6f, 0.14f, 5.5f), soilBrown);
+
+                    // Sculpted mall potted palm tree rising from the center of the planter!
+                    CreateLocalBox("PalmTrunk", islandRoot, new Vector3(0f, 2.35f, 0f), new Vector3(0.42f, 3.4f, 0.42f), palmTrunk);
+                    for (int fr = 0; fr < 6; fr++)
+                    {
+                        float ang = fr * 60f;
+                        var frond = CreateLocalBox($"PalmFrond_{fr}", islandRoot, new Vector3(0f, 4.10f, 0f), new Vector3(0.55f, 0.12f, 2.2f), palmFrond);
+                        frond.transform.localRotation = Quaternion.Euler(18f, ang, 0f);
+                        frond.transform.localPosition += Quaternion.Euler(0f, ang, 0f) * new Vector3(0f, 0f, 0.95f);
+                    }
+
+                    // Real KayKit CC0 seating (couch + armchairs + cactus) flanking the planter!
+                    TryPlaceCC0Prop("couch", islandRoot, new Vector3(-2.15f, 0f, 0f), -90f, new Vector3(2.2f, 1.05f, 1.05f), new Color(0.28f, 0.44f, 0.62f), useRestaurantTex: false);
+                    TryPlaceCC0Prop("couch", islandRoot, new Vector3(2.15f, 0f, 0f), 90f, new Vector3(2.2f, 1.05f, 1.05f), new Color(0.28f, 0.44f, 0.62f), useRestaurantTex: false);
+                    TryPlaceCC0Prop("cactus_medium_A", islandRoot, new Vector3(0f, 0.68f, 2.1f), 0f, new Vector3(0.85f, 1.25f, 0.85f), palmFrond, useRestaurantTex: false);
+                    TryPlaceCC0Prop("cactus_medium_A", islandRoot, new Vector3(0f, 0.68f, -2.1f), 45f, new Vector3(0.85f, 1.25f, 0.85f), palmFrond, useRestaurantTex: false);
+
+                    // Brushed-steel mall trash bin at island endcap
+                    CreateLocalBox("MallTrashBinBody", islandRoot, new Vector3(0f, 0.52f, 3.65f), new Vector3(0.68f, 1.04f, 0.68f), brushedSteel, 0f, 0.72f, 0.65f);
+                    CreateLocalBox("MallTrashBinTop", islandRoot, new Vector3(0f, 1.08f, 3.65f), new Vector3(0.74f, 0.12f, 0.74f), trussDark);
+                }
+            }
+        }
+
+        public StoreThemesDebugState BuildStoreThemesDebugState()
+        {
+            int bookstore = 0, gunStore = 0, searsAnchor = 0, clothingStore = 0, shoeStore = 0;
+            int sportsStore = 0, gamesStore = 0, musicStore = 0, toyStore = 0, pharmacy = 0;
+
+            for (int i = 0; i < Stores.Count; i++)
+            {
+                switch (Stores[i].Archetype)
+                {
+                    case StoreArchetype.Bookstore:        bookstore++; break;
+                    case StoreArchetype.GatedGunArmory:   gunStore++; break;
+                    case StoreArchetype.AnchorDepartment: searsAnchor++; break;
+                    case StoreArchetype.Clothing:         clothingStore++; break;
+                    case StoreArchetype.ShoeStore:        shoeStore++; break;
+                    case StoreArchetype.Sports:           sportsStore++; break;
+                    case StoreArchetype.Arcade:           gamesStore++; break;
+                    case StoreArchetype.RecordShop:       musicStore++; break;
+                    case StoreArchetype.ToyStore:         toyStore++; break;
+                    case StoreArchetype.Pharmacy:         pharmacy++; break;
+                }
+            }
+
+            var counts = new Dictionary<string, int>
+            {
+                { "Bookstore", bookstore },
+                { "GunStore", gunStore },
+                { "SearsAnchor", searsAnchor },
+                { "ClothingStore", clothingStore },
+                { "ShoeStore", shoeStore },
+                { "SportsStore", sportsStore },
+                { "GamesStore", gamesStore },
+                { "MusicStore", musicStore },
+                { "ToyStore", toyStore },
+                { "Pharmacy", pharmacy }
+            };
+
+            int unique = 0;
+            foreach (var kv in counts)
+            {
+                if (kv.Value > 0) unique++;
+            }
+
+            return new StoreThemesDebugState
+            {
+                Bookstore = bookstore,
+                GunStore = gunStore,
+                SearsAnchor = searsAnchor,
+                ClothingStore = clothingStore,
+                ShoeStore = shoeStore,
+                SportsStore = sportsStore,
+                GamesStore = gamesStore,
+                MusicStore = musicStore,
+                ToyStore = toyStore,
+                Pharmacy = pharmacy,
+                UniqueThemeCount = unique,
+                TotalThemedStores = bookstore + gunStore + searsAnchor + clothingStore + shoeStore +
+                                    sportsStore + gamesStore + musicStore + toyStore + pharmacy,
+                Counts = counts
+            };
         }
     }
 }

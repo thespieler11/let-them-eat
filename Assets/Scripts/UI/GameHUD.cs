@@ -61,14 +61,61 @@ namespace LetThemEat.UI
         private GUIStyle _megaSubStyle;
         private GUIStyle _invisibleBtnStyle;
 
+        private struct DamagePopup
+        {
+            public bool Active;
+            public Vector3 WorldPos;
+            public Vector3 Velocity;
+            public string Text;
+            public bool IsCrit;
+            public float Age;
+            public float Duration;
+        }
+
+        private const int MaxDamagePopups = 48;
+        private readonly DamagePopup[] _damagePopups = new DamagePopup[MaxDamagePopups];
+        private int _damagePopupCursor;
+        private HordeManager _subscribedHorde;
+        private GUIStyle _dmgPopupStyle;
+        private GUIStyle _critPopupStyle;
+
         public void Initialize(GameManager gm)
         {
+            if (_subscribedHorde != null)
+            {
+                _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                _subscribedHorde = null;
+            }
             _gm = gm;
             _allDoorsBannerTriggered = false;
             _allDoorsBannerTimer = 0f;
             _portraitCache.Clear();
+            for (int i = 0; i < MaxDamagePopups; i++) _damagePopups[i].Active = false;
+            _damagePopupCursor = 0;
+            if (_gm != null && _gm.Horde != null)
+            {
+                _subscribedHorde = _gm.Horde;
+                _subscribedHorde.OnDamageDealt += HandleDamageDealt;
+            }
             EnsureWhiteTex();
             PreloadCharacterPortraits();
+        }
+
+        private void HandleDamageDealt(Vector3 worldPos, float dmg, bool isCrit)
+        {
+            if (dmg < 0.5f) return;
+            int idx = _damagePopupCursor++ % MaxDamagePopups;
+            int rounded = Mathf.Max(1, Mathf.RoundToInt(dmg));
+            _damagePopups[idx] = new DamagePopup
+            {
+                Active = true,
+                WorldPos = worldPos + new Vector3(UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(0f, 0.25f), UnityEngine.Random.Range(-0.35f, 0.35f)),
+                Velocity = new Vector3(UnityEngine.Random.Range(-0.6f, 0.6f), isCrit ? 2.45f : 1.75f, UnityEngine.Random.Range(-0.6f, 0.6f)),
+                Text = isCrit ? $"{rounded}!" : rounded.ToString(),
+                IsCrit = isCrit,
+                Age = 0f,
+                Duration = isCrit ? 0.78f : 0.55f
+            };
         }
 
         private void PreloadCharacterPortraits()
@@ -105,6 +152,29 @@ namespace LetThemEat.UI
         {
             if (_gm == null) return;
 
+            if (_gm.Horde != null && _subscribedHorde != _gm.Horde)
+            {
+                if (_subscribedHorde != null) _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                _subscribedHorde = _gm.Horde;
+                _subscribedHorde.OnDamageDealt += HandleDamageDealt;
+            }
+
+            float dt = Time.deltaTime;
+            for (int i = 0; i < MaxDamagePopups; i++)
+            {
+                if (!_damagePopups[i].Active) continue;
+                _damagePopups[i].Age += dt;
+                if (_damagePopups[i].Age >= _damagePopups[i].Duration)
+                {
+                    _damagePopups[i].Active = false;
+                }
+                else
+                {
+                    _damagePopups[i].WorldPos += _damagePopups[i].Velocity * dt;
+                    _damagePopups[i].Velocity.y = Mathf.Max(0.25f, _damagePopups[i].Velocity.y - 2.6f * dt);
+                }
+            }
+
             if (_gm.State == GameState.CharacterSelect)
             {
                 _allDoorsBannerTriggered = false;
@@ -140,6 +210,11 @@ namespace LetThemEat.UI
 
         private void OnDestroy()
         {
+            if (_subscribedHorde != null)
+            {
+                _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                _subscribedHorde = null;
+            }
             if (_whiteTex != null)
             {
                 Destroy(_whiteTex);
@@ -175,6 +250,8 @@ namespace LetThemEat.UI
             _statValStyle = MakeStyle(24, FontStyle.Bold, TextAnchor.MiddleCenter, false);
             _megaBannerStyle = MakeStyle(52, FontStyle.Bold, TextAnchor.MiddleCenter, false);
             _megaSubStyle = MakeStyle(18, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _dmgPopupStyle = MakeStyle(15, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _critPopupStyle = MakeStyle(22, FontStyle.Bold, TextAnchor.MiddleCenter, false);
 
             _invisibleBtnStyle = new GUIStyle(GUIStyle.none);
         }
@@ -857,7 +934,8 @@ namespace LetThemEat.UI
             // --- BOTTOM-LEFT: Compact Loadout Dock (2 Weapons + 4 Items + Contextual Pickups) ---
             DrawLoadoutDock(s, h);
 
-            // --- CONTEXTUAL WORLD TAGS & BOTTOM-CENTER [F] INTERACT STICKER ---
+            // --- CONTEXTUAL WORLD TAGS, FLOATING DAMAGE/CRIT POPUPS & BOTTOM-CENTER [F] INTERACT STICKER ---
+            DrawFloatingDamagePopups();
             DrawWorldSegwayTags();
             DrawInteractSticker(w, h);
 
@@ -1082,6 +1160,36 @@ namespace LetThemEat.UI
 
             DrawOutlinedLabel(new Rect(sx, bandY + 84f, w, 30f),
                 "ALL 4 DOORS OPEN \u2014 MAX HORDE!", _megaSubStyle, ColCream, ColInk, 2, alpha);
+        }
+
+        private void DrawFloatingDamagePopups()
+        {
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            for (int i = 0; i < MaxDamagePopups; i++)
+            {
+                if (!_damagePopups[i].Active) continue;
+                var p = _damagePopups[i];
+                Vector3 sp = cam.WorldToScreenPoint(p.WorldPos);
+                if (sp.z <= 0.2f) continue;
+
+                float gx = sp.x;
+                float gy = Screen.height - sp.y;
+                if (gx < -60f || gx > Screen.width + 60f || gy < -40f || gy > Screen.height + 40f) continue;
+
+                float u = Mathf.Clamp01(p.Age / Mathf.Max(0.05f, p.Duration));
+                float alpha = u < 0.65f ? 1f : Mathf.Clamp01(1f - (u - 0.65f) / 0.35f);
+                Rect r = new Rect(gx - 42f, gy - 16f, 84f, 32f);
+                if (p.IsCrit)
+                {
+                    DrawOutlinedLabel(r, p.Text, _critPopupStyle, ColGold, ColInk, 2, alpha);
+                }
+                else
+                {
+                    DrawOutlinedLabel(r, p.Text, _dmgPopupStyle, ColCream, ColInk, 1, alpha);
+                }
+            }
         }
 
         private void DrawWorldSegwayTags()
@@ -1536,39 +1644,18 @@ namespace LetThemEat.UI
                 _gm.ReturnToCharacterSelect();
             }
 
-            // Compact Control Toggle Row
-            bool isAuto = _gm.AimMode == AimControlMode.Auto;
-            bool showCone = _gm.Database != null && _gm.Database.Controls != null && _gm.Database.Controls.showAutoCone;
-            float thirdW = (innerW - 16f) / 3f;
+            // Clean Spec 023 Control Mode Badge (Mouse-Steer Only, ZERO crosshair, 180-deg Auto-Fire!)
             float togY = by + 186f;
-
-            if (DrawChunkyButton(new Rect(bx + pad, togY, thirdW, 36f),
-                isAuto ? "AIM: AUTO" : "AIM: MANUAL", isAuto ? ColCyan : ColOrange, ColInk, _btnSmallStyle))
-            {
-                _gm.ToggleAimMode();
-            }
-            if (DrawChunkyButton(new Rect(bx + pad + thirdW + 8f, togY, thirdW, 36f),
-                _gm.ManualAutoFire ? "AUTO-FIRE: ON" : "AUTO-FIRE: OFF",
-                _gm.ManualAutoFire ? ColGreen : ColCreamWarm, ColInk, _btnSmallStyle))
-            {
-                _gm.ToggleManualAutoFire();
-            }
-            if (DrawChunkyButton(new Rect(bx + pad + (thirdW + 8f) * 2f, togY, thirdW, 36f),
-                showCone ? "CONE: ON" : "CONE: OFF",
-                showCone ? ColCyan : ColCreamWarm, ColInk, _btnSmallStyle))
-            {
-                if (_gm.Database != null && _gm.Database.Controls != null)
-                {
-                    _gm.Database.Controls.showAutoCone = !_gm.Database.Controls.showAutoCone;
-                }
-            }
+            Rect modePill = new Rect(bx + pad, togY, innerW, 36f);
+            DrawChunkyBox(modePill, ColCyan, 3f, 3f);
+            DrawInkLabel(modePill, "MOUSE-STEER CAMERA  \u2022  180\u00B0 AUTO-FIRE  \u2022  ZERO CROSSHAIR", _btnSmallStyle, ColInk);
 
             // Tiny 2-line keybind cheat-sheet (moved here OFF the HUD!)
             Rect keyBox = new Rect(bx + pad, by + 238f, innerW, 80f);
             DrawChunkyBox(keyBox, ColSocket, 3f, 3f, 1f, false);
             DrawInkLabel(new Rect(keyBox.x + 8f, keyBox.y + 8f, keyBox.width - 16f, 64f),
-                "WASD / LS Move  \u2022  Mouse / RS Aim  \u2022  LMB / RT Fire  \u2022  Space Hop  \u2022  Shift Slide\n" +
-                "[F] Segway & Doors  \u2022  [T] Aim Mode  \u2022  [Y] Auto-Fire  \u2022  [Esc] Pause",
+                "Mouse Steer Look  \u2022  WASD / LS Move  \u2022  Auto-Fire Front 180\u00B0  \u2022  Hold LMB/RT Shoot Ahead\n" +
+                "Space Hop  \u2022  Shift Slide  \u2022  [F] Segway / Doors / Stage Exit  \u2022  [Esc] Pause",
                 _smallCenterStyle, ColCream);
         }
 

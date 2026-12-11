@@ -45,12 +45,12 @@ namespace LetThemEat.Core
         public CharacterData Character;
         public int Level = 1;
         public float CurrentXp = 0f;
-        public float XpToNextLevel = 24f;
-        public const float InitialXpToNextLevel = 24f;
+        public float XpToNextLevel = 26f;
+        public const float InitialXpToNextLevel = 26f;
 
         public static int ComputeNextXpThreshold(float currentXpToNext)
         {
-            return Mathf.FloorToInt(currentXpToNext * 1.32f + 14f);
+            return Mathf.FloorToInt(currentXpToNext * 1.10f + 14f);
         }
 
         public int Gold = 0;
@@ -86,7 +86,7 @@ namespace LetThemEat.Core
         public float KnockbackMult = 1f;
         public float CritChance = 0.08f;
         public float CritDamage = 1.80f;
-        public float PickupRadius = 4.6f;
+        public float PickupRadius = 5.4f;
         public float XpGainMult = 1f;
         public float GoldGainMult = 1f;
         public float Luck = 0f;
@@ -188,7 +188,7 @@ namespace LetThemEat.Core
             KnockbackMult = 1f;
             CritChance = character.baseCritChance;
             CritDamage = 1.80f;
-            PickupRadius = 4.6f;
+            PickupRadius = 5.4f;
             XpGainMult = metaXpMult;
             GoldGainMult = 1f;
             Luck = metaLuckBonus;

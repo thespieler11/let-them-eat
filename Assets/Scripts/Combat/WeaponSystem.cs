@@ -354,63 +354,54 @@ namespace LetThemEat.Combat
         private void ResolveWeaponTargeting()
         {
             ControlConfig cfg = _player.ControlCfg ?? (_db != null ? _db.Controls : null);
-            bool isAutoMode = _player.AimMode == AimControlMode.Auto && !_player.IsManualOverrideActive;
 
             Vector3 facingXZ = _player.FacingDirection;
             facingXZ.y = 0f;
             if (facingXZ.sqrMagnitude < 0.001f) facingXZ = Vector3.forward;
             facingXZ.Normalize();
 
-            Vector3 manualAimXZ = _player.AimDirection;
-            manualAimXZ.y = 0f;
-            if (manualAimXZ.sqrMagnitude < 0.001f) manualAimXZ = facingXZ;
-            manualAimXZ.Normalize();
-
             _player.ClearArmAimDirections();
             for (int i = 0; i < RunStats.MaxWeaponSlots; i++)
             {
                 _slotAutoTargetIdx[i] = -1;
-                _slotAimDirs[i] = isAutoMode ? facingXZ : manualAimXZ;
+                _slotAimDirs[i] = facingXZ;
                 _slotShouldFire[i] = false;
             }
 
             int weaponCount = Mathf.Min(_stats.Weapons.Count, RunStats.MaxWeaponSlots);
 
-            if (!isAutoMode)
+            // Always hide legacy floor auto-aim cone & reticle rings (Spec 023: ZERO crosshair / ZERO floor cone clutter!)
+            _player.UpdateAutoConeVisual(0f, visible: false);
+            _player.UpdateAutoTargetRings(false, Vector3.zero, 0.5f, false, Vector3.zero, 0.5f);
+
+            // Holding LMB / RT fires straight ahead along facing direction (great for smashing storefront glass & shutters!)
+            if (_player.IsManualTriggerHeld)
             {
-                // MANUAL TWIN-STICK or AUTO-MODE MANUAL TRIGGER OVERRIDE
                 for (int i = 0; i < weaponCount; i++)
                 {
-                    var w = _stats.Weapons[i];
-                    _slotAimDirs[i] = manualAimXZ;
-                    _slotShouldFire[i] = _player.IsFiring || w.Data.isAura;
+                    _slotAimDirs[i] = facingXZ;
+                    _slotShouldFire[i] = true;
                 }
-                IsAnyWeaponFiring = _player.IsFiring;
-                _player.UpdateAutoConeVisual(0f, visible: false);
-                _player.UpdateAutoTargetRings(false, Vector3.zero, 0.5f, false, Vector3.zero, 0.5f);
+                _player.VisualFacingDirection = facingXZ;
+                IsAnyWeaponFiring = weaponCount > 0;
                 return;
             }
 
-            // AUTO AIM MODE: closest living zombie in 180° forward cone (±autoConeHalfAngleDeg) per weapon
+            // Clean effortless Auto-Fire in 180-deg forward cone (±autoConeHalfAngleDeg) ahead of facing direction!
             float halfAngleDeg = cfg != null ? cfg.autoConeHalfAngleDeg : 90f;
             float cosHalf = Mathf.Cos(Mathf.Clamp(halfAngleDeg, 1f, 180f) * Mathf.Deg2Rad);
             bool spreadTargets = cfg == null || cfg.autoSpreadTargets;
 
             Vector3 pPos = _player.transform.position;
-            float maxDisplayRange = 0f;
             bool anyAutoLocked = false;
-            bool hasPrimaryAim = false;
-            Vector3 primaryAutoAim = facingXZ;
 
             for (int i = 0; i < weaponCount; i++)
             {
                 var w = _stats.Weapons[i];
                 float wRange = GetWeaponEffectiveRange(w);
-                if (!w.Data.isAura && wRange > maxDisplayRange) maxDisplayRange = wRange;
 
                 if (w.Data.isAura)
                 {
-                    // Chastity Belt defensive aura behaves as before
                     _slotAutoTargetIdx[i] = -1;
                     _slotAimDirs[i] = facingXZ;
                     _slotShouldFire[i] = true;
@@ -420,7 +411,6 @@ namespace LetThemEat.Combat
                 FindClosestTwoInCone(pPos, facingXZ, wRange, cosHalf, out int c1, out int c2);
                 int chosen = c1;
 
-                // Weapon 2 may prefer 2nd-closest for non-piercing, non-AoE single-target weapons when >=2 targets exist
                 if (i == 1 && spreadTargets && IsSingleTargetAutoSpreadEligible(w) &&
                     _slotAutoTargetIdx[0] >= 0 && chosen == _slotAutoTargetIdx[0] && c2 >= 0)
                 {
@@ -436,17 +426,11 @@ namespace LetThemEat.Combat
                     _slotAimDirs[i] = dir;
                     _slotShouldFire[i] = true;
                     anyAutoLocked = true;
-                    if (!hasPrimaryAim)
-                    {
-                        primaryAutoAim = dir;
-                        hasPrimaryAim = true;
-                    }
                     int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
                     _player.SetArmAimDirection(armIdx, dir);
                 }
                 else
                 {
-                    // Nothing in cone: do not fire (arms idle, aimed along facing)
                     _slotAutoTargetIdx[i] = -1;
                     _slotAimDirs[i] = facingXZ;
                     _slotShouldFire[i] = false;
@@ -464,27 +448,9 @@ namespace LetThemEat.Combat
                 SyncExtraArmVisualAim(_stats.GetTrikimboTarget(), PlayerController.ArmGutTrikimbo);
             }
 
-            _player.VisualFacingDirection = hasPrimaryAim ? primaryAutoAim : facingXZ;
+            // Keep player body cleanly aligned with mouse-steer facing (arms swivel independently to targets)
+            _player.VisualFacingDirection = facingXZ;
             IsAnyWeaponFiring = anyAutoLocked;
-            _player.UpdateAutoConeVisual(maxDisplayRange, visible: true);
-
-            // Position up to 2 target rings (primary gold ring + optional spread secondary cyan ring)
-            int ringIdx0 = -1;
-            int ringIdx1 = -1;
-            for (int i = 0; i < weaponCount; i++)
-            {
-                int tIdx = _slotAutoTargetIdx[i];
-                if (tIdx < 0 || !_horde.Zombies[tIdx].Alive) continue;
-                if (ringIdx0 < 0) ringIdx0 = tIdx;
-                else if (tIdx != ringIdx0 && ringIdx1 < 0) ringIdx1 = tIdx;
-            }
-            _player.UpdateAutoTargetRings(
-                ringIdx0 >= 0,
-                ringIdx0 >= 0 ? _horde.Zombies[ringIdx0].Position : Vector3.zero,
-                ringIdx0 >= 0 ? _horde.Zombies[ringIdx0].Radius : 0.5f,
-                ringIdx1 >= 0,
-                ringIdx1 >= 0 ? _horde.Zombies[ringIdx1].Position : Vector3.zero,
-                ringIdx1 >= 0 ? _horde.Zombies[ringIdx1].Radius : 0.5f);
         }
 
         private int ResolveSlotIndexForWeapon(EquippedWeapon weapon)

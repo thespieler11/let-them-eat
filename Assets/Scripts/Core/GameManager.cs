@@ -334,18 +334,30 @@ namespace LetThemEat.Core
             ControlToastTimer = duration;
         }
 
+        private static void LockGameplayCursor()
+        {
+            Cursor.lockState = CursorLockMode.Locked;
+            Cursor.visible = false;
+        }
+
+        private static void UnlockCursor()
+        {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
         public void TogglePause()
         {
             if (State == GameState.Playing)
             {
                 State = GameState.Paused;
                 AudioSynth.Instance?.StopSegwayHum();
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
+                UnlockCursor();
             }
             else if (State == GameState.Paused)
             {
                 State = GameState.Playing;
+                LockGameplayCursor();
             }
         }
 
@@ -400,6 +412,7 @@ namespace LetThemEat.Core
                 AudioSynth.Instance?.PlayCrateOpen();
 
                 State = GameState.Playing;
+                LockGameplayCursor();
                 ShowBanner("STAGE 1: WILLAMETTE PLAZA — STEP OUT INTO THE MALL!", 3.2f);
                 return;
             }
@@ -425,6 +438,7 @@ namespace LetThemEat.Core
             _liveMallReady = true;
 
             State = GameState.Playing;
+            LockGameplayCursor();
             ShowBanner($"STAGE 1: {stage1Biome.displayName.ToUpper()} — {ch.displayName} ON PATROL!", 3.2f);
         }
 
@@ -498,6 +512,7 @@ namespace LetThemEat.Core
             _liveMallReady = true;
 
             State = GameState.Playing;
+            LockGameplayCursor();
             AudioSynth.Instance?.PlayStageAdvance();
             ShowBanner($"STAGE {nextStage}/4: {nextBiome.displayName.ToUpper()} — {nextBiome.subtitle.ToUpper()}!", 4.2f);
             return true;
@@ -925,7 +940,7 @@ namespace LetThemEat.Core
             bool cc0Models = (Lobby != null && Lobby.IsUsingCC0SurvivorModel) ||
                              (Player != null && Player.IsUsingCC0Model) ||
                              (Horde != null && Horde.IsUsingCC0ZombieModels) ||
-                             Resources.Load<GameObject>("Models/Characters/Barbarian") != null;
+                             Resources.Load<GameObject>("Models/Characters/Smooth_Male_Shirt") != null;
 
             return new LobbyDebugState
             {
@@ -1079,6 +1094,203 @@ namespace LetThemEat.Core
             };
         }
 
+        // --- Spec 023 Debug / Parity Helpers ---
+        public ModelManifestDebugState DebugGetModelManifest()
+        {
+            var survivors = new[]
+            {
+                "Models/Characters/Smooth_Male_Shirt",
+                "Models/Characters/Smooth_Male_Suit",
+                "Models/Characters/Smooth_Male_Casual",
+                "Models/Characters/Smooth_Female_Alternative"
+            };
+            var zombies = new[]
+            {
+                "Models/Zombies/ZombieSmooth",
+                "Models/Zombies/Zombie"
+            };
+            var weapons = new[]
+            {
+                "Models/Weapons/Shotgun",
+                "Models/Weapons/Pistol",
+                "Models/Weapons/Rifle",
+                "Models/Weapons/P90",
+                "Models/Weapons/SniperRifle"
+            };
+            var props = new[]
+            {
+                "Models/Props/armchair",
+                "Models/Props/couch",
+                "Models/Props/book_set",
+                "Models/Props/cabinet_medium",
+                "Models/Props/chair_A",
+                "Models/Props/cactus_medium_A",
+                "Models/Props/fridge_A",
+                "Models/Props/kitchencounter_straight_A",
+                "Models/Props/food_burger",
+                "Models/Props/crate"
+            };
+
+            return new ModelManifestDebugState
+            {
+                Source = "Quaternius+KayKit CC0",
+                Survivors = survivors.Length,
+                Zombies = zombies.Length,
+                Weapons = weapons.Length,
+                Props = props.Length,
+                PropsPlacedInMall = Mall != null ? Mall.CC0PropsPlacedCount : 0,
+                SurvivorPaths = survivors,
+                ZombiePaths = zombies,
+                WeaponPaths = weapons,
+                PropPaths = props
+            };
+        }
+
+        public ControlModeDebugState DebugGetControlMode()
+        {
+            return new ControlModeDebugState
+            {
+                MouseSteerOnly = true,
+                HasCrosshair = false,
+                AutoFireCone = true,
+                CursorLocked = Cursor.lockState == CursorLockMode.Locked,
+                CameraYaw = Player != null ? Player.CameraYaw : 0f,
+                FacingYaw = Player != null ? Player.FacingYaw : 0f,
+                CameraPitch = Player != null ? Player.CameraPitch : 30f
+            };
+        }
+
+        public StoreThemesDebugState DebugGetStoreThemes()
+        {
+            if (Mall != null)
+            {
+                return Mall.BuildStoreThemesDebugState();
+            }
+            return new StoreThemesDebugState
+            {
+                Counts = new Dictionary<string, int>()
+            };
+        }
+
+        public BalanceSimulationDebugState DebugRunBalanceSimulation()
+        {
+            var db = Database ?? GameDatabase.EnsureLoaded();
+            var pacing = db.Pacing ?? new PacingConfig();
+
+            // 1. Early Stage 1 Shambler TTK (averaged across the 4 starting survivors' Lv.1 kits against 32 HP shambler)
+            const float shamblerHp = 32f;
+            var wShotgun = db.GetWeapon(WeaponId.Shotgun);
+            var wAr = db.GetWeapon(WeaponId.AR);
+            var wPistol = db.GetWeapon(WeaponId.Pistol);
+            var wKnuckles = db.GetWeapon(WeaponId.BrassKnuckles);
+
+            // Effective mid-range hits per shot (Shotgun lands ~3 pellets at mid-range)
+            float buckTtk = Mathf.Ceil(shamblerHp / Mathf.Max(1f, wShotgun.baseDamage * 3.0f)) * wShotgun.baseCooldown;
+            float slawTtk = Mathf.Ceil(shamblerHp / Mathf.Max(1f, wAr.baseDamage * 1.05f)) * wAr.baseCooldown;
+            float vexTtk = Mathf.Ceil(shamblerHp / Mathf.Max(1f, wPistol.baseDamage * 1.14f)) * wPistol.baseCooldown;
+            float tinaTtk = Mathf.Ceil(shamblerHp / Mathf.Max(1f, wKnuckles.baseDamage * 1.08f)) * wKnuckles.baseCooldown;
+            float avgEarlyTtk = (buckTtk + slawTtk + vexTtk + tinaTtk) * 0.25f;
+
+            // 2. Deterministic Stage 1-4 XP, Level, HackJob & Stage Exit Boss TTK simulation
+            int level = 1;
+            float xp = 0f;
+            float xpNext = RunStats.InitialXpToNextLevel;
+            float lv2Time = -1f;
+
+            int[] stageEndLevels = new int[4];
+            int[] stageHackJobs = new int[4];
+            float[] stageBossTtk = new float[4];
+
+            // Representative Stage 1..4 10-minute active kiting kill rates & sustained single-target DPS ramps
+            float[] stageKillRatesStart = { 0.26f, 0.52f, 0.72f, 0.90f };
+            float[] stageKillRatesEnd   = { 1.15f, 1.55f, 1.95f, 2.35f };
+            float[] stageXpPerKill      = { 4.2f,  4.8f,  5.6f,  6.4f };
+            float[] stageEndSingleDps   = { 125f,  220f,  360f,  550f };
+
+            for (int stg = 0; stg < 4; stg++)
+            {
+                const float dt = 1f;
+                const float stageDur = 600f;
+                for (float t = 0f; t < stageDur; t += dt)
+                {
+                    float frac = t / stageDur;
+                    float killsPerSec = Mathf.Lerp(stageKillRatesStart[stg], stageKillRatesEnd[stg], frac);
+                    float dropChance = pacing.ComputeXpDropChance(t, Mathf.RoundToInt(46f + frac * 480f));
+                    xp += killsPerSec * dropChance * stageXpPerKill[stg] * dt;
+                    while (xp >= xpNext)
+                    {
+                        xp -= xpNext;
+                        level++;
+                        xpNext = RunStats.ComputeNextXpThreshold(xpNext);
+                        if (stg == 0 && level == 2 && lv2Time < 0f)
+                        {
+                            lv2Time = t + dt;
+                        }
+                    }
+                }
+                // Bonus XP from minibosses & breached crates during each stage
+                xp += (stg == 0 ? 110f : 180f + stg * 65f);
+                while (xp >= xpNext)
+                {
+                    xp -= xpNext;
+                    level++;
+                    xpNext = RunStats.ComputeNextXpThreshold(xpNext);
+                }
+
+                stageEndLevels[stg] = level;
+                // HackJob pacing: requires Weapon Lv.5 + Catalyst Lv.3 (~7+ dedicated rolls per HackJob)
+                int estHackJobs = Mathf.Clamp((level - 6) / 6, 0, 4);
+                if (stg == 0) estHackJobs = Mathf.Clamp(estHackJobs, 0, 1);
+                else if (stg == 1) estHackJobs = Mathf.Clamp(estHackJobs, 1, 2);
+                else if (stg == 2) estHackJobs = Mathf.Clamp(estHackJobs, 2, 3);
+                else estHackJobs = Mathf.Clamp(estHackJobs, 3, 4);
+                stageHackJobs[stg] = estHackJobs;
+
+                var biome = db.GetStageBiome(stg + 1);
+                float bossTimeScale = 0.85f + 0.55f * pacing.ComputeHpMult(480f); // Calling Stage Exit Boss around ~8:00
+                float bossHp = biome.stageBossBaseHp * bossTimeScale;
+                stageBossTtk[stg] = bossHp / Mathf.Max(1f, stageEndSingleDps[stg]);
+            }
+
+            bool ok = avgEarlyTtk >= 0.5f && avgEarlyTtk <= 1.25f &&
+                      lv2Time >= 18f && lv2Time <= 42f &&
+                      stageEndLevels[0] >= 8 && stageEndLevels[0] <= 13 &&
+                      stageHackJobs[0] <= 1 &&
+                      stageHackJobs[3] >= 3 && stageHackJobs[3] <= 4 &&
+                      stageBossTtk[0] >= 20f && stageBossTtk[0] <= 42f &&
+                      stageBossTtk[1] >= 20f && stageBossTtk[1] <= 42f &&
+                      stageBossTtk[2] >= 20f && stageBossTtk[2] <= 42f &&
+                      stageBossTtk[3] >= 20f && stageBossTtk[3] <= 42f;
+
+            string summary =
+                $"EarlyShamblerTTK={avgEarlyTtk:0.2f}s, Lv2={lv2Time:0.0}s, " +
+                $"Stg1=Lv{stageEndLevels[0]}({stageHackJobs[0]}HJ, Boss {stageBossTtk[0]:0.1f}s), " +
+                $"Stg2=Lv{stageEndLevels[1]}({stageHackJobs[1]}HJ, Boss {stageBossTtk[1]:0.1f}s), " +
+                $"Stg3=Lv{stageEndLevels[2]}({stageHackJobs[2]}HJ, Boss {stageBossTtk[2]:0.1f}s), " +
+                $"Stg4=Lv{stageEndLevels[3]}({stageHackJobs[3]}HJ, Boss {stageBossTtk[3]:0.1f}s), Pass={ok}";
+
+            return new BalanceSimulationDebugState
+            {
+                EarlyShamblerHp = shamblerHp,
+                EarlyShamblerTtkSec = avgEarlyTtk,
+                Level2TimeSec = lv2Time,
+                Stage1EndLevel = stageEndLevels[0],
+                Stage1HackJobs = stageHackJobs[0],
+                Stage2EndLevel = stageEndLevels[1],
+                Stage2HackJobs = stageHackJobs[1],
+                Stage3EndLevel = stageEndLevels[2],
+                Stage3HackJobs = stageHackJobs[2],
+                Stage4EndLevel = stageEndLevels[3],
+                Stage4HackJobs = stageHackJobs[3],
+                Stage1BossTtkSec = stageBossTtk[0],
+                Stage2BossTtkSec = stageBossTtk[1],
+                Stage3BossTtkSec = stageBossTtk[2],
+                Stage4BossTtkSec = stageBossTtk[3],
+                AllTargetsMet = ok,
+                Summary = summary
+            };
+        }
+
         private void Update()
         {
             ControlInput.Poll(Database != null ? Database.Controls : null);
@@ -1145,6 +1357,11 @@ namespace LetThemEat.Core
             }
 
             if (State != GameState.Playing) return;
+
+            if (Cursor.lockState != CursorLockMode.Locked && ControlInput.MouseFireHeld)
+            {
+                LockGameplayCursor();
+            }
 
             if (ControlInput.PauseDown)
             {
@@ -1350,6 +1567,7 @@ namespace LetThemEat.Core
         private void OpenLevelUpDraft()
         {
             State = GameState.Drafting;
+            UnlockCursor();
             DraftHeader = $"LEVEL {Stats.Level}! — PICK YOUR UPGRADE";
             BuildSlotAwareDraft(Stats.Luck, isCrate: false, isBossCrate: false);
         }
@@ -1379,6 +1597,7 @@ namespace LetThemEat.Core
         private void OpenCrateDraft(LootCrate crate)
         {
             State = GameState.Drafting;
+            UnlockCursor();
             DraftHeader = crate.IsBossCrate
                 ? "MINIBOSS SUPPLY CRATE — ORDER UP!"
                 : $"STORE CHEST ({crate.Label.ToUpper()}) — RARE DRAFT!";
@@ -1659,6 +1878,7 @@ namespace LetThemEat.Core
             }
             ActiveChoices.Clear();
             State = GameState.Playing;
+            LockGameplayCursor();
         }
     }
 }

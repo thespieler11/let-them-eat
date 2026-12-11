@@ -179,48 +179,48 @@ namespace LetThemEat.Data
 
         private void PopulateDefaults()
         {
-            // --- 4 SURVIVOR CHARACTERS (Remapped starting weapons per spec 010 + KayKit CC0 models & portraits per spec 019) ---
+            // --- 4 SURVIVOR CHARACTERS (Real Quaternius CC0 Modern Survivors & Cartoon Portraits per Spec 023) ---
             AddChar(CharacterId.ChefBuck, "Chef Buck", "The Line Cook",
                 "Grabbed the mall sporting-goods 12-gauge after the Food Court ran out of brisket.",
                 WeaponId.Shotgun, "Order Up!", "+2.5% Attack Speed & +2% Knockback per level.",
                 new Color(0.96f, 0.94f, 0.88f), new Color(0.95f, 0.28f, 0.22f),
                 125f, 10.8f, 0.04f, 0, 0.08f,
-                "Models/Characters/Barbarian", "Models/Characters/barbarian_texture", "Portraits/chef_buck");
+                "Models/Characters/Smooth_Male_Shirt", "", "Portraits/chef_buck");
 
             AddChar(CharacterId.SargeantSlaw, "Sgt. Slaw", "Mall Cop Deluxe",
                 "His Segway broke, so now he patrols with an armory AR, donuts, and Kevlar.",
                 WeaponId.AR, "Mall Security", "+2.5% Armor & +4 Thorns/lv. Taking a hit triggers a riot knockback blast.",
                 new Color(0.20f, 0.44f, 0.88f), new Color(1.00f, 0.82f, 0.16f),
                 165f, 9.6f, 0.14f, 0, 0.06f,
-                "Models/Characters/Knight", "Models/Characters/knight_texture", "Portraits/sgt_slaw");
+                "Models/Characters/Smooth_Male_Suit", "", "Portraits/sgt_slaw");
 
             AddChar(CharacterId.VexSixShooter, "Vex 'Sixer'", "Arcade Rat",
                 "Beat every light-gun cabinet in the arcade, then traded his tickets for a real pistol.",
                 WeaponId.Pistol, "Crit Happens", "+2.5% Crit Chance & +4% Crit Damage per level.",
-                new Color(0.75f, 0.22f, 0.92f), new Color(0.18f, 0.96f, 0.88f),
+                new Color(0.20f, 0.78f, 0.82f), new Color(0.68f, 0.24f, 0.96f),
                 100f, 11.6f, 0.0f, 0, 0.18f,
-                "Models/Characters/Rogue", "Models/Characters/rogue_texture", "Portraits/vex_sixer");
+                "Models/Characters/Smooth_Male_Casual", "", "Portraits/vex_sixer");
 
             AddChar(CharacterId.SkaterTina, "Skater Tina", "Food Court Roller",
                 "Never takes off her skates. Raided the pawn shop for heavy brass knuckles.",
                 WeaponId.BrassKnuckles, "Meals on Wheels", "Builds bonus speed while moving/sliding. Gain extra Damage directly from current Speed!",
-                new Color(1.00f, 0.42f, 0.66f), new Color(0.98f, 0.88f, 0.25f),
+                new Color(0.88f, 0.20f, 0.28f), new Color(0.98f, 0.86f, 0.18f),
                 108f, 12.4f, 0.0f, 0, 0.10f,
-                "Models/Characters/RogueHooded", "Models/Characters/rogue_texture", "Portraits/skater_tina");
+                "Models/Characters/Smooth_Female_Alternative", "", "Portraits/skater_tina");
 
-            // --- 9 AUTHORITATIVE WEAPONS ---
+            // --- 9 AUTHORITATIVE WEAPONS (Spec 023: Tuned for snappy 2-3 shot early Stage 1 shambler kills, TTK ~0.6-1.1s) ---
             // 1. Shotgun -> Dragon's Breath Shotgun (weapon)
             var wShotgun = AddWeapon(WeaponId.Shotgun, WeaponBehaviorKind.Shotgun, "Shotgun",
-                "Cone of 6 buckshot pellets. Short range, slow pump fire, heavy doorway knockback.",
+                "Cone of 6 buckshot pellets. Short range, punchy pump fire, heavy doorway knockback.",
                 new Color(1.00f, 0.64f, 0.22f),
-                dmg: 14f, cd: 1.05f, range: 13f, projSpd: 36f, size: 1.0f, kb: 10.5f,
-                projs: 6, bounces: 0, pierce: 0, spread: 40f, isAura: false);
+                dmg: 12f, cd: 0.92f, range: 13.5f, projSpd: 36f, size: 1.0f, kb: 10.5f,
+                projs: 6, bounces: 0, pierce: 0, spread: 38f, isAura: false);
             wShotgun.hackJobDamageMult = 1.32f;
             wShotgun.hackJobCooldownMult = 0.86f;
             wShotgun.hackJobProjectileSpeedMult = 1.12f;
             wShotgun.hackJobRangeMult = 1.25f;
             wShotgun.hackJobPierce = 2;
-            wShotgun.hackJobSpreadAngle = 52f;
+            wShotgun.hackJobSpreadAngle = 50f;
             wShotgun.hackJobBurnDps = 12f;
             wShotgun.hackJobBurnDuration = 3.2f;
 
@@ -228,7 +228,7 @@ namespace LetThemEat.Data
             var wPistol = AddWeapon(WeaponId.Pistol, WeaponBehaviorKind.Pistol, "Pistol",
                 "Single-shot sidearm. Fast, accurate, reliable — pops heads cleanly down any aisle.",
                 new Color(0.92f, 0.90f, 0.72f),
-                dmg: 13f, cd: 0.34f, range: 22f, projSpd: 46f, size: 1.0f, kb: 3.5f,
+                dmg: 14.5f, cd: 0.32f, range: 22f, projSpd: 46f, size: 1.0f, kb: 3.5f,
                 projs: 1, bounces: 0, pierce: 0, spread: 1.5f, isAura: false);
             wPistol.hackJobDamageMult = 2.10f;
             wPistol.hackJobCooldownMult = 1.35f; // slower, heavier fireball shots
@@ -238,18 +238,18 @@ namespace LetThemEat.Data
             wPistol.hackJobBurnDps = 10f;
             wPistol.hackJobBurnDuration = 2.4f;
 
-            // 3. Brass Knuckles -> Guns Goro (ITEM, + Guns Trikimbo Lv3+)
+            // 3. Brass Knuckles -> Guns Goro (ITEM, + Guns Trikimbo Lv4+)
             var wKnuckles = AddWeapon(WeaponId.BrassKnuckles, WeaponBehaviorKind.MeleeArc, "Brass Knuckles",
                 "Melee punch combo! Short range, high DPS, slams an arc right in front of you.",
                 new Color(0.96f, 0.78f, 0.22f),
-                dmg: 26f, cd: 0.36f, range: 3.6f, projSpd: 0f, size: 1.0f, kb: 9.5f,
+                dmg: 22f, cd: 0.36f, range: 3.8f, projSpd: 0f, size: 1.0f, kb: 9.5f,
                 projs: 1, bounces: 0, pierce: 99, spread: 115f, isAura: false);
 
             // 4. Sniper -> Double Barrel Barrette (weapon)
             var wSniper = AddWeapon(WeaponId.Sniper, WeaponBehaviorKind.Sniper, "Sniper",
                 "Slow, huge-damage bolt-action rifle that pierces 1 zombie cleanly.",
                 new Color(0.95f, 0.72f, 0.35f),
-                dmg: 56f, cd: 1.35f, range: 30f, projSpd: 62f, size: 1.0f, kb: 8.5f,
+                dmg: 58f, cd: 1.25f, range: 30f, projSpd: 62f, size: 1.0f, kb: 8.5f,
                 projs: 1, bounces: 0, pierce: 1, spread: 0.5f, isAura: false);
             wSniper.hackJobDamageMult = 1.55f;
             wSniper.hackJobCooldownMult = 0.62f; // alternating twin barrels fire noticeably quicker!
@@ -261,14 +261,14 @@ namespace LetThemEat.Data
             var wAr = AddWeapon(WeaponId.AR, WeaponBehaviorKind.AutoRifle, "AR",
                 "Medium-rate full-auto assault rifle with steady, controllable hallway fire.",
                 new Color(0.86f, 0.90f, 0.96f),
-                dmg: 15f, cd: 0.22f, range: 23f, projSpd: 48f, size: 0.95f, kb: 4.0f,
+                dmg: 14f, cd: 0.24f, range: 23f, projSpd: 48f, size: 0.95f, kb: 4.0f,
                 projs: 1, bounces: 0, pierce: 0, spread: 3.5f, isAura: false);
 
             // 6. SMG -> HUNKY SUIT (ITEM)
             var wSmg = AddWeapon(WeaponId.SMG, WeaponBehaviorKind.Smg, "SMG",
                 "Very fast bullet hose with low per-round damage and wild spray spread.",
                 new Color(1.00f, 0.86f, 0.32f),
-                dmg: 7.5f, cd: 0.11f, range: 17f, projSpd: 44f, size: 0.85f, kb: 2.2f,
+                dmg: 8.5f, cd: 0.12f, range: 17f, projSpd: 44f, size: 0.85f, kb: 2.2f,
                 projs: 1, bounces: 0, pierce: 0, spread: 14.5f, isAura: false);
 
             // 7. Grenade Launcher -> Metal of Honor (weapon)
@@ -529,7 +529,7 @@ namespace LetThemEat.Data
                 zombieSpeedMult = 1.0f,
                 stageBossName = "THE MALL MANAGER",
                 stageBossTitle = "Megaphone Enforcer",
-                stageBossBaseHp = 1850f,
+                stageBossBaseHp = 1950f,
                 stageBossDamage = 28f,
                 stageBossScale = 2.95f,
                 stageBossColor = new Color(0.18f, 0.24f, 0.44f),
@@ -569,7 +569,7 @@ namespace LetThemEat.Data
                 zombieSpeedMult = 1.12f,
                 stageBossName = "BLACK FRIDAY MEGA-SANTA",
                 stageBossTitle = "Gift-Bomb Juggernaut",
-                stageBossBaseHp = 2650f,
+                stageBossBaseHp = 3400f,
                 stageBossDamage = 36f,
                 stageBossScale = 3.20f,
                 stageBossColor = new Color(0.88f, 0.14f, 0.16f),
@@ -609,7 +609,7 @@ namespace LetThemEat.Data
                 zombieSpeedMult = 1.24f,
                 stageBossName = "MAINTENANCE COLOSSUS",
                 stageBossTitle = "Hazmat Boiler Giant",
-                stageBossBaseHp = 3750f,
+                stageBossBaseHp = 5800f,
                 stageBossDamage = 46f,
                 stageBossScale = 3.35f,
                 stageBossColor = new Color(0.84f, 0.66f, 0.14f),
@@ -649,7 +649,7 @@ namespace LetThemEat.Data
                 zombieSpeedMult = 1.36f,
                 stageBossName = "THE SHIFT WARDEN",
                 stageBossTitle = "Armored Security Overlord",
-                stageBossBaseHp = 5200f,
+                stageBossBaseHp = 9200f,
                 stageBossDamage = 58f,
                 stageBossScale = 3.55f,
                 stageBossColor = new Color(0.22f, 0.26f, 0.32f),

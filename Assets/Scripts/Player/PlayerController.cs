@@ -34,11 +34,11 @@ namespace LetThemEat.Player
         public bool IsSliding { get; private set; }
         public float CameraYaw { get; private set; }
         public float FacingYaw { get; private set; }
-        public bool IsCameraFollowingFacing { get; private set; }
-        public float CameraPitch { get; private set; } = 31f; // Smooth look-direction follow camera (spec 022)
+        public bool IsCameraFollowingFacing { get; private set; } = true;
+        public float CameraPitch { get; private set; } = 30f; // Clean 3rd-person mouse-steer pitch (Spec 023: 20..42 deg)
         public CameraConfig CameraCfg { get; private set; } = new CameraConfig();
         public Vector3 CurrentCameraPos { get; private set; }
-        public float CurrentCameraDist { get; private set; } = 17.5f;
+        public float CurrentCameraDist { get; private set; } = 16.5f;
         public bool CameraUnderFloor2 { get; private set; }
         public int OccludedEscalatorCount { get; private set; }
         public int OccludedDeckPieceCount { get; private set; }
@@ -60,6 +60,7 @@ namespace LetThemEat.Player
         public float SegwayLeanRoll { get; private set; }
         public float SegwayTravelYaw { get; private set; }
         public bool IsUsingCC0Model { get; private set; }
+        public bool IsUsingCC0WeaponModels { get; private set; }
 
         public const int ArmRightMain = 0;
         public const int ArmLeftMain = 1;
@@ -73,11 +74,12 @@ namespace LetThemEat.Player
         private bool _wasAirborne;
         private float _slideTimer;
         private Vector3 _slideDir;
-        private bool _hasManualAimSet;
         private Transform _visualRoot;
         private Transform _armsRoot;
         private Transform _reticleVisual;
         private readonly Transform[] _armPivots = new Transform[ArmCount];
+        private readonly Vector3[] _armBaseLocalPos = new Vector3[ArmCount];
+        private readonly float[] _armRecoilOffsets = new float[ArmCount];
         private readonly Vector3?[] _armAimOverrides = new Vector3?[ArmCount];
         private readonly Transform[] _barrelTips = new Transform[ArmCount];
         private readonly Transform[] _muzzleFlashes = new Transform[ArmCount];
@@ -86,25 +88,20 @@ namespace LetThemEat.Player
         private int _lastRigSignature = int.MinValue;
         private Camera _cam;
 
-        // Smooth Look-Direction Follow Camera state (spec 022)
-        private float _camCurrentPitch = 31f;
-        private float _camCurrentDist = 17.5f;
-        private float _camCurrentHeight = 10.4f;
+        // Clean 3rd-Person Mouse-Steer Camera state (Spec 023)
+        private float _userPitchDeg = 30f;
+        private float _camCurrentPitch = 30f;
+        private float _camCurrentDist = 16.5f;
+        private float _camCurrentHeight = 10.2f;
         private Vector3 _camLeadOffset;
         private Vector3 _camAimLookAhead;
         private Vector3 _camBasePos;
         private bool _camInitialized;
-        private float _manualCameraOverrideTimer;
         private Vector2 _lastValidInteriorXZ = new Vector2(0f, 7.5f);
         private readonly List<string> _occludedStoreIdsBuf = new List<string>(16);
 
-        // Auto-Aim 180° floor cone & target rings (zero-asset procedural visuals)
+        // Legacy fields kept null (Spec 023: ZERO crosshair reticle, ZERO floor auto-aim cone clutter!)
         private GameObject _autoConeRoot;
-        private MeshFilter _autoConeMeshFilter;
-        private MeshRenderer _autoConeMeshRenderer;
-        private LineRenderer _autoConeRimLine;
-        private float _builtConeHalfAngle = -1f;
-        private float _builtConeRadius = -1f;
         private readonly GameObject[] _autoTargetRings = new GameObject[2];
 
         public void Initialize(
@@ -132,13 +129,12 @@ namespace LetThemEat.Player
             IsFiring = false;
             IsManualTriggerHeld = false;
             IsManualOverrideActive = false;
-            _hasManualAimSet = false;
-            CameraYaw = 0f;
+            CameraYaw = initialYaw;
             FacingYaw = initialYaw;
-            IsCameraFollowingFacing = false;
-            _manualCameraOverrideTimer = 0f;
-            CameraPitch = CameraCfg.atriumPitchDeg;
-            _camCurrentPitch = CameraCfg.atriumPitchDeg;
+            IsCameraFollowingFacing = true;
+            _userPitchDeg = Mathf.Clamp(CameraCfg.defaultPitchDeg, CameraCfg.pitchMinDeg, CameraCfg.pitchMaxDeg);
+            CameraPitch = _userPitchDeg;
+            _camCurrentPitch = _userPitchDeg;
             _camCurrentDist = CameraCfg.atriumDist;
             _camCurrentHeight = CameraCfg.atriumTargetY;
             _camLeadOffset = Vector3.zero;
@@ -176,14 +172,13 @@ namespace LetThemEat.Player
             for (int i = 0; i < ArmCount; i++)
             {
                 _muzzleFlashTimers[i] = 0f;
+                _armRecoilOffsets[i] = 0f;
                 _armAimOverrides[i] = null;
             }
 
             BuildCharacterVisual(stats.Character);
             SyncArmRigIfNeeded();
-            BuildAimReticle();
-            BuildAutoConeVisual();
-            BuildAutoTargetRings();
+            HideAimVisuals();
             if (!preserveCurrentCameraPos)
             {
                 UpdateDynamicCamera(0.016f, 0f);
@@ -292,14 +287,14 @@ namespace LetThemEat.Player
         {
             if (ch != null && !string.IsNullOrEmpty(ch.modelResourcePath))
                 return ch.modelResourcePath;
-            if (ch == null) return "Models/Characters/Barbarian";
+            if (ch == null) return "Models/Characters/Smooth_Male_Shirt";
             switch (ch.id)
             {
-                case CharacterId.ChefBuck:      return "Models/Characters/Barbarian";
-                case CharacterId.SargeantSlaw:  return "Models/Characters/Knight";
-                case CharacterId.VexSixShooter: return "Models/Characters/Rogue";
-                case CharacterId.SkaterTina:    return "Models/Characters/RogueHooded";
-                default:                        return "Models/Characters/Barbarian";
+                case CharacterId.ChefBuck:      return "Models/Characters/Smooth_Male_Shirt";
+                case CharacterId.SargeantSlaw:  return "Models/Characters/Smooth_Male_Suit";
+                case CharacterId.VexSixShooter: return "Models/Characters/Smooth_Male_Casual";
+                case CharacterId.SkaterTina:    return "Models/Characters/Smooth_Female_Alternative";
+                default:                        return "Models/Characters/Smooth_Male_Shirt";
             }
         }
 
@@ -307,14 +302,19 @@ namespace LetThemEat.Player
         {
             if (ch != null && !string.IsNullOrEmpty(ch.modelTexturePath))
                 return ch.modelTexturePath;
-            if (ch == null) return "Models/Characters/barbarian_texture";
-            switch (ch.id)
+            return "";
+        }
+
+        public static string ResolveWeaponModelPath(WeaponId id)
+        {
+            switch (id)
             {
-                case CharacterId.ChefBuck:      return "Models/Characters/barbarian_texture";
-                case CharacterId.SargeantSlaw:  return "Models/Characters/knight_texture";
-                case CharacterId.VexSixShooter: return "Models/Characters/rogue_texture";
-                case CharacterId.SkaterTina:    return "Models/Characters/rogue_texture";
-                default:                        return "Models/Characters/barbarian_texture";
+                case WeaponId.Shotgun: return "Models/Weapons/Shotgun";
+                case WeaponId.Pistol:  return "Models/Weapons/Pistol";
+                case WeaponId.AR:      return "Models/Weapons/Rifle";
+                case WeaponId.SMG:     return "Models/Weapons/P90";
+                case WeaponId.Sniper:  return "Models/Weapons/SniperRifle";
+                default:               return "";
             }
         }
 
@@ -352,10 +352,49 @@ namespace LetThemEat.Player
             return go;
         }
 
+        private static void AttachCharacterAccessories(CharacterData ch, Transform parent, Shader shader, float headTopY)
+        {
+            if (ch == null || parent == null) return;
+            Color primary = ch.primaryColor;
+            Color accent = ch.accentColor;
+
+            if (ch.id == CharacterId.ChefBuck)
+            {
+                // Crisp white chef toque + red-trimmed apron strip
+                CreateSmoothPart(PrimitiveType.Cylinder, "ChefToqueBand", new Vector3(0f, headTopY + 0.05f, 0f), new Vector3(0.42f, 0.12f, 0.42f), Color.white, shader, parent);
+                CreateSmoothPart(PrimitiveType.Sphere, "ChefToquePuff", new Vector3(0f, headTopY + 0.24f, 0f), new Vector3(0.58f, 0.36f, 0.56f), Color.white, shader, parent);
+                CreateSmoothPart(PrimitiveType.Cube, "ChefApronFront", new Vector3(0f, 0.88f, 0.22f), new Vector3(0.44f, 0.62f, 0.06f), new Color(0.98f, 0.96f, 0.92f), shader, parent);
+                CreateSmoothPart(PrimitiveType.Cube, "ChefApronTrim", new Vector3(0f, 1.15f, 0.23f), new Vector3(0.46f, 0.06f, 0.07f), accent, shader, parent);
+            }
+            else if (ch.id == CharacterId.SargeantSlaw)
+            {
+                // Navy mall security peaked cap + gleaming gold badge
+                Color navy = new Color(0.14f, 0.24f, 0.48f);
+                CreateSmoothPart(PrimitiveType.Cylinder, "SecurityCapCrown", new Vector3(0f, headTopY + 0.04f, 0f), new Vector3(0.48f, 0.11f, 0.50f), navy, shader, parent);
+                CreateSmoothPart(PrimitiveType.Cube, "SecurityCapVisor", new Vector3(0f, headTopY - 0.01f, 0.24f), new Vector3(0.40f, 0.04f, 0.22f), new Color(0.10f, 0.12f, 0.16f), shader, parent);
+                CreateSmoothPart(PrimitiveType.Sphere, "SecurityCapBadge", new Vector3(0f, headTopY + 0.06f, 0.24f), new Vector3(0.11f, 0.11f, 0.06f), accent, shader, parent, null, 0.65f);
+                CreateSmoothPart(PrimitiveType.Cube, "SecurityChestBadge", new Vector3(0.14f, 1.24f, 0.21f), new Vector3(0.10f, 0.12f, 0.05f), accent, shader, parent, null, 0.55f);
+            }
+            else if (ch.id == CharacterId.VexSixShooter)
+            {
+                // Retro neon cyan/purple arcade visor
+                CreateSmoothPart(PrimitiveType.Capsule, "ArcadeVisor", new Vector3(0f, headTopY - 0.16f, 0.20f), new Vector3(0.38f, 0.09f, 0.12f), accent, shader, parent, new Vector3(0f, 0f, 90f), 0.85f);
+            }
+            else if (ch.id == CharacterId.SkaterTina)
+            {
+                // Punk yellow beanie + bright cuff + headphone earcups
+                CreateSmoothPart(PrimitiveType.Sphere, "TinaBeanie", new Vector3(0f, headTopY + 0.04f, -0.02f), new Vector3(0.48f, 0.30f, 0.48f), accent, shader, parent);
+                CreateSmoothPart(PrimitiveType.Cylinder, "TinaBeanieCuff", new Vector3(0f, headTopY - 0.03f, -0.01f), new Vector3(0.49f, 0.07f, 0.49f), new Color(0.95f, 0.78f, 0.12f), shader, parent);
+                CreateSmoothPart(PrimitiveType.Sphere, "TinaEarL", new Vector3(-0.24f, headTopY - 0.16f, 0f), new Vector3(0.10f, 0.15f, 0.15f), primary, shader, parent);
+                CreateSmoothPart(PrimitiveType.Sphere, "TinaEarR", new Vector3(0.24f, headTopY - 0.16f, 0f), new Vector3(0.10f, 0.15f, 0.15f), primary, shader, parent);
+            }
+        }
+
         /// <summary>
-        /// Builds the survivor's 3D body visual using the real KayKit CC0 FBX prefab in Resources/Models/Characters/
-        /// styled with LetThemEat/ToonMallURP + survivor tint. Falls back cleanly to a smooth non-voxel capsule/sphere
-        /// silhouette if the FBX has not been imported yet. Shared by PlayerController and SecurityRoomLobby!
+        /// Builds the survivor's 3D body visual using the real Quaternius CC0 FBX prefab in Resources/Models/Characters/
+        /// styled with LetThemEat/ToonMallURP + survivor outfit tints + signature headgear accessories.
+        /// Falls back cleanly to a smooth non-voxel capsule/sphere silhouette if the FBX has not been imported yet.
+        /// Shared by PlayerController and SecurityRoomLobby!
         /// </summary>
         public static GameObject BuildSurvivorBodyVisual(CharacterData ch, Transform parent, out bool usedCC0)
         {
@@ -402,34 +441,59 @@ namespace LetThemEat.Player
                         continue;
                     }
 
-                    string rName = r.gameObject.name.ToLowerInvariant();
-                    Color partTint = primary;
-                    if (rName.Contains("hat") || rName.Contains("helm") || rName.Contains("hood") ||
-                        rName.Contains("cape") || rName.Contains("pauldron") || rName.Contains("crest") ||
-                        rName.Contains("belt") || rName.Contains("scarf") || rName.Contains("collar"))
+                    // Preserve Quaternius multi-material slots (skin, shirt, pants, shoes, hair) blended with survivor palette!
+                    var srcMats = r.sharedMaterials;
+                    if (srcMats != null && srcMats.Length > 0)
                     {
-                        partTint = accent;
-                    }
-                    else if (rName.Contains("head") || rName.Contains("face") || rName.Contains("hair"))
-                    {
-                        partTint = Color.Lerp(skin, primary, 0.18f);
-                    }
-                    else if (rName.Contains("leg") || rName.Contains("boot") || rName.Contains("foot"))
-                    {
-                        partTint = Color.Lerp(pants, primary, 0.28f);
-                    }
-                    else if (rName.Contains("arm") || rName.Contains("hand"))
-                    {
-                        partTint = Color.Lerp(primary, accent, 0.25f);
-                    }
+                        var styledMats = new Material[srcMats.Length];
+                        for (int m = 0; m < srcMats.Length; m++)
+                        {
+                            var sm = srcMats[m];
+                            string mName = sm != null ? sm.name.ToLowerInvariant() : "";
+                            Color baseCol = Color.white;
+                            if (sm != null)
+                            {
+                                if (sm.HasProperty("_BaseColor")) baseCol = sm.GetColor("_BaseColor");
+                                else if (sm.HasProperty("_Color")) baseCol = sm.GetColor("_Color");
+                            }
 
-                    var mat = CreateStyledMaterial(shader, partTint, 0f);
-                    if (cc0Tex != null)
-                    {
-                        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", cc0Tex);
-                        if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", cc0Tex);
+                            Color matTint = baseCol;
+                            if (mName.Contains("skin") || mName.Contains("face"))
+                            {
+                                matTint = Color.Lerp(baseCol, skin, 0.35f);
+                            }
+                            else if (mName.Contains("shirt") || mName.Contains("jacket") || mName.Contains("torso") ||
+                                     mName.Contains("sweater") || mName.Contains("suit") || mName.Contains("hood") || mName.Contains("top"))
+                            {
+                                matTint = Color.Lerp(baseCol, primary, 0.62f);
+                            }
+                            else if (mName.Contains("tie") || mName.Contains("accent") || mName.Contains("belt") || mName.Contains("collar"))
+                            {
+                                matTint = Color.Lerp(baseCol, accent, 0.70f);
+                            }
+                            else if (mName.Contains("pant") || mName.Contains("leg") || mName.Contains("jean"))
+                            {
+                                matTint = Color.Lerp(baseCol, pants, 0.40f);
+                            }
+                            else if (mName.Contains("hair") || mName.Contains("shoe") || mName.Contains("boot") || mName.Contains("eye"))
+                            {
+                                matTint = baseCol;
+                            }
+                            else
+                            {
+                                matTint = Color.Lerp(baseCol, primary, 0.25f);
+                            }
+
+                            var mat = CreateStyledMaterial(shader, matTint, 0f);
+                            if (cc0Tex != null)
+                            {
+                                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", cc0Tex);
+                                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", cc0Tex);
+                            }
+                            styledMats[m] = mat;
+                        }
+                        r.sharedMaterials = styledMats;
                     }
-                    r.sharedMaterial = mat;
 
                     if (!hasBounds)
                     {
@@ -442,20 +506,22 @@ namespace LetThemEat.Player
                     }
                 }
 
+                float finalTopY = 1.88f;
                 if (hasBounds && combined.size.y > 0.05f)
                 {
-                    float targetHeight = 2.08f;
+                    float targetHeight = 1.94f;
                     float scale = targetHeight / combined.size.y;
                     inst.transform.localScale = Vector3.one * scale;
-                    // Align feet to parent's local y = 0 and center horizontally
                     Vector3 localCenter = parent.InverseTransformPoint(combined.center);
                     Vector3 localMin = parent.InverseTransformPoint(combined.min);
                     inst.transform.localPosition = new Vector3(
                         -localCenter.x * scale,
                         -localMin.y * scale,
                         -localCenter.z * scale);
+                    finalTopY = targetHeight;
                 }
 
+                AttachCharacterAccessories(ch, parent, shader, finalTopY);
                 usedCC0 = true;
                 return inst;
             }
@@ -583,7 +649,12 @@ namespace LetThemEat.Player
             var armPivot = new GameObject(armName).transform;
             armPivot.SetParent(_armsRoot, false);
             armPivot.localPosition = shoulderPos;
-            if (armIndex >= 0 && armIndex < ArmCount) _armPivots[armIndex] = armPivot;
+            if (armIndex >= 0 && armIndex < ArmCount)
+            {
+                _armPivots[armIndex] = armPivot;
+                _armBaseLocalPos[armIndex] = shoulderPos;
+                _armRecoilOffsets[armIndex] = 0f;
+            }
 
             if (weapon == null)
             {
@@ -634,8 +705,118 @@ namespace LetThemEat.Player
             flashRoot.gameObject.SetActive(false);
         }
 
+        private bool TryBuildCC0WeaponPrefab(WeaponId id, bool isHackJob, Transform handMount, Shader shader, out float barrelTipZ)
+        {
+            barrelTipZ = 0.78f;
+            string weaponPath = ResolveWeaponModelPath(id);
+            if (string.IsNullOrEmpty(weaponPath)) return false;
+
+            GameObject prefab = Resources.Load<GameObject>(weaponPath);
+            if (prefab == null) return false;
+
+            var inst = Object.Instantiate(prefab, handMount, false);
+            inst.name = $"CC0_{prefab.name}";
+            inst.transform.localPosition = Vector3.zero;
+            inst.transform.localRotation = Quaternion.identity;
+            inst.transform.localScale = Vector3.one;
+
+            var cols = inst.GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < cols.Length; i++) Object.Destroy(cols[i]);
+            var anims = inst.GetComponentsInChildren<Animator>(true);
+            for (int i = 0; i < anims.Length; i++)
+            {
+                if (anims[i].runtimeAnimatorController == null) anims[i].enabled = false;
+            }
+
+            // Style Quaternius weapon materials with ToonMallURP while preserving metallic/wood contrast
+            var renderers = inst.GetComponentsInChildren<Renderer>(true);
+            Bounds combined = default;
+            bool hasBounds = false;
+            for (int i = 0; i < renderers.Length; i++)
+            {
+                var r = renderers[i];
+                if (r == null) continue;
+                var srcMats = r.sharedMaterials;
+                if (srcMats != null && srcMats.Length > 0)
+                {
+                    var styled = new Material[srcMats.Length];
+                    for (int m = 0; m < srcMats.Length; m++)
+                    {
+                        var sm = srcMats[m];
+                        Color col = new Color(0.24f, 0.27f, 0.33f);
+                        if (sm != null)
+                        {
+                            if (sm.HasProperty("_BaseColor")) col = sm.GetColor("_BaseColor");
+                            else if (sm.HasProperty("_Color")) col = sm.GetColor("_Color");
+                        }
+                        if (isHackJob)
+                        {
+                            Color hjGlow = id == WeaponId.Sniper
+                                ? new Color(1.00f, 0.26f, 0.36f)
+                                : new Color(1.00f, 0.42f, 0.10f);
+                            col = Color.Lerp(col, hjGlow, 0.28f);
+                        }
+                        styled[m] = CreateStyledMaterial(shader, col, isHackJob ? 0.25f : 0f);
+                    }
+                    r.sharedMaterials = styled;
+                }
+                if (!hasBounds) { combined = r.bounds; hasBounds = true; }
+                else combined.Encapsulate(r.bounds);
+            }
+
+            float targetLen = id == WeaponId.Pistol ? 0.56f
+                : (id == WeaponId.Sniper ? 1.12f
+                : (id == WeaponId.SMG ? 0.72f : 0.90f));
+
+            if (hasBounds)
+            {
+                Vector3 localSize = handMount.InverseTransformVector(combined.size);
+                localSize = new Vector3(Mathf.Abs(localSize.x), Mathf.Abs(localSize.y), Mathf.Abs(localSize.z));
+                // Orient the gun's longest horizontal axis along +Z (barrel forward)
+                if (localSize.x > localSize.z * 1.15f)
+                {
+                    inst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
+                }
+                float maxAxis = Mathf.Max(0.05f, Mathf.Max(localSize.x, Mathf.Max(localSize.y, localSize.z)));
+                float scale = targetLen / maxAxis;
+                inst.transform.localScale = Vector3.one * scale;
+                inst.transform.localPosition = new Vector3(0f, 0.02f, targetLen * 0.28f);
+            }
+
+            barrelTipZ = targetLen * 0.86f;
+
+            // Layer signature HackJob attachments cleanly onto the real Quaternius 3D gun!
+            if (isHackJob)
+            {
+                if (id == WeaponId.Shotgun)
+                {
+                    CreatePart("DragonSprayCan", new Vector3(0.14f, 0.02f, barrelTipZ * 0.52f), new Vector3(0.12f, 0.18f, 0.24f), new Color(0.86f, 0.90f, 0.95f), shader, handMount, 0.35f);
+                    CreatePart("DragonIgniteCage", new Vector3(0f, 0.06f, barrelTipZ + 0.06f), new Vector3(0.22f, 0.20f, 0.18f), new Color(1.00f, 0.36f, 0.06f), shader, handMount, 1.55f);
+                    barrelTipZ += 0.14f;
+                }
+                else if (id == WeaponId.Pistol)
+                {
+                    CreatePart("PistolPPBarrel", new Vector3(0f, 0.05f, barrelTipZ + 0.08f), new Vector3(0.24f, 0.24f, 0.24f), new Color(1.00f, 0.44f, 0.08f), shader, handMount, 1.60f);
+                    barrelTipZ += 0.20f;
+                }
+                else if (id == WeaponId.Sniper)
+                {
+                    CreatePart("BarretteBrake", new Vector3(0f, 0.04f, barrelTipZ + 0.08f), new Vector3(0.28f, 0.18f, 0.20f), new Color(1.00f, 0.22f, 0.34f), shader, handMount, 1.50f);
+                    barrelTipZ += 0.18f;
+                }
+            }
+
+            IsUsingCC0WeaponModels = true;
+            return true;
+        }
+
         private float BuildWeaponModel(WeaponId id, bool isHackJob, Transform handMount, Shader shader)
         {
+            if (TryBuildCC0WeaponPrefab(id, isHackJob, handMount, shader, out float cc0BarrelTipZ))
+            {
+                return cc0BarrelTipZ;
+            }
+
             Color gunSteel = new Color(0.24f, 0.27f, 0.33f);
             Color darkSteel = new Color(0.14f, 0.16f, 0.21f);
             Color chrome = new Color(0.86f, 0.90f, 0.95f);
@@ -655,7 +836,6 @@ namespace LetThemEat.Player
                     CreatePart("ShotgunPump", new Vector3(0f, -0.05f, 0.46f), new Vector3(0.24f, 0.16f, 0.32f), brightWood, shader, handMount);
                     if (isHackJob)
                     {
-                        // Dragon's Breath Shotgun: chrome silver spraypaint canister + blazing molten muzzle cage!
                         CreatePart("DragonSprayCan", new Vector3(0.16f, 0.02f, 0.44f), new Vector3(0.14f, 0.20f, 0.26f), chrome, shader, handMount, 0.35f);
                         CreatePart("DragonCanCap", new Vector3(0.16f, 0.14f, 0.44f), new Vector3(0.10f, 0.08f, 0.10f), new Color(1.00f, 0.38f, 0.06f), shader, handMount, 1.35f);
                         CreatePart("DragonIgniteCage", new Vector3(0f, 0.07f, 0.84f), new Vector3(0.26f, 0.22f, 0.20f), new Color(1.00f, 0.36f, 0.06f), shader, handMount, 1.55f);
@@ -664,7 +844,6 @@ namespace LetThemEat.Player
                     return 0.84f;
 
                 case WeaponId.Pistol:
-                    // Stubby thick cartoon pistol with oversized boxy slide & chunky iron sights
                     CreatePart("PistolGrip", new Vector3(0f, -0.10f, 0.02f), new Vector3(0.15f, 0.24f, 0.15f), darkSteel, shader, handMount);
                     CreatePart("PistolGuard", new Vector3(0f, -0.06f, 0.14f), new Vector3(0.08f, 0.09f, 0.14f), gunSteel, shader, handMount);
                     CreatePart("PistolSlide", new Vector3(0f, 0.06f, 0.22f), new Vector3(0.18f, 0.19f, 0.40f), isHackJob ? new Color(0.38f, 0.16f, 0.12f) : chrome, shader, handMount);
@@ -672,7 +851,6 @@ namespace LetThemEat.Player
                     CreatePart("PistolFrontSight", new Vector3(0f, 0.17f, 0.38f), new Vector3(0.06f, 0.06f, 0.06f), new Color(1.00f, 0.28f, 0.16f), shader, handMount, 0.85f);
                     if (isHackJob)
                     {
-                        // Pistol +PP: oversized glowing magma fireball cannon snout!
                         CreatePart("PistolPPBarrel", new Vector3(0f, 0.06f, 0.50f), new Vector3(0.26f, 0.26f, 0.28f), new Color(1.00f, 0.44f, 0.08f), shader, handMount, 1.60f);
                         CreatePart("PistolPPGlowRing", new Vector3(0f, 0.06f, 0.64f), new Vector3(0.28f, 0.28f, 0.08f), new Color(1.00f, 0.82f, 0.16f), shader, handMount, 1.80f);
                         return 0.70f;
@@ -680,7 +858,6 @@ namespace LetThemEat.Player
                     return 0.46f;
 
                 case WeaponId.BrassKnuckles:
-                    // Gleaming oversized chunky gold brass knuckles with 4 exaggerated blocky punch studs!
                     CreatePart("KnucklePalmBar", new Vector3(0f, -0.02f, 0.06f), new Vector3(0.32f, 0.16f, 0.12f), gold, shader, handMount, 0.55f);
                     CreatePart("KnuckleFrontBridge", new Vector3(0f, 0.02f, 0.18f), new Vector3(0.36f, 0.20f, 0.12f), new Color(1.00f, 0.88f, 0.30f), shader, handMount, 0.90f);
                     for (int s = 0; s < 4; s++)
@@ -691,7 +868,6 @@ namespace LetThemEat.Player
                     return 0.32f;
 
                 case WeaponId.Sniper:
-                    // Chunky cartoon anti-materiel sniper with oversized glowing-lens scope + thick muzzle brake
                     CreatePart("SniperStock", new Vector3(0f, -0.02f, 0.00f), new Vector3(0.18f, 0.20f, 0.40f), wood, shader, handMount);
                     CreatePart("SniperReceiver", new Vector3(0f, 0.04f, 0.28f), new Vector3(0.18f, 0.18f, 0.36f), gunSteel, shader, handMount);
                     CreatePart("SniperScopeMount", new Vector3(0f, 0.15f, 0.28f), new Vector3(0.10f, 0.08f, 0.22f), darkSteel, shader, handMount);
@@ -699,7 +875,6 @@ namespace LetThemEat.Player
                     CreatePart("SniperScopeLensF", new Vector3(0f, 0.22f, 0.53f), new Vector3(0.18f, 0.18f, 0.06f), new Color(0.28f, 0.94f, 1.00f), shader, handMount, 1.40f);
                     if (isHackJob)
                     {
-                        // Double Barrel Barrette: twin heavy side-by-side barrels + oversized crimson rail-brake!
                         CreatePart("BarretteBarrelL", new Vector3(-0.085f, 0.05f, 0.66f), new Vector3(0.10f, 0.11f, 0.96f), darkSteel, shader, handMount);
                         CreatePart("BarretteBarrelR", new Vector3(0.085f, 0.05f, 0.66f), new Vector3(0.10f, 0.11f, 0.96f), darkSteel, shader, handMount);
                         CreatePart("BarretteBrake", new Vector3(0f, 0.05f, 1.18f), new Vector3(0.32f, 0.20f, 0.22f), new Color(1.00f, 0.22f, 0.34f), shader, handMount, 1.50f);
@@ -710,7 +885,6 @@ namespace LetThemEat.Player
                     return 1.18f;
 
                 case WeaponId.AR:
-                    // Chunky tactical cartoon assault rifle with carry handle, curved mag & shroud
                     CreatePart("ArStock", new Vector3(0f, 0.00f, -0.06f), new Vector3(0.16f, 0.20f, 0.28f), darkSteel, shader, handMount);
                     CreatePart("ArReceiver", new Vector3(0f, 0.04f, 0.22f), new Vector3(0.20f, 0.21f, 0.42f), gunSteel, shader, handMount);
                     CreatePart("ArMag", new Vector3(0f, -0.16f, 0.28f), new Vector3(0.11f, 0.28f, 0.14f), darkSteel, shader, handMount);
@@ -720,7 +894,6 @@ namespace LetThemEat.Player
                     return 0.90f;
 
                 case WeaponId.SMG:
-                    // Stubby chunky cartoon drum-mag SMG bullet hose with yellow arcade stripe
                     CreatePart("SmgBody", new Vector3(0f, 0.04f, 0.18f), new Vector3(0.20f, 0.21f, 0.38f), gunSteel, shader, handMount);
                     CreatePart("SmgStripe", new Vector3(0f, 0.08f, 0.18f), new Vector3(0.22f, 0.06f, 0.32f), gold, shader, handMount, 0.45f);
                     CreatePart("SmgDrumMag", new Vector3(0f, -0.14f, 0.24f), new Vector3(0.26f, 0.26f, 0.18f), darkSteel, shader, handMount);
@@ -728,7 +901,6 @@ namespace LetThemEat.Player
                     return 0.58f;
 
                 case WeaponId.GrenadeLauncher:
-                    // Fat rotary-drum 40mm cartoon launcher (or Metal of Honor gilded China Lake with star accents!)
                     CreatePart("GlStock", new Vector3(0f, -0.02f, -0.04f), new Vector3(0.18f, 0.20f, 0.26f), wood, shader, handMount);
                     CreatePart("GlTube", new Vector3(0f, 0.07f, 0.36f), new Vector3(0.24f, 0.24f, 0.58f),
                         isHackJob ? new Color(0.24f, 0.38f, 0.22f) : new Color(0.32f, 0.48f, 0.28f), shader, handMount);
@@ -736,21 +908,18 @@ namespace LetThemEat.Player
                     CreatePart("GlMuzzleRing", new Vector3(0f, 0.07f, 0.66f), new Vector3(0.28f, 0.28f, 0.10f), isHackJob ? gold : gunSteel, shader, handMount, isHackJob ? 1.35f : 0f);
                     if (isHackJob)
                     {
-                        // Metal of Honor China Lake gleaming gold star side emblems!
                         CreatePart("ChinaLakeStarL", new Vector3(-0.14f, 0.07f, 0.40f), new Vector3(0.05f, 0.16f, 0.16f), gold, shader, handMount, 1.35f);
                         CreatePart("ChinaLakeStarR", new Vector3(0.14f, 0.07f, 0.40f), new Vector3(0.05f, 0.16f, 0.16f), gold, shader, handMount, 1.35f);
                     }
                     return 0.76f;
 
                 case WeaponId.FlameThrower:
-                    // Bright red cartoon pressurized fuel canister + thick brass nozzle + pilot flame (or Horde Hoover vacuum funnel!)
                     CreatePart("FlameTank", new Vector3(0f, -0.08f, 0.16f), new Vector3(0.28f, 0.26f, 0.38f),
                         isHackJob ? new Color(0.92f, 0.18f, 0.24f) : new Color(0.96f, 0.22f, 0.14f), shader, handMount);
                     CreatePart("FlameTankBand", new Vector3(0f, -0.08f, 0.16f), new Vector3(0.30f, 0.28f, 0.10f), gold, shader, handMount);
                     CreatePart("FlamePipe", new Vector3(0f, 0.06f, 0.46f), new Vector3(0.15f, 0.15f, 0.56f), gunSteel, shader, handMount);
                     if (isHackJob)
                     {
-                        // Horde Hoover: huge flaring glowing cyan vacuum-suction nozzle funnel!
                         CreatePart("HooverNozzleNeck", new Vector3(0f, 0.06f, 0.76f), new Vector3(0.26f, 0.22f, 0.16f), chrome, shader, handMount);
                         CreatePart("HooverFunnel", new Vector3(0f, 0.06f, 0.90f), new Vector3(0.42f, 0.28f, 0.18f), new Color(0.24f, 0.90f, 1.00f), shader, handMount, 1.55f);
                         return 1.02f;
@@ -759,7 +928,6 @@ namespace LetThemEat.Player
                     return 0.84f;
 
                 case WeaponId.ChastityBelt:
-                    // Comical oversized heavy chrome padlock-buckler with iron shackle & glowing aura studs
                     CreatePart("BeltLockBody", new Vector3(0f, 0.02f, 0.20f), new Vector3(0.34f, 0.34f, 0.16f), chrome, shader, handMount, 0.55f);
                     CreatePart("BeltLockArch", new Vector3(0f, 0.24f, 0.20f), new Vector3(0.24f, 0.16f, 0.10f), gunSteel, shader, handMount);
                     CreatePart("BeltKeyhole", new Vector3(0f, 0.02f, 0.29f), new Vector3(0.08f, 0.14f, 0.05f), darkSteel, shader, handMount);
@@ -787,6 +955,9 @@ namespace LetThemEat.Player
         public void TriggerArmMuzzleFlash(int armIndex, Color flashColor)
         {
             if (armIndex < 0 || armIndex >= ArmCount) return;
+            // Snappy backward weapon recoil kick (Spec 023 combat juice!)
+            _armRecoilOffsets[armIndex] = Mathf.Min(0.24f, _armRecoilOffsets[armIndex] + 0.16f);
+
             var mf = _muzzleFlashes[armIndex];
             if (mf == null) return;
 
@@ -806,208 +977,20 @@ namespace LetThemEat.Player
             if (!mf.gameObject.activeSelf) mf.gameObject.SetActive(true);
         }
 
-        private void BuildAimReticle()
-        {
-            if (_reticleVisual != null) Destroy(_reticleVisual.gameObject);
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = "TwinStickReticle";
-            Destroy(go.GetComponent<Collider>());
-            go.transform.localScale = new Vector3(0.85f, 0.08f, 0.85f);
-            var shader = ResolveToonShader();
-            var mat = CreateStyledMaterial(shader, new Color(1f, 0.85f, 0.16f), 0.9f);
-            go.GetComponent<MeshRenderer>().sharedMaterial = mat;
-            _reticleVisual = go.transform;
-        }
-
-        private static Material CreateTranslucentOverlayMaterial(Color color)
-        {
-            var shader = Shader.Find("Sprites/Default")
-                ?? Shader.Find("Universal Render Pipeline/Unlit")
-                ?? Shader.Find("Unlit/Color")
-                ?? ResolveToonShader();
-            var mat = new Material(shader);
-            mat.color = color;
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", color);
-            return mat;
-        }
-
-        private void BuildAutoConeVisual()
-        {
-            if (_autoConeRoot != null) Destroy(_autoConeRoot);
-            _autoConeRoot = new GameObject("AutoAimConeIndicator");
-
-            _autoConeMeshFilter = _autoConeRoot.AddComponent<MeshFilter>();
-            _autoConeMeshRenderer = _autoConeRoot.AddComponent<MeshRenderer>();
-            _autoConeMeshRenderer.sharedMaterial = CreateTranslucentOverlayMaterial(new Color(0.24f, 0.92f, 1.00f, 0.13f));
-            _autoConeMeshRenderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _autoConeMeshRenderer.receiveShadows = false;
-
-            var rimGo = new GameObject("AutoAimConeRim");
-            rimGo.transform.SetParent(_autoConeRoot.transform, false);
-            rimGo.transform.localPosition = new Vector3(0f, 0.015f, 0f);
-            _autoConeRimLine = rimGo.AddComponent<LineRenderer>();
-            _autoConeRimLine.useWorldSpace = false;
-            _autoConeRimLine.loop = false;
-            _autoConeRimLine.startWidth = 0.10f;
-            _autoConeRimLine.endWidth = 0.10f;
-            _autoConeRimLine.sharedMaterial = CreateTranslucentOverlayMaterial(new Color(0.32f, 0.96f, 1.00f, 0.36f));
-            _autoConeRimLine.startColor = new Color(0.32f, 0.96f, 1.00f, 0.36f);
-            _autoConeRimLine.endColor = new Color(0.32f, 0.96f, 1.00f, 0.36f);
-            _autoConeRimLine.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            _autoConeRimLine.receiveShadows = false;
-
-            _builtConeHalfAngle = -1f;
-            _builtConeRadius = -1f;
-            RebuildAutoConeGeometry(
-                ControlCfg != null ? ControlCfg.autoConeHalfAngleDeg : 90f,
-                ControlCfg != null ? ControlCfg.autoConeVisualRadius : 9.5f);
-            _autoConeRoot.SetActive(false);
-        }
-
-        private void RebuildAutoConeGeometry(float halfAngleDeg, float radius)
-        {
-            if (_autoConeMeshFilter == null || _autoConeRimLine == null) return;
-            halfAngleDeg = Mathf.Clamp(halfAngleDeg, 5f, 180f);
-            radius = Mathf.Clamp(radius, 2.5f, 22f);
-            if (Mathf.Abs(halfAngleDeg - _builtConeHalfAngle) < 0.5f && Mathf.Abs(radius - _builtConeRadius) < 0.25f)
-                return;
-
-            _builtConeHalfAngle = halfAngleDeg;
-            _builtConeRadius = radius;
-
-            const int segments = 24;
-            var verts = new Vector3[segments + 2];
-            var norms = new Vector3[segments + 2];
-            var uvs = new Vector2[segments + 2];
-            var tris = new int[segments * 3];
-
-            verts[0] = Vector3.zero;
-            norms[0] = Vector3.up;
-            uvs[0] = new Vector2(0.5f, 0.5f);
-
-            float startRad = -halfAngleDeg * Mathf.Deg2Rad;
-            float stepRad = (halfAngleDeg * 2f * Mathf.Deg2Rad) / segments;
-            for (int i = 0; i <= segments; i++)
-            {
-                float a = startRad + stepRad * i;
-                float sx = Mathf.Sin(a);
-                float cz = Mathf.Cos(a);
-                verts[i + 1] = new Vector3(sx * radius, 0f, cz * radius);
-                norms[i + 1] = Vector3.up;
-                uvs[i + 1] = new Vector2(0.5f + sx * 0.5f, 0.5f + cz * 0.5f);
-            }
-
-            for (int i = 0; i < segments; i++)
-            {
-                int t = i * 3;
-                tris[t] = 0;
-                tris[t + 1] = i + 1;
-                tris[t + 2] = i + 2;
-            }
-
-            var mesh = _autoConeMeshFilter.sharedMesh;
-            if (mesh == null)
-            {
-                mesh = new Mesh { name = "AutoAimConeMesh" };
-                _autoConeMeshFilter.sharedMesh = mesh;
-            }
-            mesh.Clear();
-            mesh.vertices = verts;
-            mesh.normals = norms;
-            mesh.uv = uvs;
-            mesh.triangles = tris;
-            mesh.RecalculateBounds();
-
-            // Rim line traces origin -> left edge -> arc -> right edge -> origin
-            _autoConeRimLine.positionCount = segments + 3;
-            _autoConeRimLine.SetPosition(0, Vector3.zero);
-            for (int i = 0; i <= segments; i++)
-            {
-                _autoConeRimLine.SetPosition(i + 1, verts[i + 1]);
-            }
-            _autoConeRimLine.SetPosition(segments + 2, Vector3.zero);
-        }
-
-        private void BuildAutoTargetRings()
-        {
-            for (int i = 0; i < _autoTargetRings.Length; i++)
-            {
-                if (_autoTargetRings[i] != null) Destroy(_autoTargetRings[i]);
-                Color ringCol = i == 0 ? new Color(1.00f, 0.84f, 0.16f, 0.92f) : new Color(0.28f, 0.94f, 1.00f, 0.88f);
-                _autoTargetRings[i] = CreateTargetRingObject($"AutoTargetRing_{i}", ringCol);
-                _autoTargetRings[i].SetActive(false);
-            }
-        }
-
-        private GameObject CreateTargetRingObject(string objName, Color col)
-        {
-            var root = new GameObject(objName);
-            var lr = root.AddComponent<LineRenderer>();
-            lr.useWorldSpace = false;
-            lr.loop = true;
-            lr.startWidth = 0.11f;
-            lr.endWidth = 0.11f;
-            lr.sharedMaterial = CreateTranslucentOverlayMaterial(col);
-            lr.startColor = col;
-            lr.endColor = col;
-            lr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-            lr.receiveShadows = false;
-
-            const int segs = 20;
-            lr.positionCount = segs;
-            for (int i = 0; i < segs; i++)
-            {
-                float a = (i / (float)segs) * Mathf.PI * 2f;
-                lr.SetPosition(i, new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a)));
-            }
-
-            // 4 crisp crosshair ticks around the target ring
-            var shader = ResolveToonShader();
-            CreatePart("TickN", new Vector3(0f, 0f, 1.18f), new Vector3(0.11f, 0.05f, 0.34f), col, shader, root.transform, 1.1f);
-            CreatePart("TickS", new Vector3(0f, 0f, -1.18f), new Vector3(0.11f, 0.05f, 0.34f), col, shader, root.transform, 1.1f);
-            CreatePart("TickE", new Vector3(1.18f, 0f, 0f), new Vector3(0.34f, 0.05f, 0.11f), col, shader, root.transform, 1.1f);
-            CreatePart("TickW", new Vector3(-1.18f, 0f, 0f), new Vector3(0.34f, 0.05f, 0.11f), col, shader, root.transform, 1.1f);
-            return root;
-        }
-
+        // Spec 023: ZERO crosshair reticle and ZERO floor auto-aim cone clutter — kept as safe no-ops for API compatibility.
         public void UpdateAutoConeVisual(float displayRange, bool visible)
         {
-            if (_autoConeRoot == null) return;
-            bool shouldShow = visible && AimMode == AimControlMode.Auto && (ControlCfg == null || ControlCfg.showAutoCone);
-            if (_autoConeRoot.activeSelf != shouldShow) _autoConeRoot.SetActive(shouldShow);
-            if (!shouldShow) return;
-
-            float halfDeg = ControlCfg != null ? ControlCfg.autoConeHalfAngleDeg : 90f;
-            float defaultVisR = ControlCfg != null ? ControlCfg.autoConeVisualRadius : 9.5f;
-            float coneR = displayRange > 0.5f ? Mathf.Clamp(displayRange, 3.6f, 14.5f) : defaultVisR;
-            RebuildAutoConeGeometry(halfDeg, coneR);
-
-            Vector3 p = transform.position;
-            _autoConeRoot.transform.position = new Vector3(p.x, p.y + 0.08f, p.z);
-            Vector3 f = FacingDirection;
-            f.y = 0f;
-            if (f.sqrMagnitude < 0.001f) f = Vector3.forward;
-            _autoConeRoot.transform.rotation = Quaternion.LookRotation(f.normalized, Vector3.up);
+            if (_autoConeRoot != null && _autoConeRoot.activeSelf) _autoConeRoot.SetActive(false);
+            if (_reticleVisual != null && _reticleVisual.gameObject.activeSelf) _reticleVisual.gameObject.SetActive(false);
         }
 
         public void UpdateAutoTargetRings(bool active0, Vector3 pos0, float rad0, bool active1, Vector3 pos1, float rad1)
         {
-            UpdateSingleTargetRing(0, active0, pos0, rad0);
-            UpdateSingleTargetRing(1, active1, pos1, rad1);
-        }
-
-        private void UpdateSingleTargetRing(int idx, bool active, Vector3 worldPos, float zombieRadius)
-        {
-            if (idx < 0 || idx >= _autoTargetRings.Length || _autoTargetRings[idx] == null) return;
-            var ring = _autoTargetRings[idx];
-            if (ring.activeSelf != active) ring.SetActive(active);
-            if (!active) return;
-
-            float pulse = 1f + 0.08f * Mathf.Sin(Time.time * 10f + idx * 1.5f);
-            float scale = Mathf.Max(0.75f, zombieRadius * 1.55f) * pulse;
-            ring.transform.position = new Vector3(worldPos.x, worldPos.y + 0.14f, worldPos.z);
-            ring.transform.localScale = new Vector3(scale, 1f, scale);
-            ring.transform.rotation = Quaternion.Euler(0f, Time.time * (idx == 0 ? 110f : -130f), 0f);
+            for (int i = 0; i < _autoTargetRings.Length; i++)
+            {
+                if (_autoTargetRings[i] != null && _autoTargetRings[i].activeSelf)
+                    _autoTargetRings[i].SetActive(false);
+            }
         }
 
         private static Vector3 SmoothRotateXZ(Vector3 current, Vector3 target, float turnSpeed, float dt)
@@ -1078,194 +1061,69 @@ namespace LetThemEat.Player
 
             SyncArmRigIfNeeded();
 
-            // Optional manual camera rotation (Q/E, LB/RB, or Right-Mouse drag) pauses auto-follow for manualOverrideHoldSec
+            // Clean 3rd-Person Mouse-Steer Camera & Facing (Spec 023):
+            // Mouse X turns BOTH player facing AND camera yaw locked directly behind the player (CameraYaw == FacingYaw,
+            // zero deadzone lag, zero rubber-banding). Mouse Y gently tilts pitch inside 20..42 deg (default 30 deg).
+            // Clean fallback steering via Q/E, LB/RB, or Gamepad Right Stick when pointer lock is not active.
             var camCfg = CameraCfg ?? new CameraConfig();
-            bool manualCamInput = false;
-            if (ControlInput.MouseRightHeld)
+            var ctrlCfg = ControlCfg ?? new ControlConfig();
+            float yawSens = ctrlCfg.mouseYawSensitivity > 0.05f ? ctrlCfg.mouseYawSensitivity : 2.4f;
+            float pitchSens = ctrlCfg.mousePitchSensitivity > 0.05f ? ctrlCfg.mousePitchSensitivity : 1.6f;
+
+            float yawDelta = 0f;
+            float pitchDelta = 0f;
+
+            bool pointerLocked = Cursor.lockState == CursorLockMode.Locked;
+            if (!ControlInput.HasFakeGamepad && (pointerLocked || ControlInput.MouseRightHeld || Mathf.Abs(ControlInput.MouseDeltaX) > 0.001f))
             {
-                CameraYaw += ControlInput.MouseDeltaX * 3.0f;
-                if (Mathf.Abs(ControlInput.MouseDeltaX) > 0.001f) manualCamInput = true;
+                yawDelta += ControlInput.MouseDeltaX * yawSens;
+                pitchDelta -= ControlInput.MouseDeltaY * pitchSens;
             }
             if (Mathf.Abs(ControlInput.CameraRotate) > 0.01f)
             {
-                CameraYaw += ControlInput.CameraRotate * 110f * dt;
-                manualCamInput = true;
+                yawDelta += ControlInput.CameraRotate * 120f * dt;
             }
-            if (manualCamInput)
+            if (ControlInput.RightStickDeflected)
             {
-                _manualCameraOverrideTimer = camCfg.manualOverrideHoldSec;
-                CameraYaw = Mathf.DeltaAngle(0f, CameraYaw);
+                yawDelta += ControlInput.RightStick.x * 165f * dt;
+                pitchDelta -= ControlInput.RightStick.y * 65f * dt;
             }
-            else if (_manualCameraOverrideTimer > 0f)
+            if (ControlInput.ArrowAiming)
             {
-                _manualCameraOverrideTimer = Mathf.Max(0f, _manualCameraOverrideTimer - dt);
+                yawDelta += ControlInput.ArrowAxes.x * 135f * dt;
+                pitchDelta -= ControlInput.ArrowAxes.y * 55f * dt;
             }
 
-            // LEFT STICK / WASD — Movement relative to camera
+            if (Mathf.Abs(yawDelta) > 0.0001f)
+            {
+                FacingYaw = Mathf.DeltaAngle(0f, FacingYaw + yawDelta);
+            }
+            CameraYaw = FacingYaw;
+            IsCameraFollowingFacing = true;
+
+            float minPitch = camCfg.pitchMinDeg > 5f ? camCfg.pitchMinDeg : 20f;
+            float maxPitch = camCfg.pitchMaxDeg > minPitch ? camCfg.pitchMaxDeg : 42f;
+            _userPitchDeg = Mathf.Clamp(_userPitchDeg + pitchDelta, minPitch, maxPitch);
+
+            // Facing & Aim cleanly follow CameraYaw / FacingYaw (NO crosshair, NO manual cursor raycast aiming!)
+            Vector3 lookFwd = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.forward;
+            Vector3 camFwd = lookFwd;
+            Vector3 camRight = Quaternion.Euler(0f, FacingYaw, 0f) * Vector3.right;
+            FacingDirection = lookFwd;
+            AimDirection = lookFwd;
+            VisualFacingDirection = lookFwd;
+            AimWorldPoint = transform.position + lookFwd * 8.0f;
+
+            // LEFT STICK / WASD — Movement strictly relative to camera facing!
             Vector2 moveAxes = ControlInput.MoveAxes;
-            Vector3 camFwd = Quaternion.Euler(0f, CameraYaw, 0f) * Vector3.forward;
-            Vector3 camRight = Quaternion.Euler(0f, CameraYaw, 0f) * Vector3.right;
             Vector3 moveInput = camFwd * moveAxes.y + camRight * moveAxes.x;
             if (moveInput.sqrMagnitude > 1f) moveInput.Normalize();
 
-            // RIGHT STICK / ARROW KEYS / MOUSE — Aim & Trigger Input
-            bool rsDeflected = ControlInput.RightStickDeflected;
-            bool arrowAiming = ControlInput.ArrowAiming;
-            bool manualTrigger = ControlInput.MouseFireHeld || ControlInput.RightTriggerHeld || arrowAiming;
+            // Holding LMB / RT fires straight ahead along facing direction (great for smashing storefront glass & shutters!)
+            bool manualTrigger = ControlInput.MouseFireHeld || ControlInput.RightTriggerHeld;
             IsManualTriggerHeld = manualTrigger;
-
-            Vector3 mouseAimDir = AimDirection;
-            Vector3 mouseWorldPt = AimWorldPoint;
-            bool hasMouseRay = false;
-            if (_cam != null && !ControlInput.HasFakeGamepad)
-            {
-                Ray ray = _cam.ScreenPointToRay(ControlInput.MousePosition);
-                Plane playerPlane = new Plane(Vector3.up, new Vector3(0f, transform.position.y + 0.8f, 0f));
-                if (playerPlane.Raycast(ray, out float enter))
-                {
-                    mouseWorldPt = ray.GetPoint(enter);
-                    Vector3 toAim = mouseWorldPt - transform.position;
-                    toAim.y = 0f;
-                    if (toAim.sqrMagnitude > 0.04f)
-                    {
-                        mouseAimDir = toAim.normalized;
-                        hasMouseRay = true;
-                    }
-                }
-            }
-
-            Vector3 explicitAimDir = AimDirection;
-            bool hasExplicitAim = false;
-            if (rsDeflected)
-            {
-                Vector2 rs = ControlInput.RightStick;
-                explicitAimDir = (camFwd * rs.y + camRight * rs.x).normalized;
-                AimWorldPoint = transform.position + explicitAimDir * 7.5f;
-                hasExplicitAim = true;
-                _hasManualAimSet = true;
-            }
-            else if (arrowAiming)
-            {
-                Vector2 ar = ControlInput.ArrowAxes;
-                explicitAimDir = (camFwd * ar.y + camRight * ar.x).normalized;
-                AimWorldPoint = transform.position + explicitAimDir * 7.5f;
-                hasExplicitAim = true;
-                _hasManualAimSet = true;
-            }
-            else if (hasMouseRay)
-            {
-                AimWorldPoint = mouseWorldPt;
-                explicitAimDir = mouseAimDir;
-                if (AimMode == AimControlMode.Manual)
-                {
-                    hasExplicitAim = true;
-                    _hasManualAimSet = true;
-                }
-                else if (manualTrigger && (ControlInput.MouseFireHeld || ControlInput.MouseMoved))
-                {
-                    hasExplicitAim = true;
-                }
-            }
-
-            float faceSmooth = ControlCfg != null ? ControlCfg.facingTurnSmooth : 14f;
-
-            if (AimMode == AimControlMode.Auto)
-            {
-                // AUTO AIM: facing = smoothed last non-zero move dir, overridden whenever aim input is given
-                // (RS deflected, arrow keys, or mouse while holding manual fire).
-                IsManualOverrideActive = manualTrigger;
-
-                if (rsDeflected || arrowAiming || (IsManualOverrideActive && hasMouseRay))
-                {
-                    AimDirection = explicitAimDir;
-                    FacingDirection = SmoothRotateXZ(FacingDirection, explicitAimDir, faceSmooth * 1.8f, dt);
-                    VisualFacingDirection = AimDirection;
-                }
-                else
-                {
-                    if (moveInput.sqrMagnitude > 0.01f)
-                    {
-                        FacingDirection = SmoothRotateXZ(FacingDirection, moveInput.normalized, faceSmooth, dt);
-                    }
-                    AimDirection = FacingDirection;
-                    if (IsManualOverrideActive)
-                    {
-                        VisualFacingDirection = AimDirection;
-                    }
-                }
-
-                // In Auto mode, IsFiring represents manual trigger override; WeaponSystem auto-fires targets in 180° cone!
-                IsFiring = IsManualOverrideActive;
-            }
-            else
-            {
-                // MANUAL TWIN-STICK: independent aim (never depends on movement) + trigger fire or optional Auto-Fire!
-                IsManualOverrideActive = false;
-                if (hasExplicitAim)
-                {
-                    AimDirection = explicitAimDir;
-                }
-                FacingDirection = AimDirection;
-                VisualFacingDirection = AimDirection;
-
-                bool autoPull = ManualAutoFire && (rsDeflected || arrowAiming || ControlInput.MouseMoved || _hasManualAimSet);
-                IsFiring = manualTrigger || autoPull;
-            }
-
-            // Smooth Look-Direction Follow Camera Orbit (Spec 022):
-            // Smoothly orbits CameraYaw behind the player's LOOK / AIM direction (NOT erratic WASD strafing!)
-            // with a soft 18 deg angular deadzone, calm critically-damped follow (lookFollowSpeed = 1.65,
-            // hard-clamped max angular rate <= 1.9 rad/s), and Q/E/LB/RB/RMB 2.0s manual override hold!
-            Vector3 flatFacing = new Vector3(FacingDirection.x, 0f, FacingDirection.z);
-            if (flatFacing.sqrMagnitude < 0.0001f) flatFacing = Vector3.forward;
-            else flatFacing.Normalize();
-            FacingYaw = Mathf.Atan2(flatFacing.x, flatFacing.z) * Mathf.Rad2Deg;
-
-            IsCameraFollowingFacing = false;
-            bool followLookEnabled = camCfg.cameraFollowLook || camCfg.cameraFollowFacing;
-            if (followLookEnabled && _manualCameraOverrideTimer <= 0f)
-            {
-                Vector3 desiredLookDir = Vector3.zero;
-                bool hasExplicitLook = AimMode == AimControlMode.Manual || rsDeflected || arrowAiming || IsManualOverrideActive;
-
-                if (hasExplicitLook)
-                {
-                    Vector3 aimFlat = new Vector3(AimDirection.x, 0f, AimDirection.z);
-                    if (aimFlat.sqrMagnitude > 0.001f) desiredLookDir = aimFlat.normalized;
-                }
-                else
-                {
-                    // Auto-Aim without manual aim override: follow player's smooth look/facing direction
-                    // (ignore pure backpedal so backing away from a horde never whips the camera!)
-                    if (Vector3.Dot(flatFacing, camFwd) >= camCfg.backpedalDotThreshold)
-                    {
-                        desiredLookDir = flatFacing;
-                    }
-                }
-
-                if (desiredLookDir.sqrMagnitude > 0.001f)
-                {
-                    float targetYaw = Mathf.Atan2(desiredLookDir.x, desiredLookDir.z) * Mathf.Rad2Deg;
-                    float signedDelta = Mathf.DeltaAngle(CameraYaw, targetYaw);
-                    float absDelta = Mathf.Abs(signedDelta);
-                    float deadzoneDeg = Mathf.Max(0f, camCfg.lookFollowDeadzoneDeg);
-
-                    if (absDelta > deadzoneDeg)
-                    {
-                        float excessDeg = absDelta - deadzoneDeg;
-                        float effectiveDelta = Mathf.Sign(signedDelta) * excessDeg;
-                        float followSpeed = Mathf.Max(0.1f, camCfg.lookFollowSpeed > 0.05f ? camCfg.lookFollowSpeed : camCfg.facingFollowSpeed);
-                        float safeStepDt = Mathf.Max(0.001f, dt);
-                        float alpha = 1f - Mathf.Exp(-followSpeed * safeStepDt);
-                        float stepDeg = effectiveDelta * alpha;
-                        float maxRadPerSec = Mathf.Clamp(camCfg.lookFollowMaxRadPerSec > 0.1f ? camCfg.lookFollowMaxRadPerSec : 1.9f, 0.2f, 1.9f);
-                        float maxStepDeg = maxRadPerSec * Mathf.Rad2Deg * safeStepDt;
-                        stepDeg = Mathf.Clamp(stepDeg, -maxStepDeg, maxStepDeg);
-                        CameraYaw = Mathf.DeltaAngle(0f, CameraYaw + stepDeg);
-                        IsCameraFollowingFacing = true;
-                    }
-                }
-            }
+            IsManualOverrideActive = manualTrigger;
+            IsFiring = manualTrigger;
 
             // Update independent cartoon starburst muzzle flashes across all active arms
             for (int a = 0; a < ArmCount; a++)
@@ -1286,17 +1144,10 @@ namespace LetThemEat.Player
                 }
             }
 
-            // Show manual twin-stick reticle in Manual mode or during Auto manual override; hide in pure Auto mode
-            if (_reticleVisual != null)
+            // Spec 023: Never display crosshair reticle or floor aim-cone clutter
+            if (_reticleVisual != null && _reticleVisual.gameObject.activeSelf)
             {
-                bool showReticle = AimMode == AimControlMode.Manual || IsManualOverrideActive;
-                if (_reticleVisual.gameObject.activeSelf != showReticle)
-                    _reticleVisual.gameObject.SetActive(showReticle);
-                if (showReticle)
-                {
-                    _reticleVisual.position = new Vector3(AimWorldPoint.x, transform.position.y + 0.15f, AimWorldPoint.z);
-                    _reticleVisual.Rotate(0f, 180f * dt, 0f);
-                }
+                _reticleVisual.gameObject.SetActive(false);
             }
 
             // Skater Tina momentum passive
@@ -1546,6 +1397,18 @@ namespace LetThemEat.Player
                     }
                 }
                 pivot.localRotation = Quaternion.Slerp(pivot.localRotation, desiredLocal, Mathf.Clamp01(22f * dt));
+
+                // Smooth spring-back weapon recoil kick along local -Z
+                if (_armRecoilOffsets[a] > 0.0005f)
+                {
+                    _armRecoilOffsets[a] = Mathf.MoveTowards(_armRecoilOffsets[a], 0f, dt * 1.45f);
+                }
+                else
+                {
+                    _armRecoilOffsets[a] = 0f;
+                }
+                Vector3 basePos = _armBaseLocalPos[a];
+                pivot.localPosition = new Vector3(basePos.x, basePos.y, basePos.z - _armRecoilOffsets[a]);
             }
 
             if (IsMountedOnSegway)
@@ -1561,7 +1424,7 @@ namespace LetThemEat.Player
                 _visualRoot.localScale = IsSliding ? new Vector3(1.15f, 0.62f, 1.2f) : Vector3.one;
             }
 
-            // Rock-Steady Aim-Pointing Camera with zero Floor-1 height-pumping & zero-occlusion checks (spec 020)
+            // Clean 3rd-Person Mouse-Steer Camera (Spec 023): rock-steady below Floor2Y = 14.5 with zero height pumping!
             UpdateDynamicCamera(dt, flatSpeed);
         }
 
@@ -1576,13 +1439,16 @@ namespace LetThemEat.Player
             bool onFloor2 = pos.y >= floor2Y - cfg.floor2PlayerThresholdOffset;
             float maxUnder2FY = floor2Y - cfg.under2FMaxHeightOffset;
 
-            // ROCK-STEADY HEIGHT EVERYWHERE ON FLOOR 1 (Grand Court, corridors, under 2F walkways, & stores!)
-            // With Floor2Y = 14.5, steady camY = 11.2 stays cleanly below Floor 2 everywhere -> ZERO height-pumping!
-            float steadyFloor1Y = Mathf.Min(cfg.atriumTargetY, maxUnder2FY);
-            float targetPitch = cfg.atriumPitchDeg;
+            float minPitch = cfg.pitchMinDeg > 5f ? cfg.pitchMinDeg : 20f;
+            float maxPitch = cfg.pitchMaxDeg > minPitch ? cfg.pitchMaxDeg : 42f;
+            float targetPitch = Mathf.Clamp(_userPitchDeg, minPitch, maxPitch);
             float targetDist = cfg.atriumDist;
+
+            // Compute gentle pitch-modulated height while keeping Floor 1 strictly rock-steady below Floor2Y = 14.5!
+            float pitchOffsetY = Mathf.Sin(targetPitch * Mathf.Deg2Rad) * targetDist * 0.52f + 1.95f;
+            float steadyFloor1Y = Mathf.Min(Mathf.Lerp(cfg.atriumTargetY, pitchOffsetY, 0.45f), maxUnder2FY);
             float targetCamY = onFloor2
-                ? Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY)
+                ? Mathf.Min(floor2Y + Mathf.Lerp(cfg.floor2HeightAboveDeck, pitchOffsetY, 0.45f), roofLimitY)
                 : steadyFloor1Y;
 
             // Smoothly elevate ONLY while climbing an escalator from Floor 1 toward Floor 2
@@ -1590,7 +1456,6 @@ namespace LetThemEat.Player
             {
                 float climbSpan = Mathf.Max(0.5f, (floor2Y - cfg.floor2PlayerThresholdOffset) - 1.8f);
                 float climbT = Mathf.Clamp01((pos.y - 1.8f) / climbSpan);
-                targetPitch = Mathf.Lerp(targetPitch, cfg.floor2PitchDeg, climbT);
                 targetDist = Mathf.Lerp(targetDist, cfg.floor2Dist, climbT);
                 targetCamY = Mathf.Lerp(steadyFloor1Y, Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY), climbT);
             }
@@ -1602,25 +1467,13 @@ namespace LetThemEat.Player
                 targetDist += cfg.segwayZoomOutDist * speedFrac;
             }
 
-            // Smooth AIM LOOK-AHEAD: pans look target smoothly ahead toward where the player is pointing/aiming (<= 3.8u)
-            // without spinning yaw!
-            Vector3 aimPointDir = (AimMode == AimControlMode.Manual || IsManualOverrideActive)
-                ? AimDirection
-                : (VisualFacingDirection.sqrMagnitude > 0.01f ? VisualFacingDirection : FacingDirection);
-            aimPointDir.y = 0f;
-            float aimMax = Mathf.Clamp(cfg.aimLookAheadMax, 0f, 5.5f);
-            Vector3 desiredAimLook = Vector3.zero;
-            if (aimPointDir.sqrMagnitude > 0.001f && aimMax > 0.01f)
-            {
-                Vector3 aimNorm = aimPointDir.normalized;
-                float weight = 1.0f;
-                if (AimMode == AimControlMode.Manual && !ControlInput.RightStickDeflected && !ControlInput.ArrowAiming)
-                {
-                    float mouseDist = new Vector2(AimWorldPoint.x - pos.x, AimWorldPoint.z - pos.z).magnitude;
-                    weight = Mathf.Clamp(mouseDist / 8.0f, 0.35f, 1.0f);
-                }
-                desiredAimLook = aimNorm * (aimMax * weight);
-            }
+            // Clean forward look-ahead (~2.0u) straight down the mall corridor along player facing!
+            Vector3 lookFwd = FacingDirection;
+            lookFwd.y = 0f;
+            if (lookFwd.sqrMagnitude < 0.001f) lookFwd = Vector3.forward;
+            else lookFwd.Normalize();
+            float aimMax = Mathf.Clamp(cfg.aimLookAheadMax, 0f, 4.0f);
+            Vector3 desiredAimLook = lookFwd * aimMax;
 
             float safeDt = Mathf.Max(0.001f, dt);
             float aimAlpha = 1f - Mathf.Exp(-Mathf.Max(0.5f, cfg.aimLookDamp) * safeDt);

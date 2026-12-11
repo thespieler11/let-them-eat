@@ -183,6 +183,7 @@ namespace LetThemEat.Horde
         public float StageSpeedMult => ActiveBiome != null ? ActiveBiome.zombieSpeedMult : 1.0f;
 
         public event Action<Vector3, int, bool> OnZombieKilled; // pos, xpValue, isBoss
+        public event Action<Vector3, float, bool> OnDamageDealt; // hitPos, damage, isCrit
         public event Action<Vector3, string> OnBossCrateDropped;
         public event Action<Vector3, string, int> OnStageBossDefeated; // pos, bossName, stageIndex
         public event Action<string> OnAnnouncement;
@@ -206,8 +207,8 @@ namespace LetThemEat.Horde
         private Material _mastermindAuraMat;
         private readonly Matrix4x4[] _bodyMatrices = new Matrix4x4[1023];
         private readonly Vector4[] _bodyColors = new Vector4[1023];
-        private readonly Matrix4x4[] _bossMatrices = new Matrix4x4[64];
-        private readonly Vector4[] _bossColors = new Vector4[64];
+        private readonly Matrix4x4[] _bossMatrices = new Matrix4x4[256];
+        private readonly Vector4[] _bossColors = new Vector4[256];
         private readonly Matrix4x4[] _mastermindMatrices = new Matrix4x4[32];
         private readonly Vector4[] _mastermindColors = new Vector4[32];
         private MaterialPropertyBlock _bodyMpb;
@@ -764,9 +765,10 @@ namespace LetThemEat.Horde
             _splatMesh = tmpCyl.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmpCyl);
 
-            // Extract real KayKit CC0 undead meshes (Skeleton_Minion for horde, Skeleton_Warrior for Minibosses)
-            _zombieMesh = ExtractNormalizedCC0ZombieMesh("Models/Zombies/Skeleton_Minion", 1.92f);
-            _bossZombieMesh = ExtractNormalizedCC0ZombieMesh("Models/Zombies/Skeleton_Warrior", 2.08f);
+            // Extract real Quaternius CC0 zombie meshes (Spec 023):
+            // ZombieSmooth for regular shamblers/lurchers, Zombie for Brutes, Minibosses, Masterminds & Stage Bosses!
+            _zombieMesh = ExtractNormalizedCC0ZombieMesh("Models/Zombies/ZombieSmooth", 1.88f);
+            _bossZombieMesh = ExtractNormalizedCC0ZombieMesh("Models/Zombies/Zombie", 2.04f);
             IsUsingCC0ZombieModels = _zombieMesh != null || _bossZombieMesh != null;
 
             if (_zombieMesh == null) _zombieMesh = BuildSmoothZombieFallbackMesh(isBoss: false);
@@ -777,11 +779,11 @@ namespace LetThemEat.Horde
             var shader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _instancedMat = new Material(shader);
             _instancedMat.enableInstancing = true;
-            Texture2D skelTex = Resources.Load<Texture2D>("Models/Zombies/skeleton_texture");
-            if (skelTex != null)
+            Texture2D zombieTex = Resources.Load<Texture2D>("Models/Zombies/ZombieTexture");
+            if (zombieTex != null)
             {
-                if (_instancedMat.HasProperty("_BaseMap")) _instancedMat.SetTexture("_BaseMap", skelTex);
-                if (_instancedMat.HasProperty("_MainTex")) _instancedMat.SetTexture("_MainTex", skelTex);
+                if (_instancedMat.HasProperty("_BaseMap")) _instancedMat.SetTexture("_BaseMap", zombieTex);
+                if (_instancedMat.HasProperty("_MainTex")) _instancedMat.SetTexture("_MainTex", zombieTex);
             }
 
             var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? shader;
@@ -1095,13 +1097,13 @@ namespace LetThemEat.Horde
             switch (kind)
             {
                 case ZombieKind.MallCop:
-                    z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
+                    z.MaxHp = 84f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
                     break;
                 case ZombieKind.Jogger:
-                    z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
+                    z.MaxHp = 22f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
                     break;
                 default:
-                    z.MaxHp = 26f * hpScale; z.Radius = 0.52f; z.Damage = 10f * dmgMult; z.Scale = 1.0f;
+                    z.MaxHp = 32f * hpScale; z.Radius = 0.52f; z.Damage = 10f * dmgMult; z.Scale = 1.0f;
                     break;
             }
             z.Hp = z.MaxHp;
@@ -1186,19 +1188,19 @@ namespace LetThemEat.Horde
             switch (kind)
             {
                 case ZombieKind.Shambler:
-                    z.MaxHp = 26f * hpScale; z.Radius = 0.52f; z.Damage = 10f * dmgMult; z.Scale = 1.0f;
+                    z.MaxHp = 32f * hpScale; z.Radius = 0.52f; z.Damage = 10f * dmgMult; z.Scale = 1.0f;
                     z.BodyColor = PickRetroMallCloth();
                     break;
                 case ZombieKind.Jogger:
-                    z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
+                    z.MaxHp = 22f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
                     z.BodyColor = new Color(0.56f, 0.22f, 0.28f); // Grounded burgundy retro windbreaker
                     break;
                 case ZombieKind.MallCop:
-                    z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
+                    z.MaxHp = 84f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
                     z.BodyColor = new Color(0.18f, 0.26f, 0.44f); // Navy mall cop uniform
                     break;
                 case ZombieKind.AnkleBiter:
-                    z.MaxHp = 14f * hpScale; z.Radius = 0.38f; z.Damage = 7f * dmgMult; z.Scale = 0.68f;
+                    z.MaxHp = 16f * hpScale; z.Radius = 0.38f; z.Damage = 7f * dmgMult; z.Scale = 0.68f;
                     z.BodyColor = new Color(0.62f, 0.48f, 0.22f); // Faded mustard mall hoodie
                     break;
             }
@@ -1612,15 +1614,15 @@ namespace LetThemEat.Horde
                 switch (kind)
                 {
                     case ZombieKind.MallCop:
-                        z.MaxHp = 78f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
+                        z.MaxHp = 84f * hpScale; z.Radius = 0.72f; z.Damage = 16f * dmgMult; z.Scale = 1.32f;
                         z.BodyColor = new Color(0.18f, 0.26f, 0.44f); // Navy mall cop uniform
                         break;
                     case ZombieKind.Jogger:
-                        z.MaxHp = 18f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
+                        z.MaxHp = 22f * hpScale; z.Radius = 0.45f; z.Damage = 8f * dmgMult; z.Scale = 0.92f;
                         z.BodyColor = new Color(0.56f, 0.22f, 0.28f); // Burgundy retro tracksuit
                         break;
                     default:
-                        z.MaxHp = 14f * hpScale; z.Radius = 0.38f; z.Damage = 7f * dmgMult; z.Scale = 0.68f;
+                        z.MaxHp = 16f * hpScale; z.Radius = 0.38f; z.Damage = 7f * dmgMult; z.Scale = 0.68f;
                         z.BodyColor = new Color(0.62f, 0.48f, 0.22f); // Faded mustard mall hoodie
                         break;
                 }
@@ -2320,6 +2322,7 @@ namespace LetThemEat.Horde
 
             // Directional juicy crimson blood droplet burst & directional floor splatter streak behind the zombie!
             Vector3 hitOrigin = z.Position + Vector3.up * (0.95f * z.Scale);
+            OnDamageDealt?.Invoke(hitOrigin + Vector3.up * 0.55f, dmg, isCrit);
             SpawnBloodBurst(hitOrigin, impactDir * Mathf.Max(5.5f, knockImpulse.magnitude), isCrit ? 9 : 5);
             if (UnityEngine.Random.value < 0.46f)
             {
@@ -2351,6 +2354,7 @@ namespace LetThemEat.Horde
                 AliveCount--;
                 _stats.Kills++;
                 AudioSynth.Instance?.PlaySplat();
+                AudioSynth.Instance?.PlayKillCombo(isCrit, wasBoss || wasStageBoss || wasMastermind);
 
                 // Big directional crimson blood fountain + organic multi-lobe oozing puddle + directional impact streaks!
                 SpawnBloodBurst(deathPos + Vector3.up * (0.95f * deathScale), impactDir * Mathf.Max(7.5f, knockImpulse.magnitude * 1.2f), wasBoss ? 22 : 13);
@@ -2914,7 +2918,7 @@ namespace LetThemEat.Horde
                         mastermindBatch = 0;
                     }
                 }
-                else if (z.IsBoss)
+                else if (z.IsBoss || z.Kind == ZombieKind.MallCop)
                 {
                     _bossMatrices[bossBatch] = Matrix4x4.TRS(rootPos, rot, unitScale);
                     _bossColors[bossBatch] = finalCol;

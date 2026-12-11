@@ -32,6 +32,7 @@ namespace LetThemEat.Core
         public static bool MouseRightHeld { get; private set; }
         public static Vector2 MousePosition { get; private set; }
         public static float MouseDeltaX { get; private set; }
+        public static float MouseDeltaY { get; private set; }
         public static bool MouseMoved { get; private set; }
         public static float CameraRotate { get; private set; }
 
@@ -96,6 +97,7 @@ namespace LetThemEat.Core
             bool mouseRight = false;
             Vector2 mousePos = _prevMousePos;
             float mouseDeltaX = 0f;
+            float mouseDeltaY = 0f;
             float camRot = 0f;
             bool hopDown = false;
             bool slideHeld = false;
@@ -133,7 +135,9 @@ namespace LetThemEat.Core
                 mouseFire = mouse.leftButton.isPressed;
                 mouseRight = mouse.rightButton.isPressed;
                 mousePos = mouse.position.ReadValue();
-                mouseDeltaX = mouse.delta.ReadValue().x * 0.12f;
+                Vector2 mDelta = mouse.delta.ReadValue();
+                mouseDeltaX = mDelta.x * 0.12f;
+                mouseDeltaY = mDelta.y * 0.12f;
             }
 #else
             kbMoveX = (Input.GetKey(KeyCode.D) ? 1f : 0f) - (Input.GetKey(KeyCode.A) ? 1f : 0f);
@@ -147,6 +151,7 @@ namespace LetThemEat.Core
             mouseRight = Input.GetMouseButton(1);
             mousePos = Input.mousePosition;
             if (TryReadAxis("Mouse X", out float mx)) mouseDeltaX = mx;
+            if (TryReadAxis("Mouse Y", out float my)) mouseDeltaY = my;
 
             hopDown = Input.GetKeyDown(KeyCode.Space);
             slideHeld = Input.GetKey(KeyCode.LeftControl) || Input.GetKey(KeyCode.LeftShift);
@@ -163,7 +168,7 @@ namespace LetThemEat.Core
             ArrowAxes = new Vector2(arrowX, arrowY);
             ArrowAiming = Mathf.Abs(arrowX) > 0.1f || Mathf.Abs(arrowY) > 0.1f;
 
-            bool mouseMoved = _hasPrevMousePos && (mousePos - _prevMousePos).sqrMagnitude > 2.25f;
+            bool mouseMoved = _hasPrevMousePos && ((mousePos - _prevMousePos).sqrMagnitude > 2.25f || Mathf.Abs(mouseDeltaX) > 0.001f || Mathf.Abs(mouseDeltaY) > 0.001f);
             _prevMousePos = mousePos;
             _hasPrevMousePos = true;
 
@@ -171,6 +176,7 @@ namespace LetThemEat.Core
             MouseRightHeld = mouseRight;
             MousePosition = mousePos;
             MouseDeltaX = mouseDeltaX;
+            MouseDeltaY = mouseDeltaY;
             MouseMoved = mouseMoved;
 
             // --- Gamepad (Fake override -> New Input System -> Legacy Input Manager fallback) ---

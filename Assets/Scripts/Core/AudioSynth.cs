@@ -42,6 +42,7 @@ namespace LetThemEat.Core
         private AudioClip _victoryFanfareClip;
         private AudioClip _bossShockwaveClip;
         private AudioClip _glassShatterClip;
+        private AudioClip _killComboClip;
         private AudioSource _segwayHumSource;
         private float _lastXpTime;
         private float _lastCoinClinkTime;
@@ -52,6 +53,14 @@ namespace LetThemEat.Core
         private float _lastSegwayRamTime;
         private float _lastPropClatterTime;
         private float _lastGlassShatterTime;
+        private float _lastKillComboTime;
+        private int _killComboStep;
+
+        private static readonly float[] KillComboPentatonicPitches =
+        {
+            1.000f, 1.122f, 1.260f, 1.498f, 1.682f,
+            2.000f, 2.245f, 2.520f
+        };
 
         private void Awake()
         {
@@ -91,6 +100,7 @@ namespace LetThemEat.Core
             _victoryFanfareClip = MakeArpeggio(new[] { 523.25f, 659.25f, 783.99f, 1046.5f, 783.99f, 1046.5f, 1318.5f }, 0.11f, 0.62f);
             _bossShockwaveClip = MakeNoiseBurst(0.36f, 0.92f, 68f);
             _glassShatterClip = MakeGlassShatter(0.38f, 0.86f);
+            _killComboClip = MakeKillComboPop(0.11f, 0.42f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -271,6 +281,32 @@ namespace LetThemEat.Core
             _lastGlassShatterTime = Time.unscaledTime;
             _source.pitch = UnityEngine.Random.Range(0.92f, 1.18f);
             _source.PlayOneShot(_glassShatterClip, 0.74f);
+        }
+
+        public void PlayKillCombo(bool isCrit = false, bool isBoss = false)
+        {
+            if (_killComboClip == null || _source == null) return;
+            float now = Time.unscaledTime;
+            if (now - _lastKillComboTime > 1.45f)
+            {
+                _killComboStep = 0;
+            }
+            else if (now - _lastKillComboTime >= 0.045f)
+            {
+                _killComboStep = Mathf.Min(KillComboPentatonicPitches.Length - 1, _killComboStep + 1);
+            }
+            else
+            {
+                return;
+            }
+            _lastKillComboTime = now;
+
+            float basePitch = KillComboPentatonicPitches[_killComboStep];
+            if (isCrit) basePitch *= 1.12f;
+            if (isBoss) basePitch *= 0.85f;
+            _source.pitch = Mathf.Clamp(basePitch, 0.75f, 2.65f);
+            float vol = isBoss ? 0.52f : (isCrit ? 0.36f : 0.24f);
+            _source.PlayOneShot(_killComboClip, vol);
         }
 
         public void UpdateSegwayHum(bool mounted, float speedRatio, float dt)
@@ -908,6 +944,28 @@ namespace LetThemEat.Core
             }
 
             var clip = AudioClip.Create("glass_shatter", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeKillComboPop(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float f1 = Mathf.Lerp(523.25f, 659.25f, Mathf.Pow(t, 0.45f));
+                p1 += 2f * Mathf.PI * f1 / sr;
+                p2 += 2f * Mathf.PI * (f1 * 1.5f) / sr;
+                p3 += 2f * Mathf.PI * (f1 * 2.0f) / sr;
+                float env = Mathf.Clamp01(t / 0.015f) * Mathf.Pow(1f - t, 1.9f);
+                float chime = Mathf.Sin(p1) * 0.62f + Mathf.Sin(p2) * 0.24f + Mathf.Sin(p3) * 0.14f;
+                data[i] = Mathf.Clamp(chime * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("kill_combo_pop", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

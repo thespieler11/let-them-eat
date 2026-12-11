@@ -316,13 +316,21 @@ namespace LetThemEat.Data
     {
         public AimControlMode defaultAimMode = AimControlMode.Auto;
         public bool defaultManualAutoFire = false;
+        public bool mouseSteerOnly = true;
+        public bool hasCrosshair = false;
+        public bool autoFireCone = true;
         public float autoConeHalfAngleDeg = 90f;
         public bool autoSpreadTargets = true;
         public float triggerThreshold = 0.3f;
         public float aimDeadzone = 0.25f;
-        public bool showAutoCone = true;
-        public float facingTurnSmooth = 14f;
+        public bool showAutoCone = false;
+        public float facingTurnSmooth = 16f;
         public float autoConeVisualRadius = 9.5f;
+        public float mouseYawSensitivity = 2.4f;
+        public float mousePitchSensitivity = 1.6f;
+        public float pitchMinDeg = 20f;
+        public float pitchMaxDeg = 42f;
+        public float defaultPitchDeg = 30f;
     }
 
     public struct FakeGamepadState
@@ -436,55 +444,59 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
-    /// Smooth Look-Direction Follow Camera configuration (spec 022).
-    /// Smoothly orbits CameraYaw behind the player's LOOK / AIM direction (NOT erratic WASD strafing!)
-    /// with a soft 18 deg angular deadzone, calm critically-damped follow (lookFollowSpeed = 1.65,
-    /// max angular rate <= 1.9 rad/s), comfortable angled framing (camY = 10.4, pitch = 31 deg, dist = 17.5,
-    /// gentle 2.2u forward look-ahead) staying cleanly below Floor2Y = 14.5 on Floor 1 with zero height bobbing.
+    /// Clean 3rd-Person Mouse-Steer Camera configuration (Spec 023).
+    /// Mouse X turns BOTH player facing AND camera yaw locked behind the player (CameraYaw == FacingYaw,
+    /// zero deadzone lag, zero wobble). Mouse Y gently tilts pitch inside 20..42 deg (default 30 deg).
+    /// Floor 1 stays rock-steady below Floor2Y = 14.5 (camY = 10.2, dist = 16.5, forward look-ahead = 2.0u).
     /// </summary>
     [Serializable]
     public class CameraConfig
     {
         // Floor 1 unified rock-steady framing (comfortably below Floor2Y = 14.5 everywhere!)
-        public float under2FMaxHeightOffset = 2.0f;
-        public float under2FTargetY = 10.4f;
-        public float under2FPitchDeg = 31f;
-        public float under2FDist = 17.5f;
+        public float under2FMaxHeightOffset = 2.2f;
+        public float under2FTargetY = 10.2f;
+        public float under2FPitchDeg = 30f;
+        public float under2FDist = 16.5f;
 
         // Open Grand Court atrium (matches Floor 1 rock-steady height -> ZERO vertical bobbing!)
-        public float atriumTargetY = 10.4f;
-        public float atriumPitchDeg = 31f;
-        public float atriumDist = 17.5f;
+        public float atriumTargetY = 10.2f;
+        public float atriumPitchDeg = 30f;
+        public float atriumDist = 16.5f;
 
         // Floor 2 mezzanine elevated view (smoothly rises by Floor2Y only on escalators/2F)
-        public float floor2HeightAboveDeck = 10.4f;
-        public float floor2PitchDeg = 31f;
-        public float floor2Dist = 17.5f;
+        public float floor2HeightAboveDeck = 10.2f;
+        public float floor2PitchDeg = 30f;
+        public float floor2Dist = 16.5f;
         public float floor2PlayerThresholdOffset = 1.5f;
 
-        // Smooth Look-Direction Follow Camera (spec 022) + Q/E/LB/RB/RMB 2.0s manual override
+        // Mouse-steer pitch window (Spec 023: 20..42 deg, default 30 deg)
+        public float pitchMinDeg = 20f;
+        public float pitchMaxDeg = 42f;
+        public float defaultPitchDeg = 30f;
+
+        // Direct Mouse-Steer locked behind player (CameraYaw == FacingYaw, zero deadzone lag!)
         public bool cameraFollowLook = true;
         public bool cameraFollowFacing = true;
-        public float lookFollowSpeed = 1.65f;
-        public float lookFollowMaxRadPerSec = 1.9f;
-        public float lookFollowDeadzoneDeg = 18f;
-        public float facingFollowSpeed = 1.65f;
-        public float backpedalDotThreshold = -0.55f;
-        public float manualOverrideHoldSec = 2.0f;
+        public float lookFollowSpeed = 12.0f;
+        public float lookFollowMaxRadPerSec = 12.0f;
+        public float lookFollowDeadzoneDeg = 0f;
+        public float facingFollowSpeed = 12.0f;
+        public float backpedalDotThreshold = -1.0f;
+        public float manualOverrideHoldSec = 0f;
         public float facingMoveMinMag = 0.15f;
 
-        // Gentle forward look-ahead along look/aim direction (~2.2u)
-        public float aimLookAheadMax = 2.2f;
-        public float aimLookDamp = 4.2f;
+        // Clean forward look-ahead down the mall corridor (~2.0u)
+        public float aimLookAheadMax = 2.0f;
+        public float aimLookDamp = 8.0f;
 
-        // Calm, steady exponential damping
-        public float posSmoothRate = 6.5f;
-        public float heightSmoothRate = 3.2f;
-        public float pitchSmoothRate = 3.2f;
-        public float distSmoothRate = 3.2f;
-        public float velocityLeadMax = 0.40f;
-        public float velocityLeadScale = 0.04f;
-        public float velocityLeadSmooth = 3.2f;
+        // Calm, responsive exponential damping
+        public float posSmoothRate = 10.0f;
+        public float heightSmoothRate = 4.2f;
+        public float pitchSmoothRate = 8.0f;
+        public float distSmoothRate = 4.2f;
+        public float velocityLeadMax = 0.35f;
+        public float velocityLeadScale = 0.03f;
+        public float velocityLeadSmooth = 4.0f;
         public float segwayZoomOutDist = 2.0f;
         public float wallPullbackMargin = 0.85f;
         public float minPullbackDist = 4.5f;
@@ -896,6 +908,70 @@ namespace LetThemEat.Data
         public int MinCatalystLevel;
         public int GunsGoroWeaponLevel;
         public int GunsGoroCatalystLevel;
+    }
+
+    // --- Spec 023 Debug & Parity State Structs ---
+    public struct ModelManifestDebugState
+    {
+        public string Source;
+        public int Survivors;
+        public int Zombies;
+        public int Weapons;
+        public int Props;
+        public int PropsPlacedInMall;
+        public string[] SurvivorPaths;
+        public string[] ZombiePaths;
+        public string[] WeaponPaths;
+        public string[] PropPaths;
+    }
+
+    public struct ControlModeDebugState
+    {
+        public bool MouseSteerOnly;
+        public bool HasCrosshair;
+        public bool AutoFireCone;
+        public bool CursorLocked;
+        public float CameraYaw;
+        public float FacingYaw;
+        public float CameraPitch;
+    }
+
+    public struct StoreThemesDebugState
+    {
+        public int Bookstore;
+        public int GunStore;
+        public int SearsAnchor;
+        public int ClothingStore;
+        public int ShoeStore;
+        public int SportsStore;
+        public int GamesStore;
+        public int MusicStore;
+        public int ToyStore;
+        public int Pharmacy;
+        public int UniqueThemeCount;
+        public int TotalThemedStores;
+        public Dictionary<string, int> Counts;
+    }
+
+    public struct BalanceSimulationDebugState
+    {
+        public float EarlyShamblerHp;
+        public float EarlyShamblerTtkSec;
+        public float Level2TimeSec;
+        public int Stage1EndLevel;
+        public int Stage1HackJobs;
+        public int Stage2EndLevel;
+        public int Stage2HackJobs;
+        public int Stage3EndLevel;
+        public int Stage3HackJobs;
+        public int Stage4EndLevel;
+        public int Stage4HackJobs;
+        public float Stage1BossTtkSec;
+        public float Stage2BossTtkSec;
+        public float Stage3BossTtkSec;
+        public float Stage4BossTtkSec;
+        public bool AllTargetsMet;
+        public string Summary;
     }
 }
 
