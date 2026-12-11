@@ -49,18 +49,41 @@ namespace LetThemEat.Player
         public string LastFallDamageText { get; private set; } = "";
         public float LastFallDamageTimer { get; private set; }
 
-        // Mall Cop Segway mount state (world vehicle — never takes a weapon/item slot)
+        // Mall Cop Segway mount state & real-world momentum/wide-arc gyro dynamics (Spec 024)
         public bool IsMountedOnSegway { get; private set; }
-        public float SegwaySpeedMult { get; private set; } = 1f;
-        public float SegwayAccel { get; private set; } = 7.5f;
+        public float SegwaySpeedMult { get; private set; } = 2.0f;
+        public float SegwayAccel { get; private set; } = 9.0f;
+        public float SegwayCoastDecel { get; private set; } = 5.5f;
+        public float SegwayBrakeDecel { get; private set; } = 14.0f;
+        public float SegwayReverseSpeedMult { get; private set; } = 0.55f;
+        public float SegwayTurnRateLowSpeed { get; private set; } = 2.15f;
+        public float SegwayTurnRateHighSpeed { get; private set; } = 0.68f;
+        public float SegwayLateralGrip { get; private set; } = 6.5f;
         public float SegwayPlatformOffset { get; private set; } = 0.34f;
-        public float SegwayLeanMaxPitch { get; private set; } = 12f;
-        public float SegwayLeanMaxRoll { get; private set; } = 9f;
+        public float SegwayLeanMaxPitch { get; private set; } = 14f;
+        public float SegwayLeanMaxRoll { get; private set; } = 11f;
         public float SegwayLeanPitch { get; private set; }
         public float SegwayLeanRoll { get; private set; }
         public float SegwayTravelYaw { get; private set; }
+        public float SegwayForwardSpeed { get; private set; }
+        public float SegwayTurnRateCurrent { get; private set; }
+        public float SegwaySpeed => Mathf.Abs(SegwayForwardSpeed);
         public bool IsUsingCC0Model { get; private set; }
         public bool IsUsingCC0WeaponModels { get; private set; }
+        public bool IsUsingChunkyBevelRig { get; private set; } = true;
+
+        public class SurvivorRigRefs
+        {
+            public Transform PelvisPivot;
+            public Transform TorsoPivot;
+            public Transform HeadPivot;
+            public Transform LeftLegPivot;
+            public Transform RightLegPivot;
+            public Transform LeftBootPivot;
+            public Transform RightBootPivot;
+            public Transform LeftShoulderCap;
+            public Transform RightShoulderCap;
+        }
 
         public const int ArmRightMain = 0;
         public const int ArmLeftMain = 1;
@@ -74,12 +97,19 @@ namespace LetThemEat.Player
         private bool _wasAirborne;
         private float _slideTimer;
         private Vector3 _slideDir;
+        private float _segwayHeadingRad;
+        private float _segwayLateralSpeed;
         private Transform _visualRoot;
         private Transform _armsRoot;
+        private SurvivorRigRefs _rig;
+        private float _animStridePhase;
+        private float _animIdlePhase;
+        private float _hitStaggerTimer;
         private Transform _reticleVisual;
         private readonly Transform[] _armPivots = new Transform[ArmCount];
         private readonly Vector3[] _armBaseLocalPos = new Vector3[ArmCount];
         private readonly float[] _armRecoilOffsets = new float[ArmCount];
+        private readonly float[] _armRecoilPitch = new float[ArmCount];
         private readonly Vector3?[] _armAimOverrides = new Vector3?[ArmCount];
         private readonly Transform[] _barrelTips = new Transform[ArmCount];
         private readonly Transform[] _muzzleFlashes = new Transform[ArmCount];
@@ -162,7 +192,14 @@ namespace LetThemEat.Player
             SegwaySpeedMult = 1f;
             SegwayLeanPitch = 0f;
             SegwayLeanRoll = 0f;
-            SegwayTravelYaw = 0f;
+            SegwayTravelYaw = initialYaw;
+            SegwayForwardSpeed = 0f;
+            SegwayTurnRateCurrent = 0f;
+            _segwayHeadingRad = initialYaw * Mathf.Deg2Rad;
+            _segwayLateralSpeed = 0f;
+            _animStridePhase = 0f;
+            _animIdlePhase = 0f;
+            _hitStaggerTimer = 0f;
             _jumpsUsed = 0;
             _airPeakY = startPos.y;
             _wasAirborne = false;
@@ -173,6 +210,7 @@ namespace LetThemEat.Player
             {
                 _muzzleFlashTimers[i] = 0f;
                 _armRecoilOffsets[i] = 0f;
+                _armRecoilPitch[i] = 0f;
                 _armAimOverrides[i] = null;
             }
 
@@ -243,19 +281,26 @@ namespace LetThemEat.Player
 
         public void SetSegwayMounted(
             bool mounted,
-            float speedMult = 1f,
-            float accel = 7.5f,
+            float speedMult = 2.0f,
+            float accel = 9.0f,
             float platformOffset = 0.34f,
-            float leanMaxPitch = 12f,
-            float leanMaxRoll = 9f,
-            float initialYaw = 0f)
+            float leanMaxPitch = 14f,
+            float leanMaxRoll = 11f,
+            float initialYaw = 0f,
+            SegwayConfig cfg = null)
         {
             IsMountedOnSegway = mounted;
-            SegwaySpeedMult = mounted ? Mathf.Max(1f, speedMult) : 1f;
-            SegwayAccel = Mathf.Max(1f, accel);
-            SegwayPlatformOffset = platformOffset;
-            SegwayLeanMaxPitch = leanMaxPitch;
-            SegwayLeanMaxRoll = leanMaxRoll;
+            SegwaySpeedMult = mounted ? Mathf.Max(1f, cfg != null ? cfg.speedMultiplier : speedMult) : 1f;
+            SegwayAccel = Mathf.Max(1f, cfg != null ? cfg.accel : accel);
+            SegwayCoastDecel = cfg != null ? Mathf.Max(0.5f, cfg.coastDecel) : 5.5f;
+            SegwayBrakeDecel = cfg != null ? Mathf.Max(1f, cfg.brakeDecel) : 14.0f;
+            SegwayReverseSpeedMult = cfg != null ? Mathf.Clamp(cfg.reverseMaxSpeedMult, 0.25f, 1.0f) : 0.55f;
+            SegwayTurnRateLowSpeed = cfg != null ? Mathf.Max(0.4f, cfg.turnRateLowSpeed) : 2.15f;
+            SegwayTurnRateHighSpeed = cfg != null ? Mathf.Max(0.15f, cfg.turnRateHighSpeed) : 0.68f;
+            SegwayLateralGrip = cfg != null ? Mathf.Max(1.0f, cfg.lateralGrip) : 6.5f;
+            SegwayPlatformOffset = cfg != null ? cfg.platformHeightOffset : platformOffset;
+            SegwayLeanMaxPitch = cfg != null ? cfg.leanMaxPitchDeg : leanMaxPitch;
+            SegwayLeanMaxRoll = cfg != null ? cfg.leanMaxRollDeg : leanMaxRoll;
 
             if (mounted)
             {
@@ -268,12 +313,38 @@ namespace LetThemEat.Player
                 _jumpsUsed = 0;
                 _airPeakY = transform.position.y;
                 SegwayTravelYaw = initialYaw;
+                _segwayHeadingRad = initialYaw * Mathf.Deg2Rad;
+                Vector3 fwd = new Vector3(Mathf.Sin(_segwayHeadingRad), 0f, Mathf.Cos(_segwayHeadingRad));
+                SegwayForwardSpeed = Vector3.Dot(new Vector3(Velocity.x, 0f, Velocity.z), fwd);
+                _segwayLateralSpeed = 0f;
+                SegwayTurnRateCurrent = 0f;
             }
             else
             {
                 SegwayLeanPitch = 0f;
                 SegwayLeanRoll = 0f;
+                SegwayForwardSpeed = 0f;
+                SegwayTurnRateCurrent = 0f;
+                _segwayLateralSpeed = 0f;
             }
+        }
+
+        public SegwayDynamicsDebugState GetSegwayDynamics()
+        {
+            return new SegwayDynamicsDebugState
+            {
+                Speed = IsMountedOnSegway ? SegwaySpeed : new Vector2(Velocity.x, Velocity.z).magnitude,
+                HeadingYaw = SegwayTravelYaw,
+                TurnRateCurrent = SegwayTurnRateCurrent,
+                PitchLean = SegwayLeanPitch,
+                BankLean = SegwayLeanRoll,
+                TurnRateHighSpeed = SegwayTurnRateHighSpeed,
+                TurnRateLowSpeed = SegwayTurnRateLowSpeed,
+                Accel = SegwayAccel,
+                CoastDecel = SegwayCoastDecel,
+                BrakeDecel = SegwayBrakeDecel,
+                SpeedMult = IsMountedOnSegway ? SegwaySpeedMult : 1f
+            };
         }
 
         private static Shader ResolveToonShader()
@@ -348,230 +419,258 @@ namespace LetThemEat.Player
             if (eulerAngles.HasValue) go.transform.localRotation = Quaternion.Euler(eulerAngles.Value);
             var col = go.GetComponent<Collider>();
             if (col != null) Object.Destroy(col);
-            go.GetComponent<MeshRenderer>().sharedMaterial = CreateStyledMaterial(shader, color, emissiveStrength);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = CreateStyledMaterial(shader, color, emissiveStrength);
+            mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+            mr.receiveShadows = true;
             return go;
         }
 
-        private static void AttachCharacterAccessories(CharacterData ch, Transform parent, Shader shader, float headTopY)
+        private static GameObject CreateBevelPart(
+            string name,
+            Vector3 localPos,
+            Vector3 scale,
+            Color color,
+            Shader shader,
+            Transform parent,
+            BevelStyle style = BevelStyle.Chunky,
+            Vector3? eulerAngles = null,
+            float emissiveStrength = 0f,
+            bool castShadows = true)
         {
-            if (ch == null || parent == null) return;
-            Color primary = ch.primaryColor;
-            Color accent = ch.accentColor;
-
-            if (ch.id == CharacterId.ChefBuck)
-            {
-                // Crisp white chef toque + red-trimmed apron strip
-                CreateSmoothPart(PrimitiveType.Cylinder, "ChefToqueBand", new Vector3(0f, headTopY + 0.05f, 0f), new Vector3(0.42f, 0.12f, 0.42f), Color.white, shader, parent);
-                CreateSmoothPart(PrimitiveType.Sphere, "ChefToquePuff", new Vector3(0f, headTopY + 0.24f, 0f), new Vector3(0.58f, 0.36f, 0.56f), Color.white, shader, parent);
-                CreateSmoothPart(PrimitiveType.Cube, "ChefApronFront", new Vector3(0f, 0.88f, 0.22f), new Vector3(0.44f, 0.62f, 0.06f), new Color(0.98f, 0.96f, 0.92f), shader, parent);
-                CreateSmoothPart(PrimitiveType.Cube, "ChefApronTrim", new Vector3(0f, 1.15f, 0.23f), new Vector3(0.46f, 0.06f, 0.07f), accent, shader, parent);
-            }
-            else if (ch.id == CharacterId.SargeantSlaw)
-            {
-                // Navy mall security peaked cap + gleaming gold badge
-                Color navy = new Color(0.14f, 0.24f, 0.48f);
-                CreateSmoothPart(PrimitiveType.Cylinder, "SecurityCapCrown", new Vector3(0f, headTopY + 0.04f, 0f), new Vector3(0.48f, 0.11f, 0.50f), navy, shader, parent);
-                CreateSmoothPart(PrimitiveType.Cube, "SecurityCapVisor", new Vector3(0f, headTopY - 0.01f, 0.24f), new Vector3(0.40f, 0.04f, 0.22f), new Color(0.10f, 0.12f, 0.16f), shader, parent);
-                CreateSmoothPart(PrimitiveType.Sphere, "SecurityCapBadge", new Vector3(0f, headTopY + 0.06f, 0.24f), new Vector3(0.11f, 0.11f, 0.06f), accent, shader, parent, null, 0.65f);
-                CreateSmoothPart(PrimitiveType.Cube, "SecurityChestBadge", new Vector3(0.14f, 1.24f, 0.21f), new Vector3(0.10f, 0.12f, 0.05f), accent, shader, parent, null, 0.55f);
-            }
-            else if (ch.id == CharacterId.VexSixShooter)
-            {
-                // Retro neon cyan/purple arcade visor
-                CreateSmoothPart(PrimitiveType.Capsule, "ArcadeVisor", new Vector3(0f, headTopY - 0.16f, 0.20f), new Vector3(0.38f, 0.09f, 0.12f), accent, shader, parent, new Vector3(0f, 0f, 90f), 0.85f);
-            }
-            else if (ch.id == CharacterId.SkaterTina)
-            {
-                // Punk yellow beanie + bright cuff + headphone earcups
-                CreateSmoothPart(PrimitiveType.Sphere, "TinaBeanie", new Vector3(0f, headTopY + 0.04f, -0.02f), new Vector3(0.48f, 0.30f, 0.48f), accent, shader, parent);
-                CreateSmoothPart(PrimitiveType.Cylinder, "TinaBeanieCuff", new Vector3(0f, headTopY - 0.03f, -0.01f), new Vector3(0.49f, 0.07f, 0.49f), new Color(0.95f, 0.78f, 0.12f), shader, parent);
-                CreateSmoothPart(PrimitiveType.Sphere, "TinaEarL", new Vector3(-0.24f, headTopY - 0.16f, 0f), new Vector3(0.10f, 0.15f, 0.15f), primary, shader, parent);
-                CreateSmoothPart(PrimitiveType.Sphere, "TinaEarR", new Vector3(0.24f, headTopY - 0.16f, 0f), new Vector3(0.10f, 0.15f, 0.15f), primary, shader, parent);
-            }
+            Quaternion rot = eulerAngles.HasValue ? Quaternion.Euler(eulerAngles.Value) : Quaternion.identity;
+            return ProceduralBevelMesh.CreateBevelBox(
+                name,
+                parent,
+                localPos,
+                scale,
+                CreateStyledMaterial(shader, color, emissiveStrength),
+                style,
+                rot,
+                castShadows);
         }
 
         /// <summary>
-        /// Builds the survivor's 3D body visual using the real Quaternius CC0 FBX prefab in Resources/Models/Characters/
-        /// styled with LetThemEat/ToonMallURP + survivor outfit tints + signature headgear accessories.
-        /// Falls back cleanly to a smooth non-voxel capsule/sphere silhouette if the FBX has not been imported yet.
-        /// Shared by PlayerController and SecurityRoomLobby!
+        /// Backward-compatible overload shared by SecurityRoomLobby and external callers.
+        /// Builds the chunky Zombieville 3D x Minigore articulated beveled survivor rig!
         /// </summary>
         public static GameObject BuildSurvivorBodyVisual(CharacterData ch, Transform parent, out bool usedCC0)
         {
-            usedCC0 = false;
-            var shader = ResolveToonShader();
-            Color primary = ch != null ? ch.primaryColor : Color.white;
-            Color accent = ch != null ? ch.accentColor : Color.yellow;
-            Color skin = new Color(1.00f, 0.84f, 0.70f);
-            Color pants = new Color(0.20f, 0.24f, 0.34f);
+            return BuildSurvivorBodyVisual(ch, parent, out usedCC0, out _);
+        }
 
+        /// <summary>
+        /// Builds a chunky, thick, rounded-bevel Zombieville 3D x Minigore articulated 3D survivor rig (~1.96u tall):
+        /// - Oversized expressive sculpted rounded head (~36% body height) with brow ridge, comic eyes, jaw & signature hats/hair
+        /// - Stout beveled torso, broad shoulder caps, utility belt/apron/hoodie/backpack details
+        /// - Articulated chunky legs & cuffed boots with live idle/run/hop/slide/Segway animations
+        /// - Real-time shadow casting & receiving enabled on every single part!
+        /// </summary>
+        public static GameObject BuildSurvivorBodyVisual(CharacterData ch, Transform parent, out bool usedCC0, out SurvivorRigRefs rig)
+        {
             string modelPath = ResolveCharacterModelPath(ch);
-            GameObject prefab = !string.IsNullOrEmpty(modelPath) ? Resources.Load<GameObject>(modelPath) : null;
-            if (prefab != null)
+            usedCC0 = !string.IsNullOrEmpty(modelPath) && Resources.Load<GameObject>(modelPath) != null;
+
+            var shader = ResolveToonShader();
+            Color primary = ch != null ? ch.primaryColor : new Color(0.95f, 0.95f, 0.96f);
+            Color accent = ch != null ? ch.accentColor : new Color(1.00f, 0.78f, 0.16f);
+            Color skin = new Color(1.00f, 0.83f, 0.68f);
+            Color skinShadow = new Color(0.92f, 0.72f, 0.57f);
+            Color pants = new Color(0.18f, 0.22f, 0.32f);
+            Color bootDark = new Color(0.12f, 0.13f, 0.17f);
+            Color bootSole = new Color(0.88f, 0.90f, 0.94f);
+            Color eyeWhite = new Color(0.98f, 0.99f, 1.00f);
+            Color eyeInk = new Color(0.07f, 0.08f, 0.11f);
+            Color steel = new Color(0.76f, 0.80f, 0.86f);
+
+            if (ch != null)
             {
-                var inst = Object.Instantiate(prefab, parent, false);
-                inst.name = $"CC0_{prefab.name}";
-                inst.transform.localPosition = Vector3.zero;
-                inst.transform.localRotation = Quaternion.identity;
-                inst.transform.localScale = Vector3.one;
-
-                // Strip colliders & disable unassigned Animators so the mesh holds a crisp idle silhouette
-                var colliders = inst.GetComponentsInChildren<Collider>(true);
-                for (int i = 0; i < colliders.Length; i++) Object.Destroy(colliders[i]);
-                var animators = inst.GetComponentsInChildren<Animator>(true);
-                for (int i = 0; i < animators.Length; i++)
-                {
-                    if (animators[i].runtimeAnimatorController == null) animators[i].enabled = false;
-                }
-
-                string texPath = ResolveCharacterTexturePath(ch);
-                Texture2D cc0Tex = !string.IsNullOrEmpty(texPath) ? Resources.Load<Texture2D>(texPath) : null;
-
-                var renderers = inst.GetComponentsInChildren<Renderer>(true);
-                Bounds combined = default;
-                bool hasBounds = false;
-
-                for (int i = 0; i < renderers.Length; i++)
-                {
-                    var r = renderers[i];
-                    if (r == null) continue;
-                    if (IsBuiltinMedievalPropName(r.gameObject.name))
-                    {
-                        r.enabled = false;
-                        continue;
-                    }
-
-                    // Preserve Quaternius multi-material slots (skin, shirt, pants, shoes, hair) blended with survivor palette!
-                    var srcMats = r.sharedMaterials;
-                    if (srcMats != null && srcMats.Length > 0)
-                    {
-                        var styledMats = new Material[srcMats.Length];
-                        for (int m = 0; m < srcMats.Length; m++)
-                        {
-                            var sm = srcMats[m];
-                            string mName = sm != null ? sm.name.ToLowerInvariant() : "";
-                            Color baseCol = Color.white;
-                            if (sm != null)
-                            {
-                                if (sm.HasProperty("_BaseColor")) baseCol = sm.GetColor("_BaseColor");
-                                else if (sm.HasProperty("_Color")) baseCol = sm.GetColor("_Color");
-                            }
-
-                            Color matTint = baseCol;
-                            if (mName.Contains("skin") || mName.Contains("face"))
-                            {
-                                matTint = Color.Lerp(baseCol, skin, 0.35f);
-                            }
-                            else if (mName.Contains("shirt") || mName.Contains("jacket") || mName.Contains("torso") ||
-                                     mName.Contains("sweater") || mName.Contains("suit") || mName.Contains("hood") || mName.Contains("top"))
-                            {
-                                matTint = Color.Lerp(baseCol, primary, 0.62f);
-                            }
-                            else if (mName.Contains("tie") || mName.Contains("accent") || mName.Contains("belt") || mName.Contains("collar"))
-                            {
-                                matTint = Color.Lerp(baseCol, accent, 0.70f);
-                            }
-                            else if (mName.Contains("pant") || mName.Contains("leg") || mName.Contains("jean"))
-                            {
-                                matTint = Color.Lerp(baseCol, pants, 0.40f);
-                            }
-                            else if (mName.Contains("hair") || mName.Contains("shoe") || mName.Contains("boot") || mName.Contains("eye"))
-                            {
-                                matTint = baseCol;
-                            }
-                            else
-                            {
-                                matTint = Color.Lerp(baseCol, primary, 0.25f);
-                            }
-
-                            var mat = CreateStyledMaterial(shader, matTint, 0f);
-                            if (cc0Tex != null)
-                            {
-                                if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", cc0Tex);
-                                if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", cc0Tex);
-                            }
-                            styledMats[m] = mat;
-                        }
-                        r.sharedMaterials = styledMats;
-                    }
-
-                    if (!hasBounds)
-                    {
-                        combined = r.bounds;
-                        hasBounds = true;
-                    }
-                    else
-                    {
-                        combined.Encapsulate(r.bounds);
-                    }
-                }
-
-                float finalTopY = 1.88f;
-                if (hasBounds && combined.size.y > 0.05f)
-                {
-                    float targetHeight = 1.94f;
-                    float scale = targetHeight / combined.size.y;
-                    inst.transform.localScale = Vector3.one * scale;
-                    Vector3 localCenter = parent.InverseTransformPoint(combined.center);
-                    Vector3 localMin = parent.InverseTransformPoint(combined.min);
-                    inst.transform.localPosition = new Vector3(
-                        -localCenter.x * scale,
-                        -localMin.y * scale,
-                        -localCenter.z * scale);
-                    finalTopY = targetHeight;
-                }
-
-                AttachCharacterAccessories(ch, parent, shader, finalTopY);
-                usedCC0 = true;
-                return inst;
+                if (ch.id == CharacterId.ChefBuck) pants = new Color(0.20f, 0.22f, 0.26f);
+                else if (ch.id == CharacterId.SargeantSlaw) pants = new Color(0.12f, 0.18f, 0.34f);
+                else if (ch.id == CharacterId.VexSixShooter) pants = new Color(0.18f, 0.20f, 0.28f);
+                else if (ch.id == CharacterId.SkaterTina) pants = new Color(0.16f, 0.17f, 0.24f);
             }
 
-            // Smooth non-voxel sculpted capsule/sphere fallback (ZERO voxel boxes!)
-            var fallback = new GameObject("SmoothSurvivorFallback");
-            fallback.transform.SetParent(parent, false);
+            var root = new GameObject("ChunkySurvivorRig");
+            root.transform.SetParent(parent, false);
 
-            // Legs & boots (smooth capsules)
-            CreateSmoothPart(PrimitiveType.Capsule, "LegL", new Vector3(-0.18f, 0.34f, 0f), new Vector3(0.24f, 0.36f, 0.24f), pants, shader, fallback.transform);
-            CreateSmoothPart(PrimitiveType.Capsule, "LegR", new Vector3(0.18f, 0.34f, 0f), new Vector3(0.24f, 0.36f, 0.24f), pants, shader, fallback.transform);
-            CreateSmoothPart(PrimitiveType.Sphere, "BootL", new Vector3(-0.18f, 0.11f, 0.06f), new Vector3(0.26f, 0.18f, 0.34f), new Color(0.14f, 0.14f, 0.18f), shader, fallback.transform);
-            CreateSmoothPart(PrimitiveType.Sphere, "BootR", new Vector3(0.18f, 0.11f, 0.06f), new Vector3(0.26f, 0.18f, 0.34f), new Color(0.14f, 0.14f, 0.18f), shader, fallback.transform);
+            rig = new SurvivorRigRefs();
 
-            // Sculpted torso + belt + shoulders
-            CreateSmoothPart(PrimitiveType.Capsule, "Torso", new Vector3(0f, 0.98f, 0f), new Vector3(0.74f, 0.56f, 0.50f), primary, shader, fallback.transform);
-            CreateSmoothPart(PrimitiveType.Cylinder, "Belt", new Vector3(0f, 0.68f, 0f), new Vector3(0.72f, 0.08f, 0.50f), accent, shader, fallback.transform);
-            CreateSmoothPart(PrimitiveType.Sphere, "ShoulderL", new Vector3(-0.42f, 1.24f, 0f), new Vector3(0.28f, 0.26f, 0.28f), accent, shader, fallback.transform);
-            CreateSmoothPart(PrimitiveType.Sphere, "ShoulderR", new Vector3(0.42f, 1.24f, 0f), new Vector3(0.28f, 0.26f, 0.28f), accent, shader, fallback.transform);
+            // 1. Pelvis / Hip Pivot (y = 0.60u)
+            var pelvis = new GameObject("PelvisPivot").transform;
+            pelvis.SetParent(root.transform, false);
+            pelvis.localPosition = new Vector3(0f, 0.60f, 0f);
+            rig.PelvisPivot = pelvis;
 
-            // Smooth rounded head + comic eyes
-            CreateSmoothPart(PrimitiveType.Sphere, "Head", new Vector3(0f, 1.68f, 0f), new Vector3(0.62f, 0.64f, 0.60f), skin, shader, fallback.transform);
-            Color eyeInk = new Color(0.08f, 0.09f, 0.12f);
-            CreateSmoothPart(PrimitiveType.Sphere, "EyeL", new Vector3(-0.13f, 1.72f, 0.26f), new Vector3(0.10f, 0.13f, 0.08f), eyeInk, shader, fallback.transform);
-            CreateSmoothPart(PrimitiveType.Sphere, "EyeR", new Vector3(0.13f, 1.72f, 0.26f), new Vector3(0.10f, 0.13f, 0.08f), eyeInk, shader, fallback.transform);
+            CreateBevelPart("HipBlock", new Vector3(0f, -0.02f, 0f), new Vector3(0.68f, 0.22f, 0.48f), pants, shader, pelvis, BevelStyle.Chunky);
 
-            // Character-distinct smooth headgear
+            // 2. Chunky Articulated Legs & Boots (Left & Right)
+            for (int side = -1; side <= 1; side += 2)
+            {
+                bool isLeft = side < 0;
+                var legPivot = new GameObject(isLeft ? "LeftLegPivot" : "RightLegPivot").transform;
+                legPivot.SetParent(pelvis, false);
+                legPivot.localPosition = new Vector3(side * 0.20f, -0.04f, 0f);
+                if (isLeft) rig.LeftLegPivot = legPivot; else rig.RightLegPivot = legPivot;
+
+                // Stout rounded thigh/pant leg
+                CreateBevelPart(isLeft ? "LegL" : "LegR", new Vector3(0f, -0.22f, 0f), new Vector3(0.28f, 0.42f, 0.30f), pants, shader, legPivot, BevelStyle.Chunky);
+                // Knee cuff highlight
+                CreateBevelPart(isLeft ? "KneePadL" : "KneePadR", new Vector3(0f, -0.24f, 0.14f), new Vector3(0.20f, 0.14f, 0.08f), Color.Lerp(pants, accent, 0.25f), shader, legPivot, BevelStyle.Tight);
+
+                var bootPivot = new GameObject(isLeft ? "LeftBootPivot" : "RightBootPivot").transform;
+                bootPivot.SetParent(legPivot, false);
+                bootPivot.localPosition = new Vector3(0f, -0.44f, 0.03f);
+                if (isLeft) rig.LeftBootPivot = bootPivot; else rig.RightBootPivot = bootPivot;
+
+                // Chunky sneaker/boot + white midsole trim
+                Color shoeCol = (ch != null && ch.id == CharacterId.SkaterTina) ? primary : bootDark;
+                CreateBevelPart(isLeft ? "BootUpperL" : "BootUpperR", new Vector3(0f, -0.02f, 0.04f), new Vector3(0.31f, 0.20f, 0.44f), shoeCol, shader, bootPivot, BevelStyle.Chunky);
+                CreateBevelPart(isLeft ? "BootSoleL" : "BootSoleR", new Vector3(0f, -0.10f, 0.04f), new Vector3(0.33f, 0.07f, 0.46f), bootSole, shader, bootPivot, BevelStyle.Tight);
+            }
+
+            // 3. Stout Chunky Torso Pivot (y = 0.64u relative to root -> local +0.04 from pelvis)
+            var torso = new GameObject("TorsoPivot").transform;
+            torso.SetParent(pelvis, false);
+            torso.localPosition = new Vector3(0f, 0.04f, 0f);
+            rig.TorsoPivot = torso;
+
+            // Thick sculpted chest block
+            CreateBevelPart("TorsoCore", new Vector3(0f, 0.34f, 0f), new Vector3(0.80f, 0.68f, 0.54f), primary, shader, torso, BevelStyle.Chunky);
+            // Belt + buckle
+            CreateBevelPart("UtilityBelt", new Vector3(0f, 0.05f, 0f), new Vector3(0.84f, 0.14f, 0.58f), bootDark, shader, torso, BevelStyle.Tight);
+            CreateBevelPart("BeltBuckle", new Vector3(0f, 0.05f, 0.29f), new Vector3(0.18f, 0.12f, 0.06f), accent, shader, torso, BevelStyle.Tight, null, 0.35f);
+            // Neck collar
+            CreateBevelPart("NeckCollar", new Vector3(0f, 0.69f, 0f), new Vector3(0.34f, 0.14f, 0.32f), skinShadow, shader, torso, BevelStyle.Head);
+
+            // Broad chunky rounded shoulder caps
+            var shL = CreateBevelPart("ShoulderCapL", new Vector3(-0.46f, 0.56f, 0f), new Vector3(0.30f, 0.28f, 0.30f), Color.Lerp(primary, accent, 0.22f), shader, torso, BevelStyle.Head);
+            var shR = CreateBevelPart("ShoulderCapR", new Vector3(0.46f, 0.56f, 0f), new Vector3(0.30f, 0.28f, 0.30f), Color.Lerp(primary, accent, 0.22f), shader, torso, BevelStyle.Head);
+            rig.LeftShoulderCap = shL.transform;
+            rig.RightShoulderCap = shR.transform;
+
+            // Character-distinct torso garments & back gear
             if (ch != null && ch.id == CharacterId.ChefBuck)
             {
-                CreateSmoothPart(PrimitiveType.Cylinder, "ChefBand", new Vector3(0f, 1.98f, 0f), new Vector3(0.56f, 0.14f, 0.56f), Color.white, shader, fallback.transform);
-                CreateSmoothPart(PrimitiveType.Sphere, "ChefPuff", new Vector3(0f, 2.22f, 0f), new Vector3(0.74f, 0.44f, 0.70f), Color.white, shader, fallback.transform);
+                // Double-breasted white apron + red butcher trim + brass coat buttons
+                CreateBevelPart("ChefApronFront", new Vector3(0f, 0.22f, 0.27f), new Vector3(0.56f, 0.56f, 0.08f), new Color(0.99f, 0.97f, 0.93f), shader, torso, BevelStyle.Tight);
+                CreateBevelPart("ChefApronStrap", new Vector3(0f, 0.50f, 0.28f), new Vector3(0.58f, 0.08f, 0.09f), accent, shader, torso, BevelStyle.Tight);
+                CreateBevelPart("ChefButtonL", new Vector3(-0.14f, 0.58f, 0.28f), new Vector3(0.08f, 0.08f, 0.05f), new Color(0.95f, 0.78f, 0.20f), shader, torso, BevelStyle.Head);
+                CreateBevelPart("ChefButtonR", new Vector3(0.14f, 0.58f, 0.28f), new Vector3(0.08f, 0.08f, 0.05f), new Color(0.95f, 0.78f, 0.20f), shader, torso, BevelStyle.Head);
+                CreateBevelPart("ChefNeckerchief", new Vector3(0f, 0.65f, 0.14f), new Vector3(0.46f, 0.12f, 0.32f), accent, shader, torso, BevelStyle.Chunky);
             }
             else if (ch != null && ch.id == CharacterId.SargeantSlaw)
             {
-                CreateSmoothPart(PrimitiveType.Cylinder, "CopCap", new Vector3(0f, 2.02f, 0f), new Vector3(0.66f, 0.14f, 0.66f), primary, shader, fallback.transform);
-                CreateSmoothPart(PrimitiveType.Sphere, "CopBadge", new Vector3(0f, 2.04f, 0.30f), new Vector3(0.16f, 0.16f, 0.08f), accent, shader, fallback.transform, null, 0.4f);
+                // Kevlar tactical vest + gold star badge + shoulder radio + ammo pouches
+                Color vestCol = new Color(0.10f, 0.16f, 0.32f);
+                CreateBevelPart("KevlarVest", new Vector3(0f, 0.36f, 0f), new Vector3(0.86f, 0.52f, 0.60f), vestCol, shader, torso, BevelStyle.Chunky);
+                CreateBevelPart("SlawGoldBadge", new Vector3(0.20f, 0.48f, 0.31f), new Vector3(0.14f, 0.15f, 0.05f), accent, shader, torso, BevelStyle.Tight, null, 0.55f);
+                CreateBevelPart("SlawRadioMic", new Vector3(-0.24f, 0.56f, 0.29f), new Vector3(0.11f, 0.14f, 0.09f), bootDark, shader, torso, BevelStyle.Tight);
+                CreateBevelPart("SlawBackPack", new Vector3(0f, 0.38f, -0.34f), new Vector3(0.56f, 0.48f, 0.20f), new Color(0.15f, 0.20f, 0.30f), shader, torso, BevelStyle.Chunky);
             }
             else if (ch != null && ch.id == CharacterId.VexSixShooter)
             {
-                CreateSmoothPart(PrimitiveType.Capsule, "ArcadeVisor", new Vector3(0f, 1.74f, 0.24f), new Vector3(0.46f, 0.12f, 0.16f), accent, shader, fallback.transform, new Vector3(0f, 0f, 90f), 0.7f);
-                CreateSmoothPart(PrimitiveType.Sphere, "HairCrest", new Vector3(0f, 2.02f, -0.02f), new Vector3(0.58f, 0.28f, 0.62f), primary, shader, fallback.transform);
+                // Open arcade bomber jacket + glowing tee stripe + diagonal bandolier
+                CreateBevelPart("VexInnerTee", new Vector3(0f, 0.36f, 0.26f), new Vector3(0.32f, 0.56f, 0.08f), accent, shader, torso, BevelStyle.Tight, null, 0.40f);
+                CreateBevelPart("VexBandolier", new Vector3(0f, 0.38f, 0.29f), new Vector3(0.74f, 0.10f, 0.07f), bootDark, shader, torso, BevelStyle.Tight, new Vector3(0f, 0f, -38f));
+                CreateBevelPart("VexJacketCollar", new Vector3(0f, 0.66f, -0.04f), new Vector3(0.62f, 0.14f, 0.46f), Color.Lerp(primary, Color.black, 0.22f), shader, torso, BevelStyle.Chunky);
+            }
+            else if (ch != null && ch.id == CharacterId.SkaterTina)
+            {
+                // Oversized punk hoodie pocket + sporty teal/magenta backpack + skateboard strapped on back!
+                CreateBevelPart("TinaHoodiePocket", new Vector3(0f, 0.20f, 0.28f), new Vector3(0.48f, 0.22f, 0.09f), Color.Lerp(primary, Color.white, 0.14f), shader, torso, BevelStyle.Chunky);
+                CreateBevelPart("TinaHoodCollar", new Vector3(0f, 0.64f, -0.14f), new Vector3(0.62f, 0.20f, 0.34f), primary, shader, torso, BevelStyle.Head);
+                CreateBevelPart("TinaBackpack", new Vector3(0f, 0.36f, -0.34f), new Vector3(0.54f, 0.50f, 0.22f), accent, shader, torso, BevelStyle.Chunky);
+                CreateBevelPart("TinaDeckBack", new Vector3(0f, 0.42f, -0.46f), new Vector3(0.28f, 0.88f, 0.06f), new Color(0.20f, 0.88f, 0.96f), shader, torso, BevelStyle.Head, new Vector3(0f, 0f, 16f));
+            }
+
+            // 4. Oversized Expressive Sculpted Head Pivot (~36% of total body height = Minigore/Zombieville signature!)
+            var headPivot = new GameObject("HeadPivot").transform;
+            headPivot.SetParent(torso, false);
+            headPivot.localPosition = new Vector3(0f, 0.72f, 0f);
+            rig.HeadPivot = headPivot;
+
+            // Main sculpted rounded-pill head (0.72 wide x 0.68 tall x 0.68 deep -> top around y = 1.98u!)
+            CreateBevelPart("HeadSkull", new Vector3(0f, 0.34f, 0f), new Vector3(0.72f, 0.68f, 0.68f), skin, shader, headPivot, BevelStyle.Head);
+            // Sculpted rounded ears
+            CreateBevelPart("EarL", new Vector3(-0.37f, 0.32f, -0.02f), new Vector3(0.11f, 0.18f, 0.14f), skinShadow, shader, headPivot, BevelStyle.Head);
+            CreateBevelPart("EarR", new Vector3(0.37f, 0.32f, -0.02f), new Vector3(0.11f, 0.18f, 0.14f), skinShadow, shader, headPivot, BevelStyle.Head);
+            // Chunky expressive brow ridge & cute rounded nose
+            CreateBevelPart("BrowRidge", new Vector3(0f, 0.46f, 0.31f), new Vector3(0.56f, 0.11f, 0.14f), skinShadow, shader, headPivot, BevelStyle.Chunky);
+            CreateBevelPart("Nose", new Vector3(0f, 0.31f, 0.35f), new Vector3(0.14f, 0.13f, 0.12f), skinShadow, shader, headPivot, BevelStyle.Head);
+            // Expressive comic eyes (white sclera + deep ink pupils)
+            CreateBevelPart("EyeWhiteL", new Vector3(-0.15f, 0.36f, 0.32f), new Vector3(0.14f, 0.16f, 0.08f), eyeWhite, shader, headPivot, BevelStyle.Head);
+            CreateBevelPart("EyeWhiteR", new Vector3(0.15f, 0.36f, 0.32f), new Vector3(0.14f, 0.16f, 0.08f), eyeWhite, shader, headPivot, BevelStyle.Head);
+            CreateBevelPart("EyePupilL", new Vector3(-0.15f, 0.36f, 0.36f), new Vector3(0.08f, 0.11f, 0.05f), eyeInk, shader, headPivot, BevelStyle.Head);
+            CreateBevelPart("EyePupilR", new Vector3(0.15f, 0.36f, 0.36f), new Vector3(0.08f, 0.11f, 0.05f), eyeInk, shader, headPivot, BevelStyle.Head);
+
+            // 5. Signature Character Facial Details & Sculpted Headgear
+            if (ch != null && ch.id == CharacterId.ChefBuck)
+            {
+                Color stacheBrown = new Color(0.26f, 0.16f, 0.10f);
+                // Bushy eyebrows + huge curled handlebar mustache!
+                CreateBevelPart("BuckBrowL", new Vector3(-0.16f, 0.48f, 0.36f), new Vector3(0.18f, 0.07f, 0.07f), stacheBrown, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, -10f));
+                CreateBevelPart("BuckBrowR", new Vector3(0.16f, 0.48f, 0.36f), new Vector3(0.18f, 0.07f, 0.07f), stacheBrown, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, 10f));
+                CreateBevelPart("MustacheCore", new Vector3(0f, 0.21f, 0.36f), new Vector3(0.42f, 0.12f, 0.12f), stacheBrown, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("MustacheCurlL", new Vector3(-0.24f, 0.24f, 0.35f), new Vector3(0.16f, 0.11f, 0.10f), stacheBrown, shader, headPivot, BevelStyle.Head, new Vector3(0f, 0f, -30f));
+                CreateBevelPart("MustacheCurlR", new Vector3(0.24f, 0.24f, 0.35f), new Vector3(0.16f, 0.11f, 0.10f), stacheBrown, shader, headPivot, BevelStyle.Head, new Vector3(0f, 0f, 30f));
+                // Plump crooked white chef toque!
+                var toqueRoot = new GameObject("ChefToquePivot").transform;
+                toqueRoot.SetParent(headPivot, false);
+                toqueRoot.localPosition = new Vector3(0.03f, 0.65f, -0.02f);
+                toqueRoot.localRotation = Quaternion.Euler(-4f, 0f, -8f);
+                CreateSmoothPart(PrimitiveType.Cylinder, "ChefToqueBand", new Vector3(0f, 0.10f, 0f), new Vector3(0.66f, 0.14f, 0.66f), Color.white, shader, toqueRoot);
+                CreateBevelPart("ChefToquePuffMain", new Vector3(0f, 0.34f, 0f), new Vector3(0.86f, 0.44f, 0.84f), Color.white, shader, toqueRoot, BevelStyle.Head);
+                CreateBevelPart("ChefToquePuffL", new Vector3(-0.24f, 0.38f, 0.10f), new Vector3(0.46f, 0.36f, 0.46f), Color.white, shader, toqueRoot, BevelStyle.Head);
+                CreateBevelPart("ChefToquePuffR", new Vector3(0.24f, 0.36f, -0.08f), new Vector3(0.44f, 0.34f, 0.44f), Color.white, shader, toqueRoot, BevelStyle.Head);
+            }
+            else if (ch != null && ch.id == CharacterId.SargeantSlaw)
+            {
+                // Square heroic jaw + dark aviator sunglasses + thick navy police cap with gold star!
+                Color navyCap = new Color(0.10f, 0.18f, 0.38f);
+                CreateBevelPart("SlawSquareJaw", new Vector3(0f, 0.12f, 0.08f), new Vector3(0.68f, 0.24f, 0.60f), skin, shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("SlawGrin", new Vector3(0f, 0.16f, 0.37f), new Vector3(0.26f, 0.06f, 0.04f), new Color(0.32f, 0.18f, 0.16f), shader, headPivot, BevelStyle.Tight);
+                CreateBevelPart("AviatorLensL", new Vector3(-0.16f, 0.36f, 0.36f), new Vector3(0.24f, 0.16f, 0.08f), new Color(0.06f, 0.10f, 0.16f), shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("AviatorLensR", new Vector3(0.16f, 0.36f, 0.36f), new Vector3(0.24f, 0.16f, 0.08f), new Color(0.06f, 0.10f, 0.16f), shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("AviatorBridge", new Vector3(0f, 0.40f, 0.37f), new Vector3(0.56f, 0.04f, 0.05f), steel, shader, headPivot, BevelStyle.Tight);
+                // Peaked security cap
+                CreateBevelPart("SecurityCapBand", new Vector3(0f, 0.62f, 0f), new Vector3(0.76f, 0.16f, 0.74f), navyCap, shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("SecurityCapCrown", new Vector3(0f, 0.76f, -0.02f), new Vector3(0.84f, 0.20f, 0.80f), navyCap, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("SecurityCapVisor", new Vector3(0f, 0.56f, 0.40f), new Vector3(0.64f, 0.07f, 0.32f), bootDark, shader, headPivot, BevelStyle.Tight, new Vector3(12f, 0f, 0f));
+                CreateBevelPart("SecurityCapBadge", new Vector3(0f, 0.72f, 0.38f), new Vector3(0.16f, 0.16f, 0.07f), accent, shader, headPivot, BevelStyle.Head, null, 0.75f);
+            }
+            else if (ch != null && ch.id == CharacterId.VexSixShooter)
+            {
+                // Spiky stylized hair + cheek band-aid + glowing retro arcade visor + backwards snapback cap!
+                Color hairDark = new Color(0.16f, 0.12f, 0.24f);
+                CreateBevelPart("VexBandAid", new Vector3(0.22f, 0.23f, 0.35f), new Vector3(0.16f, 0.06f, 0.04f), new Color(0.98f, 0.93f, 0.84f), shader, headPivot, BevelStyle.Tight, new Vector3(0f, 0f, -18f));
+                CreateBevelPart("VexSmirk", new Vector3(0.03f, 0.16f, 0.35f), new Vector3(0.20f, 0.05f, 0.04f), eyeInk, shader, headPivot, BevelStyle.Tight, new Vector3(0f, 0f, 8f));
+                CreateBevelPart("VexArcadeVisor", new Vector3(0f, 0.38f, 0.35f), new Vector3(0.62f, 0.16f, 0.12f), accent, shader, headPivot, BevelStyle.Chunky, null, 0.90f);
+                // Spiky hair bangs sticking out the front
+                CreateBevelPart("VexSpikeL", new Vector3(-0.18f, 0.58f, 0.30f), new Vector3(0.16f, 0.22f, 0.18f), hairDark, shader, headPivot, BevelStyle.Chunky, new Vector3(28f, 0f, 18f));
+                CreateBevelPart("VexSpikeM", new Vector3(0f, 0.62f, 0.33f), new Vector3(0.18f, 0.24f, 0.18f), hairDark, shader, headPivot, BevelStyle.Chunky, new Vector3(34f, 0f, -4f));
+                CreateBevelPart("VexSpikeR", new Vector3(0.18f, 0.57f, 0.30f), new Vector3(0.16f, 0.20f, 0.18f), hairDark, shader, headPivot, BevelStyle.Chunky, new Vector3(26f, 0f, -20f));
+                // Backwards snapback cap
+                CreateBevelPart("VexCapDome", new Vector3(0f, 0.66f, -0.04f), new Vector3(0.76f, 0.32f, 0.74f), primary, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("VexCapBackBrim", new Vector3(0f, 0.56f, -0.44f), new Vector3(0.56f, 0.07f, 0.34f), accent, shader, headPivot, BevelStyle.Tight, new Vector3(-10f, 0f, 0f));
             }
             else
             {
-                CreateSmoothPart(PrimitiveType.Sphere, "SkaterHood", new Vector3(0f, 1.96f, -0.04f), new Vector3(0.68f, 0.44f, 0.68f), primary, shader, fallback.transform);
-                CreateSmoothPart(PrimitiveType.Sphere, "HeadphoneL", new Vector3(-0.34f, 1.72f, 0f), new Vector3(0.14f, 0.22f, 0.22f), accent, shader, fallback.transform);
-                CreateSmoothPart(PrimitiveType.Sphere, "HeadphoneR", new Vector3(0.34f, 1.72f, 0f), new Vector3(0.14f, 0.22f, 0.22f), accent, shader, fallback.transform);
+                // Skater Tina: chunky knit yellow beanie + folded cuff + pom-pom + punk headphones + side bangs!
+                Color hairCol = new Color(0.18f, 0.10f, 0.22f);
+                Color beanieCuff = Color.Lerp(accent, new Color(0.95f, 0.72f, 0.08f), 0.5f);
+                CreateBevelPart("TinaMouth", new Vector3(0f, 0.16f, 0.35f), new Vector3(0.18f, 0.05f, 0.04f), new Color(0.76f, 0.22f, 0.38f), shader, headPivot, BevelStyle.Tight);
+                CreateBevelPart("TinaHairL", new Vector3(-0.34f, 0.26f, 0.14f), new Vector3(0.14f, 0.34f, 0.22f), hairCol, shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("TinaHairR", new Vector3(0.34f, 0.26f, 0.14f), new Vector3(0.14f, 0.34f, 0.22f), hairCol, shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("TinaBeanieCuff", new Vector3(0f, 0.58f, -0.01f), new Vector3(0.78f, 0.18f, 0.76f), beanieCuff, shader, headPivot, BevelStyle.Chunky);
+                CreateBevelPart("TinaBeanieDome", new Vector3(0f, 0.74f, -0.04f), new Vector3(0.74f, 0.34f, 0.74f), accent, shader, headPivot, BevelStyle.Head, new Vector3(-8f, 0f, 0f));
+                CreateBevelPart("TinaBeaniePom", new Vector3(0f, 0.94f, -0.08f), new Vector3(0.24f, 0.22f, 0.24f), Color.white, shader, headPivot, BevelStyle.Head);
+                // Chunky punk headphones
+                CreateBevelPart("TinaEarCupL", new Vector3(-0.42f, 0.34f, 0f), new Vector3(0.16f, 0.26f, 0.26f), primary, shader, headPivot, BevelStyle.Head);
+                CreateBevelPart("TinaEarCupR", new Vector3(0.42f, 0.34f, 0f), new Vector3(0.16f, 0.26f, 0.26f), primary, shader, headPivot, BevelStyle.Head);
             }
 
-            return fallback;
+            return root;
         }
 
         private void BuildCharacterVisual(CharacterData ch)
@@ -580,8 +679,9 @@ namespace LetThemEat.Player
             _visualRoot = new GameObject("CharacterVisual").transform;
             _visualRoot.SetParent(transform, false);
 
-            BuildSurvivorBodyVisual(ch, _visualRoot, out bool usedCC0);
+            BuildSurvivorBodyVisual(ch, _visualRoot, out bool usedCC0, out _rig);
             IsUsingCC0Model = usedCC0;
+            IsUsingChunkyBevelRig = true;
         }
 
         private int ComputeRigSignature()
@@ -609,7 +709,11 @@ namespace LetThemEat.Player
 
             if (_armsRoot != null) Destroy(_armsRoot.gameObject);
             _armsRoot = new GameObject("DualWieldArmsRig").transform;
-            _armsRoot.SetParent(_visualRoot, false);
+            Transform armParent = (_rig != null && _rig.TorsoPivot != null) ? _rig.TorsoPivot : _visualRoot;
+            float yOff = (_rig != null && _rig.TorsoPivot != null) ? -0.64f : 0f;
+            _armsRoot.SetParent(armParent, false);
+            _armsRoot.localPosition = new Vector3(0f, yOff, 0f);
+
             for (int i = 0; i < ArmCount; i++)
             {
                 _armPivots[i] = null;
@@ -621,26 +725,26 @@ namespace LetThemEat.Player
 
             var shader = ResolveToonShader();
             Color sleeveCol = Stats.Character != null ? Stats.Character.primaryColor : Color.white;
-            Color skinCol = new Color(1f, 0.85f, 0.72f);
+            Color skinCol = new Color(1f, 0.83f, 0.68f);
 
             // 1. Right Hand (Weapon Slot 1)
             EquippedWeapon wRight = Stats.Weapons.Count > 0 ? Stats.Weapons[0] : null;
-            BuildArmWithWeapon(ArmRightMain, "RightArm", new Vector3(0.49f, 1.06f, 0.08f), isGutArm: false, wRight, sleeveCol, skinCol, shader);
+            BuildArmWithWeapon(ArmRightMain, "RightArm", new Vector3(0.52f, 1.12f, 0.08f), isGutArm: false, wRight, sleeveCol, skinCol, shader);
 
             // 2. Left Hand (Weapon Slot 2 — or resting empty arm if only 1 weapon equipped)
             EquippedWeapon wLeft = Stats.Weapons.Count > 1 ? Stats.Weapons[1] : null;
-            BuildArmWithWeapon(ArmLeftMain, "LeftArm", new Vector3(-0.49f, 1.06f, 0.08f), isGutArm: false, wLeft, sleeveCol, skinCol, shader);
+            BuildArmWithWeapon(ArmLeftMain, "LeftArm", new Vector3(-0.52f, 1.12f, 0.08f), isGutArm: false, wLeft, sleeveCol, skinCol, shader);
 
             // 3. Guns Goro (4 Arms! Lower Right + Lower Left directly beneath main arms — removes gut arm!)
             if (Stats.HasGunsGoro)
             {
-                BuildArmWithWeapon(ArmGoroRight, "GoroLowerRightArm", new Vector3(0.55f, 0.70f, 0.06f), isGutArm: false, Stats.GetGoroLowerRightTarget(), sleeveCol, skinCol, shader);
-                BuildArmWithWeapon(ArmGoroLeft, "GoroLowerLeftArm", new Vector3(-0.55f, 0.70f, 0.06f), isGutArm: false, Stats.GetGoroLowerLeftTarget(), sleeveCol, skinCol, shader);
+                BuildArmWithWeapon(ArmGoroRight, "GoroLowerRightArm", new Vector3(0.58f, 0.76f, 0.06f), isGutArm: false, Stats.GetGoroLowerRightTarget(), sleeveCol, skinCol, shader);
+                BuildArmWithWeapon(ArmGoroLeft, "GoroLowerLeftArm", new Vector3(-0.58f, 0.76f, 0.06f), isGutArm: false, Stats.GetGoroLowerLeftTarget(), sleeveCol, skinCol, shader);
             }
             // 4. Guns Trikimbo (3rd Gut Arm sprouting straight out of the belly!)
             else if (Stats.HasGunsTrikimbo)
             {
-                BuildArmWithWeapon(ArmGutTrikimbo, "TrikimboGutArm", new Vector3(0f, 0.80f, 0.24f), isGutArm: true, Stats.GetTrikimboTarget(), sleeveCol, skinCol, shader);
+                BuildArmWithWeapon(ArmGutTrikimbo, "TrikimboGutArm", new Vector3(0f, 0.84f, 0.26f), isGutArm: true, Stats.GetTrikimboTarget(), sleeveCol, skinCol, shader);
             }
         }
 
@@ -654,32 +758,34 @@ namespace LetThemEat.Player
                 _armPivots[armIndex] = armPivot;
                 _armBaseLocalPos[armIndex] = shoulderPos;
                 _armRecoilOffsets[armIndex] = 0f;
+                _armRecoilPitch[armIndex] = 0f;
             }
 
             if (weapon == null)
             {
-                // Relaxed empty left arm hanging cleanly at side (smooth non-voxel capsules)
-                CreateSmoothPart(PrimitiveType.Capsule, "IdleUpperArm", new Vector3(0f, -0.14f, 0f), new Vector3(0.19f, 0.20f, 0.19f), sleeveCol, shader, armPivot);
-                CreateSmoothPart(PrimitiveType.Sphere, "IdleHand", new Vector3(0f, -0.34f, 0.02f), new Vector3(0.18f, 0.17f, 0.18f), skinCol, shader, armPivot);
+                // Chunky beveled free arm swinging dynamically at side during run/idle
+                CreateBevelPart("IdleUpperArm", new Vector3(0f, -0.15f, 0f), new Vector3(0.24f, 0.34f, 0.24f), sleeveCol, shader, armPivot, BevelStyle.Chunky);
+                CreateBevelPart("IdleHand", new Vector3(0f, -0.36f, 0.03f), new Vector3(0.22f, 0.21f, 0.22f), skinCol, shader, armPivot, BevelStyle.Head);
                 return;
             }
 
             if (isGutArm)
             {
-                // Hilarious 3rd arm sprouting straight forward out of the belly!
-                CreateSmoothPart(PrimitiveType.Capsule, "GutSleeve", new Vector3(0f, 0f, 0.12f), new Vector3(0.19f, 0.16f, 0.19f), sleeveCol, shader, armPivot, new Vector3(90f, 0f, 0f));
-                CreateSmoothPart(PrimitiveType.Capsule, "GutForearm", new Vector3(0f, 0f, 0.32f), new Vector3(0.16f, 0.15f, 0.16f), skinCol, shader, armPivot, new Vector3(90f, 0f, 0f));
+                // Hilarious chunky 3rd arm sprouting straight forward out of the belly!
+                CreateBevelPart("GutSleeve", new Vector3(0f, 0f, 0.13f), new Vector3(0.24f, 0.24f, 0.30f), sleeveCol, shader, armPivot, BevelStyle.Chunky);
+                CreateBevelPart("GutForearm", new Vector3(0f, 0f, 0.34f), new Vector3(0.21f, 0.21f, 0.26f), skinCol, shader, armPivot, BevelStyle.Chunky);
             }
             else
             {
-                // Extended shooting arm aiming forward (+Z)
-                CreateSmoothPart(PrimitiveType.Capsule, "ShoulderSleeve", new Vector3(0f, 0.02f, 0.08f), new Vector3(0.20f, 0.17f, 0.20f), sleeveCol, shader, armPivot, new Vector3(90f, 0f, 0f));
-                CreateSmoothPart(PrimitiveType.Capsule, "Forearm", new Vector3(0f, -0.01f, 0.30f), new Vector3(0.17f, 0.16f, 0.17f), skinCol, shader, armPivot, new Vector3(90f, 0f, 0f));
+                // Beefy extended shooting arm aiming forward (+Z)
+                CreateBevelPart("ShoulderSleeve", new Vector3(0f, 0.02f, 0.11f), new Vector3(0.26f, 0.26f, 0.32f), sleeveCol, shader, armPivot, BevelStyle.Chunky);
+                CreateBevelPart("Forearm", new Vector3(0f, -0.01f, 0.32f), new Vector3(0.22f, 0.22f, 0.26f), skinCol, shader, armPivot, BevelStyle.Chunky);
+                CreateBevelPart("ChunkyFist", new Vector3(0f, -0.01f, 0.45f), new Vector3(0.21f, 0.21f, 0.20f), skinCol, shader, armPivot, BevelStyle.Head);
             }
 
             var handMount = new GameObject("HandWeaponMount").transform;
             handMount.SetParent(armPivot, false);
-            handMount.localPosition = new Vector3(0f, 0.01f, 0.44f);
+            handMount.localPosition = new Vector3(0f, 0.02f, 0.48f);
 
             float barrelTipZ = BuildWeaponModel(weapon.Data.id, weapon.IsHackJob, handMount, shader);
 
@@ -736,6 +842,8 @@ namespace LetThemEat.Player
             {
                 var r = renderers[i];
                 if (r == null) continue;
+                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
+                r.receiveShadows = true;
                 var srcMats = r.sharedMaterials;
                 if (srcMats != null && srcMats.Length > 0)
                 {
@@ -764,9 +872,10 @@ namespace LetThemEat.Player
                 else combined.Encapsulate(r.bounds);
             }
 
-            float targetLen = id == WeaponId.Pistol ? 0.56f
-                : (id == WeaponId.Sniper ? 1.12f
-                : (id == WeaponId.SMG ? 0.72f : 0.90f));
+            // Bold chunky Zombieville 3D x Minigore weapon scaling (~1.22x punch!)
+            float targetLen = id == WeaponId.Pistol ? 0.68f
+                : (id == WeaponId.Sniper ? 1.34f
+                : (id == WeaponId.SMG ? 0.88f : 1.08f));
 
             if (hasBounds)
             {
@@ -955,8 +1064,9 @@ namespace LetThemEat.Player
         public void TriggerArmMuzzleFlash(int armIndex, Color flashColor)
         {
             if (armIndex < 0 || armIndex >= ArmCount) return;
-            // Snappy backward weapon recoil kick (Spec 023 combat juice!)
-            _armRecoilOffsets[armIndex] = Mathf.Min(0.24f, _armRecoilOffsets[armIndex] + 0.16f);
+            // Snappy backward weapon recoil kick + upward muzzle pitch jolt (Spec 024 combat juice!)
+            _armRecoilOffsets[armIndex] = Mathf.Min(0.26f, _armRecoilOffsets[armIndex] + 0.17f);
+            _armRecoilPitch[armIndex] = Mathf.Min(22f, _armRecoilPitch[armIndex] + 14f);
 
             var mf = _muzzleFlashes[armIndex];
             if (mf == null) return;
@@ -1026,14 +1136,16 @@ namespace LetThemEat.Player
 
         private GameObject CreatePart(string name, Vector3 localPos, Vector3 scale, Color color, Shader shader, Transform parent, float emissiveStrength = 0f)
         {
-            var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            go.name = name;
-            go.transform.SetParent(parent, false);
-            go.transform.localPosition = localPos;
-            go.transform.localScale = scale;
-            Destroy(go.GetComponent<Collider>());
-            go.GetComponent<MeshRenderer>().sharedMaterial = CreateStyledMaterial(shader, color, emissiveStrength);
-            return go;
+            bool castShadows = emissiveStrength < 1.2f;
+            return ProceduralBevelMesh.CreateBevelBox(
+                name,
+                parent,
+                localPos,
+                scale,
+                CreateStyledMaterial(shader, color, emissiveStrength),
+                BevelStyle.Tight,
+                Quaternion.identity,
+                castShadows);
         }
 
         public void Tick(float dt)
@@ -1160,14 +1272,107 @@ namespace LetThemEat.Player
             }
 
             // Slide trigger (LeftCtrl / LeftShift / Gamepad B) — disabled while mounted on a Segway!
+            float segwayTargetPitch = 0f;
+            float segwayTargetRoll = 0f;
             if (IsMountedOnSegway)
             {
                 IsSliding = false;
                 _slideTimer = 0f;
-                float spd = Stats.EffectiveMoveSpeed * SegwaySpeedMult;
-                float accel = SegwayAccel;
-                Velocity.x = Mathf.Lerp(Velocity.x, moveInput.x * spd, Mathf.Clamp01(accel * dt));
-                Velocity.z = Mathf.Lerp(Velocity.z, moveInput.z * spd, Mathf.Clamp01(accel * dt));
+
+                // Real-World Segway Momentum & Wide-Arc Gyro Dynamics (Spec 024):
+                // - Weighty accel (9.0 u/s^2) up to fast 2.0x straight-line top speed
+                // - Smooth coasting (5.5 u/s^2) & active braking (14.0 u/s^2, reverse through zero)
+                // - Speed-dependent turn-rate clamp (2.15 rad/s low speed -> 0.68 rad/s top speed = sweeping wide arcs!)
+                // - Subtle lateral gyro inertia (lateralGrip) + visible accel/brake pitch & turn bank lean!
+                float maxRideSpd = Mathf.Max(1f, Stats.EffectiveMoveSpeed * SegwaySpeedMult);
+                float maxRevSpd = maxRideSpd * SegwayReverseSpeedMult;
+                Vector3 prevFlatVel = new Vector3(Velocity.x, 0f, Velocity.z);
+
+                Vector3 segFwd = new Vector3(Mathf.Sin(_segwayHeadingRad), 0f, Mathf.Cos(_segwayHeadingRad));
+                Vector3 segRight = new Vector3(segFwd.z, 0f, -segFwd.x);
+                float speedFrac = Mathf.Clamp01(Mathf.Abs(SegwayForwardSpeed) / maxRideSpd);
+                float maxTurnRate = Mathf.Lerp(SegwayTurnRateLowSpeed, SegwayTurnRateHighSpeed, speedFrac * 0.35f + speedFrac * speedFrac * 0.65f);
+
+                float accelRatio = 0f;
+                SegwayTurnRateCurrent = 0f;
+
+                if (moveInput.sqrMagnitude > 0.04f)
+                {
+                    float inputMag = Mathf.Clamp01(moveInput.magnitude);
+                    Vector3 desiredDir = moveInput / Mathf.Max(0.0001f, inputMag);
+                    float fwdDot = Vector3.Dot(desiredDir, segFwd);
+                    float desiredHeadingRad = Mathf.Atan2(desiredDir.x, desiredDir.z);
+                    float angDiffRad = Mathf.DeltaAngle(_segwayHeadingRad * Mathf.Rad2Deg, desiredHeadingRad * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+
+                    if (fwdDot < -0.55f && SegwayForwardSpeed > 0.45f)
+                    {
+                        // Active braking: smoothly decelerate through zero instead of instant 180 snap!
+                        float nextSpd = Mathf.MoveTowards(SegwayForwardSpeed, 0f, SegwayBrakeDecel * dt);
+                        accelRatio = -1.0f;
+                        SegwayForwardSpeed = nextSpd;
+                        // Gentle steering authority while braking hard
+                        float maxStep = maxTurnRate * 0.55f * dt;
+                        float step = Mathf.Clamp(angDiffRad, -maxStep, maxStep);
+                        _segwayHeadingRad += step;
+                        SegwayTurnRateCurrent = dt > 0.0001f ? (step / dt) : 0f;
+                    }
+                    else if (fwdDot < -0.55f && SegwayForwardSpeed <= 0.45f)
+                    {
+                        // Smooth reverse once near zero speed
+                        float targetRev = -maxRevSpd * inputMag;
+                        float prevSpd = SegwayForwardSpeed;
+                        SegwayForwardSpeed = Mathf.MoveTowards(SegwayForwardSpeed, targetRev, SegwayAccel * 0.72f * dt);
+                        accelRatio = Mathf.Clamp((SegwayForwardSpeed - prevSpd) / Mathf.Max(0.01f, SegwayAccel * dt), -0.85f, 0.85f);
+                        float revDesiredRad = Mathf.Atan2(-desiredDir.x, -desiredDir.z);
+                        float revDiff = Mathf.DeltaAngle(_segwayHeadingRad * Mathf.Rad2Deg, revDesiredRad * Mathf.Rad2Deg) * Mathf.Deg2Rad;
+                        float maxStep = SegwayTurnRateLowSpeed * 0.75f * dt;
+                        float step = Mathf.Clamp(revDiff, -maxStep, maxStep);
+                        _segwayHeadingRad += step;
+                        SegwayTurnRateCurrent = dt > 0.0001f ? (step / dt) : 0f;
+                    }
+                    else
+                    {
+                        // Forward throttle + wide-arc speed-clamped steering!
+                        float maxStep = maxTurnRate * dt;
+                        float step = Mathf.Clamp(angDiffRad, -maxStep, maxStep);
+                        _segwayHeadingRad += step;
+                        SegwayTurnRateCurrent = dt > 0.0001f ? (step / dt) : 0f;
+
+                        // Slight speed scrub on sharp steering demand so braking before a tight store turn feels natural
+                        float turnScrub = Mathf.Lerp(1.0f, 0.84f, Mathf.Clamp01(Mathf.Abs(angDiffRad) / 1.4f) * speedFrac);
+                        float targetSpd = maxRideSpd * inputMag * turnScrub;
+                        float rate = (targetSpd > SegwayForwardSpeed) ? SegwayAccel : SegwayCoastDecel;
+                        if (SegwayForwardSpeed < 0f) rate = SegwayBrakeDecel;
+                        float prevSpd = SegwayForwardSpeed;
+                        SegwayForwardSpeed = Mathf.MoveTowards(SegwayForwardSpeed, targetSpd, rate * dt);
+                        accelRatio = Mathf.Clamp((SegwayForwardSpeed - prevSpd) / Mathf.Max(0.01f, SegwayAccel * dt), -1f, 1f);
+                    }
+                }
+                else
+                {
+                    // Realistic coasting deceleration when throttle released
+                    float prevSpd = SegwayForwardSpeed;
+                    SegwayForwardSpeed = Mathf.MoveTowards(SegwayForwardSpeed, 0f, SegwayCoastDecel * dt);
+                    accelRatio = Mathf.Abs(prevSpd) > 0.25f ? -Mathf.Sign(prevSpd) * 0.35f : 0f;
+                }
+
+                // Wrap heading & recompute basis vectors
+                SegwayTravelYaw = Mathf.DeltaAngle(0f, _segwayHeadingRad * Mathf.Rad2Deg);
+                _segwayHeadingRad = SegwayTravelYaw * Mathf.Deg2Rad;
+                segFwd = new Vector3(Mathf.Sin(_segwayHeadingRad), 0f, Mathf.Cos(_segwayHeadingRad));
+                segRight = new Vector3(segFwd.z, 0f, -segFwd.x);
+
+                // Subtle lateral gyro inertia when carving wide sweeping arcs at speed
+                float prevLat = Vector3.Dot(prevFlatVel, segRight);
+                _segwayLateralSpeed = prevLat * Mathf.Exp(-SegwayLateralGrip * dt);
+
+                Velocity.x = segFwd.x * SegwayForwardSpeed + segRight.x * _segwayLateralSpeed;
+                Velocity.z = segFwd.z * SegwayForwardSpeed + segRight.z * _segwayLateralSpeed;
+
+                float postSpeedFrac = Mathf.Clamp01(Mathf.Abs(SegwayForwardSpeed) / maxRideSpd);
+                float cruisePitch = (SegwayForwardSpeed / maxRideSpd) * (SegwayLeanMaxPitch * 0.45f);
+                segwayTargetPitch = Mathf.Clamp(accelRatio * (SegwayLeanMaxPitch * 0.72f) + cruisePitch, -SegwayLeanMaxPitch, SegwayLeanMaxPitch);
+                segwayTargetRoll = Mathf.Clamp(-SegwayTurnRateCurrent * (0.45f + 0.85f * postSpeedFrac) * 9.5f, -SegwayLeanMaxRoll, SegwayLeanMaxRoll);
             }
             else
             {
@@ -1239,7 +1444,7 @@ namespace LetThemEat.Player
             pos.x = resolved.x;
             pos.z = resolved.y;
 
-            // Segways cannot fall off 2F balcony ledges (escalator slopes remain completely smooth!)
+            // Segways cannot fall off 2F balcony ledges (grand staircase slopes & mid-landings remain completely smooth!)
             if (IsMountedOnSegway && prevPos.y >= 2.0f)
             {
                 float testY = Mall.SampleFloorHeight(pos.x, pos.z, out Vector3 testNorm, prevPos.y);
@@ -1265,11 +1470,24 @@ namespace LetThemEat.Player
                 _lastValidInteriorXZ = finalXZ;
             }
 
+            // Sync Segway momentum with wall-blocked displacement so hitting a wall scrubs momentum authentically
+            if (IsMountedOnSegway && dt > 0.0005f)
+            {
+                Vector3 actualHorizVel = new Vector3((pos.x - prevPos.x) / dt, 0f, (pos.z - prevPos.z) / dt);
+                Vector3 segFwdAfter = new Vector3(Mathf.Sin(_segwayHeadingRad), 0f, Mathf.Cos(_segwayHeadingRad));
+                float projectedSpd = Vector3.Dot(actualHorizVel, segFwdAfter);
+                if (Mathf.Abs(projectedSpd) < Mathf.Abs(SegwayForwardSpeed) * 0.72f)
+                {
+                    SegwayForwardSpeed = Mathf.Lerp(SegwayForwardSpeed, projectedSpd, 0.65f);
+                    _segwayLateralSpeed *= 0.45f;
+                }
+            }
+
             float floorY = Mall.SampleFloorHeight(pos.x, pos.z, out Vector3 floorNormal, pos.y);
             pos.y += Velocity.y * dt;
 
-            // Keep downhill escalator walking/sliding/riding smoothly glued to the ramp without triggering false airtime
-            float snapTol = IsMountedOnSegway ? 0.85f : 0.45f;
+            // Keep downhill staircase walking/sliding/riding smoothly glued to the ramp without triggering false airtime
+            float snapTol = IsMountedOnSegway ? 0.95f : 0.50f;
             bool snapToEscalatorSlope = wasGroundedBeforeStep && Velocity.y <= 0f && floorNormal.y < 0.99f && pos.y > floorY && (pos.y - floorY) <= snapTol;
             if (pos.y <= floorY || snapToEscalatorSlope)
             {
@@ -1332,28 +1550,18 @@ namespace LetThemEat.Player
                     playAudio: true);
             }
 
-            // Update Segway travel yaw & lean tilt while mounted
+            // Smoothly damp Segway gyro pitch & turn bank lean
             Vector3 flatVel = new Vector3(Velocity.x, 0f, Velocity.z);
             float flatSpeed = flatVel.magnitude;
             if (IsMountedOnSegway)
             {
-                float maxRideSpd = Mathf.Max(1f, Stats.EffectiveMoveSpeed * SegwaySpeedMult);
-                if (flatSpeed > 0.35f)
-                {
-                    float desiredYaw = Mathf.Atan2(flatVel.x, flatVel.z) * Mathf.Rad2Deg;
-                    float yawDelta = Mathf.DeltaAngle(SegwayTravelYaw, desiredYaw);
-                    SegwayTravelYaw = Mathf.MoveTowardsAngle(SegwayTravelYaw, desiredYaw, 360f * dt);
-
-                    float targetPitch = Mathf.Clamp01(flatSpeed / maxRideSpd) * SegwayLeanMaxPitch;
-                    float targetRoll = Mathf.Clamp(-yawDelta * 0.22f, -SegwayLeanMaxRoll, SegwayLeanMaxRoll);
-                    SegwayLeanPitch = Mathf.Lerp(SegwayLeanPitch, targetPitch, Mathf.Clamp01(10f * dt));
-                    SegwayLeanRoll = Mathf.Lerp(SegwayLeanRoll, targetRoll, Mathf.Clamp01(10f * dt));
-                }
-                else
-                {
-                    SegwayLeanPitch = Mathf.Lerp(SegwayLeanPitch, 0f, Mathf.Clamp01(8f * dt));
-                    SegwayLeanRoll = Mathf.Lerp(SegwayLeanRoll, 0f, Mathf.Clamp01(8f * dt));
-                }
+                SegwayLeanPitch = Mathf.Lerp(SegwayLeanPitch, segwayTargetPitch, Mathf.Clamp01(9.0f * dt));
+                SegwayLeanRoll = Mathf.Lerp(SegwayLeanRoll, segwayTargetRoll, Mathf.Clamp01(9.0f * dt));
+            }
+            else
+            {
+                SegwayLeanPitch = Mathf.Lerp(SegwayLeanPitch, 0f, Mathf.Clamp01(10f * dt));
+                SegwayLeanRoll = Mathf.Lerp(SegwayLeanRoll, 0f, Mathf.Clamp01(10f * dt));
             }
 
             // Face active aim/target direction (weapons work identically while riding a Segway!)
@@ -1364,8 +1572,7 @@ namespace LetThemEat.Player
                 Quaternion aimRot = Quaternion.LookRotation(bodyFace.normalized, Vector3.up);
                 if (IsMountedOnSegway)
                 {
-                    // Subtle rider lean tilt on top of facing
-                    Quaternion lean = Quaternion.Euler(SegwayLeanPitch * 0.45f, 0f, SegwayLeanRoll * 0.45f);
+                    Quaternion lean = Quaternion.Euler(SegwayLeanPitch * 0.55f, 0f, SegwayLeanRoll * 0.55f);
                     _visualRoot.rotation = Quaternion.Slerp(_visualRoot.rotation, aimRot * lean, Mathf.Clamp01(18f * dt));
                 }
                 else
@@ -1374,39 +1581,60 @@ namespace LetThemEat.Player
                 }
             }
 
-            // Subtle per-arm yaw toward independent auto targets (or straight forward in manual/idle)
+            // Live Articulated Multi-Part Animations (Idle breathing, Run stride, Hop tuck, Knee-Slide, Segway gyro lean, Hit stagger!)
+            UpdateArticulatedSurvivorAnimation(dt, flatSpeed);
+
+            // Subtle per-arm yaw toward independent auto targets + recoil kickback & muzzle pitch jolt
             Vector3 visualFwd = _visualRoot != null ? _visualRoot.forward : Vector3.forward;
             visualFwd.y = 0f;
             if (visualFwd.sqrMagnitude < 0.001f) visualFwd = Vector3.forward;
             visualFwd.Normalize();
             float baseYaw = Mathf.Atan2(visualFwd.x, visualFwd.z) * Mathf.Rad2Deg;
+            float runFrac = (!IsMountedOnSegway && IsGrounded && !IsSliding) ? Mathf.Clamp01(flatSpeed / Mathf.Max(1f, Stats.EffectiveMoveSpeed)) : 0f;
+            float idleArmSwing = Mathf.Sin(_animStridePhase) * 32f * runFrac;
+
             for (int a = 0; a < ArmCount; a++)
             {
                 var pivot = _armPivots[a];
                 if (pivot == null) continue;
-                Quaternion desiredLocal = Quaternion.identity;
-                if (_armAimOverrides[a].HasValue)
-                {
-                    Vector3 d = _armAimOverrides[a].Value;
-                    d.y = 0f;
-                    if (d.sqrMagnitude > 0.001f)
-                    {
-                        float armYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
-                        float relYaw = Mathf.Clamp(Mathf.DeltaAngle(baseYaw, armYaw), -75f, 75f);
-                        desiredLocal = Quaternion.Euler(0f, relYaw, 0f);
-                    }
-                }
-                pivot.localRotation = Quaternion.Slerp(pivot.localRotation, desiredLocal, Mathf.Clamp01(22f * dt));
 
-                // Smooth spring-back weapon recoil kick along local -Z
+                // Spring-back recoil offset & pitch
                 if (_armRecoilOffsets[a] > 0.0005f)
+                    _armRecoilOffsets[a] = Mathf.MoveTowards(_armRecoilOffsets[a], 0f, dt * 1.55f);
+                else
+                    _armRecoilOffsets[a] = 0f;
+
+                if (_armRecoilPitch[a] > 0.01f)
+                    _armRecoilPitch[a] = Mathf.MoveTowards(_armRecoilPitch[a], 0f, dt * 135f);
+                else
+                    _armRecoilPitch[a] = 0f;
+
+                bool isFreeEmptyLeftArm = (a == ArmLeftMain && Stats != null && Stats.Weapons.Count <= 1);
+                Quaternion desiredLocal;
+                if (isFreeEmptyLeftArm)
                 {
-                    _armRecoilOffsets[a] = Mathf.MoveTowards(_armRecoilOffsets[a], 0f, dt * 1.45f);
+                    float swingX = IsSliding ? -34f : (!IsGrounded ? -24f : (IsMountedOnSegway ? -16f : idleArmSwing));
+                    desiredLocal = Quaternion.Euler(swingX, 0f, 6f);
                 }
                 else
                 {
-                    _armRecoilOffsets[a] = 0f;
+                    float relYaw = 0f;
+                    if (_armAimOverrides[a].HasValue)
+                    {
+                        Vector3 d = _armAimOverrides[a].Value;
+                        d.y = 0f;
+                        if (d.sqrMagnitude > 0.001f)
+                        {
+                            float armYaw = Mathf.Atan2(d.x, d.z) * Mathf.Rad2Deg;
+                            relYaw = Mathf.Clamp(Mathf.DeltaAngle(baseYaw, armYaw), -75f, 75f);
+                        }
+                    }
+                    float bobPitch = Mathf.Sin(_animStridePhase * 2f + a * 0.8f) * 3.5f * runFrac;
+                    float swayRoll = Mathf.Sin(_animIdlePhase * 1.9f + a) * 2.2f;
+                    desiredLocal = Quaternion.Euler(-_armRecoilPitch[a] + bobPitch, relYaw, swayRoll);
                 }
+
+                pivot.localRotation = Quaternion.Slerp(pivot.localRotation, desiredLocal, Mathf.Clamp01(24f * dt));
                 Vector3 basePos = _armBaseLocalPos[a];
                 pivot.localPosition = new Vector3(basePos.x, basePos.y, basePos.z - _armRecoilOffsets[a]);
             }
@@ -1419,13 +1647,139 @@ namespace LetThemEat.Player
             }
             else
             {
-                float bob = IsGrounded && flatVel.sqrMagnitude > 1f ? Mathf.Abs(Mathf.Sin(Time.time * 14f)) * 0.14f : 0f;
-                _visualRoot.localPosition = new Vector3(0f, bob, 0f);
-                _visualRoot.localScale = IsSliding ? new Vector3(1.15f, 0.62f, 1.2f) : Vector3.one;
+                float strideBounce = IsGrounded && !IsSliding && flatSpeed > 0.5f
+                    ? Mathf.Abs(Mathf.Sin(_animStridePhase)) * 0.14f * runFrac
+                    : 0f;
+                _visualRoot.localPosition = new Vector3(0f, strideBounce, 0f);
+                _visualRoot.localScale = Vector3.one;
             }
 
             // Clean 3rd-Person Mouse-Steer Camera (Spec 023): rock-steady below Floor2Y = 14.5 with zero height pumping!
             UpdateDynamicCamera(dt, flatSpeed);
+        }
+
+        private void UpdateArticulatedSurvivorAnimation(float dt, float flatSpeed)
+        {
+            if (_rig == null) return;
+            _animIdlePhase += dt * 2.8f;
+            if (_hitStaggerTimer > 0f) _hitStaggerTimer = Mathf.Max(0f, _hitStaggerTimer - dt);
+
+            float maxWalk = Stats != null ? Mathf.Max(1f, Stats.EffectiveMoveSpeed) : 10.5f;
+            float speedFrac = Mathf.Clamp01(flatSpeed / maxWalk);
+            if (!IsMountedOnSegway && IsGrounded && !IsSliding && flatSpeed > 0.45f)
+            {
+                _animStridePhase += dt * (7.5f + speedFrac * 6.5f);
+            }
+
+            float breath = Mathf.Sin(_animIdlePhase);
+            float staggerAmt = _hitStaggerTimer > 0f ? Mathf.Sin((_hitStaggerTimer / 0.22f) * Mathf.PI) : 0f;
+            float totalRecoil = (_armRecoilOffsets[0] + _armRecoilOffsets[1]) * 0.5f;
+
+            Vector3 pelvisPos = new Vector3(0f, 0.60f, 0f);
+            Quaternion pelvisRot = Quaternion.identity;
+            Quaternion torsoRot = Quaternion.identity;
+            Vector3 torsoScale = Vector3.one;
+            Quaternion headRot = Quaternion.identity;
+            Quaternion legLRot = Quaternion.identity;
+            Quaternion legRRot = Quaternion.identity;
+            Quaternion bootLRot = Quaternion.identity;
+            Quaternion bootRRot = Quaternion.identity;
+
+            if (IsMountedOnSegway)
+            {
+                // Planted wide-foot gyro stance leaning into acceleration, braking, and sweeping arcs!
+                pelvisPos = new Vector3(0f, 0.58f + breath * 0.012f, 0f);
+                legLRot = Quaternion.Euler(-10f, 0f, -5f);
+                legRRot = Quaternion.Euler(-10f, 0f, 5f);
+                bootLRot = Quaternion.Euler(10f, 0f, 0f);
+                bootRRot = Quaternion.Euler(10f, 0f, 0f);
+                torsoRot = Quaternion.Euler(SegwayLeanPitch * 0.72f - staggerAmt * 14f, 0f, SegwayLeanRoll * 0.68f);
+                torsoScale = new Vector3(1f + breath * 0.018f, 1f + breath * 0.015f, 1f);
+                headRot = Quaternion.Euler(-SegwayLeanPitch * 0.35f, Mathf.Sin(_animIdlePhase * 0.45f) * 5f, -SegwayLeanRoll * 0.32f);
+            }
+            else if (IsSliding)
+            {
+                // Dramatic low knee-slide pose!
+                pelvisPos = new Vector3(0f, 0.28f, -0.05f);
+                pelvisRot = Quaternion.Euler(-14f, 0f, 0f);
+                torsoRot = Quaternion.Euler(-22f - staggerAmt * 10f, 0f, 6f);
+                legLRot = Quaternion.Euler(-68f, -8f, -6f);
+                legRRot = Quaternion.Euler(52f, 8f, 8f);
+                bootLRot = Quaternion.Euler(28f, 0f, 0f);
+                bootRRot = Quaternion.Euler(-24f, 0f, 0f);
+                headRot = Quaternion.Euler(30f, 0f, -6f);
+            }
+            else if (!IsGrounded)
+            {
+                // Energetic hop with tucked knees & subtle forward lean
+                pelvisPos = new Vector3(0f, 0.64f, 0f);
+                torsoRot = Quaternion.Euler(12f - staggerAmt * 12f, 0f, 0f);
+                legLRot = Quaternion.Euler(-44f, 0f, -4f);
+                legRRot = Quaternion.Euler(-22f, 0f, 4f);
+                bootLRot = Quaternion.Euler(26f, 0f, 0f);
+                bootRRot = Quaternion.Euler(18f, 0f, 0f);
+                headRot = Quaternion.Euler(-8f, 0f, 0f);
+            }
+            else if (speedFrac > 0.08f)
+            {
+                // Energetic Zombieville 3D x Minigore run stride + sprint lean + hip counter-twist!
+                float s = Mathf.Sin(_animStridePhase);
+                float c = Mathf.Cos(_animStridePhase);
+                float legSwing = 44f * speedFrac;
+                legLRot = Quaternion.Euler(s * legSwing, 0f, -3f);
+                legRRot = Quaternion.Euler(-s * legSwing, 0f, 3f);
+                bootLRot = Quaternion.Euler(Mathf.Max(0f, -c) * 26f * speedFrac, 0f, 0f);
+                bootRRot = Quaternion.Euler(Mathf.Max(0f, c) * 26f * speedFrac, 0f, 0f);
+
+                pelvisPos = new Vector3(0f, 0.59f + Mathf.Abs(c) * 0.045f * speedFrac, 0f);
+                pelvisRot = Quaternion.Euler(0f, s * 8f * speedFrac, -s * 4.5f * speedFrac);
+                torsoRot = Quaternion.Euler(
+                    11f * speedFrac - totalRecoil * 24f - staggerAmt * 18f,
+                    -s * 10f * speedFrac,
+                    s * 4.5f * speedFrac);
+                torsoScale = new Vector3(1f + breath * 0.015f, 1f + Mathf.Abs(s) * 0.03f * speedFrac, 1f);
+                headRot = Quaternion.Euler(-7f * speedFrac + Mathf.Abs(s) * 4f * speedFrac, s * 4f * speedFrac, -s * 3.5f * speedFrac);
+            }
+            else
+            {
+                // Live idle breathing bob + gentle head look + weapon readiness sway!
+                pelvisPos = new Vector3(0f, 0.60f + breath * 0.018f, 0f);
+                torsoRot = Quaternion.Euler(
+                    breath * 2.2f - totalRecoil * 28f - staggerAmt * 18f,
+                    Mathf.Sin(_animIdlePhase * 0.55f) * 3.5f,
+                    Mathf.Sin(_animIdlePhase * 0.7f) * 1.8f);
+                torsoScale = new Vector3(1f + breath * 0.024f, 1f + breath * 0.022f, 1f + breath * 0.020f);
+                headRot = Quaternion.Euler(
+                    -breath * 2.0f + staggerAmt * 12f,
+                    Mathf.Sin(_animIdlePhase * 0.42f) * 7.5f,
+                    Mathf.Sin(_animIdlePhase * 0.63f) * 3.2f);
+                legLRot = Quaternion.Euler(0f, -4f, -2f);
+                legRRot = Quaternion.Euler(0f, 4f, 2f);
+            }
+
+            float k = Mathf.Clamp01(18f * dt);
+            if (_rig.PelvisPivot != null)
+            {
+                _rig.PelvisPivot.localPosition = Vector3.Lerp(_rig.PelvisPivot.localPosition, pelvisPos, k);
+                _rig.PelvisPivot.localRotation = Quaternion.Slerp(_rig.PelvisPivot.localRotation, pelvisRot, k);
+            }
+            if (_rig.TorsoPivot != null)
+            {
+                _rig.TorsoPivot.localRotation = Quaternion.Slerp(_rig.TorsoPivot.localRotation, torsoRot, k);
+                _rig.TorsoPivot.localScale = Vector3.Lerp(_rig.TorsoPivot.localScale, torsoScale, k);
+            }
+            if (_rig.HeadPivot != null)
+            {
+                _rig.HeadPivot.localRotation = Quaternion.Slerp(_rig.HeadPivot.localRotation, headRot, k);
+            }
+            if (_rig.LeftLegPivot != null)
+                _rig.LeftLegPivot.localRotation = Quaternion.Slerp(_rig.LeftLegPivot.localRotation, legLRot, k);
+            if (_rig.RightLegPivot != null)
+                _rig.RightLegPivot.localRotation = Quaternion.Slerp(_rig.RightLegPivot.localRotation, legRRot, k);
+            if (_rig.LeftBootPivot != null)
+                _rig.LeftBootPivot.localRotation = Quaternion.Slerp(_rig.LeftBootPivot.localRotation, bootLRot, k);
+            if (_rig.RightBootPivot != null)
+                _rig.RightBootPivot.localRotation = Quaternion.Slerp(_rig.RightBootPivot.localRotation, bootRRot, k);
         }
 
         private void UpdateDynamicCamera(float dt, float flatSpeed)
@@ -1596,6 +1950,7 @@ namespace LetThemEat.Player
                 Stats.CurrentHp = Mathf.Max(0f, Stats.CurrentHp - reduced);
             }
             InvulnTimer = 0.42f;
+            _hitStaggerTimer = 0.22f;
             ScreenShake = Mathf.Min(0.55f, ScreenShake + (reduced > 0f ? 0.36f : 0.18f));
             Velocity += knockDir.normalized * 6.5f;
             AudioSynth.Instance?.PlayHurt();

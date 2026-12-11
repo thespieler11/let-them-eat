@@ -1059,13 +1059,64 @@ namespace LetThemEat.Core
 
         public Floor2StatsDebugState DebugGetFloor2Stats()
         {
+            float rotRingW = Mall != null ? Mall.Rotunda2FBalconyWidth : MallGenerator.DefaultRotunda2FBalconyWidth;
             return new Floor2StatsDebugState
             {
                 WalkwayWidth = Mall != null ? Mall.Walkway2FWidth : MallGenerator.DefaultWalkway2FWidth,
-                RotundaBalconyWidth = Mall != null ? Mall.Rotunda2FBalconyWidth : MallGenerator.DefaultRotunda2FBalconyWidth,
-                MezOuter = Mall != null ? Mall.MezOuter : 44.0f,
+                RotundaRingWidth = rotRingW,
+                RotundaBalconyWidth = rotRingW,
+                MezOuter = Mall != null ? Mall.MezOuter : MallGenerator.DefaultMezOuter,
+                StaircaseWidth = Mall != null ? Mall.StaircaseWidth : MallGenerator.DefaultStaircaseWidth,
+                StaircaseHasLandings = Mall != null ? Mall.StaircaseHasLandings : true,
                 Floor2ZombieCount = Horde != null ? Horde.CountFloor2Zombies() : 0,
                 Floor2SpawnPointCount = Mall != null && Mall.Floor2SpawnPoints != null ? Mall.Floor2SpawnPoints.Count : 0
+            };
+        }
+
+        // --- Spec 024 Debug / Parity Helpers ---
+        public VisualQualityDebugState DebugGetVisualQualityState()
+        {
+            bool shadowsOn = QualitySettings.shadows != ShadowQuality.Disable;
+            var lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
+            for (int i = 0; i < lights.Length; i++)
+            {
+                if (lights[i] != null && lights[i].type == LightType.Directional)
+                {
+                    shadowsOn = lights[i].shadows != LightShadows.None;
+                    break;
+                }
+            }
+            return new VisualQualityDebugState
+            {
+                ShadowsEnabled = shadowsOn,
+                ShadowMapSize = 2048,
+                ChunkyBevelModels = Player == null || Player.IsUsingChunkyBevelRig,
+                ArticulatedAnimations = true
+            };
+        }
+
+        public SegwayDynamicsDebugState DebugGetSegwayDynamics()
+        {
+            if (Player != null)
+            {
+                return Player.GetSegwayDynamics();
+            }
+            var cfg = (Segways != null && Segways.Config != null)
+                ? Segways.Config
+                : (Database != null && Database.Segway != null ? Database.Segway : new SegwayConfig());
+            return new SegwayDynamicsDebugState
+            {
+                Speed = 0f,
+                HeadingYaw = 0f,
+                TurnRateCurrent = 0f,
+                PitchLean = 0f,
+                BankLean = 0f,
+                TurnRateHighSpeed = cfg.turnRateHighSpeed,
+                TurnRateLowSpeed = cfg.turnRateLowSpeed,
+                Accel = cfg.accel,
+                CoastDecel = cfg.coastDecel,
+                BrakeDecel = cfg.brakeDecel,
+                SpeedMult = cfg.speedMultiplier
             };
         }
 

@@ -295,22 +295,23 @@ namespace LetThemEat.Vehicles
                     }
                 }
 
-                // Zombie ramming at speed (knockback + small damage, per-zombie cooldown, no damage to player)
+                // Zombie ramming at speed (extra juicy punch at 2.0x straight-line top speed!)
                 if (horizSpeed >= Config.rammingMinSpeed && _horde != null)
                 {
+                    float speedBoost = Mathf.Lerp(1.0f, 1.48f, Mathf.Clamp01((horizSpeed - Config.rammingMinSpeed) / Mathf.Max(2f, maxSpeed - Config.rammingMinSpeed)));
                     Vector3 moveDir = flatVel / Mathf.Max(0.001f, horizSpeed);
                     int ramHits = _horde.ApplySegwayRam(
                         seg.Position,
                         moveDir,
                         horizSpeed,
                         Config.rammingRadius,
-                        Config.rammingDamage,
-                        Config.rammingKnockback,
+                        Config.rammingDamage * speedBoost,
+                        Config.rammingKnockback * speedBoost,
                         Config.rammingPerZombieCooldown);
                     if (ramHits > 0)
                     {
                         AudioSynth.Instance?.PlaySegwayRam();
-                        _player.ScreenShake = Mathf.Min(0.50f, _player.ScreenShake + 0.12f);
+                        _player.ScreenShake = Mathf.Min(0.50f, _player.ScreenShake + 0.14f * speedBoost);
                     }
                 }
 
@@ -364,16 +365,17 @@ namespace LetThemEat.Vehicles
             seg.IsMounted = true;
             _lowBatBeepTimer = 0f;
 
-            // Snap player neatly onto the Segway platform
+            // Snap player neatly onto the Segway platform with full Spec 024 momentum & wide-arc config
             _player.transform.position = new Vector3(seg.Position.x, seg.Position.y, seg.Position.z);
             _player.SetSegwayMounted(
                 true,
                 Config.speedMultiplier,
-                Config.turnSmoothAccel,
+                Config.accel,
                 Config.platformHeightOffset,
                 Config.leanMaxPitchDeg,
                 Config.leanMaxRollDeg,
-                seg.Yaw);
+                seg.Yaw,
+                Config);
 
             AudioSynth.Instance?.PlaySegwayMount();
             return true;
@@ -875,6 +877,19 @@ namespace LetThemEat.Vehicles
             Color color,
             float emissiveStrength = 0f)
         {
+            if (primitive == PrimitiveType.Cube)
+            {
+                return ProceduralBevelMesh.CreateBevelBox(
+                    partName,
+                    parent,
+                    localPos,
+                    localScale,
+                    CreateToonMaterial(shader, color, emissiveStrength),
+                    BevelStyle.Tight,
+                    localRot,
+                    castShadows: emissiveStrength < 1.2f);
+            }
+
             var go = GameObject.CreatePrimitive(primitive);
             go.name = partName;
             go.transform.SetParent(parent, false);
@@ -883,7 +898,12 @@ namespace LetThemEat.Vehicles
             go.transform.localScale = localScale;
             var col = go.GetComponent<Collider>();
             if (col != null) Destroy(col);
-            go.GetComponent<MeshRenderer>().sharedMaterial = CreateToonMaterial(shader, color, emissiveStrength);
+            var mr = go.GetComponent<MeshRenderer>();
+            mr.sharedMaterial = CreateToonMaterial(shader, color, emissiveStrength);
+            mr.shadowCastingMode = emissiveStrength < 1.2f
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = true;
             return go;
         }
 

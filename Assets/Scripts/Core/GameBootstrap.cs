@@ -34,7 +34,7 @@ namespace LetThemEat.Core
             cam.fieldOfView = 62f;
             cam.farClipPlane = 620f;
 
-            // Bright Clean Realistic White Mall Overhead Ceiling Light
+            // Bright Clean Realistic White Mall Overhead Ceiling Light w/ Real-Time Soft Shadows (Spec 024)
             Light sun = FindFirstObjectByType<Light>();
             if (sun == null)
             {
@@ -43,8 +43,19 @@ namespace LetThemEat.Core
             }
             sun.type = LightType.Directional;
             sun.color = new Color(0.97f, 0.985f, 1.00f);
-            sun.intensity = 1.22f;
-            sun.transform.rotation = Quaternion.Euler(58f, 32f, 0f);
+            sun.intensity = 1.24f;
+            sun.transform.rotation = Quaternion.Euler(54f, 34f, 0f);
+            sun.shadows = LightShadows.Soft;
+            sun.shadowStrength = 0.78f;
+            sun.shadowBias = 0.035f;
+            sun.shadowNormalBias = 0.34f;
+            sun.shadowNearPlane = 0.2f;
+            sun.shadowResolution = UnityEngine.Rendering.LightShadowResolution.VeryHigh;
+
+            QualitySettings.shadows = ShadowQuality.All;
+            QualitySettings.shadowResolution = ShadowResolution.VeryHigh;
+            QualitySettings.shadowCascades = 4;
+            QualitySettings.shadowDistance = 128f;
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = new Color(0.44f, 0.47f, 0.52f); // Clean balanced indoor mall ambient

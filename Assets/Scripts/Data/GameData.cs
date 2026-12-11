@@ -282,17 +282,24 @@ namespace LetThemEat.Data
         public float batteryMax = 100f;
         public float drainPerSecMoving = 2.0f;
         public float drainPerSecIdle = 0.2f;
-        public float speedMultiplier = 1.85f;
-        public float turnSmoothAccel = 7.5f;
-        public float leanMaxPitchDeg = 12f;
-        public float leanMaxRollDeg = 9f;
+        public float speedMultiplier = 2.0f;
+        public float accel = 9.0f;
+        public float coastDecel = 5.5f;
+        public float brakeDecel = 14.0f;
+        public float reverseMaxSpeedMult = 0.55f;
+        public float turnRateLowSpeed = 2.15f;
+        public float turnRateHighSpeed = 0.68f;
+        public float lateralGrip = 6.5f;
+        public float turnSmoothAccel = 9.0f;
+        public float leanMaxPitchDeg = 14f;
+        public float leanMaxRollDeg = 11f;
         public float mountRange = 2.2f;
         public float labelRange = 6.0f;
-        public float rammingDamage = 14f;
-        public float rammingKnockback = 15f;
-        public float rammingMinSpeed = 7.5f;
-        public float rammingRadius = 1.15f;
-        public float rammingPerZombieCooldown = 0.6f;
+        public float rammingDamage = 18f;
+        public float rammingKnockback = 19f;
+        public float rammingMinSpeed = 7.0f;
+        public float rammingRadius = 1.25f;
+        public float rammingPerZombieCooldown = 0.55f;
         public float lowBatteryThreshold = 15f;
         public float lowBatteryBeepInterval = 1.6f;
         public float chestSegwayChance = 0.04f;
@@ -360,7 +367,7 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
-    /// Mega-Scale sprawling 2-story Mall scale configuration (spec 020 + spec 022 wider 2F).
+    /// Mega-Scale sprawling 2-story Mall scale configuration (Spec 024: wider 13u 2F, 12.5u rotunda rings, 50u mezOuter & 13u grand staircases w/ landings).
     /// </summary>
     [Serializable]
     public class MallScaleConfig
@@ -369,10 +376,12 @@ namespace LetThemEat.Data
         public float corridorLength = 224f;
         public float floor2Y = 14.5f;
         public float wellHalf = 25.0f;
-        public float mezOuter = 44.0f;
+        public float mezOuter = 50.0f;
         public float wingHalfW = 17.0f;
-        public float walkway2FWidth = 9.2f;
-        public float rotunda2FBalconyWidth = 8.5f;
+        public float walkway2FWidth = 13.0f;
+        public float rotunda2FBalconyWidth = 12.5f;
+        public float staircaseWidth = 13.0f;
+        public bool staircaseHasLandings = true;
         public float exteriorDoorSpan = 34.0f;
         public float navGridCellSize = 4.5f;
         public float fallDamageMinDrop = 3.2f;
@@ -889,10 +898,36 @@ namespace LetThemEat.Data
     public struct Floor2StatsDebugState
     {
         public float WalkwayWidth;
+        public float RotundaRingWidth;
         public float RotundaBalconyWidth;
         public float MezOuter;
+        public float StaircaseWidth;
+        public bool StaircaseHasLandings;
         public int Floor2ZombieCount;
         public int Floor2SpawnPointCount;
+    }
+
+    public struct VisualQualityDebugState
+    {
+        public bool ShadowsEnabled;
+        public int ShadowMapSize;
+        public bool ChunkyBevelModels;
+        public bool ArticulatedAnimations;
+    }
+
+    public struct SegwayDynamicsDebugState
+    {
+        public float Speed;
+        public float HeadingYaw;
+        public float TurnRateCurrent;
+        public float PitchLean;
+        public float BankLean;
+        public float TurnRateHighSpeed;
+        public float TurnRateLowSpeed;
+        public float Accel;
+        public float CoastDecel;
+        public float BrakeDecel;
+        public float SpeedMult;
     }
 
     public struct StorefrontWindowsDebugState
@@ -972,6 +1007,210 @@ namespace LetThemEat.Data
         public float Stage4BossTtkSec;
         public bool AllTargetsMet;
         public string Summary;
+    }
+
+    /// <summary>
+    /// Reusable chamfered / rounded-box procedural mesh generator (Spec 024):
+    /// Replaces razor-sharp voxel cubes across survivors, Romero zombies, Segways, columns, benches,
+    /// staircases, planters, and architectural moldings with thick, smooth beveled-edge geometry
+    /// featuring analytical rounded-SDF normals for chunky Zombieville 3D x Minigore depth!
+    /// </summary>
+    public enum BevelStyle
+    {
+        Tight = 0,   // Architectural trim, columns, stairs, benches, counters (r = 0.11)
+        Chunky = 1,  // Character & zombie torsos, limbs, boots, props (r = 0.22)
+        Head = 2     // Oversized Minigore sculpted rounded-pill heads & shoulders (r = 0.34)
+    }
+
+    public static class ProceduralBevelMesh
+    {
+        private static Mesh _tightMesh;
+        private static Mesh _chunkyMesh;
+        private static Mesh _headMesh;
+
+        public static Mesh GetMesh(BevelStyle style = BevelStyle.Chunky)
+        {
+            switch (style)
+            {
+                case BevelStyle.Tight:
+                    if (_tightMesh == null) _tightMesh = BuildRoundedBoxMesh("BevelBox_Tight", 0.11f, 4);
+                    return _tightMesh;
+                case BevelStyle.Head:
+                    if (_headMesh == null) _headMesh = BuildRoundedBoxMesh("BevelBox_Head", 0.34f, 6);
+                    return _headMesh;
+                default:
+                    if (_chunkyMesh == null) _chunkyMesh = BuildRoundedBoxMesh("BevelBox_Chunky", 0.22f, 4);
+                    return _chunkyMesh;
+            }
+        }
+
+        public static void ApplyTo(GameObject go, BevelStyle style = BevelStyle.Chunky, bool castShadows = true)
+        {
+            if (go == null) return;
+            var mf = go.GetComponent<MeshFilter>();
+            if (mf != null) mf.sharedMesh = GetMesh(style);
+            var mr = go.GetComponent<MeshRenderer>();
+            if (mr != null)
+            {
+                mr.shadowCastingMode = castShadows
+                    ? UnityEngine.Rendering.ShadowCastingMode.On
+                    : UnityEngine.Rendering.ShadowCastingMode.Off;
+                mr.receiveShadows = true;
+            }
+        }
+
+        public static GameObject CreateBevelBox(
+            string name,
+            Transform parent,
+            Vector3 localPos,
+            Vector3 localScale,
+            Material material,
+            BevelStyle style = BevelStyle.Chunky,
+            Quaternion? localRot = null,
+            bool castShadows = true)
+        {
+            var go = new GameObject(name);
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot.HasValue ? localRot.Value : Quaternion.identity;
+            go.transform.localScale = localScale;
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = GetMesh(style);
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = material;
+            mr.shadowCastingMode = castShadows
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+            return go;
+        }
+
+        /// <summary>
+        /// Builds a watertight unit [-0.5, +0.5]^3 rounded-bevel cube mesh by projecting a
+        /// bevel-clustered 6-face grid onto an exact rounded-box SDF surface with analytical smooth normals.
+        /// </summary>
+        public static Mesh BuildRoundedBoxMesh(string meshName, float bevelRadius, int subdivs = 4)
+        {
+            float r = Mathf.Clamp(bevelRadius, 0.04f, 0.44f);
+            float halfInner = 0.5f - r;
+            int n = Mathf.Max(2, subdivs);
+            int row = n + 1;
+
+            // Cluster grid samples near the outer bevel fillet while keeping flat centers crisp
+            float[] axisT = new float[row];
+            for (int i = 0; i < row; i++)
+            {
+                float u = (i / (float)n) * 2f - 1f; // -1 .. +1
+                float absU = Mathf.Abs(u);
+                // Smoothly pull outer samples toward +/-0.5 so bevel shoulders capture highlights cleanly
+                float shaped = Mathf.Sign(u) * Mathf.Pow(absU, 0.72f);
+                axisT[i] = shaped * 0.5f;
+            }
+
+            Vector3[] faceNormals =
+            {
+                Vector3.right, Vector3.left,
+                Vector3.up, Vector3.down,
+                Vector3.forward, Vector3.back
+            };
+            Vector3[] faceU =
+            {
+                Vector3.back, Vector3.forward,
+                Vector3.right, Vector3.right,
+                Vector3.right, Vector3.left
+            };
+            Vector3[] faceV =
+            {
+                Vector3.up, Vector3.up,
+                Vector3.forward, Vector3.back,
+                Vector3.up, Vector3.up
+            };
+
+            int vertsPerFace = row * row;
+            var verts = new Vector3[6 * vertsPerFace];
+            var norms = new Vector3[6 * vertsPerFace];
+            var uvs = new Vector2[6 * vertsPerFace];
+            var tris = new int[6 * n * n * 6];
+
+            int vCursor = 0;
+            int tCursor = 0;
+
+            for (int f = 0; f < 6; f++)
+            {
+                Vector3 fn = faceNormals[f];
+                Vector3 fu = faceU[f];
+                Vector3 fv = faceV[f];
+                int baseV = vCursor;
+
+                for (int iy = 0; iy < row; iy++)
+                {
+                    float vCoord = axisT[iy];
+                    for (int ix = 0; ix < row; ix++)
+                    {
+                        float uCoord = axisT[ix];
+                        Vector3 cubePt = fn * 0.5f + fu * uCoord + fv * vCoord;
+                        Vector3 clamped = new Vector3(
+                            Mathf.Clamp(cubePt.x, -halfInner, halfInner),
+                            Mathf.Clamp(cubePt.y, -halfInner, halfInner),
+                            Mathf.Clamp(cubePt.z, -halfInner, halfInner));
+
+                        Vector3 delta = cubePt - clamped;
+                        Vector3 outN = delta.sqrMagnitude > 1e-8f ? delta.normalized : fn;
+                        Vector3 outP = clamped + outN * r;
+
+                        verts[vCursor] = outP;
+                        norms[vCursor] = outN;
+                        uvs[vCursor] = new Vector2(uCoord + 0.5f, vCoord + 0.5f);
+                        vCursor++;
+                    }
+                }
+
+                // Determine outward winding once per face (Unity front-face = clockwise looking at face)
+                Vector3 sampleA = verts[baseV];
+                Vector3 sampleB = verts[baseV + 1];
+                Vector3 sampleC = verts[baseV + row];
+                bool flipWinding = Vector3.Dot(Vector3.Cross(sampleB - sampleA, sampleC - sampleA), fn) < 0f;
+
+                for (int iy = 0; iy < n; iy++)
+                {
+                    for (int ix = 0; ix < n; ix++)
+                    {
+                        int i00 = baseV + iy * row + ix;
+                        int i10 = i00 + 1;
+                        int i01 = i00 + row;
+                        int i11 = i01 + 1;
+
+                        if (!flipWinding)
+                        {
+                            tris[tCursor++] = i00;
+                            tris[tCursor++] = i10;
+                            tris[tCursor++] = i11;
+                            tris[tCursor++] = i00;
+                            tris[tCursor++] = i11;
+                            tris[tCursor++] = i01;
+                        }
+                        else
+                        {
+                            tris[tCursor++] = i00;
+                            tris[tCursor++] = i11;
+                            tris[tCursor++] = i10;
+                            tris[tCursor++] = i00;
+                            tris[tCursor++] = i01;
+                            tris[tCursor++] = i11;
+                        }
+                    }
+                }
+            }
+
+            var mesh = new Mesh { name = meshName };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
     }
 }
 

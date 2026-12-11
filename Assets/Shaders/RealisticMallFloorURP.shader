@@ -326,8 +326,9 @@ Shader "LetThemEat/RealisticMallFloorURP"
                 float bevelCatch = bevelSlope * pow(saturate(dot(surfN, normalize(L + V * 0.55))), 12.0) * (0.36 + 0.32 * localSmoothness);
 
                 float3 ambientSH = SampleSH(surfN);
+                float3 castShadowTint = lerp(float3(0.74, 0.78, 0.86), float3(1.0, 1.0, 1.0), mainLight.shadowAttenuation);
                 float3 directDiffuse = pillowAlbedo * mainLight.color * (ndotl * mainAtten) * _LightTint.rgb;
-                float3 ambientDiffuse = pillowAlbedo * ambientSH * 0.92 * _LightTint.rgb;
+                float3 ambientDiffuse = pillowAlbedo * ambientSH * 0.92 * castShadowTint * _LightTint.rgb;
                 float3 mainSpecular = mainLight.color * _LightTint.rgb * (mainSpec * (0.26 + fresnel * 1.05) + bevelCatch * 0.44) * mainAtten;
 
                 // 4. Varied non-repetitive overhead mall ceiling light reflections (softened for medium-gloss satin ceramic)
@@ -341,12 +342,13 @@ Shader "LetThemEat/RealisticMallFloorURP"
                 float3 variedCeil = SampleVariedCeilingReflection(ceilPos, reflIntensity);
 
                 float reflFade = saturate(1.0 - rayT / 58.0) * smoothstep(0.03, 0.18, R.y) * upFactor;
-                float reflScale = reflFade * glossFactor * (0.18 + fresnel * _FresnelStrength * 1.65) * _CeilingStripIntensity;
+                float shadowReflMask = lerp(0.58, 1.0, mainLight.shadowAttenuation);
+                float reflScale = reflFade * glossFactor * (0.18 + fresnel * _FresnelStrength * 1.65) * _CeilingStripIntensity * shadowReflMask;
                 float3 ceilingReflection = variedCeil * _LightTint.rgb * reflScale;
 
                 // Soft medium-gloss ceramic glaze sheen
                 float3 fresnelGlaze = (ambientSH + float3(0.52, 0.55, 0.60)) * _LightTint.rgb
-                    * (fresnel * _FresnelStrength * 0.28 + bevelSlope * 0.08) * glossFactor * upFactor;
+                    * (fresnel * _FresnelStrength * 0.28 + bevelSlope * 0.08) * glossFactor * upFactor * lerp(0.70, 1.0, mainLight.shadowAttenuation);
 
                 // 5. URP Additional Lights (per-store Warm White / Bright White / Neon point lights)
                 float3 addLighting = float3(0.0, 0.0, 0.0);

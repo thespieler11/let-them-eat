@@ -8,6 +8,9 @@ Shader "LetThemEat/ToonMallURP"
         _RimDarken ("Comic Rim Darken", Range(0.0, 0.75)) = 0.34
         _RimPower ("Comic Rim Power", Range(1.0, 6.0)) = 2.6
         _EmissiveStrength ("Emissive Strength", Range(0.0, 2.0)) = 0.0
+        _CavityAO ("Base Cavity AO", Range(0.0, 0.55)) = 0.22
+        _BevelSheen ("Chunky Bevel Sheen", Range(0.0, 0.60)) = 0.16
+        _WetSpecular ("Glossy Wet Specular", Range(0.0, 1.50)) = 0.0
     }
 
     SubShader
@@ -45,6 +48,9 @@ Shader "LetThemEat/ToonMallURP"
                 float _RimDarken;
                 float _RimPower;
                 float _EmissiveStrength;
+                float _CavityAO;
+                float _BevelSheen;
+                float _WetSpecular;
             CBUFFER_END
 
             UNITY_INSTANCING_BUFFER_START(Props)
@@ -64,6 +70,7 @@ Shader "LetThemEat/ToonMallURP"
                 float3 positionWS  : TEXCOORD0;
                 float3 normalWS    : TEXCOORD1;
                 float  fogFactor   : TEXCOORD2;
+                float  localY      : TEXCOORD3;
                 UNITY_VERTEX_INPUT_INSTANCE_ID
                 UNITY_VERTEX_OUTPUT_STEREO
             };
@@ -82,6 +89,7 @@ Shader "LetThemEat/ToonMallURP"
                 OUT.positionWS = posInputs.positionWS;
                 OUT.normalWS = normInputs.normalWS;
                 OUT.fogFactor = ComputeFogFactor(posInputs.positionCS.z);
+                OUT.localY = IN.positionOS.y;
                 return OUT;
             }
 
@@ -97,27 +105,49 @@ Shader "LetThemEat/ToonMallURP"
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
                 float3 L = normalize(mainLight.direction);
+                float shadowAtten = mainLight.shadowAttenuation;
 
-                float ndotl = dot(N, L) * mainLight.shadowAttenuation;
+                float ndotl = dot(N, L) * shadowAtten;
 
-                // 3-step stylized toon ramp: cool twilight shadow -> midtone -> warm key highlight
-                float bandMid = smoothstep(0.08, 0.14, ndotl);
-                float bandHi  = smoothstep(0.54, 0.60, ndotl);
+                // 3-step stylized Zombieville 3D x Minigore toon ramp with grounded cast shadow contrast
+                float bandMid = smoothstep(0.06, 0.14, ndotl);
+                float bandHi  = smoothstep(0.52, 0.60, ndotl);
 
-                float3 ambientBounce = SampleSH(N) * 0.35;
-                float3 shadowFill = _ShadowTint.rgb + ambientBounce;
+                float3 ambientBounce = SampleSH(N) * 0.34;
+                float3 shadowFill = (_ShadowTint.rgb + ambientBounce) * lerp(0.76, 1.0, shadowAtten);
                 float3 keyColor = mainLight.color.rgb;
 
-                float3 midLit = lerp(shadowFill, keyColor * 0.88 + shadowFill * 0.22, bandMid);
+                float3 midLit = lerp(shadowFill, keyColor * 0.90 + shadowFill * 0.20, bandMid);
                 float3 lighting = lerp(midLit, keyColor * _HighlightBoost, bandHi);
 
-                // Subtle upward-facing twilight skylight lift for crisp floor/character separation
-                float skyLift = saturate(N.y * 0.5 + 0.5);
-                lighting += float3(0.04, 0.05, 0.08) * skyLift;
+                // Subtle base / underside cavity ambient occlusion for chunky 3D sculpted depth
+                float hemiAO = saturate(N.y * 0.5 + 0.68);
+                float baseGrad = saturate(IN.localY + 0.62);
+                float cavityFactor = lerp(1.0 - _CavityAO, 1.0, hemiAO * lerp(0.72, 1.0, baseGrad));
+
+                // Subtle upward-facing skylight lift for crisp floor/character separation
+                float skyLift = saturate(N.y * 0.5 + 0.5) * lerp(0.45, 1.0, shadowAtten);
+                lighting = (lighting + float3(0.04, 0.05, 0.08) * skyLift) * cavityFactor;
 
                 float3 shaded = baseColor.rgb * lighting;
 
-                // Subtle dark comic Fresnel silhouette edge darkening (Zombieville 3D arcade look)
+                // Soft chunky bevel catchlight along rounded chamfered edges
+                float3 H = normalize(L + V);
+                float ndoth = saturate(dot(N, H));
+                float bevelSpec = pow(ndoth, 22.0) * _BevelSheen * shadowAtten * saturate(1.0 - _EmissiveStrength);
+                shaded += keyColor * bevelSpec * 0.42;
+
+                // Glossy wet-specular highlight (used for persistent wet crimson blood puddles & footprints!)
+                if (_WetSpecular > 0.001)
+                {
+                    float wetTight = pow(ndoth, 68.0) * _WetSpecular * (0.45 + 0.55 * shadowAtten);
+                    float wetBroad = pow(ndoth, 18.0) * _WetSpecular * 0.22 * (0.50 + 0.50 * shadowAtten);
+                    float wetFres = pow(1.0 - saturate(dot(N, V)), 3.2) * _WetSpecular * 0.24;
+                    float3 wetTint = lerp(keyColor, float3(1.0, 0.92, 0.94), 0.35);
+                    shaded += wetTint * (wetTight * 0.85 + wetBroad + wetFres);
+                }
+
+                // Subtle dark comic Fresnel silhouette edge darkening (Zombieville 3D x Minigore look)
                 float fresnel = pow(1.0 - saturate(dot(N, V)), _RimPower);
                 float rimMask = smoothstep(0.45, 0.78, fresnel) * saturate(1.0 - _EmissiveStrength);
                 float3 comicInkTint = shaded * (1.0 - _RimDarken) * float3(0.68, 0.74, 0.88);
@@ -150,6 +180,21 @@ Shader "LetThemEat/ToonMallURP"
 
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
             #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Shadows.hlsl"
+
+            CBUFFER_START(UnityPerMaterial)
+                float4 _ShadowTint;
+                float _HighlightBoost;
+                float _RimDarken;
+                float _RimPower;
+                float _EmissiveStrength;
+                float _CavityAO;
+                float _BevelSheen;
+                float _WetSpecular;
+            CBUFFER_END
+
+            UNITY_INSTANCING_BUFFER_START(Props)
+                UNITY_DEFINE_INSTANCED_PROP(float4, _BaseColor)
+            UNITY_INSTANCING_BUFFER_END(Props)
 
             float3 _LightDirection;
 

@@ -72,7 +72,7 @@ namespace LetThemEat.Mall
                     for (int r = 0; r < mall.Ramps.Count; r++)
                     {
                         var rp = mall.Ramps[r];
-                        if (rp.AscendDir >= 0)
+                        if (rp.AscendDir >= 0 || rp.IsStairLanding)
                         {
                             if (wx >= rp.MinX - CellSize * 0.65f && wx <= rp.MaxX + CellSize * 0.65f &&
                                 wz >= rp.MinZ - CellSize * 0.65f && wz <= rp.MaxZ + CellSize * 0.65f)
