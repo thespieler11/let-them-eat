@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>DEAD MALL — 3D 2-Story Zombie Roguelite</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141926'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23ffd038' stroke='%230c0f18' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23e11d48' stroke-width='4'/%3E%3Cline x1='32' y1='6' x2='32' y2='58' stroke='%23e11d48' stroke-width='4'/%3E%3Cline x1='6' y1='32' x2='58' y2='32' stroke='%23e11d48' stroke-width='4'/%3E%3C/svg%3E" />
-  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
     :root {
       --ink: #14121d;
@@ -16,7 +15,12 @@
       --cyan: #25ccf7;
       --socket: #221f33;
     }
-    * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
+    /* Zero-CDN inlined utility CSS (replaces blocking Tailwind Play CDN) */
+    *, ::before, ::after { box-sizing: border-box; border-width: 0; border-style: solid; border-color: #14121d; user-select: none; -webkit-user-select: none; }
+    h1, h2, h3, h4, h5, h6, p { margin: 0; font-size: inherit; font-weight: inherit; }
+    button, input, select, textarea { font-family: inherit; font-size: 100%; font-weight: inherit; line-height: inherit; color: inherit; margin: 0; padding: 0; }
+    button { background-color: transparent; background-image: none; text-transform: none; }
+    img, svg, canvas { display: block; vertical-align: middle; }
     html, body {
       margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
       background: #000000;
@@ -25,6 +29,266 @@
     #glCanvas, #fxCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     #glCanvas.playing-cursor { cursor: crosshair; }
     #fxCanvas { pointer-events: none; }
+
+    /* Layout & Positioning */
+    .fixed { position: fixed; }
+    .absolute { position: absolute; }
+    .relative { position: relative; }
+    .inset-0 { inset: 0px; }
+    .top-2 { top: 0.5rem; }
+    .top-4 { top: 1rem; }
+    .-top-1\.5 { top: -0.375rem; }
+    .bottom-4 { bottom: 1rem; }
+    .bottom-8 { bottom: 2rem; }
+    .-bottom-1\.5 { bottom: -0.375rem; }
+    .left-0 { left: 0px; }
+    .left-4 { left: 1rem; }
+    .left-1\/2 { left: 50%; }
+    .right-2 { right: 0.5rem; }
+    .right-4 { right: 1rem; }
+    .-right-1\.5 { right: -0.375rem; }
+    .-translate-x-1\/2 { transform: translateX(-50%); }
+    .z-10 { z-index: 10; }
+    .z-20 { z-index: 20; }
+    .z-30 { z-index: 30; }
+
+    /* Display & Flex/Grid (.hidden placed after display utilities, before responsive overrides) */
+    .block { display: block; }
+    .inline-block { display: inline-block; }
+    .flex { display: flex; }
+    .inline-flex { display: inline-flex; }
+    .grid { display: grid; }
+    .hidden { display: none; }
+    .flex-1 { flex: 1 1 0%; }
+    .flex-col { flex-direction: column; }
+    .flex-wrap { flex-wrap: wrap; }
+    .shrink-0 { flex-shrink: 0; }
+    .items-center { align-items: center; }
+    .items-end { align-items: flex-end; }
+    .justify-center { justify-content: center; }
+    .justify-between { justify-content: space-between; }
+    .self-start { align-self: flex-start; }
+    .grid-cols-1 { grid-template-columns: repeat(1, minmax(0, 1fr)); }
+    .grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    .gap-1 { gap: 0.25rem; }
+    .gap-1\.5 { gap: 0.375rem; }
+    .gap-2 { gap: 0.5rem; }
+    .gap-2\.5 { gap: 0.625rem; }
+    .gap-3 { gap: 0.75rem; }
+    .gap-5 { gap: 1.25rem; }
+
+    /* Sizing */
+    .w-2\.5 { width: 0.625rem; }
+    .w-3\.5 { width: 0.875rem; }
+    .w-4 { width: 1rem; }
+    .w-5 { width: 1.25rem; }
+    .w-7 { width: 1.75rem; }
+    .w-8 { width: 2rem; }
+    .w-9 { width: 2.25rem; }
+    .w-10 { width: 2.5rem; }
+    .w-14 { width: 3.5rem; }
+    .w-16 { width: 4rem; }
+    .w-20 { width: 5rem; }
+    .w-56 { width: 14rem; }
+    .w-\[44px\] { width: 44px; }
+    .w-\[56px\] { width: 56px; }
+    .w-\[120px\] { width: 120px; }
+    .w-\[380px\] { width: 380px; }
+    .w-full { width: 100%; }
+    .min-w-0 { min-width: 0px; }
+    .max-w-md { max-width: 28rem; }
+    .max-w-4xl { max-width: 56rem; }
+    .max-w-5xl { max-width: 64rem; }
+    .max-w-6xl { max-width: 72rem; }
+    .max-w-\[340px\] { max-width: 340px; }
+    .max-w-\[78vw\] { max-width: 78vw; }
+    .max-w-\[96vw\] { max-width: 96vw; }
+    .h-2\.5 { height: 0.625rem; }
+    .h-3 { height: 0.75rem; }
+    .h-3\.5 { height: 0.875rem; }
+    .h-4 { height: 1rem; }
+    .h-5 { height: 1.25rem; }
+    .h-7 { height: 1.75rem; }
+    .h-8 { height: 2rem; }
+    .h-9 { height: 2.25rem; }
+    .h-10 { height: 2.5rem; }
+    .h-14 { height: 3.5rem; }
+    .h-20 { height: 5rem; }
+    .h-\[30px\] { height: 30px; }
+    .h-\[44px\] { height: 44px; }
+    .h-\[56px\] { height: 56px; }
+    .h-\[120px\] { height: 120px; }
+    .h-full { height: 100%; }
+    .min-h-\[260px\] { min-height: 260px; }
+    .max-h-40 { max-height: 10rem; }
+    .aspect-square { aspect-ratio: 1 / 1; }
+
+    /* Spacing */
+    .mx-auto { margin-left: auto; margin-right: auto; }
+    .mx-1\.5 { margin-left: 0.375rem; margin-right: 0.375rem; }
+    .-mt-1\.5 { margin-top: -0.375rem; }
+    .mt-0\.5 { margin-top: 0.125rem; }
+    .mt-3 { margin-top: 0.75rem; }
+    .mb-1 { margin-bottom: 0.25rem; }
+    .mb-1\.5 { margin-bottom: 0.375rem; }
+    .mb-2 { margin-bottom: 0.5rem; }
+    .mb-2\.5 { margin-bottom: 0.625rem; }
+    .mb-3 { margin-bottom: 0.75rem; }
+    .mb-4 { margin-bottom: 1rem; }
+    .mb-5 { margin-bottom: 1.25rem; }
+    .mb-6 { margin-bottom: 1.5rem; }
+    .p-1 { padding: 0.25rem; }
+    .p-1\.5 { padding: 0.375rem; }
+    .p-2 { padding: 0.5rem; }
+    .p-3 { padding: 0.75rem; }
+    .p-3\.5 { padding: 0.875rem; }
+    .p-4 { padding: 1rem; }
+    .p-5 { padding: 1.25rem; }
+    .p-6 { padding: 1.5rem; }
+    .p-8 { padding: 2rem; }
+    .px-1 { padding-left: 0.25rem; padding-right: 0.25rem; }
+    .px-1\.5 { padding-left: 0.375rem; padding-right: 0.375rem; }
+    .px-2 { padding-left: 0.5rem; padding-right: 0.5rem; }
+    .px-2\.5 { padding-left: 0.625rem; padding-right: 0.625rem; }
+    .px-3 { padding-left: 0.75rem; padding-right: 0.75rem; }
+    .px-3\.5 { padding-left: 0.875rem; padding-right: 0.875rem; }
+    .px-4 { padding-left: 1rem; padding-right: 1rem; }
+    .px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+    .px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+    .px-8 { padding-left: 2rem; padding-right: 2rem; }
+    .py-0\.2 { padding-top: 1px; padding-bottom: 1px; }
+    .py-0\.5 { padding-top: 0.125rem; padding-bottom: 0.125rem; }
+    .py-1 { padding-top: 0.25rem; padding-bottom: 0.25rem; }
+    .py-1\.5 { padding-top: 0.375rem; padding-bottom: 0.375rem; }
+    .py-2 { padding-top: 0.5rem; padding-bottom: 0.5rem; }
+    .py-2\.5 { padding-top: 0.625rem; padding-bottom: 0.625rem; }
+    .py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+    .py-5 { padding-top: 1.25rem; padding-bottom: 1.25rem; }
+    .pt-2 { padding-top: 0.5rem; }
+    .pb-1 { padding-bottom: 0.25rem; }
+    .pb-3 { padding-bottom: 0.75rem; }
+    .pl-7 { padding-left: 1.75rem; }
+
+    /* Typography */
+    .text-\[8px\] { font-size: 8px; }
+    .text-\[9px\] { font-size: 9px; }
+    .text-\[10px\] { font-size: 10px; }
+    .text-\[11px\] { font-size: 11px; }
+    .text-xs { font-size: 0.75rem; line-height: 1rem; }
+    .text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+    .text-base { font-size: 1rem; line-height: 1.5rem; }
+    .text-lg { font-size: 1.125rem; line-height: 1.75rem; }
+    .text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+    .text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+    .font-bold { font-weight: 700; }
+    .font-extrabold { font-weight: 800; }
+    .font-black { font-weight: 900; }
+    .leading-none { line-height: 1; }
+    .leading-tight { line-height: 1.25; }
+    .leading-snug { line-height: 1.375; }
+    .leading-relaxed { line-height: 1.625; }
+    .tracking-tight { letter-spacing: -0.025em; }
+    .tracking-wide { letter-spacing: 0.025em; }
+    .tracking-wider { letter-spacing: 0.05em; }
+    .tracking-widest { letter-spacing: 0.1em; }
+    .uppercase { text-transform: uppercase; }
+    .text-center { text-align: center; }
+    .text-left { text-align: left; }
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .whitespace-nowrap { white-space: nowrap; }
+    .truncate { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+    /* Colors */
+    .text-white { color: #ffffff; }
+    .text-white\/15 { color: rgba(255, 255, 255, 0.15); }
+    .text-\[\#14121d\] { color: #14121d; }
+    .text-\[\#14121d\]\/55 { color: rgba(20, 18, 29, 0.55); }
+    .text-\[\#14121d\]\/60 { color: rgba(20, 18, 29, 0.60); }
+    .text-\[\#14121d\]\/65 { color: rgba(20, 18, 29, 0.65); }
+    .text-\[\#14121d\]\/70 { color: rgba(20, 18, 29, 0.70); }
+    .text-\[\#14121d\]\/75 { color: rgba(20, 18, 29, 0.75); }
+    .text-\[\#14121d\]\/80 { color: rgba(20, 18, 29, 0.80); }
+    .text-\[\#14121d\]\/85 { color: rgba(20, 18, 29, 0.85); }
+    .text-\[\#25ccf7\] { color: #25ccf7; }
+    .text-\[\#4cd137\] { color: #4cd137; }
+    .text-\[\#ff4757\] { color: #ff4757; }
+    .text-\[\#ffcf33\] { color: #ffcf33; }
+    .text-\[\#fff6dc\] { color: #fff6dc; }
+    .bg-white { background-color: #ffffff; }
+    .bg-\[\#000000\] { background-color: #000000; }
+    .bg-\[\#14121d\] { background-color: #14121d; }
+    .bg-\[\#14121d\]\/55 { background-color: rgba(20, 18, 29, 0.55); }
+    .bg-\[\#14121d\]\/68 { background-color: rgba(20, 18, 29, 0.68); }
+    .bg-\[\#14121d\]\/72 { background-color: rgba(20, 18, 29, 0.72); }
+    .bg-\[\#14121d\]\/76 { background-color: rgba(20, 18, 29, 0.76); }
+    .bg-\[\#162738\] { background-color: #162738; }
+    .bg-\[\#221f33\] { background-color: #221f33; }
+    .bg-\[\#25ccf7\] { background-color: #25ccf7; }
+    .bg-\[\#4cd137\] { background-color: #4cd137; }
+    .bg-\[\#991b1b\] { background-color: #991b1b; }
+    .bg-\[\#c7f9cc\] { background-color: #c7f9cc; }
+    .bg-\[\#d6d0c0\] { background-color: #d6d0c0; }
+    .bg-\[\#e6dfd0\] { background-color: #e6dfd0; }
+    .bg-\[\#ff4757\] { background-color: #ff4757; }
+    .bg-\[\#ffcf33\] { background-color: #ffcf33; }
+    .bg-\[\#ffe885\] { background-color: #ffe885; }
+    .bg-\[\#fff6dc\] { background-color: #fff6dc; }
+
+    /* Borders, Radii, Shadows & Misc */
+    .border-2 { border-width: 2px; }
+    .border-\[2px\] { border-width: 2px; }
+    .border-\[2\.5px\] { border-width: 2.5px; }
+    .border-\[3px\] { border-width: 3px; }
+    .border-\[3\.5px\] { border-width: 3.5px; }
+    .border-\[4px\] { border-width: 4px; }
+    .border-b-\[4px\] { border-bottom-width: 4px; }
+    .border-t-\[3px\] { border-top-width: 3px; }
+    .border-\[\#14121d\] { border-color: #14121d; }
+    .border-\[\#14121d\]\/20 { border-color: rgba(20, 18, 29, 0.20); }
+    .rounded-sm { border-radius: 0.125rem; }
+    .rounded { border-radius: 0.25rem; }
+    .rounded-md { border-radius: 0.375rem; }
+    .rounded-lg { border-radius: 0.5rem; }
+    .rounded-xl { border-radius: 0.75rem; }
+    .rounded-2xl { border-radius: 1rem; }
+    .rounded-3xl { border-radius: 1.5rem; }
+    .rounded-full { border-radius: 9999px; }
+    .shadow-\[0_2px_0_\#14121d\] { box-shadow: 0 2px 0 #14121d; }
+    .shadow-\[0_3px_0_\#14121d\] { box-shadow: 0 3px 0 #14121d; }
+    .shadow-\[0_4px_0_\#14121d\] { box-shadow: 0 4px 0 #14121d; }
+    .opacity-35 { opacity: 0.35; }
+    .overflow-hidden { overflow: hidden; }
+    .overflow-y-auto { overflow-y: auto; }
+    .object-cover { object-fit: cover; }
+    .pointer-events-none { pointer-events: none; }
+    .pointer-events-auto { pointer-events: auto; }
+    .cursor-pointer { cursor: pointer; }
+    .cursor-default { cursor: default; }
+    .cursor-not-allowed { cursor: not-allowed; }
+
+    /* Responsive Breakpoints (sm: 640px, lg: 1024px) */
+    @media (min-width: 640px) {
+      .sm\:block { display: block; }
+      .sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+      .sm\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .sm\:p-5 { padding: 1.25rem; }
+      .sm\:p-6 { padding: 1.5rem; }
+      .sm\:text-sm { font-size: 0.875rem; line-height: 1.25rem; }
+      .sm\:text-base { font-size: 1rem; line-height: 1.5rem; }
+      .sm\:text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+      .sm\:text-2xl { font-size: 1.5rem; line-height: 2rem; }
+      .sm\:text-5xl { font-size: 3rem; line-height: 1; }
+      .sm\:text-6xl { font-size: 3.75rem; line-height: 1; }
+    }
+    @media (min-width: 1024px) {
+      .lg\:grid-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+      .lg\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .lg\:grid-cols-12 { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+      .lg\:col-span-5 { grid-column: span 5 / span 5; }
+      .lg\:col-span-7 { grid-column: span 7 / span 7; }
+      .lg\:text-7xl { font-size: 4.5rem; line-height: 1; }
+    }
 
     /* Chunky comic-arcade containers & stickers */
     .comic-box {
@@ -1767,8 +2031,7 @@
       const mezOuter = this.mezOuter;   // 41.0 -> 16u-wide 2nd-story mezzanine balconies
       const wingHalfW = this.wingHalfW; // 17.0 -> 34u-wide grand concourses
 
-      // 0) PITCH-BLACK EXTERIOR VOID SUB-FLOOR (everything outside the mall walls is pure #000000 void!)
-      this.visuals.push({ x: 0, y: -0.60, z: 0, sx: ext * 2 + 260, sy: 1.0, sz: ext * 2 + 260, ry: 0, rz: 0, col: VOID_BLACK, mat: MAT_UNLIT });
+      // 0) PITCH-BLACK EXTERIOR VOID (gl.clearColor(0,0,0,1) fills everything outside the mall with pure #000000 — no 760x760 overdraw slab needed!)
 
       // 1) Grand Court Atrium Extruded Pillowed Medium-Gloss White Ceramic Floor Tiles (exact 018 shader on Stage 1, biome-tinted on Stages 2-4!)
       const gcInlayOuter = this.stageIndex === 2 ? [0.68, 0.24, 0.28]
@@ -5228,6 +5491,9 @@
     document.body.innerHTML = '<div class="p-8 text-center text-white text-xl font-bold">WebGL2 is required to play the 3D browser prototype.</div>';
     throw new Error('WebGL2 unavailable');
   }
+  const _dbgRendererExt = gl.getExtension('WEBGL_debug_renderer_info');
+  const _glRendererStr = _dbgRendererExt ? (gl.getParameter(_dbgRendererExt.UNMASKED_RENDERER_WEBGL) || '') : (gl.getParameter(gl.RENDERER) || '');
+  const isSoftwareGL = /swiftshader|llvmpipe|softpipe|software|basic render/i.test(String(_glRendererStr));
 
   const VS_SRC = `#version 300 es
     precision highp float;
@@ -5275,52 +5541,32 @@
       return fract(p.x * p.y);
     }
 
-    // Rounded-square SDF heightfield & analytical gradient (h in [0..1], dh/du, dh/dv) for extruded pillowed white ceramic tiles!
-    vec3 pillowTileHeightGrad(vec2 uv, float groutHalf) {
-      vec2 p = uv - 0.5;
-      vec2 ap = abs(p);
-      float halfInner = 0.5 - groutHalf;
-      float cornerR = 0.088;
-      vec2 q = ap - vec2(halfInner - cornerR);
-      float dOut = length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - cornerR;
-      float dIn = -dOut;
-
-      float bevW = 0.132; // wide plump ~13.2% pillow bevel with softly rounded corners!
-      float t = clamp(dIn / bevW, 0.0, 1.0);
-      float invT = 1.0 - t;
-      float hBevel = 1.0 - pow(invT, 2.35);
-      float crownMask = smoothstep(0.24, 1.0, t);
-      float crown = max(0.0, 1.0 - dot(p, p) * 2.1) * 0.042;
-      float h = dIn <= 0.0 ? 0.0 : clamp(hBevel * 0.958 + crown * crownMask, 0.0, 1.0);
-
-      vec2 gradOut;
-      if (q.x > 0.0 && q.y > 0.0) {
-        gradOut = normalize(q + vec2(1e-5)) * sign(p);
-      } else if (q.x > q.y) {
-        gradOut = vec2(sign(p.x), 0.0);
-      } else {
-        gradOut = vec2(0.0, sign(p.y));
-      }
-      float dhdd = (dIn > 0.0 && t < 0.999) ? (2.35 * pow(invT, 1.35) * (0.958 / bevW)) : 0.0;
-      vec2 gradH = -gradOut * dhdd - p * (0.18 * crownMask);
-      return vec3(h, gradH);
-    }
+    float fastPow3(float x) { return x * x * x; }
+    float fastPow4(float x) { float x2 = x * x; return x2 * x2; }
+    float fastPow24(float x) { float x2 = x * x; float x4 = x2 * x2; float x8 = x4 * x4; return x8 * x8 * x8; }
+    float fastPow32(float x) { float x2 = x * x; float x4 = x2 * x2; float x8 = x4 * x4; float x16 = x8 * x8; return x16 * x16; }
 
     void main() {
       vec3 baseCol = vColor.rgb;
       float matCode = vColor.a;
-      float dist = length(vWorldPos - uCamPos);
+      vec3 toCam = uCamPos - vWorldPos;
+      float distSq = dot(toCam, toCam);
+      float invDist = inversesqrt(max(distSq, 1e-5));
+      float dist = distSq * invDist;
       float biomeMode = uBiomeSky.w;
       float shaderTime = uBiomeLight.w;
-      // Smoothly transition to biome exterior sky fog outside ANY of the 4 exterior doors across all mall layouts!
+
+      // Fast door exterior mask (skip smoothsteps when > 35u from all 4 doors)
       float outsideMask = 0.0;
       for (int di = 0; di < 4; di++) {
         vec4 de = uDoorExteriors[di];
         vec2 rel = vWorldPos.xz - de.xy;
-        float outD = dot(rel, de.zw);
-        float latD = abs(rel.x * (-de.w) + rel.y * de.z);
-        float dm = smoothstep(-1.2, 3.2, outD) * (1.0 - smoothstep(31.5, 33.0, outD)) * (1.0 - smoothstep(28.5, 30.8, latD));
-        outsideMask = max(outsideMask, dm);
+        if (abs(rel.x) < 35.0 && abs(rel.y) < 35.0) {
+          float outD = dot(rel, de.zw);
+          float latD = abs(rel.x * (-de.w) + rel.y * de.z);
+          float dm = smoothstep(-1.2, 3.2, outD) * (1.0 - smoothstep(31.5, 33.0, outD)) * (1.0 - smoothstep(28.5, 30.8, latD));
+          outsideMask = max(outsideMask, dm);
+        }
       }
       vec3 fogCol = mix(vec3(0.0, 0.0, 0.0), uExteriorFog, outsideMask);
       float fog = smoothstep(160.0, 440.0, dist);
@@ -5328,7 +5574,6 @@
       // 1) Unlit / Emissive / Flat Translucent (-1.5 < a < 0.0)
       if (matCode < 0.0 && matCode > -1.5) {
         float alpha = -matCode;
-        // Pure pitch-black void caps stay strictly #000000 even near door edges
         float isBlack = step(dot(baseCol, baseCol), 0.0002);
         vec3 uCol = mix(mix(baseCol, fogCol, fog * 0.45 * (1.0 - outsideMask * 0.7)), vec3(0.0), isBlack);
         outColor = vec4(uCol, alpha);
@@ -5336,16 +5581,16 @@
       }
 
       vec3 n = normalize(vNorm);
-      vec3 viewDir = normalize(uCamPos - vWorldPos + vec3(0.0, 0.0001, 0.0));
+      vec3 viewDir = toCam * invDist;
       float ndv = clamp(dot(n, viewDir), 0.0, 1.0);
 
       // 2) Reflective Architectural Glass (a <= -1.5: 2F balcony railings, Commercial Glass Doors & Stage 3 Puddles!)
       if (matCode <= -1.5) {
         float alpha = clamp(-matCode - 2.0, 0.08, 0.92);
-        float fresnel = 0.08 + 0.92 * pow(1.0 - ndv, 3.4);
-        vec3 keyDir = normalize(vec3(0.28, 0.92, 0.24));
-        vec3 hVec = normalize(keyDir + viewDir);
-        float spec = pow(max(0.0, dot(n, hVec)), 52.0);
+        float fresnel = 0.08 + 0.92 * fastPow3(1.0 - ndv);
+        const vec3 glassKey = vec3(0.282, 0.927, 0.242);
+        vec3 hVec = normalize(glassKey + viewDir);
+        float spec = fastPow32(max(0.0, dot(n, hVec)));
         float streak = smoothstep(0.66, 0.97, sin(vWorldPos.x * 0.85 + vWorldPos.z * 0.85 + vWorldPos.y * 1.35) * 0.5 + 0.5) * 0.16;
         vec3 col = baseCol * 0.95 + mix(vec3(0.96, 0.985, 1.0), uBiomeSky.rgb, step(0.5, biomeMode) * 0.45) * (fresnel * 0.46 + spec * 0.58 + streak);
         alpha = clamp(alpha + fresnel * 0.22 + spec * 0.18, 0.08, 0.82);
@@ -5353,47 +5598,33 @@
         return;
       }
 
-      // Accumulate nearest 12 Per-Store Lighting Pools (Warm White ~2900K vs Bright White ~6000K)
+      // Accumulate nearest 6 Per-Store Lighting Pools (sqrt-free squared falloff)
       float floor1Mask = (1.0 - smoothstep(12.2, 14.2, vWorldPos.y)) * (1.0 - outsideMask);
       float warmWeight = 0.0;
       float coolWeight = 0.0;
-      vec3 storeSpecAccum = vec3(0.0);
-      vec3 storeDiffAccum = vec3(0.0);
-
-      for (int i = 0; i < 12; i++) {
-        if (i >= uStoreLightCount) break;
-        vec4 sl = uStoreLights[i];
-        vec2 dXZv = vWorldPos.xz - sl.xy;
-        float dXZ = length(dXZv);
-        float t = clamp(1.0 - dXZ / max(sl.z, 0.1), 0.0, 1.0);
-        if (t > 0.001) {
-          float falloff = t * t * (3.0 - 2.0 * t) * floor1Mask * abs(sl.w);
-          bool isWarm = sl.w > 0.0;
-          vec3 lCol = isWarm ? vec3(1.00, 0.85, 0.62) : vec3(0.91, 0.97, 1.05);
-          if (isWarm) warmWeight += falloff;
-          else coolWeight += falloff;
-
-          vec3 lightPos = vec3(sl.x, 6.0, sl.z);
-          vec3 toSL = lightPos - vWorldPos;
-          float d3 = max(length(toSL), 0.25);
-          vec3 slDir = toSL / d3;
-          float slNdl = max(0.24, dot(n, slDir));
-          storeDiffAccum += lCol * falloff * slNdl;
-
-          vec3 hSL = normalize(slDir + viewDir);
-          float slSpec = pow(max(0.0, dot(n, hSL)), 40.0);
-          storeSpecAccum += lCol * slSpec * falloff * (isWarm ? 0.56 : 0.64);
+      if (floor1Mask > 0.005 && uStoreLightCount > 0) {
+        int lim = min(uStoreLightCount, 6);
+        for (int i = 0; i < 6; i++) {
+          if (i >= lim) break;
+          vec4 sl = uStoreLights[i];
+          vec2 dXZv = vWorldPos.xz - sl.xy;
+          float rSq = max(sl.z * sl.z, 0.01);
+          float dSq = dot(dXZv, dXZv);
+          if (dSq < rSq) {
+            float u = 1.0 - dSq / rSq;
+            float falloff = u * u * floor1Mask * abs(sl.w);
+            if (sl.w > 0.0) warmWeight += falloff;
+            else coolWeight += falloff;
+          }
         }
       }
 
-      float warmClamped = clamp(warmWeight, 0.0, 1.25);
-      float coolClamped = clamp(coolWeight, 0.0, 1.25);
+      float warmClamped = min(warmWeight, 1.25);
+      float coolClamped = min(coolWeight, 1.25);
       float totalStore = warmClamped + coolClamped;
-      // Stage 3 Flooded Dead Mall subtle per-bay fluorescent flicker & Stage 4 Backrooms sodium buzz!
       float bayFlicker = 1.0;
       if (biomeMode > 1.5 && biomeMode < 2.5) {
-        vec2 fb = floor(vWorldPos.xz * 0.06);
-        float fh = hash21(fb + vec2(4.2, 9.1));
+        float fh = hash21(floor(vWorldPos.xz * 0.06) + vec2(4.2, 9.1));
         if (fh < 0.34) {
           float fl = sin(shaderTime * (11.0 + fh * 19.0) + fh * 40.0) * sin(shaderTime * 4.3 + fh * 17.0);
           bayFlicker = fl > 0.45 ? 0.62 : 0.94;
@@ -5408,18 +5639,17 @@
       vec3 storeTintTarget = totalStore > 0.001
         ? (warmStoreLight * warmClamped + coolStoreLight * coolClamped) / totalStore
         : concourseLight;
-      float storeBlend = clamp(totalStore * 0.95, 0.0, 1.0);
-      vec3 localLightCol = mix(mix(concourseLight, storeTintTarget, storeBlend), daylightSun, outsideMask);
+      vec3 localLightCol = mix(mix(concourseLight, storeTintTarget, min(totalStore * 0.95, 1.0)), daylightSun, outsideMask);
 
       vec3 col = baseCol;
-      vec3 keyDir = normalize(vec3(0.32, 0.90, 0.28));
-      vec3 fillDir = normalize(vec3(-0.55, 0.48, -0.58));
+      const vec3 keyDir = vec3(0.321, 0.904, 0.281);
+      const vec3 fillDir = vec3(-0.589, 0.514, -0.622);
       vec3 halfKey = normalize(keyDir + viewDir);
       float flashSpecBoost = 0.0;
 
       // 3) Stylized Megabonk x Zombieville 3D Characters, Zombies, Weapons, Cars & Props (0 < a <= 1.5)
       if (matCode <= 1.5) {
-        vec3 toonDir = normalize(vec3(0.42, 0.86, 0.34));
+        const vec3 toonDir = vec3(0.414, 0.847, 0.335);
         float ndl = dot(n, toonDir);
         vec3 keyCol = mix(vec3(1.00, 0.98, 0.95), localLightCol, 0.38);
         vec3 shadowCol = mix(vec3(0.46, 0.52, 0.66), vec3(0.54, 0.64, 0.78), outsideMask);
@@ -5427,225 +5657,167 @@
         vec3 lightTint = ndl > 0.24 ? (keyCol * 1.06) : (ndl > -0.14 ? midCol : (shadowCol * 0.96));
         float hemi = 0.89 + 0.11 * n.y;
         col = baseCol * lightTint * hemi;
-
         float rimStrength = n.y > 0.9 ? 0.08 : 0.28;
-        float rimDark = mix(1.0 - rimStrength, 1.0, smoothstep(0.08, 0.36, ndv));
-        col *= rimDark;
+        col *= mix(1.0 - rimStrength, 1.0, smoothstep(0.08, 0.36, ndv));
       }
       // 4) Extruded Pillowed Medium-Gloss White Ceramic Mall Floor Tiles (2.0) & Warm Travertine/Wood Store Floors (4.0)
       else if (matCode <= 2.5 || (matCode > 3.5 && matCode <= 4.5)) {
         bool isWarmMat = matCode > 3.5;
-        float tileFade = 1.0 - smoothstep(36.0, 108.0, dist);
-        float speckFade = 1.0 - smoothstep(16.0, 48.0, dist);
-        float grout = 0.0;
-        float creviceAO = 1.0;
-        float tileVar = 1.0;
-        float tHash = 0.5;
-        vec3 tileN = n;
-        float bevelEdge = 0.0;
-
         if (n.y > 0.7) {
-          if (!isWarmMat) {
-            // Extruded pillow-bevel white ceramic tiles with 2-step Parallax UV Relief & rounded-square SDF heightfield!
-            vec2 tileCoord0 = vWorldPos.xz * 0.45;
-            float groutHalf = mix(0.011, 0.022, clamp(dist / 95.0, 0.0, 1.0)); // ~2.2% tight deeply shadowed hairline seam!
-            vec2 parDir = (viewDir.xz / max(viewDir.y, 0.35)) * (0.052 * tileFade);
+          float tileFade = 1.0 - smoothstep(36.0, 100.0, dist);
+          float grout = 0.0;
+          float creviceAO = 1.0;
+          float tileVar = 1.0;
+          float tHash = 0.5;
+          vec3 tileN = n;
+          float bevelEdge = 0.0;
 
-            // 2-step parallax height refinement for true 3D extruded tile relief as the camera moves
-            vec3 hg0 = pillowTileHeightGrad(fract(tileCoord0), groutHalf);
-            vec2 tileCoord1 = tileCoord0 - parDir * (1.0 - hg0.x);
-            vec3 hg1 = pillowTileHeightGrad(fract(tileCoord1), groutHalf);
-            vec2 tileCoord = tileCoord0 - parDir * (1.0 - (hg0.x + hg1.x) * 0.5);
-
-            vec2 tileUV = fract(tileCoord);
-            vec2 tileId = floor(tileCoord);
-            vec3 hg = pillowTileHeightGrad(tileUV, groutHalf);
-            float h = hg.x;
-            vec2 gradH = hg.yz;
-
-            // Tight dark recessed hairline grout seam + soft crevice ambient occlusion along groove walls
-            grout = 1.0 - smoothstep(0.01, 0.11, h);
-            creviceAO = mix(1.0, mix(0.76, 1.0, smoothstep(0.0, 0.44, h)), tileFade);
-
-            // Strong analytical pillow-bevel normal gradient (_BevelStrength ~0.66) for crisp light-vs-shadow 3D edge contrast!
-            vec2 rawSlope = gradH * 0.072;
-            float sLen = length(rawSlope);
-            vec2 slope = rawSlope / (1.0 + 0.42 * sLen);
-            float bevMask = (1.0 - grout) * tileFade;
-            tileN = normalize(vec3(-slope.x * 1.08 * bevMask, 1.0, -slope.y * 1.08 * bevMask));
-            bevelEdge = clamp(smoothstep(0.08, 0.52, length(slope)) * bevMask, 0.0, 1.0);
-
-            tHash = hash21(tileId);
-            // Clean neutral-white satin ceramic glaze with very subtle per-tile tonal variation
-            float microSpeck = (hash21(floor(vWorldPos.xz * 9.0)) - 0.5) * 0.014 * speckFade;
-            tileVar = 1.0 + (tHash - 0.5) * 0.032 * tileFade + microSpeck;
-          } else {
-            // Warm-white store glossy staggered travertine / polished wood-tile planks with gentle bevel
-            vec2 pCoord = vWorldPos.xz * vec2(0.46, 0.82);
-            pCoord.x += mod(floor(pCoord.y), 2.0) * 0.5;
-            vec2 tileUV = fract(pCoord);
-            vec2 tileId = floor(pCoord);
-            float ex = min(tileUV.x, 1.0 - tileUV.x);
-            float ey = min(tileUV.y, 1.0 - tileUV.y);
-            float seamW = mix(0.022, 0.044, clamp(dist / 85.0, 0.0, 1.0));
-            float gx = 1.0 - smoothstep(seamW * 0.5, seamW * 0.9, ex);
-            float gy = 1.0 - smoothstep(seamW * 0.7, seamW * 1.2, ey);
-            grout = max(gx, gy);
-            float bx = (1.0 - smoothstep(seamW, seamW + 0.065, ex)) * (tileUV.x < 0.5 ? -1.0 : 1.0);
-            float bz = (1.0 - smoothstep(seamW, seamW + 0.075, ey)) * (tileUV.y < 0.5 ? -1.0 : 1.0);
-            float bevMask = (1.0 - grout) * tileFade;
-            tileN = normalize(vec3(bx * 0.32 * bevMask, 1.0, bz * 0.32 * bevMask));
-            bevelEdge = clamp(abs(bx) + abs(bz), 0.0, 1.0) * bevMask;
-
-            tHash = hash21(tileId);
-            float grain = sin(vWorldPos.x * 9.0 + tHash * 12.5 + sin(vWorldPos.z * 3.5) * 0.8) * 0.028 * speckFade;
-            tileVar = 1.0 + (tHash - 0.5) * 0.088 * tileFade + grain;
+          if (tileFade > 0.01) {
+            if (!isWarmMat) {
+              vec2 tileCoord = vWorldPos.xz * 0.45;
+              vec2 tileUV = fract(tileCoord);
+              vec2 tileId = floor(tileCoord);
+              vec2 p = tileUV - 0.5;
+              vec2 ap = abs(p);
+              float groutHalf = mix(0.012, 0.022, min(dist * 0.0105, 1.0));
+              vec2 q = ap - vec2(0.5 - groutHalf - 0.088);
+              float dIn = -(length(max(q, 0.0)) + min(max(q.x, q.y), 0.0) - 0.088);
+              float t = clamp(dIn * 7.575, 0.0, 1.0);
+              float invT = 1.0 - t;
+              float h = dIn <= 0.0 ? 0.0 : (1.0 - invT * invT);
+              grout = 1.0 - smoothstep(0.01, 0.11, h);
+              creviceAO = mix(1.0, mix(0.76, 1.0, smoothstep(0.0, 0.44, h)), tileFade);
+              float bevMask = (1.0 - grout) * tileFade;
+              vec2 edgeSign = (ap.x > ap.y) ? vec2(sign(p.x), 0.0) : vec2(0.0, sign(p.y));
+              if (q.x > 0.0 && q.y > 0.0) edgeSign = normalize(q + vec2(1e-4)) * sign(p);
+              float slopeMag = (1.0 - t) * 0.55 * bevMask;
+              tileN = normalize(vec3(edgeSign.x * slopeMag, 1.0, edgeSign.y * slopeMag));
+              bevelEdge = clamp((1.0 - t) * 1.4 * bevMask, 0.0, 1.0);
+              tHash = hash21(tileId);
+              tileVar = 1.0 + (tHash - 0.5) * 0.032 * tileFade;
+            } else {
+              vec2 pCoord = vWorldPos.xz * vec2(0.46, 0.82);
+              pCoord.x += mod(floor(pCoord.y), 2.0) * 0.5;
+              vec2 tileUV = fract(pCoord);
+              vec2 tileId = floor(pCoord);
+              float ex = min(tileUV.x, 1.0 - tileUV.x);
+              float ey = min(tileUV.y, 1.0 - tileUV.y);
+              float seamW = mix(0.022, 0.044, min(dist * 0.0117, 1.0));
+              grout = max(1.0 - smoothstep(seamW * 0.5, seamW * 0.9, ex), 1.0 - smoothstep(seamW * 0.7, seamW * 1.2, ey));
+              float bx = (1.0 - smoothstep(seamW, seamW + 0.065, ex)) * (tileUV.x < 0.5 ? -1.0 : 1.0);
+              float bz = (1.0 - smoothstep(seamW, seamW + 0.075, ey)) * (tileUV.y < 0.5 ? -1.0 : 1.0);
+              float bevMask = (1.0 - grout) * tileFade;
+              tileN = normalize(vec3(bx * 0.32 * bevMask, 1.0, bz * 0.32 * bevMask));
+              bevelEdge = clamp(abs(bx) + abs(bz), 0.0, 1.0) * bevMask;
+              tHash = hash21(tileId);
+              tileVar = 1.0 + (tHash - 0.5) * 0.088 * tileFade;
+            }
           }
 
-          // Deeply shadowed hairline grout crevice & crisp light-vs-shadow extruded pillow bevel contrast!
           vec3 groutCol = isWarmMat ? (baseCol * 0.48) : vec3(0.24, 0.27, 0.32);
           vec3 tileSurface = baseCol * tileVar * creviceAO;
-          float bevelNdl = dot(tileN, keyDir);
-          float flatNdl = dot(vec3(0.0, 1.0, 0.0), keyDir);
-          float bevelDiff = clamp((bevelNdl - flatNdl) * 3.4, -1.0, 1.0);
-          // Cool-gray shadow drop-off on shadow-facing bevels vs bright crisp white lift on light-facing bevels!
+          float bevelDiff = clamp((dot(tileN, keyDir) - keyDir.y) * 3.4, -1.0, 1.0);
           vec3 bevelTint = bevelDiff >= 0.0
             ? mix(vec3(1.0), vec3(1.06, 1.065, 1.075), bevelDiff * bevelEdge)
             : mix(vec3(1.0), vec3(0.74, 0.77, 0.83), (-bevelDiff) * bevelEdge);
           vec3 tileAlbedo = mix(tileSurface * bevelTint, groutCol, grout * tileFade);
-          // Stage 3 Flooded Dead Mall: subtle weathered/damp stain mottling on pillowed tiles (0.0 on Stage 1!)
           if (biomeMode > 1.5 && biomeMode < 2.5) {
             float damp = smoothstep(0.35, 0.85, sin(vWorldPos.x * 0.19 + sin(vWorldPos.z * 0.14)) * 0.5 + 0.5);
             tileAlbedo *= mix(vec3(1.0), vec3(0.84, 0.90, 0.87), damp * 0.45 * tileFade);
           }
 
-          float storeLift = 1.0 + warmClamped * 0.08 + coolClamped * 0.09;
-          col = tileAlbedo * localLightCol * (isWarmMat ? 0.88 : 0.92) * storeLift + tileAlbedo * storeDiffAccum * 0.09;
+          float storeLift = 1.0 + warmClamped * 0.12 + coolClamped * 0.13;
+          col = tileAlbedo * localLightCol * (isWarmMat ? 0.88 : 0.92) * storeLift;
 
-          // === VARIED, NON-REPETITIVE CEILING LIGHT REFLECTIONS (bent over extruded pillow tile normals!) ===
-          vec3 reflDir = reflect(-viewDir, tileN);
-          float ceilH = (vWorldPos.y > 12.5) ? 28.0 : 14.5;
-          vec2 ceilHit = vWorldPos.xz + reflDir.xz * ((ceilH - vWorldPos.y) / max(reflDir.y, 0.14));
-
-          // Zone A: Grand Court Atrium broad architectural Skylight Bays (biome-tinted skylight glow!)
-          float atriumDist = max(abs(ceilHit.x), abs(ceilHit.y));
-          float atriumMask = 1.0 - smoothstep(26.0, 38.0, atriumDist);
-          vec2 skyCell = fract(ceilHit * 0.085);
-          float skyPane = smoothstep(0.08, 0.14, skyCell.x) * (1.0 - smoothstep(0.86, 0.92, skyCell.x))
-                        * smoothstep(0.08, 0.14, skyCell.y) * (1.0 - smoothstep(0.86, 0.92, skyCell.y));
-          vec3 atriumRefl = uBiomeSky.rgb * skyPane * (biomeMode > 0.5 && biomeMode < 1.5 ? 0.36 : 0.28);
-
-          // Zone B: Varied Corridor & Retail Ceiling Bays (hashed by bay: dark/unlit reflection-free bays, rect panels, warm pendants, twin strips!)
-          vec2 bayCoord = ceilHit * 0.072; // ~13.9u structural ceiling bays
-          vec2 bayId = floor(bayCoord);
-          vec2 bayUV = fract(bayCoord);
-          float bHash = hash21(bayId + vec2(7.13, 3.71));
-          float bHash2 = hash21(bayId * 1.73 + vec2(19.4, 11.2));
-
-          vec3 corrRefl = vec3(0.0);
-          if (bHash < 0.35) {
-            // Unlit / dark architectural ceiling bay — ZERO overhead light reflection to break up repetition!
-            corrRefl = vec3(0.0);
-          } else if (bHash < 0.62) {
-            // Broad recessed rectangular ceiling light panel (crisp architectural daylight white)
-            float px = smoothstep(0.18, 0.24, bayUV.x) * (1.0 - smoothstep(0.76, 0.82, bayUV.x));
-            float py = smoothstep(0.28, 0.34, bayUV.y) * (1.0 - smoothstep(0.66, 0.72, bayUV.y));
-            float halo = smoothstep(0.08, 0.28, bayUV.x) * (1.0 - smoothstep(0.72, 0.92, bayUV.x))
-                       * smoothstep(0.16, 0.36, bayUV.y) * (1.0 - smoothstep(0.64, 0.84, bayUV.y));
-            float dimMult = bHash2 < 0.18 ? 0.35 : 1.0; // occasional dim fixture
-            corrRefl = vec3(0.95, 0.98, 1.03) * (px * py * 0.30 + halo * 0.08) * dimMult;
-          } else if (bHash < 0.84) {
-            // Warm architectural pendant / recessed circular soffit pool
-            vec2 centerOff = vec2(0.5 + (bHash2 - 0.5) * 0.24, 0.5 + (fract(bHash2 * 7.3) - 0.5) * 0.24);
-            float r = length(bayUV - centerOff);
-            float core = 1.0 - smoothstep(0.10, 0.20, r);
-            float soft = 1.0 - smoothstep(0.16, 0.36, r);
-            corrRefl = vec3(1.03, 0.90, 0.72) * (core * 0.28 + soft * 0.09);
-          } else {
-            // Twin linear architectural cove strips (oriented along corridor axis, occasional dead tube)
-            bool alongX = abs(ceilHit.x) > abs(ceilHit.y);
-            vec2 uv = alongX ? bayUV : bayUV.yx;
-            float strip1 = smoothstep(0.12, 0.17, uv.x) * (1.0 - smoothstep(0.83, 0.88, uv.x))
-                         * smoothstep(0.24, 0.28, uv.y) * (1.0 - smoothstep(0.32, 0.36, uv.y));
-            float strip2 = smoothstep(0.12, 0.17, uv.x) * (1.0 - smoothstep(0.83, 0.88, uv.x))
-                         * smoothstep(0.64, 0.68, uv.y) * (1.0 - smoothstep(0.72, 0.76, uv.y));
-            float s2Alive = bHash2 < 0.28 ? 0.12 : 1.0; // occasional dead/dim twin tube
-            corrRefl = vec3(0.94, 0.98, 1.02) * (strip1 + strip2 * s2Alive) * 0.28;
-          }
-
-          vec3 rawCeilRefl = mix(corrRefl, atriumRefl, atriumMask) * (1.0 - outsideMask);
-          float reflFade = 1.0 - smoothstep(38.0, 112.0, dist);
-
-          // Medium-gloss satin-glazed ceramic specular (broader Blinn-Phong ~36 & softer Fresnel ~0.32 instead of mirror chrome!)
-          float ndvTile = clamp(dot(tileN, viewDir), 0.0, 1.0);
-          float fresnel = 0.05 + 0.30 * pow(1.0 - ndvTile, 3.2);
-          float blinnSpec = pow(max(0.0, dot(tileN, halfKey)), 36.0);
-          float bevelRimSpec = pow(max(0.0, dot(tileN, halfKey)), 24.0) * bevelEdge * max(0.0, bevelDiff) * 0.34;
-          float bevelFillGlint = pow(max(0.0, dot(tileN, normalize(fillDir + viewDir))), 22.0) * bevelEdge * 0.16;
+          float reflFade = (1.0 - smoothstep(38.0, 104.0, dist)) * (1.0 - outsideMask);
           float glossMask = (1.0 - grout * 0.94 * tileFade) * (0.94 + 0.06 * tHash);
           vec3 reflLight = isWarmMat ? mix(warmStoreLight, localLightCol, 0.50) : localLightCol;
-          vec3 ceilRefl = rawCeilRefl * mix(vec3(1.0), reflLight, 0.42) * (0.48 + fresnel * 0.88) * reflFade;
-          vec3 specTerm = reflLight * (blinnSpec * 0.22 + bevelRimSpec + bevelFillGlint + fresnel * 0.14) + storeSpecAccum * 0.36;
-          col += (ceilRefl + specTerm) * glossMask;
+          if (reflFade > 0.01) {
+            vec3 reflDir = reflect(-viewDir, tileN);
+            float ceilH = (vWorldPos.y > 12.5) ? 28.0 : 14.5;
+            vec2 ceilHit = vWorldPos.xz + reflDir.xz * ((ceilH - vWorldPos.y) / max(reflDir.y, 0.14));
+            float atriumMask = 1.0 - smoothstep(26.0, 38.0, max(abs(ceilHit.x), abs(ceilHit.y)));
+            vec3 rawCeilRefl = vec3(0.0);
+            if (atriumMask > 0.01) {
+              vec2 sc = abs(fract(ceilHit * 0.085) - 0.5);
+              float skyPane = (1.0 - smoothstep(0.36, 0.42, sc.x)) * (1.0 - smoothstep(0.36, 0.42, sc.y));
+              rawCeilRefl = uBiomeSky.rgb * skyPane * (biomeMode > 0.5 && biomeMode < 1.5 ? 0.36 : 0.28) * atriumMask;
+            }
+            if (atriumMask < 0.99) {
+              vec2 bayCoord = ceilHit * 0.072;
+              vec2 bayUV = fract(bayCoord);
+              float bHash = hash21(floor(bayCoord) + vec2(7.13, 3.71));
+              vec3 corrRefl = vec3(0.0);
+              if (bHash >= 0.35 && bHash < 0.68) {
+                vec2 bu = abs(bayUV - 0.5);
+                float p = (1.0 - smoothstep(0.24, 0.32, bu.x)) * (1.0 - smoothstep(0.16, 0.24, bu.y));
+                corrRefl = vec3(0.95, 0.98, 1.03) * (p * 0.32);
+              } else if (bHash >= 0.68) {
+                float r = length(bayUV - 0.5);
+                corrRefl = vec3(1.03, 0.90, 0.72) * ((1.0 - smoothstep(0.10, 0.24, r)) * 0.30);
+              }
+              rawCeilRefl += corrRefl * (1.0 - atriumMask);
+            }
+            float ndvTile = clamp(dot(tileN, viewDir), 0.0, 1.0);
+            float fresnel = 0.05 + 0.30 * fastPow3(1.0 - ndvTile);
+            float blinnSpec = fastPow32(max(0.0, dot(tileN, halfKey)));
+            float bevelRimSpec = fastPow24(max(0.0, dot(tileN, halfKey))) * bevelEdge * max(0.0, bevelDiff) * 0.34;
+            col += (rawCeilRefl * mix(vec3(1.0), reflLight, 0.42) * (0.48 + fresnel * 0.88) * reflFade
+                 + reflLight * (blinnSpec * 0.24 + bevelRimSpec + fresnel * 0.14)) * glossMask;
+          }
           flashSpecBoost = 0.68 * glossMask;
         } else {
-          float ndl = max(0.0, dot(n, keyDir));
-          col = baseCol * localLightCol * (0.66 + 0.28 * ndl);
+          col = baseCol * localLightCol * (0.66 + 0.28 * max(0.0, dot(n, keyDir)));
         }
       }
       // 5) Realistic Mall Architecture Walls & Stone Columns (2.5 < a <= 3.5)
       else if (matCode <= 3.5) {
         float ndl = max(0.0, dot(n, keyDir));
         float fill = max(0.0, dot(n, fillDir));
-        float hemi = 0.5 + 0.5 * n.y;
-        vec3 ambient = mix(vec3(0.52, 0.56, 0.64), localLightCol * 0.90, hemi);
+        vec3 ambient = mix(vec3(0.52, 0.56, 0.64), localLightCol * 0.90, 0.5 + 0.5 * n.y);
         vec3 diff = localLightCol * (ndl * 0.40) + vec3(0.88, 0.92, 0.98) * (fill * 0.15);
         float hFloor = (vWorldPos.y >= 13.8) ? (vWorldPos.y - 14.5) : vWorldPos.y;
         float ao = mix(0.78, 1.0, smoothstep(0.0, 0.95, max(0.0, hFloor)));
         float pCoord = fract((vWorldPos.x + vWorldPos.z) * 0.25);
         float joint = 1.0 - smoothstep(0.0, 0.022, min(pCoord, 1.0 - pCoord));
-        float panelFade = 1.0 - smoothstep(22.0, 62.0, dist);
-        float panelVar = 1.0 - joint * 0.07 * panelFade * (1.0 - abs(n.y));
-        float satinSpec = pow(max(0.0, dot(n, halfKey)), 24.0) * 0.09;
-        col = baseCol * panelVar * ao * (ambient * 0.74 + diff)
-            + baseCol * storeDiffAccum * 0.14
-            + localLightCol * satinSpec + storeSpecAccum * 0.26;
+        float panelVar = 1.0 - joint * 0.07 * (1.0 - smoothstep(22.0, 62.0, dist)) * (1.0 - abs(n.y));
+        float satinSpec = fastPow24(max(0.0, dot(n, halfKey))) * 0.10;
+        col = baseCol * panelVar * ao * (ambient * 0.74 + diff) * (1.0 + totalStore * 0.08) + localLightCol * satinSpec;
         flashSpecBoost = 0.22;
       }
       // 6) Brushed Stainless Steel, Gold Coins & Polished Dark Granite Baseboards (4.5 < a <= 5.5)
       else if (matCode <= 5.5) {
         float ndl = max(0.0, dot(n, keyDir));
         float fill = max(0.0, dot(n, fillDir));
-        float fresnel = 0.16 + 0.84 * pow(1.0 - ndv, 3.6);
-        float spec = pow(max(0.0, dot(n, halfKey)), 64.0);
+        float fresnel = 0.16 + 0.84 * fastPow4(1.0 - ndv);
+        float spec = fastPow32(max(0.0, dot(n, halfKey)));
         float brush = 0.96 + 0.04 * sin((vWorldPos.x + vWorldPos.z) * 28.0 + vWorldPos.y * 18.0);
         vec3 envRefl = localLightCol * (0.14 + fresnel * 0.42);
         col = baseCol * brush * localLightCol * (0.50 + 0.42 * ndl + 0.14 * fill)
             + envRefl * (0.45 + 0.55 * length(baseCol) * 0.58)
-            + localLightCol * spec * 0.62 + storeSpecAccum * 0.46;
+            + localLightCol * spec * 0.62;
         flashSpecBoost = 0.65;
       }
       // 7) Satin / Matte Floor Surfaces (6.0: Store Carpets, Concrete, Shrine Carpet & Sunlit Daytime Parking Lot Asphalt!)
       else {
         float grain = 0.95 + 0.10 * hash21(floor(vWorldPos.xz * 5.5)) * (1.0 - smoothstep(24.0, 74.0, dist));
         float ndl = max(0.0, dot(n, keyDir));
-        vec3 daySunEnv = vec3(1.12, 1.09, 1.02);
-        vec3 lightEnv = mix(localLightCol, daySunEnv, outsideMask);
-        col = baseCol * grain * lightEnv * (0.76 + 0.26 * ndl) + baseCol * storeDiffAccum * (1.0 - outsideMask) * 0.10;
+        vec3 lightEnv = mix(localLightCol, vec3(1.12, 1.09, 1.02), outsideMask);
+        col = baseCol * grain * lightEnv * (0.76 + 0.26 * ndl);
       }
 
       // Dynamic Muzzle / Fire Light Glow (warm orange Zombieville 3D arcade punch + glossy floor flash!)
       if (uFlashLight.w > 0.001) {
         vec3 toLight = uFlashLight.xyz - vWorldPos;
-        float dLight = length(toLight);
-        vec3 lDir = toLight / max(dLight, 0.001);
-        float atten = 1.0 / (1.0 + 0.085 * dLight * dLight);
+        float dSqL = dot(toLight, toLight);
+        float invDL = inversesqrt(max(dSqL, 1e-5));
+        vec3 lDir = toLight * invDL;
+        float atten = 1.0 / (1.0 + 0.085 * dSqL);
         float fNdl = max(0.30, dot(n, lDir));
         vec3 flashCol = vec3(1.0, 0.58, 0.18);
         col += baseCol * flashCol * atten * fNdl * uFlashLight.w * 1.55;
         if (flashSpecBoost > 0.01) {
-          vec3 hFlash = normalize(lDir + viewDir);
-          float fSpec = pow(max(0.0, dot(n, hFlash)), 36.0);
+          float fSpec = fastPow32(max(0.0, dot(n, normalize(lDir + viewDir))));
           col += flashCol * atten * fSpec * uFlashLight.w * flashSpecBoost * 1.85;
         }
       }
@@ -5704,6 +5876,9 @@
   const FLOATS_PER_INST = 20;
   const instData = new Float32Array(MAX_INSTANCES * FLOATS_PER_INST);
   let instCount = 0;
+  const MAX_ALPHA_INSTANCES = 8192;
+  const alphaInstData = new Float32Array(MAX_ALPHA_INSTANCES * FLOATS_PER_INST);
+  let alphaInstCount = 0;
   const instBuf = gl.createBuffer();
   gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
   gl.bufferData(gl.ARRAY_BUFFER, instData.byteLength, gl.DYNAMIC_DRAW);
@@ -5716,48 +5891,89 @@
   gl.vertexAttribPointer(6, 4, gl.FLOAT, false, 80, 64);
   gl.vertexAttribDivisor(6, 1);
 
+  // 6-Plane Gribb-Hartmann View-Frustum + Distance Culler (eliminates offscreen & distant mall geometry!)
+  const _frustPlanes = new Float32Array(24);
+  let _cullCamX = 0, _cullCamZ = 0, _cullMaxDist = 140;
+  function extractFrustumPlanes(m) {
+    const setP = (idx, a, b, c, d) => {
+      const inv = 1.0 / (Math.hypot(a, b, c) || 1.0);
+      _frustPlanes[idx * 4 + 0] = a * inv;
+      _frustPlanes[idx * 4 + 1] = b * inv;
+      _frustPlanes[idx * 4 + 2] = c * inv;
+      _frustPlanes[idx * 4 + 3] = d * inv;
+    };
+    setP(0, m[3] + m[0], m[7] + m[4], m[11] + m[8],  m[15] + m[12]); // left
+    setP(1, m[3] - m[0], m[7] - m[4], m[11] - m[8],  m[15] - m[12]); // right
+    setP(2, m[3] + m[1], m[7] + m[5], m[11] + m[9],  m[15] + m[13]); // bottom
+    setP(3, m[3] - m[1], m[7] - m[5], m[11] - m[9],  m[15] - m[13]); // top
+    setP(4, m[3] + m[2], m[7] + m[6], m[11] + m[10], m[15] + m[14]); // near
+    setP(5, m[3] - m[2], m[7] - m[6], m[11] - m[10], m[15] - m[14]); // far
+  }
+  function isBoxVisible(x, y, z, sx, sy, sz) {
+    const rad = Math.max(sx, sy, sz) * 0.87;
+    const dx = x - _cullCamX, dz = z - _cullCamZ;
+    const maxD = _cullMaxDist + rad;
+    if (dx * dx + dz * dz > maxD * maxD) return false;
+    for (let i = 0; i < 6; i++) {
+      const o = i * 4;
+      if (_frustPlanes[o] * x + _frustPlanes[o + 1] * y + _frustPlanes[o + 2] * z + _frustPlanes[o + 3] < -rad) return false;
+    }
+    return true;
+  }
+
   function pushBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
-    if (instCount >= MAX_INSTANCES) return;
-    const o = instCount * FLOATS_PER_INST;
+    if (!isBoxVisible(x, y, z, sx, sy, sz)) return;
+    const isTranslucent = (a < 0.0 && a > -0.999) || a <= -1.5;
+    let buf, o;
+    if (isTranslucent) {
+      if (alphaInstCount >= MAX_ALPHA_INSTANCES) return;
+      buf = alphaInstData;
+      o = alphaInstCount * FLOATS_PER_INST;
+      alphaInstCount++;
+    } else {
+      if (instCount >= MAX_INSTANCES) return;
+      buf = instData;
+      o = instCount * FLOATS_PER_INST;
+      instCount++;
+    }
     const cy = Math.cos(ry), syr = Math.sin(ry);
     const cz = Math.cos(rz), szr = Math.sin(rz);
     if (rx === 0) {
-      instData[o + 0] = (cy * cz) * sx;
-      instData[o + 1] = (szr) * sx;
-      instData[o + 2] = (-syr * cz) * sx;
-      instData[o + 3] = 0;
-      instData[o + 4] = (-cy * szr) * sy;
-      instData[o + 5] = (cz) * sy;
-      instData[o + 6] = (syr * szr) * sy;
-      instData[o + 7] = 0;
-      instData[o + 8] = (syr) * sz;
-      instData[o + 9] = 0;
-      instData[o + 10] = (cy) * sz;
-      instData[o + 11] = 0;
+      buf[o + 0] = (cy * cz) * sx;
+      buf[o + 1] = (szr) * sx;
+      buf[o + 2] = (-syr * cz) * sx;
+      buf[o + 3] = 0;
+      buf[o + 4] = (-cy * szr) * sy;
+      buf[o + 5] = (cz) * sy;
+      buf[o + 6] = (syr * szr) * sy;
+      buf[o + 7] = 0;
+      buf[o + 8] = (syr) * sz;
+      buf[o + 9] = 0;
+      buf[o + 10] = (cy) * sz;
+      buf[o + 11] = 0;
     } else {
       const cx = Math.cos(rx), sxr = Math.sin(rx);
-      instData[o + 0] = (cy * cz) * sx;
-      instData[o + 1] = (szr) * sx;
-      instData[o + 2] = (-syr * cz) * sx;
-      instData[o + 3] = 0;
-      instData[o + 4] = (-cy * szr * cx + syr * sxr) * sy;
-      instData[o + 5] = (cz * cx) * sy;
-      instData[o + 6] = (syr * szr * cx + cy * sxr) * sy;
-      instData[o + 7] = 0;
-      instData[o + 8] = (cy * szr * sxr + syr * cx) * sz;
-      instData[o + 9] = (-cz * sxr) * sz;
-      instData[o + 10] = (-syr * szr * sxr + cy * cx) * sz;
-      instData[o + 11] = 0;
+      buf[o + 0] = (cy * cz) * sx;
+      buf[o + 1] = (szr) * sx;
+      buf[o + 2] = (-syr * cz) * sx;
+      buf[o + 3] = 0;
+      buf[o + 4] = (-cy * szr * cx + syr * sxr) * sy;
+      buf[o + 5] = (cz * cx) * sy;
+      buf[o + 6] = (syr * szr * cx + cy * sxr) * sy;
+      buf[o + 7] = 0;
+      buf[o + 8] = (cy * szr * sxr + syr * cx) * sz;
+      buf[o + 9] = (-cz * sxr) * sz;
+      buf[o + 10] = (-syr * szr * sxr + cy * cx) * sz;
+      buf[o + 11] = 0;
     }
-    instData[o + 12] = x;
-    instData[o + 13] = y;
-    instData[o + 14] = z;
-    instData[o + 15] = 1;
-    instData[o + 16] = r;
-    instData[o + 17] = g;
-    instData[o + 18] = b;
-    instData[o + 19] = a;
-    instCount++;
+    buf[o + 12] = x;
+    buf[o + 13] = y;
+    buf[o + 14] = z;
+    buf[o + 15] = 1;
+    buf[o + 16] = r;
+    buf[o + 17] = g;
+    buf[o + 18] = b;
+    buf[o + 19] = a;
   }
 
   // =========================================================================
@@ -5808,44 +6024,58 @@
     uniform vec4 uDoorExteriors[4];
     out vec4 outColor;
 
+    float mFastPow24(float x) { float x2 = x * x; float x4 = x2 * x2; float x8 = x4 * x4; return x8 * x8 * x8; }
+
     void main() {
       vec3 n = normalize(vNorm);
-      vec3 viewDir = normalize(uCamPos - vWorldPos + vec3(0.0, 0.0001, 0.0));
+      vec3 toCam = uCamPos - vWorldPos;
+      float distSq = dot(toCam, toCam);
+      float invDist = inversesqrt(max(distSq, 1e-5));
+      vec3 viewDir = toCam * invDist;
       float ndv = clamp(dot(n, viewDir), 0.0, 1.0);
-      float dist = length(vWorldPos - uCamPos);
+      float dist = distSq * invDist;
 
       float outsideMask = 0.0;
       for (int di = 0; di < 4; di++) {
         vec4 de = uDoorExteriors[di];
         vec2 rel = vWorldPos.xz - de.xy;
-        float outD = dot(rel, de.zw);
-        float latD = abs(rel.x * (-de.w) + rel.y * de.z);
-        float dm = smoothstep(-1.2, 3.2, outD) * (1.0 - smoothstep(31.5, 33.0, outD)) * (1.0 - smoothstep(28.5, 30.8, latD));
-        outsideMask = max(outsideMask, dm);
+        if (abs(rel.x) < 35.0 && abs(rel.y) < 35.0) {
+          float outD = dot(rel, de.zw);
+          float latD = abs(rel.x * (-de.w) + rel.y * de.z);
+          float dm = smoothstep(-1.2, 3.2, outD) * (1.0 - smoothstep(31.5, 33.0, outD)) * (1.0 - smoothstep(28.5, 30.8, latD));
+          outsideMask = max(outsideMask, dm);
+        }
       }
       vec3 fogCol = mix(vec3(0.0, 0.0, 0.0), vec3(0.62, 0.84, 0.99), outsideMask);
       float fog = smoothstep(160.0, 440.0, dist);
 
-      // Local store lighting tint
+      // Local store lighting tint (sqrt-free nearest 6 stores)
       float warmW = 0.0;
       float coolW = 0.0;
-      for (int i = 0; i < 12; i++) {
-        if (i >= uStoreLightCount) break;
-        vec4 sl = uStoreLights[i];
-        float dXZ = length(vWorldPos.xz - sl.xy);
-        float t = clamp(1.0 - dXZ / max(sl.z, 0.1), 0.0, 1.0);
-        float falloff = t * t * (3.0 - 2.0 * t) * abs(sl.w);
-        if (sl.w > 0.0) warmW += falloff;
-        else coolW += falloff;
+      if (uStoreLightCount > 0) {
+        int lim = min(uStoreLightCount, 6);
+        for (int i = 0; i < 6; i++) {
+          if (i >= lim) break;
+          vec4 sl = uStoreLights[i];
+          vec2 dv = vWorldPos.xz - sl.xy;
+          float rSq = max(sl.z * sl.z, 0.01);
+          float dSq = dot(dv, dv);
+          if (dSq < rSq) {
+            float u = 1.0 - dSq / rSq;
+            float falloff = u * u * abs(sl.w);
+            if (sl.w > 0.0) warmW += falloff;
+            else coolW += falloff;
+          }
+        }
       }
       float totL = warmW + coolW;
       vec3 storeTint = totL > 0.001
         ? (vec3(1.02, 0.87, 0.66) * warmW + vec3(0.92, 0.98, 1.05) * coolW) / totL
         : vec3(0.98, 0.99, 1.00);
-      vec3 localLight = mix(vec3(0.98, 0.99, 1.00), storeTint, clamp(totL * 0.8, 0.0, 1.0));
+      vec3 localLight = mix(vec3(0.98, 0.99, 1.00), storeTint, min(totL * 0.8, 1.0));
 
       // Megabonk x Zombieville 3-band stylized toon shading + crisp comic rim outline!
-      vec3 toonDir = normalize(vec3(0.42, 0.86, 0.34));
+      const vec3 toonDir = vec3(0.414, 0.847, 0.335);
       float ndl = dot(n, toonDir);
       vec3 keyCol = mix(vec3(1.02, 0.99, 0.96), localLight, 0.35);
       vec3 shadowCol = mix(vec3(0.45, 0.51, 0.65), vec3(0.55, 0.65, 0.80), outsideMask);
@@ -5856,32 +6086,31 @@
 
       // Subtle glossy character key highlight
       vec3 hVec = normalize(toonDir + viewDir);
-      float spec = pow(max(0.0, dot(n, hVec)), 28.0) * 0.14;
+      float spec = mFastPow24(max(0.0, dot(n, hVec))) * 0.14;
       col += keyCol * spec;
 
       // Crisp dark comic silhouette rim
-      float rimDark = mix(0.68, 1.0, smoothstep(0.08, 0.38, ndv));
-      col *= rimDark;
+      col *= mix(0.68, 1.0, smoothstep(0.08, 0.38, ndv));
 
       // Optional spotlight rim boost (Security Room Character Locker turntable!)
       if (vFx.z > 0.01) {
-        float spotRim = pow(1.0 - ndv, 2.2) * vFx.z;
-        col += vec3(1.0, 0.88, 0.45) * spotRim * 0.55;
+        float invN = 1.0 - ndv;
+        col += vec3(1.0, 0.88, 0.45) * (invN * invN * vFx.z * 0.55);
       }
 
       // Mastermind 18u Psychic Buff pulsing crimson-violet rim glow!
       if (vFx.w > 0.01) {
-        float psyRim = pow(1.0 - ndv, 1.8) * vFx.w;
-        col += vec3(0.92, 0.16, 0.98) * psyRim * 0.95;
+        float invN = 1.0 - ndv;
+        col += vec3(0.92, 0.16, 0.98) * (invN * invN * vFx.w * 0.95);
         col = mix(col, vec3(0.76, 0.14, 0.88), clamp(vFx.w * 0.18, 0.0, 0.24));
       }
 
       // Dynamic muzzle flash light
       if (uFlashLight.w > 0.001) {
         vec3 toL = uFlashLight.xyz - vWorldPos;
-        float dL = length(toL);
-        float atten = 1.0 / (1.0 + 0.085 * dL * dL);
-        float fNdl = max(0.30, dot(n, toL / max(dL, 0.001)));
+        float dSqL = dot(toL, toL);
+        float atten = 1.0 / (1.0 + 0.085 * dSqL);
+        float fNdl = max(0.30, dot(n, toL * inversesqrt(max(dSqL, 1e-5))));
         col += vBaseCol * vec3(1.0, 0.58, 0.18) * atten * fNdl * uFlashLight.w * 1.50;
       }
 
@@ -6021,6 +6250,7 @@
     if (!arr) return;
     const cnt = meshBatchCount[meshKey];
     if (cnt >= MAX_MESH_INSTANCES) return;
+    if (!isBoxVisible(x, y + sy * 1.1, z, sx * 2.5, sy * 2.8, sz * 2.5)) return;
     const o = cnt * MESH_FLOATS_PER_INST;
 
     const cy = Math.cos(ry), syr = Math.sin(ry);
@@ -11269,8 +11499,8 @@
   }
 
   function renderScene(nowSec) {
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
-    const w = Math.floor(window.innerWidth * dpr), h = Math.floor(window.innerHeight * dpr);
+    const dpr = isSoftwareGL ? 0.65 : Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(1, Math.floor(window.innerWidth * dpr)), h = Math.max(1, Math.floor(window.innerHeight * dpr));
     if (glCanvas.width !== w || glCanvas.height !== h) {
       glCanvas.width = w; glCanvas.height = h;
       fxCanvas.width = window.innerWidth; fxCanvas.height = window.innerHeight;
@@ -11281,11 +11511,10 @@
     }
 
     gl.viewport(0, 0, w, h);
+    gl.depthMask(true);
     gl.clearColor(0.0, 0.0, 0.0, 1.0); // Pure pitch-black #000000 void outside the mall!
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
-    gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
 
     // Rock-Steady Aim-Pointing Camera (or smooth Control Room framing when gameState === 'menu')
     if (!camState.initialized) updateDynamicCamera(0.016, true);
@@ -11304,28 +11533,43 @@
     const view = mat4LookAt(renderCamX, renderCamY, renderCamZ, lookX, lookY, lookZ);
     viewProj = mat4Mul(proj, view);
     invViewProj = mat4Invert(viewProj);
+    extractFrustumPlanes(viewProj);
+    _cullCamX = renderCamX;
+    _cullCamZ = renderCamZ;
+    _cullMaxDist = (gameState === 'menu' && !(mall.controlRoom && mall.controlRoom.doorOpen)) ? 75 : 140;
 
     instCount = 0;
+    alphaInstCount = 0;
     resetCC0Batches();
 
-    // 1) 2-Story Procedural Mega-Scale Mall Geometry (with dynamic zero-occlusion culling)
+    // 1a) Physically Attached Control Room Interior FIRST (Early-Z occludes mall geometry behind Control Room walls!)
+    renderControlRoomInterior(nowSec);
+
+    // 1b) 2-Story Procedural Mega-Scale Mall Geometry (walls/props first, large floor slabs deferred for Early-Z!)
     const isCutawayHidden = (item) => {
       if (!item.cutawayStoreId || !camState.hiddenStores.has(item.cutawayStoreId)) return false;
       const info = camState.hiddenStoreInfo.get(item.cutawayStoreId);
       if (!info || info.hideAll || item.cutawayAlways) return true;
       return ((item.x - info.px) * info.toCamX + (item.z - info.pz) * info.toCamZ) > -1.5;
     };
+    const deferredFloors = [];
     for (let i = 0; i < mall.visuals.length; i++) {
       const v = mall.visuals[i];
       if (v.escalatorId && camState.hiddenEscalators.has(v.escalatorId)) continue;
       if (v.floor2OcclGroup && camState.hiddenFloor2Groups.has(v.floor2OcclGroup)) continue;
       if (isCutawayHidden(v)) continue;
+      if (v.y <= 0.1 && v.sy <= 1.2 && (v.sx * v.sz) > 120) {
+        deferredFloors.push(v);
+        continue;
+      }
       const mat = v.mat !== undefined ? v.mat : (v.unlit ? MAT_UNLIT : MAT_ARCH_WALL);
       pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat);
     }
-
-    // 1a) Physically Attached Control Room Interior (Live CCTV Monitors, Diorama Table, Character Lockers & Swinging PATROL Door!)
-    renderControlRoomInterior(nowSec);
+    for (let i = 0; i < deferredFloors.length; i++) {
+      const v = deferredFloors[i];
+      const mat = v.mat !== undefined ? v.mat : (v.unlit ? MAT_UNLIT : MAT_ARCH_WALL);
+      pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat);
+    }
 
     // Anchor Store Crimson Risk Shrines
     for (const sh of mall.shrines) {
@@ -12323,9 +12567,7 @@
       }
     }
 
-    const opaqueInstEnd = instCount;
-
-    // 8) Translucent Reflective Architectural Glass
+    // 8) Translucent Reflective Architectural Glass (routed automatically into alphaInstData by pushBox!)
     for (let i = 0; i < mall.glassVisuals.length; i++) {
       const gv = mall.glassVisuals[i];
       if (gv.escalatorId && camState.hiddenEscalators.has(gv.escalatorId)) continue;
@@ -12425,7 +12667,11 @@
       }
     }
 
-    // Pass 1: Opaque Mall Architecture, Props, Weapons & FX
+    // Pass 1: Opaque Mall Architecture, Props, Weapons & FX (blend OFF + backface culling ON for Early-Z!)
+    gl.disable(gl.BLEND);
+    gl.depthMask(true);
+    gl.enable(gl.CULL_FACE);
+    gl.cullFace(gl.BACK);
     gl.useProgram(prog);
     gl.uniformMatrix4fv(uViewProjLoc, false, viewProj);
     gl.uniform3f(uCamPosLoc, renderCamX, renderCamY, renderCamZ);
@@ -12443,22 +12689,27 @@
     if (uExteriorFogLoc) gl.uniform3f(uExteriorFogLoc, activeBiome.exteriorFog[0], activeBiome.exteriorFog[1], activeBiome.exteriorFog[2]);
     gl.bindVertexArray(vao);
     gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-    if (opaqueInstEnd > 0) {
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, opaqueInstEnd * FLOATS_PER_INST));
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, opaqueInstEnd);
+    if (instCount > 0) {
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(0, instCount * FLOATS_PER_INST));
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, instCount);
     }
 
     // Pass 2: GPU-Instanced KayKit CC0 3D Survivors, Romero Zombies, Minibosses & Masterminds!
+    // Disable backface culling so KayKit sculpted meshes render 100% solid from every angle.
+    gl.disable(gl.CULL_FACE);
     flushCC0Meshes(renderCamX, renderCamY, renderCamZ, lightCount);
 
-    // Pass 3: Translucent Reflective Architectural Glass
-    const glassCount = instCount - opaqueInstEnd;
-    if (glassCount > 0) {
+    // Pass 3: Translucent Shadows, Glowing Pads, Shrine Beams, Water Ripples & Reflective Architectural Glass
+    if (alphaInstCount > 0) {
+      gl.enable(gl.BLEND);
+      gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+      gl.depthMask(false);
       gl.useProgram(prog);
       gl.bindVertexArray(vao);
       gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, instData.subarray(opaqueInstEnd * FLOATS_PER_INST, instCount * FLOATS_PER_INST));
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, glassCount);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, alphaInstData.subarray(0, alphaInstCount * FLOATS_PER_INST));
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, alphaInstCount);
+      gl.depthMask(true);
     }
     gl.bindVertexArray(null);
 
@@ -13753,12 +14004,26 @@
   bootIntoControlRoomLobby();
 
   let lastTime = performance.now();
+  let frameSync = null;
   function frame(now) {
+    if (frameSync) {
+      const syncStatus = gl.getSyncParameter(frameSync, gl.SYNC_STATUS);
+      if (syncStatus === gl.UNSIGNALED) {
+        requestAnimationFrame(frame);
+        return;
+      }
+      gl.deleteSync(frameSync);
+      frameSync = null;
+    }
     const dt = Math.min(0.05, (now - lastTime) / 1000);
     lastTime = now;
     if (gameState === 'playing') tickGame(dt);
     else if (gameState === 'menu') tickLobby(dt);
     renderScene(now / 1000);
+    if (typeof gl.fenceSync === 'function') {
+      frameSync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+    }
     requestAnimationFrame(frame);
   }
 
