@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using LetThemEat.Core;
 using LetThemEat.Data;
+using LetThemEat.Horde;
 using LetThemEat.Mall;
 using LetThemEat.Vehicles;
 
@@ -30,6 +31,11 @@ namespace LetThemEat.UI
         private static readonly Color ColBucks      = new Color(0.240f, 0.820f, 0.440f, 1f); // Mall Bucks bill green
 
         private const float AllDoorsBannerDuration = 3.6f;
+
+        // Spec 022: Larger, Closer-Proximity, Signal-Only Minimap constants
+        public const float MinimapSizePx = 172f;
+        public const float MinimapProximityRadius = 72f;
+        public const bool MinimapShowsRegularZombies = false;
 
         private GameManager _gm;
         private Texture2D _whiteTex;
@@ -809,7 +815,7 @@ namespace LetThemEat.UI
                 DrawInkLabel(stgRect, stgLabel, _microBadgeStyle, ColInk);
             }
 
-            const float mapSize = 124f;
+            const float mapSize = MinimapSizePx;
             Rect mapRect = new Rect(w - mapSize - 18f, scoreRect.yMax + 10f, mapSize, mapSize);
             DrawMinimap(mapRect);
 
@@ -1181,225 +1187,234 @@ namespace LetThemEat.UI
         {
             if (_gm.Mall == null) return;
 
-            // Thick 4px #14121d ink border + hard 5px offset shadow, NO header bar & NO floor footer!
-            DrawChunkyBox(mapRect, new Color(0.118f, 0.110f, 0.173f, 0.95f), 4f, 5f, 1f, false);
+            // Thick 4px #14121d ink border + hard 5px offset shadow, clean dark-ink background
+            DrawChunkyBox(mapRect, new Color(0.095f, 0.090f, 0.145f, 0.96f), 4f, 5f, 1f, false);
 
             Rect inner = new Rect(mapRect.x + 4f, mapRect.y + 4f, mapRect.width - 8f, mapRect.height - 8f);
-            float ext = Mathf.Max(1f, _gm.Mall.HalfExtent);
+            float iw = inner.width;
+            float ih = inner.height;
+            float halfW = iw * 0.5f;
+            float halfH = ih * 0.5f;
+            float proxR = MinimapProximityRadius;
+            float invSpan = 1f / (proxR * 2f);
 
-            float ToX(float wx) => inner.x + ((wx + ext) / (ext * 2f)) * inner.width;
-            float ToY(float wz) => inner.y + ((ext - wz) / (ext * 2f)) * inner.height;
+            Vector3 pPos = _gm.Player != null ? _gm.Player.transform.position : Vector3.zero;
+            float centerX = pPos.x;
+            float centerZ = pPos.z;
 
-            // Food Court healing zones tint
-            if (_gm.Mall.FoodCourts != null)
+            float ToX(float wx) => ((wx - centerX) * invSpan + 0.5f) * iw;
+            float ToY(float wz) => (0.5f - (wz - centerZ) * invSpan) * ih;
+
+            GUI.BeginGroup(inner);
+
+            // 1. Clean walkable mall geometry outlines within the 72u proximity radius (NO clutter icons!)
+            if (_gm.Mall.WalkableRectZones != null)
             {
-                Color fcTint = new Color(0.298f, 0.820f, 0.216f, 0.28f);
-                for (int i = 0; i < _gm.Mall.FoodCourts.Count; i++)
+                Color walkableFill = new Color(0.22f, 0.23f, 0.30f, 0.65f);
+                for (int i = 0; i < _gm.Mall.WalkableRectZones.Count; i++)
                 {
-                    var fc = _gm.Mall.FoodCourts[i];
-                    if (fc.IsCircular) continue;
-                    float fx0 = ToX(fc.BoundsXZ.xMin), fx1 = ToX(fc.BoundsXZ.xMax);
-                    float fy0 = ToY(fc.BoundsXZ.yMax), fy1 = ToY(fc.BoundsXZ.yMin);
-                    DrawRect(new Rect(fx0, fy0, Mathf.Max(3f, fx1 - fx0), Mathf.Max(3f, fy1 - fy0)), fcTint);
+                    var rz = _gm.Mall.WalkableRectZones[i];
+                    if (rz.xMax < centerX - proxR || rz.xMin > centerX + proxR ||
+                        rz.yMax < centerZ - proxR || rz.yMin > centerZ + proxR) continue;
+                    float rx0 = ToX(rz.xMin), rx1 = ToX(rz.xMax);
+                    float ry0 = ToY(rz.yMax), ry1 = ToY(rz.yMin);
+                    DrawRect(new Rect(rx0, ry0, Mathf.Max(2f, rx1 - rx0), Mathf.Max(2f, ry1 - ry0)), walkableFill);
                 }
             }
 
-            // Large Circular Rotundas (circular hubs on minimap: warm green-gold for Food Court, cyan-lavender for Shop!)
+            // Large Circular Rotundas within proximity
             if (_gm.Mall.Rotundas != null && _gm.Mall.Rotundas.Count > 0)
             {
-                Color foodRotCol = new Color(0.24f, 0.90f, 0.48f, 0.36f);
-                Color shopRotCol = new Color(0.46f, 0.78f, 1.00f, 0.32f);
+                Color rotFill = new Color(0.27f, 0.30f, 0.38f, 0.72f);
                 for (int i = 0; i < _gm.Mall.Rotundas.Count; i++)
                 {
                     var rot = _gm.Mall.Rotundas[i];
+                    if (Mathf.Abs(rot.Center.x - centerX) > proxR + rot.Radius ||
+                        Mathf.Abs(rot.Center.z - centerZ) > proxR + rot.Radius) continue;
                     float rcx = ToX(rot.Center.x);
                     float rcy = ToY(rot.Center.z);
-                    float pixR = Mathf.Max(4f, (rot.Radius / (ext * 2f)) * inner.width);
-                    Color fill = rot.HasFoodCourt ? foodRotCol : shopRotCol;
-                    const int bands = 10;
+                    float pixR = Mathf.Max(5f, rot.Radius * invSpan * iw);
+                    const int bands = 12;
                     for (int b = 0; b < bands; b++)
                     {
                         float t0 = (b / (float)bands) * 2f - 1f;
                         float t1 = ((b + 1) / (float)bands) * 2f - 1f;
                         float tm = (t0 + t1) * 0.5f;
-                        float halfW = Mathf.Sqrt(Mathf.Max(0f, 1f - tm * tm)) * pixR;
+                        float halfBandW = Mathf.Sqrt(Mathf.Max(0f, 1f - tm * tm)) * pixR;
                         float yTop = rcy + t0 * pixR;
-                        float hBand = Mathf.Max(1f, (t1 - t0) * pixR + 0.35f);
-                        DrawRect(new Rect(rcx - halfW, yTop, halfW * 2f, hBand), fill);
+                        float hBand = Mathf.Max(1f, (t1 - t0) * pixR + 0.4f);
+                        DrawRect(new Rect(rcx - halfBandW, yTop, halfBandW * 2f, hBand), rotFill);
                     }
                 }
             }
 
-            // Mall Bathrooms (Restroom) alcoves tint
-            if (_gm.Mall.Bathrooms != null)
-            {
-                Color bathTint = new Color(0.145f, 0.800f, 0.969f, 0.30f);
-                for (int i = 0; i < _gm.Mall.Bathrooms.Count; i++)
-                {
-                    var b = _gm.Mall.Bathrooms[i];
-                    float bx0 = ToX(b.BoundsXZ.xMin), bx1 = ToX(b.BoundsXZ.xMax);
-                    float by0 = ToY(b.BoundsXZ.yMax), by1 = ToY(b.BoundsXZ.yMin);
-                    DrawRect(new Rect(bx0, by0, Mathf.Max(3f, bx1 - bx0), Mathf.Max(3f, by1 - by0)), bathTint);
-                }
-            }
-
-            // Mall Walls
+            // Crisp light-gray walkable corridor/store wall outlines within proximity
             if (_gm.Mall.Walls != null)
             {
-                Color wallCol = new Color(0.58f, 0.56f, 0.68f, 0.92f);
+                Color wallCol = new Color(0.76f, 0.78f, 0.85f, 0.90f);
                 for (int i = 0; i < _gm.Mall.Walls.Count; i++)
                 {
                     var wall = _gm.Mall.Walls[i];
-                    if (!wall.BlocksAtHeight(0.5f)) continue;
+                    if (!wall.BlocksAtHeight(0.5f) || wall.IsLowObstacle) continue;
+                    if (wall.MaxX < centerX - proxR || wall.MinX > centerX + proxR ||
+                        wall.MaxZ < centerZ - proxR || wall.MinZ > centerZ + proxR) continue;
                     float x0 = ToX(wall.MinX), x1 = ToX(wall.MaxX);
                     float y0 = ToY(wall.MaxZ), y1 = ToY(wall.MinZ);
-                    DrawRect(new Rect(x0, y0, Mathf.Max(1.5f, x1 - x0), Mathf.Max(1.5f, y1 - y0)), wallCol);
+                    DrawRect(new Rect(x0, y0, Mathf.Max(2f, x1 - x0), Mathf.Max(2f, y1 - y0)), wallCol);
                 }
             }
 
-            // Physically attached Control Room alcove off Grand Court SE wall
+            // 2. SIGNAL ICON #1: Item Boxes / Supply Chests & Crates ONLY (bright gold/amber chunky boxes!)
+            if (_gm.Loot != null && _gm.Loot.Crates != null)
             {
-                var cr = _gm.Mall.ControlRoomWalkableZone;
-                if (cr.width > 0.5f && cr.height > 0.5f)
+                Color amberBox = new Color(1.00f, 0.72f, 0.14f, 1f);
+                for (int i = 0; i < _gm.Loot.Crates.Count; i++)
                 {
-                    float cx0 = ToX(cr.xMin), cx1 = ToX(cr.xMax);
-                    float cy0 = ToY(cr.yMax), cy1 = ToY(cr.yMin);
-                    DrawRect(new Rect(cx0, cy0, Mathf.Max(3f, cx1 - cx0), Mathf.Max(3f, cy1 - cy0)),
-                        _gm.Mall.ControlRoomAccessOpen ? new Color(0.28f, 0.94f, 0.44f, 0.55f) : new Color(0.45f, 0.52f, 0.64f, 0.45f));
+                    var c = _gm.Loot.Crates[i];
+                    if (c.Opened) continue;
+                    float dx = c.Position.x - centerX;
+                    float dz = c.Position.z - centerZ;
+                    if (Mathf.Abs(dx) > proxR + 2f || Mathf.Abs(dz) > proxR + 2f) continue;
+
+                    float cx = ToX(c.Position.x);
+                    float cy = ToY(c.Position.z);
+                    float sz = c.IsBossCrate ? 9f : 7f;
+                    DrawRect(new Rect(cx - sz * 0.5f - 1.5f, cy - sz * 0.5f - 1.5f, sz + 3f, sz + 3f), ColInk);
+                    DrawRect(new Rect(cx - sz * 0.5f, cy - sz * 0.5f, sz, sz), c.IsBossCrate ? ColGold : amberBox);
+                    // Subtle inner highlight glint so chests pop immediately as chunky boxes
+                    DrawRect(new Rect(cx - sz * 0.35f, cy - sz * 0.35f, sz * 0.70f, 2f), ColCream);
                 }
             }
 
-            // Active Mastermind psychic overlord blips (bright magenta-violet)
-            if (_gm.Horde != null && _gm.Horde.ActiveMastermindCount > 0)
-            {
-                Color mmBlip = new Color(0.94f, 0.22f, 1.00f, 1f);
-                for (int i = 0; i < HordeManager.MaxZombies; i++)
-                {
-                    if (!_gm.Horde.Zombies[i].Alive || !_gm.Horde.Zombies[i].IsMastermind) continue;
-                    var mp = _gm.Horde.Zombies[i].Position;
-                    float mx = ToX(mp.x), my = ToY(mp.z);
-                    DrawRect(new Rect(mx - 3.5f, my - 3.5f, 7f, 7f), ColInk);
-                    DrawRect(new Rect(mx - 2.5f, my - 2.5f, 5f, 5f), mmBlip);
-                }
-            }
-
-            // 4 Full-Width Exterior Glass Entrance Doors (cyan when sealed, red when breached)
-            if (_gm.Mall.GlassDoors != null)
-            {
-                for (int i = 0; i < _gm.Mall.GlassDoors.Count; i++)
-                {
-                    var d = _gm.Mall.GlassDoors[i];
-                    float dx = ToX(d.DoorCenter.x);
-                    float dy = ToY(d.DoorCenter.z);
-                    bool horiz = Mathf.Abs(d.InwardNormal.z) > 0.5f;
-                    float dw = horiz ? 7f : 3f;
-                    float dh = horiz ? 3f : 7f;
-                    DrawRect(new Rect(dx - dw * 0.5f, dy - dh * 0.5f, dw, dh), d.IsOpen ? ColRed : ColCyan);
-                }
-            }
-
-            // Intact Security Shutters (gold bars)
-            if (_gm.Mall.Shutters != null)
-            {
-                for (int i = 0; i < _gm.Mall.Shutters.Count; i++)
-                {
-                    var sh = _gm.Mall.Shutters[i];
-                    if (sh.Broken) continue;
-                    float sx0 = ToX(sh.MinX), sx1 = ToX(sh.MaxX);
-                    float sy0 = ToY(sh.MaxZ), sy1 = ToY(sh.MinZ);
-                    float rw = Mathf.Max(3f, sx1 - sx0);
-                    float rh = Mathf.Max(3f, sy1 - sy0);
-                    DrawRect(new Rect((sx0 + sx1 - rw) * 0.5f, (sy0 + sy1 - rh) * 0.5f, rw, rh), ColGold);
-                }
-            }
-
-            // Crates, Food, Shrines
-            if (_gm.Loot != null)
-            {
-                if (_gm.Loot.Crates != null)
-                {
-                    for (int i = 0; i < _gm.Loot.Crates.Count; i++)
-                    {
-                        var c = _gm.Loot.Crates[i];
-                        if (c.Opened) continue;
-                        float cx = ToX(c.Position.x), cy = ToY(c.Position.z);
-                        float sz = c.IsBossCrate ? 6f : 4f;
-                        DrawRect(new Rect(cx - sz * 0.5f, cy - sz * 0.5f, sz, sz), c.IsBossCrate ? ColGold : ColCyan);
-                    }
-                }
-
-                if (_gm.Loot.FoodPickups != null)
-                {
-                    for (int i = 0; i < _gm.Loot.FoodPickups.Count; i++)
-                    {
-                        var f = _gm.Loot.FoodPickups[i];
-                        if (f.Eaten) continue;
-                        float fx = ToX(f.Position.x), fy = ToY(f.Position.z);
-                        DrawRect(new Rect(fx - 2.5f, fy - 1f, 5f, 2f), ColGreen);
-                        DrawRect(new Rect(fx - 1f, fy - 2.5f, 2f, 5f), ColGreen);
-                    }
-                }
-
-                if (_gm.Loot.Shrines != null)
-                {
-                    for (int i = 0; i < _gm.Loot.Shrines.Count; i++)
-                    {
-                        var shrine = _gm.Loot.Shrines[i];
-                        if (shrine.Triggered) continue;
-                        float sx = ToX(shrine.Position.x), sy = ToY(shrine.Position.z);
-                        DrawRect(new Rect(sx - 3f, sy - 3f, 6f, 6f), ColRed);
-                    }
-                }
-            }
-
-            // Backrooms Door
-            var backPos = _gm.Mall.BackroomsDoorPosition;
-            DrawRect(new Rect(ToX(backPos.x) - 2f, ToY(backPos.z) - 2f, 4f, 4f), ColGold);
-
-            // Parked Segways
-            if (_gm.Segways != null && _gm.Segways.Segways != null)
-            {
-                Color deadCol = new Color(0.46f, 0.49f, 0.54f, 0.85f);
-                for (int i = 0; i < _gm.Segways.Segways.Count; i++)
-                {
-                    var seg = _gm.Segways.Segways[i];
-                    if (seg.IsMounted) continue;
-                    float vx = ToX(seg.Position.x), vy = ToY(seg.Position.z);
-                    bool dead = seg.IsDead || seg.Battery <= 0.01f;
-                    DrawRect(new Rect(vx - 2.5f, vy - 2.5f, 5f, 5f), ColInk);
-                    DrawRect(new Rect(vx - 1.5f, vy - 1.5f, 3f, 3f), dead ? deadCol : ColGold);
-                }
-            }
-
-            // Active Miniboss
-            if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0 &&
-                _gm.Horde.ActiveBossIndex < _gm.Horde.Zombies.Length)
-            {
-                var bp = _gm.Horde.Zombies[_gm.Horde.ActiveBossIndex].Position;
-                DrawRect(new Rect(ToX(bp.x) - 4.5f, ToY(bp.z) - 4.5f, 9f, 9f), ColInk);
-                DrawRect(new Rect(ToX(bp.x) - 3.5f, ToY(bp.z) - 3.5f, 7f, 7f), ColRed);
-            }
-
-            // Heavy Steel Stage Exit Door pulsing beacon marker on minimap (Spec 021 §3)
+            // 3. SIGNAL ICON #2: Stage Exit Door (pulsing emerald/gold marker — clamped to rim with pointer when outside 72u!)
             {
                 var exitPos = _gm.Mall.StageExitDoorPos;
-                float ex = ToX(exitPos.x), ey = ToY(exitPos.z);
                 float ep = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.0f);
                 Color exitCol = _gm.ExitDoorState == StageExitState.BossActive
                     ? Color.Lerp(ColRed, ColOrange, ep)
                     : (_gm.ExitDoorState == StageExitState.Unlocked ? ColGreen : Color.Lerp(ColGreen, ColGold, ep));
-                DrawRect(new Rect(ex - 4.5f, ey - 4.5f, 9f, 9f), ColInk);
-                DrawRect(new Rect(ex - 3.5f, ey - 3.5f, 7f, 7f), exitCol);
+                DrawMinimapClampedBeacon(
+                    ToX(exitPos.x), ToY(exitPos.z),
+                    iw, ih, 10f, exitCol, ColCream, isDiamond: false);
             }
 
-            // Player dot with crisp ink outline
+            // 4. SIGNAL ICON #3: Boss Zombies ONLY (Stage Boss, Minibosses, Overtime Masterminds — clamped to rim when outside 72u!)
+            //    STRICTLY ZERO REGULAR ZOMBIE DOTS!
+            if (_gm.Horde != null && _gm.Horde.Zombies != null)
+            {
+                float bpulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7.5f);
+                Color mastermindCol = Color.Lerp(new Color(0.86f, 0.16f, 0.98f, 1f), ColRed, bpulse * 0.45f);
+                Color bossCol = Color.Lerp(ColRed, new Color(1.00f, 0.42f, 0.22f, 1f), bpulse * 0.4f);
+
+                for (int i = 0; i < HordeManager.MaxZombies; i++)
+                {
+                    var z = _gm.Horde.Zombies[i];
+                    if (!z.Alive) continue;
+                    if (!z.IsBoss && !z.IsStageBoss && !z.IsMastermind) continue;
+
+                    Color fill = z.IsMastermind ? mastermindCol : bossCol;
+                    float markerSz = z.IsStageBoss ? 11f : 9.5f;
+                    DrawMinimapClampedBeacon(
+                        ToX(z.Position.x), ToY(z.Position.z),
+                        iw, ih, markerSz, fill, ColGold, isDiamond: true);
+                }
+            }
+
+            // 5. SIGNAL ICON #4: Centered Player Directional Arrow pointing along LOOK / AIM direction!
             if (_gm.Player != null)
             {
-                var pp = _gm.Player.transform.position;
-                float px = ToX(pp.x), py = ToY(pp.z);
-                DrawRect(new Rect(px - 4.5f, py - 4.5f, 9f, 9f), ColInk);
-                DrawRect(new Rect(px - 3f, py - 3f, 6f, 6f), Color.white);
+                Vector3 lookDir = _gm.Player.AimDirection;
+                lookDir.y = 0f;
+                if (lookDir.sqrMagnitude < 0.001f) lookDir = _gm.Player.FacingDirection;
+                lookDir.y = 0f;
+                if (lookDir.sqrMagnitude < 0.001f) lookDir = Vector3.forward;
+                lookDir.Normalize();
+
+                // World +Z maps to GUI -Y (up), +X maps to GUI +X (right)
+                float angleDeg = Mathf.Atan2(lookDir.x, lookDir.z) * Mathf.Rad2Deg;
+                DrawMinimapPlayerArrow(halfW, halfH, angleDeg);
             }
+
+            GUI.EndGroup();
+        }
+
+        private void DrawMinimapClampedBeacon(
+            float rawX, float rawY,
+            float iw, float ih,
+            float size,
+            Color fillCol,
+            Color coreCol,
+            bool isDiamond)
+        {
+            const float pad = 9f;
+            float cx = iw * 0.5f;
+            float cy = ih * 0.5f;
+            float vx = rawX - cx;
+            float vy = rawY - cy;
+            float maxX = cx - pad;
+            float maxY = cy - pad;
+
+            bool clamped = Mathf.Abs(vx) > maxX || Mathf.Abs(vy) > maxY;
+            float drawX = rawX;
+            float drawY = rawY;
+            if (clamped)
+            {
+                float scaleX = Mathf.Abs(vx) > 0.001f ? (maxX / Mathf.Abs(vx)) : 999f;
+                float scaleY = Mathf.Abs(vy) > 0.001f ? (maxY / Mathf.Abs(vy)) : 999f;
+                float t = Mathf.Min(scaleX, scaleY);
+                drawX = cx + vx * t;
+                drawY = cy + vy * t;
+            }
+
+            if (isDiamond)
+            {
+                Matrix4x4 prev = GUI.matrix;
+                GUIUtility.RotateAroundPivot(45f, new Vector2(drawX, drawY));
+                float d = size * 0.82f;
+                DrawRect(new Rect(drawX - d * 0.5f - 1.5f, drawY - d * 0.5f - 1.5f, d + 3f, d + 3f), ColInk);
+                DrawRect(new Rect(drawX - d * 0.5f, drawY - d * 0.5f, d, d), fillCol);
+                DrawRect(new Rect(drawX - d * 0.22f, drawY - d * 0.22f, d * 0.44f, d * 0.44f), coreCol);
+                GUI.matrix = prev;
+            }
+            else
+            {
+                DrawRect(new Rect(drawX - size * 0.5f - 1.5f, drawY - size * 0.5f - 1.5f, size + 3f, size + 3f), ColInk);
+                DrawRect(new Rect(drawX - size * 0.5f, drawY - size * 0.5f, size, size), fillCol);
+                DrawRect(new Rect(drawX - size * 0.22f, drawY - size * 0.22f, size * 0.44f, size * 0.44f), coreCol);
+            }
+
+            // Directional rim pointer chevron when clamped outside the 72u proximity radius!
+            if (clamped && (vx * vx + vy * vy) > 0.01f)
+            {
+                float len = Mathf.Sqrt(vx * vx + vy * vy);
+                float nx = vx / len;
+                float ny = vy / len;
+                float tipX = drawX + nx * (size * 0.55f + 2.5f);
+                float tipY = drawY + ny * (size * 0.55f + 2.5f);
+                float ptrAngle = Mathf.Atan2(nx, -ny) * Mathf.Rad2Deg;
+                Matrix4x4 prev = GUI.matrix;
+                GUIUtility.RotateAroundPivot(ptrAngle, new Vector2(tipX, tipY));
+                DrawRect(new Rect(tipX - 3.5f, tipY - 3.5f, 7f, 7f), ColInk);
+                DrawRect(new Rect(tipX - 2.2f, tipY - 2.2f, 4.4f, 4.4f), fillCol);
+                GUI.matrix = prev;
+            }
+        }
+
+        private void DrawMinimapPlayerArrow(float cx, float cy, float angleDeg)
+        {
+            Matrix4x4 prev = GUI.matrix;
+            GUIUtility.RotateAroundPivot(angleDeg, new Vector2(cx, cy));
+
+            // Crisp comic-ink directional chevron pointing UP (-Y in local rotated space)
+            DrawRect(new Rect(cx - 6.5f, cy - 1.5f, 13f, 7.5f), ColInk);
+            DrawRect(new Rect(cx - 4.5f, cy - 5.5f, 9f, 6.5f), ColInk);
+            DrawRect(new Rect(cx - 2.5f, cy - 8.5f, 5f, 4.5f), ColInk);
+
+            DrawRect(new Rect(cx - 4.5f, cy - 0.2f, 9f, 4.4f), Color.white);
+            DrawRect(new Rect(cx - 3.0f, cy - 3.8f, 6f, 4.5f), Color.white);
+            DrawRect(new Rect(cx - 1.5f, cy - 6.8f, 3f, 3.6f), ColGold);
+
+            GUI.matrix = prev;
         }
 
         // =====================================================================

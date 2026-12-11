@@ -41,6 +41,7 @@ namespace LetThemEat.Core
         private AudioClip _stageAdvanceClip;
         private AudioClip _victoryFanfareClip;
         private AudioClip _bossShockwaveClip;
+        private AudioClip _glassShatterClip;
         private AudioSource _segwayHumSource;
         private float _lastXpTime;
         private float _lastCoinClinkTime;
@@ -50,6 +51,7 @@ namespace LetThemEat.Core
         private float _lastSegwayBeepTime;
         private float _lastSegwayRamTime;
         private float _lastPropClatterTime;
+        private float _lastGlassShatterTime;
 
         private void Awake()
         {
@@ -88,6 +90,7 @@ namespace LetThemEat.Core
             _stageAdvanceClip = MakeArpeggio(new[] { 329.63f, 440f, 554.37f, 659.25f }, 0.10f, 0.55f);
             _victoryFanfareClip = MakeArpeggio(new[] { 523.25f, 659.25f, 783.99f, 1046.5f, 783.99f, 1046.5f, 1318.5f }, 0.11f, 0.62f);
             _bossShockwaveClip = MakeNoiseBurst(0.36f, 0.92f, 68f);
+            _glassShatterClip = MakeGlassShatter(0.38f, 0.86f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -259,6 +262,15 @@ namespace LetThemEat.Core
             if (_bossShockwaveClip == null || _source == null) return;
             _source.pitch = UnityEngine.Random.Range(0.82f, 0.98f);
             _source.PlayOneShot(_bossShockwaveClip, 0.80f);
+        }
+
+        public void PlayGlassShatter()
+        {
+            if (_glassShatterClip == null || _source == null) return;
+            if (Time.unscaledTime - _lastGlassShatterTime < 0.045f) return;
+            _lastGlassShatterTime = Time.unscaledTime;
+            _source.pitch = UnityEngine.Random.Range(0.92f, 1.18f);
+            _source.PlayOneShot(_glassShatterClip, 0.74f);
         }
 
         public void UpdateSegwayHum(bool mounted, float speedRatio, float dt)
@@ -843,6 +855,59 @@ namespace LetThemEat.Core
                 data[i] = Mathf.Clamp(sig * env * amp, -1f, 1f);
             }
             var clip = AudioClip.Create("stage_boss_horn", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        private AudioClip MakeGlassShatter(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float prevRaw = 0f;
+            float p1 = 0f, p2 = 0f, p3 = 0f, p4 = 0f;
+            float[] shardStarts = { 0.00f, 0.035f, 0.075f, 0.125f, 0.185f, 0.245f };
+            float[] shardFreqs = { 2850f, 4120f, 3490f, 5280f, 4640f, 6120f };
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+
+                // Sharp crystalline high-pass burst at impact
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                float hp = raw - prevRaw * 0.82f;
+                prevRaw = raw;
+                float crashEnv = Mathf.Pow(1f - t, 2.35f);
+                float initialCrack = t < 0.045f ? (1f - t / 0.045f) * 0.85f : 0f;
+
+                // Resonant glass ringing overtones
+                p1 += 2f * Mathf.PI * Mathf.Lerp(3200f, 2650f, t) / sr;
+                p2 += 2f * Mathf.PI * 4880f / sr;
+                p3 += 2f * Mathf.PI * 6310f / sr;
+                p4 += 2f * Mathf.PI * Mathf.Lerp(540f, 190f, Mathf.Min(1f, t * 4f)) / sr;
+
+                float chime = (Mathf.Sin(p1) * 0.28f + Mathf.Sin(p2) * 0.22f + Mathf.Sin(p3) * 0.16f) * Mathf.Pow(1f - t, 1.9f);
+                float impactThump = Mathf.Sin(p4) * initialCrack * 0.35f;
+
+                // Cascading shimmering glass shard tinkles
+                float tinkle = 0f;
+                for (int s = 0; s < shardStarts.Length; s++)
+                {
+                    float st = t - shardStarts[s];
+                    if (st >= 0f && st < 0.14f)
+                    {
+                        float u = st / 0.14f;
+                        float sEnv = Mathf.Pow(1f - u, 2.6f);
+                        float ang = 2f * Mathf.PI * shardFreqs[s] * (st * dur);
+                        tinkle += (Mathf.Sin(ang) * 0.55f + Mathf.Sin(ang * 1.47f) * 0.45f) * sEnv * 0.16f;
+                    }
+                }
+
+                float sig = hp * (0.62f * crashEnv + 0.45f * initialCrack) + chime + impactThump + tinkle;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("glass_shatter", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

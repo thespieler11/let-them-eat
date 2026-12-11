@@ -280,6 +280,21 @@ namespace LetThemEat.Vehicles
                         playAudio: true);
                 }
 
+                // Segway ramming smashes player-breakable Storefront Glass Display Windows (Spec 022)!
+                if (_mall != null && horizSpeed >= Config.rammingMinSpeed * 0.72f)
+                {
+                    Vector3 segDir = flatVel / Mathf.Max(0.001f, horizSpeed);
+                    int glassSmashed = _mall.DamageStorefrontWindowsInRadius(
+                        seg.Position + segDir * 0.65f,
+                        Mathf.Max(1.05f, Config.rammingRadius),
+                        55f,
+                        flatVel);
+                    if (glassSmashed > 0)
+                    {
+                        _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.18f);
+                    }
+                }
+
                 // Zombie ramming at speed (knockback + small damage, per-zombie cooldown, no damage to player)
                 if (horizSpeed >= Config.rammingMinSpeed && _horde != null)
                 {

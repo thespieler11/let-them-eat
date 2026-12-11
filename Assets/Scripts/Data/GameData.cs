@@ -72,7 +72,7 @@ namespace LetThemEat.Data
         HunkySuit,          // SMG + Bong
         NanoTech,           // Chastity Belt + Bed Bugs
         GodsGift,           // AR + Red Hat
-        GunsGoro            // Brass Knuckles (weapon Lv3+) + Guns Trikimbo (item Lv3+)
+        GunsGoro            // Brass Knuckles (weapon Lv5+) + Guns Trikimbo (item Lv4+)
     }
 
     public enum HackJobResultKind
@@ -198,8 +198,8 @@ namespace LetThemEat.Data
 
         [Header("HackJob Evolution (Weapon + Catalyst)")]
         public ItemId catalystItem;
-        public int requiredWeaponLevel = 3;
-        public int requiredItemLevel = 1;
+        public int requiredWeaponLevel = 5;
+        public int requiredItemLevel = 3;
         public HackJobResultKind hackJobResultKind = HackJobResultKind.Weapon;
         public ItemId hackJobResultItem;
         public string hackJobName;
@@ -243,8 +243,8 @@ namespace LetThemEat.Data
     {
         public WeaponId weaponId;
         public ItemId catalystItemId;
-        public int requiredWeaponLevel = 3;
-        public int requiredCatalystLevel = 1;
+        public int requiredWeaponLevel = 5;
+        public int requiredCatalystLevel = 3;
         public HackJobResultKind resultKind = HackJobResultKind.Weapon;
         public ItemId resultItemId;
         public string resultName;
@@ -352,7 +352,7 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
-    /// Mega-Scale sprawling 2-story Mall scale configuration (spec 020).
+    /// Mega-Scale sprawling 2-story Mall scale configuration (spec 020 + spec 022 wider 2F).
     /// </summary>
     [Serializable]
     public class MallScaleConfig
@@ -361,8 +361,10 @@ namespace LetThemEat.Data
         public float corridorLength = 224f;
         public float floor2Y = 14.5f;
         public float wellHalf = 25.0f;
-        public float mezOuter = 41.0f;
+        public float mezOuter = 44.0f;
         public float wingHalfW = 17.0f;
+        public float walkway2FWidth = 9.2f;
+        public float rotunda2FBalconyWidth = 8.5f;
         public float exteriorDoorSpan = 34.0f;
         public float navGridCellSize = 4.5f;
         public float fallDamageMinDrop = 3.2f;
@@ -434,41 +436,46 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
-    /// Rock-Steady Aim-Pointing Camera configuration (spec 020).
-    /// With Floor2Y = 14.5, a single steady height (camY ~ 11.2 above current floor, pitch = 36 deg, dist = 18.5)
-    /// stays comfortably below Floor 2 EVERYWHERE on Floor 1 with ZERO height-pumping, while smoothly panning
-    /// look target ahead toward the player's aim/pointing direction without dizzy automatic yaw spin.
+    /// Smooth Look-Direction Follow Camera configuration (spec 022).
+    /// Smoothly orbits CameraYaw behind the player's LOOK / AIM direction (NOT erratic WASD strafing!)
+    /// with a soft 18 deg angular deadzone, calm critically-damped follow (lookFollowSpeed = 1.65,
+    /// max angular rate <= 1.9 rad/s), comfortable angled framing (camY = 10.4, pitch = 31 deg, dist = 17.5,
+    /// gentle 2.2u forward look-ahead) staying cleanly below Floor2Y = 14.5 on Floor 1 with zero height bobbing.
     /// </summary>
     [Serializable]
     public class CameraConfig
     {
         // Floor 1 unified rock-steady framing (comfortably below Floor2Y = 14.5 everywhere!)
         public float under2FMaxHeightOffset = 2.0f;
-        public float under2FTargetY = 11.2f;
-        public float under2FPitchDeg = 36f;
-        public float under2FDist = 18.5f;
+        public float under2FTargetY = 10.4f;
+        public float under2FPitchDeg = 31f;
+        public float under2FDist = 17.5f;
 
         // Open Grand Court atrium (matches Floor 1 rock-steady height -> ZERO vertical bobbing!)
-        public float atriumTargetY = 11.2f;
-        public float atriumPitchDeg = 36f;
-        public float atriumDist = 18.5f;
+        public float atriumTargetY = 10.4f;
+        public float atriumPitchDeg = 31f;
+        public float atriumDist = 17.5f;
 
         // Floor 2 mezzanine elevated view (smoothly rises by Floor2Y only on escalators/2F)
-        public float floor2HeightAboveDeck = 11.2f;
-        public float floor2PitchDeg = 36f;
-        public float floor2Dist = 18.5f;
+        public float floor2HeightAboveDeck = 10.4f;
+        public float floor2PitchDeg = 31f;
+        public float floor2Dist = 17.5f;
         public float floor2PlayerThresholdOffset = 1.5f;
 
-        // Rock-steady yaw (manual Q/E/LB/RB/RMB only — NO dizzy automatic yaw spinning!)
-        public bool cameraFollowFacing = false;
-        public float facingFollowSpeed = 2.0f;
+        // Smooth Look-Direction Follow Camera (spec 022) + Q/E/LB/RB/RMB 2.0s manual override
+        public bool cameraFollowLook = true;
+        public bool cameraFollowFacing = true;
+        public float lookFollowSpeed = 1.65f;
+        public float lookFollowMaxRadPerSec = 1.9f;
+        public float lookFollowDeadzoneDeg = 18f;
+        public float facingFollowSpeed = 1.65f;
         public float backpedalDotThreshold = -0.55f;
         public float manualOverrideHoldSec = 2.0f;
         public float facingMoveMinMag = 0.15f;
 
-        // Smooth Aim Look-Ahead panning look target toward player's pointing/aim direction
-        public float aimLookAheadMax = 3.8f;
-        public float aimLookDamp = 4.5f;
+        // Gentle forward look-ahead along look/aim direction (~2.2u)
+        public float aimLookAheadMax = 2.2f;
+        public float aimLookDamp = 4.2f;
 
         // Calm, steady exponential damping
         public float posSmoothRate = 6.5f;
@@ -858,6 +865,37 @@ namespace LetThemEat.Data
         public int FoodMealsRemaining;
         public int ShiftTier;
         public Vector3 StageExitDoorPos;
+    }
+
+    public struct MinimapConfigDebugState
+    {
+        public float SizePx;
+        public float ProximityRadius;
+        public bool ShowsRegularZombies;
+    }
+
+    public struct Floor2StatsDebugState
+    {
+        public float WalkwayWidth;
+        public float RotundaBalconyWidth;
+        public float MezOuter;
+        public int Floor2ZombieCount;
+        public int Floor2SpawnPointCount;
+    }
+
+    public struct StorefrontWindowsDebugState
+    {
+        public int Total;
+        public int Intact;
+        public int Broken;
+    }
+
+    public struct HackJobRequirementsDebugState
+    {
+        public int MinWeaponLevel;
+        public int MinCatalystLevel;
+        public int GunsGoroWeaponLevel;
+        public int GunsGoroCatalystLevel;
     }
 }
 

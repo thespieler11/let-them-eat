@@ -125,6 +125,28 @@ namespace LetThemEat.Mall
         public List<Color> SlatBaseColors;
     }
 
+    /// <summary>
+    /// Player-breakable commercial plate-glass storefront display window (Spec 022).
+    /// Zombies CANNOT damage or break storefront glass; player gunfire, explosives, melee,
+    /// sliding, or Segway ramming shatters the pane into sparkling shards and opens a walkable shortcut!
+    /// </summary>
+    public class StorefrontWindow
+    {
+        public int Id;
+        public string StoreId;
+        public string StoreName;
+        public float MinX, MaxX, MinZ, MaxZ;
+        public Vector3 Center;
+        public Vector3 OutwardNormal;
+        public float Hp;
+        public float MaxHp;
+        public bool Broken;
+        public int WallIndex;
+        public GameObject GlassVisualRoot;
+        public List<MeshRenderer> GlassRenderers;
+        public float HitFlash;
+    }
+
     public class GlassDoorInfo
     {
         public string DoorName;
@@ -239,8 +261,10 @@ namespace LetThemEat.Mall
     {
         public const float SecondFloorY = 14.5f;
         public const float DefaultShutterMaxHp = 360f;
+        public const float DefaultStorefrontWindowHp = 30f;
         public const int MaxPhysicsProps = 54;
-        private const float Walkway2FWidth = 5.2f;
+        public const float DefaultWalkway2FWidth = 9.2f;
+        public const float DefaultRotunda2FBalconyWidth = 8.5f;
 
         public int Seed { get; private set; }
         public StageBiomeConfig ActiveBiome { get; private set; }
@@ -258,8 +282,10 @@ namespace LetThemEat.Mall
         public float CorridorLength { get; private set; } = 224f;
         public float Floor2Y { get; private set; } = 14.5f;
         public float WellHalf { get; private set; } = 25.0f;
-        public float MezOuter { get; private set; } = 41.0f;
+        public float MezOuter { get; private set; } = 44.0f;
         public float WingHalfW { get; private set; } = 17.0f;
+        public float Walkway2FWidth { get; private set; } = DefaultWalkway2FWidth;
+        public float Rotunda2FBalconyWidth { get; private set; } = DefaultRotunda2FBalconyWidth;
 
         public readonly List<WallBox> Walls = new List<WallBox>();
         public readonly List<WallBox> PlayerOnlyWalls = new List<WallBox>();
@@ -269,6 +295,7 @@ namespace LetThemEat.Mall
         public readonly List<CircularRotunda> Rotundas = new List<CircularRotunda>();
         public readonly List<PhysicsProp> PhysicsProps = new List<PhysicsProp>();
         public readonly List<StoreShutterInfo> Shutters = new List<StoreShutterInfo>();
+        public readonly List<StorefrontWindow> StorefrontWindows = new List<StorefrontWindow>();
         public readonly List<GlassDoorInfo> GlassDoors = new List<GlassDoorInfo>();
         public readonly List<FoodCourtZone> FoodCourts = new List<FoodCourtZone>();
         public readonly List<Vector3> ZombieSpawnPoints = new List<Vector3>();
@@ -318,11 +345,22 @@ namespace LetThemEat.Mall
             public float Life;
         }
 
+        private struct GlassShard
+        {
+            public bool Active;
+            public Transform Transform;
+            public Vector3 Velocity;
+            public Vector3 Spin;
+            public float Life;
+            public float MaxLife;
+        }
+
         private GameObject _mallRoot;
         private Transform _physicsPropsRoot;
         private Shader _litShader;
         private Shader _floorShader;
         private Material _sharedGlassRailingMat;
+        private Material _sharedStorefrontGlassMat;
         private Material _pitchBlackVoidMat;
         private Transform _fountainWaterTransform;
         private Transform _fountainJetTransform;
@@ -340,9 +378,11 @@ namespace LetThemEat.Mall
         private readonly List<Color> _stringLightBaseColors = new List<Color>();
         private StoreShapeCounts _shapeCounts;
         private int _nextPhysicsPropId = 1;
+        private int _nextStorefrontWindowId = 1;
         private int _controlRoomDoorWallIndex = -1;
         private readonly HashSet<string> _occludedStoreIdSet = new HashSet<string>();
         private readonly TrashPuff[] _trashPuffs = new TrashPuff[28];
+        private readonly GlassShard[] _glassShards = new GlassShard[72];
 
         // Medium-gloss extruded pillowed white ceramic mall palette (spec 018)
         private static readonly Color BrightWhiteLightColor = new Color(0.955f, 0.978f, 1.000f); // 6000K crisp retail
@@ -496,6 +536,7 @@ namespace LetThemEat.Mall
             Rotundas.Clear();
             PhysicsProps.Clear();
             Shutters.Clear();
+            StorefrontWindows.Clear();
             GlassDoors.Clear();
             FoodCourts.Clear();
             ZombieSpawnPoints.Clear();
@@ -514,6 +555,7 @@ namespace LetThemEat.Mall
             _stringLightBaseColors.Clear();
             Floor2WalkwayCount = 0;
             _nextPhysicsPropId = 1;
+            _nextStorefrontWindowId = 1;
             _controlRoomDoorWallIndex = -1;
             ControlRoomAccessOpen = false;
             _shapeCounts = default;
@@ -533,10 +575,16 @@ namespace LetThemEat.Mall
                 _trashPuffs[i].Active = false;
                 _trashPuffs[i].Transform = null;
             }
+            for (int i = 0; i < _glassShards.Length; i++)
+            {
+                _glassShards[i].Active = false;
+                _glassShards[i].Transform = null;
+            }
 
             _litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _floorShader = Shader.Find("LetThemEat/RealisticMallFloorURP");
             _sharedGlassRailingMat = CreateGlassMaterial(new Color(0.64f, 0.86f, 0.98f, 0.36f));
+            _sharedStorefrontGlassMat = CreateGlassMaterial(new Color(0.72f, 0.92f, 1.00f, 0.28f));
             _pitchBlackVoidMat = CreatePitchBlackVoidMaterial();
             var rng = new System.Random(seed);
 
@@ -549,8 +597,10 @@ namespace LetThemEat.Mall
             CorridorLength = ScaleConfig.corridorLength > 40f ? ScaleConfig.corridorLength : Mathf.Max(180f, HalfExtent - 26f);
             Floor2Y = ScaleConfig.floor2Y;
             WellHalf = ScaleConfig.wellHalf;
-            MezOuter = ScaleConfig.mezOuter;
+            MezOuter = ScaleConfig.mezOuter > WellHalf + 4f ? ScaleConfig.mezOuter : 44.0f;
             WingHalfW = ScaleConfig.wingHalfW;
+            Walkway2FWidth = ScaleConfig.walkway2FWidth > 2f ? ScaleConfig.walkway2FWidth : DefaultWalkway2FWidth;
+            Rotunda2FBalconyWidth = ScaleConfig.rotunda2FBalconyWidth > 2f ? ScaleConfig.rotunda2FBalconyWidth : DefaultRotunda2FBalconyWidth;
             float atr = MezOuter;
             float doorSpan = WingHalfW * 2f; // Full corridor width = 34.0u!
 
@@ -726,13 +776,17 @@ namespace LetThemEat.Mall
             // 6. Biome-Specific Atmospheric Decor Pass (Black Friday banners/lights, Flooded puddles/flicker, Backrooms sodium ducts/grid)
             BuildBiomeSpecificDecor(rng);
 
-            // 2F mezzanine zombie spawn points (valid across all 3 layouts!)
+            // 2F mezzanine zombie spawn points (all 4 corners + 4 mid-balconies — valid across all 3 layouts!)
             ZombieSpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
             ZombieSpawnPoints.Add(new Vector3(-mezMid, Floor2Y, -mezMid));
             Floor2SpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
             Floor2SpawnPoints.Add(new Vector3(-mezMid, Floor2Y, -mezMid));
             Floor2SpawnPoints.Add(new Vector3(mezMid, Floor2Y, -mezMid));
             Floor2SpawnPoints.Add(new Vector3(-mezMid, Floor2Y, mezMid));
+            Floor2SpawnPoints.Add(new Vector3(0f, Floor2Y, mezMid));
+            Floor2SpawnPoints.Add(new Vector3(0f, Floor2Y, -mezMid));
+            Floor2SpawnPoints.Add(new Vector3(mezMid, Floor2Y, 0f));
+            Floor2SpawnPoints.Add(new Vector3(-mezMid, Floor2Y, 0f));
 
             // 2F & Grand Court Segway spawn points (valid across all 3 layouts!)
             PopulateCommonSegwaySpawnPoints(mezMid);
@@ -3157,9 +3211,17 @@ namespace LetThemEat.Mall
                 BuildFrameFloor($"StoreFloorMain_{storeNum}", frame, -halfU + 0.25f, halfU - 0.25f, 0.25f, mainD - 0.2f, profile, archetype);
                 BuildFrameFloor($"StoreFloorLWing_{storeNum}", frame, lMinU + 0.25f, lMaxU - 0.25f, mainD - 0.5f, totalD - 0.25f, profile, archetype);
 
-                // Front wall + doorway + storefront facade/sign (all registered in StoreOccluders!)
-                AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
-                AddFrameWallBox(frame, storeId, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                // Front wall + doorway + storefront facade/sign (non-gated stores get wide player-breakable glass display windows!)
+                if (isGated)
+                {
+                    AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                    AddFrameWallBox(frame, storeId, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                }
+                else
+                {
+                    BuildStorefrontGlassWindowBay(frame, storeId, storeName, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, h, wallCol, archetype, profile, isLeftBay: true, displayV: t + 1.15f);
+                    BuildStorefrontGlassWindowBay(frame, storeId, storeName, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, h, wallCol, archetype, profile, isLeftBay: false, displayV: t + 1.15f);
+                }
                 BuildStoreFrontFacadeAndDoor(frame, storeId, storeName, storeBoundsXZ, -halfU, halfU, 0f, doorW, h, t, alongZ, profile, isGated);
 
                 // Outer walls forming the true L-shaped footprint
@@ -3206,8 +3268,13 @@ namespace LetThemEat.Mall
                 float vestHalfU = Mathf.Clamp(halfU * 0.48f, 3.8f, 4.6f);
                 float doorW = Mathf.Min(7.4f, vestHalfU * 2f - 0.55f);
 
-                // Exact walkable sub-rects (recessed entry vestibule + main interior sales floor!)
+                // Exact walkable sub-rects (recessed entry vestibule + display bays + main interior sales floor!)
                 AddFrameWalkableRect(frame, -vestHalfU, vestHalfU, -0.6f, recessD + t + 0.4f);
+                if (!isGated)
+                {
+                    AddFrameWalkableRect(frame, -halfU + t, -vestHalfU + 0.2f, -0.6f, recessD + t + 0.6f);
+                    AddFrameWalkableRect(frame, vestHalfU - 0.2f, halfU - t, -0.6f, recessD + t + 0.6f);
+                }
                 AddFrameWalkableRect(frame, -halfU + t, halfU - t, recessD + t - 0.4f, baseD - t);
                 AddFrameVoidBackCap(frame, -halfU - 0.5f, halfU + 0.5f, baseD + 0.45f, h + 3f);
                 AddFrameVoidSideCaps(frame, halfU + 0.45f, 0f, baseD + 0.5f, h + 3f);
@@ -3218,29 +3285,32 @@ namespace LetThemEat.Mall
                 BuildFrameFloor($"StoreFloorBayR_{storeNum}", frame, vestHalfU + 0.1f, halfU - 0.25f, 0.25f, recessD + 0.3f, profile, archetype);
                 CreateFrameLocalBox("VestibuleWelcomeMat", frame, 0f, 0.04f, recessD * 0.5f, vestHalfU * 1.75f, 0.04f, recessD - 0.35f, profile.AwningColor, smoothness: 0.30f);
 
-                // Stepped front window-bay showcase walls (low masonry sill + translucent display glass + mullions, all in StoreOccluders!)
-                Material winGlass = CreateGlassMaterial(new Color(0.72f, 0.90f, 1.00f, 0.30f));
+                // Stepped front window-bay showcase walls: player-breakable glass display bays on non-gated stores!
                 for (int side = -1; side <= 1; side += 2)
                 {
                     float bayU0 = side < 0 ? -halfU : vestHalfU;
                     float bayU1 = side < 0 ? -vestHalfU : halfU;
                     float bayMidU = (bayU0 + bayU1) * 0.5f;
                     float baySpan = bayU1 - bayU0;
-                    // Front window sill wall + overhead fascia transom (keeps display window transparent!)
-                    AddFrameWallBox(frame, storeId, storeBoundsXZ, bayU0, bayU1, 0f, t, 0f, 1.15f, wallCol, isFacadeOrSign: true, isSmallStore: true);
-                    AddFrameWallBox(frame, storeId, storeBoundsXZ, bayU0, bayU1, 0f, t, 5.2f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
-                    var glassGo = CreateFrameLocalBox("ShowcaseGlass", frame, bayMidU, 3.15f, t * 0.5f, baySpan - 0.2f, 4.0f, 0.12f, new Color(0.72f, 0.90f, 1.0f, 0.30f));
-                    glassGo.GetComponent<MeshRenderer>().sharedMaterial = winGlass;
-                    RegisterStoreVisualOccluder(storeId, storeBoundsXZ, glassGo, isFacadeOrSign: true, isSmallStore: true);
-                    // Chrome window mullions
-                    var mulGo = CreateFrameLocalBox("ShowcaseMullion", frame, bayMidU, 3.15f, t * 0.5f, 0.14f, 4.05f, 0.22f, chrome, 0f, 0.78f, 0.85f);
-                    RegisterStoreVisualOccluder(storeId, storeBoundsXZ, mulGo, isFacadeOrSign: true, isSmallStore: true);
-                    // Stepped vestibule return walls
+                    if (!isGated)
+                    {
+                        BuildStorefrontGlassWindowBay(frame, storeId, storeName, storeBoundsXZ, bayU0, bayU1, 0f, t, h, wallCol, archetype, profile, isLeftBay: side < 0, displayV: recessD * 0.56f);
+                    }
+                    else
+                    {
+                        AddFrameWallBox(frame, storeId, storeBoundsXZ, bayU0, bayU1, 0f, t, 0f, 1.15f, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                        AddFrameWallBox(frame, storeId, storeBoundsXZ, bayU0, bayU1, 0f, t, 5.2f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                        var glassGo = CreateFrameLocalBox("ShowcaseGlass", frame, bayMidU, 3.15f, t * 0.5f, baySpan - 0.2f, 4.0f, 0.12f, new Color(0.72f, 0.90f, 1.0f, 0.30f));
+                        glassGo.GetComponent<MeshRenderer>().sharedMaterial = _sharedStorefrontGlassMat ?? CreateGlassMaterial(new Color(0.72f, 0.90f, 1.00f, 0.30f));
+                        RegisterStoreVisualOccluder(storeId, storeBoundsXZ, glassGo, isFacadeOrSign: true, isSmallStore: true);
+                        var mulGo = CreateFrameLocalBox("ShowcaseMullion", frame, bayMidU, 3.15f, t * 0.5f, 0.14f, 4.05f, 0.22f, chrome, 0f, 0.78f, 0.85f);
+                        RegisterStoreVisualOccluder(storeId, storeBoundsXZ, mulGo, isFacadeOrSign: true, isSmallStore: true);
+                        CreateFrameLocalBox("WindowDisplayPedestal", frame, bayMidU, 0.52f, recessD * 0.52f, Mathf.Min(2.2f, baySpan - 1.2f), 1.04f, 1.25f, theme, 0.35f);
+                    }
+                    // Stepped vestibule return walls (keep back open into main store so shattering the display glass creates a real shortcut!)
                     float retU0 = side < 0 ? (-vestHalfU - t * 0.65f) : vestHalfU;
                     float retU1 = side < 0 ? -vestHalfU : (vestHalfU + t * 0.65f);
                     AddFrameWallBox(frame, storeId, storeBoundsXZ, retU0, retU1, 0f, recessD + t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
-                    // Window display pedestal prop visible right behind the showcase glass!
-                    CreateFrameLocalBox("WindowDisplayPedestal", frame, bayMidU, 0.52f, recessD * 0.52f, Mathf.Min(2.2f, baySpan - 1.2f), 1.04f, 1.25f, theme, 0.35f);
                 }
 
                 // Recessed doorway wall at v = recessD + outer side/back walls
@@ -3269,10 +3339,10 @@ namespace LetThemEat.Mall
             }
             else if (shape == StoreShapeType.WideFlagship)
             {
-                // 3. WIDE OPEN-FRONT FLAGSHIP: extra-wide double-bay portal + central promotional island + twin checkout counters!
+                // 3. WIDE OPEN-FRONT FLAGSHIP: wide portal flanked by player-breakable glass showcase windows!
                 float doorW = isGated
                     ? Mathf.Min(8.2f, frame.SpanU - 3.6f)
-                    : Mathf.Clamp(frame.SpanU * 0.66f, 10.6f, 15.2f);
+                    : Mathf.Clamp(frame.SpanU * 0.48f, 7.6f, 11.2f);
 
                 AddFrameWalkableRect(frame, -halfU + t, halfU - t, -0.6f, baseD - t);
                 AddFrameVoidBackCap(frame, -halfU - 0.5f, halfU + 0.5f, baseD + 0.45f, h + 3f);
@@ -3280,9 +3350,17 @@ namespace LetThemEat.Mall
 
                 BuildFrameFloor($"StoreFloorMain_{storeNum}", frame, -halfU + 0.25f, halfU - 0.25f, 0.25f, baseD - 0.25f, profile, archetype);
 
-                // Slim flanking front piers + side walls + back wall
-                AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
-                AddFrameWallBox(frame, storeId, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                // Flanking glass storefront windows (or solid piers if gated) + side walls + back wall
+                if (isGated)
+                {
+                    AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                    AddFrameWallBox(frame, storeId, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                }
+                else
+                {
+                    BuildStorefrontGlassWindowBay(frame, storeId, storeName, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, h, wallCol, archetype, profile, isLeftBay: true, displayV: t + 1.15f);
+                    BuildStorefrontGlassWindowBay(frame, storeId, storeName, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, h, wallCol, archetype, profile, isLeftBay: false, displayV: t + 1.15f);
+                }
                 AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, -halfU + t, 0f, baseD, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: true);
                 AddFrameWallBox(frame, storeId, storeBoundsXZ, halfU - t, halfU, 0f, baseD, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: true);
                 AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, halfU, baseD - t, baseD, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: true);
@@ -3312,7 +3390,7 @@ namespace LetThemEat.Mall
             }
             else // StoreShapeType.DeepAisle
             {
-                // 4. DEEP SPLIT-AISLE SHOP: spacious storefront opening into a deeper 2-aisle layout + back checkout counter!
+                // 4. DEEP SPLIT-AISLE SHOP: spacious glass storefront opening into a deeper 2-aisle layout + back checkout counter!
                 float doorW = 7.2f;
                 AddFrameWalkableRect(frame, -halfU + t, halfU - t, -0.6f, totalD - t);
                 AddFrameVoidBackCap(frame, -halfU - 0.5f, halfU + 0.5f, totalD + 0.45f, h + 3f);
@@ -3320,8 +3398,16 @@ namespace LetThemEat.Mall
 
                 BuildFrameFloor($"StoreFloorMain_{storeNum}", frame, -halfU + 0.25f, halfU - 0.25f, 0.25f, totalD - 0.25f, profile, archetype);
 
-                AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
-                AddFrameWallBox(frame, storeId, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                if (isGated)
+                {
+                    AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                    AddFrameWallBox(frame, storeId, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                }
+                else
+                {
+                    BuildStorefrontGlassWindowBay(frame, storeId, storeName, storeBoundsXZ, -halfU, -doorW * 0.5f, 0f, t, h, wallCol, archetype, profile, isLeftBay: true, displayV: t + 1.15f);
+                    BuildStorefrontGlassWindowBay(frame, storeId, storeName, storeBoundsXZ, doorW * 0.5f, halfU, 0f, t, h, wallCol, archetype, profile, isLeftBay: false, displayV: t + 1.15f);
+                }
                 AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, -halfU + t, 0f, totalD, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: true);
                 AddFrameWallBox(frame, storeId, storeBoundsXZ, halfU - t, halfU, 0f, totalD, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: true);
                 AddFrameWallBox(frame, storeId, storeBoundsXZ, -halfU, halfU, totalD - t, totalD, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: true);
@@ -3423,6 +3509,218 @@ namespace LetThemEat.Mall
                 var awningGo = CreateFrameLocalBox("StoreAwningTrim", frame, uMid, h - 0.24f, facadeV - 0.42f, span - 0.4f, 0.34f, 0.95f, profile.AwningColor, emissiveStrength: 0.25f);
                 RegisterStoreVisualOccluder(storeId, storeBoundsXZ, signGo, isFacadeOrSign: true, isSmallStore: true);
                 RegisterStoreVisualOccluder(storeId, storeBoundsXZ, awningGo, isFacadeOrSign: true, isSmallStore: true);
+            }
+        }
+
+        /// <summary>
+        /// Builds a wide translucent plate-glass storefront display window with slim aluminum mullions,
+        /// a player-breakable collision WallBox (zombies CANNOT damage or break it!), and a raised Window Display
+        /// plinth behind the glass stocked with colorful themed merchandise visible from the concourse (Spec 022).
+        /// </summary>
+        private void BuildStorefrontGlassWindowBay(
+            StoreFrame frame,
+            string storeId,
+            string storeName,
+            Rect storeBoundsXZ,
+            float u0, float u1,
+            float vFront,
+            float t,
+            float h,
+            Color wallCol,
+            StoreArchetype archetype,
+            StorePersonalityProfile profile,
+            bool isLeftBay,
+            float displayV)
+        {
+            float span = u1 - u0;
+            if (span < 1.9f)
+            {
+                AddFrameWallBox(frame, storeId, storeBoundsXZ, u0, u1, vFront, vFront + t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+                return;
+            }
+
+            const float winTopY = 4.55f;
+            float pierW = Mathf.Min(0.55f, span * 0.14f);
+            float glassU0 = isLeftBay ? (u0 + pierW) : u0;
+            float glassU1 = isLeftBay ? u1 : (u1 - pierW);
+            float glassSpan = glassU1 - glassU0;
+            float glassMidU = (glassU0 + glassU1) * 0.5f;
+
+            // Slim outer corner masonry pier + overhead facade transom above glass (stays intact when glass shatters!)
+            if (isLeftBay)
+                AddFrameWallBox(frame, storeId, storeBoundsXZ, u0, glassU0, vFront, vFront + t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+            else
+                AddFrameWallBox(frame, storeId, storeBoundsXZ, glassU1, u1, vFront, vFront + t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+
+            AddFrameWallBox(frame, storeId, storeBoundsXZ, glassU0, glassU1, vFront, vFront + t, winTopY, h, wallCol, isFacadeOrSign: true, isSmallStore: true);
+
+            // Breakable floor-to-transom collision WallBox (disabling this opens a clean walkable shortcut!)
+            frame.ToWorldRect(glassU0, glassU1, vFront, vFront + t, out float wx0, out float wx1, out float wz0, out float wz1);
+            int wallIdx = Walls.Count;
+            Walls.Add(new WallBox
+            {
+                MinX = wx0,
+                MaxX = wx1,
+                MinZ = wz0,
+                MaxZ = wz1,
+                MinY = 0f,
+                MaxY = winTopY,
+                IsStoreWall = true,
+                IsCutawayWall = true
+            });
+
+            int winId = _nextStorefrontWindowId++;
+            Vector3 winCenter = new Vector3((wx0 + wx1) * 0.5f, winTopY * 0.5f, (wz0 + wz1) * 0.5f);
+            Vector3 outwardNormal = new Vector3(-frame.InX, 0f, -frame.InZ);
+
+            var glassRoot = new GameObject($"StorefrontWindow_{storeId}_{winId}");
+            glassRoot.transform.SetParent(_mallRoot.transform, false);
+            glassRoot.transform.position = Vector3.zero;
+
+            var glassRenderers = new List<MeshRenderer>(4);
+            Material paneMat = _sharedStorefrontGlassMat != null
+                ? new Material(_sharedStorefrontGlassMat)
+                : CreateGlassMaterial(new Color(0.72f, 0.92f, 1.00f, 0.28f));
+            Color aluminum = new Color(0.78f, 0.83f, 0.90f);
+
+            // Translucent plate-glass sheet
+            var paneGo = CreateFrameLocalBox($"PlateGlassPane_{winId}", frame, glassMidU, winTopY * 0.5f, vFront + t * 0.45f,
+                Mathf.Max(0.5f, glassSpan - 0.08f), winTopY - 0.14f, 0.10f, new Color(0.72f, 0.92f, 1.00f, 0.28f));
+            paneGo.transform.SetParent(glassRoot.transform, true);
+            var paneMr = paneGo.GetComponent<MeshRenderer>();
+            if (paneMr != null)
+            {
+                paneMr.sharedMaterial = paneMat;
+                glassRenderers.Add(paneMr);
+            }
+
+            // Slim bright-cyan specular reflection glint streak across the upper glass
+            var glintGo = CreateFrameLocalBox($"PlateGlassGlint_{winId}", frame, glassMidU - glassSpan * 0.16f, winTopY * 0.72f, vFront + t * 0.36f,
+                Mathf.Max(0.4f, glassSpan * 0.28f), 0.18f, 0.03f, new Color(0.92f, 0.99f, 1.00f), emissiveStrength: 0.55f);
+            glintGo.transform.SetParent(glassRoot.transform, true);
+            var glintMr = glintGo.GetComponent<MeshRenderer>();
+            if (glintMr != null) glassRenderers.Add(glintMr);
+
+            // Slim aluminum top/bottom tracks & intermediate vertical mullions (vanish cleanly on shatter!)
+            var botTrack = CreateFrameLocalBox($"GlassBottomTrack_{winId}", frame, glassMidU, 0.07f, vFront + t * 0.45f, glassSpan, 0.14f, 0.18f, aluminum, 0f, 0.76f, 0.84f);
+            var topTrack = CreateFrameLocalBox($"GlassTopTrack_{winId}", frame, glassMidU, winTopY - 0.07f, vFront + t * 0.45f, glassSpan, 0.14f, 0.18f, aluminum, 0f, 0.76f, 0.84f);
+            botTrack.transform.SetParent(glassRoot.transform, true);
+            topTrack.transform.SetParent(glassRoot.transform, true);
+
+            int mullionCount = glassSpan >= 4.2f ? 2 : 1;
+            for (int m = 1; m <= mullionCount; m++)
+            {
+                float mu = Mathf.Lerp(glassU0, glassU1, m / (float)(mullionCount + 1));
+                var mul = CreateFrameLocalBox($"GlassMullion_{winId}_{m}", frame, mu, winTopY * 0.5f, vFront + t * 0.45f, 0.11f, winTopY - 0.06f, 0.18f, aluminum, 0f, 0.80f, 0.86f);
+                mul.transform.SetParent(glassRoot.transform, true);
+            }
+
+            RegisterStoreVisualOccluder(storeId, storeBoundsXZ, glassRoot, isFacadeOrSign: true, isSmallStore: true);
+
+            StorefrontWindows.Add(new StorefrontWindow
+            {
+                Id = winId,
+                StoreId = storeId,
+                StoreName = storeName,
+                MinX = wx0,
+                MaxX = wx1,
+                MinZ = wz0,
+                MaxZ = wz1,
+                Center = winCenter,
+                OutwardNormal = outwardNormal,
+                Hp = DefaultStorefrontWindowHp,
+                MaxHp = DefaultStorefrontWindowHp,
+                Broken = false,
+                WallIndex = wallIdx,
+                GlassVisualRoot = glassRoot,
+                GlassRenderers = glassRenderers,
+                HitFlash = 0f
+            });
+
+            // Raised Window Display plinth + colorful themed merchandise visible right from the concourse!
+            BuildWindowDisplayMerchandise(frame, archetype, profile, glassMidU, displayV, glassSpan);
+        }
+
+        private void BuildWindowDisplayMerchandise(
+            StoreFrame frame,
+            StoreArchetype archetype,
+            StorePersonalityProfile profile,
+            float uCenter,
+            float vCenter,
+            float baySpan)
+        {
+            float plinthW = Mathf.Clamp(baySpan * 0.46f, 1.20f, 2.35f);
+            const float plinthD = 0.92f;
+            const float plinthH = 0.42f;
+            Color plinthBase = new Color(0.95f, 0.94f, 0.91f);
+            Color plinthTrim = profile.ThemeColor;
+
+            // Low raised showcase plinth (IsLowObstacle so players can hop over or weave cleanly around it!)
+            CreateFrameLocalBox("WindowDisplayPlinth", frame, uCenter, plinthH * 0.5f, vCenter, plinthW, plinthH, plinthD, plinthBase, 0f, 0.52f);
+            CreateFrameLocalBox("WindowDisplayTrim", frame, uCenter, plinthH + 0.03f, vCenter, plinthW + 0.06f, 0.06f, plinthD + 0.06f, plinthTrim, 0.35f);
+            AddFrameLowObstacle(frame, uCenter, vCenter, plinthW, plinthD, plinthH + 0.35f);
+
+            float topY = plinthH + 0.06f;
+            switch (archetype)
+            {
+                case StoreArchetype.Clothing:
+                    // Stylish mannequin bust + colorful folded clothing stack
+                    CreateFrameLocalBox("MannequinStand", frame, uCenter - plinthW * 0.18f, topY + 0.25f, vCenter, 0.14f, 0.50f, 0.14f, new Color(0.75f, 0.78f, 0.84f), 0f, 0.75f, 0.80f);
+                    CreateFrameLocalBox("MannequinTorso", frame, uCenter - plinthW * 0.18f, topY + 0.82f, vCenter, 0.48f, 0.70f, 0.28f, new Color(0.98f, 0.28f, 0.56f), 0.18f);
+                    CreateFrameLocalBox("MannequinHead", frame, uCenter - plinthW * 0.18f, topY + 1.32f, vCenter, 0.26f, 0.28f, 0.26f, new Color(0.96f, 0.92f, 0.86f));
+                    CreateFrameLocalBox("FoldedShirt1", frame, uCenter + plinthW * 0.24f, topY + 0.12f, vCenter, 0.46f, 0.24f, 0.42f, new Color(0.24f, 0.82f, 0.98f));
+                    CreateFrameLocalBox("FoldedShirt2", frame, uCenter + plinthW * 0.24f, topY + 0.34f, vCenter, 0.42f, 0.20f, 0.38f, new Color(1.00f, 0.82f, 0.18f));
+                    break;
+
+                case StoreArchetype.ToyStore:
+                    // Colorful stacked toy gift boxes + toy robot figurine
+                    CreateFrameLocalBox("ToyBoxRed", frame, uCenter - plinthW * 0.22f, topY + 0.24f, vCenter, 0.52f, 0.48f, 0.48f, new Color(0.98f, 0.26f, 0.24f), 0.15f);
+                    CreateFrameLocalBox("ToyBoxBlue", frame, uCenter - plinthW * 0.18f, topY + 0.66f, vCenter, 0.42f, 0.36f, 0.40f, new Color(0.20f, 0.72f, 1.00f), 0.15f);
+                    CreateFrameLocalBox("ToyRobotBody", frame, uCenter + plinthW * 0.22f, topY + 0.44f, vCenter, 0.40f, 0.58f, 0.32f, new Color(1.00f, 0.78f, 0.12f), 0.20f);
+                    CreateFrameLocalBox("ToyRobotHead", frame, uCenter + plinthW * 0.22f, topY + 0.88f, vCenter, 0.32f, 0.28f, 0.28f, new Color(0.32f, 0.92f, 0.52f), 0.35f);
+                    break;
+
+                case StoreArchetype.RecordShop:
+                    // Electric guitar on stand + stacked neon vinyl LP record sleeves
+                    CreateFrameLocalBox("GuitarBody", frame, uCenter - plinthW * 0.16f, topY + 0.44f, vCenter, 0.42f, 0.56f, 0.14f, new Color(0.96f, 0.18f, 0.24f), 0.28f);
+                    CreateFrameLocalBox("GuitarNeck", frame, uCenter - plinthW * 0.16f, topY + 1.06f, vCenter, 0.12f, 0.72f, 0.08f, new Color(0.92f, 0.80f, 0.58f));
+                    CreateFrameLocalBox("VinylSleeve1", frame, uCenter + plinthW * 0.24f, topY + 0.34f, vCenter - 0.10f, 0.54f, 0.54f, 0.08f, new Color(0.76f, 0.24f, 1.00f), 0.32f);
+                    CreateFrameLocalBox("VinylSleeve2", frame, uCenter + plinthW * 0.20f, topY + 0.34f, vCenter + 0.14f, 0.54f, 0.54f, 0.08f, new Color(0.20f, 0.92f, 0.98f), 0.32f);
+                    break;
+
+                case StoreArchetype.Arcade:
+                    // Mini glowing neon demo arcade CRT cabinet!
+                    CreateFrameLocalBox("DemoCabinetBody", frame, uCenter, topY + 0.66f, vCenter, 0.72f, 1.32f, 0.64f, new Color(0.18f, 0.16f, 0.34f));
+                    CreateFrameLocalBox("DemoCabinetScreen", frame, uCenter, topY + 0.86f, vCenter - 0.33f, 0.54f, 0.46f, 0.06f, new Color(0.20f, 0.96f, 1.00f), 1.35f);
+                    CreateFrameLocalBox("DemoCabinetMarquee", frame, uCenter, topY + 1.24f, vCenter - 0.33f, 0.64f, 0.18f, 0.08f, new Color(1.00f, 0.24f, 0.74f), 1.25f);
+                    break;
+
+                case StoreArchetype.Sports:
+                    // Glowing basketball / soccer display + trophy + bat
+                    CreateFrameLocalBox("DisplayBallStand", frame, uCenter - plinthW * 0.20f, topY + 0.18f, vCenter, 0.28f, 0.36f, 0.28f, new Color(0.20f, 0.24f, 0.30f));
+                    CreateFrameLocalBox("DisplayBasketball", frame, uCenter - plinthW * 0.20f, topY + 0.54f, vCenter, 0.38f, 0.38f, 0.38f, new Color(1.00f, 0.44f, 0.10f), 0.22f);
+                    CreateFrameLocalBox("DisplayTrophy", frame, uCenter + plinthW * 0.22f, topY + 0.42f, vCenter, 0.32f, 0.68f, 0.32f, new Color(1.00f, 0.82f, 0.16f), 0.55f);
+                    break;
+
+                case StoreArchetype.Bookstore:
+                    // Stepped colorful hardcover bestseller pyramid + warm display lamp
+                    CreateFrameLocalBox("BookStackA", frame, uCenter - plinthW * 0.22f, topY + 0.24f, vCenter, 0.48f, 0.48f, 0.44f, new Color(0.22f, 0.56f, 0.88f));
+                    CreateFrameLocalBox("BookStackB", frame, uCenter + plinthW * 0.02f, topY + 0.34f, vCenter, 0.44f, 0.68f, 0.42f, new Color(0.88f, 0.26f, 0.28f));
+                    CreateFrameLocalBox("BookLampShade", frame, uCenter + plinthW * 0.28f, topY + 0.62f, vCenter, 0.36f, 0.32f, 0.36f, new Color(1.00f, 0.88f, 0.52f), 0.95f);
+                    break;
+
+                case StoreArchetype.Hardware:
+                    // Bright red steel toolbox + yellow power-tool display box
+                    CreateFrameLocalBox("ToolboxBody", frame, uCenter - plinthW * 0.16f, topY + 0.26f, vCenter, 0.72f, 0.52f, 0.42f, new Color(0.92f, 0.16f, 0.16f), 0.12f);
+                    CreateFrameLocalBox("PowerToolBox", frame, uCenter + plinthW * 0.24f, topY + 0.30f, vCenter, 0.44f, 0.60f, 0.38f, new Color(1.00f, 0.78f, 0.12f), 0.22f);
+                    break;
+
+                default:
+                    // Colorful themed merchandise boxes + glowing promo cube
+                    CreateFrameLocalBox("DisplayMerchA", frame, uCenter - plinthW * 0.22f, topY + 0.28f, vCenter, 0.48f, 0.56f, 0.44f, profile.ThemeColor, 0.35f);
+                    CreateFrameLocalBox("DisplayMerchB", frame, uCenter + plinthW * 0.04f, topY + 0.42f, vCenter, 0.42f, 0.84f, 0.40f, profile.AwningColor, 0.28f);
+                    CreateFrameLocalBox("DisplayMerchC", frame, uCenter + plinthW * 0.28f, topY + 0.22f, vCenter, 0.38f, 0.44f, 0.38f, new Color(0.28f, 0.92f, 0.72f), 0.35f);
+                    break;
             }
         }
 
@@ -3919,6 +4217,16 @@ namespace LetThemEat.Mall
 
                 ApplyShutterFlash(s, f);
             }
+
+            // Decay storefront plate-glass hit flashes & animate shattering glass shards (Spec 022)
+            for (int i = 0; i < StorefrontWindows.Count; i++)
+            {
+                var win = StorefrontWindows[i];
+                if (win.Broken || win.HitFlash <= 0f) continue;
+                win.HitFlash = Mathf.Max(0f, win.HitFlash - dt * 6.5f);
+                ApplyStorefrontGlassFlash(win, win.HitFlash);
+            }
+            UpdateGlassShards(dt);
         }
 
         private static void ApplyShutterFlash(StoreShutterInfo s, float flash)
@@ -3931,6 +4239,22 @@ namespace LetThemEat.Mall
                 var mr = s.SlatRenderers[i];
                 if (mr == null || mr.sharedMaterial == null) continue;
                 Color c = Color.Lerp(s.SlatBaseColors[i], sparkTint, flash * 0.72f);
+                var mat = mr.sharedMaterial;
+                mat.color = c;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
+            }
+        }
+
+        private static void ApplyStorefrontGlassFlash(StorefrontWindow win, float flash)
+        {
+            if (win == null || win.GlassRenderers == null) return;
+            Color baseGlass = new Color(0.72f, 0.92f, 1.00f, 0.28f);
+            Color crackFlash = new Color(0.95f, 1.00f, 1.00f, 0.72f);
+            for (int i = 0; i < win.GlassRenderers.Count; i++)
+            {
+                var mr = win.GlassRenderers[i];
+                if (mr == null || mr.sharedMaterial == null) continue;
+                Color c = Color.Lerp(baseGlass, crackFlash, flash);
                 var mat = mr.sharedMaterial;
                 mat.color = c;
                 if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", c);
@@ -4001,6 +4325,257 @@ namespace LetThemEat.Mall
             }
 
             return false;
+        }
+
+        /// <summary>
+        /// PLAYER-ONLY storefront glass damage check (Spec 022).
+        /// Called ONLY by player gunfire, explosives, melee, sliding, or Segway ramming — NEVER by zombies!
+        /// </summary>
+        public bool DamageStorefrontWindowAt(Vector3 point, float radius, float dmg, Vector3 impactVel, out StorefrontWindow hitWindow, out bool justBroke)
+        {
+            hitWindow = null;
+            justBroke = false;
+            if (dmg <= 0f || point.y < -0.5f || point.y > 5.0f) return false;
+
+            float r = Mathf.Max(0.14f, radius);
+            float rSq = r * r;
+
+            for (int i = 0; i < StorefrontWindows.Count; i++)
+            {
+                var win = StorefrontWindows[i];
+                if (win.Broken) continue;
+
+                float nearestX = Mathf.Clamp(point.x, win.MinX, win.MaxX);
+                float nearestZ = Mathf.Clamp(point.z, win.MinZ, win.MaxZ);
+                float dx = point.x - nearestX;
+                float dz = point.z - nearestZ;
+                if (dx * dx + dz * dz > rSq) continue;
+
+                win.Hp = Mathf.Max(0f, win.Hp - dmg);
+                win.HitFlash = 1f;
+                ApplyStorefrontGlassFlash(win, 1f);
+                hitWindow = win;
+
+                if (win.Hp <= 0f)
+                {
+                    ShatterStorefrontWindow(win, impactVel);
+                    justBroke = true;
+                }
+                return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// PLAYER-ONLY AoE / melee / slide / Segway storefront glass smash check (may hit multiple panes at once).
+        /// Returns the number of windows shattered.
+        /// </summary>
+        public int DamageStorefrontWindowsInRadius(Vector3 point, float radius, float dmg, Vector3 impactVel)
+        {
+            if (dmg <= 0f || point.y < -0.5f || point.y > 5.0f) return 0;
+
+            float r = Mathf.Max(0.16f, radius);
+            float rSq = r * r;
+            int brokenCount = 0;
+
+            for (int i = 0; i < StorefrontWindows.Count; i++)
+            {
+                var win = StorefrontWindows[i];
+                if (win.Broken) continue;
+
+                float nearestX = Mathf.Clamp(point.x, win.MinX, win.MaxX);
+                float nearestZ = Mathf.Clamp(point.z, win.MinZ, win.MaxZ);
+                float dx = point.x - nearestX;
+                float dz = point.z - nearestZ;
+                if (dx * dx + dz * dz > rSq) continue;
+
+                win.Hp = Mathf.Max(0f, win.Hp - dmg);
+                win.HitFlash = 1f;
+                ApplyStorefrontGlassFlash(win, 1f);
+
+                if (win.Hp <= 0f)
+                {
+                    ShatterStorefrontWindow(win, impactVel);
+                    brokenCount++;
+                }
+            }
+
+            return brokenCount;
+        }
+
+        public void ShatterStorefrontWindow(StorefrontWindow win, Vector3 impactVel)
+        {
+            if (win == null || win.Broken) return;
+
+            win.Broken = true;
+            win.Hp = 0f;
+            win.HitFlash = 0f;
+
+            // Disable window collision wall so player can immediately walk/slide/Segway through the shortcut!
+            if (win.WallIndex >= 0 && win.WallIndex < Walls.Count)
+            {
+                var w = Walls[win.WallIndex];
+                w.MinY = -1000f;
+                w.MaxY = -999f;
+                Walls[win.WallIndex] = w;
+            }
+
+            if (win.GlassVisualRoot != null)
+            {
+                Destroy(win.GlassVisualRoot);
+                win.GlassVisualRoot = null;
+            }
+
+            Vector3 burstDir = impactVel.sqrMagnitude > 0.25f ? impactVel.normalized : (-win.OutwardNormal);
+            SpawnGlassShardBurst(win.Center, burstDir);
+            AudioSynth.Instance?.PlayGlassShatter();
+        }
+
+        public bool BreakNearestStorefrontWindow(Vector3 fromPos)
+        {
+            StorefrontWindow best = null;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < StorefrontWindows.Count; i++)
+            {
+                var win = StorefrontWindows[i];
+                if (win.Broken) continue;
+                float dx = win.Center.x - fromPos.x;
+                float dz = win.Center.z - fromPos.z;
+                float dSq = dx * dx + dz * dz;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = win;
+                }
+            }
+            if (best == null) return false;
+            Vector3 push = (best.Center - fromPos);
+            push.y = 0f;
+            ShatterStorefrontWindow(best, push.sqrMagnitude > 0.01f ? push.normalized * 8f : -best.OutwardNormal * 8f);
+            return true;
+        }
+
+        public StorefrontWindowsDebugState BuildStorefrontWindowsDebugState()
+        {
+            int total = StorefrontWindows.Count;
+            int broken = 0;
+            for (int i = 0; i < total; i++)
+            {
+                if (StorefrontWindows[i].Broken) broken++;
+            }
+            return new StorefrontWindowsDebugState
+            {
+                Total = total,
+                Intact = total - broken,
+                Broken = broken
+            };
+        }
+
+        private void SpawnGlassShardBurst(Vector3 center, Vector3 forwardDir)
+        {
+            if (_mallRoot == null) return;
+            var shader = _litShader ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            Vector3 dir = forwardDir;
+            dir.y = 0f;
+            if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
+            else dir.Normalize();
+
+            int spawned = 0;
+            const int targetCount = 16;
+            for (int i = 0; i < _glassShards.Length && spawned < targetCount; i++)
+            {
+                if (_glassShards[i].Active) continue;
+
+                Transform tr = _glassShards[i].Transform;
+                if (tr == null)
+                {
+                    var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.name = "GlassShard";
+                    go.transform.SetParent(_mallRoot.transform, false);
+                    var col = go.GetComponent<Collider>();
+                    if (col != null) Destroy(col);
+                    var mr = go.GetComponent<MeshRenderer>();
+                    Color shardCol = (spawned % 3 == 0)
+                        ? new Color(0.95f, 0.99f, 1.00f)
+                        : new Color(0.56f, 0.92f, 1.00f);
+                    var mat = new Material(shader);
+                    mat.color = shardCol;
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", shardCol);
+                    if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.92f);
+                    if (mat.HasProperty("_EmissionColor"))
+                    {
+                        mat.EnableKeyword("_EMISSION");
+                        mat.SetColor("_EmissionColor", shardCol * 0.65f);
+                    }
+                    mr.sharedMaterial = mat;
+                    tr = go.transform;
+                }
+                else
+                {
+                    tr.gameObject.SetActive(true);
+                }
+
+                float sx = UnityEngine.Random.Range(0.14f, 0.34f);
+                float sy = UnityEngine.Random.Range(0.14f, 0.36f);
+                tr.localScale = new Vector3(sx, sy, 0.04f);
+                tr.position = center + new Vector3(
+                    UnityEngine.Random.Range(-1.1f, 1.1f),
+                    UnityEngine.Random.Range(-1.3f, 1.4f),
+                    UnityEngine.Random.Range(-1.1f, 1.1f));
+                tr.rotation = Quaternion.Euler(
+                    UnityEngine.Random.Range(0f, 360f),
+                    UnityEngine.Random.Range(0f, 360f),
+                    UnityEngine.Random.Range(0f, 360f));
+
+                float spreadAng = UnityEngine.Random.Range(-1.35f, 1.35f);
+                Vector3 spray = Quaternion.Euler(0f, spreadAng * Mathf.Rad2Deg, 0f) * dir;
+                float spd = UnityEngine.Random.Range(4.2f, 9.8f);
+                float maxLife = UnityEngine.Random.Range(0.85f, 1.45f);
+
+                _glassShards[i] = new GlassShard
+                {
+                    Active = true,
+                    Transform = tr,
+                    Velocity = spray * spd + Vector3.up * UnityEngine.Random.Range(1.8f, 5.4f),
+                    Spin = new Vector3(
+                        UnityEngine.Random.Range(-640f, 640f),
+                        UnityEngine.Random.Range(-640f, 640f),
+                        UnityEngine.Random.Range(-640f, 640f)),
+                    Life = maxLife,
+                    MaxLife = maxLife
+                };
+                spawned++;
+            }
+        }
+
+        private void UpdateGlassShards(float dt)
+        {
+            for (int i = 0; i < _glassShards.Length; i++)
+            {
+                if (!_glassShards[i].Active) continue;
+                ref var sh = ref _glassShards[i];
+                sh.Life -= dt;
+                if (sh.Life <= 0f || sh.Transform == null)
+                {
+                    sh.Active = false;
+                    if (sh.Transform != null) sh.Transform.gameObject.SetActive(false);
+                    continue;
+                }
+
+                sh.Velocity.y -= 22f * dt;
+                Vector3 pos = sh.Transform.position + sh.Velocity * dt;
+                if (pos.y <= 0.06f)
+                {
+                    pos.y = 0.06f;
+                    sh.Velocity.y = Mathf.Abs(sh.Velocity.y) * 0.28f;
+                    sh.Velocity.x *= 0.62f;
+                    sh.Velocity.z *= 0.62f;
+                    sh.Spin *= 0.65f;
+                }
+                sh.Transform.position = pos;
+                sh.Transform.Rotate(sh.Spin * dt);
+            }
         }
 
         private static Color GetStoreLightColor(StoreLightStyle style)
@@ -5955,7 +6530,7 @@ namespace LetThemEat.Mall
             const int segCount = 16;
             const float wallThick = 1.15f;
             float wallHeight = Floor2Y + 8.6f;
-            float innerWellRadius = Mathf.Max(8.0f, radius - Walkway2FWidth);
+            float innerWellRadius = Mathf.Max(8.0f, radius - Rotunda2FBalconyWidth);
             float segStepDeg = 360f / segCount;
             float portalHalfDeg = Mathf.Atan2(WingHalfW, radius) * Mathf.Rad2Deg;
 
@@ -6524,8 +7099,8 @@ namespace LetThemEat.Mall
 
                 UpperFloorOccluders.Add(occ);
 
-                // Seed 2F spawn points around the rotunda balcony ring
-                if (k % 4 == 1)
+                // Seed 2F spawn points around the widened 8.5u rotunda balcony ring
+                if (k % 2 == 1)
                 {
                     Vector3 sp = center + radialOut * midRadius + Vector3.up * Floor2Y;
                     Floor2SpawnPoints.Add(sp);
@@ -6598,7 +7173,14 @@ namespace LetThemEat.Mall
                     new Vector3(side < 0 ? (x1 - 0.14f) : (x0 + 0.14f), Floor2Y - 0.38f, (zMin + zMax) * 0.5f),
                     new Vector3(0.22f, 0.15f, zMax - zMin - 0.4f), CeilingFixtureWhite, 1.28f);
 
-                Floor2SpawnPoints.Add(new Vector3((x0 + x1) * 0.5f, Floor2Y, (zMin + zMax) * 0.5f));
+                float spanZ = zMax - zMin;
+                int spawnSteps = Mathf.Max(1, Mathf.FloorToInt(spanZ / 26f));
+                float midX = (x0 + x1) * 0.5f;
+                for (int s = 0; s < spawnSteps; s++)
+                {
+                    float tz = Mathf.Lerp(zMin + 4.5f, zMax - 4.5f, (s + 0.5f) / spawnSteps);
+                    Floor2SpawnPoints.Add(new Vector3(midX, Floor2Y, tz));
+                }
             }
         }
 
@@ -6664,7 +7246,14 @@ namespace LetThemEat.Mall
                     new Vector3((xMin + xMax) * 0.5f, Floor2Y - 0.38f, side < 0 ? (z1 - 0.14f) : (z0 + 0.14f)),
                     new Vector3(xMax - xMin - 0.4f, 0.15f, 0.22f), CeilingFixtureWhite, 1.28f);
 
-                Floor2SpawnPoints.Add(new Vector3((xMin + xMax) * 0.5f, Floor2Y, (z0 + z1) * 0.5f));
+                float spanX = xMax - xMin;
+                int spawnSteps = Mathf.Max(1, Mathf.FloorToInt(spanX / 26f));
+                float midZ = (z0 + z1) * 0.5f;
+                for (int s = 0; s < spawnSteps; s++)
+                {
+                    float tx = Mathf.Lerp(xMin + 4.5f, xMax - 4.5f, (s + 0.5f) / spawnSteps);
+                    Floor2SpawnPoints.Add(new Vector3(tx, Floor2Y, midZ));
+                }
             }
         }
 

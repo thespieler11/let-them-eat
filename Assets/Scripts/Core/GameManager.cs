@@ -1031,6 +1031,54 @@ namespace LetThemEat.Core
             return AdvanceToStage(stageIndex);
         }
 
+        // --- Spec 022 Debug / Parity Helpers ---
+        public MinimapConfigDebugState DebugGetMinimapConfig()
+        {
+            return new MinimapConfigDebugState
+            {
+                SizePx = LetThemEat.UI.GameHUD.MinimapSizePx,
+                ProximityRadius = LetThemEat.UI.GameHUD.MinimapProximityRadius,
+                ShowsRegularZombies = LetThemEat.UI.GameHUD.MinimapShowsRegularZombies
+            };
+        }
+
+        public Floor2StatsDebugState DebugGetFloor2Stats()
+        {
+            return new Floor2StatsDebugState
+            {
+                WalkwayWidth = Mall != null ? Mall.Walkway2FWidth : MallGenerator.DefaultWalkway2FWidth,
+                RotundaBalconyWidth = Mall != null ? Mall.Rotunda2FBalconyWidth : MallGenerator.DefaultRotunda2FBalconyWidth,
+                MezOuter = Mall != null ? Mall.MezOuter : 44.0f,
+                Floor2ZombieCount = Horde != null ? Horde.CountFloor2Zombies() : 0,
+                Floor2SpawnPointCount = Mall != null && Mall.Floor2SpawnPoints != null ? Mall.Floor2SpawnPoints.Count : 0
+            };
+        }
+
+        public StorefrontWindowsDebugState DebugGetStorefrontWindows()
+        {
+            return Mall != null
+                ? Mall.BuildStorefrontWindowsDebugState()
+                : new StorefrontWindowsDebugState { Total = 0, Intact = 0, Broken = 0 };
+        }
+
+        public bool DebugBreakNearestWindow()
+        {
+            if (Mall == null) return false;
+            Vector3 origin = Player != null ? Player.transform.position : Vector3.zero;
+            return Mall.BreakNearestStorefrontWindow(origin);
+        }
+
+        public HackJobRequirementsDebugState DebugGetHackJobRequirements()
+        {
+            return new HackJobRequirementsDebugState
+            {
+                MinWeaponLevel = GameDatabase.MinHackJobWeaponLevel,
+                MinCatalystLevel = GameDatabase.MinHackJobCatalystLevel,
+                GunsGoroWeaponLevel = GameDatabase.GunsGoroWeaponLevel,
+                GunsGoroCatalystLevel = GameDatabase.GunsGoroCatalystLevel
+            };
+        }
+
         private void Update()
         {
             ControlInput.Poll(Database != null ? Database.Controls : null);

@@ -1247,6 +1247,40 @@ namespace LetThemEat.Combat
                     passingPiercedShutter = !shutterBroke;
                 }
 
+                // Player-breakable Storefront Glass Display Windows (Spec 022 — zombies CANNOT break these!)
+                if (!passingPiercedShutter && _mall != null &&
+                    _mall.DamageStorefrontWindowAt(p.Position, Mathf.Max(p.Radius, 0.30f), ComputeShutterDamage(p.Damage), p.Velocity, out _, out bool winBroke))
+                {
+                    if (winBroke)
+                    {
+                        _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.14f);
+                        if (p.IsExplosive || p.IsLobbed)
+                        {
+                            DetonateProjectile(ref p);
+                            p.Active = false;
+                            continue;
+                        }
+                        // Shattering gunfire punches right through the broken glass pane!
+                        passingPiercedShutter = true;
+                    }
+                    else
+                    {
+                        if (p.IsExplosive || p.IsLobbed)
+                        {
+                            DetonateProjectile(ref p);
+                            p.Active = false;
+                            continue;
+                        }
+                        if (p.PierceLeft <= 0)
+                        {
+                            p.Active = false;
+                            continue;
+                        }
+                        p.PierceLeft--;
+                        passingPiercedShutter = true;
+                    }
+                }
+
                 // Projectiles knocking through Food Court tables, chairs & garbage cans send them spinning!
                 if (_mall != null && _mall.PhysicsProps.Count > 0)
                 {
@@ -1333,7 +1367,8 @@ namespace LetThemEat.Combat
         private void TryDamageShutter(Vector3 pos, float rad, float baseDmg)
         {
             if (_mall == null) return;
-            if (_mall.DamageShutterAt(pos, rad, ComputeShutterDamage(baseDmg), out _, out bool justBroke))
+            float computedDmg = ComputeShutterDamage(baseDmg);
+            if (_mall.DamageShutterAt(pos, rad, computedDmg, out _, out bool justBroke))
             {
                 AudioSynth.Instance?.PlayClang();
                 if (justBroke)
@@ -1341,6 +1376,13 @@ namespace LetThemEat.Combat
                     AudioSynth.Instance?.PlayShutterBreak();
                     _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.35f);
                 }
+            }
+            // Also smash nearby player-breakable Storefront Glass (melee, explosions, flame cone, aura — Spec 022!)
+            Vector3 pushDir = _player != null ? (pos - _player.transform.position) : Vector3.zero;
+            int brokenGlass = _mall.DamageStorefrontWindowsInRadius(pos, rad, computedDmg, pushDir);
+            if (brokenGlass > 0 && _player != null)
+            {
+                _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.16f);
             }
         }
 

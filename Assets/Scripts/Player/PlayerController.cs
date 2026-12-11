@@ -35,10 +35,10 @@ namespace LetThemEat.Player
         public float CameraYaw { get; private set; }
         public float FacingYaw { get; private set; }
         public bool IsCameraFollowingFacing { get; private set; }
-        public float CameraPitch { get; private set; } = 39f; // Dynamic below-2F / atrium / 2F camera
+        public float CameraPitch { get; private set; } = 31f; // Smooth look-direction follow camera (spec 022)
         public CameraConfig CameraCfg { get; private set; } = new CameraConfig();
         public Vector3 CurrentCameraPos { get; private set; }
-        public float CurrentCameraDist { get; private set; } = 18.5f;
+        public float CurrentCameraDist { get; private set; } = 17.5f;
         public bool CameraUnderFloor2 { get; private set; }
         public int OccludedEscalatorCount { get; private set; }
         public int OccludedDeckPieceCount { get; private set; }
@@ -86,10 +86,10 @@ namespace LetThemEat.Player
         private int _lastRigSignature = int.MinValue;
         private Camera _cam;
 
-        // Rock-steady Aim-Pointing camera state (spec 020)
-        private float _camCurrentPitch = 36f;
-        private float _camCurrentDist = 18.5f;
-        private float _camCurrentHeight = 11.2f;
+        // Smooth Look-Direction Follow Camera state (spec 022)
+        private float _camCurrentPitch = 31f;
+        private float _camCurrentDist = 17.5f;
+        private float _camCurrentHeight = 10.4f;
         private Vector3 _camLeadOffset;
         private Vector3 _camAimLookAhead;
         private Vector3 _camBasePos;
@@ -1212,44 +1212,56 @@ namespace LetThemEat.Player
                 IsFiring = manualTrigger || autoPull;
             }
 
-            // Dynamic Facing-Follow Camera Orbit (spec 017):
-            // Smoothly rotates CameraYaw behind player facing/movement with backpedal guard & manual override hold.
+            // Smooth Look-Direction Follow Camera Orbit (Spec 022):
+            // Smoothly orbits CameraYaw behind the player's LOOK / AIM direction (NOT erratic WASD strafing!)
+            // with a soft 18 deg angular deadzone, calm critically-damped follow (lookFollowSpeed = 1.65,
+            // hard-clamped max angular rate <= 1.9 rad/s), and Q/E/LB/RB/RMB 2.0s manual override hold!
             Vector3 flatFacing = new Vector3(FacingDirection.x, 0f, FacingDirection.z);
             if (flatFacing.sqrMagnitude < 0.0001f) flatFacing = Vector3.forward;
             else flatFacing.Normalize();
             FacingYaw = Mathf.Atan2(flatFacing.x, flatFacing.z) * Mathf.Rad2Deg;
 
             IsCameraFollowingFacing = false;
-            if (camCfg.cameraFollowFacing && _manualCameraOverrideTimer <= 0f)
+            bool followLookEnabled = camCfg.cameraFollowLook || camCfg.cameraFollowFacing;
+            if (followLookEnabled && _manualCameraOverrideTimer <= 0f)
             {
-                Vector3 driveDir = Vector3.zero;
-                float minMag = Mathf.Max(0.05f, camCfg.facingMoveMinMag);
-                if (moveInput.sqrMagnitude >= minMag * minMag)
+                Vector3 desiredLookDir = Vector3.zero;
+                bool hasExplicitLook = AimMode == AimControlMode.Manual || rsDeflected || arrowAiming || IsManualOverrideActive;
+
+                if (hasExplicitLook)
                 {
-                    driveDir = moveInput.normalized;
+                    Vector3 aimFlat = new Vector3(AimDirection.x, 0f, AimDirection.z);
+                    if (aimFlat.sqrMagnitude > 0.001f) desiredLookDir = aimFlat.normalized;
                 }
-                else if (IsMountedOnSegway)
+                else
                 {
-                    Vector3 segFlat = new Vector3(Velocity.x, 0f, Velocity.z);
-                    if (segFlat.sqrMagnitude > 0.35f) driveDir = segFlat.normalized;
+                    // Auto-Aim without manual aim override: follow player's smooth look/facing direction
+                    // (ignore pure backpedal so backing away from a horde never whips the camera!)
+                    if (Vector3.Dot(flatFacing, camFwd) >= camCfg.backpedalDotThreshold)
+                    {
+                        desiredLookDir = flatFacing;
+                    }
                 }
 
-                if (driveDir.sqrMagnitude > 0.01f)
+                if (desiredLookDir.sqrMagnitude > 0.001f)
                 {
-                    // Backpedal guard: when walking backward relative to current camera (dot < -0.55), hold yaw!
-                    float moveDotCam = Vector3.Dot(driveDir, camFwd);
-                    if (moveDotCam >= camCfg.backpedalDotThreshold)
+                    float targetYaw = Mathf.Atan2(desiredLookDir.x, desiredLookDir.z) * Mathf.Rad2Deg;
+                    float signedDelta = Mathf.DeltaAngle(CameraYaw, targetYaw);
+                    float absDelta = Mathf.Abs(signedDelta);
+                    float deadzoneDeg = Mathf.Max(0f, camCfg.lookFollowDeadzoneDeg);
+
+                    if (absDelta > deadzoneDeg)
                     {
-                        Vector3 desiredLookDir = driveDir;
-                        if (AimMode == AimControlMode.Auto && !IsManualOverrideActive &&
-                            Vector3.Dot(flatFacing, camFwd) >= camCfg.backpedalDotThreshold)
-                        {
-                            desiredLookDir = flatFacing;
-                        }
-                        float targetYaw = Mathf.Atan2(desiredLookDir.x, desiredLookDir.z) * Mathf.Rad2Deg;
-                        float followRate = Mathf.Max(0.1f, camCfg.facingFollowSpeed);
-                        float yawAlpha = 1f - Mathf.Exp(-followRate * Mathf.Max(0.001f, dt));
-                        CameraYaw = Mathf.DeltaAngle(0f, Mathf.LerpAngle(CameraYaw, targetYaw, yawAlpha));
+                        float excessDeg = absDelta - deadzoneDeg;
+                        float effectiveDelta = Mathf.Sign(signedDelta) * excessDeg;
+                        float followSpeed = Mathf.Max(0.1f, camCfg.lookFollowSpeed > 0.05f ? camCfg.lookFollowSpeed : camCfg.facingFollowSpeed);
+                        float safeStepDt = Mathf.Max(0.001f, dt);
+                        float alpha = 1f - Mathf.Exp(-followSpeed * safeStepDt);
+                        float stepDeg = effectiveDelta * alpha;
+                        float maxRadPerSec = Mathf.Clamp(camCfg.lookFollowMaxRadPerSec > 0.1f ? camCfg.lookFollowMaxRadPerSec : 1.9f, 0.2f, 1.9f);
+                        float maxStepDeg = maxRadPerSec * Mathf.Rad2Deg * safeStepDt;
+                        stepDeg = Mathf.Clamp(stepDeg, -maxStepDeg, maxStepDeg);
+                        CameraYaw = Mathf.DeltaAngle(0f, CameraYaw + stepDeg);
                         IsCameraFollowingFacing = true;
                     }
                 }
@@ -1356,6 +1368,22 @@ namespace LetThemEat.Player
             pos.x += Velocity.x * dt;
             pos.z += Velocity.z * dt;
             float pRad = IsMountedOnSegway ? 0.62f : 0.55f;
+
+            // Player sliding or Segway ramming smashes straight through Storefront Display Glass BEFORE wall resolve (Spec 022)!
+            float preFlatSpeed = new Vector2(Velocity.x, Velocity.z).magnitude;
+            if (Mall != null && pos.y < 3.0f &&
+                ((IsSliding && preFlatSpeed > 3.5f) || (IsMountedOnSegway && preFlatSpeed >= 5.5f)))
+            {
+                Vector3 smashDir = new Vector3(Velocity.x, 0f, Velocity.z) / Mathf.Max(0.001f, preFlatSpeed);
+                float smashRad = IsMountedOnSegway ? 1.25f : 1.15f;
+                float smashDmg = IsMountedOnSegway ? 55f : 45f;
+                int smashed = Mall.DamageStorefrontWindowsInRadius(pos + smashDir * 0.55f, smashRad, smashDmg, Velocity);
+                if (smashed > 0)
+                {
+                    ScreenShake = Mathf.Min(0.55f, ScreenShake + (IsMountedOnSegway ? 0.18f : 0.16f));
+                }
+            }
+
             Vector2 resolved = Mall.ResolvePlayerWallsXZ(pos.x, pos.z, pRad, pos.y, _lastValidInteriorXZ);
             pos.x = resolved.x;
             pos.z = resolved.y;

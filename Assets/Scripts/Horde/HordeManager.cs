@@ -327,6 +327,21 @@ namespace LetThemEat.Horde
 
             // Immediate starter pack so shambling crowds surround you quickly!
             SpawnWaveBurst(Mathf.RoundToInt(34f * RomeroCfg.hordeCapMultiplier), false);
+
+            // Spec 022: Actively populate Floor 2 (18-24 Romero zombies already shambling on 2F at stage start!)
+            SeedFloor2StarterPack(UnityEngine.Random.Range(18, 25));
+        }
+
+        public int CountFloor2Zombies()
+        {
+            float thresholdY = (_mall != null ? _mall.Floor2Y : 14.5f) - 2.0f;
+            int count = 0;
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (Zombies[i].Alive && Zombies[i].Position.y >= thresholdY)
+                    count++;
+            }
+            return count;
         }
 
         public bool ShouldDropXpCoin(bool isBossOrMastermind)
@@ -1116,12 +1131,30 @@ namespace LetThemEat.Horde
             return RetroMallClothes[UnityEngine.Random.Range(0, RetroMallClothes.Length)];
         }
 
+        private void SeedFloor2StarterPack(int count)
+        {
+            if (_mall == null || count <= 0) return;
+            float mins = _stats != null ? _stats.ElapsedTime / 60f : 0f;
+            for (int i = 0; i < count && AliveCount < MaxZombies - 5; i++)
+            {
+                if (TryPickFloor2SpawnPosition(allowAnywhereOnMall: true, out Vector3 f2Pos))
+                {
+                    SpawnSingleRegularAt(mins, f2Pos, fastBias: false);
+                }
+            }
+        }
+
         private void SpawnSingleRegular(float mins, bool fastBias = false)
+        {
+            Vector3 spawnPos = PickSpawnPosition();
+            SpawnSingleRegularAt(mins, spawnPos, fastBias);
+        }
+
+        private void SpawnSingleRegularAt(float mins, Vector3 spawnPos, bool fastBias = false)
         {
             int slot = FindFreeSlot();
             if (slot < 0) return;
 
-            Vector3 spawnPos = PickSpawnPosition();
             float r = UnityEngine.Random.value;
             float lurcherChance = (fastBias ? 0.42f : 0.20f) + DoorsBreached * 0.05f;
             float copChance = lurcherChance + 0.14f + DoorsBreached * 0.05f;
@@ -1611,58 +1644,114 @@ namespace LetThemEat.Horde
             OnAnnouncement?.Invoke($"ANCHOR STORE AMBUSH AT {label}! 28 ELITES + MINIBOSS INCOMING!");
         }
 
-        private Vector3 PickSpawnPosition()
+        private bool TryPickFloor2SpawnPosition(bool allowAnywhereOnMall, out Vector3 result)
         {
-            Vector3 pPos = _player.transform.position;
-            float floor2Y = _mall != null ? _mall.Floor2Y : 14.5f;
-            float wellHalf = _mall != null ? _mall.WellHalf : 25.0f;
-            float mezOuter = _mall != null ? _mall.MezOuter : 41.0f;
-            bool playerOnFloor2 = pPos.y >= floor2Y - 1.5f;
+            result = Vector3.zero;
+            if (_mall == null) return false;
 
-            float minR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMin : 24f;
-            float maxR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMax : 44f;
+            Vector3 pPos = _player != null ? _player.transform.position : Vector3.zero;
+            float floor2Y = _mall.Floor2Y;
+            float wellHalf = _mall.WellHalf;
+            float mezOuter = _mall.MezOuter;
 
-            // Occasional 2F balcony / corridor-walkway / rotunda-balcony spawn when player is on Floor 2 OR below (feeds RailingDivers!)
-            bool nearAtrium = Mathf.Abs(pPos.x) < mezOuter + 6f && Mathf.Abs(pPos.z) < mezOuter + 6f;
-            if (playerOnFloor2 || ((nearAtrium || (_mall != null && _mall.Floor2SpawnPoints.Count > 0)) && UnityEngine.Random.value < 0.18f))
+            // 1. Prefer registered 2F spawn points across Grand Court balconies, 9.2u corridor walkways & 8.5u rotunda rings!
+            if (_mall.Floor2SpawnPoints != null && _mall.Floor2SpawnPoints.Count > 0)
             {
-                // Prefer nearby 2F corridor/rotunda walkway spawn points when available!
-                if (_mall != null && _mall.Floor2SpawnPoints.Count > 0 && UnityEngine.Random.value < 0.65f)
+                int count = _mall.Floor2SpawnPoints.Count;
+                if (allowAnywhereOnMall)
+                {
+                    for (int attempt = 0; attempt < 10; attempt++)
+                    {
+                        Vector3 basePt = _mall.Floor2SpawnPoints[UnityEngine.Random.Range(0, count)];
+                        float jx = UnityEngine.Random.Range(-2.4f, 2.4f);
+                        float jz = UnityEngine.Random.Range(-2.4f, 2.4f);
+                        Vector2 res = _mall.ResolveWallsXZ(basePt.x + jx, basePt.z + jz, 0.75f, floor2Y);
+                        float fy = _mall.SampleFloorHeight(res.x, res.y, out _, floor2Y);
+                        if (fy >= floor2Y - 0.5f && _mall.IsWalkableOnFloor2(res.x, res.y))
+                        {
+                            result = new Vector3(res.x, fy, res.y);
+                            return true;
+                        }
+                    }
+                }
+                else
                 {
                     int bestF2 = -1;
                     float bestF2Score = float.MaxValue;
-                    for (int k = 0; k < _mall.Floor2SpawnPoints.Count; k++)
+                    for (int k = 0; k < count; k++)
                     {
                         Vector3 pt = _mall.Floor2SpawnPoints[k];
                         float dx = pt.x - pPos.x;
                         float dz = pt.z - pPos.z;
                         float dSq = dx * dx + dz * dz;
-                        if (dSq < 13f * 13f || dSq > 58f * 58f) continue;
-                        float sc = dSq * UnityEngine.Random.Range(0.75f, 1.35f);
+                        if (dSq < 12f * 12f || dSq > 78f * 78f) continue;
+                        float sc = dSq * UnityEngine.Random.Range(0.65f, 1.45f);
                         if (sc < bestF2Score)
                         {
                             bestF2Score = sc;
                             bestF2 = k;
                         }
                     }
-                    if (bestF2 >= 0) return _mall.Floor2SpawnPoints[bestF2];
-                }
-
-                for (int tries = 0; tries < 6; tries++)
-                {
-                    int side = UnityEngine.Random.Range(0, 4);
-                    float band = UnityEngine.Random.Range(wellHalf + 2.0f, mezOuter - 2.0f);
-                    float along = UnityEngine.Random.Range(-mezOuter + 3.0f, mezOuter - 3.0f);
-                    float sx = (side == 0) ? band : (side == 1 ? -band : along);
-                    float sz = (side == 2) ? band : (side == 3 ? -band : along);
-                    Vector2 res = _mall.ResolveWallsXZ(sx, sz, 0.8f, floor2Y);
-                    float fy = _mall.SampleFloorHeight(res.x, res.y, out _, floor2Y);
-                    float dx = res.x - pPos.x;
-                    float dz = res.y - pPos.z;
-                    if (fy >= floor2Y - 0.5f && (dx * dx + dz * dz) > 14f * 14f)
+                    if (bestF2 >= 0)
                     {
-                        return new Vector3(res.x, fy, res.y);
+                        Vector3 pt = _mall.Floor2SpawnPoints[bestF2];
+                        float jx = UnityEngine.Random.Range(-2.0f, 2.0f);
+                        float jz = UnityEngine.Random.Range(-2.0f, 2.0f);
+                        Vector2 res = _mall.ResolveWallsXZ(pt.x + jx, pt.z + jz, 0.75f, floor2Y);
+                        float fy = _mall.SampleFloorHeight(res.x, res.y, out _, floor2Y);
+                        if (fy >= floor2Y - 0.5f && _mall.IsWalkableOnFloor2(res.x, res.y))
+                        {
+                            result = new Vector3(res.x, fy, res.y);
+                            return true;
+                        }
+                        result = pt;
+                        return true;
                     }
+                }
+            }
+
+            // 2. Fallback: sample directly onto the wide Grand Court 2F mezzanine ring!
+            for (int tries = 0; tries < 8; tries++)
+            {
+                int side = UnityEngine.Random.Range(0, 4);
+                float band = UnityEngine.Random.Range(wellHalf + 2.5f, Mathf.Max(wellHalf + 3.0f, mezOuter - 2.5f));
+                float along = UnityEngine.Random.Range(-mezOuter + 3.5f, mezOuter - 3.5f);
+                float sx = (side == 0) ? band : (side == 1 ? -band : along);
+                float sz = (side == 2) ? band : (side == 3 ? -band : along);
+                Vector2 res = _mall.ResolveWallsXZ(sx, sz, 0.8f, floor2Y);
+                float fy = _mall.SampleFloorHeight(res.x, res.y, out _, floor2Y);
+                float dx = res.x - pPos.x;
+                float dz = res.y - pPos.z;
+                if (fy >= floor2Y - 0.5f && (allowAnywhereOnMall || (dx * dx + dz * dz) > 12f * 12f))
+                {
+                    result = new Vector3(res.x, fy, res.y);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private Vector3 PickSpawnPosition()
+        {
+            Vector3 pPos = _player.transform.position;
+            float floor2Y = _mall != null ? _mall.Floor2Y : 14.5f;
+            bool playerOnFloor2 = pPos.y >= floor2Y - 1.5f;
+
+            float minR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMin : 24f;
+            float maxR = RomeroCfg != null ? RomeroCfg.zoneSpawnRadiusMax : 44f;
+
+            // Spec 022: Route ~25% of wave spawns to Floor 2 (ramping to ~55% when the player is on Floor 2!)
+            float floor2Chance = playerOnFloor2 ? 0.55f : 0.25f;
+            if (UnityEngine.Random.value < floor2Chance)
+            {
+                if (TryPickFloor2SpawnPosition(allowAnywhereOnMall: false, out Vector3 f2Pos))
+                {
+                    return f2Pos;
+                }
+                if (TryPickFloor2SpawnPosition(allowAnywhereOnMall: true, out Vector3 f2AnyPos))
+                {
+                    return f2AnyPos;
                 }
             }
 

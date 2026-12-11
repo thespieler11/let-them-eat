@@ -10,6 +10,12 @@ namespace LetThemEat.Data
     /// </summary>
     public class GameDatabase
     {
+        // Stage-Paced HackJob thresholds (Spec 022: Stage 1 = 0-1 HackJob, Stage 4 = full 3-4 HackJob build)
+        public const int MinHackJobWeaponLevel = 5;
+        public const int MinHackJobCatalystLevel = 3;
+        public const int GunsGoroWeaponLevel = 5;
+        public const int GunsGoroCatalystLevel = 4;
+
         // Chest roll tunables (store chests mostly roll Small Stackable Pickups; rare chance for draft)
         public float ChestSmallPickupChance = 0.78f;
 
@@ -385,38 +391,38 @@ namespace LetThemEat.Data
                 "HACKJOB ITEM: 4 Arms! Copies BOTH of your equipped weapons into a lower pair of arms (+10% extra-arm dmg/lv)!",
                 new Color(1.00f, 0.56f, 0.16f), primary: 0.10f, secondary: 0.12f, tertiary: 0.18f);
 
-            // --- 9 AUTHORITATIVE HACKJOB RECIPES ---
+            // --- 9 AUTHORITATIVE HACKJOB RECIPES (Spec 022: Stage-Paced — Base Weapon Lv.5+ & Catalyst Lv.3+; Guns Goro Lv.5+/Lv.4+) ---
             // Weapon -> Weapon (5)
-            AddWeaponHackJobRecipe(WeaponId.Shotgun, ItemId.SilverSpraypaint, 3, 1,
+            AddWeaponHackJobRecipe(WeaponId.Shotgun, ItemId.SilverSpraypaint, MinHackJobWeaponLevel, MinHackJobCatalystLevel,
                 "Dragon's Breath Shotgun",
                 "HACKJOB WEAPON: Incendiary buckshot cone igniting zombies & leaving blazing ember pools! Starts Lv.1.",
                 new Color(1.00f, 0.34f, 0.06f));
 
-            AddWeaponHackJobRecipe(WeaponId.Pistol, ItemId.Gunpowder, 3, 1,
+            AddWeaponHackJobRecipe(WeaponId.Pistol, ItemId.Gunpowder, MinHackJobWeaponLevel, MinHackJobCatalystLevel,
                 "Pistol +PP",
                 "HACKJOB WEAPON: Launches large, slower fireball projectiles that detonate in a fiery blast! Starts Lv.1.",
                 new Color(1.00f, 0.48f, 0.10f));
 
-            AddWeaponHackJobRecipe(WeaponId.Sniper, ItemId.ExtraFinger, 3, 1,
+            AddWeaponHackJobRecipe(WeaponId.Sniper, ItemId.ExtraFinger, MinHackJobWeaponLevel, MinHackJobCatalystLevel,
                 "Double Barrel Barrette",
                 "HACKJOB WEAPON: Higher damage, pierces 3 zombies, alternates twin heavy barrels! Starts Lv.1.",
                 new Color(1.00f, 0.26f, 0.36f));
 
-            AddWeaponHackJobRecipe(WeaponId.GrenadeLauncher, ItemId.BlackwaterContract, 3, 1,
+            AddWeaponHackJobRecipe(WeaponId.GrenadeLauncher, ItemId.BlackwaterContract, MinHackJobWeaponLevel, MinHackJobCatalystLevel,
                 "Metal of Honor",
                 "HACKJOB WEAPON: China Lake launcher! Exploding grenades burst into Chinese throwing stars in all directions! Starts Lv.1.",
                 new Color(0.98f, 0.78f, 0.18f));
 
-            AddWeaponHackJobRecipe(WeaponId.FlameThrower, ItemId.Vacuum, 3, 1,
+            AddWeaponHackJobRecipe(WeaponId.FlameThrower, ItemId.Vacuum, MinHackJobWeaponLevel, MinHackJobCatalystLevel,
                 "Horde Hoover",
                 "HACKJOB WEAPON: Swirling vacuum-flame cone PULLS zombies toward you while torching them! Starts Lv.1.",
                 new Color(0.28f, 0.86f, 1.00f));
 
             // Weapon + Catalyst -> ITEM (4) — consumes BOTH weapon (frees weapon slot) & catalyst (frees item slot)
-            AddItemResultHackJobRecipe(WeaponId.SMG, ItemId.Bong, 3, 1, ItemId.HunkySuit);
-            AddItemResultHackJobRecipe(WeaponId.ChastityBelt, ItemId.BedBugs, 3, 1, ItemId.NanoTech);
-            AddItemResultHackJobRecipe(WeaponId.AR, ItemId.RedHat, 3, 1, ItemId.GodsGift);
-            AddItemResultHackJobRecipe(WeaponId.BrassKnuckles, ItemId.GunsTrikimbo, 3, 3, ItemId.GunsGoro);
+            AddItemResultHackJobRecipe(WeaponId.SMG, ItemId.Bong, MinHackJobWeaponLevel, MinHackJobCatalystLevel, ItemId.HunkySuit);
+            AddItemResultHackJobRecipe(WeaponId.ChastityBelt, ItemId.BedBugs, MinHackJobWeaponLevel, MinHackJobCatalystLevel, ItemId.NanoTech);
+            AddItemResultHackJobRecipe(WeaponId.AR, ItemId.RedHat, MinHackJobWeaponLevel, MinHackJobCatalystLevel, ItemId.GodsGift);
+            AddItemResultHackJobRecipe(WeaponId.BrassKnuckles, ItemId.GunsTrikimbo, GunsGoroWeaponLevel, GunsGoroCatalystLevel, ItemId.GunsGoro);
 
             // --- 11 SLOT-FREE SMALL STACKABLE PICKUPS ("Snacks & Trinkets" — from store chests!) ---
             AddPickup(PickupId.SnackCrumbs, "Snack Crumbs", "+DMG",

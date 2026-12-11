@@ -537,7 +537,7 @@ namespace LetThemEat.Combat
                     {
                         _stats.CurrentXp -= _stats.XpToNextLevel;
                         _stats.Level++;
-                        _stats.XpToNextLevel = Mathf.Round(_stats.XpToNextLevel * 1.26f + 12f);
+                        _stats.XpToNextLevel = RunStats.ComputeNextXpThreshold(_stats.XpToNextLevel);
                         _stats.ApplyLevelUpCharacterPassive();
                         OnLevelUp?.Invoke();
                     }

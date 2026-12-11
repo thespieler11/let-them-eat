@@ -45,7 +45,14 @@ namespace LetThemEat.Core
         public CharacterData Character;
         public int Level = 1;
         public float CurrentXp = 0f;
-        public float XpToNextLevel = 22f;
+        public float XpToNextLevel = 24f;
+        public const float InitialXpToNextLevel = 24f;
+
+        public static int ComputeNextXpThreshold(float currentXpToNext)
+        {
+            return Mathf.FloorToInt(currentXpToNext * 1.32f + 14f);
+        }
+
         public int Gold = 0;
         public int Kills = 0;
         public int MinibossKills = 0;
@@ -144,7 +151,7 @@ namespace LetThemEat.Core
             Character = character;
             Level = 1;
             CurrentXp = 0f;
-            XpToNextLevel = 22f;
+            XpToNextLevel = InitialXpToNextLevel;
             Gold = 0;
             Kills = 0;
             MinibossKills = 0;
@@ -357,8 +364,11 @@ namespace LetThemEat.Core
                 var resultData = db.GetItem(recipe.resultItemId);
                 if (resultData == null) return false;
 
-                EquippedItems.Add(new EquippedItem(resultData, 1));
-                Items[resultData.id] = 1;
+                if (EquippedItems.Count < MaxItemSlots)
+                {
+                    EquippedItems.Add(new EquippedItem(resultData, 1));
+                    Items[resultData.id] = 1;
+                }
                 ApplyItemEffects(resultData, 1f, isInitialForge: true, db);
                 HackJobsForged++;
                 return true;

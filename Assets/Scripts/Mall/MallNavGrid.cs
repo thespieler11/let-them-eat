@@ -74,8 +74,8 @@ namespace LetThemEat.Mall
                         var rp = mall.Ramps[r];
                         if (rp.AscendDir >= 0)
                         {
-                            if (wx >= rp.MinX - CellSize * 0.55f && wx <= rp.MaxX + CellSize * 0.55f &&
-                                wz >= rp.MinZ - CellSize * 0.55f && wz <= rp.MaxZ + CellSize * 0.55f)
+                            if (wx >= rp.MinX - CellSize * 0.65f && wx <= rp.MaxX + CellSize * 0.65f &&
+                                wz >= rp.MinZ - CellSize * 0.65f && wz <= rp.MaxZ + CellSize * 0.65f)
                             {
                                 onEscalator = true;
                                 break;
@@ -87,6 +87,13 @@ namespace LetThemEat.Mall
                     _walkable2F[idx] = (onDeck2F || onEscalator) && !isWall2F;
                 }
             }
+        }
+
+        public bool IsWalkable2FAt(float wx, float wz)
+        {
+            int gx = WorldToGridX(wx);
+            int gz = WorldToGridZ(wz);
+            return _walkable2F[gz * Width + gx];
         }
 
         public void RebuildFlowField(Vector3 targetWorldPos)
