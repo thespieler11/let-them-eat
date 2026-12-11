@@ -7,57 +7,150 @@ using LetThemEat.Vehicles;
 namespace LetThemEat.UI
 {
     /// <summary>
-    /// Zero-dependency cheeky arcade UI for Let. Them. Eat.
-    /// Displays Character Select, Gameplay HUD, Mall Radar Minimap, HackJob Evolution Draft Cards,
-    /// Mall Cop Segway battery/prompts/labels, and procedural cartoon item icons (including Silver Spraypaint + Brown Paper Bag!).
+    /// Chunky, minimal comic-arcade IMGUI (Spec 015).
+    /// Thick 4px #14121d ink outlines, hard offset comic drop-shadows, glossy bar highlights,
+    /// saturated arcade colors, clutter-free active gameplay HUD, and dramatic 4-door breach banner.
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
+        // --- Saturated Comic-Arcade Palette ---
+        private static readonly Color ColCream      = new Color(1.000f, 0.965f, 0.863f, 1f); // #fff6dc
+        private static readonly Color ColCreamWarm  = new Color(0.996f, 0.914f, 0.690f, 1f); // warm gold-cream
+        private static readonly Color ColGold       = new Color(1.000f, 0.812f, 0.200f, 1f); // #ffcf33
+        private static readonly Color ColRed        = new Color(1.000f, 0.278f, 0.341f, 1f); // #ff4757
+        private static readonly Color ColGreen      = new Color(0.298f, 0.820f, 0.216f, 1f); // #4cd137
+        private static readonly Color ColCyan       = new Color(0.145f, 0.800f, 0.969f, 1f); // #25ccf7
+        private static readonly Color ColOrange     = new Color(1.000f, 0.510f, 0.149f, 1f); // #ff8226
+        private static readonly Color ColInk        = new Color(0.078f, 0.071f, 0.114f, 1f); // #14121d
+        private static readonly Color ColSocket     = new Color(0.153f, 0.137f, 0.220f, 1f); // dark ink socket
+        private static readonly Color ColBackdrop   = new Color(0.078f, 0.071f, 0.114f, 0.74f);
+        private static readonly Color ColOverDim    = new Color(0.180f, 0.043f, 0.071f, 0.80f);
+
+        private const float AllDoorsBannerDuration = 3.6f;
+
         private GameManager _gm;
         private Texture2D _whiteTex;
+        private bool _allDoorsBannerTriggered;
+        private float _allDoorsBannerTimer;
+
+        // Cached GUIStyles
         private GUIStyle _titleStyle;
-        private GUIStyle _boldStyle;
-        private GUIStyle _smallStyle;
-        private GUIStyle _hintStyle;
-        private GUIStyle _centerStyle;
-        private GUIStyle _shutterStyle;
-        private GUIStyle _rarityPillStyle;
-        private GUIStyle _segwayPillStyle;
+        private GUIStyle _headerStyle;
+        private GUIStyle _cardTitleStyle;
+        private GUIStyle _smallCenterStyle;
+        private GUIStyle _barLabelStyle;
+        private GUIStyle _barSmallStyle;
+        private GUIStyle _pillStyle;
+        private GUIStyle _badgeStyle;
+        private GUIStyle _microBadgeStyle;
+        private GUIStyle _btnBigStyle;
+        private GUIStyle _btnStyle;
+        private GUIStyle _btnSmallStyle;
+        private GUIStyle _statValStyle;
+        private GUIStyle _megaBannerStyle;
+        private GUIStyle _megaSubStyle;
+        private GUIStyle _invisibleBtnStyle;
 
         public void Initialize(GameManager gm)
         {
             _gm = gm;
-            _whiteTex = new Texture2D(1, 1);
+            _allDoorsBannerTriggered = false;
+            _allDoorsBannerTimer = 0f;
+            EnsureWhiteTex();
+        }
+
+        private void Update()
+        {
+            if (_gm == null) return;
+
+            if (_gm.State == GameState.CharacterSelect)
+            {
+                _allDoorsBannerTriggered = false;
+                _allDoorsBannerTimer = 0f;
+                return;
+            }
+
+            int totalDoors = _gm.Mall != null && _gm.Mall.GlassDoors != null ? _gm.Mall.GlassDoors.Count : 0;
+            int mallBreached = _gm.Mall != null ? _gm.Mall.BreachedDoorCount : 0;
+            int hordeBreached = _gm.Horde != null ? _gm.Horde.DoorsBreached : 0;
+            int breached = Mathf.Max(mallBreached, hordeBreached);
+
+            // Reset trigger automatically on restart when doors are closed again
+            if (breached == 0 && _allDoorsBannerTriggered)
+            {
+                _allDoorsBannerTriggered = false;
+                _allDoorsBannerTimer = 0f;
+            }
+
+            if (_gm.State == GameState.Playing && !_allDoorsBannerTriggered && totalDoors > 0 && breached >= totalDoors)
+            {
+                _allDoorsBannerTriggered = true;
+                _allDoorsBannerTimer = AllDoorsBannerDuration;
+                AudioSynth.Instance?.PlayBossSpawn();
+                AudioSynth.Instance?.PlayExplosion();
+            }
+
+            if (_allDoorsBannerTimer > 0f)
+            {
+                _allDoorsBannerTimer = Mathf.Max(0f, _allDoorsBannerTimer - Time.unscaledDeltaTime);
+            }
+        }
+
+        private void OnDestroy()
+        {
+            if (_whiteTex != null)
+            {
+                Destroy(_whiteTex);
+                _whiteTex = null;
+            }
+        }
+
+        private void EnsureWhiteTex()
+        {
+            if (_whiteTex != null) return;
+            _whiteTex = new Texture2D(1, 1, TextureFormat.RGBA32, false);
             _whiteTex.SetPixel(0, 0, Color.white);
             _whiteTex.Apply();
         }
 
         private void EnsureStyles()
         {
+            EnsureWhiteTex();
             if (_titleStyle != null) return;
-            _titleStyle = new GUIStyle(GUI.skin.label) { fontSize = 34, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _titleStyle.normal.textColor = new Color(1f, 0.86f, 0.22f);
 
-            _boldStyle = new GUIStyle(GUI.skin.label) { fontSize = 15, fontStyle = FontStyle.Bold, wordWrap = true };
-            _boldStyle.normal.textColor = Color.white;
+            _titleStyle = MakeStyle(46, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _headerStyle = MakeStyle(32, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _cardTitleStyle = MakeStyle(18, FontStyle.Bold, TextAnchor.MiddleCenter, true);
+            _smallCenterStyle = MakeStyle(11, FontStyle.Bold, TextAnchor.MiddleCenter, true);
+            _barLabelStyle = MakeStyle(14, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _barSmallStyle = MakeStyle(10, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _pillStyle = MakeStyle(15, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _badgeStyle = MakeStyle(13, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _microBadgeStyle = MakeStyle(10, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _btnBigStyle = MakeStyle(20, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _btnStyle = MakeStyle(14, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _btnSmallStyle = MakeStyle(12, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _statValStyle = MakeStyle(24, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _megaBannerStyle = MakeStyle(52, FontStyle.Bold, TextAnchor.MiddleCenter, false);
+            _megaSubStyle = MakeStyle(18, FontStyle.Bold, TextAnchor.MiddleCenter, false);
 
-            _smallStyle = new GUIStyle(GUI.skin.label) { fontSize = 12, wordWrap = true };
-            _smallStyle.normal.textColor = new Color(0.88f, 0.90f, 0.95f);
+            _invisibleBtnStyle = new GUIStyle(GUIStyle.none);
+        }
 
-            _hintStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, wordWrap = true };
-            _hintStyle.normal.textColor = new Color(1f, 0.84f, 0.28f);
-
-            _centerStyle = new GUIStyle(GUI.skin.label) { fontSize = 18, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter, wordWrap = true };
-            _centerStyle.normal.textColor = Color.white;
-
-            _shutterStyle = new GUIStyle(GUI.skin.label) { fontSize = 13, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _shutterStyle.normal.textColor = new Color(1f, 0.84f, 0.26f);
-
-            _rarityPillStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _rarityPillStyle.normal.textColor = Color.white;
-
-            _segwayPillStyle = new GUIStyle(GUI.skin.label) { fontSize = 11, fontStyle = FontStyle.Bold, alignment = TextAnchor.MiddleCenter };
-            _segwayPillStyle.normal.textColor = Color.white;
+        private static GUIStyle MakeStyle(int size, FontStyle fontStyle, TextAnchor align, bool wrap)
+        {
+            var st = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = size,
+                fontStyle = fontStyle,
+                alignment = align,
+                wordWrap = wrap,
+                clipping = TextClipping.Overflow,
+                padding = new RectOffset(0, 0, 0, 0),
+                margin = new RectOffset(0, 0, 0, 0)
+            };
+            st.normal.textColor = Color.white;
+            return st;
         }
 
         private void OnGUI()
@@ -75,676 +168,823 @@ namespace LetThemEat.UI
             }
         }
 
+        // =====================================================================
+        // 1. TITLE / CHARACTER SELECT
+        // =====================================================================
         private void DrawCharacterSelect()
         {
             float w = Screen.width, h = Screen.height;
-            DrawRect(new Rect(0, 0, w, h), new Color(0.05f, 0.06f, 0.10f, 0.72f));
+            DrawRect(new Rect(0, 0, w, h), ColBackdrop);
 
-            GUI.Label(new Rect(0, 18, w, 44), "LET. THEM. EAT.", _titleStyle);
-            GUI.Label(new Rect(0, 60, w, 24), "Unlimited Ammo • Procedural Mall Store Raids • Duct-Taped HACKJOB Evolutions", _centerStyle);
+            // Big chunky comic title — NO subtitle essay or food-pun taglines!
+            float titleY = Mathf.Max(20f, h * 0.06f);
+            DrawOutlinedLabel(new Rect(0, titleY, w, 62f), "MALL SURVIVORS", _titleStyle, ColGold, ColInk, 4);
 
-            var chars = _gm.Database.Characters;
-            float cardW = Mathf.Min(235f, (w - 100f) / chars.Count - 12f);
-            float cardH = 276f;
-            float totalW = chars.Count * cardW + (chars.Count - 1) * 14f;
+            // 4 chunky character cards
+            var chars = _gm.Database != null ? _gm.Database.Characters : null;
+            if (chars == null || chars.Count == 0) return;
+
+            float gap = 16f;
+            float cardW = Mathf.Clamp((w - 80f - (chars.Count - 1) * gap) / chars.Count, 170f, 224f);
+            float cardH = 248f;
+            float totalW = chars.Count * cardW + (chars.Count - 1) * gap;
             float startX = (w - totalW) * 0.5f;
-            float startY = 98f;
+            float startY = Mathf.Clamp(titleY + 80f, 92f, h * 0.5f - cardH * 0.5f - 30f);
 
             for (int i = 0; i < chars.Count; i++)
             {
                 var c = chars[i];
                 bool selected = _gm.SelectedCharacter == c.id;
-                Rect r = new Rect(startX + i * (cardW + 14f), startY, cardW, cardH);
+                Rect r = new Rect(startX + i * (cardW + gap), startY, cardW, cardH);
 
-                DrawRect(r, selected ? new Color(0.18f, 0.24f, 0.38f, 0.96f) : new Color(0.10f, 0.12f, 0.18f, 0.92f));
-                DrawRect(new Rect(r.x, r.y, r.width, 8f), c.accentColor);
+                bool hover = Event.current != null && r.Contains(Event.current.mousePosition);
+                Rect drawR = selected ? new Rect(r.x, r.y - 4f, r.width, r.height) : r;
 
-                GUI.Label(new Rect(r.x + 12, r.y + 14, r.width - 24, 24), c.displayName, _boldStyle);
-                GUI.Label(new Rect(r.x + 12, r.y + 36, r.width - 24, 20), c.title, _smallStyle);
-                GUI.Label(new Rect(r.x + 12, r.y + 58, r.width - 24, 52), c.cheekyBio, _smallStyle);
+                Color cardFill = selected ? ColGold : (hover ? ColCreamWarm : ColCream);
+                DrawChunkyBox(drawR, cardFill, 4f, selected ? 8f : 5f);
 
+                // Character accent header strip inside ink border
+                DrawRect(new Rect(drawR.x + 4f, drawR.y + 4f, drawR.width - 8f, 12f), c.accentColor);
+                DrawRect(new Rect(drawR.x + 4f, drawR.y + 16f, drawR.width - 8f, 3f), ColInk);
+
+                // Character name
+                DrawInkLabel(new Rect(drawR.x + 10f, drawR.y + 24f, drawR.width - 20f, 28f),
+                    c.displayName.ToUpper(), _cardTitleStyle, ColInk);
+
+                // Starting weapon icon in chunky square socket
                 var startW = _gm.Database.GetWeapon(c.startingWeapon);
-                var cat = _gm.Database.GetItem(startW.catalystItem);
-                GUI.Label(new Rect(r.x + 12, r.y + 114, r.width - 24, 24), $"Gun: {startW.displayName}", _boldStyle);
-                GUI.Label(new Rect(r.x + 12, r.y + 136, r.width - 24, 34), $"HackJob (+{cat.displayName}): {startW.hackJobName}", _hintStyle);
-                GUI.Label(new Rect(r.x + 12, r.y + 172, r.width - 24, 54), $"Passive ({c.uniqueBuffName}):\n{c.uniqueBuffDescription}", _smallStyle);
+                float iconBox = 64f;
+                Rect iconR = new Rect(drawR.x + (drawR.width - iconBox) * 0.5f, drawR.y + 58f, iconBox, iconBox);
+                DrawChunkyBox(iconR, ColSocket, 4f, 4f, 1f, false);
+                GUI.DrawTexture(new Rect(iconR.x + 5f, iconR.y + 5f, iconR.width - 10f, iconR.height - 10f),
+                    IconGenerator.GetWeaponIcon(c.startingWeapon, false));
 
-                if (GUI.Button(new Rect(r.x + 14, r.y + r.height - 38, r.width - 28, 28), selected ? "SELECTED" : "PICK SURVIVOR"))
+                // Starting weapon name
+                DrawInkLabel(new Rect(drawR.x + 10f, drawR.y + 128f, drawR.width - 20f, 22f),
+                    startW != null ? startW.displayName.ToUpper() : "", _badgeStyle, ColInk);
+
+                // 1 short punchy quirk line (<= 6 words)
+                DrawInkLabel(new Rect(drawR.x + 12f, drawR.y + 152f, drawR.width - 24f, 36f),
+                    GetShortCharacterQuirk(c), _smallCenterStyle, new Color(0.22f, 0.19f, 0.30f));
+
+                // Pick / Selected pill at bottom of card
+                Rect tagR = new Rect(drawR.x + 18f, drawR.yMax - 44f, drawR.width - 36f, 30f);
+                DrawChunkyBox(tagR, selected ? ColGreen : ColSocket, 3f, 3f);
+                DrawInkLabel(tagR, selected ? "READY!" : "PICK", _btnSmallStyle, selected ? ColInk : ColCream);
+
+                if (GUI.Button(r, GUIContent.none, _invisibleBtnStyle))
                 {
                     _gm.SelectedCharacter = c.id;
                 }
             }
 
-            // Control Style Selector Bar (persisted via PlayerPrefs)
-            float ctrlBarW = Mathf.Min(720f, w - 40f);
-            float ctrlBarX = (w - ctrlBarW) * 0.5f;
-            float ctrlBarY = startY + cardH + 14f;
-            DrawRect(new Rect(ctrlBarX, ctrlBarY, ctrlBarW, 44f), new Color(0.08f, 0.10f, 0.16f, 0.94f));
-            GUI.Label(new Rect(ctrlBarX + 12f, ctrlBarY + 12f, 92f, 22f), "CONTROLS:", _hintStyle);
-
+            // Clean bottom bar: big PLAY! + compact SEED # + compact Control-Mode pills
+            float barY = startY + cardH + 28f;
             bool isAuto = _gm.AimMode == AimControlMode.Auto;
-            float btnAreaX = ctrlBarX + 106f;
-            float btnAreaW = ctrlBarW - 118f;
-            float autoW = btnAreaW * 0.36f;
-            float manualW = btnAreaW * 0.36f;
-            float afW = btnAreaW - autoW - manualW - 16f;
 
-            Rect autoR = new Rect(btnAreaX, ctrlBarY + 7f, autoW, 30f);
-            Rect manualR = new Rect(autoR.xMax + 8f, ctrlBarY + 7f, manualW, 30f);
-            Rect afR = new Rect(manualR.xMax + 8f, ctrlBarY + 7f, afW, 30f);
+            float playW = 190f;
+            float seedW = 148f;
+            float modeW = 146f;
+            float afW   = 136f;
+            float btnGap = 12f;
+            float rowW = playW + seedW + modeW + afW + btnGap * 3f;
+            float rowX = (w - rowW) * 0.5f;
 
-            if (isAuto) DrawRect(new Rect(autoR.x - 2f, autoR.y - 2f, autoR.width + 4f, autoR.height + 4f), new Color(0.28f, 0.94f, 1.00f));
-            if (GUI.Button(autoR, isAuto ? "★ AUTO AIM (180° cone)" : "AUTO AIM (180° cone)"))
+            // If screen is narrow, stack PLAY! cleanly below utility pills
+            if (rowW > w - 32f)
             {
-                _gm.SetAimMode(AimControlMode.Auto, showToast: false, persist: true);
+                float topRowW = seedW + modeW + afW + btnGap * 2f;
+                float topRowX = (w - topRowW) * 0.5f;
+                if (DrawChunkyButton(new Rect(topRowX, barY, seedW, 40f), $"SEED #{_gm.MallSeed}", ColCream, ColInk, _btnSmallStyle))
+                {
+                    _gm.RerollMallSeed();
+                }
+                if (DrawChunkyButton(new Rect(topRowX + seedW + btnGap, barY, modeW, 40f),
+                    isAuto ? "AIM: AUTO" : "AIM: MANUAL", isAuto ? ColCyan : ColOrange, ColInk, _btnSmallStyle))
+                {
+                    _gm.SetAimMode(isAuto ? AimControlMode.Manual : AimControlMode.Auto, showToast: false, persist: true);
+                }
+                if (DrawChunkyButton(new Rect(topRowX + seedW + modeW + btnGap * 2f, barY, afW, 40f),
+                    _gm.ManualAutoFire ? "AUTO-FIRE: ON" : "AUTO-FIRE: OFF",
+                    _gm.ManualAutoFire ? ColGreen : ColCream, ColInk, _btnSmallStyle))
+                {
+                    _gm.SetManualAutoFire(!_gm.ManualAutoFire, showToast: false, persist: true);
+                }
+                if (DrawChunkyButton(new Rect((w - 220f) * 0.5f, barY + 52f, 220f, 52f), "PLAY!", ColGold, ColInk, _btnBigStyle))
+                {
+                    _gm.StartRun(_gm.SelectedCharacter);
+                }
             }
-
-            if (!isAuto) DrawRect(new Rect(manualR.x - 2f, manualR.y - 2f, manualR.width + 4f, manualR.height + 4f), new Color(1.00f, 0.78f, 0.22f));
-            if (GUI.Button(manualR, !isAuto ? "★ MANUAL TWIN-STICK" : "MANUAL TWIN-STICK"))
+            else
             {
-                _gm.SetAimMode(AimControlMode.Manual, showToast: false, persist: true);
-            }
+                float curX = rowX;
+                if (DrawChunkyButton(new Rect(curX, barY + 5f, seedW, 42f), $"SEED #{_gm.MallSeed}", ColCream, ColInk, _btnSmallStyle))
+                {
+                    _gm.RerollMallSeed();
+                }
+                curX += seedW + btnGap;
 
-            if (_gm.ManualAutoFire) DrawRect(new Rect(afR.x - 2f, afR.y - 2f, afR.width + 4f, afR.height + 4f), new Color(0.32f, 0.96f, 0.56f));
-            if (GUI.Button(afR, _gm.ManualAutoFire ? "Auto-Fire: ON [Y]" : "Auto-Fire: OFF [Y]"))
-            {
-                _gm.SetManualAutoFire(!_gm.ManualAutoFire, showToast: false, persist: true);
-            }
+                if (DrawChunkyButton(new Rect(curX, barY, playW, 52f), "PLAY!", ColGold, ColInk, _btnBigStyle))
+                {
+                    _gm.StartRun(_gm.SelectedCharacter);
+                }
+                curX += playW + btnGap;
 
-            float btnY = ctrlBarY + 54f;
-            if (GUI.Button(new Rect(w * 0.5f - 230, btnY, 200, 42), $"Reroll Mall (#{_gm.MallSeed})"))
-            {
-                _gm.RerollMallSeed();
-            }
-            if (GUI.Button(new Rect(w * 0.5f + 10, btnY, 220, 42), "ENTER THE MALL!"))
-            {
-                _gm.StartRun(_gm.SelectedCharacter);
-            }
+                if (DrawChunkyButton(new Rect(curX, barY + 5f, modeW, 42f),
+                    isAuto ? "AIM: AUTO" : "AIM: MANUAL", isAuto ? ColCyan : ColOrange, ColInk, _btnSmallStyle))
+                {
+                    _gm.SetAimMode(isAuto ? AimControlMode.Manual : AimControlMode.Auto, showToast: false, persist: true);
+                }
+                curX += modeW + btnGap;
 
-            GUI.Label(new Rect(16, btnY + 48, w - 32, 42),
-                "WASD/LS Move | [T]/Back: Auto/Manual | [Y]/Y: Auto-Fire | Mouse/RS Aim + LMB/RT Fire | SPACE/A Hop | Shift/B Slide | F/X Segway & Doors | Esc/Start Pause",
-                _smallStyle);
+                if (DrawChunkyButton(new Rect(curX, barY + 5f, afW, 42f),
+                    _gm.ManualAutoFire ? "AUTO-FIRE: ON" : "AUTO-FIRE: OFF",
+                    _gm.ManualAutoFire ? ColGreen : ColCream, ColInk, _btnSmallStyle))
+                {
+                    _gm.SetManualAutoFire(!_gm.ManualAutoFire, showToast: false, persist: true);
+                }
+            }
         }
 
+        // =====================================================================
+        // 2. MINIMAL GAMEPLAY HUD
+        // =====================================================================
         private void DrawGameplayHUD()
         {
             var s = _gm.Stats;
+            if (s == null) return;
             float w = Screen.width;
+            float h = Screen.height;
 
-            // Top-Left Stats Panel (expands slightly when NanoTech Shield is active)
-            bool hasShield = s.MaxShield > 0f;
-            float topPanelH = hasShield ? 136f : 118f;
-            DrawRect(new Rect(14, 14, 295, topPanelH), new Color(0.06f, 0.08f, 0.13f, 0.86f));
-            GUI.Label(new Rect(24, 20, 275, 22), $"{s.Character.displayName}  —  Lv.{s.Level}", _boldStyle);
+            // --- TOP-LEFT: Compact Vitals Stack ---
+            const float leftX = 18f;
+            float curY = 16f;
+            const float barW = 232f;
 
-            string hpLabel = s.HunkySuitRegenPerSec > 0f
-                ? $"HP {Mathf.CeilToInt(s.CurrentHp)} / {Mathf.CeilToInt(s.MaxHp)}  (+{s.HunkySuitRegenPerSec:0.0}/s)"
-                : $"HP {Mathf.CeilToInt(s.CurrentHp)} / {Mathf.CeilToInt(s.MaxHp)}";
-            DrawBar(new Rect(24, 46, 275, 18), s.CurrentHp / Mathf.Max(1f, s.MaxHp),
-                new Color(0.92f, 0.22f, 0.26f), hpLabel);
+            // 1. Chunky HP Bar
+            string hpTxt = $"{Mathf.CeilToInt(s.CurrentHp)}/{Mathf.CeilToInt(s.MaxHp)}";
+            DrawChunkyBar(new Rect(leftX, curY, barW, 30f),
+                s.CurrentHp / Mathf.Max(1f, s.MaxHp), ColRed, hpTxt, _barLabelStyle);
+            curY += 32f;
 
-            float nextBarY = 70f;
-            if (hasShield)
+            // 2. Contextual NanoTech Shield Strip (ONLY when > 0)
+            if (s.MaxShield > 0f)
             {
-                DrawBar(new Rect(24, nextBarY, 275, 14), s.CurrentShield / Mathf.Max(1f, s.MaxShield),
-                    new Color(0.20f, 0.86f, 1.00f), $"SHIELD {Mathf.CeilToInt(s.CurrentShield)} / {Mathf.CeilToInt(s.MaxShield)}");
-                nextBarY += 18f;
+                string shTxt = $"{Mathf.CeilToInt(s.CurrentShield)}/{Mathf.CeilToInt(s.MaxShield)}";
+                DrawChunkyBar(new Rect(leftX, curY, barW, 16f),
+                    s.CurrentShield / Mathf.Max(1f, s.MaxShield), ColCyan, shTxt, _barSmallStyle, null, 3f, 3f);
+                curY += 19f;
+            }
+            else
+            {
+                curY += 6f;
             }
 
-            DrawBar(new Rect(24, nextBarY, 275, 14), s.CurrentXp / Mathf.Max(1f, s.XpToNextLevel),
-                new Color(0.24f, 0.90f, 0.64f), $"XP {Mathf.FloorToInt(s.CurrentXp)} / {Mathf.FloorToInt(s.XpToNextLevel)}");
+            // 3. Chunky XP Bar + Overlapping LV N Badge
+            Rect xpRect = new Rect(leftX + 34f, curY + 3f, barW - 34f, 20f);
+            DrawChunkyBar(xpRect, s.CurrentXp / Mathf.Max(1f, s.XpToNextLevel), ColGreen, null, null, null, 4f, 4f);
 
-            GUI.Label(new Rect(24, nextBarY + 22f, 275, 22),
-                $"Kills: {s.Kills}  |  Horde: {_gm.Horde.AliveCount}  |  HackJobs: {s.HackJobsForged}", _smallStyle);
+            Rect lvBadge = new Rect(leftX, curY - 1f, 58f, 28f);
+            DrawChunkyBox(lvBadge, ColGold, 4f, 4f);
+            DrawInkLabel(lvBadge, $"LV {s.Level}", _badgeStyle, ColInk);
+            curY += 36f;
 
-            // Food Court Zone Indicator Badge, Food Heal Toast, Chest Pickup Toast & Fall Damage Warning
-            float statusY = 14f + topPanelH + 6f;
-            bool inFoodCourt = _gm.Mall != null && _gm.Player != null &&
-                _gm.Mall.TryGetFoodCourtAt(_gm.Player.transform.position, out var activeFoodCourt);
-            if (inFoodCourt)
-            {
-                int remainingHere = 0;
-                int totalHere = 0;
-                if (_gm.Loot != null && _gm.Loot.FoodPickups != null)
-                {
-                    for (int i = 0; i < _gm.Loot.FoodPickups.Count; i++)
-                    {
-                        var f = _gm.Loot.FoodPickups[i];
-                        if (Mathf.Abs(f.Position.y - activeFoodCourt.FloorY) <= 1.8f &&
-                            activeFoodCourt.BoundsXZ.Contains(new Vector2(f.Position.x, f.Position.z)))
-                        {
-                            totalHere++;
-                            if (!f.Eaten) remainingHere++;
-                        }
-                    }
-                }
-                DrawRect(new Rect(14, statusY, 295, 28), new Color(0.06f, 0.22f, 0.12f, 0.92f));
-                DrawRect(new Rect(14, statusY, 5, 28), new Color(0.24f, 0.96f, 0.48f, 1f));
-                string fcLabel = remainingHere > 0
-                    ? $"FOOD COURT  •  {remainingHere}/{totalHere} FOOD LEFT"
-                    : "FOOD COURT  •  ALL FOOD EATEN";
-                Color prevCol = GUI.contentColor;
-                GUI.contentColor = new Color(0.42f, 1.00f, 0.56f);
-                GUI.Label(new Rect(26, statusY + 4, 275, 22), fcLabel, _boldStyle);
-                GUI.contentColor = prevCol;
-                statusY += 34f;
-            }
-
-            if (_gm.Loot != null && _gm.Loot.LastFoodEatenTimer > 0f)
-            {
-                DrawRect(new Rect(14, statusY, 295, 24), new Color(0.10f, 0.30f, 0.16f, 0.92f));
-                Color prevCol = GUI.contentColor;
-                GUI.contentColor = new Color(0.55f, 1.00f, 0.62f);
-                GUI.Label(new Rect(24, statusY + 3, 275, 20), _gm.Loot.LastFoodEatenMessage, _hintStyle);
-                GUI.contentColor = prevCol;
-                statusY += 30f;
-            }
-
-            if (_gm.LastPickupToastTimer > 0f && !string.IsNullOrEmpty(_gm.LastPickupToast))
-            {
-                float alpha = Mathf.Clamp01(_gm.LastPickupToastTimer / 0.45f);
-                DrawRect(new Rect(14, statusY, 340, 24), new Color(0.08f, 0.10f, 0.18f, 0.92f * alpha));
-                DrawRect(new Rect(14, statusY, 4, 24), new Color(_gm.LastPickupToastColor.r, _gm.LastPickupToastColor.g, _gm.LastPickupToastColor.b, alpha));
-                Color prevCol = GUI.contentColor;
-                GUI.contentColor = new Color(_gm.LastPickupToastColor.r, _gm.LastPickupToastColor.g, _gm.LastPickupToastColor.b, alpha);
-                GUI.Label(new Rect(24, statusY + 3, 326, 20), _gm.LastPickupToast, _hintStyle);
-                GUI.contentColor = prevCol;
-                statusY += 30f;
-            }
-
-            if (_gm.Player != null && _gm.Player.LastFallDamageTimer > 0f)
-            {
-                float alpha = Mathf.Clamp01(_gm.Player.LastFallDamageTimer / 0.4f);
-                DrawRect(new Rect(14, statusY, 295, 28), new Color(0.42f, 0.05f, 0.07f, 0.94f * alpha));
-                DrawRect(new Rect(14, statusY, 5, 28), new Color(1.00f, 0.22f, 0.24f, alpha));
-                Color prevCol = GUI.contentColor;
-                GUI.contentColor = new Color(1.00f, 0.44f, 0.44f, alpha);
-                GUI.Label(new Rect(26, statusY + 4, 275, 22), _gm.Player.LastFallDamageText, _boldStyle);
-                GUI.contentColor = prevCol;
-                statusY += 34f;
-            }
-
-            // Mounted Mall Cop Segway Battery Bar (near health/dash area)
+            // 4. Contextual Segway Battery Pill (ONLY when mounted)
             if (_gm.Segways != null && _gm.Segways.IsMounted && _gm.Segways.MountedSegway != null)
             {
                 var mounted = _gm.Segways.MountedSegway;
                 float pct = mounted.BatteryPercent;
-                bool lowBat = pct < _gm.Segways.Config.lowBatteryThreshold;
-                bool blinkWarn = lowBat && Mathf.Sin(Time.unscaledTime * 14f) > 0f;
+                bool lowBat = pct < (_gm.Segways.Config != null ? _gm.Segways.Config.lowBatteryThreshold : 15f);
+                bool blink = lowBat && Mathf.Sin(Time.unscaledTime * 14f) > 0f;
                 Color batCol = SegwayManager.GetBatteryColor(pct, mounted.IsDead);
 
-                DrawRect(new Rect(14, statusY, 295, 50), blinkWarn
-                    ? new Color(0.32f, 0.08f, 0.08f, 0.94f)
-                    : new Color(0.06f, 0.09f, 0.16f, 0.92f));
-                DrawRect(new Rect(14, statusY, 4, 50), batCol);
-                GUI.DrawTexture(new Rect(22, statusY + 7, 36, 36), IconGenerator.GetSegwayIcon());
+                Rect segPill = new Rect(leftX, curY, 156f, 32f);
+                DrawChunkyBox(segPill, blink ? ColRed : ColCream, 4f, 4f);
+                GUI.DrawTexture(new Rect(segPill.x + 7f, segPill.y + 5f, 22f, 22f), IconGenerator.GetSegwayIcon());
 
-                string title = lowBat
-                    ? $"SEGWAY LOW BATTERY!  •  [F] PARK"
-                    : $"MALL COP SEGWAY ({_gm.Segways.Config.speedMultiplier:0.00}x)  •  [F] PARK";
-                GUI.Label(new Rect(64, statusY + 4, 240, 18), title, _hintStyle);
-                DrawBar(new Rect(64, statusY + 24, 236, 18), pct / 100f, batCol,
-                    $"BATTERY  {Mathf.CeilToInt(pct)}%");
-                statusY += 56f;
+                Rect miniBar = new Rect(segPill.x + 33f, segPill.y + 7f, 68f, 18f);
+                DrawChunkyBar(miniBar, pct / 100f, batCol, null, null, ColSocket, 3f, 0f);
+
+                DrawInkLabel(new Rect(miniBar.xMax + 4f, segPill.y + 4f, 46f, 24f),
+                    $"{Mathf.CeilToInt(pct)}%", _badgeStyle, blink ? Color.white : ColInk);
             }
 
-            // Top-Center Timer & Miniboss Bar
+            // --- TOP-RIGHT: Single Score Pill (MM:SS  ☠ N) + Compact Chunky Minimap ---
             int mins = Mathf.FloorToInt(s.ElapsedTime / 60f);
             int secs = Mathf.FloorToInt(s.ElapsedTime % 60f);
-            DrawRect(new Rect(w * 0.5f - 95, 14, 190, 34), new Color(0.06f, 0.08f, 0.13f, 0.86f));
-            GUI.Label(new Rect(w * 0.5f - 95, 16, 190, 30), $"{mins:00}:{secs:00}  •  MALL #{_gm.MallSeed}", _centerStyle);
+            const float scoreW = 152f;
+            const float scoreH = 36f;
+            Rect scoreRect = new Rect(w - scoreW - 18f, 16f, scoreW, scoreH);
+            DrawChunkyBox(scoreRect, ColCream, 4f, 5f);
+            DrawInkLabel(scoreRect, $"{mins:00}:{secs:00}  \u2620 {s.Kills}", _pillStyle, ColInk);
 
-            if (_gm.Horde.ActiveBossIndex >= 0)
+            const float mapSize = 124f;
+            Rect mapRect = new Rect(w - mapSize - 18f, scoreRect.yMax + 10f, mapSize, mapSize);
+            DrawMinimap(mapRect);
+
+            // --- TOP-CENTER (Contextual ONLY): Boss HP Bar, Active Shutter Bar, Brief Toast ---
+            float centerTopY = 16f;
+            if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0 &&
+                _gm.Horde.ActiveBossIndex < _gm.Horde.Zombies.Length)
             {
                 var boss = _gm.Horde.Zombies[_gm.Horde.ActiveBossIndex];
-                DrawRect(new Rect(w * 0.5f - 210, 56, 420, 44), new Color(0.14f, 0.04f, 0.08f, 0.90f));
-                GUI.Label(new Rect(w * 0.5f - 205, 58, 410, 20), boss.DisplayName, _centerStyle);
-                DrawBar(new Rect(w * 0.5f - 200, 78, 400, 16), boss.Hp / Mathf.Max(1f, boss.MaxHp),
-                    new Color(1f, 0.34f, 0.18f), $"{Mathf.CeilToInt(boss.Hp)} HP");
+                float bw = Mathf.Min(380f, w - 460f);
+                if (bw >= 200f)
+                {
+                    float bx = (w - bw) * 0.5f;
+                    DrawOutlinedLabel(new Rect(bx, centerTopY - 2f, bw, 22f),
+                        boss.DisplayName.ToUpper(), _badgeStyle, ColGold, ColInk, 2);
+                    DrawChunkyBar(new Rect(bx, centerTopY + 20f, bw, 26f),
+                        boss.Hp / Mathf.Max(1f, boss.MaxHp), ColRed,
+                        $"{Mathf.CeilToInt(boss.Hp)} HP", _barLabelStyle);
+                    centerTopY += 56f;
+                }
             }
 
-            if (_gm.BannerTimer > 0f)
+            centerTopY = DrawActiveShutterBar(w, centerTopY);
+            DrawTopCenterToast(w, centerTopY);
+
+            // --- BOTTOM-LEFT: Compact Loadout Dock (2 Weapons + 4 Items + Contextual Pickups) ---
+            DrawLoadoutDock(s, h);
+
+            // --- CONTEXTUAL WORLD TAGS & BOTTOM-CENTER [F] INTERACT STICKER ---
+            DrawWorldSegwayTags();
+            DrawInteractSticker(w, h);
+
+            // --- MAX-DIFFICULTY 4-DOOR BREACH IMPACT BANNER ---
+            DrawAllDoorsMegaBanner(w, h);
+        }
+
+        private void DrawLoadoutDock(RunStats s, float screenH)
+        {
+            const float dockX = 18f;
+            const float weaponSize = 58f;
+            const float weaponGap = 10f;
+            const float itemSize = 46f;
+            const float itemGap = 8f;
+            float baseBottomY = screenH - 18f;
+            float weaponY = baseBottomY - weaponSize;
+            float itemY = baseBottomY - itemSize;
+
+            // Contextual small pickups strip tucked directly above loadout dock (hidden when empty!)
+            if (s.PickupOrder != null && s.PickupOrder.Count > 0)
             {
-                DrawRect(new Rect(w * 0.5f - 290, 110, 580, 34), new Color(0.95f, 0.65f, 0.12f, 0.94f));
-                GUI.Label(new Rect(w * 0.5f - 285, 112, 570, 30), _gm.BannerText, _centerStyle);
-            }
-
-            // Gated Store Security Shutter HP Bar (when recently hit or within 10 units of an intact shutter)
-            DrawActiveShutterBar(w);
-
-            // Bottom-Left Permanent Loadout Panel: WEAPONS X/2 & ITEMS X/4
-            float panelY = Screen.height - 122f;
-
-            // Slot-Free Small Stackable Pickups ("Snacks & Trinkets") Stack List right above loadout panel
-            if (s.PickupOrder.Count > 0)
-            {
-                const float chipW = 136f;
-                const float chipH = 26f;
+                const float chipW = 54f;
+                const float chipH = 28f;
                 const float chipGap = 6f;
-                const int perRow = 4;
+                const int perRow = 8;
                 int rows = Mathf.CeilToInt(s.PickupOrder.Count / (float)perRow);
-                float stripH = rows * (chipH + 4f) + 22f;
-                float stripY = panelY - stripH - 6f;
-                DrawRect(new Rect(14, stripY, 566, stripH), new Color(0.06f, 0.08f, 0.13f, 0.84f));
-                GUI.Label(new Rect(24, stripY + 3, 540, 18), $"SNACKS & TRINKETS ({s.TotalPickupsCollected} STACKS — NO SLOT)", _hintStyle);
+                float stripTopY = weaponY - 10f - rows * (chipH + 5f);
 
                 for (int i = 0; i < s.PickupOrder.Count; i++)
                 {
                     PickupId pid = s.PickupOrder[i];
-                    var pData = _gm.Database.GetPickup(pid);
                     int stacks = s.GetPickupStacks(pid);
-                    int colIdx = i % perRow;
-                    int rowIdx = i / perRow;
-                    float cx = 20f + colIdx * (chipW + chipGap);
-                    float cy = stripY + 20f + rowIdx * (chipH + 4f);
-                    DrawRect(new Rect(cx, cy, chipW, chipH), new Color(0.11f, 0.14f, 0.22f, 0.94f));
-                    GUI.DrawTexture(new Rect(cx + 3f, cy + 3f, 20f, 20f), IconGenerator.GetPickupIcon(pid));
-                    GUI.Label(new Rect(cx + 26f, cy + 4f, chipW - 28f, 18f), $"{pData.displayName} x{stacks}", _smallStyle);
+                    int col = i % perRow;
+                    int row = i / perRow;
+                    Rect cr = new Rect(dockX + col * (chipW + chipGap), stripTopY + row * (chipH + 5f), chipW, chipH);
+                    DrawChunkyBox(cr, ColCream, 3f, 3f);
+                    GUI.DrawTexture(new Rect(cr.x + 4f, cr.y + 4f, 20f, 20f), IconGenerator.GetPickupIcon(pid));
+                    DrawInkLabel(new Rect(cr.x + 25f, cr.y + 4f, 26f, 20f), $"\u00D7{stacks}", _microBadgeStyle, ColInk);
                 }
             }
 
-            DrawRect(new Rect(14, panelY, 566, 108), new Color(0.06f, 0.08f, 0.13f, 0.88f));
-
-            // Weapons row (X/2 slots)
-            GUI.Label(new Rect(24, panelY + 6, 118, 20),
-                $"WEAPONS {s.Weapons.Count}/{RunStats.MaxWeaponSlots}", _hintStyle);
+            // 2 Chunky Square Weapon Slots
             for (int slot = 0; slot < RunStats.MaxWeaponSlots; slot++)
             {
-                Rect wr = new Rect(144 + slot * 212, panelY + 6, 204, 34);
+                Rect wr = new Rect(dockX + slot * (weaponSize + weaponGap), weaponY, weaponSize, weaponSize);
                 if (slot < s.Weapons.Count)
                 {
                     var eq = s.Weapons[slot];
-                    DrawRect(wr, eq.IsHackJob ? new Color(0.24f, 0.13f, 0.05f, 0.95f) : new Color(0.12f, 0.15f, 0.22f, 0.95f));
-                    DrawRect(new Rect(wr.x, wr.y, 4, wr.height), eq.ActiveColor);
-                    string tag = eq.IsHackJob ? $"★HJ Lv.{eq.Level}" : $"Lv.{eq.Level}";
-                    GUI.Label(new Rect(wr.x + 8, wr.y + 7, wr.width - 12, 22), $"{eq.ActiveName}  {tag}", _smallStyle);
+                    Color frameCol = eq.IsHackJob ? ColOrange : eq.ActiveColor;
+                    DrawChunkyFramedBox(wr, ColSocket, frameCol, 4f, 3f, 5f);
+                    GUI.DrawTexture(new Rect(wr.x + 7f, wr.y + 7f, wr.width - 14f, wr.height - 14f),
+                        IconGenerator.GetWeaponIcon(eq.Data.id, eq.IsHackJob));
+
+                    // Bold LV.N corner badge
+                    Rect lvR = new Rect(wr.xMax - 36f, wr.yMax - 19f, 34f, 17f);
+                    DrawChunkyBox(lvR, eq.IsHackJob ? ColGold : ColCream, 2f, 0f, 1f, false);
+                    DrawInkLabel(lvR, $"LV.{eq.Level}", _microBadgeStyle, ColInk);
                 }
                 else
                 {
-                    DrawRect(wr, new Color(0.09f, 0.11f, 0.16f, 0.65f));
-                    GUI.Label(new Rect(wr.x + 8, wr.y + 7, wr.width - 16, 22), "[ EMPTY WEAPON SLOT ]", _smallStyle);
+                    DrawEmptySocket(wr);
                 }
             }
 
-            // Items row (X/4 slots)
-            GUI.Label(new Rect(24, panelY + 54, 118, 20),
-                $"ITEMS {s.EquippedItems.Count}/{RunStats.MaxItemSlots}", _hintStyle);
+            // 4 Compact Square Item Slots
+            float itemsStartX = dockX + RunStats.MaxWeaponSlots * (weaponSize + weaponGap) + 8f;
             for (int slot = 0; slot < RunStats.MaxItemSlots; slot++)
             {
-                Rect ir = new Rect(144 + slot * 106, panelY + 46, 98, 52);
+                Rect ir = new Rect(itemsStartX + slot * (itemSize + itemGap), itemY, itemSize, itemSize);
                 if (slot < s.EquippedItems.Count)
                 {
                     var eq = s.EquippedItems[slot];
-                    DrawRect(ir, eq.IsHackJob ? new Color(0.26f, 0.14f, 0.05f, 0.96f) : new Color(0.12f, 0.15f, 0.22f, 0.95f));
-                    if (eq.IsHackJob) DrawRect(new Rect(ir.x, ir.y, ir.width, 3), new Color(0.984f, 0.573f, 0.235f));
-                    var tex = IconGenerator.GetItemIcon(eq.Data.id);
-                    GUI.DrawTexture(new Rect(ir.x + 6, ir.y + 8, 36, 36), tex);
-                    string lvTxt = eq.Data.id == ItemId.GodsGift
-                        ? $"★Lv.{eq.Level}\n{s.GodsGiftBabyCount}x"
-                        : (eq.IsHackJob ? $"★Lv.{eq.Level}" : $"Lv.{eq.Level}");
-                    GUI.Label(new Rect(ir.x + 46, eq.Data.id == ItemId.GodsGift ? ir.y + 8 : ir.y + 15, 48, 36), lvTxt, _hintStyle);
+                    Color frameCol = eq.IsHackJob ? ColOrange : RarityColors.GetColor(eq.Data.rarity);
+                    DrawChunkyFramedBox(ir, ColSocket, frameCol, 4f, 3f, 5f);
+                    GUI.DrawTexture(new Rect(ir.x + 6f, ir.y + 6f, ir.width - 12f, ir.height - 12f),
+                        IconGenerator.GetItemIcon(eq.Data.id));
+
+                    // Bold LV.N corner badge
+                    Rect lvR = new Rect(ir.xMax - 32f, ir.yMax - 17f, 30f, 15f);
+                    DrawChunkyBox(lvR, eq.IsHackJob ? ColGold : ColCream, 2f, 0f, 1f, false);
+                    DrawInkLabel(lvR, $"LV.{eq.Level}", _microBadgeStyle, ColInk);
+
+                    // Tiny baby count pip for GOD'S GIFT when > 1 baby
+                    if (eq.Data.id == ItemId.GodsGift && s.GodsGiftBabyCount > 1)
+                    {
+                        Rect pipR = new Rect(ir.x + 2f, ir.y + 2f, 22f, 14f);
+                        DrawChunkyBox(pipR, ColGold, 2f, 0f, 1f, false);
+                        DrawInkLabel(pipR, $"{s.GodsGiftBabyCount}x", _microBadgeStyle, ColInk);
+                    }
                 }
                 else
                 {
-                    DrawRect(ir, new Color(0.09f, 0.11f, 0.16f, 0.65f));
-                    GUI.Label(new Rect(ir.x + 12, ir.y + 15, ir.width - 24, 22), "EMPTY", _smallStyle);
+                    DrawEmptySocket(ir);
                 }
             }
-
-            // Bottom-Right Controls Strip
-            float ctrlW = Mathf.Clamp(w - 606f, 290f, 490f);
-            float ctrlH = ctrlW < 440f ? 56f : 44f;
-            float ctrlX = w - ctrlW - 14f;
-            float ctrlY = ctrlX < 588f ? Screen.height - 122f - ctrlH - 8f : Screen.height - ctrlH - 14f;
-            DrawRect(new Rect(ctrlX, ctrlY, ctrlW, ctrlH), new Color(0.06f, 0.08f, 0.13f, 0.80f));
-            GUI.Label(new Rect(ctrlX + 10f, ctrlY + 4f, ctrlW - 20f, ctrlH - 8f),
-                "[T] Auto/Manual | [Y] Auto-Fire | [Esc] Pause | WASD/LS Move | LMB/RT Fire | SPACE/A Hop | Shift/B Slide | F/X Segway/Door",
-                _smallStyle);
-
-            // Nearby parked Segway battery labels (within 6u), [F] Ride/Park prompt, and BATTERY DEAD alert
-            DrawSegwayWorldLabelsAndPrompt(w);
-
-            // Top-Right Procedural Mall Minimap
-            DrawMinimap(new Rect(w - 178, 14, 164, 164), inFoodCourt);
-
-            // Control Mode HUD Badge (below minimap) & brief switch toast
-            DrawControlModeBadgeAndToast(w);
         }
 
-        private void DrawSegwayWorldLabelsAndPrompt(float screenW)
+        private void DrawEmptySocket(Rect r)
+        {
+            DrawChunkyBox(r, ColSocket, 4f, 4f, 0.85f, false);
+            DrawRect(new Rect(r.x + 10f, r.y + 10f, r.width - 20f, r.height - 20f),
+                new Color(0.078f, 0.071f, 0.114f, 0.45f));
+        }
+
+        private float DrawActiveShutterBar(float screenW, float topY)
+        {
+            var mall = _gm.Mall;
+            if (mall == null || mall.LastHitShutter == null || mall.LastHitShutter.Broken || mall.LastHitShutterTimer <= 0f)
+                return topY;
+
+            var sh = mall.LastHitShutter;
+            float bw = Mathf.Min(320f, screenW - 460f);
+            if (bw < 180f) return topY;
+
+            float bx = (screenW - bw) * 0.5f;
+            DrawOutlinedLabel(new Rect(bx, topY, bw, 18f),
+                $"{sh.StoreName.ToUpper()} SHUTTER", _microBadgeStyle, ColGold, ColInk, 2);
+            DrawChunkyBar(new Rect(bx, topY + 18f, bw, 20f),
+                sh.Hp / Mathf.Max(1f, sh.MaxHp), ColOrange,
+                $"{Mathf.CeilToInt(sh.Hp)}/{Mathf.CeilToInt(sh.MaxHp)}", _barSmallStyle, null, 3f, 4f);
+            return topY + 46f;
+        }
+
+        private void DrawTopCenterToast(float screenW, float topY)
+        {
+            string msg = null;
+            Color accent = ColGold;
+            float alpha = 1f;
+
+            // Priority order: Control toggle > Segway alert > Banner (HackJob/Baby/Crate) > Snack > Food > Fall
+            if (_gm.ControlToastTimer > 0f && !string.IsNullOrEmpty(_gm.ControlToastText))
+            {
+                msg = _gm.ControlToastText;
+                accent = _gm.ControlToastColor;
+                alpha = Mathf.Clamp01(_gm.ControlToastTimer / 0.4f);
+            }
+            else if (_gm.Segways != null && _gm.Segways.FloatingAlertTimer > 0f && !string.IsNullOrEmpty(_gm.Segways.FloatingAlertText))
+            {
+                msg = _gm.Segways.FloatingAlertText;
+                accent = _gm.Segways.FloatingAlertColor;
+                alpha = Mathf.Clamp01(_gm.Segways.FloatingAlertTimer / 0.4f);
+            }
+            else if (_gm.BannerTimer > 0f && !string.IsNullOrEmpty(_gm.BannerText) && !IsSuppressedBannerText(_gm.BannerText))
+            {
+                msg = _gm.BannerText;
+                accent = ColGold;
+                alpha = Mathf.Clamp01(_gm.BannerTimer / 0.45f);
+            }
+            else if (_gm.LastPickupToastTimer > 0f && !string.IsNullOrEmpty(_gm.LastPickupToast))
+            {
+                msg = _gm.LastPickupToast;
+                accent = _gm.LastPickupToastColor;
+                alpha = Mathf.Clamp01(_gm.LastPickupToastTimer / 0.4f);
+            }
+            else if (_gm.Loot != null && _gm.Loot.LastFoodEatenTimer > 0f && !string.IsNullOrEmpty(_gm.Loot.LastFoodEatenMessage))
+            {
+                msg = _gm.Loot.LastFoodEatenMessage;
+                accent = ColGreen;
+                alpha = Mathf.Clamp01(_gm.Loot.LastFoodEatenTimer / 0.4f);
+            }
+            else if (_gm.Player != null && _gm.Player.LastFallDamageTimer > 0f && !string.IsNullOrEmpty(_gm.Player.LastFallDamageText))
+            {
+                msg = _gm.Player.LastFallDamageText;
+                accent = ColRed;
+                alpha = Mathf.Clamp01(_gm.Player.LastFallDamageTimer / 0.35f);
+            }
+
+            if (string.IsNullOrEmpty(msg)) return;
+
+            float maxW = Mathf.Max(220f, screenW - 460f);
+            float tw = Mathf.Clamp(msg.Length * 9.5f + 38f, 180f, maxW);
+            Rect tr = new Rect((screenW - tw) * 0.5f, topY, tw, 34f);
+
+            DrawChunkyFramedBox(tr, ColCream, accent, 4f, 3f, 4f, alpha);
+            DrawInkLabel(new Rect(tr.x + 10f, tr.y + 4f, tr.width - 20f, tr.height - 8f),
+                msg, _badgeStyle, WithAlpha(ColInk, alpha));
+        }
+
+        private static bool IsSuppressedBannerText(string text)
+        {
+            if (string.IsNullOrEmpty(text)) return true;
+            return text.IndexOf("enters Mall #", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        private void DrawAllDoorsMegaBanner(float w, float h)
+        {
+            if (_allDoorsBannerTimer <= 0f) return;
+
+            float elapsed = AllDoorsBannerDuration - _allDoorsBannerTimer;
+            float alpha = Mathf.Clamp01(elapsed / 0.12f) * Mathf.Clamp01(_allDoorsBannerTimer / 0.55f);
+
+            // Brief crimson impact flash on slam-in
+            if (elapsed < 0.28f)
+            {
+                float flashA = (1f - elapsed / 0.28f) * 0.38f;
+                DrawRect(new Rect(0, 0, w, h), WithAlpha(ColRed, flashA));
+            }
+
+            // Punchy comic screen-space shake over the first 1.0s
+            float shakeFactor = Mathf.Clamp01(1f - elapsed / 1.0f);
+            float shakeMag = shakeFactor * shakeFactor * 14f;
+            float sx = Mathf.Sin(elapsed * 68f) * shakeMag;
+            float sy = Mathf.Cos(elapsed * 54f) * shakeMag * 0.7f;
+
+            float bandH = 128f;
+            float bandY = h * 0.34f + sy;
+            Rect bandR = new Rect(-8f + sx, bandY, w + 16f, bandH);
+
+            // Hard offset shadow + thick ink ribbon + saturated arcade red fill
+            DrawRect(new Rect(bandR.x, bandR.y + 10f, bandR.width, bandR.height), WithAlpha(ColInk, alpha));
+            DrawRect(bandR, WithAlpha(ColInk, alpha));
+            DrawRect(new Rect(bandR.x, bandR.y + 6f, bandR.width, bandR.height - 12f), WithAlpha(ColRed, alpha));
+
+            // Comic gold accent trim bars inside the ink border
+            DrawRect(new Rect(bandR.x, bandR.y + 6f, bandR.width, 7f), WithAlpha(ColGold, alpha));
+            DrawRect(new Rect(bandR.x, bandR.yMax - 13f, bandR.width, 7f), WithAlpha(ColGold, alpha));
+
+            // Responsive giant comic headline across the screen
+            _megaBannerStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(w * 0.044f), 26, 62);
+            DrawOutlinedLabel(new Rect(sx, bandY + 14f, w, 74f),
+                "LET. THEM. EAT. LEEEEEADDDDD", _megaBannerStyle, ColGold, ColInk, 5, alpha);
+
+            DrawOutlinedLabel(new Rect(sx, bandY + 84f, w, 30f),
+                "ALL 4 DOORS OPEN \u2014 MAX HORDE!", _megaSubStyle, ColCream, ColInk, 2, alpha);
+        }
+
+        private void DrawWorldSegwayTags()
         {
             if (_gm.Segways == null || _gm.Player == null) return;
             Camera cam = Camera.main;
+            if (cam == null) return;
+
             Vector3 pPos = _gm.Player.transform.position;
             float labelRange = _gm.Segways.Config != null ? _gm.Segways.Config.labelRange : 6.0f;
             float labelRangeSq = labelRange * labelRange;
 
-            // 1. Tiny battery %-label above each nearby parked Segway (within 6u)
-            if (cam != null)
+            var list = _gm.Segways.Segways;
+            for (int i = 0; i < list.Count; i++)
             {
-                var list = _gm.Segways.Segways;
-                for (int i = 0; i < list.Count; i++)
-                {
-                    var seg = list[i];
-                    if (seg.IsMounted) continue;
-                    if (Mathf.Abs(seg.Position.y - pPos.y) > 2.2f) continue;
+                var seg = list[i];
+                if (seg.IsMounted) continue;
+                if (Mathf.Abs(seg.Position.y - pPos.y) > 2.2f) continue;
 
-                    float dx = seg.Position.x - pPos.x;
-                    float dz = seg.Position.z - pPos.z;
-                    if (dx * dx + dz * dz > labelRangeSq) continue;
+                float dx = seg.Position.x - pPos.x;
+                float dz = seg.Position.z - pPos.z;
+                if (dx * dx + dz * dz > labelRangeSq) continue;
 
-                    Vector3 screenPt = cam.WorldToScreenPoint(seg.Position + Vector3.up * 2.05f);
-                    if (screenPt.z <= 0.1f) continue;
+                Vector3 sp = cam.WorldToScreenPoint(seg.Position + Vector3.up * 2.05f);
+                if (sp.z <= 0.1f) continue;
 
-                    float guiX = screenPt.x;
-                    float guiY = Screen.height - screenPt.y;
-                    if (guiX < -40f || guiX > Screen.width + 40f || guiY < -20f || guiY > Screen.height + 20f) continue;
+                float gx = sp.x;
+                float gy = Screen.height - sp.y;
+                if (gx < -40f || gx > Screen.width + 40f || gy < -20f || gy > Screen.height + 20f) continue;
 
-                    float pct = seg.BatteryPercent;
-                    bool dead = seg.IsDead || pct <= 0.01f;
-                    string txt = dead ? "DEAD 0%" : $"SEG {Mathf.RoundToInt(pct)}%";
-                    Color col = SegwayManager.GetBatteryColor(pct, dead);
+                float pct = seg.BatteryPercent;
+                bool dead = seg.IsDead || pct <= 0.01f;
+                string txt = dead ? "DEAD" : $"{Mathf.RoundToInt(pct)}%";
+                Color col = SegwayManager.GetBatteryColor(pct, dead);
 
-                    Rect pill = new Rect(guiX - 34f, guiY - 11f, 68f, 20f);
-                    DrawRect(pill, new Color(0.05f, 0.07f, 0.12f, 0.86f));
-                    DrawRect(new Rect(pill.x, pill.yMax - 2.5f, pill.width * (dead ? 1f : Mathf.Clamp01(pct / 100f)), 2.5f), col);
-                    Color prev = GUI.contentColor;
-                    GUI.contentColor = col;
-                    GUI.Label(pill, txt, _segwayPillStyle);
-                    GUI.contentColor = prev;
-                }
-            }
-
-            // 2. Floating Segway alert (e.g. "BATTERY DEAD!" on auto-dismount)
-            if (_gm.Segways.FloatingAlertTimer > 0f && !string.IsNullOrEmpty(_gm.Segways.FloatingAlertText))
-            {
-                float alpha = Mathf.Clamp01(_gm.Segways.FloatingAlertTimer / 0.5f);
-                Color ac = _gm.Segways.FloatingAlertColor;
-                float alertY = Screen.height * 0.36f;
-                if (cam != null)
-                {
-                    Vector3 pScreen = cam.WorldToScreenPoint(pPos + Vector3.up * 2.65f);
-                    if (pScreen.z > 0.1f)
-                        alertY = Mathf.Clamp(Screen.height - pScreen.y - 16f, 120f, Screen.height - 200f);
-                }
-                Rect ar = new Rect(screenW * 0.5f - 165f, alertY, 330f, 34f);
-                DrawRect(ar, new Color(0.10f, 0.04f, 0.06f, 0.92f * alpha));
-                DrawRect(new Rect(ar.x, ar.y, ar.width, 3f), new Color(ac.r, ac.g, ac.b, alpha));
-                Color prev = GUI.contentColor;
-                GUI.contentColor = new Color(ac.r, ac.g, ac.b, alpha);
-                GUI.Label(ar, _gm.Segways.FloatingAlertText, _centerStyle);
-                GUI.contentColor = prev;
-            }
-
-            // 3. Interact prompt pill: "[F] Ride Segway (73%)" or "[F] Park Segway"
-            if (_gm.State == GameState.Playing && !string.IsNullOrEmpty(_gm.Segways.InteractPrompt))
-            {
-                Color accent = _gm.Segways.IsMounted && _gm.Segways.MountedSegway != null
-                    ? SegwayManager.GetBatteryColor(_gm.Segways.MountedSegway.BatteryPercent, _gm.Segways.MountedSegway.IsDead)
-                    : (_gm.Segways.NearestMountableSegway != null
-                        ? SegwayManager.GetBatteryColor(_gm.Segways.NearestMountableSegway.BatteryPercent, _gm.Segways.NearestMountableSegway.IsDead)
-                        : new Color(1.00f, 0.78f, 0.18f));
-
-                float pw = 264f;
-                float ph = 32f;
-                Rect pr = new Rect(screenW * 0.5f - pw * 0.5f, Screen.height - 166f, pw, ph);
-                DrawRect(pr, new Color(0.06f, 0.09f, 0.16f, 0.92f));
-                DrawRect(new Rect(pr.x, pr.y, 5f, pr.height), accent);
-                DrawRect(new Rect(pr.xMax - 5f, pr.y, 5f, pr.height), accent);
-                GUI.Label(pr, _gm.Segways.InteractPrompt, _shutterStyle);
+                Rect pill = new Rect(gx - 28f, gy - 11f, 56f, 20f);
+                DrawChunkyBox(pill, dead ? ColSocket : col, 2f, 2f, 0.95f, false);
+                DrawInkLabel(pill, txt, _microBadgeStyle, dead ? ColCream : ColInk);
             }
         }
 
-        private void DrawActiveShutterBar(float screenW)
+        private void DrawInteractSticker(float screenW, float screenH)
         {
-            var mall = _gm.Mall;
-            if (mall == null || mall.Shutters == null || mall.Shutters.Count == 0) return;
+            if (_gm.State != GameState.Playing) return;
 
-            StoreShutterInfo activeShutter = null;
-            if (mall.LastHitShutter != null && !mall.LastHitShutter.Broken && mall.LastHitShutterTimer > 0f)
+            string prompt = null;
+            Color fill = ColGold;
+
+            // Priority 1: Segway ride / park
+            if (_gm.Segways != null && !string.IsNullOrEmpty(_gm.Segways.InteractPrompt))
             {
-                activeShutter = mall.LastHitShutter;
-            }
-            else if (_gm.Player != null)
-            {
-                Vector3 pPos = _gm.Player.transform.position;
-                float bestDistSq = 10f * 10f;
-                for (int i = 0; i < mall.Shutters.Count; i++)
+                if (_gm.Segways.IsMounted)
                 {
-                    var sh = mall.Shutters[i];
-                    if (sh.Broken) continue;
-                    float dx = pPos.x - sh.Center.x;
-                    float dz = pPos.z - sh.Center.z;
-                    float dSq = dx * dx + dz * dz;
-                    if (dSq <= bestDistSq && Mathf.Abs(pPos.y - sh.Center.y) < 3.5f)
-                    {
-                        bestDistSq = dSq;
-                        activeShutter = sh;
-                    }
+                    prompt = "[F] PARK";
+                    fill = ColCyan;
+                }
+                else if (_gm.Segways.NearestMountableSegway != null)
+                {
+                    int pct = Mathf.RoundToInt(_gm.Segways.NearestMountableSegway.BatteryPercent);
+                    prompt = $"[F] RIDE {pct}%";
+                    fill = ColGold;
+                }
+                else
+                {
+                    prompt = _gm.Segways.InteractPrompt.ToUpper();
                 }
             }
+            // Priority 2: Closed Glass Mall Entrance Door
+            else if (_gm.Horde != null && _gm.Horde.NearestClosedDoorIndex >= 0)
+            {
+                prompt = "[F] BREACH";
+                fill = ColRed;
+            }
 
-            if (activeShutter == null) return;
+            if (string.IsNullOrEmpty(prompt)) return;
 
-            float barW = 500f;
-            float barH = 48f;
-            float barX = screenW * 0.5f - barW * 0.5f;
-            float barY = 56f;
-            if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0) barY = 106f;
-            if (_gm.BannerTimer > 0f) barY = Mathf.Max(barY, 150f);
-
-            DrawRect(new Rect(barX, barY, barW, barH), new Color(0.11f, 0.08f, 0.03f, 0.92f));
-            DrawRect(new Rect(barX, barY, barW, 3f), new Color(1.00f, 0.72f, 0.12f, 1f));
-            GUI.Label(new Rect(barX + 8f, barY + 4f, barW - 16f, 20f),
-                $"{activeShutter.StoreName} SHUTTER — SHOOT TO BREACH (3x CHESTS)", _shutterStyle);
-            DrawBar(new Rect(barX + 14f, barY + 26f, barW - 28f, 16f),
-                activeShutter.Hp / Mathf.Max(1f, activeShutter.MaxHp),
-                new Color(1.00f, 0.68f, 0.12f),
-                $"{Mathf.CeilToInt(activeShutter.Hp)} / {Mathf.CeilToInt(activeShutter.MaxHp)} HP");
+            float pw = Mathf.Clamp(prompt.Length * 11f + 34f, 148f, 240f);
+            Rect pr = new Rect((screenW - pw) * 0.5f, screenH - 76f, pw, 38f);
+            DrawChunkyBox(pr, fill, 4f, 5f);
+            DrawInkLabel(pr, prompt, _pillStyle, fill == ColRed ? Color.white : ColInk);
         }
 
-        private void DrawMinimap(Rect mapRect, bool inFoodCourt)
+        private void DrawMinimap(Rect mapRect)
         {
-            DrawRect(mapRect, new Color(0.06f, 0.08f, 0.13f, 0.88f));
-            float ext = _gm.Mall.HalfExtent;
+            if (_gm.Mall == null) return;
 
-            System.Func<float, float> toX = wx => mapRect.x + ((wx + ext) / (ext * 2f)) * mapRect.width;
-            System.Func<float, float> toY = wz => mapRect.y + ((ext - wz) / (ext * 2f)) * mapRect.height;
+            // Thick 4px #14121d ink border + hard 5px offset shadow, NO header bar & NO floor footer!
+            DrawChunkyBox(mapRect, new Color(0.118f, 0.110f, 0.173f, 0.95f), 4f, 5f, 1f, false);
 
-            // Softly tint dedicated Food Court healing zones on the Mall Radar
+            Rect inner = new Rect(mapRect.x + 4f, mapRect.y + 4f, mapRect.width - 8f, mapRect.height - 8f);
+            float ext = Mathf.Max(1f, _gm.Mall.HalfExtent);
+
+            float ToX(float wx) => inner.x + ((wx + ext) / (ext * 2f)) * inner.width;
+            float ToY(float wz) => inner.y + ((ext - wz) / (ext * 2f)) * inner.height;
+
+            // Food Court healing zones tint
             if (_gm.Mall.FoodCourts != null)
             {
-                Color fcTint = new Color(0.22f, 0.82f, 0.42f, 0.30f);
+                Color fcTint = new Color(0.298f, 0.820f, 0.216f, 0.28f);
                 for (int i = 0; i < _gm.Mall.FoodCourts.Count; i++)
                 {
                     var fc = _gm.Mall.FoodCourts[i];
-                    float fx0 = toX(fc.BoundsXZ.xMin), fx1 = toX(fc.BoundsXZ.xMax);
-                    float fy0 = toY(fc.BoundsXZ.yMax), fy1 = toY(fc.BoundsXZ.yMin);
-                    DrawRect(new Rect(fx0, fy0, Mathf.Max(4f, fx1 - fx0), Mathf.Max(4f, fy1 - fy0)), fcTint);
+                    float fx0 = ToX(fc.BoundsXZ.xMin), fx1 = ToX(fc.BoundsXZ.xMax);
+                    float fy0 = ToY(fc.BoundsXZ.yMax), fy1 = ToY(fc.BoundsXZ.yMin);
+                    DrawRect(new Rect(fx0, fy0, Mathf.Max(3f, fx1 - fx0), Mathf.Max(3f, fy1 - fy0)), fcTint);
                 }
             }
 
-            foreach (var wall in _gm.Mall.Walls)
+            // Mall Walls
+            if (_gm.Mall.Walls != null)
             {
-                if (!wall.BlocksAtHeight(0.5f)) continue;
-                float x0 = toX(wall.MinX), x1 = toX(wall.MaxX);
-                float y0 = toY(wall.MaxZ), y1 = toY(wall.MinZ);
-                DrawRect(new Rect(x0, y0, Mathf.Max(2f, x1 - x0), Mathf.Max(2f, y1 - y0)), new Color(0.45f, 0.50f, 0.60f, 0.9f));
+                Color wallCol = new Color(0.58f, 0.56f, 0.68f, 0.92f);
+                for (int i = 0; i < _gm.Mall.Walls.Count; i++)
+                {
+                    var wall = _gm.Mall.Walls[i];
+                    if (!wall.BlocksAtHeight(0.5f)) continue;
+                    float x0 = ToX(wall.MinX), x1 = ToX(wall.MaxX);
+                    float y0 = ToY(wall.MaxZ), y1 = ToY(wall.MinZ);
+                    DrawRect(new Rect(x0, y0, Mathf.Max(1.5f, x1 - x0), Mathf.Max(1.5f, y1 - y0)), wallCol);
+                }
             }
 
-            // Intact Gated Store Security Shutters (bright amber bars across doorways)
+            // Intact Security Shutters (gold bars)
             if (_gm.Mall.Shutters != null)
             {
-                Color shutterCol = new Color(1.00f, 0.72f, 0.10f, 1f);
                 for (int i = 0; i < _gm.Mall.Shutters.Count; i++)
                 {
                     var sh = _gm.Mall.Shutters[i];
                     if (sh.Broken) continue;
-                    float sx0 = toX(sh.MinX), sx1 = toX(sh.MaxX);
-                    float sy0 = toY(sh.MaxZ), sy1 = toY(sh.MinZ);
-                    float rw = Mathf.Max(3.5f, sx1 - sx0);
-                    float rh = Mathf.Max(3.5f, sy1 - sy0);
-                    float rx = (sx0 + sx1 - rw) * 0.5f;
-                    float ry = (sy0 + sy1 - rh) * 0.5f;
-                    DrawRect(new Rect(rx, ry, rw, rh), shutterCol);
+                    float sx0 = ToX(sh.MinX), sx1 = ToX(sh.MaxX);
+                    float sy0 = ToY(sh.MaxZ), sy1 = ToY(sh.MinZ);
+                    float rw = Mathf.Max(3f, sx1 - sx0);
+                    float rh = Mathf.Max(3f, sy1 - sy0);
+                    DrawRect(new Rect((sx0 + sx1 - rw) * 0.5f, (sy0 + sy1 - rh) * 0.5f, rw, rh), ColGold);
                 }
             }
 
-            foreach (var c in _gm.Loot.Crates)
+            // Crates, Food, Shrines
+            if (_gm.Loot != null)
             {
-                if (c.Opened) continue;
-                float cx = toX(c.Position.x), cy = toY(c.Position.z);
-                float sz = c.IsBossCrate ? 7f : 5f;
-                DrawRect(new Rect(cx - sz * 0.5f, cy - sz * 0.5f, sz, sz),
-                    c.IsBossCrate ? new Color(1f, 0.82f, 0.14f) : new Color(0.24f, 0.92f, 1f));
-            }
-
-            // Uneaten finite Food Court healing pickups (bright green healing crosses — vanish once eaten!)
-            if (_gm.Loot.FoodPickups != null)
-            {
-                Color foodGreen = new Color(0.22f, 1.00f, 0.42f, 1f);
-                for (int i = 0; i < _gm.Loot.FoodPickups.Count; i++)
+                if (_gm.Loot.Crates != null)
                 {
-                    var f = _gm.Loot.FoodPickups[i];
-                    if (f.Eaten) continue;
-                    float fx = toX(f.Position.x), fy = toY(f.Position.z);
-                    DrawRect(new Rect(fx - 3.5f, fy - 1.2f, 7f, 2.4f), foodGreen);
-                    DrawRect(new Rect(fx - 1.2f, fy - 3.5f, 2.4f, 7f), foodGreen);
+                    for (int i = 0; i < _gm.Loot.Crates.Count; i++)
+                    {
+                        var c = _gm.Loot.Crates[i];
+                        if (c.Opened) continue;
+                        float cx = ToX(c.Position.x), cy = ToY(c.Position.z);
+                        float sz = c.IsBossCrate ? 6f : 4f;
+                        DrawRect(new Rect(cx - sz * 0.5f, cy - sz * 0.5f, sz, sz), c.IsBossCrate ? ColGold : ColCyan);
+                    }
+                }
+
+                if (_gm.Loot.FoodPickups != null)
+                {
+                    for (int i = 0; i < _gm.Loot.FoodPickups.Count; i++)
+                    {
+                        var f = _gm.Loot.FoodPickups[i];
+                        if (f.Eaten) continue;
+                        float fx = ToX(f.Position.x), fy = ToY(f.Position.z);
+                        DrawRect(new Rect(fx - 2.5f, fy - 1f, 5f, 2f), ColGreen);
+                        DrawRect(new Rect(fx - 1f, fy - 2.5f, 2f, 5f), ColGreen);
+                    }
+                }
+
+                if (_gm.Loot.Shrines != null)
+                {
+                    for (int i = 0; i < _gm.Loot.Shrines.Count; i++)
+                    {
+                        var shrine = _gm.Loot.Shrines[i];
+                        if (shrine.Triggered) continue;
+                        float sx = ToX(shrine.Position.x), sy = ToY(shrine.Position.z);
+                        DrawRect(new Rect(sx - 3f, sy - 3f, 6f, 6f), ColRed);
+                    }
                 }
             }
 
-            // Active Anchor Department Store Risk Shrines (red dots)
-            foreach (var shrine in _gm.Loot.Shrines)
-            {
-                if (shrine.Triggered) continue;
-                float sx = toX(shrine.Position.x), sy = toY(shrine.Position.z);
-                DrawRect(new Rect(sx - 3.5f, sy - 3.5f, 7f, 7f), new Color(1.00f, 0.18f, 0.26f));
-            }
-
-            // Pinned Secret Backrooms Maintenance Door (small yellow dot)
+            // Backrooms Door
             var backPos = _gm.Mall.BackroomsDoorPosition;
-            DrawRect(new Rect(toX(backPos.x) - 2.5f, toY(backPos.z) - 2.5f, 5f, 5f), new Color(1.00f, 0.90f, 0.24f));
+            DrawRect(new Rect(ToX(backPos.x) - 2f, ToY(backPos.z) - 2f, 4f, 4f), ColGold);
 
-            // Mall Cop Segways (small dots: amber-gold w/ navy border if charged, dim grey if dead husk)
+            // Parked Segways
             if (_gm.Segways != null && _gm.Segways.Segways != null)
             {
-                Color segBorder = new Color(0.08f, 0.14f, 0.28f, 0.95f);
-                Color segAlive = new Color(1.00f, 0.78f, 0.16f, 1.00f);
-                Color segDead = new Color(0.46f, 0.49f, 0.54f, 0.85f);
+                Color deadCol = new Color(0.46f, 0.49f, 0.54f, 0.85f);
                 for (int i = 0; i < _gm.Segways.Segways.Count; i++)
                 {
                     var seg = _gm.Segways.Segways[i];
                     if (seg.IsMounted) continue;
-                    float vx = toX(seg.Position.x), vy = toY(seg.Position.z);
+                    float vx = ToX(seg.Position.x), vy = ToY(seg.Position.z);
                     bool dead = seg.IsDead || seg.Battery <= 0.01f;
-                    DrawRect(new Rect(vx - 3f, vy - 3f, 6f, 6f), segBorder);
-                    DrawRect(new Rect(vx - 2f, vy - 2f, 4f, 4f), dead ? segDead : segAlive);
+                    DrawRect(new Rect(vx - 2.5f, vy - 2.5f, 5f, 5f), ColInk);
+                    DrawRect(new Rect(vx - 1.5f, vy - 1.5f, 3f, 3f), dead ? deadCol : ColGold);
                 }
             }
 
-            if (_gm.Horde.ActiveBossIndex >= 0)
+            // Active Miniboss
+            if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0 &&
+                _gm.Horde.ActiveBossIndex < _gm.Horde.Zombies.Length)
             {
                 var bp = _gm.Horde.Zombies[_gm.Horde.ActiveBossIndex].Position;
-                DrawRect(new Rect(toX(bp.x) - 4, toY(bp.z) - 4, 8, 8), new Color(1f, 0.22f, 0.22f));
+                DrawRect(new Rect(ToX(bp.x) - 4.5f, ToY(bp.z) - 4.5f, 9f, 9f), ColInk);
+                DrawRect(new Rect(ToX(bp.x) - 3.5f, ToY(bp.z) - 3.5f, 7f, 7f), ColRed);
             }
 
-            var pp = _gm.Player.transform.position;
-            DrawRect(new Rect(toX(pp.x) - 3.5f, toY(pp.z) - 3.5f, 7, 7), Color.white);
-
-            // Floor Indicator Badge (1F vs 2F, or FOOD COURT highlight when inside one)
-            float floor2Threshold = (_gm.Mall != null ? _gm.Mall.Floor2Y : 8.8f) - 1.5f;
-            bool onSecondFloor = pp.y >= floor2Threshold;
-            string floorTag = onSecondFloor ? "2F" : "1F";
-            Rect badgeRect = new Rect(mapRect.x, mapRect.yMax + 4f, mapRect.width, 22f);
-            DrawRect(badgeRect, inFoodCourt ? new Color(0.06f, 0.22f, 0.12f, 0.92f) : new Color(0.06f, 0.08f, 0.13f, 0.88f));
-            DrawRect(new Rect(badgeRect.x + 6f, badgeRect.y + 3f, 28f, 16f),
-                inFoodCourt ? new Color(0.18f, 0.68f, 0.34f) : (onSecondFloor ? new Color(0.14f, 0.50f, 0.72f) : new Color(0.62f, 0.36f, 0.08f)));
-            GUI.Label(new Rect(badgeRect.x + 12f, badgeRect.y + 2f, 24f, 18f), floorTag, _smallStyle);
-            GUI.Label(new Rect(badgeRect.x + 40f, badgeRect.y + 2f, badgeRect.width - 44f, 18f),
-                inFoodCourt ? "FOOD COURT" : (onSecondFloor ? "MEZZANINE 2F" : "MALL RADAR • 1F"), _hintStyle);
-        }
-
-        private void DrawControlModeBadgeAndToast(float screenW)
-        {
-            // Small HUD badge below minimap floor tag: "AUTO AIM", "MANUAL", or "MANUAL + AUTO-FIRE"
-            string badgeText = _gm.GetControlModeBadgeText();
-            Color accent = _gm.AimMode == AimControlMode.Auto
-                ? new Color(0.28f, 0.94f, 1.00f)
-                : (_gm.ManualAutoFire ? new Color(0.32f, 0.96f, 0.56f) : new Color(1.00f, 0.78f, 0.22f));
-
-            Rect badgeRect = new Rect(screenW - 178f, 208f, 164f, 36f);
-            DrawRect(badgeRect, new Color(0.06f, 0.08f, 0.13f, 0.90f));
-            DrawRect(new Rect(badgeRect.x, badgeRect.y, 4f, badgeRect.height), accent);
-
-            Color prevCol = GUI.contentColor;
-            GUI.contentColor = accent;
-            GUI.Label(new Rect(badgeRect.x + 8f, badgeRect.y + 2f, badgeRect.width - 12f, 17f), badgeText, _hintStyle);
-            GUI.contentColor = new Color(0.76f, 0.80f, 0.88f);
-            GUI.Label(new Rect(badgeRect.x + 8f, badgeRect.y + 18f, badgeRect.width - 12f, 16f), "[T] Mode • [Y] Auto-Fire", _smallStyle);
-            GUI.contentColor = prevCol;
-
-            // Brief control-switch toast
-            if (_gm.ControlToastTimer > 0f && !string.IsNullOrEmpty(_gm.ControlToastText))
+            // Player dot with crisp ink outline
+            if (_gm.Player != null)
             {
-                float alpha = Mathf.Clamp01(_gm.ControlToastTimer / 0.45f);
-                Color tc = _gm.ControlToastColor;
-                float tw = 400f;
-                float th = 32f;
-                Rect tr = new Rect(screenW * 0.5f - tw * 0.5f, Screen.height - 206f, tw, th);
-                DrawRect(tr, new Color(0.06f, 0.08f, 0.14f, 0.94f * alpha));
-                DrawRect(new Rect(tr.x, tr.y, 5f, tr.height), new Color(tc.r, tc.g, tc.b, alpha));
-                DrawRect(new Rect(tr.xMax - 5f, tr.y, 5f, tr.height), new Color(tc.r, tc.g, tc.b, alpha));
-                Color prev = GUI.contentColor;
-                GUI.contentColor = new Color(tc.r, tc.g, tc.b, alpha);
-                GUI.Label(tr, _gm.ControlToastText, _shutterStyle);
-                GUI.contentColor = prev;
+                var pp = _gm.Player.transform.position;
+                float px = ToX(pp.x), py = ToY(pp.z);
+                DrawRect(new Rect(px - 4.5f, py - 4.5f, 9f, 9f), ColInk);
+                DrawRect(new Rect(px - 3f, py - 3f, 6f, 6f), Color.white);
             }
         }
 
+        // =====================================================================
+        // 3. 3-CHOICE DRAFT MODAL
+        // =====================================================================
+        private void DrawDraftModal()
+        {
+            float w = Screen.width, h = Screen.height;
+            DrawRect(new Rect(0, 0, w, h), ColBackdrop);
+
+            // Short punchy comic header — NO subtitle essay!
+            string header = ResolveShortDraftHeader();
+            float headerY = Mathf.Max(22f, h * 0.10f);
+            DrawOutlinedLabel(new Rect(0, headerY, w, 48f), header, _headerStyle,
+                header == "HACKJOB!" ? ColOrange : ColGold, ColInk, 3);
+
+            int n = _gm.ActiveChoices != null ? _gm.ActiveChoices.Count : 0;
+            if (n == 0) return;
+
+            float gap = 18f;
+            float cardW = Mathf.Clamp((w - 80f - (n - 1) * gap) / n, 200f, 258f);
+            float cardH = 274f;
+            float totalW = n * cardW + (n - 1) * gap;
+            float startX = (w - totalW) * 0.5f;
+            float startY = Mathf.Clamp(headerY + 66f, 92f, (h - cardH) * 0.5f + 10f);
+
+            for (int i = 0; i < n; i++)
+            {
+                var c = _gm.ActiveChoices[i];
+                bool isHj = c.Kind == DraftCardKind.HackJobEvolution;
+                Color rarCol = isHj ? ColOrange : RarityColors.GetColor(c.Rarity);
+                string rarLabel = RarityColors.GetLabel(c.Rarity).ToUpper();
+
+                Rect r = new Rect(startX + i * (cardW + gap), startY, cardW, cardH);
+                bool hover = Event.current != null && r.Contains(Event.current.mousePosition);
+                bool pressed = hover && IsPrimaryPointerHeld();
+                Rect drawR = hover ? new Rect(r.x, r.y - 4f, r.width, r.height) : r;
+
+                Color cardBg = isHj ? ColCreamWarm : ColCream;
+                DrawChunkyFramedBox(drawR, cardBg, rarCol, 4f, 5f, hover ? 8f : 6f);
+
+                // Top-left hotkey badge [1] [2] [3]
+                Rect keyR = new Rect(drawR.x + 14f, drawR.y + 14f, 30f, 22f);
+                DrawChunkyBox(keyR, ColInk, 2f, 2f, 1f, false);
+                DrawInkLabel(keyR, $"{i + 1}", _badgeStyle, ColGold);
+
+                // Top-right rarity stamp
+                Rect stampR = new Rect(drawR.xMax - 86f, drawR.y + 14f, 72f, 22f);
+                DrawChunkyBox(stampR, rarCol, 2f, 2f, 1f, false);
+                DrawInkLabel(stampR, rarLabel, _microBadgeStyle, ColInk);
+
+                // Big centered icon (72x72)
+                float iconSize = 72f;
+                Rect iconR = new Rect(drawR.x + (drawR.width - iconSize) * 0.5f, drawR.y + 44f, iconSize, iconSize);
+                DrawChunkyBox(iconR, ColSocket, 4f, 4f, 1f, false);
+                Texture2D iconTex = ResolveDraftIcon(c);
+                if (iconTex != null)
+                {
+                    GUI.DrawTexture(new Rect(iconR.x + 5f, iconR.y + 5f, iconR.width - 10f, iconR.height - 10f), iconTex);
+                }
+
+                // Bold card title
+                DrawInkLabel(new Rect(drawR.x + 14f, drawR.y + 124f, drawR.width - 28f, 40f),
+                    c.Title.ToUpper(), _cardTitleStyle, ColInk);
+
+                // 1 short stat/recipe line
+                string shortStat = GetShortDraftLine(c);
+                Rect statPill = new Rect(drawR.x + 16f, drawR.y + 168f, drawR.width - 32f, 34f);
+                DrawChunkyBox(statPill, isHj ? ColOrange : new Color(0.95f, 0.90f, 0.76f), 2f, 2f, 1f, false);
+                DrawInkLabel(new Rect(statPill.x + 6f, statPill.y + 2f, statPill.width - 12f, statPill.height - 4f),
+                    shortStat, _smallCenterStyle, isHj ? Color.white : ColInk);
+
+                // Bottom chunky action button visual (single GUI.Button hit area on full card)
+                Rect btnR = new Rect(drawR.x + 18f, drawR.yMax - 54f, drawR.width - 36f, 38f);
+                DrawChunkyButtonVisual(btnR, isHj ? "FORGE!" : "TAKE!",
+                    isHj ? ColOrange : ColGold, ColInk, _btnStyle, false, 4f, 5f, hover, pressed);
+
+                if (GUI.Button(r, GUIContent.none, _invisibleBtnStyle))
+                {
+                    _gm.SelectDraftChoice(i);
+                }
+            }
+        }
+
+        // =====================================================================
+        // 4. PAUSE MODAL (Controls + 2-Line Keybind Cheat-Sheet)
+        // =====================================================================
         private void DrawPauseModal()
         {
             float w = Screen.width, h = Screen.height;
-            DrawRect(new Rect(0, 0, w, h), new Color(0.03f, 0.04f, 0.08f, 0.78f));
+            DrawRect(new Rect(0, 0, w, h), ColBackdrop);
 
-            float boxW = Mathf.Min(560f, w - 40f);
-            float boxH = 380f;
+            float boxW = Mathf.Min(450f, w - 36f);
+            float boxH = 342f;
             float bx = (w - boxW) * 0.5f;
             float by = (h - boxH) * 0.5f;
 
-            DrawRect(new Rect(bx, by, boxW, boxH), new Color(0.09f, 0.11f, 0.17f, 0.98f));
-            DrawRect(new Rect(bx, by, boxW, 8f), new Color(1.00f, 0.78f, 0.22f));
+            DrawChunkyBox(new Rect(bx, by, boxW, boxH), ColCream, 4f, 6f);
+            DrawRect(new Rect(bx + 4f, by + 4f, boxW - 8f, 12f), ColGold);
+            DrawRect(new Rect(bx + 4f, by + 16f, boxW - 8f, 3f), ColInk);
 
-            GUI.Label(new Rect(bx, by + 16f, boxW, 40f), "PAUSED", _titleStyle);
-            GUI.Label(new Rect(bx + 20f, by + 62f, boxW - 40f, 22f),
-                "CONTROLS (Unlimited Ammo — Fire-Rate / Cooldown Only)", _hintStyle);
+            DrawOutlinedLabel(new Rect(bx, by + 24f, boxW, 42f), "PAUSED", _headerStyle, ColGold, ColInk, 3);
 
+            // Primary action buttons: RESUME, RESTART, MENU
+            float pad = 22f;
+            float innerW = boxW - pad * 2f;
+            if (DrawChunkyButton(new Rect(bx + pad, by + 76f, innerW, 46f), "RESUME", ColGreen, ColInk, _btnBigStyle))
+            {
+                _gm.TogglePause();
+            }
+
+            float halfW = (innerW - 12f) * 0.5f;
+            if (DrawChunkyButton(new Rect(bx + pad, by + 132f, halfW, 40f), "RESTART", ColGold, ColInk, _btnStyle))
+            {
+                _gm.StartRun(_gm.SelectedCharacter);
+            }
+            if (DrawChunkyButton(new Rect(bx + pad + halfW + 12f, by + 132f, halfW, 40f), "MENU", ColRed, Color.white, _btnStyle, true))
+            {
+                _gm.ReturnToCharacterSelect();
+            }
+
+            // Compact Control Toggle Row
             bool isAuto = _gm.AimMode == AimControlMode.Auto;
-            float halfBtnW = (boxW - 52f) * 0.5f;
-            Rect autoR = new Rect(bx + 20f, by + 90f, halfBtnW, 38f);
-            Rect manualR = new Rect(autoR.xMax + 12f, by + 90f, halfBtnW, 38f);
+            bool showCone = _gm.Database != null && _gm.Database.Controls != null && _gm.Database.Controls.showAutoCone;
+            float thirdW = (innerW - 16f) / 3f;
+            float togY = by + 186f;
 
-            if (isAuto) DrawRect(new Rect(autoR.x - 2f, autoR.y - 2f, autoR.width + 4f, autoR.height + 4f), new Color(0.28f, 0.94f, 1.00f));
-            if (GUI.Button(autoR, isAuto ? "★ AUTO AIM (180° cone)" : "AUTO AIM (180° cone)"))
+            if (DrawChunkyButton(new Rect(bx + pad, togY, thirdW, 36f),
+                isAuto ? "AIM: AUTO" : "AIM: MANUAL", isAuto ? ColCyan : ColOrange, ColInk, _btnSmallStyle))
             {
-                _gm.SetAimMode(AimControlMode.Auto, showToast: true, persist: true);
+                _gm.ToggleAimMode();
             }
-
-            if (!isAuto) DrawRect(new Rect(manualR.x - 2f, manualR.y - 2f, manualR.width + 4f, manualR.height + 4f), new Color(1.00f, 0.78f, 0.22f));
-            if (GUI.Button(manualR, !isAuto ? "★ MANUAL TWIN-STICK" : "MANUAL TWIN-STICK"))
-            {
-                _gm.SetAimMode(AimControlMode.Manual, showToast: true, persist: true);
-            }
-
-            Rect afR = new Rect(bx + 20f, by + 138f, halfBtnW, 34f);
-            if (_gm.ManualAutoFire) DrawRect(new Rect(afR.x - 2f, afR.y - 2f, afR.width + 4f, afR.height + 4f), new Color(0.32f, 0.96f, 0.56f));
-            if (GUI.Button(afR, _gm.ManualAutoFire ? "Manual Auto-Fire: ON [Y]" : "Manual Auto-Fire: OFF [Y]"))
+            if (DrawChunkyButton(new Rect(bx + pad + thirdW + 8f, togY, thirdW, 36f),
+                _gm.ManualAutoFire ? "AUTO-FIRE: ON" : "AUTO-FIRE: OFF",
+                _gm.ManualAutoFire ? ColGreen : ColCreamWarm, ColInk, _btnSmallStyle))
             {
                 _gm.ToggleManualAutoFire();
             }
-
-            bool showCone = _gm.Database != null && _gm.Database.Controls != null && _gm.Database.Controls.showAutoCone;
-            Rect coneR = new Rect(afR.xMax + 12f, by + 138f, halfBtnW, 34f);
-            if (GUI.Button(coneR, showCone ? "180° Cone Visual: ON" : "180° Cone Visual: OFF"))
+            if (DrawChunkyButton(new Rect(bx + pad + (thirdW + 8f) * 2f, togY, thirdW, 36f),
+                showCone ? "CONE: ON" : "CONE: OFF",
+                showCone ? ColCyan : ColCreamWarm, ColInk, _btnSmallStyle))
             {
                 if (_gm.Database != null && _gm.Database.Controls != null)
                 {
@@ -752,125 +992,364 @@ namespace LetThemEat.UI
                 }
             }
 
-            DrawRect(new Rect(bx + 20f, by + 186f, boxW - 40f, 118f), new Color(0.06f, 0.08f, 0.12f, 0.92f));
-            GUI.Label(new Rect(bx + 30f, by + 194f, boxW - 60f, 102f),
-                "KEYBOARD & MOUSE:\n" +
-                "  WASD Move • Mouse/Arrows Aim • LMB Fire (overrides Auto Aim)\n" +
-                "  [T] Toggle Auto/Manual • [Y] Toggle Manual Auto-Fire • [F] Segway/Door • [Space] Hop • [Shift] Slide\n" +
-                "XBOX CONTROLLER:\n" +
-                "  LS Move • RS Aim • RT Fire • A Hop • B Slide • X Interact • Y Auto-Fire • Back Mode • LB/RB Cam • Start Pause",
-                _smallStyle);
-
-            if (GUI.Button(new Rect(bx + 20f, by + boxH - 54f, halfBtnW, 38f), "RESUME (Esc / Start)"))
-            {
-                _gm.TogglePause();
-            }
-            if (GUI.Button(new Rect(bx + 32f + halfBtnW, by + boxH - 54f, halfBtnW, 38f), "CHARACTER SELECT"))
-            {
-                _gm.ReturnToCharacterSelect();
-            }
+            // Tiny 2-line keybind cheat-sheet (moved here OFF the HUD!)
+            Rect keyBox = new Rect(bx + pad, by + 238f, innerW, 80f);
+            DrawChunkyBox(keyBox, ColSocket, 3f, 3f, 1f, false);
+            DrawInkLabel(new Rect(keyBox.x + 8f, keyBox.y + 8f, keyBox.width - 16f, 64f),
+                "WASD / LS Move  \u2022  Mouse / RS Aim  \u2022  LMB / RT Fire  \u2022  Space Hop  \u2022  Shift Slide\n" +
+                "[F] Segway & Doors  \u2022  [T] Aim Mode  \u2022  [Y] Auto-Fire  \u2022  [Esc] Pause",
+                _smallCenterStyle, ColCream);
         }
 
-        private void DrawDraftModal()
-        {
-            float w = Screen.width, h = Screen.height;
-            DrawRect(new Rect(0, 0, w, h), new Color(0.03f, 0.04f, 0.08f, 0.80f));
-            GUI.Label(new Rect(0, h * 0.10f, w, 40), _gm.DraftHeader, _titleStyle);
-            GUI.Label(new Rect(0, h * 0.10f + 40f, w, 24),
-                $"WEAPONS {_gm.Stats.Weapons.Count}/{RunStats.MaxWeaponSlots}   •   ITEMS {_gm.Stats.EquippedItems.Count}/{RunStats.MaxItemSlots}",
-                _centerStyle);
-
-            int n = _gm.ActiveChoices.Count;
-            float cardW = 272f, cardH = 280f;
-            float totalW = n * cardW + (n - 1) * 18f;
-            float startX = (w - totalW) * 0.5f;
-            float startY = h * 0.24f;
-
-            for (int i = 0; i < n; i++)
-            {
-                var c = _gm.ActiveChoices[i];
-                bool isHj = c.Kind == DraftCardKind.HackJobEvolution;
-                Color rarCol = RarityColors.GetColor(c.Rarity);
-                string rarLabel = RarityColors.GetLabel(c.Rarity);
-                Rect r = new Rect(startX + i * (cardW + 18f), startY, cardW, cardH);
-
-                DrawRect(r, isHj ? new Color(0.24f, 0.13f, 0.05f, 0.98f) : new Color(0.11f, 0.13f, 0.20f, 0.97f));
-                DrawRect(new Rect(r.x, r.y, r.width, isHj ? 12f : 9f), isHj ? c.AccentColor : rarCol);
-
-                // Cheeky rarity pill in top-right corner of card
-                Rect pill = new Rect(r.xMax - 84f, r.y + 16f, 74f, 20f);
-                DrawRect(pill, new Color(rarCol.r * 0.22f, rarCol.g * 0.22f, rarCol.b * 0.22f, 0.95f));
-                Color prevContent = GUI.contentColor;
-                GUI.contentColor = rarCol;
-                GUI.Label(pill, rarLabel, _rarityPillStyle);
-                GUI.contentColor = prevContent;
-
-                GUI.Label(new Rect(r.x + 12, r.y + 16, r.width - 102, 24), $"[{i + 1}] {c.Subtitle}", isHj ? _hintStyle : _smallStyle);
-
-                float titleY = r.y + 46;
-                if (c.HasItemIcon)
-                {
-                    GUI.DrawTexture(new Rect(r.x + 12, titleY, 48, 48), IconGenerator.GetItemIcon(c.ItemId));
-                    GUI.Label(new Rect(r.x + 68, titleY, r.width - 80, 48), c.Title, _boldStyle);
-                }
-                else
-                {
-                    GUI.Label(new Rect(r.x + 12, titleY, r.width - 24, 42), c.Title, _boldStyle);
-                }
-
-                GUI.Label(new Rect(r.x + 12, r.y + 102, r.width - 24, 72), c.Description, _smallStyle);
-
-                if (!string.IsNullOrEmpty(c.RecipeHint))
-                {
-                    DrawRect(new Rect(r.x + 10, r.y + 178, r.width - 20, 40), new Color(0.06f, 0.07f, 0.12f, 0.92f));
-                    GUI.Label(new Rect(r.x + 14, r.y + 181, r.width - 28, 34), c.RecipeHint, _hintStyle);
-                }
-
-                string btnTxt = isHj ? $"FORGE HACKJOB! ({i + 1})" : $"SERVE IT UP ({i + 1})";
-                if (GUI.Button(new Rect(r.x + 16, r.y + r.height - 44, r.width - 32, 32), btnTxt))
-                {
-                    _gm.SelectDraftChoice(i);
-                }
-            }
-        }
-
+        // =====================================================================
+        // 5. GAME OVER MODAL
+        // =====================================================================
         private void DrawGameOver()
         {
             float w = Screen.width, h = Screen.height;
-            DrawRect(new Rect(0, 0, w, h), new Color(0.08f, 0.02f, 0.04f, 0.85f));
+            DrawRect(new Rect(0, 0, w, h), ColOverDim);
+
             var s = _gm.Stats;
+            int mins = s != null ? Mathf.FloorToInt(s.ElapsedTime / 60f) : 0;
+            int secs = s != null ? Mathf.FloorToInt(s.ElapsedTime % 60f) : 0;
+            int kills = s != null ? s.Kills : 0;
+            int level = s != null ? s.Level : 1;
 
-            GUI.Label(new Rect(0, h * 0.22f, w, 48), "BUFFET CLOSED!", _titleStyle);
-            GUI.Label(new Rect(0, h * 0.34f, w, 130),
-                $"Survivor: {s.Character.displayName}  |  Mall #{_gm.MallSeed}\n" +
-                $"Zombies Fed Lead: {s.Kills}   |   Minibosses Slain: {s.MinibossKills}\n" +
-                $"Level Reached: {s.Level}   |   HackJobs Forged: {s.HackJobsForged}   |   Crates: {s.ChestsOpened}   |   Snacks: {s.TotalPickupsCollected}",
-                _centerStyle);
+            float boxW = Mathf.Min(520f, w - 36f);
+            float boxH = 320f;
+            float bx = (w - boxW) * 0.5f;
+            float by = (h - boxH) * 0.5f;
 
-            if (GUI.Button(new Rect(w * 0.5f - 210, h * 0.58f, 195, 44), "PLAY NEW MALL"))
+            DrawChunkyBox(new Rect(bx, by, boxW, boxH), ColCream, 4f, 7f);
+            DrawRect(new Rect(bx + 4f, by + 4f, boxW - 8f, 12f), ColRed);
+            DrawRect(new Rect(bx + 4f, by + 16f, boxW - 8f, 3f), ColInk);
+
+            DrawOutlinedLabel(new Rect(bx, by + 24f, boxW, 50f), "OVERRUN!", _headerStyle, ColRed, ColInk, 3);
+
+            // 4 chunky stat tiles (Time, Kills, Level, Seed)
+            float pad = 22f;
+            float tileGap = 10f;
+            float tileW = (boxW - pad * 2f - tileGap * 3f) * 0.25f;
+            float tileY = by + 94f;
+            float tileH = 114f;
+
+            DrawStatTile(new Rect(bx + pad, tileY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap), tileY, tileW, tileH), "KILLS", $"{kills}", ColRed);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, tileY, tileW, tileH), "LEVEL", $"LV {level}", ColGreen);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, tileY, tileW, tileH), "MALL", $"#{_gm.MallSeed}", ColGold);
+
+            // AGAIN! / MENU buttons
+            float btnW = (boxW - pad * 2f - 14f) * 0.5f;
+            float btnY = by + boxH - 72f;
+            if (DrawChunkyButton(new Rect(bx + pad, btnY, btnW, 48f), "AGAIN!", ColGold, ColInk, _btnBigStyle))
             {
                 _gm.RerollMallSeed();
                 _gm.StartRun(_gm.SelectedCharacter);
             }
-            if (GUI.Button(new Rect(w * 0.5f + 15, h * 0.58f, 195, 44), "CHARACTER SELECT"))
+            if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, 48f), "MENU", ColCreamWarm, ColInk, _btnBigStyle))
             {
                 _gm.ReturnToCharacterSelect();
             }
         }
 
-        private void DrawBar(Rect r, float pct, Color fill, string label)
+        private void DrawStatTile(Rect r, string label, string value, Color accent)
         {
-            DrawRect(r, new Color(0.16f, 0.18f, 0.24f, 1f));
-            DrawRect(new Rect(r.x, r.y, r.width * Mathf.Clamp01(pct), r.height), fill);
-            GUI.Label(new Rect(r.x + 6, r.y - 1, r.width - 12, r.height + 2), label, _smallStyle);
+            DrawChunkyBox(r, ColSocket, 4f, 4f, 1f, false);
+            DrawRect(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 24f), accent);
+            DrawRect(new Rect(r.x + 4f, r.y + 28f, r.width - 8f, 3f), ColInk);
+            DrawInkLabel(new Rect(r.x + 4f, r.y + 5f, r.width - 8f, 22f), label, _microBadgeStyle, ColInk);
+            DrawOutlinedLabel(new Rect(r.x + 4f, r.y + 38f, r.width - 8f, r.height - 46f), value, _statValStyle, ColCream, ColInk, 2);
+        }
+
+        // =====================================================================
+        // 6. SHORT TEXT & ICON HELPERS
+        // =====================================================================
+        private static string GetShortCharacterQuirk(CharacterData c)
+        {
+            if (c == null) return "";
+            switch (c.id)
+            {
+                case CharacterId.ChefBuck:      return "Fast fire & heavy knockback";
+                case CharacterId.SargeantSlaw:  return "Tanky armor & riot blast";
+                case CharacterId.VexSixShooter: return "High crit & big crits";
+                case CharacterId.SkaterTina:    return "More speed = more damage";
+                default:                        return c.uniqueBuffName ?? "";
+            }
+        }
+
+        private string ResolveShortDraftHeader()
+        {
+            if (_gm.ActiveChoices != null)
+            {
+                for (int i = 0; i < _gm.ActiveChoices.Count; i++)
+                {
+                    if (_gm.ActiveChoices[i].Kind == DraftCardKind.HackJobEvolution)
+                        return "HACKJOB!";
+                }
+            }
+            string raw = _gm.DraftHeader ?? "";
+            if (raw.IndexOf("CRATE", System.StringComparison.OrdinalIgnoreCase) >= 0 ||
+                raw.IndexOf("CHEST", System.StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return "CRATE!";
+            }
+            return "LEVEL UP!";
+        }
+
+        private Texture2D ResolveDraftIcon(DraftChoice c)
+        {
+            if (c.HasItemIcon)
+                return IconGenerator.GetItemIcon(c.ItemId);
+            if (c.Kind == DraftCardKind.NewWeapon || c.Kind == DraftCardKind.UpgradeWeapon)
+                return IconGenerator.GetWeaponIcon(c.WeaponId, false);
+            if (c.Kind == DraftCardKind.StatTome)
+                return IconGenerator.GetTomeIcon(c.TomeId);
+            return IconGenerator.GetWeaponIcon(c.WeaponId, false);
+        }
+
+        private string GetShortDraftLine(DraftChoice c)
+        {
+            float mult = RarityColors.GetMultiplier(c.Rarity);
+            switch (c.Kind)
+            {
+                case DraftCardKind.HackJobEvolution:
+                {
+                    var recipe = _gm.Database != null ? _gm.Database.GetHackJobForWeapon(c.WeaponId) : null;
+                    if (recipe != null)
+                    {
+                        var w = _gm.Database.GetWeapon(recipe.weaponId);
+                        var cat = _gm.Database.GetItem(recipe.catalystItemId);
+                        if (w != null && cat != null)
+                            return $"{w.displayName.ToUpper()} + {cat.displayName.ToUpper()}";
+                    }
+                    return "HACKJOB EVOLUTION!";
+                }
+
+                case DraftCardKind.NewWeapon:
+                    switch (c.WeaponId)
+                    {
+                        case WeaponId.Shotgun:         return "6-Pellet Buckshot Cone";
+                        case WeaponId.Pistol:          return "Fast Headshot Sidearm";
+                        case WeaponId.BrassKnuckles:   return "Heavy Melee Punch Arc";
+                        case WeaponId.Sniper:          return "Piercing Bolt Rifle";
+                        case WeaponId.AR:              return "Full-Auto Hallway Rifle";
+                        case WeaponId.SMG:             return "Rapid Bullet Hose";
+                        case WeaponId.GrenadeLauncher: return "Explosive Blast Shells";
+                        case WeaponId.FlameThrower:    return "Close-Range Fire Cone";
+                        case WeaponId.ChastityBelt:    return "Orbiting Knockback Aura";
+                        default:                       return "New Weapon";
+                    }
+
+                case DraftCardKind.UpgradeWeapon:
+                    return $"+{Mathf.RoundToInt(mult * 18f)}% DMG & FIRE RATE";
+
+                case DraftCardKind.PassiveItem:
+                case DraftCardKind.UpgradeItem:
+                    switch (c.ItemId)
+                    {
+                        case ItemId.SilverSpraypaint:   return $"+{Mathf.RoundToInt(mult * 12f)}% DMG (Shotgun HJ)";
+                        case ItemId.Gunpowder:          return $"+{Mathf.RoundToInt(mult * 14f)}% Blast (Pistol HJ)";
+                        case ItemId.ExtraFinger:        return $"+{Mathf.RoundToInt(mult * 10f)}% Fire Rate (Sniper HJ)";
+                        case ItemId.RedHat:             return $"+{Mathf.RoundToInt(mult * 8f)}% Crit (AR HJ)";
+                        case ItemId.Bong:               return $"+{Mathf.RoundToInt(mult * 15f)} HP (SMG HJ)";
+                        case ItemId.BlackwaterContract: return $"+{Mathf.RoundToInt(mult * 14f)}% Elite DMG (GL HJ)";
+                        case ItemId.Vacuum:             return $"+{Mathf.RoundToInt(mult * 25f)}% Magnet (Flame HJ)";
+                        case ItemId.BedBugs:            return $"+{Mathf.RoundToInt(mult * 10f)} Thorns (Belt HJ)";
+                        case ItemId.GunsTrikimbo:       return "3rd Gut Arm (Knuckles HJ)";
+                        case ItemId.EnergySlushie:      return $"+{Mathf.RoundToInt(mult * 12f)}% Attack Speed";
+                        case ItemId.CouponBook:         return $"+{Mathf.RoundToInt(mult * 18f)}% Luck & Drops";
+                        case ItemId.BerryBlastSmoothie: return $"+{Mathf.RoundToInt(mult * 22f)} Max HP";
+                        case ItemId.NitroCartWheels:    return $"+{Mathf.RoundToInt(mult * 10f)}% Move Speed";
+                        case ItemId.GoldenBuffet:       return $"+{Mathf.RoundToInt(mult * 18f)}% XP Gain";
+                        case ItemId.VipMallPass:        return "+2 Instant Levels!";
+                        case ItemId.HunkySuit:          return "Armor + Passive HP Regen";
+                        case ItemId.NanoTech:           return "Recharging Energy Shield";
+                        case ItemId.GodsGift:           return "Armed Diaper Baby Ally!";
+                        case ItemId.GunsGoro:           return "4-Armed Quad Gunfire!";
+                        default:                        return $"{mult:0.0}x Boost";
+                    }
+
+                case DraftCardKind.StatTome:
+                    return $"+{Mathf.RoundToInt(mult * 15f)}% STAT BOOST";
+
+                default:
+                    return c.Subtitle ?? "";
+            }
+        }
+
+        // =====================================================================
+        // 7. CRISP COMIC-ARCADE IMGUI DRAWING PRIMITIVES
+        // =====================================================================
+        private void DrawChunkyBox(Rect r, Color fill, float borderWidth = 4f, float shadowY = 5f,
+            float alpha = 1f, bool innerHighlight = true)
+        {
+            // Hard offset comic drop-shadow
+            if (shadowY > 0.1f)
+            {
+                DrawRect(new Rect(r.x, r.y + shadowY, r.width, r.height), WithAlpha(ColInk, alpha));
+            }
+
+            // Solid thick #14121d ink outline
+            DrawRect(r, WithAlpha(ColInk, alpha));
+
+            // Inner flat saturated fill
+            Rect inner = new Rect(r.x + borderWidth, r.y + borderWidth,
+                Mathf.Max(0f, r.width - borderWidth * 2f), Mathf.Max(0f, r.height - borderWidth * 2f));
+            DrawRect(inner, WithAlpha(fill, alpha));
+
+            // 2px cartoon inner glossy top rim + subtle bottom bevel
+            if (innerHighlight && inner.height >= 6f && inner.width >= 6f)
+            {
+                DrawRect(new Rect(inner.x, inner.y, inner.width, 2f), new Color(1f, 1f, 1f, 0.32f * alpha));
+                DrawRect(new Rect(inner.x, inner.yMax - 2f, inner.width, 2f), new Color(0f, 0f, 0f, 0.14f * alpha));
+            }
+        }
+
+        private void DrawChunkyFramedBox(Rect r, Color fill, Color frameColor,
+            float inkWidth = 4f, float frameWidth = 3f, float shadowY = 5f, float alpha = 1f)
+        {
+            if (shadowY > 0.1f)
+            {
+                DrawRect(new Rect(r.x, r.y + shadowY, r.width, r.height), WithAlpha(ColInk, alpha));
+            }
+
+            // Outer thick #14121d ink outline
+            DrawRect(r, WithAlpha(ColInk, alpha));
+
+            // Saturated rarity/accent inner frame
+            Rect frameR = new Rect(r.x + inkWidth, r.y + inkWidth,
+                Mathf.Max(0f, r.width - inkWidth * 2f), Mathf.Max(0f, r.height - inkWidth * 2f));
+            DrawRect(frameR, WithAlpha(frameColor, alpha));
+
+            // Inner core fill
+            Rect inner = new Rect(frameR.x + frameWidth, frameR.y + frameWidth,
+                Mathf.Max(0f, frameR.width - frameWidth * 2f), Mathf.Max(0f, frameR.height - frameWidth * 2f));
+            DrawRect(inner, WithAlpha(fill, alpha));
+
+            // Subtle glossy top highlight on frame
+            if (frameR.height >= 6f && frameR.width >= 6f)
+            {
+                DrawRect(new Rect(frameR.x, frameR.y, frameR.width, 2f), new Color(1f, 1f, 1f, 0.34f * alpha));
+            }
+        }
+
+        private void DrawChunkyBar(Rect r, float pct, Color fill, string label = null,
+            GUIStyle labelStyle = null, Color? trackColor = null, float borderWidth = 4f, float shadowY = 5f)
+        {
+            // Hard offset shadow
+            if (shadowY > 0.1f)
+            {
+                DrawRect(new Rect(r.x, r.y + shadowY, r.width, r.height), ColInk);
+            }
+
+            // Thick #14121d ink outline
+            DrawRect(r, ColInk);
+
+            // Track socket
+            Rect inner = new Rect(r.x + borderWidth, r.y + borderWidth,
+                Mathf.Max(0f, r.width - borderWidth * 2f), Mathf.Max(0f, r.height - borderWidth * 2f));
+            DrawRect(inner, trackColor ?? ColSocket);
+
+            // Clamped bar fill + glossy comic highlight strip + bottom shade
+            float clamped = Mathf.Clamp01(pct);
+            float fillW = inner.width * clamped;
+            if (fillW > 0.5f && inner.height > 0.5f)
+            {
+                Rect fillR = new Rect(inner.x, inner.y, fillW, inner.height);
+                DrawRect(fillR, fill);
+
+                float shineH = Mathf.Max(2f, inner.height * 0.32f);
+                DrawRect(new Rect(fillR.x, fillR.y, fillR.width, shineH), new Color(1f, 1f, 1f, 0.34f));
+
+                float shadeH = Mathf.Max(2f, inner.height * 0.20f);
+                DrawRect(new Rect(fillR.x, fillR.yMax - shadeH, fillR.width, shadeH), new Color(0f, 0f, 0f, 0.18f));
+            }
+
+            if (!string.IsNullOrEmpty(label))
+            {
+                DrawOutlinedLabel(r, label, labelStyle ?? _barLabelStyle, Color.white, ColInk, 2);
+            }
+        }
+
+        private static bool IsPrimaryPointerHeld()
+        {
+            if (ControlInput.MouseFireHeld) return true;
+            return Event.current != null && Event.current.type == EventType.MouseDown && Event.current.button == 0;
+        }
+
+        private void DrawChunkyButtonVisual(Rect r, string text, Color fill, Color textColor,
+            GUIStyle style, bool outlinedText, float borderWidth, float shadowY, bool hover, bool pressed)
+        {
+            float pressOffset = pressed ? 3f : 0f;
+            float curShadow = pressed ? Mathf.Max(1f, shadowY - 3f) : shadowY;
+            Color curFill = hover ? Color.Lerp(fill, Color.white, 0.14f) : fill;
+
+            Rect drawR = new Rect(r.x, r.y + pressOffset, r.width, r.height);
+            DrawChunkyBox(drawR, curFill, borderWidth, curShadow);
+
+            GUIStyle st = style ?? _btnStyle;
+            if (outlinedText)
+            {
+                DrawOutlinedLabel(drawR, text, st, textColor, ColInk, 2);
+            }
+            else
+            {
+                DrawInkLabel(drawR, text, st, textColor);
+            }
+        }
+
+        private bool DrawChunkyButton(Rect r, string text, Color fill, Color textColor,
+            GUIStyle style = null, bool outlinedText = false, float borderWidth = 4f, float shadowY = 5f)
+        {
+            bool hover = Event.current != null && r.Contains(Event.current.mousePosition);
+            bool pressed = hover && IsPrimaryPointerHeld();
+            DrawChunkyButtonVisual(r, text, fill, textColor, style, outlinedText, borderWidth, shadowY, hover, pressed);
+            return GUI.Button(r, GUIContent.none, _invisibleBtnStyle);
+        }
+
+        private void DrawOutlinedLabel(Rect r, string text, GUIStyle style, Color textColor,
+            Color outlineColor, int thickness = 2, float alpha = 1f)
+        {
+            Color prev = GUI.contentColor;
+
+            // Hard offset ink drop-shadow + crisp 8-way comic ink stroke
+            GUI.contentColor = WithAlpha(outlineColor, alpha);
+            GUI.Label(new Rect(r.x, r.y + thickness + 2, r.width, r.height), text, style);
+            GUI.Label(new Rect(r.x - thickness, r.y, r.width, r.height), text, style);
+            GUI.Label(new Rect(r.x + thickness, r.y, r.width, r.height), text, style);
+            GUI.Label(new Rect(r.x, r.y - thickness, r.width, r.height), text, style);
+            GUI.Label(new Rect(r.x, r.y + thickness, r.width, r.height), text, style);
+            GUI.Label(new Rect(r.x - thickness, r.y - thickness, r.width, r.height), text, style);
+            GUI.Label(new Rect(r.x + thickness, r.y - thickness, r.width, r.height), text, style);
+            GUI.Label(new Rect(r.x - thickness, r.y + thickness, r.width, r.height), text, style);
+            GUI.Label(new Rect(r.x + thickness, r.y + thickness, r.width, r.height), text, style);
+
+            // Foreground text
+            GUI.contentColor = WithAlpha(textColor, alpha);
+            GUI.Label(r, text, style);
+            GUI.contentColor = prev;
+        }
+
+        private void DrawInkLabel(Rect r, string text, GUIStyle style, Color color)
+        {
+            Color prev = GUI.contentColor;
+            GUI.contentColor = color;
+            GUI.Label(r, text, style);
+            GUI.contentColor = prev;
         }
 
         private void DrawRect(Rect r, Color c)
         {
+            if (r.width <= 0f || r.height <= 0f) return;
             Color prev = GUI.color;
             GUI.color = c;
             GUI.DrawTexture(r, _whiteTex);
             GUI.color = prev;
+        }
+
+        private static Color WithAlpha(Color c, float a)
+        {
+            return new Color(c.r, c.g, c.b, c.a * a);
         }
     }
 }

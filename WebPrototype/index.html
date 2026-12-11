@@ -3,226 +3,295 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>LET. THEM. EAT. — 3D 2-Story Mall Zombie Roguelite</title>
+  <title>DEAD MALL — 3D 2-Story Zombie Roguelite</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23141926'/%3E%3Ccircle cx='32' cy='32' r='22' fill='%23ffd038' stroke='%230c0f18' stroke-width='4'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%23e11d48' stroke-width='4'/%3E%3Cline x1='32' y1='6' x2='32' y2='58' stroke='%23e11d48' stroke-width='4'/%3E%3Cline x1='6' y1='32' x2='58' y2='32' stroke='%23e11d48' stroke-width='4'/%3E%3C/svg%3E" />
   <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
   <style>
+    :root {
+      --ink: #14121d;
+      --cream: #fff6dc;
+      --gold: #ffcf33;
+      --red: #ff4757;
+      --green: #4cd137;
+      --cyan: #25ccf7;
+      --socket: #221f33;
+    }
     * { box-sizing: border-box; user-select: none; -webkit-user-select: none; }
-    html, body { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background: #141926; font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif; }
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden;
+      background: #14121d;
+      font-family: "Fredoka", "Rubik", "Trebuchet MS", "Arial Rounded MT Bold", system-ui, sans-serif;
+    }
     #glCanvas, #fxCanvas { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
     #glCanvas.playing-cursor { cursor: crosshair; }
     #fxCanvas { pointer-events: none; }
-    .toon-card {
-      border: 3px solid #121520;
-      box-shadow: 0 6px 0 #0c0f18, 0 12px 24px rgba(0,0,0,0.45);
-      transition: transform 0.12s ease, box-shadow 0.12s ease;
+
+    /* Chunky comic-arcade containers & stickers */
+    .comic-box {
+      border: 4px solid #14121d;
+      box-shadow: 0 5px 0 #14121d;
     }
-    .toon-card:hover {
+    .comic-box-lg {
+      border: 4px solid #14121d;
+      box-shadow: 0 7px 0 #14121d;
+    }
+    .comic-pill {
+      border: 4px solid #14121d;
+      box-shadow: 0 5px 0 #14121d;
+      border-radius: 9999px;
+    }
+    .comic-card {
+      border: 4px solid #14121d;
+      box-shadow: 0 6px 0 #14121d;
+      transition: transform 0.1s ease, box-shadow 0.1s ease;
+    }
+    .comic-card:hover {
       transform: translateY(-3px);
-      box-shadow: 0 9px 0 #0c0f18, 0 16px 28px rgba(0,0,0,0.55);
+      box-shadow: 0 9px 0 #14121d;
     }
-    .hackjob-card {
-      border: 3px solid #ffd038 !important;
-      box-shadow: 0 0 24px rgba(255, 168, 30, 0.55), 0 6px 0 #451a03, 0 14px 28px rgba(0,0,0,0.6);
-      animation: hackPulse 1.4s ease-in-out infinite alternate;
+    .comic-card:active {
+      transform: translateY(3px);
+      box-shadow: 0 3px 0 #14121d;
     }
-    @keyframes hackPulse {
-      from { box-shadow: 0 0 18px rgba(255, 190, 36, 0.5), 0 6px 0 #451a03; }
-      to   { box-shadow: 0 0 34px rgba(255, 110, 20, 0.85), 0 6px 0 #451a03; }
-    }
-    .toon-btn {
-      border: 3px solid #121520;
-      box-shadow: 0 4px 0 #0c0f18;
+    .comic-btn {
+      border: 4px solid #14121d;
+      box-shadow: 0 5px 0 #14121d;
       transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
-    .toon-btn:hover { transform: translateY(-2px); box-shadow: 0 6px 0 #0c0f18; }
-    .toon-btn:active { transform: translateY(2px); box-shadow: 0 2px 0 #0c0f18; }
-    .title-outline {
-      text-shadow: 0 4px 0 #121520, -2px -2px 0 #121520, 2px -2px 0 #121520, -2px 2px 0 #121520, 2px 2px 0 #121520;
+    .comic-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 7px 0 #14121d;
+    }
+    .comic-btn:active {
+      transform: translateY(3px);
+      box-shadow: 0 2px 0 #14121d;
+    }
+    .comic-slot {
+      border: 4px solid #14121d;
+      box-shadow: 0 4px 0 #14121d;
+    }
+    .comic-socket {
+      background: #221f33;
+      border: 4px solid #14121d;
+      box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.48), 0 4px 0 #14121d;
+    }
+    .comic-bar {
+      border: 4px solid #14121d;
+      box-shadow: 0 5px 0 #14121d;
+      background: #221f33;
+      position: relative;
+      overflow: hidden;
+    }
+    .comic-bar-fill {
+      position: relative;
+      height: 100%;
+      transition: width 0.09s ease-out;
+    }
+    .comic-bar-fill::after {
+      content: "";
+      position: absolute;
+      top: 2px;
+      left: 5px;
+      right: 5px;
+      height: 36%;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.36);
+      pointer-events: none;
+    }
+    .hackjob-card {
+      background: #ffe885 !important;
+      animation: hackPop 0.9s ease-in-out infinite alternate;
+    }
+    @keyframes hackPop {
+      from { transform: translateY(0px); }
+      to   { transform: translateY(-4px); }
+    }
+    .comic-title {
+      -webkit-text-stroke: 3.5px #14121d;
+      paint-order: stroke fill;
+      text-shadow:
+        0 6px 0 #14121d,
+        -3px -3px 0 #14121d,
+        3px -3px 0 #14121d,
+        -3px 3px 0 #14121d,
+        3px 3px 0 #14121d;
+    }
+    .comic-stroke {
+      -webkit-text-stroke: 1.5px #14121d;
+      paint-order: stroke fill;
+      text-shadow:
+        0 2px 0 #14121d,
+        -1.5px -1.5px 0 #14121d,
+        1.5px -1.5px 0 #14121d,
+        -1.5px 1.5px 0 #14121d,
+        1.5px 1.5px 0 #14121d;
+    }
+    .all-doors-slam {
+      border: 6px solid #14121d;
+      box-shadow: 0 10px 0 #14121d;
+      animation: allDoorsSlam 0.32s cubic-bezier(.16, 1.28, .3, 1) forwards;
+    }
+    @keyframes allDoorsSlam {
+      0%   { transform: scale(1.75) rotate(-6deg); opacity: 0; }
+      65%  { transform: scale(0.95) rotate(-1.5deg); opacity: 1; }
+      100% { transform: scale(1.0) rotate(-2deg); opacity: 1; }
     }
     .icon-svg svg { width: 100%; height: 100%; display: block; }
   </style>
 </head>
-<body class="bg-[#141926] text-white">
+<body class="bg-[#14121d] text-[#14121d]">
   <canvas id="glCanvas"></canvas>
   <canvas id="fxCanvas"></canvas>
 
-  <!-- GAMEPLAY HUD -->
+  <!-- MINIMAL CHUNKY GAMEPLAY HUD -->
   <div id="hudLayer" class="fixed inset-0 pointer-events-none hidden z-10">
-    <!-- Top Left: Survivor, HP, XP, Kills -->
-    <div class="absolute top-3 left-3 w-72 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl p-3 shadow-xl pointer-events-auto">
-      <div class="flex items-center justify-between mb-1.5">
-        <div class="flex items-center gap-2">
-          <span id="hudCharBadge" class="w-3.5 h-3.5 rounded-full inline-block border border-white/60"></span>
-          <span id="hudCharName" class="font-black text-sm tracking-wide">CHEF BUCK</span>
+    <!-- Top Left: Vitals Stack (HP + contextual Shield, XP + LV badge, contextual Segway) -->
+    <div class="absolute top-4 left-4 w-56 flex flex-col gap-2">
+      <!-- HP Bar + Contextual NanoTech Shield Strip -->
+      <div class="flex flex-col">
+        <div class="comic-bar h-8 rounded-2xl">
+          <div id="hudHpFill" class="comic-bar-fill bg-[#ff4757]" style="width:100%"></div>
+          <div id="hudHpText" class="absolute inset-0 flex items-center justify-center text-sm font-black tracking-wide text-white comic-stroke tabular-nums">130/130</div>
         </div>
-        <span id="hudLevel" class="text-xs font-black px-2 py-0.5 rounded-md bg-amber-400 text-slate-950">LV 1</span>
-      </div>
-      <!-- HP Bar (+ NanoTech Shield Overlay) -->
-      <div class="relative h-5 bg-slate-900 rounded-md overflow-hidden border border-slate-700 mb-1.5">
-        <div id="hudHpFill" class="h-full bg-gradient-to-r from-rose-500 to-red-400 transition-all duration-100" style="width:100%"></div>
-        <div id="hudShieldFill" class="absolute inset-y-0 left-0 bg-gradient-to-r from-cyan-400/75 to-sky-300/75 border-r-2 border-cyan-100 transition-all duration-100 hidden" style="width:0%"></div>
-        <div id="hudHpText" class="absolute inset-0 flex items-center justify-center text-[11px] font-black drop-shadow">125 / 125 HP</div>
-      </div>
-      <!-- XP Bar -->
-      <div class="relative h-3.5 bg-slate-900 rounded-md overflow-hidden border border-slate-700 mb-2">
-        <div id="hudXpFill" class="h-full bg-gradient-to-r from-emerald-400 to-cyan-300 transition-all duration-100" style="width:0%"></div>
-        <div id="hudXpText" class="absolute inset-0 flex items-center justify-center text-[10px] font-bold text-white drop-shadow">0 / 22 XP</div>
-      </div>
-      <!-- Mounted Mall Cop Segway Battery Bar (hidden on foot) -->
-      <div id="hudSegwayWrap" class="hidden mb-2 bg-slate-900/90 border border-amber-400/70 rounded-lg px-2 py-1.5">
-        <div class="flex items-center justify-between text-[10px] font-black mb-1">
-          <span class="text-amber-300 tracking-wide">🔋 SEGWAY <span id="hudSegwayPct" class="tabular-nums text-emerald-300">100%</span></span>
-          <span class="text-[9px] px-1.5 py-0.5 rounded bg-sky-500/20 border border-sky-400/50 text-sky-200">1.85× SPD • [F] PARK</span>
-        </div>
-        <div class="relative h-2.5 bg-slate-950 rounded-full overflow-hidden border border-slate-700">
-          <div id="hudSegwayFill" class="h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-75" style="width:100%"></div>
+        <div id="hudShieldWrap" class="hidden -mt-1.5 mx-1.5 h-3.5 rounded-full border-[3px] border-[#14121d] bg-[#162738] shadow-[0_3px_0_#14121d] overflow-hidden">
+          <div id="hudShieldFill" class="comic-bar-fill bg-[#25ccf7]" style="width:0%"></div>
         </div>
       </div>
-      <div class="grid grid-cols-3 gap-1.5 text-center">
-        <div class="bg-slate-900/80 rounded-lg py-1 px-1">
-          <div class="text-[10px] text-slate-400 font-bold">FED LEAD</div>
-          <div id="hudKills" class="text-sm font-black text-amber-300 tabular-nums">0</div>
+
+      <!-- XP Bar with overlapping chunky LV pill -->
+      <div class="relative flex items-center pl-7">
+        <span id="hudLevel" class="absolute left-0 z-10 px-2.5 py-0.5 rounded-full bg-[#ffcf33] text-[#14121d] border-[4px] border-[#14121d] shadow-[0_4px_0_#14121d] text-xs font-black tracking-wide tabular-nums whitespace-nowrap">LV 1</span>
+        <div class="comic-bar h-5 w-full rounded-full">
+          <div id="hudXpFill" class="comic-bar-fill bg-[#4cd137]" style="width:0%"></div>
         </div>
-        <div class="bg-slate-900/80 rounded-lg py-1 px-1">
-          <div class="text-[10px] text-slate-400 font-bold">ON SCREEN</div>
-          <div id="hudAlive" class="text-sm font-black text-emerald-300 tabular-nums">0</div>
+      </div>
+
+      <!-- Contextual Segway Battery Pill (hidden when unmounted) -->
+      <div id="hudSegwayWrap" class="hidden self-start inline-flex items-center gap-2 px-3 py-1 comic-pill bg-[#fff6dc]">
+        <span class="text-xs leading-none">🔋</span>
+        <div class="w-16 h-3 rounded-full border-[2.5px] border-[#14121d] bg-[#221f33] overflow-hidden">
+          <div id="hudSegwayFill" class="comic-bar-fill bg-[#4cd137]" style="width:100%"></div>
         </div>
-        <div class="bg-slate-900/80 rounded-lg py-1 px-1">
-          <div class="text-[10px] text-slate-400 font-bold">CRATES</div>
-          <div id="hudCrates" class="text-sm font-black text-cyan-300 tabular-nums">0</div>
-        </div>
+        <span id="hudSegwayPct" class="text-xs font-black text-[#14121d] tabular-nums">100%</span>
       </div>
     </div>
 
-    <!-- Top Center: Timer, Mall Seed, Doors Breached, Auto-Fire Toggle, SFX, Boss Bar -->
-    <div class="absolute top-3 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[680px] max-w-[94vw]">
-      <div class="flex flex-wrap items-center justify-center gap-2 bg-[#121726]/95 border-2 border-[#2a3452] rounded-full px-4 py-1.5 shadow-xl pointer-events-auto">
-        <span id="hudTimer" class="font-black text-base sm:text-lg tracking-wider tabular-nums text-amber-300">00:00</span>
-        <span class="text-slate-500">•</span>
-        <span id="hudSeedLabel" class="text-xs font-bold text-slate-300">MALL #1998</span>
-        <span id="hudDoorsBreached" class="text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 tabular-nums" title="Open Dead-End Double Glass Mall Doors with [F] for escalating horde challenge + bonus XP, Luck & Breach Crates!">DOORS BREACHED: 0/4</span>
-        <button id="btnAutoFire" class="text-[11px] font-black px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer" title="Toggle hands-free Auto-Fire toward aim reticle">AUTO-FIRE: OFF</button>
-        <button id="btnMute" class="text-[11px] font-bold px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer">SFX ON</button>
-        <button id="btnCallBoss" class="text-[11px] font-black px-2.5 py-0.5 rounded bg-rose-600 hover:bg-rose-500 text-white cursor-pointer" title="Summon a Miniboss immediately for a Golden Supply Crate!">BOSS NOW</button>
-      </div>
-
-      <!-- Miniboss HP Bar -->
-      <div id="bossBarWrap" class="hidden w-full max-w-[440px] bg-[#240a14]/95 border-2 border-rose-500 rounded-xl px-3 py-2 shadow-2xl">
+    <!-- Top Center: Contextual Boss HP Bar & Brief 1.8s Toast -->
+    <div class="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[380px] max-w-[78vw]">
+      <div id="bossBarWrap" class="hidden w-full bg-[#fff6dc] comic-box rounded-2xl px-3.5 py-2">
         <div class="flex justify-between items-center mb-1">
-          <span id="bossName" class="text-xs font-black tracking-wider text-rose-200 uppercase">BIG CHOMP</span>
-          <span id="bossHpText" class="text-xs font-bold text-amber-300 tabular-nums">500 HP</span>
+          <span id="bossName" class="text-xs font-black tracking-wider text-[#14121d] uppercase">BIG CHOMP</span>
+          <span id="bossHpText" class="text-xs font-black text-[#ff4757] tabular-nums">500 HP</span>
         </div>
-        <div class="h-3.5 bg-slate-950 rounded-full overflow-hidden border border-rose-700">
-          <div id="bossHpFill" class="h-full bg-gradient-to-r from-orange-500 via-rose-500 to-amber-400 transition-all duration-75" style="width:100%"></div>
+        <div class="h-4 rounded-full border-[3px] border-[#14121d] bg-[#221f33] overflow-hidden">
+          <div id="bossHpFill" class="comic-bar-fill bg-[#ff4757]" style="width:100%"></div>
         </div>
       </div>
 
-      <!-- Event Banner -->
-      <div id="bannerBox" class="hidden px-4 py-1.5 rounded-xl bg-amber-400 text-slate-950 font-black text-xs tracking-wide uppercase shadow-xl border-2 border-slate-950 text-center"></div>
+      <div id="bannerBox" class="hidden px-4 py-1.5 comic-pill bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase text-center"></div>
     </div>
 
-    <!-- Bottom Center: Clickable [F] Segway & Double Glass Door Interact Prompts -->
-    <div id="segwayPromptWrap" class="hidden absolute bottom-36 left-1/2 -translate-x-1/2 pointer-events-auto">
-      <button id="btnSegwayInteract" class="toon-btn cursor-pointer px-4 py-2 rounded-xl bg-gradient-to-r from-amber-300 via-yellow-300 to-sky-300 text-slate-950 font-black text-xs sm:text-sm tracking-wide uppercase shadow-2xl">
-        [F] RIDE SEGWAY (100%)
+    <!-- Top Right: Single Compact Score Pill + Chunky Minimap (no header/legend) -->
+    <div class="absolute top-4 right-4 flex flex-col items-end gap-2">
+      <div class="comic-pill bg-[#fff6dc] text-[#14121d] px-3.5 py-1 inline-flex items-center gap-2 text-sm font-black tabular-nums">
+        <span id="hudTimer">00:00</span>
+        <span class="opacity-35">·</span>
+        <span class="inline-flex items-center gap-1"><span class="text-[#ff4757]">☠</span><span id="hudKills">0</span></span>
+      </div>
+      <div class="comic-box rounded-2xl overflow-hidden bg-[#14121d]">
+        <canvas id="minimapCanvas" width="120" height="120" class="block w-[120px] h-[120px] bg-[#14121d]"></canvas>
+      </div>
+    </div>
+
+    <!-- Bottom Left: Compact Loadout Dock (2 Weapon Slots, 4 Item Slots, Contextual Pickups) -->
+    <div class="absolute bottom-4 left-4 flex flex-col gap-2">
+      <div id="hudWeapons" class="flex items-center gap-2"></div>
+      <div id="hudItems" class="flex items-center gap-1.5"></div>
+      <div id="hudPickups" class="hidden flex flex-wrap items-center gap-1.5 max-w-[340px]"></div>
+    </div>
+
+    <!-- Bottom Center: Contextual [F] Interact Sticker Pills -->
+    <div id="segwayPromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btnSegwayInteract" class="comic-btn cursor-pointer px-5 py-2 rounded-full bg-[#ffcf33] text-[#14121d] font-black text-sm tracking-wide uppercase">
+        [F] RIDE 100%
       </button>
     </div>
-    <div id="breachPromptWrap" class="hidden absolute bottom-24 left-1/2 -translate-x-1/2 pointer-events-auto">
-      <button id="btnBreachDoor" class="toon-btn cursor-pointer px-4 py-2 rounded-xl bg-gradient-to-r from-sky-500 via-cyan-400 to-amber-300 text-slate-950 font-black text-xs sm:text-sm tracking-wide uppercase shadow-2xl">
-        [F] BREACH GLASS DOORS — UNLEASH HORDE (+25% XP, +15% LUCK &amp; BREACH CRATE!)
+    <div id="breachPromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btnBreachDoor" class="comic-btn cursor-pointer px-5 py-2 rounded-full bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">
+        [F] BREACH
       </button>
     </div>
 
-    <!-- Top Right: 2-Story Procedural Mall Radar -->
-    <div class="absolute top-3 right-3 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl p-2 shadow-xl">
-      <div class="flex items-center justify-between gap-2 text-[10px] font-black text-slate-300 px-0.5 mb-1">
-        <span class="flex items-center gap-1.5">
-          <span>MALL RADAR</span>
-          <span id="hudFloorBadge" class="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-300 text-[9px] font-black">1F</span>
-        </span>
-        <span id="hudStoreAlert" class="text-cyan-300 truncate max-w-[105px]">ATRIUM</span>
+    <!-- Max-Difficulty 4-Door Impact Banner (ONLY unleashed when ALL 4 exterior doors are open!) -->
+    <div id="allDoorsBanner" class="hidden fixed inset-0 pointer-events-none flex items-center justify-center z-20 px-4">
+      <div class="all-doors-slam bg-[#ff4757] px-8 py-5 rounded-3xl max-w-[96vw]">
+        <div id="allDoorsBannerText" class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-[#ffcf33] comic-title text-center uppercase leading-none">
+          LET. THEM. EAT. LEEEEEADDDDD
+        </div>
       </div>
-      <canvas id="minimapCanvas" width="180" height="180" class="rounded-lg bg-[#0a0d16] block"></canvas>
-      <div class="grid grid-cols-2 gap-x-2 gap-y-0.5 text-[9px] text-slate-400 mt-1 px-0.5">
-        <span><span class="inline-block w-2 h-2 rounded-sm bg-cyan-400 mr-1"></span>Chest (1F/2F)</span>
-        <span><span class="inline-block w-2 h-2 rounded-sm bg-amber-400 mr-1"></span>Boss/Breach</span>
-        <span><span class="inline-block w-2 h-2 rounded-sm bg-rose-500 mr-1"></span>Risk Shrine</span>
-        <span><span class="inline-block w-2 h-2 rounded-sm bg-sky-200 mr-1"></span>Glass Doors</span>
-        <span><span class="inline-block w-2 h-2 rounded-full bg-yellow-300 mr-1"></span>Backrooms</span>
-        <span><span class="inline-block w-2 h-2 rounded-full bg-amber-300 border border-blue-900 mr-1"></span>Segway</span>
-        <span class="col-span-2"><span class="inline-block w-2.5 h-1.5 rounded-sm bg-amber-500 border border-amber-200 mr-1 align-middle"></span>Gated 3× Store</span>
-        <span class="col-span-2 text-lime-300 font-semibold"><span class="inline-block font-black text-lime-400 mr-1 leading-none">+</span>Food (Heal — Food Courts Only)</span>
-      </div>
-    </div>
-
-    <!-- Bottom Left: Equipped Weapons, Passive Items & Slot-Free Small Stackable Pickups -->
-    <div class="absolute bottom-3 left-3 flex flex-col gap-1.5 max-w-[74vw]">
-      <div id="hudWeapons" class="flex flex-wrap gap-1.5"></div>
-      <div id="hudItems" class="flex flex-wrap gap-1"></div>
-      <div id="hudPickups" class="flex flex-wrap gap-1"></div>
-    </div>
-
-    <!-- Bottom Right: Twin-Stick Controls Hint -->
-    <div class="absolute bottom-3 right-3 bg-[#121726]/95 border-2 border-[#2a3452] rounded-xl px-3 py-2 text-[11px] text-slate-300 shadow-xl hidden sm:block">
-      <div><span class="font-black text-amber-300">WASD</span> Move • <span class="font-black text-cyan-300">MOUSE + LMB</span> Aim &amp; Shoot (or <span class="font-black text-cyan-300">ARROWS</span>)</div>
-      <div><span class="font-black text-amber-300">SPACE</span> <span id="hudJumps">Hop</span> • <span class="font-black text-amber-300">SHIFT</span> Slide • <span class="font-black text-sky-300">F</span> Segway / Breach Doors • <span class="font-black text-amber-300">Q/E</span> Cam</div>
-      <div class="text-rose-300 font-semibold mt-0.5">Raid 2F Kiosks, Risk Shrines &amp; Glass Doors — forge Lv.3+ HACKJOBS!</div>
     </div>
   </div>
 
   <!-- CHARACTER SELECT / TITLE SCREEN -->
-  <div id="menuOverlay" class="fixed inset-0 z-20 flex flex-col items-center justify-center p-4 bg-slate-950/65 backdrop-blur-[2px] overflow-y-auto">
-    <div class="max-w-5xl w-full flex flex-col items-center">
-      <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs tracking-widest uppercase border-2 border-slate-950 mb-2">
-        2-Story Procedural Mall • Twin-Stick 3D Roguelite • 9 HackJob Evolutions
-      </div>
-      <h1 class="text-5xl sm:text-6xl font-black tracking-tight text-amber-300 title-outline text-center mb-1">
-        LET. THEM. EAT.
+  <div id="menuOverlay" class="fixed inset-0 z-20 flex flex-col items-center justify-center p-5 bg-[#14121d]/60 overflow-y-auto">
+    <div class="max-w-4xl w-full flex flex-col items-center">
+      <h1 class="text-5xl sm:text-7xl font-black tracking-tight text-[#ffcf33] comic-title text-center mb-6 leading-none uppercase">
+        DEAD MALL
       </h1>
-      <p class="text-sm sm:text-base font-bold text-slate-100 text-center max-w-2xl mb-5 drop-shadow">
-        They want brains. Serve 'em lead. Fight across a dusk-lit 2-story Woodfield-style shopping mall, ride criss-cross escalators, trigger SEARS-style Anchor Risk Shrines, and forge Lv.3+ weapons into explosive HACKJOB evolutions!
-      </p>
 
-      <!-- Character Grid -->
-      <div id="charGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3.5 w-full mb-5"></div>
+      <!-- 4 Chunky Character Cards -->
+      <div id="charGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 w-full mb-7"></div>
 
-      <!-- Action Row -->
-      <div class="flex flex-wrap items-center justify-center gap-3">
-        <button id="btnRerollMall" class="toon-btn cursor-pointer px-5 py-3 rounded-xl bg-slate-800 hover:bg-slate-700 text-cyan-300 font-black text-sm tracking-wide">
-          REROLL MALL #<span id="menuSeed">1998</span>
+      <!-- Clean Bottom Action Bar -->
+      <div class="flex flex-wrap items-center justify-center gap-4">
+        <button id="btnStartRun" class="comic-btn cursor-pointer px-11 py-3.5 rounded-2xl bg-[#ffcf33] text-[#14121d] font-black text-2xl tracking-wide uppercase">
+          PLAY!
         </button>
-        <button id="btnStartRun" class="toon-btn cursor-pointer px-8 py-3 rounded-xl bg-gradient-to-b from-amber-300 to-amber-500 text-slate-950 font-black text-base tracking-wide">
-          ENTER THE MALL &amp; SERVE LEAD!
+        <button id="btnRerollMall" class="comic-btn cursor-pointer px-5 py-3.5 rounded-2xl bg-[#fff6dc] text-[#14121d] font-black text-sm tracking-wide uppercase">
+          SEED #<span id="menuSeed">1998</span>
         </button>
       </div>
-      <p class="text-xs text-slate-300 mt-3 text-center">
-        WASD Move • Mouse Aim + Hold Left-Click (or Arrow Keys) to Shoot • Space Hop (Vault Fountain, Planters &amp; 2F Railings — watch the 2F drop!) • Shift Slide • Right-Drag / Q,E Camera
-      </p>
     </div>
   </div>
 
-  <!-- 3-CHOICE DRAFT MODAL (Level-Up, Store Chests, HackJobs & Boss Crates) -->
-  <div id="draftOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-4 bg-slate-950/78 backdrop-blur-sm">
-    <div class="max-w-5xl w-full flex flex-col items-center">
-      <div id="draftBadge" class="px-3 py-1 rounded-full bg-amber-400 text-slate-950 font-black text-xs tracking-widest uppercase border-2 border-slate-950 mb-2">
-        ORDER UP!
+  <!-- 3-CHOICE DRAFT MODAL (Level-Up, HackJobs & Crates) -->
+  <div id="draftOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/72">
+    <div class="max-w-4xl w-full flex flex-col items-center">
+      <h2 id="draftTitle" class="text-4xl sm:text-6xl font-black text-[#ffcf33] comic-title text-center mb-6 uppercase tracking-tight">LEVEL UP!</h2>
+      <div id="draftCards" class="grid grid-cols-1 sm:grid-cols-3 gap-5 w-full"></div>
+    </div>
+  </div>
+
+  <!-- PAUSE MENU (ESC) -->
+  <div id="pauseOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/68">
+    <div class="comic-box-lg bg-[#fff6dc] rounded-3xl p-6 max-w-md w-full text-center">
+      <h2 class="text-4xl font-black text-[#ffcf33] comic-title mb-5 tracking-wide uppercase">PAUSED</h2>
+      <div class="flex flex-col gap-3 mb-4">
+        <button id="btnResume" class="comic-btn cursor-pointer w-full py-3 rounded-2xl bg-[#4cd137] text-[#14121d] font-black text-lg tracking-wide uppercase">RESUME</button>
+        <div class="flex gap-3">
+          <button id="btnPauseRestart" class="comic-btn cursor-pointer flex-1 py-2.5 rounded-2xl bg-[#ffcf33] text-[#14121d] font-black text-sm tracking-wide uppercase">RESTART</button>
+          <button id="btnPauseMenu" class="comic-btn cursor-pointer flex-1 py-2.5 rounded-2xl bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">MENU</button>
+        </div>
+        <div class="flex gap-3">
+          <button id="btnAutoFire" class="comic-btn cursor-pointer flex-1 py-2 rounded-xl bg-white text-[#14121d] font-black text-xs tracking-wide uppercase">AUTO-FIRE: OFF</button>
+          <button id="btnMute" class="comic-btn cursor-pointer flex-1 py-2 rounded-xl bg-white text-[#14121d] font-black text-xs tracking-wide uppercase">SFX: ON</button>
+        </div>
       </div>
-      <h2 id="draftTitle" class="text-3xl sm:text-4xl font-black text-white title-outline text-center mb-1">PICK YOUR UPGRADE</h2>
-      <p id="draftSubtitle" class="text-xs sm:text-sm text-slate-300 mb-5 text-center">Press 1, 2, or 3 — or click a card</p>
-      <div id="draftCards" class="grid grid-cols-1 sm:grid-cols-3 gap-4 w-full"></div>
+      <div class="rounded-2xl bg-[#14121d] text-[#fff6dc] px-3.5 py-2.5 text-[11px] font-bold leading-relaxed">
+        <div><span class="text-[#ffcf33]">WASD</span> Move · <span class="text-[#25ccf7]">LMB / ARROWS</span> Shoot · <span class="text-[#4cd137]">SPACE</span> Hop · <span class="text-[#ffcf33]">SHIFT</span> Slide</div>
+        <div><span class="text-[#25ccf7]">F</span> Ride / Breach · <span class="text-[#ffcf33]">Q / E</span> Camera · <span class="text-[#ff4757]">M</span> Mute · <span class="text-[#fff6dc]">ESC</span> Pause</div>
+      </div>
     </div>
   </div>
 
   <!-- GAME OVER MODAL -->
-  <div id="gameOverOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-4 bg-rose-950/80 backdrop-blur-sm">
-    <div class="toon-card bg-[#141a2b] rounded-2xl p-6 max-w-md w-full text-center">
-      <div class="text-xs font-black tracking-widest text-rose-400 uppercase mb-1">OVERRUN AT THE GRAND COURT</div>
-      <h2 class="text-4xl font-black text-amber-300 title-outline mb-4">BUFFET CLOSED!</h2>
-      <div id="gameOverStats" class="grid grid-cols-2 gap-2.5 text-left mb-5"></div>
+  <div id="gameOverOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/76">
+    <div class="comic-box-lg bg-[#fff6dc] rounded-3xl p-6 max-w-md w-full text-center">
+      <h2 class="text-4xl sm:text-5xl font-black text-[#ff4757] comic-title mb-5 tracking-tight uppercase leading-none">OVERRUN!</h2>
+      <div id="gameOverStats" class="grid grid-cols-2 gap-3 text-left mb-5"></div>
       <div class="flex gap-3 justify-center">
-        <button id="btnPlayAgain" class="toon-btn cursor-pointer flex-1 py-3 rounded-xl bg-amber-400 text-slate-950 font-black text-sm">NEW MALL RUN</button>
-        <button id="btnBackMenu" class="toon-btn cursor-pointer flex-1 py-3 rounded-xl bg-slate-700 text-white font-black text-sm">CHARACTERS</button>
+        <button id="btnPlayAgain" class="comic-btn cursor-pointer flex-1 py-3 rounded-2xl bg-[#ffcf33] text-[#14121d] font-black text-lg tracking-wide uppercase">AGAIN!</button>
+        <button id="btnBackMenu" class="comic-btn cursor-pointer flex-1 py-3 rounded-2xl bg-[#25ccf7] text-[#14121d] font-black text-lg tracking-wide uppercase">MENU</button>
       </div>
     </div>
   </div>
@@ -306,12 +375,12 @@
   const MAX_ITEMS = 4;
 
   const RARITY = {
-    common:  { name: 'Common',   mult: 1.0,  hex: '#f1f5f9', bg: 'from-slate-800/95 to-slate-950',   border: '#f1f5f9' },
-    decent:  { name: 'Decent',   mult: 1.35, hex: '#4ade80', bg: 'from-emerald-950/95 to-slate-950', border: '#4ade80' },
-    good:    { name: 'Good',     mult: 1.75, hex: '#38bdf8', bg: 'from-sky-950/95 to-slate-950',     border: '#38bdf8' },
-    nice:    { name: 'Nice',     mult: 2.25, hex: '#c084fc', bg: 'from-purple-950/95 to-slate-950',  border: '#c084fc' },
-    ohwow:   { name: 'Oh wow.',  mult: 3.0,  hex: '#fb923c', bg: 'from-orange-950/95 to-slate-950',  border: '#fb923c' },
-    hackjob: { name: 'HACKJOB!', mult: 3.5,  hex: '#ffd038', bg: 'from-orange-900/95 via-amber-950/95 to-slate-950', border: '#ffd038' },
+    common:  { name: 'COMMON',   mult: 1.0,  hex: '#94a3b8', bg: '#fff6dc', border: '#94a3b8', pillBg: '#e2e8f0', pillText: '#14121d' },
+    decent:  { name: 'DECENT',   mult: 1.35, hex: '#4cd137', bg: '#fff6dc', border: '#4cd137', pillBg: '#4cd137', pillText: '#14121d' },
+    good:    { name: 'GOOD',     mult: 1.75, hex: '#25ccf7', bg: '#fff6dc', border: '#25ccf7', pillBg: '#25ccf7', pillText: '#14121d' },
+    nice:    { name: 'NICE',     mult: 2.25, hex: '#a855f7', bg: '#fff6dc', border: '#a855f7', pillBg: '#a855f7', pillText: '#ffffff' },
+    ohwow:   { name: 'OH WOW.',  mult: 3.0,  hex: '#ff7f24', bg: '#fff6dc', border: '#ff7f24', pillBg: '#ff7f24', pillText: '#14121d' },
+    hackjob: { name: 'HACKJOB!', mult: 3.5,  hex: '#ffcf33', bg: '#ffe885', border: '#ffcf33', pillBg: '#ff4757', pillText: '#ffffff' },
   };
 
   // 9 BASE WEAPONS (all behaviour tunables in data!)
@@ -435,7 +504,7 @@
 
     // --- 6 NON-HACKJOB UTILITY ITEMS ---
     { id: 'slushie',      icon: 'slushie',      name: 'Energy Slushie',      rarity: 'common', desc: '+10% Move Speed, faster Slide, +15% Airborne Damage & -30% Fall Damage!' },
-    { id: 'coupons',      icon: 'coupons',      name: 'Coupon Book',         rarity: 'common', desc: '+22% XP Gain from every zombie fed lead.' },
+    { id: 'coupons',      icon: 'coupons',      name: 'Coupon Book',         rarity: 'common', desc: '+22% XP Gain from every zombie killed.' },
     { id: 'smoothie',     icon: 'smoothie',     name: 'Berry Blast Smoothie',rarity: 'good',   desc: '+14% Attack Speed & +10% Move Speed per level! Pure sugar rush, zero HP healing.' },
     { id: 'nitro_wheels', icon: 'nitro_wheels', name: 'Nitro Cart Wheels',   rarity: 'decent', desc: '+15% Move Speed, +25% Slide Boost & +10% snappier Hop impulse!' },
     { id: 'buffet',       icon: 'buffet',       name: 'Golden Buffet',       rarity: 'ohwow',  desc: '+1–2 Projectiles, +22% Damage & +18% Attack Speed!' },
@@ -638,34 +707,38 @@
   const CHARACTERS = [
     {
       id: 'buck', name: 'Chef Buck', title: 'The Line Cook',
-      bio: "Fired from the Food Court for 'over-seasoning' the customers. Serves 12-gauge lead piping hot.",
-      weapon: 'shotgun', buffName: 'Order Up!',
+      quirk: 'Faster fire & heavy knockback',
+      bio: 'Ex-food-court line cook armed with a 12-gauge shotgun.',
+      weapon: 'shotgun', buffName: 'Heavy Buckshot',
       buffDesc: '+2.5% Attack Speed & +2% Knockback per level.',
-      primary: [0.96, 0.94, 0.88], accent: [0.96, 0.28, 0.22], accentHex: '#f54738',
+      primary: [0.96, 0.94, 0.88], accent: [0.96, 0.28, 0.22], accentHex: '#ff4757',
       hp: 130, speed: 11.2, armor: 0.04, extraJumps: 0, crit: 0.08
     },
     {
       id: 'slaw', name: 'Sgt. Slaw', title: 'Mall Cop Deluxe',
-      bio: 'His Segway broke, so now he patrols both floors on pure spite, donuts, and Kevlar.',
+      quirk: 'Heavy armor & shockwave thorns',
+      bio: 'Patrols both floors on pure spite and Kevlar.',
       weapon: 'ar', buffName: 'Mall Security',
       buffDesc: '+2.5% Armor & +4 Thorns/lv. Getting hit triggers a knockback shock blast!',
-      primary: [0.22, 0.45, 0.88], accent: [1.0, 0.82, 0.16], accentHex: '#ffd129',
+      primary: [0.22, 0.45, 0.88], accent: [1.0, 0.82, 0.16], accentHex: '#ffcf33',
       hp: 170, speed: 10.2, armor: 0.14, extraJumps: 0, crit: 0.06
     },
     {
       id: 'vex', name: "Vex 'Sixer'", title: 'Arcade Rat',
+      quirk: 'High crit chance & crit damage',
       bio: 'Beat every light-gun cabinet on the 2F mezzanine without losing a single quarter.',
       weapon: 'pistol', buffName: 'Crit Happens',
       buffDesc: '+2.5% Crit Chance & +4% Crit Damage every level.',
-      primary: [0.72, 0.22, 0.92], accent: [0.18, 0.96, 0.88], accentHex: '#2ef5e0',
+      primary: [0.72, 0.22, 0.92], accent: [0.18, 0.96, 0.88], accentHex: '#25ccf7',
       hp: 105, speed: 12.0, armor: 0.0, extraJumps: 0, crit: 0.18
     },
     {
-      id: 'tina', name: 'Skater Tina', title: 'Food Court Roller',
+      id: 'tina', name: 'Skater Tina', title: 'Mall Roller',
+      quirk: 'Speed boosts melee damage',
       bio: 'Never takes off her skates. Hops fountain rims, vaults 2F railings, and throws haymakers at Mach 1.',
-      weapon: 'brass_knuckles', buffName: 'Meals on Wheels',
+      weapon: 'brass_knuckles', buffName: 'Roller Momentum',
       buffDesc: 'Speed ramps up while moving/sliding & directly boosts Weapon Damage!',
-      primary: [1.0, 0.42, 0.66], accent: [0.98, 0.88, 0.24], accentHex: '#fae03d',
+      primary: [1.0, 0.42, 0.66], accent: [0.98, 0.88, 0.24], accentHex: '#4cd137',
       hp: 112, speed: 12.6, armor: 0.0, extraJumps: 0, crit: 0.10
     }
   ];
@@ -742,6 +815,18 @@
     breach() {
       [1850, 1420, 2180, 1120, 960].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.42, 0.085, 'sawtooth', 0.095), i * 24));
       [440, 310, 440, 310].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.96, 0.16, 'square', 0.085), 110 + i * 130));
+    },
+    maxBreachStinger() {
+      // Heavy dramatic arcade brass/power-chord impact stinger for ALL 4 DOORS OPEN!
+      this.tone(110, 42, 0.55, 'sawtooth', 0.16);
+      this.tone(165, 55, 0.48, 'square', 0.12);
+      [220, 277, 330, 440, 554, 659].forEach((n, i) => {
+        setTimeout(() => this.tone(n, n * 1.04, 0.34, 'sawtooth', 0.11), 90 + i * 55);
+      });
+      setTimeout(() => {
+        this.tone(880, 440, 0.55, 'square', 0.12);
+        this.tone(110, 38, 0.65, 'triangle', 0.16);
+      }, 420);
     },
     thump() {
       this.tone(94, 42, 0.09, 'triangle', 0.052);
@@ -3001,17 +3086,37 @@
       pickups: {}, // Slot-free Small Stackable Pickups { [pickupId]: count }
       pickupTimers: { orbitTick: 0.20, popper: 4.5, trap: 5.5 },
       spawnAccum: 0, flowTimer: 0, bossTimer: 34, swarmTimer: 48, bossCycle: 0,
-      bannerText: '', bannerTimer: 0, hasFiredOnce: false
+      bannerText: '', bannerTimer: 0, allDoorsBannerTimer: 0, allDoorsTriggered: false, hasFiredOnce: false
     };
   }
 
-  function showBanner(msg, dur = 3.8) {
+  function showBanner(msg, dur = 1.8) {
     if (!run) return;
     run.bannerText = msg;
-    run.bannerTimer = dur;
+    run.bannerTimer = Math.min(dur, 2.2);
     const el = document.getElementById('bannerBox');
+    if (!el) return;
     el.textContent = msg;
     el.classList.remove('hidden');
+  }
+
+  function triggerAllDoorsBanner() {
+    if (!run) return;
+    run.allDoorsTriggered = true;
+    run.allDoorsBannerTimer = 3.5;
+    run.shake = Math.max(run.shake, 2.2);
+    SFX.maxBreachStinger();
+    const bb = document.getElementById('bannerBox');
+    if (bb) bb.classList.add('hidden');
+    run.bannerTimer = 0;
+    const wrap = document.getElementById('allDoorsBanner');
+    const txt = document.getElementById('allDoorsBannerText');
+    if (txt) txt.textContent = 'LET. THEM. EAT. LEEEEEADDDDD';
+    if (wrap) {
+      wrap.classList.add('hidden');
+      void wrap.offsetWidth;
+      wrap.classList.remove('hidden');
+    }
   }
 
   function findSafeParkSpot(x, y, z) {
@@ -3208,7 +3313,7 @@
       addFloatText(seg.x, seg.y + 2.35, seg.z, 'BATTERY DEAD', '#94a3b8', true, 1.45);
       addFloatText(seg.x, seg.y + 1.70, seg.z, 'beep-beep…', '#f87171', false, 1.15);
       spawnParticles(seg.x, seg.y + 1.1, seg.z, [0.55, 0.58, 0.65], 12, 7.0);
-      showBanner('SEGWAY BATTERY DEAD! Parked as a husk — find another Mall Cop Segway!', 3.2);
+      showBanner('SEGWAY BATTERY DEAD!', 1.8);
     } else {
       SFX.segwayDismount();
       addFloatText(seg.x, seg.y + 2.0, seg.z, `PARKED (${Math.ceil(seg.charge)}%)`, '#bae6fd', false, 0.85);
@@ -3310,6 +3415,16 @@
     document.getElementById('menuOverlay').classList.add('hidden');
     document.getElementById('gameOverOverlay').classList.add('hidden');
     document.getElementById('draftOverlay').classList.add('hidden');
+    const po = document.getElementById('pauseOverlay');
+    if (po) po.classList.add('hidden');
+    const bb = document.getElementById('bannerBox');
+    if (bb) bb.classList.add('hidden');
+    const adb = document.getElementById('allDoorsBanner');
+    if (adb) adb.classList.add('hidden');
+    const bw = document.getElementById('bossBarWrap');
+    if (bw) bw.classList.add('hidden');
+    const shw = document.getElementById('hudShieldWrap');
+    if (shw) shw.classList.add('hidden');
     const bp = document.getElementById('breachPromptWrap');
     if (bp) bp.classList.add('hidden');
     const sp = document.getElementById('segwayPromptWrap');
@@ -3317,11 +3432,7 @@
     const sw = document.getElementById('hudSegwayWrap');
     if (sw) sw.classList.add('hidden');
     document.getElementById('hudLayer').classList.remove('hidden');
-    document.getElementById('hudSeedLabel').textContent = `MALL #${mallSeed}`;
-    document.getElementById('hudCharName').textContent = charObj.name.toUpperCase();
-    document.getElementById('hudCharBadge').style.background = charObj.accentHex;
     refreshHudInventory();
-    showBanner('HOLD LEFT-CLICK (OR ARROWS) TO SHOOT! Press [F] to ride Mall Cop Segways or Breach Glass Doors!', 5.4);
   }
 
   function isInsideLockedGatedStore(x, z) {
@@ -3478,7 +3589,12 @@
       ]);
     }
     run.breachSurgeTimer = Math.min(run.breachSurgeTimer, 10.0);
-    showBanner(`BREACH ${run.doorsBreached}/4: ${door.name} OPENED! +25% XP, +15% LUCK, BREACH CRATE & PERMANENT SPAWNER!`, 5.4);
+    const totalDoors = mall.glassDoors.length || 4;
+    if (run.doorsBreached >= totalDoors && !run.allDoorsTriggered) {
+      triggerAllDoorsBanner();
+    } else {
+      showBanner(`BREACH ${run.doorsBreached}/${totalDoors}! +25% XP · +15% LUCK`, 1.8);
+    }
   }
 
   function tryBreachNearbyDoor() {
@@ -3515,7 +3631,7 @@
     zombies.push(boss);
     activeBoss = boss;
     SFX.boss();
-    if (!isShrineBoss) showBanner(`MINIBOSS: ${boss.name}! Crush for a Golden Supply Crate!`, 4.5);
+    if (!isShrineBoss) showBanner(`BOSS: ${boss.name.split(' — ')[0]}!`, 1.8);
   }
 
   function triggerRiskShrine(shrine) {
@@ -3528,7 +3644,7 @@
     for (let i = 0; i < 20 && zombies.length < shrineCap; i++) spawnZombie(mins, true, shrine, 'lurcher');
     for (let i = 0; i < 8 && zombies.length < shrineCap; i++) spawnZombie(mins, false, shrine, 'cop');
     spawnMiniboss(shrine, true);
-    showBanner(`${shrine.name} RISK SHRINE ACTIVATED! ELITE AMBUSH + ANCHOR MINIBOSS FOR DOUBLE GOLDEN LOOT!`, 5.2);
+    showBanner(`${shrine.name} SHRINE TRIGGERED!`, 1.8);
   }
 
   function spawnParticles(x, y, z, col, count = 6, spd = 7) {
@@ -4120,7 +4236,7 @@
       SFX.hackjob();
       run.shake = 0.85;
       spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.78, 0.16], 28, 13);
-      showBanner(`HACKJOB FORGED: ${ew.data.name.toUpperCase()} Lv.1! (Catalyst consumed — 1 Item Slot Freed!)`, 5.0);
+      showBanner(`HACKJOB: ${ew.data.name.toUpperCase()}!`, 1.8);
       refreshHudInventory();
       return true;
     } else {
@@ -4137,7 +4253,7 @@
       SFX.hackjob();
       run.shake = 0.85;
       spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.65, 0.18], 28, 13);
-      showBanner(`HACKJOB FORGED: ${resDef.name.toUpperCase()} Lv.1! (Weapon & Catalyst consumed — Weapon Slot Freed!)`, 5.0);
+      showBanner(`HACKJOB: ${resDef.name.toUpperCase()}!`, 1.8);
       refreshHudInventory();
       return true;
     }
@@ -4302,56 +4418,7 @@
     return { id: pk.id, name: pk.name, count, rarity };
   }
 
-  function buildRecipeBadge(choice) {
-    if (choice.kind === 'hackjob') {
-      const rec = HACKJOBS.find(r => r.id === choice.recipeId);
-      const bw = WEAPONS[rec.weapon];
-      const cat = getItemDef(rec.catalyst);
-      if (rec.resultType === 'weapon') {
-        return `<div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/70 text-[11px] font-black text-amber-200 leading-snug">
-          <span>CONSUMES:</span> ${cat.name} (Frees 1 Item Slot!) • Evolves ${bw.name} → <span class="text-white">Lv.1</span>
-        </div>`;
-      } else {
-        return `<div class="mt-2.5 px-2.5 py-1.5 rounded-lg bg-amber-500/20 border border-amber-400/70 text-[11px] font-black text-amber-200 leading-snug">
-          <span>CONSUMES:</span> ${bw.name} (Weapon) + ${cat.name} (Item) → Frees Weapon Slot • Takes 1 Item Slot at <span class="text-white">Lv.1</span>
-        </div>`;
-      }
-    }
-    if (choice.kind === 'newWeapon' || choice.kind === 'upgWeapon') {
-      const ew = getEquippedWeapon(choice.weaponId);
-      if (ew && ew.evolved) {
-        return `<div class="mt-2.5 px-2 py-1 rounded-lg bg-orange-500/20 border border-orange-400/60 text-[10px] font-black text-orange-200">EVOLVED HACKJOB • POWER BOOST</div>`;
-      }
-      const rec = getHackjobForWeapon(choice.weaponId);
-      if (!rec) return '';
-      const cat = getItemDef(rec.catalyst);
-      const resDef = getHackjobResultDef(rec);
-      const hasCat = getItemLevel(rec.catalyst) >= (rec.reqCatalystLv || 1);
-      const catReqTxt = rec.reqCatalystLv > 1 ? ` Lv.${rec.reqCatalystLv}+` : '';
-      return `<div class="mt-2.5 px-2 py-1 rounded-lg ${hasCat ? 'bg-emerald-500/20 border-emerald-400/70 text-emerald-200' : 'bg-slate-950/70 border-slate-700 text-slate-300'} border text-[10px] font-bold flex items-center gap-1.5">
-        ${iconHtml(cat.icon, 'w-5 h-5')}
-        <span>HACKJOB: + <b>${cat.name}${catReqTxt}</b> → <span class="text-amber-300">${resDef.name}</span> (${rec.resultType.toUpperCase()})${hasCat ? ' (READY!)' : ''}</span>
-      </div>`;
-    }
-    if (choice.kind === 'newItem' || choice.kind === 'upgItem') {
-      const it = getItemDef(choice.itemId);
-      if (it && it.isHackJob) {
-        return `<div class="mt-2.5 px-2 py-1 rounded-lg bg-orange-500/20 border border-orange-400/60 text-[10px] font-black text-orange-200">HACKJOB ITEM • LEVEL UP!</div>`;
-      }
-      const rec = getHackjobForCatalyst(choice.itemId);
-      if (!rec) return '';
-      const bw = WEAPONS[rec.weapon];
-      const resDef = getHackjobResultDef(rec);
-      const ew = getEquippedWeapon(rec.weapon);
-      const owned = !!ew && !ew.evolved;
-      const catReqTxt = rec.reqCatalystLv > 1 ? ` (Both Lv.${rec.reqCatalystLv}+)` : '';
-      return `<div class="mt-2 px-2 py-1 rounded-lg ${owned ? 'bg-amber-500/25 border-amber-400 text-amber-200' : 'bg-slate-950/70 border-slate-700 text-slate-300'} border text-[10px] font-bold flex items-center gap-1.5">
-        ${iconHtml(bw.icon, 'w-5 h-5')}
-        <span>HACKJOB${catReqTxt}: <b>${bw.name}</b> Lv.3+ → <span class="text-amber-300">${resDef.name}</span>${owned ? (ew.level >= 3 ? ' (WEAPON READY!)' : ` (Lv.${ew.level}/3)`) : ''}</span>
-      </div>`;
-    }
-    return '';
-  }
+
 
   function makeWeaponUpgradeChoice(ew, rar) {
     const rInfo = RARITY[rar];
@@ -4586,37 +4653,92 @@
       }
     }
 
-    const slotNote = `WEAPONS ${run.weapons.length}/${MAX_WEAPONS} • ITEMS ${run.items.length}/${MAX_ITEMS}`;
-    document.getElementById('draftBadge').textContent = totalReadyHacks > 0
-      ? `🔥 HACKJOB READY! (${slotNote})`
-      : `${headerBadge} • ${slotNote}`;
-    document.getElementById('draftTitle').textContent = headerTitle;
+    const SHORT_WEAPON_INFO = {
+      shotgun: '6-pellet spread · heavy knockback',
+      pistol: 'Fast accurate sidearm',
+      brass_knuckles: '3-hit melee punch combo',
+      sniper: 'High damage · pierces zombies',
+      ar: 'Steady full-auto rifle',
+      smg: 'Rapid-fire bullet hose',
+      grenade_launcher: 'Lobbed AoE grenades',
+      flame_thrower: 'Short-range burning cone',
+      chastity_belt: 'Knockback steel ring aura'
+    };
+    const SHORT_ITEM_INFO = {
+      spraypaint: '+24 Max HP',
+      gunpowder: '+10% DMG & Blast',
+      extra_finger: '+10% Fire Rate · +8% Crit',
+      red_hat: '+8% Luck · +6% Fire Rate',
+      bong: '+20 Max HP · +5% Armor',
+      blackwater_contract: '+12% DMG · +18% Boss DMG',
+      vacuum: '+2.4 Magnet · +6% Speed',
+      bed_bugs: '+8 Thorns · +8% Area',
+      guns_trikimbo: '3rd gut arm fires copied gun',
+      slushie: '+10% Speed · +15% Air DMG',
+      coupons: '+22% XP Gain',
+      smoothie: '+14% Fire Rate · +10% Speed',
+      nitro_wheels: '+15% Speed · +25% Slide',
+      buffet: '+1–2 Proj · +22% DMG',
+      vip: '+25% Luck · +1 Bonus LV',
+      hunky_suit: 'HP Regen + 14% Armor',
+      nanotech: '45 Shield + 18 Thorns',
+      gods_gift: 'Crawling pistol baby helper',
+      guns_goro: '4 Arms — copies BOTH guns'
+    };
+    function shortDraftLine(c) {
+      const m = RARITY[c.rarity]?.mult || 1.0;
+      if (c.kind === 'hackjob') {
+        const rec = HACKJOBS.find(r => r.id === c.recipeId);
+        if (rec) {
+          const bw = WEAPONS[rec.weapon];
+          const cat = getItemDef(rec.catalyst);
+          return `${bw ? bw.name.toUpperCase() : rec.weapon} + ${cat ? cat.name.toUpperCase() : rec.catalyst}`;
+        }
+        return 'HACKJOB EVOLUTION';
+      }
+      if (c.kind === 'upgWeapon') {
+        const pct = Math.round(20 * m);
+        return `+${pct}% DMG · FASTER FIRE${m >= 1.75 ? ' · +1 PROJ' : ''}`;
+      }
+      if (c.kind === 'newWeapon') {
+        return SHORT_WEAPON_INFO[c.weaponId] || WEAPONS[c.weaponId]?.tag || 'New weapon';
+      }
+      if (c.kind === 'newItem' || c.kind === 'upgItem') {
+        const base = SHORT_ITEM_INFO[c.itemId] || getItemDef(c.itemId)?.name || 'Boost';
+        return c.kind === 'upgItem' && m > 1 ? `${base} (${m}×)` : base;
+      }
+      return c.desc;
+    }
+
+    const titleEl = document.getElementById('draftTitle');
+    if (titleEl) {
+      titleEl.textContent = totalReadyHacks > 0
+        ? 'HACKJOB!'
+        : (mode === 'crate' ? 'CRATE!' : 'LEVEL UP!');
+    }
     const container = document.getElementById('draftCards');
     container.innerHTML = '';
     activeChoices.forEach((c, idx) => {
-      const rInfo = RARITY[c.rarity];
+      const rInfo = RARITY[c.rarity] || RARITY.common;
       const isHack = c.kind === 'hackjob';
       const btn = document.createElement('button');
-      btn.className = `toon-card ${isHack ? 'hackjob-card' : ''} cursor-pointer text-left rounded-2xl p-4 bg-gradient-to-b ${rInfo.bg} flex flex-col justify-between min-h-[250px]`;
-      btn.style.borderColor = rInfo.border;
+      btn.className = `comic-card ${isHack ? 'hackjob-card' : ''} cursor-pointer text-center rounded-3xl p-5 flex flex-col items-center justify-between min-h-[260px]`;
+      btn.style.backgroundColor = rInfo.bg;
+      btn.style.border = `5px solid ${rInfo.border}`;
+      btn.style.boxShadow = '0 0 0 4px #14121d, 0 8px 0 3px #14121d';
+      const cleanName = c.title.replace(/\s*\(Slot \d+\/\d+\)/, '');
       btn.innerHTML = `
-        <div>
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-[11px] font-black tracking-wide" style="color:${rInfo.hex}">${c.sub}</span>
-            <span class="text-xs font-black px-2 py-0.5 rounded bg-slate-950/80 text-white border border-slate-700">${idx + 1}</span>
-          </div>
-          <div class="flex items-center gap-3 mb-2.5">
-            <div class="w-14 h-14 rounded-xl bg-slate-950/75 border-2 p-1.5 flex items-center justify-center shrink-0" style="border-color:${rInfo.border}">
-              ${iconHtml(c.icon, 'w-11 h-11')}
-            </div>
-            <div class="text-lg sm:text-xl font-black text-white leading-tight">${c.title}</div>
-          </div>
-          <p class="text-xs sm:text-sm text-slate-200 leading-relaxed">${c.desc}</p>
-          ${buildRecipeBadge(c)}
+        <div class="w-full flex items-center justify-between mb-3">
+          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border-[3px] border-[#14121d]" style="background:${rInfo.pillBg};color:${rInfo.pillText}">
+            ${rInfo.name}
+          </span>
+          <span class="w-7 h-7 rounded-full bg-[#14121d] text-[#ffcf33] text-xs font-black flex items-center justify-center">${idx + 1}</span>
         </div>
-        <div class="mt-4 pt-2 border-t border-white/10 text-xs font-black tracking-wide" style="color:${rInfo.hex}">
-          ${isHack ? '⚡ FORGE HACKJOB (LV.1) →' : 'SERVE IT UP →'}
+        <div class="w-20 h-20 rounded-2xl bg-white border-[4px] border-[#14121d] shadow-[0_4px_0_#14121d] p-2 flex items-center justify-center mb-3">
+          ${iconHtml(c.icon, 'w-14 h-14')}
         </div>
+        <div class="text-xl font-black text-[#14121d] leading-tight mb-2">${cleanName}</div>
+        <div class="text-xs sm:text-sm font-extrabold text-[#14121d]/80 leading-snug">${shortDraftLine(c)}</div>
       `;
       btn.onclick = () => selectDraft(idx);
       container.appendChild(btn);
@@ -4665,75 +4787,72 @@
   function refreshHudInventory() {
     if (!run) return;
     const wWrap = document.getElementById('hudWeapons');
-    const wHeader = `<div class="px-2 py-1 rounded-xl bg-slate-950/90 border border-slate-700 text-[10px] font-black tracking-wider text-amber-300 flex items-center">WEAPONS ${run.weapons.length}/${MAX_WEAPONS}</div>`;
-    const wCards = run.weapons.map(w => {
-      const rec = !w.evolved ? getHackjobForWeapon(w.baseId) : null;
-      const catLv = rec ? getItemLevel(rec.catalyst) : 0;
-      const reqCatLv = rec ? (rec.reqCatalystLv || 1) : 1;
-      const hasCat = !!rec && catLv >= reqCatLv && !(rec.resultType === 'item' && getEquippedItem(rec.resultId));
-      const ready = hasCat && w.level >= (rec.reqWeaponLv || 3);
-      const borderCol = w.evolved ? '#ffd038' : w.data.hex;
-      const bgCls = w.evolved ? 'bg-gradient-to-r from-amber-900/95 to-orange-950/95' : 'bg-[#121726]/95';
-      return `
-        <div class="px-2 py-1 rounded-xl ${bgCls} border-2 text-xs font-black flex items-center gap-1.5 shadow-lg" style="border-color:${borderCol}">
-          ${iconHtml(w.data.icon, 'w-6 h-6')}
-          <div class="leading-tight">
-            <div class="flex items-center gap-1">
-              <span class="${w.evolved ? 'text-amber-300' : 'text-white'}">${w.data.name}</span>
-              <span class="text-[10px] text-amber-300">Lv.${w.level}</span>
-            </div>
-            ${w.evolved ? '<div class="text-[9px] text-orange-300 tracking-wider">HACKJOB EVOLVED</div>' :
-              (ready ? '<div class="text-[9px] text-emerald-300">★ HACKJOB READY!</div>' :
-              (hasCat ? `<div class="text-[9px] text-cyan-300">Catalyst Ready (Need Lv.3)</div>` : ''))}
+    if (wWrap) {
+      const wCards = run.weapons.map(w => {
+        const rec = !w.evolved ? getHackjobForWeapon(w.baseId) : null;
+        const catLv = rec ? getItemLevel(rec.catalyst) : 0;
+        const reqCatLv = rec ? (rec.reqCatalystLv || 1) : 1;
+        const hasCat = !!rec && catLv >= reqCatLv && !(rec.resultType === 'item' && getEquippedItem(rec.resultId));
+        const ready = hasCat && w.level >= (rec.reqWeaponLv || 3);
+        const rimCol = w.evolved ? '#ffcf33' : (ready ? '#4cd137' : (w.data.hex || '#fff6dc'));
+        const bgCol = w.evolved ? '#ffe885' : '#fff6dc';
+        return `
+          <div class="relative w-[56px] h-[56px] rounded-2xl comic-slot flex items-center justify-center p-1.5" style="background:${bgCol};box-shadow:inset 0 0 0 3px ${rimCol}, 0 4px 0 #14121d" title="${w.data.name} Lv.${w.level}">
+            ${iconHtml(w.data.icon, 'w-9 h-9')}
+            <span class="absolute -bottom-1.5 -right-1.5 px-1.5 py-0.2 rounded-md bg-[#14121d] text-[#ffcf33] text-[10px] font-black leading-tight border-2 border-[#14121d]">LV.${w.level}</span>
+            ${w.evolved ? '<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#ff4757] text-white text-[9px] font-black flex items-center justify-center border-2 border-[#14121d]">★</span>' :
+              (ready ? '<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#4cd137] text-[#14121d] text-[9px] font-black flex items-center justify-center border-2 border-[#14121d]">⚡</span>' : '')}
           </div>
-        </div>
-      `;
-    });
-    for (let s = run.weapons.length; s < MAX_WEAPONS; s++) {
-      wCards.push(`<div class="px-2.5 py-1 rounded-xl bg-slate-950/60 border-2 border-dashed border-slate-700 text-[10px] font-bold text-slate-500 flex items-center">EMPTY WEAPON</div>`);
+        `;
+      });
+      for (let s = run.weapons.length; s < MAX_WEAPONS; s++) {
+        wCards.push(`<div class="w-[56px] h-[56px] rounded-2xl comic-socket flex items-center justify-center text-white/15 font-black text-lg">·</div>`);
+      }
+      wWrap.innerHTML = wCards.join('');
     }
-    wWrap.innerHTML = wHeader + wCards.join('');
 
     const iWrap = document.getElementById('hudItems');
-    const readyRecs = getReadyHackJobs();
-    const iHeader = `<span class="px-2 py-0.5 rounded-lg bg-slate-950/90 border border-slate-700 text-[10px] font-black tracking-wider text-cyan-300 flex items-center">ITEMS ${run.items.length}/${MAX_ITEMS}</span>`;
-    const iCards = run.items.map(eq => {
-      const it = getItemDef(eq.id);
-      const isHJ = eq.isHackJob;
-      const inReady = readyRecs.some(r => r.catalyst === eq.id);
-      const col = isHJ ? '#ffd038' : (inReady ? '#4ade80' : (RARITY[it.rarity]?.hex || '#f1f5f9'));
-      const bgCls = isHJ ? 'bg-gradient-to-r from-amber-900/95 to-orange-950/95' : 'bg-slate-900/95';
-      return `<span class="px-1.5 py-0.5 rounded-lg ${bgCls} border text-[10px] font-bold flex items-center gap-1" style="border-color:${col};color:${col}">
-        ${iconHtml(it.icon, 'w-4 h-4')}
-        <span>${isHJ ? '★ ' : ''}${it.name} <b class="text-white">Lv.${eq.level}</b>${inReady ? ' ⚡' : ''}</span>
-      </span>`;
-    });
-    for (let s = run.items.length; s < MAX_ITEMS; s++) {
-      iCards.push(`<span class="px-2 py-0.5 rounded-lg bg-slate-950/55 border border-dashed border-slate-700 text-[10px] font-bold text-slate-500 flex items-center">EMPTY SLOT</span>`);
+    if (iWrap) {
+      const readyRecs = getReadyHackJobs();
+      const iCards = run.items.map(eq => {
+        const it = getItemDef(eq.id);
+        const isHJ = eq.isHackJob;
+        const inReady = readyRecs.some(r => r.catalyst === eq.id);
+        const col = isHJ ? '#ffcf33' : (inReady ? '#4cd137' : (RARITY[it.rarity]?.hex || '#94a3b8'));
+        const bgCol = isHJ ? '#ffe885' : '#fff6dc';
+        return `
+          <div class="relative w-[44px] h-[44px] rounded-xl comic-slot flex items-center justify-center p-1" style="background:${bgCol};box-shadow:inset 0 0 0 3px ${col}, 0 4px 0 #14121d" title="${it.name} Lv.${eq.level}">
+            ${iconHtml(it.icon, 'w-7 h-7')}
+            <span class="absolute -bottom-1.5 -right-1.5 px-1 rounded bg-[#14121d] text-white text-[9px] font-black leading-tight border-2 border-[#14121d]">LV.${eq.level}</span>
+            ${(isHJ || inReady) ? `<span class="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full ${isHJ ? 'bg-[#ff4757] text-white' : 'bg-[#4cd137] text-[#14121d]'} text-[8px] font-black flex items-center justify-center border-2 border-[#14121d]">${isHJ ? '★' : '⚡'}</span>` : ''}
+          </div>
+        `;
+      });
+      for (let s = run.items.length; s < MAX_ITEMS; s++) {
+        iCards.push(`<div class="w-[44px] h-[44px] rounded-xl comic-socket flex items-center justify-center text-white/15 font-black text-sm">·</div>`);
+      }
+      iWrap.innerHTML = iCards.join('');
     }
-    iWrap.innerHTML = iHeader + iCards.join('');
 
-    // Slot-free Small Stackable Pickups ("Snacks & Trinkets" — unlimited stacks from chests!)
+    // Contextual Small Stackable Pickups strip (hidden when 0 owned!)
     const pWrap = document.getElementById('hudPickups');
     if (pWrap) {
       const entries = Object.entries(run.pickups || {}).filter(([, cnt]) => cnt > 0);
       if (entries.length === 0) {
         pWrap.innerHTML = '';
+        pWrap.classList.add('hidden');
       } else {
-        const pHeader = `<span class="px-1.5 py-0.5 rounded-md bg-slate-950/85 border border-amber-500/40 text-[9px] font-black tracking-wider text-amber-200 flex items-center">PICKUPS</span>`;
-        const pBadges = entries.map(([pid, cnt]) => {
+        pWrap.classList.remove('hidden');
+        pWrap.innerHTML = entries.map(([pid, cnt]) => {
           const pk = getPickupDef(pid);
           if (!pk) return '';
-          return `<span class="px-1.5 py-0.5 rounded-md bg-slate-900/90 border border-slate-600/80 text-[10px] font-bold text-slate-200 flex items-center gap-1" title="${pk.desc}">
-            ${iconHtml(pk.icon, 'w-3.5 h-3.5')}
-            <span>${pk.name} <b class="text-amber-300">x${cnt}</b></span>
+          return `<span class="h-[30px] px-2 rounded-full bg-[#fff6dc] border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] text-[11px] font-black text-[#14121d] inline-flex items-center gap-1" title="${pk.name}: ${pk.desc}">
+            ${iconHtml(pk.icon, 'w-4 h-4')}
+            <span>×${cnt}</span>
           </span>`;
-        });
-        pWrap.innerHTML = pHeader + pBadges.join('');
+        }).join('');
       }
     }
-
-    document.getElementById('hudJumps').textContent = run.extraJumps > 0 ? `Hop (+${run.extraJumps} Air)` : 'Hop';
   }
 
   // =========================================================================
@@ -4781,7 +4900,17 @@
 
     if (run.bannerTimer > 0) {
       run.bannerTimer -= dt;
-      if (run.bannerTimer <= 0) document.getElementById('bannerBox').classList.add('hidden');
+      if (run.bannerTimer <= 0) {
+        const bb = document.getElementById('bannerBox');
+        if (bb) bb.classList.add('hidden');
+      }
+    }
+    if (run.allDoorsBannerTimer > 0) {
+      run.allDoorsBannerTimer -= dt;
+      if (run.allDoorsBannerTimer <= 0) {
+        const adb = document.getElementById('allDoorsBanner');
+        if (adb) adb.classList.add('hidden');
+      }
     }
 
     // Camera Q/E keyboard rotation
@@ -5765,18 +5894,20 @@
       SFX.updateSegwayHum(false, 0);
       mouseLeftDown = false;
       glCanvas.classList.remove('playing-cursor');
+      const po = document.getElementById('pauseOverlay');
+      if (po) po.classList.add('hidden');
       const bp = document.getElementById('breachPromptWrap');
       if (bp) bp.classList.add('hidden');
       const sp = document.getElementById('segwayPromptWrap');
       if (sp) sp.classList.add('hidden');
       const minsS = String(Math.floor(run.elapsed / 60)).padStart(2, '0');
       const secsS = String(Math.floor(run.elapsed % 60)).padStart(2, '0');
-      const hacksForged = run.weapons.filter(w => w.evolved).length;
+      const locInfo = mall.getLocationInfo(run.x, run.y, run.z);
       document.getElementById('gameOverStats').innerHTML = `
-        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">SURVIVOR</div><div class="text-sm font-black">${run.char.name}</div></div>
-        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">TIME SURVIVED</div><div class="text-sm font-black text-amber-300">${minsS}:${secsS}</div></div>
-        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">ZOMBIES FED LEAD</div><div class="text-lg font-black text-emerald-300">${run.kills}</div></div>
-        <div class="bg-slate-900 rounded-xl p-3"><div class="text-[10px] text-slate-400 font-bold">DOORS / CRATES</div><div class="text-lg font-black text-cyan-300">${run.doorsBreached}/4 • ${run.cratesOpened}</div></div>
+        <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">TIME</div><div class="text-xl font-black text-[#14121d] tabular-nums">${minsS}:${secsS}</div></div>
+        <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">KILLS</div><div class="text-xl font-black text-[#ff4757] tabular-nums">☠ ${run.kills}</div></div>
+        <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">LEVEL</div><div class="text-xl font-black text-[#4cd137] tabular-nums">LV ${run.level}</div></div>
+        <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">MALL</div><div class="text-xl font-black text-[#25ccf7] tabular-nums">${locInfo.floor} · #${mallSeed}</div></div>
       `;
       document.getElementById('gameOverOverlay').classList.remove('hidden');
     }
@@ -6980,23 +7111,32 @@
   }
 
   function updateHudAndMinimap() {
-    document.getElementById('hudLevel').textContent = `LV ${run.level}`;
-    document.getElementById('hudHpFill').style.width = `${Math.max(0, (run.hp / run.maxHp) * 100)}%`;
+    const lvEl = document.getElementById('hudLevel');
+    if (lvEl) lvEl.textContent = `LV ${run.level}`;
+    const hpFill = document.getElementById('hudHpFill');
+    if (hpFill) hpFill.style.width = `${Math.max(0, Math.min(100, (run.hp / run.maxHp) * 100))}%`;
+
+    // Contextual NanoTech Shield Strip (ONLY shown when shield > 0)
+    const shWrap = document.getElementById('hudShieldWrap');
     const shFill = document.getElementById('hudShieldFill');
-    if (shFill) {
+    if (shWrap && shFill) {
       if (run.shieldMax > 0 && run.shield > 0) {
-        shFill.classList.remove('hidden');
+        shWrap.classList.remove('hidden');
         shFill.style.width = `${Math.min(100, (run.shield / run.shieldMax) * 100)}%`;
       } else {
-        shFill.classList.add('hidden');
+        shWrap.classList.add('hidden');
       }
     }
-    const shTxt = run.shieldMax > 0 ? ` • ${Math.ceil(run.shield)}/${Math.ceil(run.shieldMax)} SHD` : '';
-    document.getElementById('hudHpText').textContent = `${Math.ceil(run.hp)} / ${Math.ceil(run.maxHp)} HP${shTxt}`;
-    document.getElementById('hudXpFill').style.width = `${Math.min(100, (run.xp / run.xpNext) * 100)}%`;
-    document.getElementById('hudXpText').textContent = `${Math.floor(run.xp)} / ${Math.floor(run.xpNext)} XP`;
+    const hpTxt = document.getElementById('hudHpText');
+    if (hpTxt) {
+      const shTxt = (run.shieldMax > 0 && run.shield > 0) ? ` +${Math.ceil(run.shield)}` : '';
+      hpTxt.textContent = `${Math.ceil(run.hp)}/${Math.ceil(run.maxHp)}${shTxt}`;
+    }
 
-    // Mounted Mall Cop Segway Battery HUD Bar
+    const xpFill = document.getElementById('hudXpFill');
+    if (xpFill) xpFill.style.width = `${Math.min(100, (run.xp / run.xpNext) * 100)}%`;
+
+    // Contextual Mounted Mall Cop Segway Battery Pill (hidden when unmounted)
     const segWrap = document.getElementById('hudSegwayWrap');
     const segFill = document.getElementById('hudSegwayFill');
     const segPctEl = document.getElementById('hudSegwayPct');
@@ -7010,48 +7150,36 @@
         segPctEl.textContent = `${pctInt}%`;
         if (pct <= SEGWAY_CONFIG.lowBatteryPct) {
           const blink = Math.floor(performance.now() * 0.008) % 2 === 0;
-          segFill.className = blink
-            ? 'h-full bg-gradient-to-r from-rose-600 to-red-400 transition-all duration-75'
-            : 'h-full bg-gradient-to-r from-rose-900 to-red-700 transition-all duration-75';
-          segPctEl.className = 'tabular-nums text-rose-400';
+          segFill.className = blink ? 'comic-bar-fill bg-[#ff4757]' : 'comic-bar-fill bg-[#991b1b]';
+          segPctEl.className = 'text-xs font-black text-[#ff4757] tabular-nums';
         } else if (pct <= 50) {
-          segFill.className = 'h-full bg-gradient-to-r from-amber-500 to-yellow-300 transition-all duration-75';
-          segPctEl.className = 'tabular-nums text-amber-300';
+          segFill.className = 'comic-bar-fill bg-[#ffcf33]';
+          segPctEl.className = 'text-xs font-black text-[#14121d] tabular-nums';
         } else {
-          segFill.className = 'h-full bg-gradient-to-r from-emerald-400 to-lime-300 transition-all duration-75';
-          segPctEl.className = 'tabular-nums text-emerald-300';
+          segFill.className = 'comic-bar-fill bg-[#4cd137]';
+          segPctEl.className = 'text-xs font-black text-[#14121d] tabular-nums';
         }
       } else {
         segWrap.classList.add('hidden');
       }
     }
 
-    document.getElementById('hudKills').textContent = run.kills;
-    document.getElementById('hudAlive').textContent = zombies.length;
-    document.getElementById('hudCrates').textContent = run.cratesOpened;
-
+    // Top-Right Compact Score Pill: MM:SS · ☠ N
+    const killsEl = document.getElementById('hudKills');
+    if (killsEl) killsEl.textContent = run.kills;
     const mins = String(Math.floor(run.elapsed / 60)).padStart(2, '0');
     const secs = String(Math.floor(run.elapsed % 60)).padStart(2, '0');
-    document.getElementById('hudTimer').textContent = `${mins}:${secs}`;
+    const timerEl = document.getElementById('hudTimer');
+    if (timerEl) timerEl.textContent = `${mins}:${secs}`;
 
-    const totalDoors = mall.glassDoors.length || 4;
-    const breachBadge = document.getElementById('hudDoorsBreached');
-    if (breachBadge) {
-      breachBadge.textContent = `DOORS BREACHED: ${run.doorsBreached}/${totalDoors}`;
-      breachBadge.className = run.doorsBreached > 0
-        ? 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-rose-600/30 border border-rose-400 text-rose-200 tabular-nums'
-        : 'text-[11px] font-black px-2.5 py-0.5 rounded-full bg-sky-500/15 border border-sky-400/50 text-sky-200 tabular-nums';
-    }
-
+    // Contextual Bottom-Center [F] Interact Sticker Pills (only when in range!)
     const segPromptWrap = document.getElementById('segwayPromptWrap');
     const segPromptBtn = document.getElementById('btnSegwayInteract');
+    const showRidePrompt = gameState === 'playing' && !run.mountedSegway && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0;
     if (segPromptWrap && segPromptBtn) {
-      if (gameState === 'playing' && run.mountedSegway) {
+      if (showRidePrompt) {
         segPromptWrap.classList.remove('hidden');
-        segPromptBtn.textContent = `[F] PARK SEGWAY (${Math.ceil(run.mountedSegway.charge)}%)`;
-      } else if (gameState === 'playing' && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0) {
-        segPromptWrap.classList.remove('hidden');
-        segPromptBtn.textContent = `[F] RIDE SEGWAY (${Math.ceil(run.nearbySegway.charge)}%)`;
+        segPromptBtn.textContent = `[F] RIDE ${Math.ceil(run.nearbySegway.charge)}%`;
       } else {
         segPromptWrap.classList.add('hidden');
       }
@@ -7060,43 +7188,35 @@
     const promptWrap = document.getElementById('breachPromptWrap');
     const promptBtn = document.getElementById('btnBreachDoor');
     if (promptWrap && promptBtn) {
-      if (run.nearbyDoor && !run.nearbyDoor.breached && gameState === 'playing') {
+      if (gameState === 'playing' && run.nearbyDoor && !run.nearbyDoor.breached && !showRidePrompt) {
         promptWrap.classList.remove('hidden');
-        promptBtn.textContent = `[F] BREACH ${run.nearbyDoor.name} — UNLEASH HORDE (+25% XP, +15% LUCK & BREACH CRATE!)`;
+        promptBtn.textContent = '[F] BREACH';
       } else {
         promptWrap.classList.add('hidden');
       }
     }
 
     const loc = mall.getLocationInfo(run.x, run.y, run.z);
-    const floorBadge = document.getElementById('hudFloorBadge');
-    floorBadge.textContent = loc.floor;
-    floorBadge.className = loc.floor === '2F'
-      ? 'px-1.5 py-0.5 rounded bg-violet-500/30 border border-violet-400 text-violet-200 text-[9px] font-black'
-      : 'px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-400 text-cyan-300 text-[9px] font-black';
 
-    const alertEl = document.getElementById('hudStoreAlert');
-    alertEl.textContent = loc.label;
-    alertEl.className = loc.inFoodCourt
-      ? 'text-lime-300 font-black truncate max-w-[105px]'
-      : (loc.isAnchor ? 'text-rose-400 truncate max-w-[105px]' : (loc.inStore ? 'text-amber-300 truncate max-w-[105px]' : (loc.floor === '2F' ? 'text-violet-300 truncate max-w-[105px]' : 'text-cyan-300 truncate max-w-[105px]')));
-
+    // Contextual Top-Center Miniboss HP Bar
     const bossWrap = document.getElementById('bossBarWrap');
-    if (activeBoss && activeBoss.hp > 0) {
-      bossWrap.classList.remove('hidden');
-      document.getElementById('bossName').textContent = activeBoss.name;
-      document.getElementById('bossHpText').textContent = `${Math.ceil(activeBoss.hp)} HP`;
-      document.getElementById('bossHpFill').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
-    } else {
-      bossWrap.classList.add('hidden');
+    if (bossWrap) {
+      if (activeBoss && activeBoss.hp > 0) {
+        bossWrap.classList.remove('hidden');
+        document.getElementById('bossName').textContent = activeBoss.name;
+        document.getElementById('bossHpText').textContent = `${Math.ceil(activeBoss.hp)} HP`;
+        document.getElementById('bossHpFill').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+      } else {
+        bossWrap.classList.add('hidden');
+      }
     }
 
-    // 2-Story Procedural Mall Radar Minimap
+    // Compact Chunky-Framed Mall Minimap
     const mw = mapCanvas.width, mh = mapCanvas.height, ext = mall.halfExtent;
     const toX = wx => ((wx + ext) / (ext * 2)) * mw;
     const toY = wz => ((wz + ext) / (ext * 2)) * mh;
 
-    mapCtx.fillStyle = '#0b0f1b';
+    mapCtx.fillStyle = '#14121d';
     mapCtx.fillRect(0, 0, mw, mh);
 
     // 2F Mezzanine Balcony Ring highlight (scaled proportionally to wellHalf=18 & mezOuter=31!)
@@ -7311,45 +7431,103 @@
   // 10. MENU UI & TWIN-STICK INPUT BINDINGS
   // =========================================================================
   function buildCharacterMenu() {
-    document.getElementById('menuSeed').textContent = mallSeed;
+    const seedEl = document.getElementById('menuSeed');
+    if (seedEl) seedEl.textContent = mallSeed;
     const grid = document.getElementById('charGrid');
+    if (!grid) return;
     grid.innerHTML = '';
     CHARACTERS.forEach(c => {
       const selected = c.id === selectedCharId;
       const w = WEAPONS[c.weapon];
-      const rec = getHackjobForWeapon(c.weapon);
-      const cat = rec ? getItemDef(rec.catalyst) : null;
-      const resDef = rec ? getHackjobResultDef(rec) : null;
       const card = document.createElement('button');
-      card.className = `toon-card cursor-pointer text-left rounded-2xl p-4 flex flex-col justify-between ${
-        selected ? 'bg-[#1d2744] ring-4 ring-amber-400' : 'bg-[#121728]/95 opacity-90 hover:opacity-100'
+      card.className = `comic-card cursor-pointer text-left rounded-3xl overflow-hidden flex flex-col justify-between ${
+        selected ? 'bg-[#ffe885]' : 'bg-[#fff6dc]'
       }`;
+      if (selected) {
+        card.style.boxShadow = '0 0 0 4px #ffcf33, 0 8px 0 2px #14121d';
+      }
       card.innerHTML = `
         <div>
-          <div class="h-2 rounded-full mb-3" style="background:${c.accentHex}"></div>
-          <div class="flex items-center justify-between mb-0.5">
-            <span class="text-lg font-black text-white">${c.name}</span>
-            ${selected ? '<span class="text-[10px] font-black px-2 py-0.5 rounded bg-amber-400 text-slate-950">READY</span>' : ''}
-          </div>
-          <div class="text-xs font-bold mb-2" style="color:${c.accentHex}">${c.title}</div>
-          <p class="text-xs text-slate-300 leading-snug mb-3">${c.bio}</p>
-        </div>
-        <div class="space-y-1.5 pt-2 border-t border-white/10">
-          <div class="flex items-center gap-2">
-            ${iconHtml(w.icon, 'w-7 h-7')}
-            <span class="text-xs font-black text-amber-400">+</span>
-            ${cat ? iconHtml(cat.icon, 'w-7 h-7') : ''}
-            <div class="text-xs leading-tight min-w-0">
-              <div class="font-black text-white truncate">${w.name}</div>
-              <div class="text-[10px] text-amber-300 truncate">${cat && resDef ? `+ ${cat.name} → ${resDef.name}` : ''}</div>
+          <div class="h-3.5 border-b-[4px] border-[#14121d]" style="background:${c.accentHex}"></div>
+          <div class="p-4 pb-3">
+            <div class="flex items-center justify-between gap-2 mb-3">
+              <span class="text-xl font-black text-[#14121d] leading-tight">${c.name}</span>
+              ${selected ? '<span class="px-2 py-0.5 rounded-full bg-[#ff4757] text-white text-[10px] font-black border-[2.5px] border-[#14121d] tracking-wider">GO!</span>' : ''}
             </div>
+            <div class="flex items-center gap-2.5 mb-3">
+              <div class="w-12 h-12 rounded-xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-1.5 flex items-center justify-center shrink-0">
+                ${iconHtml(w.icon, 'w-8 h-8')}
+              </div>
+              <div class="font-black text-sm text-[#14121d] leading-tight">${w.name}</div>
+            </div>
+            <div class="text-xs font-extrabold text-[#14121d]/80 leading-snug">${c.quirk || c.buffName}</div>
           </div>
-          <div class="text-[11px] leading-snug"><span class="font-black text-amber-300">${c.buffName}:</span> <span class="text-slate-200">${c.buffDesc}</span></div>
         </div>
       `;
       card.onclick = () => { selectedCharId = c.id; buildCharacterMenu(); };
       grid.appendChild(card);
     });
+  }
+
+  function syncPauseToggles() {
+    const bAuto = document.getElementById('btnAutoFire');
+    if (bAuto) {
+      bAuto.textContent = autoFire ? 'AUTO-FIRE: ON' : 'AUTO-FIRE: OFF';
+      bAuto.style.backgroundColor = autoFire ? '#4cd137' : '#ffffff';
+    }
+    const bMute = document.getElementById('btnMute');
+    if (bMute) {
+      bMute.textContent = SFX.muted ? 'SFX: OFF' : 'SFX: ON';
+      bMute.style.backgroundColor = SFX.muted ? '#ff4757' : '#ffffff';
+      bMute.style.color = SFX.muted ? '#ffffff' : '#14121d';
+    }
+  }
+
+  function pauseGame() {
+    if (gameState !== 'playing') return;
+    gameState = 'paused';
+    SFX.updateSegwayHum(false, 0);
+    mouseLeftDown = false;
+    draggingCam = false;
+    for (const k in keys) keys[k] = false;
+    glCanvas.classList.remove('playing-cursor');
+    const bp = document.getElementById('breachPromptWrap');
+    if (bp) bp.classList.add('hidden');
+    const sp = document.getElementById('segwayPromptWrap');
+    if (sp) sp.classList.add('hidden');
+    syncPauseToggles();
+    const po = document.getElementById('pauseOverlay');
+    if (po) po.classList.remove('hidden');
+  }
+
+  function resumeGame() {
+    if (gameState !== 'paused') return;
+    const po = document.getElementById('pauseOverlay');
+    if (po) po.classList.add('hidden');
+    glCanvas.classList.add('playing-cursor');
+    gameState = 'playing';
+  }
+
+  function returnToMenu() {
+    gameState = 'menu';
+    SFX.updateSegwayHum(false, 0);
+    mouseLeftDown = false;
+    draggingCam = false;
+    for (const k in keys) keys[k] = false;
+    glCanvas.classList.remove('playing-cursor');
+    const go = document.getElementById('gameOverOverlay');
+    if (go) go.classList.add('hidden');
+    const po = document.getElementById('pauseOverlay');
+    if (po) po.classList.add('hidden');
+    const dr = document.getElementById('draftOverlay');
+    if (dr) dr.classList.add('hidden');
+    const adb = document.getElementById('allDoorsBanner');
+    if (adb) adb.classList.add('hidden');
+    const hud = document.getElementById('hudLayer');
+    if (hud) hud.classList.add('hidden');
+    const menu = document.getElementById('menuOverlay');
+    if (menu) menu.classList.remove('hidden');
+    buildCharacterMenu();
   }
 
   document.getElementById('btnRerollMall').onclick = () => {
@@ -7362,34 +7540,38 @@
     mallSeed = Math.floor(1000 + Math.random() * 8999);
     startRun();
   };
-  document.getElementById('btnBackMenu').onclick = () => {
-    gameState = 'menu';
-    SFX.updateSegwayHum(false, 0);
-    glCanvas.classList.remove('playing-cursor');
-    document.getElementById('gameOverOverlay').classList.add('hidden');
-    document.getElementById('hudLayer').classList.add('hidden');
-    document.getElementById('menuOverlay').classList.remove('hidden');
-    buildCharacterMenu();
+  document.getElementById('btnBackMenu').onclick = returnToMenu;
+  const btnResumeEl = document.getElementById('btnResume');
+  if (btnResumeEl) btnResumeEl.onclick = resumeGame;
+  const btnPauseRestartEl = document.getElementById('btnPauseRestart');
+  if (btnPauseRestartEl) btnPauseRestartEl.onclick = () => {
+    mallSeed = Math.floor(1000 + Math.random() * 8999);
+    startRun();
   };
-  document.getElementById('btnAutoFire').onclick = () => {
-    autoFire = !autoFire;
-    const b = document.getElementById('btnAutoFire');
-    b.textContent = autoFire ? 'AUTO-FIRE: ON' : 'AUTO-FIRE: OFF';
-    b.className = autoFire
-      ? 'text-[11px] font-black px-2.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-slate-950 border border-emerald-300 cursor-pointer'
-      : 'text-[11px] font-black px-2.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-600 cursor-pointer';
-  };
-  document.getElementById('btnMute').onclick = () => {
-    SFX.muted = !SFX.muted;
-    if (SFX.muted) SFX.updateSegwayHum(false, 0);
-    document.getElementById('btnMute').textContent = SFX.muted ? 'SFX OFF' : 'SFX ON';
-  };
-  document.getElementById('btnCallBoss').onclick = () => {
-    if (gameState === 'playing' && !activeBoss) spawnMiniboss();
-  };
-  document.getElementById('btnBreachDoor').onclick = () => {
-    if (gameState === 'playing') tryBreachNearbyDoor();
-  };
+  const btnPauseMenuEl = document.getElementById('btnPauseMenu');
+  if (btnPauseMenuEl) btnPauseMenuEl.onclick = returnToMenu;
+
+  const btnAutoFireEl = document.getElementById('btnAutoFire');
+  if (btnAutoFireEl) {
+    btnAutoFireEl.onclick = () => {
+      autoFire = !autoFire;
+      syncPauseToggles();
+    };
+  }
+  const btnMuteEl = document.getElementById('btnMute');
+  if (btnMuteEl) {
+    btnMuteEl.onclick = () => {
+      SFX.muted = !SFX.muted;
+      if (SFX.muted) SFX.updateSegwayHum(false, 0);
+      syncPauseToggles();
+    };
+  }
+  const btnBreachDoorEl = document.getElementById('btnBreachDoor');
+  if (btnBreachDoorEl) {
+    btnBreachDoorEl.onclick = () => {
+      if (gameState === 'playing') tryBreachNearbyDoor();
+    };
+  }
   const btnSegwayInteractEl = document.getElementById('btnSegwayInteract');
   if (btnSegwayInteractEl) {
     btnSegwayInteractEl.onclick = () => {
@@ -7417,6 +7599,11 @@
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       if (gameState === 'playing') e.preventDefault();
     }
+    if (e.code === 'Escape' && !e.repeat) {
+      if (gameState === 'playing') pauseGame();
+      else if (gameState === 'paused') resumeGame();
+      return;
+    }
     if (gameState === 'playing' && e.code === 'Space' && !e.repeat) {
       triggerHop();
     }
@@ -7428,10 +7615,11 @@
       if (e.code === 'Digit2') selectDraft(1);
       if (e.code === 'Digit3') selectDraft(2);
     }
-    if (e.code === 'KeyM') {
+    if (e.code === 'KeyM' && !e.repeat) {
       SFX.muted = !SFX.muted;
       if (SFX.muted) SFX.updateSegwayHum(false, 0);
-      document.getElementById('btnMute').textContent = SFX.muted ? 'SFX OFF' : 'SFX ON';
+      syncPauseToggles();
+      if (gameState === 'playing') showBanner(SFX.muted ? 'SFX OFF' : 'SFX ON', 1.5);
     }
   });
   window.addEventListener('keyup', e => { keys[e.code] = false; });
@@ -7659,6 +7847,9 @@
     updateDynamicCamera,
     renderScene,
     startRun,
+    pauseGame,
+    resumeGame,
+    returnToMenu,
     spawnZombie,
     spawnMiniboss,
     spawnSegway: debugSpawnSegway,
@@ -7667,6 +7858,8 @@
     dismountSegway,
     getSegwayState,
     handleInteractF,
+    breachGlassDoor,
+    triggerAllDoorsBanner,
     tickGame,
     triggerHop,
     fireWeapon,

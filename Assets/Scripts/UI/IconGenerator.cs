@@ -609,6 +609,192 @@ namespace LetThemEat.UI
             return tex;
         }
 
+        /// <summary>
+        /// Draws a chunky cartoon 64x64 weapon icon with thick #14121d ink outlines for HUD slots,
+        /// character select cards, and draft cards.
+        /// </summary>
+        public static Texture2D GetWeaponIcon(WeaponId id, bool isHackJob = false)
+        {
+            string key = "weapon_" + id + (isHackJob ? "_hj" : "");
+            if (Cache.TryGetValue(key, out var tex)) return tex;
+
+            Color bg = isHackJob
+                ? new Color(0.28f, 0.12f, 0.05f, 1f)
+                : new Color(0.14f, 0.12f, 0.20f, 1f);
+            tex = CreateCanvas(64, 64, bg);
+
+            Color ink = new Color(0.078f, 0.071f, 0.114f);
+            Color steel = new Color(0.56f, 0.62f, 0.72f);
+            Color steelDark = new Color(0.28f, 0.32f, 0.40f);
+            Color steelHi = new Color(0.86f, 0.90f, 0.96f);
+            Color wood = new Color(0.76f, 0.44f, 0.20f);
+            Color gold = new Color(1.00f, 0.81f, 0.20f);
+            Color red = new Color(1.00f, 0.28f, 0.34f);
+            Color orange = new Color(1.00f, 0.50f, 0.14f);
+            Color cyan = new Color(0.15f, 0.80f, 0.97f);
+            Color green = new Color(0.30f, 0.82f, 0.22f);
+
+            switch (id)
+            {
+                case WeaponId.Shotgun:
+                    // Stock + receiver + long barrel + pump grip
+                    FillRectOutline(tex, 6, 20, 16, 12, wood, ink);
+                    FillRectOutline(tex, 20, 26, 14, 10, steelDark, ink);
+                    FillRectOutline(tex, 32, 30, 24, 6, steel, ink);
+                    FillRect(tex, 34, 34, 20, 2, steelHi);
+                    FillRectOutline(tex, 32, 23, 14, 6, wood, ink);
+                    if (isHackJob)
+                    {
+                        FillCircleOutline(tex, 56, 33, 6, orange, ink);
+                        FillCircle(tex, 57, 34, 3, gold);
+                    }
+                    break;
+
+                case WeaponId.Pistol:
+                    // Chunky sidearm slide + grip + trigger guard
+                    FillRectOutline(tex, 18, 12, 11, 20, steelDark, ink);
+                    FillRectOutline(tex, 16, 30, 34, 12, steel, ink);
+                    FillRect(tex, 18, 39, 28, 3, steelHi);
+                    FillRectOutline(tex, 29, 22, 8, 8, steelDark, ink);
+                    FillRect(tex, 31, 24, 4, 4, bg);
+                    if (isHackJob)
+                    {
+                        FillCircleOutline(tex, 53, 36, 7, orange, ink);
+                        FillCircle(tex, 53, 36, 4, gold);
+                    }
+                    break;
+
+                case WeaponId.BrassKnuckles:
+                    // 4 chunky gold finger rings + palm bar
+                    FillRectOutline(tex, 10, 16, 44, 10, gold, ink);
+                    for (int i = 0; i < 4; i++)
+                    {
+                        int cx = 15 + i * 11;
+                        FillCircleOutline(tex, cx, 35, 7, gold, ink);
+                        FillCircle(tex, cx, 35, 3, bg);
+                    }
+                    FillRect(tex, 14, 22, 36, 3, new Color(1f, 0.94f, 0.56f));
+                    break;
+
+                case WeaponId.Sniper:
+                    // Long precision barrel + stock + big scope
+                    FillRectOutline(tex, 5, 22, 14, 10, wood, ink);
+                    FillRectOutline(tex, 17, 26, 14, 9, steelDark, ink);
+                    FillRectOutline(tex, 29, 29, 29, 5, steel, ink);
+                    if (isHackJob)
+                    {
+                        FillRectOutline(tex, 29, 22, 29, 5, gold, ink);
+                    }
+                    FillRectOutline(tex, 20, 38, 18, 8, steelDark, ink);
+                    FillRect(tex, 22, 41, 14, 3, cyan);
+                    break;
+
+                case WeaponId.AR:
+                    // Full-auto rifle + curved mag + carry handle
+                    FillRectOutline(tex, 6, 24, 12, 11, steelDark, ink);
+                    FillRectOutline(tex, 16, 26, 22, 11, steel, ink);
+                    FillRectOutline(tex, 36, 29, 20, 6, steelDark, ink);
+                    FillRectOutline(tex, 20, 38, 14, 6, steelDark, ink);
+                    FillRectOutline(tex, 26, 12, 8, 14, gold, ink);
+                    FillRect(tex, 18, 34, 18, 2, steelHi);
+                    break;
+
+                case WeaponId.SMG:
+                    // Compact boxy bullet hose + long stick mag
+                    FillRectOutline(tex, 14, 28, 28, 14, steelDark, ink);
+                    FillRect(tex, 16, 39, 24, 2, steelHi);
+                    FillRectOutline(tex, 42, 32, 12, 6, steel, ink);
+                    FillRectOutline(tex, 16, 14, 9, 14, steelDark, ink);
+                    FillRectOutline(tex, 31, 10, 7, 18, gold, ink);
+                    break;
+
+                case WeaponId.GrenadeLauncher:
+                    // Stock + chunky revolving drum + stubby wide barrel
+                    FillRectOutline(tex, 6, 22, 12, 11, wood, ink);
+                    FillCircleOutline(tex, 28, 30, 12, steelDark, ink);
+                    FillCircle(tex, 25, 34, 3, green);
+                    FillCircle(tex, 32, 34, 3, gold);
+                    FillCircle(tex, 28, 26, 3, red);
+                    FillRectOutline(tex, 38, 26, 18, 11, steel, ink);
+                    if (isHackJob)
+                    {
+                        FillCircleOutline(tex, 54, 44, 6, red, ink);
+                        FillCircle(tex, 54, 44, 3, gold);
+                    }
+                    break;
+
+                case WeaponId.FlameThrower:
+                    // Fuel tank + nozzle + comic flame (or cyan vortex for Horde Hoover)
+                    FillRectOutline(tex, 10, 14, 16, 24, isHackJob ? cyan : red, ink);
+                    FillRect(tex, 13, 28, 10, 4, gold);
+                    FillRectOutline(tex, 24, 28, 20, 8, steelDark, ink);
+                    if (isHackJob)
+                    {
+                        FillCircleOutline(tex, 50, 32, 9, cyan, ink);
+                        FillCircle(tex, 50, 32, 4, Color.white);
+                    }
+                    else
+                    {
+                        FillCircleOutline(tex, 50, 33, 9, orange, ink);
+                        FillCircle(tex, 52, 34, 5, gold);
+                        FillCircle(tex, 48, 32, 3, red);
+                    }
+                    break;
+
+                case WeaponId.ChastityBelt:
+                    // Riveted steel band + bold gold padlock
+                    FillRectOutline(tex, 8, 26, 48, 12, steel, ink);
+                    FillRect(tex, 12, 30, 4, 4, steelHi);
+                    FillRect(tex, 48, 30, 4, 4, steelHi);
+                    FillCircleOutline(tex, 32, 40, 8, gold, ink);
+                    FillCircle(tex, 32, 40, 4, bg);
+                    FillRectOutline(tex, 22, 18, 20, 18, gold, ink);
+                    FillCircle(tex, 32, 28, 3, ink);
+                    FillRect(tex, 31, 22, 2, 6, ink);
+                    break;
+
+                default:
+                    FillCircleOutline(tex, 32, 32, 18, gold, ink);
+                    break;
+            }
+
+            tex.Apply();
+            Cache[key] = tex;
+            return tex;
+        }
+
+        /// <summary>
+        /// Draws a chunky cartoon spellbook/manual icon for Stat Tome draft cards.
+        /// </summary>
+        public static Texture2D GetTomeIcon(StatTomeId id)
+        {
+            string key = "tome_" + id;
+            if (Cache.TryGetValue(key, out var tex)) return tex;
+
+            Color ink = new Color(0.078f, 0.071f, 0.114f);
+            Color cover;
+            switch (id)
+            {
+                case StatTomeId.LeadTome:          cover = new Color(1.00f, 0.28f, 0.34f); break;
+                case StatTomeId.TriggerFingerTome: cover = new Color(1.00f, 0.58f, 0.14f); break;
+                case StatTomeId.QuantityTome:      cover = new Color(1.00f, 0.81f, 0.20f); break;
+                case StatTomeId.CardioTome:        cover = new Color(0.15f, 0.80f, 0.97f); break;
+                case StatTomeId.ThiccTome:         cover = new Color(0.30f, 0.82f, 0.22f); break;
+                case StatTomeId.MagnetTome:        cover = new Color(0.68f, 0.44f, 0.98f); break;
+                default:                           cover = new Color(1.00f, 0.42f, 0.70f); break;
+            }
+
+            tex = CreateCanvas(64, 64, new Color(0.14f, 0.12f, 0.20f, 1f));
+            FillRectOutline(tex, 12, 8, 40, 48, cover, ink);
+            FillRect(tex, 14, 10, 7, 44, new Color(cover.r * 0.65f, cover.g * 0.65f, cover.b * 0.65f));
+            FillRectOutline(tex, 44, 12, 6, 40, new Color(1.00f, 0.96f, 0.86f), ink);
+            FillCircleOutline(tex, 31, 32, 9, new Color(1.00f, 0.86f, 0.22f), ink);
+            tex.Apply();
+            Cache[key] = tex;
+            return tex;
+        }
+
+
         private static Texture2D CreateCanvas(int w, int h, Color bg)
         {
             var tex = new Texture2D(w, h, TextureFormat.RGBA32, false) { filterMode = FilterMode.Point };

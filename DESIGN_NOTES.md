@@ -50,6 +50,31 @@ Our visual identity hinges on a deliberate **Realistic Environment × Stylized C
 
 ---
 
+## UI Direction: Chunky Minimal Cartoon-Ink Arcade HUD & Menus
+> **Canonical UI Guide** (`AGENT_COMMS/HANDOFFS/015-chunky-minimal-cartoon-ui.md`, authoritative across Unity 6 `GameHUD.cs` and `WebPrototype/index.html`).
+
+The interface mirrors the game's cheeky cartoon-arcade energy while keeping the 3D megamall wide open and readable mid-fight:
+
+- **1. Thick Comic / Cartoon-Ink Visual Language (Zero Glassmorphism / Zero "AI SaaS" Clutter):**
+  - **Eliminated:** No `backdrop-blur`, no translucent dark-slate glass panels (`bg-slate-950/65`, `bg-[#121726]/95`), no thin 1–2px muted borders, no marketing taglines/paragraphs, and no wall-of-text HUD hint boxes.
+  - **Ink Borders & Hard Comic Drop-Shadows:** Solid **`4px` `#14121d` ink borders** (`4px solid #14121d` in WebGL2; `4px` outer border + `2px` inner highlight rim via Unity IMGUI helpers `DrawChunkyBox`, `DrawChunkyBar`, `DrawChunkyButton`, `DrawOutlinedLabel`) paired with hard offset comic drop-shadows (`0 5px 0 #14121d`) and tactile press-down buttons (`translateY(3px)` + `0 2px 0 #14121d`).
+  - **Chunky Arcade Palette & Offline Typography:** Rounded pill/sticker silhouettes filled with crisp flat/two-tone saturated arcade colors — warm cream (`#fff6dc`), comic gold (`#ffcf33`), arcade red (`#ff4757`), slime green (`#4cd137`), sky cyan (`#25ccf7`), and deep ink (`#14121d`) — topped with bold rounded system comic typography and thick ink outlines (**zero external Google Fonts CDN**).
+- **2. Stripped-Down Active Gameplay HUD (Let the 3D Mall Breathe):**
+  - **Top-Left (Vitals Stack):** Thick chunky red **HP Bar** (glossy highlight strip + bold `HP/MaxHP`), contextual **NanoTech Shield strip** (only visible when shield `> 0`), chunky gold/lime **XP Bar** with an overlapping **`LV N`** pill badge, and contextual **Segway Battery pill** (`🔋 XX%`, hidden when unmounted).
+  - **Top-Right (Score & Minimap):** Single compact chunky pill (**`MM:SS · ☠ N`**) above a compact chunky-framed **Minimap/Radar** (`~110–124px`, `4px` ink border + hard shadow, **no** `"MALL RADAR"` header bar).
+  - **Bottom-Left (Compact Loadout Dock):** **2 chunky square Weapon slots** (`54–58px`, icon + `LV.N` badge + rarity ink frame — no sprawling text) beside **4 compact Item slots** (`42–46px`, icon + `LV.N` + rarity frame; empty slots show dark ink sockets so the `2/2` & `4/4` cap reads instantly), plus a contextual **Small Stackable Pickups** strip (`×N` chips, hidden when empty).
+  - **Contextual Only (Hidden by Default):** Top-center **Boss HP Bar** (only while a Miniboss is alive), bottom-center **`[F]` Interact Sticker Pill** (only within range of a Segway or closed Double Glass Door), and brief top-center **`1.8s` Toast** (HackJob forged, lucky extra baby, battery dead, or control-mode toggle).
+  - **Deleted from Active Gameplay HUD:** No bottom-right controls hint box (controls moved into the **Pause Menu**), no `"MALL #1998"` seed banner, no `1F / 2F` floor indicator or `FOOD COURT` banner clutter, no stat-dump boxes, no permanent control-mode badge clutter, and no flavor tip strips.
+- **3. Clean, Punchy Overlays, UI Copy Rule & 4-Door Max-Difficulty Banner:**
+  - **Strict UI Copy Rule:** Never use `"LET. THEM. EAT."`, `"Serve 'em lead"`, `"Feeding lead"`, `"ORDER UP!"`, `"BUFFET CLOSED!"`, or cheesy food-pun taglines anywhere in menus, buttons, HUD, or game-over screens. Keep every UI label clean and punchy (`PLAY!`, `LEVEL UP!`, `CRATE!`, `HACKJOB!`, `OVERRUN!` / `GAME OVER`).
+  - **4-Door Max-Difficulty Impact Banner:** The **ONLY** place the catchphrase fires is when **all 4 exterior Double Glass Mall Doors are breached/open** (`4/4`, max difficulty) — unleashing a massive full-screen thick-ink comic impact banner reading **`LET. THEM. EAT. LEEEEEADDDDD`** (`~3.5s` + screen shake + audio stinger!).
+  - **Title / Character Select:** Clean chunky survivor-select header (no `"LET. THEM. EAT."` title banner, no top marketing pill, 3-sentence blurb, bottom controls wall-of-text, or food-pun taglines), 4 chunky survivor cards (name, starting weapon icon + name, short ≤6-word quirk), big gold **`PLAY!`** button, compact **`SEED #`** reroll button, and (Unity) compact control-mode toggle pill.
+  - **3-Choice Level-Up / Crate Draft:** Bold comic header (`LEVEL UP!` / `HACKJOB!` / `CRATE!`) and 3 rarity-bordered comic cards with big icon, rarity stamp (`COMMON` / `DECENT` / `GOOD` / `NICE` / `OH WOW.`), and 1 concise effect line.
+  - **Pause Menu (`ESC`):** Chunky comic card with **`RESUME`**, **`RESTART`**, **`CONTROLS`** toggle (Unity), and a compact **2-line keybind cheat-sheet** moved here off the gameplay HUD.
+  - **Game Over:** Big comic **`OVERRUN!`** / **`GAME OVER`**, 4 chunky stat tiles (Time, Kills, Level, Floor/Seed), and **`AGAIN!`** / **`MENU`** buttons.
+
+---
+
 ## 2. Sprawling 2-Story Procedural Megamall (Woodfield Mall / Mall of America Scale)
 Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallScaleConfig` & `WebPrototype/index.html`) scaled to feel genuinely cavernous around the ~`1.8u`-tall survivor:
 - **Canonical Sprawling Mall Dimensions (`MallScaleConfig` / `getMallDimensions()`):**
@@ -69,7 +94,7 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallSca
   - **Zero-Occlusion Rule (Escalators & 2F Geometry Never Block Player View):**
     1. On Floor 1, the dynamic camera tracks **below `FLOOR2_Y`**, keeping the 2nd-floor deck cleanly overhead.
     2. An explicit **camera→player sightline occlusion check** tracks all escalator and 2F deck/railing geometry — any escalator or 2F piece intersecting the camera→player segment (or overhanging directly between camera and player on Floor 1) is dynamically **hidden/faded/culled** so the survivor and nearby zombies remain 100% unobstructed at all times.
-- **Mall Radar (HUD):** Scaled to `halfExtent = 118`; displays `1F` / `2F` floor badge, `DOORS BREACHED: X/4` tracker, inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), dedicated Food Court zones with bright green finite food markers (vanishing permanently once eaten), parked Segways, and the locked West-wing Backrooms door (yellow).
+- **Mall Radar (Compact Minimap):** Scaled to `halfExtent = 118` inside a compact chunky `4px` ink frame (no header bar); displays inline Store Chests (cyan), intact Gated Store security shutters (amber bars blocking 3× cyan chest jackpots), Anchor Risk Shrines (crimson), Double Glass Mall Doors (translucent sky-blue/white when closed, pulsing crimson when breached), dedicated Food Court zones with bright green finite food markers (vanishing permanently once eaten), parked Segways, and the locked West-wing Backrooms door (yellow).
 
 ---
 
@@ -96,7 +121,7 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallSca
     - **Optional Manual Auto-Fire (`ON` / `OFF`, default `OFF`):** When toggled `ON` in Manual mode, the trigger is pulled automatically — weapons fire continuously along your current aim direction whenever aim input is active (Right Stick deflected or Mouse aiming) without holding the trigger. Manual trigger input still works at any time.
 - **Live Switching, Menus, HUD & Settings Persistence:**
   - **In-Run Toggles:** Press **`T`** (keyboard) or **`Back / View`** (Xbox button 8) to toggle `AUTO AIM` ↔ `MANUAL TWIN-STICK`; press **`Y`** (keyboard) or **`Y`** (Xbox button 3) to toggle `Manual Auto-Fire` (`ON`/`OFF`).
-  - **Menus & HUD Feedback:** Also selectable on the **Character Select** screen and **Pause Menu** (`Controls: AUTO AIM (180° cone) / MANUAL TWIN-STICK [Auto-Fire ON/OFF]`). HUD shows a compact mode badge (**`AUTO AIM`**, **`MANUAL`**, or **`MANUAL + AUTO-FIRE`**) and a brief toast whenever switched.
+  - **Menus & HUD Feedback:** Selectable on the **Character Select** screen and **Pause Menu** (`Controls: AUTO AIM / MANUAL TWIN-STICK [Auto-Fire ON/OFF]`, alongside the compact 2-line controls cheat-sheet moved off the gameplay HUD). Toggling live flashes a brief top-center toast (`~1.5–1.8s`) instead of keeping a permanent control-mode badge on screen.
   - **Persistence:** `aimMode` (`AUTO` | `MANUAL`) and `manualAutoFire` (`bool`) persist across runs via `localStorage` key **`lte_controls_v1`** in `WebPrototype/index.html` and **`PlayerPrefs`** in Unity 6.
   - **Segway & World Parity:** Both control styles work identically while riding a **Mall Cop Segway** (hop & slide remain disabled while mounted) and keep escalators, Food Courts, shutters, and fall damage unchanged.
 - **Canonical Keyboard/Mouse & Standard Xbox Gamepad Map (Non-Conflicting):**
@@ -142,7 +167,7 @@ Every run generates a fresh seeded 2-story layout (`MallGenerator.cs` + `MallSca
 ## 5. Loadout Caps, Cheeky Rarities, 9 Weapons, 9 HackJobs & Small Stackable Pickups
 
 ### Strict Permanent Loadout Caps, Slot-Aware Drafts & Chests
-- **Loadout Caps:** Every survivor equips at most **2 Weapons (`2/2`)** and **4 Items (`4/4`)** (tracked live on HUD as `WEAPONS X/2` and `ITEMS X/4`).
+- **Loadout Caps:** Every survivor equips at most **2 Weapons (`2/2`)** and **4 Items (`4/4`)** (shown on the minimal bottom-left HUD dock as 2 chunky weapon sockets and 4 compact item sockets).
 - **Permanent Until HackJob'd:** Once picked, weapons and items are **permanent** — the ONLY way to free an occupied slot is by **forging a HackJob** (which consumes its catalyst item — and, for `weapon + item → ITEM` HackJobs, also consumes the base weapon to free a weapon slot!).
 - **Levelable Items:** Equipped items level up (`Lv.1`, `Lv.2`, `Lv.3`...) just like weapons, with rarity multipliers scaling their stat gains cleanly.
 - **Loot Sources (XP Level-Up vs. Miniboss Crate vs. Store Chests):**
@@ -253,7 +278,8 @@ At every dead-end concourse exit of the mall (**East & West wing dead ends**, pl
 - **Escalating Risk/Reward Scaling (`doorsBreached`: `0/4` → `1/4` → `2/4` → `3/4` → `4/4`):**
   - **Escalating Challenge (per breached door):** `+45%` spawn rate, `+95` max active zombie cap, higher Jogger/Mall Cop ratio, and periodic breach surges pouring out of every open door.
   - **Escalating Reward (per breached door):** `+25%` XP Gain, `+15%` Luck, and an immediate bonus **Breach Supply Crate** dropped right inside the entrance.
-- **HUD & Mall Radar:** Displays a subtle `DOORS BREACHED: X/4` badge; the Mall Radar marks closed Double Glass Doors in **translucent sky-blue/white** and breached doors in **pulsing crimson**.
+  - **All 4 Doors Breached (`4/4` Max-Difficulty Moment):** Unleashes the dramatic full-screen thick-ink comic impact banner **`LET. THEM. EAT. LEEEEEADDDDD`** (`~3.5s` + screen shake + audio stinger) — the sole place the catchphrase fires in the UI!
+- **Mall Radar:** Marks closed Double Glass Doors in **translucent sky-blue/white** and breached doors in **pulsing crimson**.
 
 ---
 
@@ -288,9 +314,8 @@ To give every brawl, Anchor Risk Shrine ambush, breached glass entrance, and shu
     - **Food Court Burger** — **`+50 HP`**
   - **Never Wasted at Full Health:** Walking over a food item **only consumes it when `HP < MaxHP`** (at full health, it stays untouched so you never waste a heal while kiting through!).
   - **Permanently Gone Once Eaten:** Consuming a food item plays a crunchy chomp SFX, restores `min(MaxHP, HP + healAmount)`, and **permanently removes** that meal for the rest of the run (never respawns).
-- **Mall Radar & HUD Visibility:**
+- **Mall Radar Visibility:**
   - Food Court zones render softly tinted on the Mall Radar with **bright green food markers** for every uneaten pickup — each marker vanishes permanently as soon as that food is consumed.
-  - Standing inside a Food Court displays a `FOOD COURT` indicator on the HUD.
 - **Unity 6 & WebGL2 Implementation Symbols:**
   - **Unity 6:** `MallGenerator.FoodCourts` (`List<FoodCourtZone>`), `FoodCourtZone`, `LootManager.FoodPickups` (`List<FoodPickup>`), `FoodPickup`, and `AudioSynth.PlayChomp()`.
   - **WebGL2 (`WebPrototype/index.html`):** `mall.foodCourts`, `mall.foodPickups`, and `SFX.chomp()`.
