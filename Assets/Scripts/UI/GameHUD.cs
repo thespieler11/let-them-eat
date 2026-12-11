@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using LetThemEat.Core;
 using LetThemEat.Data;
@@ -7,9 +8,10 @@ using LetThemEat.Vehicles;
 namespace LetThemEat.UI
 {
     /// <summary>
-    /// Chunky, minimal comic-arcade IMGUI (Spec 015).
+    /// Chunky, minimal comic-arcade IMGUI (Spec 015 + Spec 019 Security Room Lobby & Portraits).
     /// Thick 4px #14121d ink outlines, hard offset comic drop-shadows, glossy bar highlights,
-    /// saturated arcade colors, clutter-free active gameplay HUD, and dramatic 4-door breach banner.
+    /// saturated arcade colors, walkable Control Room HUD + Station modals with cartoon portraits,
+    /// clutter-free active gameplay HUD, and dramatic 4-door breach banner.
     /// </summary>
     public class GameHUD : MonoBehaviour
     {
@@ -25,6 +27,7 @@ namespace LetThemEat.UI
         private static readonly Color ColSocket     = new Color(0.153f, 0.137f, 0.220f, 1f); // dark ink socket
         private static readonly Color ColBackdrop   = new Color(0.078f, 0.071f, 0.114f, 0.74f);
         private static readonly Color ColOverDim    = new Color(0.180f, 0.043f, 0.071f, 0.80f);
+        private static readonly Color ColBucks      = new Color(0.240f, 0.820f, 0.440f, 1f); // Mall Bucks bill green
 
         private const float AllDoorsBannerDuration = 3.6f;
 
@@ -32,6 +35,7 @@ namespace LetThemEat.UI
         private Texture2D _whiteTex;
         private bool _allDoorsBannerTriggered;
         private float _allDoorsBannerTimer;
+        private readonly Dictionary<CharacterId, Texture2D> _portraitCache = new Dictionary<CharacterId, Texture2D>();
 
         // Cached GUIStyles
         private GUIStyle _titleStyle;
@@ -56,7 +60,39 @@ namespace LetThemEat.UI
             _gm = gm;
             _allDoorsBannerTriggered = false;
             _allDoorsBannerTimer = 0f;
+            _portraitCache.Clear();
             EnsureWhiteTex();
+            PreloadCharacterPortraits();
+        }
+
+        private void PreloadCharacterPortraits()
+        {
+            if (_gm == null || _gm.Database == null || _gm.Database.Characters == null) return;
+            for (int i = 0; i < _gm.Database.Characters.Count; i++)
+            {
+                GetCharacterPortrait(_gm.Database.Characters[i]);
+            }
+        }
+
+        private Texture2D GetCharacterPortrait(CharacterData c)
+        {
+            if (c == null) return null;
+            if (_portraitCache.TryGetValue(c.id, out var cached)) return cached;
+
+            string path = c.portraitResourcePath;
+            if (string.IsNullOrEmpty(path))
+            {
+                switch (c.id)
+                {
+                    case CharacterId.ChefBuck:      path = "Portraits/chef_buck"; break;
+                    case CharacterId.SargeantSlaw:  path = "Portraits/sgt_slaw"; break;
+                    case CharacterId.VexSixShooter: path = "Portraits/vex_sixer"; break;
+                    case CharacterId.SkaterTina:    path = "Portraits/skater_tina"; break;
+                }
+            }
+            Texture2D tex = !string.IsNullOrEmpty(path) ? Resources.Load<Texture2D>(path) : null;
+            _portraitCache[c.id] = tex;
+            return tex;
         }
 
         private void Update()
@@ -169,27 +205,205 @@ namespace LetThemEat.UI
         }
 
         // =====================================================================
-        // 1. TITLE / CHARACTER SELECT
+        // 1. WALKABLE MALL SECURITY ROOM LOBBY + STATION OVERLAYS (Spec 019)
         // =====================================================================
         private void DrawCharacterSelect()
         {
             float w = Screen.width, h = Screen.height;
-            DrawRect(new Rect(0, 0, w, h), ColBackdrop);
+            LobbyStationKind modal = _gm.ActiveLobbyModal;
 
-            // Big chunky comic title — NO subtitle essay or food-pun taglines!
-            float titleY = Mathf.Max(20f, h * 0.06f);
-            DrawOutlinedLabel(new Rect(0, titleY, w, 62f), "MALL SURVIVORS", _titleStyle, ColGold, ColInk, 4);
+            // Floating world-space station markers over the 3D Control Room when walking freely
+            if (modal == LobbyStationKind.None)
+            {
+                DrawLobbyWorldStationMarkers();
+            }
 
-            // 4 chunky character cards
+            // Always-visible sleek top Control Room bar (no giant blocking curtain on boot!)
+            DrawLobbyTopBar(w);
+
+            // Brief status toast (e.g., Storefront upgraded / Need Mall Bucks)
+            if (_gm.LobbyStatusToastTimer > 0f && !string.IsNullOrEmpty(_gm.LobbyStatusToast))
+            {
+                float alpha = Mathf.Clamp01(_gm.LobbyStatusToastTimer / 0.4f);
+                float tw = Mathf.Clamp(_gm.LobbyStatusToast.Length * 9.5f + 36f, 200f, Mathf.Max(220f, w - 120f));
+                Rect tr = new Rect((w - tw) * 0.5f, 70f, tw, 34f);
+                DrawChunkyFramedBox(tr, ColCream, ColGold, 4f, 3f, 4f, alpha);
+                DrawInkLabel(tr, _gm.LobbyStatusToast, _badgeStyle, WithAlpha(ColInk, alpha));
+            }
+
+            // Station Overlays (Lockers = SURVIVORS, Upgrades = STOREFRONTS, Codex = CODEX & CHECKLIST)
+            if (modal == LobbyStationKind.Lockers)
+            {
+                DrawLobbyLockersModal(w, h);
+            }
+            else if (modal == LobbyStationKind.Upgrades)
+            {
+                DrawLobbyStorefrontsModal(w, h);
+            }
+            else if (modal == LobbyStationKind.Codex)
+            {
+                DrawLobbyCodexModal(w, h);
+            }
+            else
+            {
+                DrawLobbyWalkPromptBar(w, h);
+            }
+        }
+
+        private void DrawLobbyTopBar(float w)
+        {
+            const float padX = 16f;
+            const float topY = 14f;
+            const float barH = 42f;
+
+            // Top-left: Selected Survivor mini-portrait badge
+            var curChar = _gm.Database != null ? _gm.Database.GetCharacter(_gm.SelectedCharacter) : null;
+            float leftW = 196f;
+            Rect charBadge = new Rect(padX, topY, leftW, barH);
+            DrawChunkyBox(charBadge, ColCream, 4f, 4f);
+            Texture2D curPort = GetCharacterPortrait(curChar);
+            Rect thumbR = new Rect(charBadge.x + 6f, charBadge.y + 5f, 32f, 32f);
+            DrawChunkyBox(thumbR, ColSocket, 2f, 0f, 1f, false);
+            if (curPort != null)
+            {
+                GUI.DrawTexture(new Rect(thumbR.x + 2f, thumbR.y + 2f, thumbR.width - 4f, thumbR.height - 4f), curPort, ScaleMode.ScaleAndCrop);
+            }
+            DrawInkLabel(new Rect(thumbR.xMax + 6f, charBadge.y + 4f, leftW - 50f, 18f),
+                curChar != null ? curChar.displayName.ToUpper() : "SURVIVOR", _badgeStyle, ColInk);
+            DrawInkLabel(new Rect(thumbR.xMax + 6f, charBadge.y + 21f, leftW - 50f, 16f),
+                "CONTROL ROOM", _microBadgeStyle, new Color(0.28f, 0.25f, 0.36f));
+            if (GUI.Button(charBadge, GUIContent.none, _invisibleBtnStyle))
+            {
+                _gm.OpenLobbyModal(_gm.ActiveLobbyModal == LobbyStationKind.Lockers ? LobbyStationKind.None : LobbyStationKind.Lockers);
+            }
+
+            // Top-right: Mall Bucks pill + Seed pill
+            int bucks = _gm.Meta != null ? _gm.Meta.MallBucks : 0;
+            float bucksW = 132f;
+            Rect bucksR = new Rect(w - padX - bucksW, topY, bucksW, barH);
+            DrawChunkyBox(bucksR, ColBucks, 4f, 4f);
+            DrawOutlinedLabel(bucksR, $"${bucks}", _pillStyle, ColCream, ColInk, 2);
+
+            float seedW = 114f;
+            Rect seedR = new Rect(bucksR.x - 8f - seedW, topY + 2f, seedW, barH - 4f);
+            if (DrawChunkyButton(seedR, $"SEED #{_gm.MallSeed}", ColCream, ColInk, _microBadgeStyle, false, 3f, 4f))
+            {
+                _gm.RerollMallSeed();
+            }
+
+            // Center: Compact clickable station tabs (SURVIVORS | STOREFRONTS | CODEX | PATROL!)
+            float tabW = 108f;
+            float patrolW = 104f;
+            float gap = 8f;
+            float totalTabsW = tabW * 3f + patrolW + gap * 3f;
+            float tabsX = (w - totalTabsW) * 0.5f;
+            if (tabsX > charBadge.xMax + 10f && tabsX + totalTabsW < seedR.x - 10f)
+            {
+                LobbyStationKind cur = _gm.ActiveLobbyModal;
+                if (DrawChunkyButton(new Rect(tabsX, topY + 2f, tabW, barH - 4f), "SURVIVORS",
+                    cur == LobbyStationKind.Lockers ? ColCyan : ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+                {
+                    _gm.OpenLobbyModal(cur == LobbyStationKind.Lockers ? LobbyStationKind.None : LobbyStationKind.Lockers);
+                }
+                if (DrawChunkyButton(new Rect(tabsX + (tabW + gap), topY + 2f, tabW, barH - 4f), "STOREFRONTS",
+                    cur == LobbyStationKind.Upgrades ? ColGold : ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+                {
+                    _gm.OpenLobbyModal(cur == LobbyStationKind.Upgrades ? LobbyStationKind.None : LobbyStationKind.Upgrades);
+                }
+                if (DrawChunkyButton(new Rect(tabsX + (tabW + gap) * 2f, topY + 2f, tabW, barH - 4f), "CODEX",
+                    cur == LobbyStationKind.Codex ? ColOrange : ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+                {
+                    _gm.OpenLobbyModal(cur == LobbyStationKind.Codex ? LobbyStationKind.None : LobbyStationKind.Codex);
+                }
+                if (DrawChunkyButton(new Rect(tabsX + (tabW + gap) * 3f, topY + 1f, patrolW, barH - 2f), "PATROL!",
+                    ColGreen, ColInk, _btnStyle, false, 4f, 4f))
+                {
+                    _gm.StartRun(_gm.SelectedCharacter);
+                }
+            }
+        }
+
+        private void DrawLobbyWorldStationMarkers()
+        {
+            if (_gm.Lobby == null) return;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            DrawSingleLobbyMarker(cam, LobbyStationKind.Lockers, "LOCKERS", ColCyan);
+            DrawSingleLobbyMarker(cam, LobbyStationKind.Upgrades, "STOREFRONTS", ColGold);
+            DrawSingleLobbyMarker(cam, LobbyStationKind.Codex, "CODEX", ColOrange);
+            DrawSingleLobbyMarker(cam, LobbyStationKind.PatrolDoor, "PATROL DOOR", ColGreen);
+        }
+
+        private void DrawSingleLobbyMarker(Camera cam, LobbyStationKind kind, string label, Color accent)
+        {
+            Vector3 sp = cam.WorldToScreenPoint(_gm.Lobby.GetStationWorldPosition(kind));
+            if (sp.z <= 0.1f) return;
+
+            float gx = sp.x;
+            float gy = Screen.height - sp.y;
+            if (gx < 40f || gx > Screen.width - 40f || gy < 66f || gy > Screen.height - 64f) return;
+
+            bool near = _gm.Lobby.NearestStation == kind;
+            float pw = Mathf.Clamp(label.Length * 8.2f + 22f, 76f, 134f);
+            float ph = near ? 24f : 20f;
+            Rect r = new Rect(gx - pw * 0.5f, gy - ph * 0.5f, pw, ph);
+            DrawChunkyBox(r, near ? accent : ColCream, near ? 3f : 2f, near ? 3f : 2f, near ? 0.98f : 0.88f, false);
+            DrawInkLabel(r, label, _microBadgeStyle, ColInk);
+            if (GUI.Button(r, GUIContent.none, _invisibleBtnStyle))
+            {
+                _gm.OpenLobbyModal(kind);
+            }
+        }
+
+        private void DrawLobbyWalkPromptBar(float w, float h)
+        {
+            if (_gm.Lobby != null && _gm.Lobby.NearestStation != LobbyStationKind.None && !string.IsNullOrEmpty(_gm.Lobby.NearestStationPrompt))
+            {
+                LobbyStationKind kind = _gm.Lobby.NearestStation;
+                string prompt = _gm.Lobby.NearestStationPrompt;
+                Color fill = kind == LobbyStationKind.PatrolDoor ? ColGreen
+                    : (kind == LobbyStationKind.Lockers ? ColCyan
+                    : (kind == LobbyStationKind.Upgrades ? ColGold : ColOrange));
+
+                float pw = Mathf.Clamp(prompt.Length * 11f + 42f, 178f, 270f);
+                Rect pr = new Rect((w - pw) * 0.5f, h - 78f, pw, 44f);
+                if (DrawChunkyButton(pr, prompt, fill, ColInk, _pillStyle, false, 4f, 5f))
+                {
+                    _gm.OpenLobbyModal(kind);
+                }
+            }
+            else
+            {
+                float hintW = Mathf.Min(470f, w - 32f);
+                Rect hr = new Rect((w - hintW) * 0.5f, h - 46f, hintW, 28f);
+                DrawChunkyBox(hr, ColSocket, 3f, 3f, 0.90f, false);
+                DrawInkLabel(hr, "WASD / STICK WALK  \u2022  [F] USE LOCKERS / STOREFRONTS / CODEX / PATROL", _microBadgeStyle, ColCream);
+            }
+        }
+
+        private void DrawLobbyLockersModal(float w, float h)
+        {
+            DrawRect(new Rect(0, 62f, w, h - 62f), new Color(0.078f, 0.071f, 0.114f, 0.58f));
+
+            float headerY = Mathf.Max(70f, h * 0.09f);
+            DrawOutlinedLabel(new Rect(0, headerY, w, 46f), "CHARACTER LOCKERS", _headerStyle, ColGold, ColInk, 3);
+
+            if (DrawChunkyButton(new Rect(w - 118f, headerY + 4f, 100f, 34f), "BACK [ESC]", ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+            {
+                _gm.CloseLobbyModal();
+                return;
+            }
+
             var chars = _gm.Database != null ? _gm.Database.Characters : null;
             if (chars == null || chars.Count == 0) return;
 
             float gap = 16f;
-            float cardW = Mathf.Clamp((w - 80f - (chars.Count - 1) * gap) / chars.Count, 170f, 224f);
-            float cardH = 248f;
+            float cardW = Mathf.Clamp((w - 80f - (chars.Count - 1) * gap) / chars.Count, 176f, 232f);
+            float cardH = 318f;
             float totalW = chars.Count * cardW + (chars.Count - 1) * gap;
             float startX = (w - totalW) * 0.5f;
-            float startY = Mathf.Clamp(titleY + 80f, 92f, h * 0.5f - cardH * 0.5f - 30f);
+            float startY = Mathf.Clamp(headerY + 54f, 122f, Mathf.Max(122f, (h - cardH) * 0.5f - 14f));
 
             for (int i = 0; i < chars.Count; i++)
             {
@@ -198,111 +412,302 @@ namespace LetThemEat.UI
                 Rect r = new Rect(startX + i * (cardW + gap), startY, cardW, cardH);
 
                 bool hover = Event.current != null && r.Contains(Event.current.mousePosition);
-                Rect drawR = selected ? new Rect(r.x, r.y - 4f, r.width, r.height) : r;
+                Rect drawR = selected ? new Rect(r.x, r.y - 5f, r.width, r.height) : r;
 
                 Color cardFill = selected ? ColGold : (hover ? ColCreamWarm : ColCream);
                 DrawChunkyBox(drawR, cardFill, 4f, selected ? 8f : 5f);
 
-                // Character accent header strip inside ink border
-                DrawRect(new Rect(drawR.x + 4f, drawR.y + 4f, drawR.width - 8f, 12f), c.accentColor);
-                DrawRect(new Rect(drawR.x + 4f, drawR.y + 16f, drawR.width - 8f, 3f), ColInk);
+                // Character accent top banner strip
+                DrawRect(new Rect(drawR.x + 4f, drawR.y + 4f, drawR.width - 8f, 11f), c.accentColor);
+                DrawRect(new Rect(drawR.x + 4f, drawR.y + 15f, drawR.width - 8f, 3f), ColInk);
 
                 // Character name
-                DrawInkLabel(new Rect(drawR.x + 10f, drawR.y + 24f, drawR.width - 20f, 28f),
+                DrawInkLabel(new Rect(drawR.x + 8f, drawR.y + 20f, drawR.width - 16f, 26f),
                     c.displayName.ToUpper(), _cardTitleStyle, ColInk);
 
-                // Starting weapon icon in chunky square socket
+                // Illustrated 256x256 Cartoon Character Portrait inside chunky 4px ink frame!
+                float portSize = Mathf.Min(126f, drawR.width - 42f);
+                Rect portR = new Rect(drawR.x + (drawR.width - portSize) * 0.5f, drawR.y + 48f, portSize, portSize);
+                DrawChunkyBox(portR, ColSocket, 4f, 4f, 1f, false);
+                Texture2D portraitTex = GetCharacterPortrait(c);
+                if (portraitTex != null)
+                {
+                    GUI.DrawTexture(new Rect(portR.x + 4f, portR.y + 4f, portR.width - 8f, portR.height - 8f), portraitTex, ScaleMode.ScaleAndCrop);
+                }
+                else
+                {
+                    DrawRect(new Rect(portR.x + 4f, portR.y + 4f, portR.width - 8f, portR.height - 8f), c.primaryColor);
+                    DrawInkLabel(portR, c.displayName.Substring(0, 1).ToUpper(), _titleStyle, ColInk);
+                }
+
+                // Starting weapon mini icon chip tucked on bottom-right corner of portrait
                 var startW = _gm.Database.GetWeapon(c.startingWeapon);
-                float iconBox = 64f;
-                Rect iconR = new Rect(drawR.x + (drawR.width - iconBox) * 0.5f, drawR.y + 58f, iconBox, iconBox);
-                DrawChunkyBox(iconR, ColSocket, 4f, 4f, 1f, false);
-                GUI.DrawTexture(new Rect(iconR.x + 5f, iconR.y + 5f, iconR.width - 10f, iconR.height - 10f),
+                Rect wepChip = new Rect(portR.xMax - 34f, portR.yMax - 34f, 36f, 36f);
+                DrawChunkyBox(wepChip, ColSocket, 3f, 2f, 1f, false);
+                GUI.DrawTexture(new Rect(wepChip.x + 4f, wepChip.y + 4f, wepChip.width - 8f, wepChip.height - 8f),
                     IconGenerator.GetWeaponIcon(c.startingWeapon, false));
 
-                // Starting weapon name
-                DrawInkLabel(new Rect(drawR.x + 10f, drawR.y + 128f, drawR.width - 20f, 22f),
+                // Starting weapon label + 1 short punchy quirk line
+                DrawInkLabel(new Rect(drawR.x + 10f, portR.yMax + 8f, drawR.width - 20f, 20f),
                     startW != null ? startW.displayName.ToUpper() : "", _badgeStyle, ColInk);
 
-                // 1 short punchy quirk line (<= 6 words)
-                DrawInkLabel(new Rect(drawR.x + 12f, drawR.y + 152f, drawR.width - 24f, 36f),
+                DrawInkLabel(new Rect(drawR.x + 12f, portR.yMax + 28f, drawR.width - 24f, 34f),
                     GetShortCharacterQuirk(c), _smallCenterStyle, new Color(0.22f, 0.19f, 0.30f));
 
-                // Pick / Selected pill at bottom of card
-                Rect tagR = new Rect(drawR.x + 18f, drawR.yMax - 44f, drawR.width - 36f, 30f);
+                // READY! / PICK pill at bottom of card
+                Rect tagR = new Rect(drawR.x + 16f, drawR.yMax - 42f, drawR.width - 32f, 28f);
                 DrawChunkyBox(tagR, selected ? ColGreen : ColSocket, 3f, 3f);
                 DrawInkLabel(tagR, selected ? "READY!" : "PICK", _btnSmallStyle, selected ? ColInk : ColCream);
 
                 if (GUI.Button(r, GUIContent.none, _invisibleBtnStyle))
                 {
-                    _gm.SelectedCharacter = c.id;
+                    _gm.SelectCharacterInLobby(c.id);
                 }
             }
 
-            // Clean bottom bar: big PLAY! + compact SEED # + compact Control-Mode pills
-            float barY = startY + cardH + 28f;
+            // Bottom action row: SEED # | PATROL! | AIM MODE | AUTO-FIRE
+            float barY = Mathf.Min(h - 66f, startY + cardH + 20f);
             bool isAuto = _gm.AimMode == AimControlMode.Auto;
 
-            float playW = 190f;
-            float seedW = 148f;
-            float modeW = 146f;
+            float playW = 196f;
+            float seedW = 140f;
+            float modeW = 138f;
             float afW   = 136f;
-            float btnGap = 12f;
+            float btnGap = 10f;
             float rowW = playW + seedW + modeW + afW + btnGap * 3f;
-            float rowX = (w - rowW) * 0.5f;
+            float curX = (w - rowW) * 0.5f;
 
-            // If screen is narrow, stack PLAY! cleanly below utility pills
-            if (rowW > w - 32f)
+            if (rowW > w - 24f)
             {
-                float topRowW = seedW + modeW + afW + btnGap * 2f;
-                float topRowX = (w - topRowW) * 0.5f;
-                if (DrawChunkyButton(new Rect(topRowX, barY, seedW, 40f), $"SEED #{_gm.MallSeed}", ColCream, ColInk, _btnSmallStyle))
-                {
-                    _gm.RerollMallSeed();
-                }
-                if (DrawChunkyButton(new Rect(topRowX + seedW + btnGap, barY, modeW, 40f),
-                    isAuto ? "AIM: AUTO" : "AIM: MANUAL", isAuto ? ColCyan : ColOrange, ColInk, _btnSmallStyle))
-                {
-                    _gm.SetAimMode(isAuto ? AimControlMode.Manual : AimControlMode.Auto, showToast: false, persist: true);
-                }
-                if (DrawChunkyButton(new Rect(topRowX + seedW + modeW + btnGap * 2f, barY, afW, 40f),
-                    _gm.ManualAutoFire ? "AUTO-FIRE: ON" : "AUTO-FIRE: OFF",
-                    _gm.ManualAutoFire ? ColGreen : ColCream, ColInk, _btnSmallStyle))
-                {
-                    _gm.SetManualAutoFire(!_gm.ManualAutoFire, showToast: false, persist: true);
-                }
-                if (DrawChunkyButton(new Rect((w - 220f) * 0.5f, barY + 52f, 220f, 52f), "PLAY!", ColGold, ColInk, _btnBigStyle))
+                if (DrawChunkyButton(new Rect((w - 210f) * 0.5f, barY, 210f, 48f), "PATROL!", ColGreen, ColInk, _btnBigStyle))
                 {
                     _gm.StartRun(_gm.SelectedCharacter);
                 }
             }
             else
             {
-                float curX = rowX;
-                if (DrawChunkyButton(new Rect(curX, barY + 5f, seedW, 42f), $"SEED #{_gm.MallSeed}", ColCream, ColInk, _btnSmallStyle))
+                if (DrawChunkyButton(new Rect(curX, barY + 4f, seedW, 40f), $"SEED #{_gm.MallSeed}", ColCream, ColInk, _btnSmallStyle))
                 {
                     _gm.RerollMallSeed();
                 }
                 curX += seedW + btnGap;
 
-                if (DrawChunkyButton(new Rect(curX, barY, playW, 52f), "PLAY!", ColGold, ColInk, _btnBigStyle))
+                if (DrawChunkyButton(new Rect(curX, barY, playW, 48f), "PATROL!", ColGreen, ColInk, _btnBigStyle))
                 {
                     _gm.StartRun(_gm.SelectedCharacter);
                 }
                 curX += playW + btnGap;
 
-                if (DrawChunkyButton(new Rect(curX, barY + 5f, modeW, 42f),
+                if (DrawChunkyButton(new Rect(curX, barY + 4f, modeW, 40f),
                     isAuto ? "AIM: AUTO" : "AIM: MANUAL", isAuto ? ColCyan : ColOrange, ColInk, _btnSmallStyle))
                 {
                     _gm.SetAimMode(isAuto ? AimControlMode.Manual : AimControlMode.Auto, showToast: false, persist: true);
                 }
                 curX += modeW + btnGap;
 
-                if (DrawChunkyButton(new Rect(curX, barY + 5f, afW, 42f),
+                if (DrawChunkyButton(new Rect(curX, barY + 4f, afW, 40f),
                     _gm.ManualAutoFire ? "AUTO-FIRE: ON" : "AUTO-FIRE: OFF",
                     _gm.ManualAutoFire ? ColGreen : ColCream, ColInk, _btnSmallStyle))
                 {
                     _gm.SetManualAutoFire(!_gm.ManualAutoFire, showToast: false, persist: true);
                 }
+            }
+        }
+
+        private void DrawLobbyStorefrontsModal(float w, float h)
+        {
+            DrawRect(new Rect(0, 62f, w, h - 62f), new Color(0.078f, 0.071f, 0.114f, 0.54f));
+
+            float headerY = Mathf.Max(70f, h * 0.09f);
+            DrawOutlinedLabel(new Rect(0, headerY, w, 44f), "STOREFRONT RENTALS", _headerStyle, ColGold, ColInk, 3);
+
+            if (DrawChunkyButton(new Rect(w - 118f, headerY + 4f, 100f, 34f), "BACK [ESC]", ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+            {
+                _gm.CloseLobbyModal();
+                return;
+            }
+
+            if (_gm.Database == null || _gm.Meta == null) return;
+            var stores = _gm.Database.Storefronts;
+            if (stores == null || stores.Count == 0) return;
+
+            const int cols = 3;
+            const int rows = 2;
+            float gap = 14f;
+            float cardW = Mathf.Clamp((w - 96f - (cols - 1) * gap) / cols, 210f, 276f);
+            float cardH = 166f;
+            float gridW = cols * cardW + (cols - 1) * gap;
+            float gridH = rows * cardH + (rows - 1) * gap;
+            float startX = (w - gridW) * 0.5f;
+            float startY = Mathf.Clamp(headerY + 54f, 122f, Mathf.Max(122f, (h - gridH) * 0.5f + 6f));
+
+            for (int i = 0; i < stores.Count; i++)
+            {
+                var sf = stores[i];
+                int col = i % cols;
+                int row = i / cols;
+                Rect r = new Rect(startX + col * (cardW + gap), startY + row * (cardH + gap), cardW, cardH);
+
+                int lv = _gm.Meta.GetStorefrontLevel(sf.id);
+                bool maxed = lv >= sf.maxLevel;
+                int cost = sf.GetCostForNextLevel(lv);
+                bool canAfford = !maxed && _gm.Meta.MallBucks >= cost;
+
+                DrawChunkyBox(r, maxed ? ColCreamWarm : ColCream, 4f, 5f);
+                DrawRect(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 10f), sf.accentColor);
+                DrawRect(new Rect(r.x + 4f, r.y + 14f, r.width - 8f, 3f), ColInk);
+
+                // Store name + tier badge
+                DrawInkLabel(new Rect(r.x + 10f, r.y + 20f, r.width - 96f, 24f), sf.displayName.ToUpper(), _badgeStyle, ColInk);
+                Rect tierR = new Rect(r.xMax - 84f, r.y + 20f, 74f, 20f);
+                DrawChunkyBox(tierR, lv > 0 ? sf.accentColor : ColSocket, 2f, 0f, 1f, false);
+                DrawInkLabel(tierR, MetaProgression.GetStorefrontTierLabel(lv), _microBadgeStyle, lv > 0 ? ColInk : ColCream);
+
+                // 5 chunky level pips
+                float pipW = 24f;
+                float pipGap = 6f;
+                float pipsTotal = sf.maxLevel * pipW + (sf.maxLevel - 1) * pipGap;
+                float pipX = r.x + (r.width - pipsTotal) * 0.5f;
+                float pipY = r.y + 48f;
+                for (int p = 0; p < sf.maxLevel; p++)
+                {
+                    Rect pr = new Rect(pipX + p * (pipW + pipGap), pipY, pipW, 12f);
+                    DrawChunkyBox(pr, p < lv ? ColGold : ColSocket, 2f, 0f, 1f, false);
+                }
+
+                // Current total bonus + short description
+                DrawInkLabel(new Rect(r.x + 10f, r.y + 66f, r.width - 20f, 20f),
+                    $"LV.{lv}/{sf.maxLevel}  \u2022  {_gm.Meta.FormatCurrentStorefrontBonus(sf)}", _badgeStyle, ColInk);
+                DrawInkLabel(new Rect(r.x + 12f, r.y + 86f, r.width - 24f, 28f),
+                    sf.perkDescription, _smallCenterStyle, new Color(0.24f, 0.21f, 0.32f));
+
+                // Upgrade button
+                Rect btnR = new Rect(r.x + 14f, r.yMax - 44f, r.width - 28f, 32f);
+                if (maxed)
+                {
+                    DrawChunkyBox(btnR, ColGreen, 3f, 2f);
+                    DrawInkLabel(btnR, "FLAGSHIP MAXED!", _btnSmallStyle, ColInk);
+                }
+                else
+                {
+                    Color btnCol = canAfford ? ColGold : new Color(0.74f, 0.72f, 0.70f);
+                    if (DrawChunkyButton(btnR, $"UPGRADE  ${cost}", btnCol, ColInk, _btnSmallStyle, false, 3f, 3f))
+                    {
+                        _gm.BuyStorefrontUpgrade(sf.id);
+                    }
+                }
+            }
+        }
+
+        private void DrawLobbyCodexModal(float w, float h)
+        {
+            DrawRect(new Rect(0, 62f, w, h - 62f), new Color(0.078f, 0.071f, 0.114f, 0.62f));
+
+            float headerY = Mathf.Max(70f, h * 0.09f);
+            int unlocked = _gm.Meta != null ? _gm.Meta.UnlockedCodexCount : 0;
+            int totalHj = _gm.Database != null && _gm.Database.HackJobs != null ? _gm.Database.HackJobs.Count : 9;
+            int lifetimeKills = _gm.Meta != null ? _gm.Meta.TotalKills : 0;
+
+            DrawOutlinedLabel(new Rect(0, headerY, w, 44f), $"CODEX ({unlocked}/{totalHj}) & SHIFT CHECKLIST", _headerStyle, ColGold, ColInk, 3);
+
+            if (DrawChunkyButton(new Rect(w - 118f, headerY + 4f, 100f, 34f), "BACK [ESC]", ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+            {
+                _gm.CloseLobbyModal();
+                return;
+            }
+
+            if (_gm.Database == null || _gm.Meta == null) return;
+
+            float panelW = Mathf.Min(920f, w - 40f);
+            float panelH = Mathf.Min(390f, h - headerY - 82f);
+            float px = (w - panelW) * 0.5f;
+            float py = headerY + 54f;
+
+            float leftW = panelW * 0.56f;
+            float rightW = panelW - leftW - 14f;
+
+            // LEFT PANEL: HackJob Codex 0/9
+            Rect leftR = new Rect(px, py, leftW, panelH);
+            DrawChunkyBox(leftR, ColCream, 4f, 5f);
+            DrawRect(new Rect(leftR.x + 4f, leftR.y + 4f, leftR.width - 8f, 30f), ColOrange);
+            DrawRect(new Rect(leftR.x + 4f, leftR.y + 34f, leftR.width - 8f, 3f), ColInk);
+            DrawInkLabel(new Rect(leftR.x + 8f, leftR.y + 6f, leftR.width - 16f, 26f),
+                $"HACKJOB CODEX  {unlocked}/{totalHj}   \u2022   LIFETIME KILLS: {lifetimeKills}", _badgeStyle, ColInk);
+
+            var recipes = _gm.Database.HackJobs;
+            const int cCols = 3;
+            const int cRows = 3;
+            float cPad = 12f;
+            float cGap = 8f;
+            float cellW = (leftR.width - cPad * 2f - (cCols - 1) * cGap) / cCols;
+            float cellH = (leftR.height - 52f - cPad - (cRows - 1) * cGap) / cRows;
+
+            for (int i = 0; i < recipes.Count && i < 9; i++)
+            {
+                var r = recipes[i];
+                bool isUnlocked = _gm.Meta.IsCodexHackJobUnlocked(r.resultName);
+                int col = i % cCols;
+                int row = i / cCols;
+                Rect cr = new Rect(leftR.x + cPad + col * (cellW + cGap), leftR.y + 44f + row * (cellH + cGap), cellW, cellH);
+
+                DrawChunkyBox(cr, isUnlocked ? ColCreamWarm : ColSocket, 3f, 2f, 1f, false);
+
+                float icoSz = Mathf.Min(36f, cr.height - 34f);
+                Rect icoR = new Rect(cr.x + (cr.width - icoSz) * 0.5f, cr.y + 6f, icoSz, icoSz);
+                if (isUnlocked)
+                {
+                    Texture2D tex = r.resultKind == HackJobResultKind.Item
+                        ? IconGenerator.GetItemIcon(r.resultItemId)
+                        : IconGenerator.GetWeaponIcon(r.weaponId, true);
+                    if (tex != null) GUI.DrawTexture(icoR, tex);
+                    DrawInkLabel(new Rect(cr.x + 4f, icoR.yMax + 2f, cr.width - 8f, cr.yMax - icoR.yMax - 4f),
+                        r.resultName.ToUpper(), _microBadgeStyle, ColInk);
+                }
+                else
+                {
+                    var wData = _gm.Database.GetWeapon(r.weaponId);
+                    var catData = _gm.Database.GetItem(r.catalystItemId);
+                    DrawInkLabel(icoR, "?", _cardTitleStyle, ColGold);
+                    string hint = (wData != null && catData != null)
+                        ? $"{wData.displayName} + {catData.displayName}"
+                        : "LOCKED";
+                    DrawInkLabel(new Rect(cr.x + 4f, icoR.yMax + 2f, cr.width - 8f, cr.yMax - icoR.yMax - 4f),
+                        hint, _microBadgeStyle, ColCream);
+                }
+            }
+
+            // RIGHT PANEL: 4 Shift Challenges
+            Rect rightR = new Rect(leftR.xMax + 14f, py, rightW, panelH);
+            DrawChunkyBox(rightR, ColCream, 4f, 5f);
+            DrawRect(new Rect(rightR.x + 4f, rightR.y + 4f, rightR.width - 8f, 30f), ColCyan);
+            DrawRect(new Rect(rightR.x + 4f, rightR.y + 34f, rightR.width - 8f, 3f), ColInk);
+            DrawInkLabel(new Rect(rightR.x + 8f, rightR.y + 6f, rightR.width - 16f, 26f),
+                "SHIFT CHECKLIST", _badgeStyle, ColInk);
+
+            var challenges = _gm.Database.ShiftChallenges;
+            float chPad = 12f;
+            float chGap = 10f;
+            int chCount = Mathf.Max(1, challenges.Count);
+            float chH = (rightR.height - 52f - chPad - (chCount - 1) * chGap) / chCount;
+
+            for (int i = 0; i < challenges.Count; i++)
+            {
+                var ch = challenges[i];
+                bool done = _gm.Meta.IsChallengeCompleted(ch.id);
+                int prog = Mathf.Min(ch.targetCount, _gm.Meta.GetChallengeProgress(ch.id));
+                Rect cr = new Rect(rightR.x + chPad, rightR.y + 44f + i * (chH + chGap), rightR.width - chPad * 2f, chH);
+
+                DrawChunkyBox(cr, done ? new Color(0.84f, 0.98f, 0.82f) : ColCreamWarm, 3f, 2f, 1f, false);
+                DrawInkLabel(new Rect(cr.x + 8f, cr.y + 5f, cr.width - 86f, 18f), ch.title.ToUpper(), _badgeStyle, ColInk);
+                DrawInkLabel(new Rect(cr.x + 8f, cr.y + 23f, cr.width - 86f, 18f), ch.description, _microBadgeStyle, new Color(0.24f, 0.21f, 0.32f));
+
+                Rect rewR = new Rect(cr.xMax - 74f, cr.y + 8f, 66f, 24f);
+                DrawChunkyBox(rewR, done ? ColGreen : ColBucks, 2f, 0f, 1f, false);
+                DrawInkLabel(rewR, done ? "DONE!" : $"+${ch.rewardBucks}", _microBadgeStyle, done ? ColInk : ColCream);
+
+                Rect barR = new Rect(cr.x + 10f, cr.yMax - 22f, cr.width - 20f, 14f);
+                DrawChunkyBar(barR, prog / (float)Mathf.Max(1, ch.targetCount), done ? ColGreen : ColGold,
+                    $"{prog}/{ch.targetCount}", _barSmallStyle, ColSocket, 2f, 0f);
             }
         }
 
@@ -751,7 +1156,7 @@ namespace LetThemEat.UI
                     var rot = _gm.Mall.Rotundas[i];
                     float rcx = ToX(rot.Center.x);
                     float rcy = ToY(rot.Center.z);
-                    float pixR = Mathf.Max(4f, (rot.Radius / (half * 2f)) * (mapSize - 10f));
+                    float pixR = Mathf.Max(4f, (rot.Radius / (ext * 2f)) * inner.width);
                     Color fill = rot.HasFoodCourt ? foodRotCol : shopRotCol;
                     const int bands = 10;
                     for (int b = 0; b < bands; b++)
@@ -1069,6 +1474,7 @@ namespace LetThemEat.UI
             int secs = s != null ? Mathf.FloorToInt(s.ElapsedTime % 60f) : 0;
             int kills = s != null ? s.Kills : 0;
             int level = s != null ? s.Level : 1;
+            int bucksEarned = s != null ? s.MallBucksEarned : 0;
 
             float boxW = Mathf.Min(520f, w - 36f);
             float boxH = 320f;
@@ -1081,7 +1487,7 @@ namespace LetThemEat.UI
 
             DrawOutlinedLabel(new Rect(bx, by + 24f, boxW, 50f), "OVERRUN!", _headerStyle, ColRed, ColInk, 3);
 
-            // 4 chunky stat tiles (Time, Kills, Level, Seed)
+            // 4 chunky stat tiles (Time, Kills, Level, Mall Bucks)
             float pad = 22f;
             float tileGap = 10f;
             float tileW = (boxW - pad * 2f - tileGap * 3f) * 0.25f;
@@ -1091,9 +1497,9 @@ namespace LetThemEat.UI
             DrawStatTile(new Rect(bx + pad, tileY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
             DrawStatTile(new Rect(bx + pad + (tileW + tileGap), tileY, tileW, tileH), "KILLS", $"{kills}", ColRed);
             DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, tileY, tileW, tileH), "LEVEL", $"LV {level}", ColGreen);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, tileY, tileW, tileH), "MALL", $"#{_gm.MallSeed}", ColGold);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, tileY, tileW, tileH), "BUCKS", $"+${bucksEarned}", ColBucks);
 
-            // AGAIN! / MENU buttons
+            // AGAIN! / LOBBY buttons
             float btnW = (boxW - pad * 2f - 14f) * 0.5f;
             float btnY = by + boxH - 72f;
             if (DrawChunkyButton(new Rect(bx + pad, btnY, btnW, 48f), "AGAIN!", ColGold, ColInk, _btnBigStyle))
@@ -1101,7 +1507,7 @@ namespace LetThemEat.UI
                 _gm.RerollMallSeed();
                 _gm.StartRun(_gm.SelectedCharacter);
             }
-            if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, 48f), "MENU", ColCreamWarm, ColInk, _btnBigStyle))
+            if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, 48f), "LOBBY", ColCreamWarm, ColInk, _btnBigStyle))
             {
                 _gm.ReturnToCharacterSelect();
             }

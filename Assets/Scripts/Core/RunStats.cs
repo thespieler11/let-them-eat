@@ -52,6 +52,10 @@ namespace LetThemEat.Core
         public int ChestsOpened = 0;
         public int HackJobsForged = 0;
         public int TotalPickupsCollected = 0;
+        public int MallBucksEarned = 0;
+        public int Floor2Splats = 0;
+        public int SegwaysParked = 0;
+        public int PharmacyBonusFoodItems = 0;
         public float ElapsedTime = 0f;
 
         public float MaxHp;
@@ -125,7 +129,7 @@ namespace LetThemEat.Core
         public bool HasGodsGift => GodsGiftLevel > 0;
         public float ExtraArmDamageMult => 1f + ExtraArmDamageBonus;
 
-        public void Initialize(CharacterData character, GameDatabase db)
+        public void Initialize(CharacterData character, GameDatabase db, MetaProgression meta = null)
         {
             Character = character;
             Level = 1;
@@ -137,23 +141,33 @@ namespace LetThemEat.Core
             ChestsOpened = 0;
             HackJobsForged = 0;
             TotalPickupsCollected = 0;
+            MallBucksEarned = 0;
+            Floor2Splats = 0;
+            SegwaysParked = 0;
+            PharmacyBonusFoodItems = meta != null ? meta.PharmacyBonusFoodItems : 0;
             ElapsedTime = 0f;
 
-            MaxHp = character.baseMaxHp;
+            float metaHpBonus = meta != null ? meta.MaxHpBonus : 0f;
+            float metaSpeedMult = meta != null ? (1f + meta.MoveSpeedBonusMult) : 1f;
+            float metaDamageMult = meta != null ? (1f + meta.DamageBonusMult) : 1f;
+            float metaXpMult = meta != null ? (1f + meta.XpGainBonusMult) : 1f;
+            float metaLuckBonus = meta != null ? meta.LuckBonus : 0f;
+
+            MaxHp = character.baseMaxHp + metaHpBonus;
             CurrentHp = MaxHp;
-            MoveSpeed = character.baseMoveSpeed;
+            MoveSpeed = character.baseMoveSpeed * metaSpeedMult;
             Armor = character.baseArmor;
             Thorns = 0f;
-            DamageMult = 1f;
+            DamageMult = metaDamageMult;
             AttackSpeedMult = 1f;
             SizeMult = 1f;
             KnockbackMult = 1f;
             CritChance = character.baseCritChance;
             CritDamage = 1.80f;
             PickupRadius = 4.6f;
-            XpGainMult = 1f;
+            XpGainMult = metaXpMult;
             GoldGainMult = 1f;
-            Luck = 0f;
+            Luck = metaLuckBonus;
             EliteDamageMult = 1f;
             AirborneDamageBonus = 0f;
             SlideBoost = 1f;

@@ -61,10 +61,11 @@ namespace LetThemEat.Core
             var weapons = new GameObject("WeaponSystem").AddComponent<WeaponSystem>();
             var loot = new GameObject("LootManager").AddComponent<LootManager>();
             var segways = new GameObject("SegwayManager").AddComponent<SegwayManager>();
+            var lobby = new GameObject("SecurityRoomLobby").AddComponent<SecurityRoomLobby>();
             var gm = gameObject.AddComponent<GameManager>();
             var hud = gameObject.AddComponent<GameHUD>();
 
-            gm.WireSystems(cam, mall, player, horde, weapons, loot, segways);
+            gm.WireSystems(cam, mall, player, horde, weapons, loot, segways, lobby);
             hud.Initialize(gm);
         }
     }

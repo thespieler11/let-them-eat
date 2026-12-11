@@ -57,6 +57,7 @@ namespace LetThemEat.Core
         public GameState State { get; private set; } = GameState.CharacterSelect;
         public GameDatabase Database { get; private set; }
         public RunStats Stats { get; private set; } = new RunStats();
+        public MetaProgression Meta { get; private set; } = new MetaProgression();
 
         public MallGenerator Mall { get; private set; }
         public PlayerController Player { get; private set; }
@@ -64,11 +65,16 @@ namespace LetThemEat.Core
         public WeaponSystem Weapons { get; private set; }
         public LootManager Loot { get; private set; }
         public SegwayManager Segways { get; private set; }
+        public SecurityRoomLobby Lobby { get; private set; }
 
         public CharacterId SelectedCharacter = CharacterId.ChefBuck;
         public int MallSeed = 1998;
         public string DraftHeader { get; private set; } = "";
         public readonly List<DraftChoice> ActiveChoices = new List<DraftChoice>();
+
+        public LobbyStationKind ActiveLobbyModal { get; private set; } = LobbyStationKind.None;
+        public string LobbyStatusToast { get; private set; } = "";
+        public float LobbyStatusToastTimer { get; private set; }
 
         public string BannerText { get; private set; } = "";
         public float BannerTimer { get; private set; }
@@ -85,9 +91,11 @@ namespace LetThemEat.Core
         public Color ControlToastColor { get; private set; } = new Color(0.28f, 0.94f, 1.00f);
 
         private Camera _mainCam;
+        private bool _wasMountedOnSegway;
 
         public void WireSystems(Camera cam, MallGenerator mall, PlayerController player,
-            HordeManager horde, WeaponSystem weapons, LootManager loot, SegwayManager segways = null)
+            HordeManager horde, WeaponSystem weapons, LootManager loot, SegwayManager segways = null,
+            SecurityRoomLobby lobby = null)
         {
             _mainCam = cam;
             if (_mainCam != null)
@@ -100,11 +108,38 @@ namespace LetThemEat.Core
             Weapons = weapons;
             Loot = loot;
             Segways = segways != null ? segways : new GameObject("SegwayManager").AddComponent<SegwayManager>();
+            Lobby = lobby != null ? lobby : new GameObject("SecurityRoomLobby").AddComponent<SecurityRoomLobby>();
             Database = GameDatabase.EnsureLoaded();
+            Meta = new MetaProgression();
+            Meta.Load();
+            Meta.OnChanged += () => Lobby?.RefreshMetaVisuals(Meta, Database);
+
             LoadControlSettings();
             MallSeed = UnityEngine.Random.Range(1000, 99999);
 
-            Horde.OnZombieKilled += (pos, xp, isBoss) => Loot.SpawnXpCoin(pos, xp);
+            Horde.OnZombieKilled += (pos, xp, isBoss) =>
+            {
+                Loot.SpawnXpCoin(pos, xp);
+                if (Meta != null)
+                {
+                    Meta.RecordKill(isBoss, out int bucks);
+                    if (Stats != null) Stats.MallBucksEarned += bucks;
+                }
+            };
+            Horde.OnFloor2Splat += pos =>
+            {
+                if (Stats != null) Stats.Floor2Splats++;
+                AdvanceShiftChallenge("splat_2f_10", 1);
+            };
+            Horde.OnDoorBreached += (breached, total) =>
+            {
+                if (Meta != null)
+                {
+                    int bucks = Meta.AwardDoorBreachBucks();
+                    if (Stats != null) Stats.MallBucksEarned += bucks;
+                }
+                SetShiftChallengeProgress("breach_all_4", breached);
+            };
             Horde.OnBossCrateDropped += (pos, bossName) =>
             {
                 Loot.SpawnCrate(pos, true, $"{bossName} Supply Crate", forceDraft: true);
@@ -131,6 +166,7 @@ namespace LetThemEat.Core
             };
 
             Mall.Generate(MallSeed, Database.MallScale);
+            EnterLobby();
         }
 
         private void LoadControlSettings()
@@ -233,13 +269,22 @@ namespace LetThemEat.Core
         {
             SelectedCharacter = characterId;
             var ch = Database.GetCharacter(characterId);
-            Stats.Initialize(ch, Database);
+            Lobby?.ExitLobby();
+            ActiveLobbyModal = LobbyStationKind.None;
+            Meta?.RecordRunStarted();
+
+            Stats.Initialize(ch, Database, Meta);
             LastPickupToast = "";
             LastPickupToastTimer = 0f;
             ControlToastText = "";
             ControlToastTimer = 0f;
+            _wasMountedOnSegway = false;
 
             Mall.Generate(MallSeed, Database.MallScale);
+            if (Stats.PharmacyBonusFoodItems > 0)
+            {
+                ApplyPharmacyBonusFoodPositions(Mall, Stats.PharmacyBonusFoodItems);
+            }
             Player.Initialize(Stats, Mall, _mainCam, Database.Camera);
             Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
             Horde.Initialize(Mall, Player, Stats, Database.RomeroZombies);
@@ -248,16 +293,122 @@ namespace LetThemEat.Core
             Segways?.Initialize(Mall, Player, Horde, Database);
 
             State = GameState.Playing;
-            ShowBanner($"LET. THEM. EAT. — {ch.displayName} enters Mall #{MallSeed}!", 4.0f);
+            ShowBanner($"PATROL ACTIVE — {ch.displayName} enters Mall #{MallSeed}!", 3.2f);
         }
 
-        public void ReturnToCharacterSelect()
+        private static void ApplyPharmacyBonusFoodPositions(MallGenerator mall, int extraPerFoodCourt)
+        {
+            if (mall == null || mall.FoodCourts == null || extraPerFoodCourt <= 0) return;
+            for (int z = 0; z < mall.FoodCourts.Count; z++)
+            {
+                var fc = mall.FoodCourts[z];
+                if (fc.FoodPositions == null || fc.FoodPositions.Count == 0) continue;
+                int baseCount = fc.FoodPositions.Count;
+                for (int k = 0; k < extraPerFoodCourt; k++)
+                {
+                    Vector3 anchor = fc.FoodPositions[k % baseCount];
+                    float ang = (k * 2.1f + z * 0.9f);
+                    Vector3 cand = anchor + new Vector3(Mathf.Cos(ang) * 1.45f, 0f, Mathf.Sin(ang) * 1.45f);
+                    cand.x = Mathf.Clamp(cand.x, fc.BoundsXZ.xMin + 1.0f, fc.BoundsXZ.xMax - 1.0f);
+                    cand.z = Mathf.Clamp(cand.z, fc.BoundsXZ.yMin + 1.0f, fc.BoundsXZ.yMax - 1.0f);
+                    fc.FoodPositions.Add(cand);
+                }
+            }
+        }
+
+        public void EnterLobby()
         {
             State = GameState.CharacterSelect;
+            ActiveLobbyModal = LobbyStationKind.None;
             Player?.HideAimVisuals();
             AudioSynth.Instance?.StopSegwayHum();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
+            Meta?.Save();
+            if (Lobby != null && Database != null)
+            {
+                Lobby.EnterLobby(_mainCam, Meta, Database, Database.GetCharacter(SelectedCharacter));
+            }
+        }
+
+        public void ReturnToCharacterSelect()
+        {
+            EnterLobby();
+        }
+
+        public void SelectCharacterInLobby(CharacterId characterId)
+        {
+            SelectedCharacter = characterId;
+            if (Lobby != null && Database != null)
+            {
+                Lobby.SetSelectedCharacter(Database.GetCharacter(characterId));
+            }
+        }
+
+        public void OpenLobbyModal(LobbyStationKind station)
+        {
+            if (station == LobbyStationKind.PatrolDoor)
+            {
+                StartRun(SelectedCharacter);
+                return;
+            }
+            ActiveLobbyModal = station;
+        }
+
+        public void CloseLobbyModal()
+        {
+            ActiveLobbyModal = LobbyStationKind.None;
+        }
+
+        public bool BuyStorefrontUpgrade(StorefrontId id)
+        {
+            if (Meta == null || Database == null) return false;
+            bool ok = Meta.TryBuyStorefrontUpgrade(id, Database, out string msg);
+            ShowLobbyStatusToast(msg);
+            if (ok) AudioSynth.Instance?.PlayCoinClink();
+            return ok;
+        }
+
+        public bool BuyStorefrontUpgrade(string storefrontKey)
+        {
+            if (Meta == null || Database == null) return false;
+            bool ok = Meta.TryBuyStorefrontUpgrade(storefrontKey, Database, out string msg);
+            ShowLobbyStatusToast(msg);
+            if (ok) AudioSynth.Instance?.PlayCoinClink();
+            return ok;
+        }
+
+        public void ShowLobbyStatusToast(string text, float duration = 2.6f)
+        {
+            LobbyStatusToast = text ?? "";
+            LobbyStatusToastTimer = duration;
+        }
+
+        private void AdvanceShiftChallenge(string challengeId, int delta)
+        {
+            if (Meta == null || Database == null) return;
+            if (Meta.AdvanceChallenge(challengeId, delta, Database, out string title, out int reward))
+            {
+                if (Stats != null) Stats.MallBucksEarned += reward;
+                ShowBanner($"SHIFT CHECKLIST DONE: {title.ToUpper()} (+${reward} MALL BUCKS)!", 4.2f);
+            }
+        }
+
+        private void SetShiftChallengeProgress(string challengeId, int value)
+        {
+            if (Meta == null || Database == null) return;
+            if (Meta.SetChallengeProgress(challengeId, value, Database, out string title, out int reward))
+            {
+                if (Stats != null) Stats.MallBucksEarned += reward;
+                ShowBanner($"SHIFT CHECKLIST DONE: {title.ToUpper()} (+${reward} MALL BUCKS)!", 4.2f);
+            }
+        }
+
+        private void RecordHackJobForgedMeta(HackJobRecipe recipe)
+        {
+            if (recipe == null || Meta == null) return;
+            Meta.UnlockCodexHackJob(recipe.resultName);
+            AdvanceShiftChallenge("forge_any_hackjob", 1);
         }
 
         public void ShowBanner(string text, float duration = 3.5f)
@@ -298,7 +449,11 @@ namespace LetThemEat.Core
                 cat.Level = recipe.requiredCatalystLevel;
 
             bool ok = Stats.ForgeHackJob(recipe, Database);
-            if (ok) Player?.SyncArmRigIfNeeded();
+            if (ok)
+            {
+                RecordHackJobForgedMeta(recipe);
+                Player?.SyncArmRigIfNeeded();
+            }
             return ok;
         }
 
@@ -532,6 +687,62 @@ namespace LetThemEat.Core
             };
         }
 
+        public LobbyDebugState DebugGetLobbyState()
+        {
+            int portraitCount = 0;
+            if (Database != null && Database.Characters != null)
+            {
+                for (int i = 0; i < Database.Characters.Count; i++)
+                {
+                    var ch = Database.Characters[i];
+                    if (ch != null && !string.IsNullOrEmpty(ch.portraitResourcePath) &&
+                        Resources.Load<Texture2D>(ch.portraitResourcePath) != null)
+                    {
+                        portraitCount++;
+                    }
+                }
+            }
+
+            bool cc0Models = (Lobby != null && Lobby.IsUsingCC0SurvivorModel) ||
+                             (Player != null && Player.IsUsingCC0Model) ||
+                             (Horde != null && Horde.IsUsingCC0ZombieModels) ||
+                             Resources.Load<GameObject>("Models/Characters/Barbarian") != null;
+
+            return new LobbyDebugState
+            {
+                InLobby = State == GameState.CharacterSelect,
+                MallBucks = Meta != null ? Meta.MallBucks : 0,
+                StorefrontLevels = Meta != null ? Meta.BuildStorefrontLevelsDictionary(Database) : new Dictionary<string, int>(),
+                CodexHackJobs = Meta != null ? Meta.GetUnlockedCodexArray() : System.Array.Empty<string>(),
+                CodexUnlockedCount = Meta != null ? Meta.UnlockedCodexCount : 0,
+                CodexTotalCount = Database != null && Database.HackJobs != null ? Database.HackJobs.Count : 9,
+                UsingCC0Models = cc0Models,
+                PortraitCount = portraitCount,
+                TotalLifetimeKills = Meta != null ? Meta.TotalKills : 0,
+                CompletedChallenges = Meta != null ? Meta.GetCompletedChallengesArray() : System.Array.Empty<string>()
+            };
+        }
+
+        public int DebugGrantMallBucks(int amount)
+        {
+            return Meta != null ? Meta.GrantMallBucks(amount, persist: true) : 0;
+        }
+
+        public bool DebugBuyStorefrontUpgrade(string id)
+        {
+            return BuyStorefrontUpgrade(id);
+        }
+
+        public void DebugEnterLobby()
+        {
+            EnterLobby();
+        }
+
+        public void DebugStartRunFromLobby()
+        {
+            StartRun(SelectedCharacter);
+        }
+
         private void Update()
         {
             ControlInput.Poll(Database != null ? Database.Controls : null);
@@ -539,15 +750,36 @@ namespace LetThemEat.Core
             if (BannerTimer > 0f) BannerTimer -= Time.unscaledDeltaTime;
             if (LastPickupToastTimer > 0f) LastPickupToastTimer = Mathf.Max(0f, LastPickupToastTimer - Time.unscaledDeltaTime);
             if (ControlToastTimer > 0f) ControlToastTimer = Mathf.Max(0f, ControlToastTimer - Time.unscaledDeltaTime);
+            if (LobbyStatusToastTimer > 0f) LobbyStatusToastTimer = Mathf.Max(0f, LobbyStatusToastTimer - Time.unscaledDeltaTime);
 
             if (State == GameState.CharacterSelect)
             {
                 if (ControlInput.ToggleAimModeDown) ToggleAimMode();
                 if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
 
-                float t = Time.unscaledTime * 0.16f;
-                _mainCam.transform.position = new Vector3(Mathf.Cos(t) * 52f, 34f, Mathf.Sin(t) * 52f);
-                _mainCam.transform.LookAt(Vector3.zero);
+                float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+                if (Lobby != null)
+                {
+                    Lobby.Tick(udt, _mainCam, ActiveLobbyModal);
+
+                    if (ActiveLobbyModal != LobbyStationKind.None)
+                    {
+                        if (ControlInput.PauseDown)
+                        {
+                            CloseLobbyModal();
+                        }
+                    }
+                    else if (ControlInput.InteractDown && Lobby.NearestStation != LobbyStationKind.None)
+                    {
+                        OpenLobbyModal(Lobby.NearestStation);
+                    }
+                }
+                else if (_mainCam != null)
+                {
+                    float t = Time.unscaledTime * 0.16f;
+                    _mainCam.transform.position = new Vector3(Mathf.Cos(t) * 52f, 34f, Mathf.Sin(t) * 52f);
+                    _mainCam.transform.LookAt(Vector3.zero);
+                }
                 return;
             }
 
@@ -589,6 +821,15 @@ namespace LetThemEat.Core
             Segways?.HandleInteractInput();
             Player.Tick(dt);
             Segways?.TickPostPlayer(dt);
+
+            bool mountedNow = Segways != null && Segways.IsMounted;
+            if (_wasMountedOnSegway && !mountedNow)
+            {
+                Stats.SegwaysParked++;
+                AdvanceShiftChallenge("park_3_segways", 1);
+            }
+            _wasMountedOnSegway = mountedNow;
+
             Horde.Tick(dt, Segways != null && Segways.ConsumedInteractThisFrame);
             Weapons.Tick(dt);
             Mall?.TickPhysicsProps(dt);
@@ -597,6 +838,7 @@ namespace LetThemEat.Core
             if (Stats.CurrentHp <= 0f)
             {
                 State = GameState.GameOver;
+                Meta?.Save();
                 Player?.HideAimVisuals();
                 AudioSynth.Instance?.StopSegwayHum();
                 Cursor.lockState = CursorLockMode.None;
@@ -997,6 +1239,7 @@ namespace LetThemEat.Core
                     var recipe = Database.GetHackJobForWeapon(c.WeaponId);
                     if (recipe != null && Stats.ForgeHackJob(recipe, Database))
                     {
+                        RecordHackJobForgedMeta(recipe);
                         string slotNote = recipe.resultKind == HackJobResultKind.Item
                             ? "(+1 FREE WEAPON SLOT!)"
                             : "(+1 FREE ITEM SLOT!)";

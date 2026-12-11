@@ -43,6 +43,8 @@ namespace LetThemEat.Data
         public readonly List<HackJobRecipe> HackJobs = new List<HackJobRecipe>();
         public readonly List<PickupData> Pickups = new List<PickupData>();
         public readonly List<StatTomeData> Tomes = new List<StatTomeData>();
+        public readonly List<StorefrontUpgradeData> Storefronts = new List<StorefrontUpgradeData>();
+        public readonly List<ShiftChallengeData> ShiftChallenges = new List<ShiftChallengeData>();
 
         private readonly Dictionary<CharacterId, CharacterData> _charMap = new Dictionary<CharacterId, CharacterData>();
         private readonly Dictionary<WeaponId, WeaponData> _weaponMap = new Dictionary<WeaponId, WeaponData>();
@@ -51,6 +53,9 @@ namespace LetThemEat.Data
         private readonly Dictionary<WeaponId, HackJobRecipe> _recipeByWeapon = new Dictionary<WeaponId, HackJobRecipe>();
         private readonly Dictionary<ItemId, HackJobRecipe> _recipeByCatalyst = new Dictionary<ItemId, HackJobRecipe>();
         private readonly Dictionary<ItemId, HackJobRecipe> _recipeByResultItem = new Dictionary<ItemId, HackJobRecipe>();
+        private readonly Dictionary<StorefrontId, StorefrontUpgradeData> _storefrontById = new Dictionary<StorefrontId, StorefrontUpgradeData>();
+        private readonly Dictionary<string, StorefrontUpgradeData> _storefrontByKey = new Dictionary<string, StorefrontUpgradeData>();
+        private readonly Dictionary<string, ShiftChallengeData> _challengeById = new Dictionary<string, ShiftChallengeData>();
 
         public static GameDatabase Instance { get; private set; }
 
@@ -68,6 +73,34 @@ namespace LetThemEat.Data
         public WeaponData GetWeapon(WeaponId id) => _weaponMap[id];
         public ItemData GetItem(ItemId id) => _itemMap[id];
         public PickupData GetPickup(PickupId id) => _pickupMap[id];
+
+        public StorefrontUpgradeData GetStorefront(StorefrontId id)
+        {
+            _storefrontById.TryGetValue(id, out var sf);
+            return sf;
+        }
+
+        public StorefrontUpgradeData GetStorefrontByKey(string key)
+        {
+            if (string.IsNullOrEmpty(key)) return null;
+            string norm = key.Trim().ToLowerInvariant().Replace(" ", "_").Replace("-", "_");
+            if (_storefrontByKey.TryGetValue(norm, out var sf)) return sf;
+            // Friendly alias matching (e.g. "shoes", "gym", "vitamins", "ShoeShop")
+            if (norm == "shoe" || norm == "shoes" || norm == "shoeshop") return GetStorefront(StorefrontId.ShoeShop);
+            if (norm == "vitamin" || norm == "vitamins" || norm == "vitaminshop") return GetStorefront(StorefrontId.VitaminShop);
+            if (norm == "gym" || norm == "mallgym") return GetStorefront(StorefrontId.MallGym);
+            if (norm == "pharmacy" || norm == "pharma") return GetStorefront(StorefrontId.Pharmacy);
+            if (norm == "arcade") return GetStorefront(StorefrontId.Arcade);
+            if (norm == "pawn" || norm == "pawnshop") return GetStorefront(StorefrontId.PawnShop);
+            return null;
+        }
+
+        public ShiftChallengeData GetShiftChallenge(string id)
+        {
+            if (string.IsNullOrEmpty(id)) return null;
+            _challengeById.TryGetValue(id, out var ch);
+            return ch;
+        }
 
         public HackJobRecipe GetHackJobForWeapon(WeaponId id)
         {
@@ -121,30 +154,34 @@ namespace LetThemEat.Data
 
         private void PopulateDefaults()
         {
-            // --- 4 SURVIVOR CHARACTERS (Remapped starting weapons per spec 010) ---
+            // --- 4 SURVIVOR CHARACTERS (Remapped starting weapons per spec 010 + KayKit CC0 models & portraits per spec 019) ---
             AddChar(CharacterId.ChefBuck, "Chef Buck", "The Line Cook",
                 "Grabbed the mall sporting-goods 12-gauge after the Food Court ran out of brisket.",
                 WeaponId.Shotgun, "Order Up!", "+2.5% Attack Speed & +2% Knockback per level.",
                 new Color(0.96f, 0.94f, 0.88f), new Color(0.95f, 0.28f, 0.22f),
-                125f, 10.8f, 0.04f, 0, 0.08f);
+                125f, 10.8f, 0.04f, 0, 0.08f,
+                "Models/Characters/Barbarian", "Models/Characters/barbarian_texture", "Portraits/chef_buck");
 
             AddChar(CharacterId.SargeantSlaw, "Sgt. Slaw", "Mall Cop Deluxe",
                 "His Segway broke, so now he patrols with an armory AR, donuts, and Kevlar.",
                 WeaponId.AR, "Mall Security", "+2.5% Armor & +4 Thorns/lv. Taking a hit triggers a riot knockback blast.",
                 new Color(0.20f, 0.44f, 0.88f), new Color(1.00f, 0.82f, 0.16f),
-                165f, 9.6f, 0.14f, 0, 0.06f);
+                165f, 9.6f, 0.14f, 0, 0.06f,
+                "Models/Characters/Knight", "Models/Characters/knight_texture", "Portraits/sgt_slaw");
 
             AddChar(CharacterId.VexSixShooter, "Vex 'Sixer'", "Arcade Rat",
                 "Beat every light-gun cabinet in the arcade, then traded his tickets for a real pistol.",
                 WeaponId.Pistol, "Crit Happens", "+2.5% Crit Chance & +4% Crit Damage per level.",
                 new Color(0.75f, 0.22f, 0.92f), new Color(0.18f, 0.96f, 0.88f),
-                100f, 11.6f, 0.0f, 0, 0.18f);
+                100f, 11.6f, 0.0f, 0, 0.18f,
+                "Models/Characters/Rogue", "Models/Characters/rogue_texture", "Portraits/vex_sixer");
 
             AddChar(CharacterId.SkaterTina, "Skater Tina", "Food Court Roller",
                 "Never takes off her skates. Raided the pawn shop for heavy brass knuckles.",
                 WeaponId.BrassKnuckles, "Meals on Wheels", "Builds bonus speed while moving/sliding. Gain extra Damage directly from current Speed!",
                 new Color(1.00f, 0.42f, 0.66f), new Color(0.98f, 0.88f, 0.25f),
-                108f, 12.4f, 0.0f, 0, 0.10f);
+                108f, 12.4f, 0.0f, 0, 0.10f,
+                "Models/Characters/RogueHooded", "Models/Characters/rogue_texture", "Portraits/skater_tina");
 
             // --- 9 AUTHORITATIVE WEAPONS ---
             // 1. Shotgun -> Dragon's Breath Shotgun (weapon)
@@ -416,10 +453,72 @@ namespace LetThemEat.Data
             Tomes.Add(new StatTomeData { id = StatTomeId.ThiccTome, displayName = "Buffet Plate Tome", description = "Boosts Max HP & Armor.", color = new Color(0.96f, 0.44f, 0.64f) });
             Tomes.Add(new StatTomeData { id = StatTomeId.MagnetTome, displayName = "Hoover Tome", description = "Boosts Pickup Radius & XP Gain.", color = new Color(0.74f, 0.48f, 1.0f) });
             Tomes.Add(new StatTomeData { id = StatTomeId.CritTome, displayName = "Chef's Kiss Tome", description = "Boosts Crit Chance & Crit Damage.", color = new Color(1.0f, 0.62f, 0.18f) });
+
+            // --- 6 SECURITY ROOM STOREFRONT RENTALS (Permanent Meta Upgrades Lv.0-5, Spec 019) ---
+            AddStorefront(StorefrontId.ShoeShop, "shoe_shop", "Shoe Shop",
+                "+2.5% Speed/lv", "+2.5% Move Speed per level (cap +12.5%).",
+                new Color(0.18f, 0.84f, 0.98f), baseCost: 50, costStep: 40, perkPerLevel: 0.025f);
+            AddStorefront(StorefrontId.VitaminShop, "vitamin_shop", "Vitamin Shop",
+                "+6 Max HP/lv", "+6 Max HP per level (cap +30, no free heal).",
+                new Color(0.34f, 0.86f, 0.30f), baseCost: 50, costStep: 40, perkPerLevel: 6f);
+            AddStorefront(StorefrontId.MallGym, "mall_gym", "Mall Gym",
+                "+3% DMG/lv", "+3% Weapon Damage per level (cap +15%).",
+                new Color(1.00f, 0.34f, 0.28f), baseCost: 60, costStep: 45, perkPerLevel: 0.03f);
+            AddStorefront(StorefrontId.Pharmacy, "pharmacy", "Pharmacy",
+                "+Food at Lv2/4", "+1 Food Court heal item at Lv.2 & Lv.4 (cap +2).",
+                new Color(0.20f, 0.92f, 0.72f), baseCost: 65, costStep: 50, perkPerLevel: 1f);
+            AddStorefront(StorefrontId.Arcade, "arcade", "Arcade",
+                "+3% XP/lv", "+3% XP Gain per level (cap +15%).",
+                new Color(0.76f, 0.36f, 1.00f), baseCost: 55, costStep: 42, perkPerLevel: 0.03f);
+            AddStorefront(StorefrontId.PawnShop, "pawn_shop", "Pawn Shop",
+                "+3% Luck/lv", "+3% Luck for better rarities per level (cap +15%).",
+                new Color(1.00f, 0.80f, 0.20f), baseCost: 55, costStep: 42, perkPerLevel: 0.03f);
+
+            // --- 4 STARTER SHIFT CHECKLIST CHALLENGES (Spec 019) ---
+            AddShiftChallenge("splat_2f_10", "2F Splat Squad", "Splat 10 Zombies off 2F railings", 10, 120);
+            AddShiftChallenge("breach_all_4", "Full Black Friday", "Breach All 4 Exterior Doors", 4, 150);
+            AddShiftChallenge("forge_any_hackjob", "Mall Tinkerer", "Forge Any HackJob", 1, 100);
+            AddShiftChallenge("park_3_segways", "Valet Patrol", "Park 3 Segways", 3, 90);
+        }
+
+        private void AddStorefront(StorefrontId id, string key, string name, string perkShort, string perkDesc,
+            Color accent, int baseCost, int costStep, float perkPerLevel)
+        {
+            var sf = new StorefrontUpgradeData
+            {
+                id = id,
+                key = key,
+                displayName = name,
+                perkShort = perkShort,
+                perkDescription = perkDesc,
+                accentColor = accent,
+                maxLevel = 5,
+                baseCost = baseCost,
+                costStep = costStep,
+                perkPerLevel = perkPerLevel
+            };
+            Storefronts.Add(sf);
+            _storefrontById[id] = sf;
+            _storefrontByKey[key] = sf;
+        }
+
+        private void AddShiftChallenge(string id, string title, string desc, int target, int rewardBucks)
+        {
+            var ch = new ShiftChallengeData
+            {
+                id = id,
+                title = title,
+                description = desc,
+                targetCount = target,
+                rewardBucks = rewardBucks
+            };
+            ShiftChallenges.Add(ch);
+            _challengeById[id] = ch;
         }
 
         private void AddChar(CharacterId id, string name, string title, string bio, WeaponId startWeapon,
-            string buffName, string buffDesc, Color primary, Color accent, float hp, float spd, float armor, int extraJumps, float crit)
+            string buffName, string buffDesc, Color primary, Color accent, float hp, float spd, float armor, int extraJumps, float crit,
+            string modelPath = "", string modelTexPath = "", string portraitPath = "")
         {
             var c = ScriptableObject.CreateInstance<CharacterData>();
             c.id = id; c.displayName = name; c.title = title; c.cheekyBio = bio;
@@ -427,6 +526,9 @@ namespace LetThemEat.Data
             c.primaryColor = primary; c.accentColor = accent;
             c.baseMaxHp = hp; c.baseMoveSpeed = spd; c.baseArmor = armor;
             c.baseExtraJumps = extraJumps; c.baseCritChance = crit;
+            c.modelResourcePath = modelPath;
+            c.modelTexturePath = modelTexPath;
+            c.portraitResourcePath = portraitPath;
             Characters.Add(c);
             _charMap[id] = c;
         }

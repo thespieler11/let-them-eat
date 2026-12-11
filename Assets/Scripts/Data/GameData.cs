@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace LetThemEat.Data
@@ -165,6 +166,9 @@ namespace LetThemEat.Data
         public float baseArmor = 0f;
         public int baseExtraJumps = 0;
         public float baseCritChance = 0.08f;
+        public string modelResourcePath = "";
+        public string modelTexturePath = "";
+        public string portraitResourcePath = "";
     }
 
     [CreateAssetMenu(menuName = "LetThemEat/Weapon Data")]
@@ -611,6 +615,64 @@ namespace LetThemEat.Data
         public float AvgActiveSpeed;
         public int ActiveCount;
         public RomeroZombieConfig Config;
+    }
+
+    /// <summary>
+    /// 6 permanent Security Room Storefront Rental upgrade nodes (Lv. 0-5, Spec 019).
+    /// </summary>
+    public enum StorefrontId
+    {
+        ShoeShop = 0,
+        VitaminShop = 1,
+        MallGym = 2,
+        Pharmacy = 3,
+        Arcade = 4,
+        PawnShop = 5
+    }
+
+    [Serializable]
+    public class StorefrontUpgradeData
+    {
+        public StorefrontId id;
+        public string key;
+        public string displayName;
+        public string perkShort;
+        public string perkDescription;
+        public Color accentColor = Color.yellow;
+        public int maxLevel = 5;
+        public int baseCost = 50;
+        public int costStep = 45;
+        public float perkPerLevel = 0.03f;
+
+        public int GetCostForNextLevel(int currentLevel)
+        {
+            if (currentLevel >= maxLevel) return 0;
+            return baseCost + currentLevel * costStep + currentLevel * currentLevel * 10;
+        }
+    }
+
+    [Serializable]
+    public class ShiftChallengeData
+    {
+        public string id;
+        public string title;
+        public string description;
+        public int targetCount = 1;
+        public int rewardBucks = 100;
+    }
+
+    public struct LobbyDebugState
+    {
+        public bool InLobby;
+        public int MallBucks;
+        public Dictionary<string, int> StorefrontLevels;
+        public string[] CodexHackJobs;
+        public int CodexUnlockedCount;
+        public int CodexTotalCount;
+        public bool UsingCC0Models;
+        public int PortraitCount;
+        public int TotalLifetimeKills;
+        public string[] CompletedChallenges;
     }
 }
 

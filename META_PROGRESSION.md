@@ -1,44 +1,64 @@
-# META-PROGRESSION & SECURITY ROOM HUB — Design Draft (user-approved direction, NOT yet scheduled)
+# META-PROGRESSION & SECURITY ROOM HUB — Shipped V1 (Unity 6 + WebGL2)
 
-Status: **idea parking lot.** Priority #1 remains game bones & map (see TASKS.md). Captured 2026-12-10.
+Status: **V1 SHIPPED (`T-022` — see [`AGENT_COMMS/HANDOFFS/019-cc0-3d-models-security-room-lobby-portraits.md`](AGENT_COMMS/HANDOFFS/019-cc0-3d-models-security-room-lobby-portraits.md))!**
+- **Live in V1 (Unity 6 + `WebPrototype/index.html`):** Playable **3D Mall Security Room Lobby** (`SecurityRoomLobby.cs` + WebGL2 lobby scene), persistent **Mall Bucks (`💵`)** (`MetaProgression.cs` / `localStorage` `lte_meta_v1`), **6 Storefront Rentals (`Lv. 0–5`)** with visually upgrading miniature diorama storefronts, **HackJob Codex (`0/9`)** + lifetime kill tracking, **4 Shift Challenges** awarding bonus Mall Bucks, **Character Locker** with **4 generated cartoon portraits** + live 3D **KayKit CC0** survivor preview, and full debug helpers.
+- **Planned / Future Expansions:** Local 2-player **Couch Co-op** (core pillar, see below), unlockable additional survivors, Weapon (`Oh wow.`) & Zombie Codex tabs, HackJob-in-chest unlocks, Mall Office reroll/banish tokens, and Steam Cloud sync.
 
-## Currency
-Zombies/crates/minibosses drop **Mall Bucks** (cartoony coupon money). Persisted per account (web: localStorage; Unity: save file; Steam Cloud later). Kept after death; bonus for deeper runs.
+## Currency — Mall Bucks (`💵`) *[Shipped V1]*
+- Earned in-run from **zombie kills, minibosses, and breached exterior mall doors**, plus **Shift Challenge** payouts.
+- Persisted per account (`localStorage` key **`lte_meta_v1`** in `WebPrototype/index.html`; `PlayerPrefs` / JSON save in Unity `Assets/Scripts/Core/MetaProgression.cs`; Steam Cloud later).
+- Kept after death; new accounts start with a **`💵 150`** welcome stash so players can immediately test upgrading a storefront in the Security Room!
 
-## 1. Storefront Rentals (main permanent upgrade tree)
-Each shop is a tree node you "reopen" with Mall Bucks. **Levels 1–5; the storefront visibly gets nicer each level** (dusty/boarded → cleaned → neon sign → deluxe marble/gold → "flagship" with animated displays/mascot).
-| Store | Permanent perk (small, capped ~+10–15% total) |
-|---|---|
-| Shoe shop | +move speed |
-| Vitamin shop | +max HP (no free heal) |
-| Gym | +damage |
-| Pharmacy | Food Courts hold +1 healing item per level (cap +2) |
-| Arcade | +XP gain |
-| Pawn shop | +luck (better rarity rolls) |
-Guardrails: cost scales per level, tiny increments, start-of-run bonuses small, unlocks add variety more than power, **earned in-game only (no pay-to-win)**.
+## 1. Storefront Rentals (Main Permanent Upgrade Tree — Lv. 0–5) *[Shipped V1]*
+Each shop is a permanent upgrade node you "reopen" with Mall Bucks (`💵`). **Levels 0–5; each storefront miniature on the Security Room Diorama Table visibly upgrades every level** (`Lv. 0` dusty/boarded → `Lv. 1` cleaned → `Lv. 2` lit/painted → `Lv. 3` neon sign → `Lv. 4` deluxe marble/gold → `Lv. 5` flagship with animated displays/trim) and permanently applies to `RunStats` & Food Court counts on every run:
 
-## 2. Codex (unlocks) — physical station in the lobby
-- **HackJob Codex:** forge each HackJob once to unlock it as a possible chest find (so Guns Goro etc. stay hard-to-get but become discoverable).
-- **Weapon Codex:** reach Orange ("Oh wow.") once → cosmetic.
-- **Zombie Codex:** kill milestones per zombie type.
-Physical object: a **Lost & Found / evidence board** wall in the security room with photos + red string, and a clunky CRT "CODEX" terminal.
+| Store | Permanent Perk (Lv. 0–5) | Max Cap (Lv. 5) |
+|---|---|---|
+| **Shoe Shop** | `+2.5%` move speed per level | `+12.5%` move speed |
+| **Vitamin Shop** | `+6` Max HP per level *(no free heal)* | `+30` Max HP |
+| **Mall Gym** | `+3%` damage per level | `+15%` damage |
+| **Pharmacy** | `+1` Food Court healing item at Lv. 2 & Lv. 4 | `+2` extra Food Court meals |
+| **Arcade** | `+3%` XP gain per level | `+15%` XP gain |
+| **Pawn Shop** | `+3%` Luck per level *(better rarity rolls)* | `+15%` Luck |
 
-## 3. Survivor unlocks
-New characters with a starting weapon + quirk (e.g. Mall Cop starts on a Segway; Janitor boosts food healing).
+Guardrails: cost scales per level, tiny increments, start-of-run bonuses stay modest, unlocks add variety more than runaway power, **earned in-game only (no pay-to-win)**.
 
-## 4. Challenge-gated unlocks
-Examples: win a run without a Segway; park 5 Segways in one run; splat 50 zombies off 2F railings. Shown as a "Shift Checklist" clipboard in the security room.
+## 2. Codex — Physical Station in the Lobby *[V1 Shipped: HackJob Codex `0/9`]*
+- **HackJob Codex (`0/9`) — *Shipped V1*:** Tracks every forged HackJob (`0/9`) permanently across runs alongside lifetime zombie kills, displayed on the **CODEX** tab and represented physically by the **Evidence Board** corkboard with red string and the chunky CRT **Codex Terminal** on the security desk.
+- **Future Expansions *(Planned)*:**
+  - Unlocking forged HackJobs as rare discoverable chest finds.
+  - **Weapon Codex:** reach Orange (`"Oh wow."`) once → cosmetic flair.
+  - **Zombie Codex:** kill milestones per zombie archetype.
 
-## 5. Loadout & luck perks
-Starter catalyst item slot (Common), reroll tokens, banish tokens. Sold at a "Mall Office" window / vending machine in the lobby.
+## 3. Survivor Unlocks *[Planned / Future]*
+- All 4 launch survivors (**Chef Buck**, **Sgt. Slaw**, **Vex 'Sixer'**, **Skater Tina**) are selectable immediately in V1 at the **Character Locker** (showcasing their 4 illustrated cartoon portraits and live 3D KayKit CC0 models).
+- Future expansion: additional unlockable characters with unique starting weapons + quirks (e.g. Mall Cop starts on a Segway; Janitor boosts food healing).
 
-## THE SECURITY ROOM = HUB / LOBBY
-- Replaces the generic hub. A cramped mall security office: wall of CCTV monitors showing live zombies roaming the mall (render-to-texture of preview cameras or animated placeholders), desk, coffee, a donut box, Segway charging dock (cosmetic; Segways in-run are NOT recharged).
-- Stations: **Storefront model/diorama (the Rentals "mall map" table showing each shop's deluxe level)**, **Codex board/terminal**, **Shift Checklist clipboard**, **Character locker** (survivor select), **Start Run door/gate** ("PATROL"), co-op **player slots** (see below).
-- The storefront upgrade table is a physical miniature of the mall: shops light up and get fancier as levels rise.
+## 4. Shift Checklist / Challenge-Gated Unlocks *[V1 Shipped: 4 Starter Shift Challenges]*
+- **Shipped V1 (4 Starter Shift Challenges on the Shift Checklist Clipboard & Codex tab):**
+  1. **Splat 10 Zombies off 2F**
+  2. **Breach All 4 Doors**
+  3. **Forge Any HackJob**
+  4. **Park 3 Segways**
+  - Completing each Shift Challenge awards bonus **Mall Bucks (`💵`)** and checks it off permanently.
+- **Future Expansions *(Planned)*:** Additional challenge-gated unlocks (e.g., win a run without a Segway; park 5 Segways in one run; splat 50 zombies off 2F railings).
 
-## Couch co-op — **CORE PILLAR (user-confirmed: local couch co-op is a must-have; Steam Remote Play Together is a bonus)**
-Design for it now, build after bones & map (but do the `Players[]` refactor during bones & map).
+## 5. Loadout & Luck Perks *[Planned / Future]*
+Starter catalyst item slot (`Common`), reroll tokens, banish tokens — planned for a "Mall Office" window / vending machine station in the Security Room lobby.
+
+## THE SECURITY ROOM = HUB / LOBBY *[Shipped V1 — Physically Walkable Control Room!]*
+Replaces the flat Title / Character-Select menu across both **Unity 6 (`Assets/Scripts/Mall/SecurityRoomLobby.cs`, `MetaProgression.cs`, `GameHUD.cs`, `GameManager.cs`)** and **WebGL2 (`WebPrototype/index.html`)**:
+- **Physically Walkable 3D Mall Security / Control Room on Game Start:** No giant blocking overlay covering the room on boot — the player spawns directly inside the atmospheric 3D Mall Security / Control Room with full `WASD` / Left Stick movement (bounded cleanly inside the room walls) facing the wall of glowing CCTV zombie monitors! Walk up to any physical station and press **`[F]`** (or click the station prompt) to interact:
+  - **Character Lockers (`[F] LOCKERS`):** Opens the chunky Character Select overlay with the **4 generated hand-inked cartoon portraits** (`Assets/Resources/Portraits/{chef_buck,sgt_slaw,vex_sixer,skater_tina}.jpg` & WebGL2 inline base64 JPEGs) and swaps the player's live 3D **KayKit CC0** survivor model right inside the Control Room!
+  - **Miniature Storefront Rentals Diorama Table (`[F] UPGRADES`):** Opens the Mall Bucks (`💵`) Storefront Rentals panel; the 6 miniature storefronts on the table visibly light up and upgrade from boarded (`Lv. 0`) → cleaned → neon → deluxe → flagship (`Lv. 5`) as you invest!
+  - **Evidence Board & CRT Codex Terminal (`[F] CODEX`):** Corkboard with pinned evidence photos & red string + desk CRT terminal + **Shift Checklist** clipboard — opens the **HackJob Codex (`0/9`)** & **4 Shift Challenges** panel!
+  - **Big `PATROL` Security Door (`[F] START PATROL`):** Launches directly into the seeded 2-story mall run (plus future co-op chairs/player slots).
+  - **Atmospheric Props:** Wall of glowing CCTV monitors displaying live animated Romero zombie mall feeds, security desk with coffee mug & donut box.
+- **Chunky Cartoon Station Overlays & Clean HUD:** Solid `4px` `#14121d` ink borders, hard comic drop-shadows, Mall Bucks (`💵`) counter, subtle `[F]` station prompt pill when near an interactive station, **`SEED #`** reroll, and strict clean UI copy rule preserved (zero `"LET. THEM. EAT."`, `"Serve 'em lead"`, or `"BUFFET CLOSED!"` copy in lobby/menus; `LET. THEM. EAT. LEEEEEADDDDD` fires exclusively on 4/4 exterior doors breached).
+- **Debug Helpers:** `window.__LTE_DEBUG__` (`getLobbyState()`, `grantMallBucks(amount)`, `buyStorefrontUpgrade(id)`, `enterLobby()`, `startRunFromLobby()`) and Unity `GameManager` (`DebugGetLobbyState()`, `DebugGrantMallBucks(int)`, `DebugBuyStorefrontUpgrade(string)`, `DebugEnterLobby()`, `DebugStartRunFromLobby()`).
+
+## Couch co-op — **CORE PILLAR (Planned — user-confirmed: local couch co-op is a must-have; Steam Remote Play Together is a bonus)**
+Design for it now, build after bones & map (do the `Players[]` refactor before co-op ships).
 - **Local couch co-op for 2–4 players**, one shared screen, each player with their own controller (Auto Aim mode makes it friendly; mixed Auto/Manual per player). Add Steam **Remote Play Together** for online-with-friends cheaply; true online netcode is out of scope for now.
 - Shared dynamic camera (zooms out to frame everyone; leash players that stray too far, or teleport-regroup).
 - Each player has their own 2 weapons / 4 items / small pickups and level-up drafts. XP is shared (team level) or individual — start with **individual XP, shared Mall Bucks**.

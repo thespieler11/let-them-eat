@@ -59,6 +59,7 @@ namespace LetThemEat.Player
         public float SegwayLeanPitch { get; private set; }
         public float SegwayLeanRoll { get; private set; }
         public float SegwayTravelYaw { get; private set; }
+        public bool IsUsingCC0Model { get; private set; }
 
         public const int ArmRightMain = 0;
         public const int ArmLeftMain = 1;
@@ -255,24 +256,234 @@ namespace LetThemEat.Player
                 ?? Shader.Find("Standard");
         }
 
+        public static string ResolveCharacterModelPath(CharacterData ch)
+        {
+            if (ch != null && !string.IsNullOrEmpty(ch.modelResourcePath))
+                return ch.modelResourcePath;
+            if (ch == null) return "Models/Characters/Barbarian";
+            switch (ch.id)
+            {
+                case CharacterId.ChefBuck:      return "Models/Characters/Barbarian";
+                case CharacterId.SargeantSlaw:  return "Models/Characters/Knight";
+                case CharacterId.VexSixShooter: return "Models/Characters/Rogue";
+                case CharacterId.SkaterTina:    return "Models/Characters/RogueHooded";
+                default:                        return "Models/Characters/Barbarian";
+            }
+        }
+
+        public static string ResolveCharacterTexturePath(CharacterData ch)
+        {
+            if (ch != null && !string.IsNullOrEmpty(ch.modelTexturePath))
+                return ch.modelTexturePath;
+            if (ch == null) return "Models/Characters/barbarian_texture";
+            switch (ch.id)
+            {
+                case CharacterId.ChefBuck:      return "Models/Characters/barbarian_texture";
+                case CharacterId.SargeantSlaw:  return "Models/Characters/knight_texture";
+                case CharacterId.VexSixShooter: return "Models/Characters/rogue_texture";
+                case CharacterId.SkaterTina:    return "Models/Characters/rogue_texture";
+                default:                        return "Models/Characters/barbarian_texture";
+            }
+        }
+
+        private static bool IsBuiltinMedievalPropName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            string n = name.ToLowerInvariant();
+            return n.Contains("axe") || n.Contains("sword") || n.Contains("shield") ||
+                   n.Contains("dagger") || n.Contains("crossbow") || n.Contains("arrow") ||
+                   n.Contains("quiver") || n.Contains("mug") || n.Contains("staff") ||
+                   n.Contains("wand") || n.Contains("spellbook") || n.Contains("smokebomb") ||
+                   n.Contains("knife") || n.Contains("weapon");
+        }
+
+        private static GameObject CreateSmoothPart(
+            PrimitiveType primitive,
+            string name,
+            Vector3 localPos,
+            Vector3 scale,
+            Color color,
+            Shader shader,
+            Transform parent,
+            Vector3? eulerAngles = null,
+            float emissiveStrength = 0f)
+        {
+            var go = GameObject.CreatePrimitive(primitive);
+            go.name = name;
+            go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localScale = scale;
+            if (eulerAngles.HasValue) go.transform.localRotation = Quaternion.Euler(eulerAngles.Value);
+            var col = go.GetComponent<Collider>();
+            if (col != null) Object.Destroy(col);
+            go.GetComponent<MeshRenderer>().sharedMaterial = CreateStyledMaterial(shader, color, emissiveStrength);
+            return go;
+        }
+
+        /// <summary>
+        /// Builds the survivor's 3D body visual using the real KayKit CC0 FBX prefab in Resources/Models/Characters/
+        /// styled with LetThemEat/ToonMallURP + survivor tint. Falls back cleanly to a smooth non-voxel capsule/sphere
+        /// silhouette if the FBX has not been imported yet. Shared by PlayerController and SecurityRoomLobby!
+        /// </summary>
+        public static GameObject BuildSurvivorBodyVisual(CharacterData ch, Transform parent, out bool usedCC0)
+        {
+            usedCC0 = false;
+            var shader = ResolveToonShader();
+            Color primary = ch != null ? ch.primaryColor : Color.white;
+            Color accent = ch != null ? ch.accentColor : Color.yellow;
+            Color skin = new Color(1.00f, 0.84f, 0.70f);
+            Color pants = new Color(0.20f, 0.24f, 0.34f);
+
+            string modelPath = ResolveCharacterModelPath(ch);
+            GameObject prefab = !string.IsNullOrEmpty(modelPath) ? Resources.Load<GameObject>(modelPath) : null;
+            if (prefab != null)
+            {
+                var inst = Object.Instantiate(prefab, parent, false);
+                inst.name = $"CC0_{prefab.name}";
+                inst.transform.localPosition = Vector3.zero;
+                inst.transform.localRotation = Quaternion.identity;
+                inst.transform.localScale = Vector3.one;
+
+                // Strip colliders & disable unassigned Animators so the mesh holds a crisp idle silhouette
+                var colliders = inst.GetComponentsInChildren<Collider>(true);
+                for (int i = 0; i < colliders.Length; i++) Object.Destroy(colliders[i]);
+                var animators = inst.GetComponentsInChildren<Animator>(true);
+                for (int i = 0; i < animators.Length; i++)
+                {
+                    if (animators[i].runtimeAnimatorController == null) animators[i].enabled = false;
+                }
+
+                string texPath = ResolveCharacterTexturePath(ch);
+                Texture2D cc0Tex = !string.IsNullOrEmpty(texPath) ? Resources.Load<Texture2D>(texPath) : null;
+
+                var renderers = inst.GetComponentsInChildren<Renderer>(true);
+                Bounds combined = default;
+                bool hasBounds = false;
+
+                for (int i = 0; i < renderers.Length; i++)
+                {
+                    var r = renderers[i];
+                    if (r == null) continue;
+                    if (IsBuiltinMedievalPropName(r.gameObject.name))
+                    {
+                        r.enabled = false;
+                        continue;
+                    }
+
+                    string rName = r.gameObject.name.ToLowerInvariant();
+                    Color partTint = primary;
+                    if (rName.Contains("hat") || rName.Contains("helm") || rName.Contains("hood") ||
+                        rName.Contains("cape") || rName.Contains("pauldron") || rName.Contains("crest") ||
+                        rName.Contains("belt") || rName.Contains("scarf") || rName.Contains("collar"))
+                    {
+                        partTint = accent;
+                    }
+                    else if (rName.Contains("head") || rName.Contains("face") || rName.Contains("hair"))
+                    {
+                        partTint = Color.Lerp(skin, primary, 0.18f);
+                    }
+                    else if (rName.Contains("leg") || rName.Contains("boot") || rName.Contains("foot"))
+                    {
+                        partTint = Color.Lerp(pants, primary, 0.28f);
+                    }
+                    else if (rName.Contains("arm") || rName.Contains("hand"))
+                    {
+                        partTint = Color.Lerp(primary, accent, 0.25f);
+                    }
+
+                    var mat = CreateStyledMaterial(shader, partTint, 0f);
+                    if (cc0Tex != null)
+                    {
+                        if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", cc0Tex);
+                        if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", cc0Tex);
+                    }
+                    r.sharedMaterial = mat;
+
+                    if (!hasBounds)
+                    {
+                        combined = r.bounds;
+                        hasBounds = true;
+                    }
+                    else
+                    {
+                        combined.Encapsulate(r.bounds);
+                    }
+                }
+
+                if (hasBounds && combined.size.y > 0.05f)
+                {
+                    float targetHeight = 2.08f;
+                    float scale = targetHeight / combined.size.y;
+                    inst.transform.localScale = Vector3.one * scale;
+                    // Align feet to parent's local y = 0 and center horizontally
+                    Vector3 localCenter = parent.InverseTransformPoint(combined.center);
+                    Vector3 localMin = parent.InverseTransformPoint(combined.min);
+                    inst.transform.localPosition = new Vector3(
+                        -localCenter.x * scale,
+                        -localMin.y * scale,
+                        -localCenter.z * scale);
+                }
+
+                usedCC0 = true;
+                return inst;
+            }
+
+            // Smooth non-voxel sculpted capsule/sphere fallback (ZERO voxel boxes!)
+            var fallback = new GameObject("SmoothSurvivorFallback");
+            fallback.transform.SetParent(parent, false);
+
+            // Legs & boots (smooth capsules)
+            CreateSmoothPart(PrimitiveType.Capsule, "LegL", new Vector3(-0.18f, 0.34f, 0f), new Vector3(0.24f, 0.36f, 0.24f), pants, shader, fallback.transform);
+            CreateSmoothPart(PrimitiveType.Capsule, "LegR", new Vector3(0.18f, 0.34f, 0f), new Vector3(0.24f, 0.36f, 0.24f), pants, shader, fallback.transform);
+            CreateSmoothPart(PrimitiveType.Sphere, "BootL", new Vector3(-0.18f, 0.11f, 0.06f), new Vector3(0.26f, 0.18f, 0.34f), new Color(0.14f, 0.14f, 0.18f), shader, fallback.transform);
+            CreateSmoothPart(PrimitiveType.Sphere, "BootR", new Vector3(0.18f, 0.11f, 0.06f), new Vector3(0.26f, 0.18f, 0.34f), new Color(0.14f, 0.14f, 0.18f), shader, fallback.transform);
+
+            // Sculpted torso + belt + shoulders
+            CreateSmoothPart(PrimitiveType.Capsule, "Torso", new Vector3(0f, 0.98f, 0f), new Vector3(0.74f, 0.56f, 0.50f), primary, shader, fallback.transform);
+            CreateSmoothPart(PrimitiveType.Cylinder, "Belt", new Vector3(0f, 0.68f, 0f), new Vector3(0.72f, 0.08f, 0.50f), accent, shader, fallback.transform);
+            CreateSmoothPart(PrimitiveType.Sphere, "ShoulderL", new Vector3(-0.42f, 1.24f, 0f), new Vector3(0.28f, 0.26f, 0.28f), accent, shader, fallback.transform);
+            CreateSmoothPart(PrimitiveType.Sphere, "ShoulderR", new Vector3(0.42f, 1.24f, 0f), new Vector3(0.28f, 0.26f, 0.28f), accent, shader, fallback.transform);
+
+            // Smooth rounded head + comic eyes
+            CreateSmoothPart(PrimitiveType.Sphere, "Head", new Vector3(0f, 1.68f, 0f), new Vector3(0.62f, 0.64f, 0.60f), skin, shader, fallback.transform);
+            Color eyeInk = new Color(0.08f, 0.09f, 0.12f);
+            CreateSmoothPart(PrimitiveType.Sphere, "EyeL", new Vector3(-0.13f, 1.72f, 0.26f), new Vector3(0.10f, 0.13f, 0.08f), eyeInk, shader, fallback.transform);
+            CreateSmoothPart(PrimitiveType.Sphere, "EyeR", new Vector3(0.13f, 1.72f, 0.26f), new Vector3(0.10f, 0.13f, 0.08f), eyeInk, shader, fallback.transform);
+
+            // Character-distinct smooth headgear
+            if (ch != null && ch.id == CharacterId.ChefBuck)
+            {
+                CreateSmoothPart(PrimitiveType.Cylinder, "ChefBand", new Vector3(0f, 1.98f, 0f), new Vector3(0.56f, 0.14f, 0.56f), Color.white, shader, fallback.transform);
+                CreateSmoothPart(PrimitiveType.Sphere, "ChefPuff", new Vector3(0f, 2.22f, 0f), new Vector3(0.74f, 0.44f, 0.70f), Color.white, shader, fallback.transform);
+            }
+            else if (ch != null && ch.id == CharacterId.SargeantSlaw)
+            {
+                CreateSmoothPart(PrimitiveType.Cylinder, "CopCap", new Vector3(0f, 2.02f, 0f), new Vector3(0.66f, 0.14f, 0.66f), primary, shader, fallback.transform);
+                CreateSmoothPart(PrimitiveType.Sphere, "CopBadge", new Vector3(0f, 2.04f, 0.30f), new Vector3(0.16f, 0.16f, 0.08f), accent, shader, fallback.transform, null, 0.4f);
+            }
+            else if (ch != null && ch.id == CharacterId.VexSixShooter)
+            {
+                CreateSmoothPart(PrimitiveType.Capsule, "ArcadeVisor", new Vector3(0f, 1.74f, 0.24f), new Vector3(0.46f, 0.12f, 0.16f), accent, shader, fallback.transform, new Vector3(0f, 0f, 90f), 0.7f);
+                CreateSmoothPart(PrimitiveType.Sphere, "HairCrest", new Vector3(0f, 2.02f, -0.02f), new Vector3(0.58f, 0.28f, 0.62f), primary, shader, fallback.transform);
+            }
+            else
+            {
+                CreateSmoothPart(PrimitiveType.Sphere, "SkaterHood", new Vector3(0f, 1.96f, -0.04f), new Vector3(0.68f, 0.44f, 0.68f), primary, shader, fallback.transform);
+                CreateSmoothPart(PrimitiveType.Sphere, "HeadphoneL", new Vector3(-0.34f, 1.72f, 0f), new Vector3(0.14f, 0.22f, 0.22f), accent, shader, fallback.transform);
+                CreateSmoothPart(PrimitiveType.Sphere, "HeadphoneR", new Vector3(0.34f, 1.72f, 0f), new Vector3(0.14f, 0.22f, 0.22f), accent, shader, fallback.transform);
+            }
+
+            return fallback;
+        }
+
         private void BuildCharacterVisual(CharacterData ch)
         {
             if (_visualRoot != null) Destroy(_visualRoot.gameObject);
             _visualRoot = new GameObject("CharacterVisual").transform;
             _visualRoot.SetParent(transform, false);
-            var shader = ResolveToonShader();
 
-            CreatePart("Torso", new Vector3(0f, 0.95f, 0f), new Vector3(0.75f, 0.90f, 0.48f), ch.primaryColor, shader, _visualRoot);
-            CreatePart("Head", new Vector3(0f, 1.72f, 0f), new Vector3(0.62f, 0.62f, 0.62f), new Color(1f, 0.85f, 0.72f), shader, _visualRoot);
-
-            // Dark comic eyes on survivor head (Zombieville 3D arcade silhouette)
-            Color eyeInk = new Color(0.08f, 0.09f, 0.12f);
-            CreatePart("EyeL", new Vector3(-0.13f, 1.76f, 0.315f), new Vector3(0.10f, 0.13f, 0.05f), eyeInk, shader, _visualRoot);
-            CreatePart("EyeR", new Vector3(0.13f, 1.76f, 0.315f), new Vector3(0.10f, 0.13f, 0.05f), eyeInk, shader, _visualRoot);
-
-            CreatePart("Hat", new Vector3(0f, 2.15f, 0f), new Vector3(0.72f, 0.32f, 0.72f), ch.accentColor, shader, _visualRoot);
-            CreatePart("LegL", new Vector3(-0.20f, 0.28f, 0f), new Vector3(0.26f, 0.56f, 0.30f), new Color(0.22f, 0.25f, 0.34f), shader, _visualRoot);
-            CreatePart("LegR", new Vector3(0.20f, 0.28f, 0f), new Vector3(0.26f, 0.56f, 0.30f), new Color(0.22f, 0.25f, 0.34f), shader, _visualRoot);
+            BuildSurvivorBodyVisual(ch, _visualRoot, out bool usedCC0);
+            IsUsingCC0Model = usedCC0;
         }
 
         private int ComputeRigSignature()
@@ -344,23 +555,23 @@ namespace LetThemEat.Player
 
             if (weapon == null)
             {
-                // Relaxed empty left arm hanging cleanly at side
-                CreatePart("IdleUpperArm", new Vector3(0f, -0.14f, 0f), new Vector3(0.20f, 0.34f, 0.22f), sleeveCol, shader, armPivot);
-                CreatePart("IdleHand", new Vector3(0f, -0.34f, 0.02f), new Vector3(0.18f, 0.16f, 0.18f), skinCol, shader, armPivot);
+                // Relaxed empty left arm hanging cleanly at side (smooth non-voxel capsules)
+                CreateSmoothPart(PrimitiveType.Capsule, "IdleUpperArm", new Vector3(0f, -0.14f, 0f), new Vector3(0.19f, 0.20f, 0.19f), sleeveCol, shader, armPivot);
+                CreateSmoothPart(PrimitiveType.Sphere, "IdleHand", new Vector3(0f, -0.34f, 0.02f), new Vector3(0.18f, 0.17f, 0.18f), skinCol, shader, armPivot);
                 return;
             }
 
             if (isGutArm)
             {
                 // Hilarious 3rd arm sprouting straight forward out of the belly!
-                CreatePart("GutSleeve", new Vector3(0f, 0f, 0.12f), new Vector3(0.20f, 0.20f, 0.26f), sleeveCol, shader, armPivot);
-                CreatePart("GutForearm", new Vector3(0f, 0f, 0.32f), new Vector3(0.17f, 0.17f, 0.26f), skinCol, shader, armPivot);
+                CreateSmoothPart(PrimitiveType.Capsule, "GutSleeve", new Vector3(0f, 0f, 0.12f), new Vector3(0.19f, 0.16f, 0.19f), sleeveCol, shader, armPivot, new Vector3(90f, 0f, 0f));
+                CreateSmoothPart(PrimitiveType.Capsule, "GutForearm", new Vector3(0f, 0f, 0.32f), new Vector3(0.16f, 0.15f, 0.16f), skinCol, shader, armPivot, new Vector3(90f, 0f, 0f));
             }
             else
             {
                 // Extended shooting arm aiming forward (+Z)
-                CreatePart("ShoulderSleeve", new Vector3(0f, 0.02f, 0.06f), new Vector3(0.22f, 0.22f, 0.28f), sleeveCol, shader, armPivot);
-                CreatePart("Forearm", new Vector3(0f, -0.01f, 0.30f), new Vector3(0.18f, 0.18f, 0.30f), skinCol, shader, armPivot);
+                CreateSmoothPart(PrimitiveType.Capsule, "ShoulderSleeve", new Vector3(0f, 0.02f, 0.08f), new Vector3(0.20f, 0.17f, 0.20f), sleeveCol, shader, armPivot, new Vector3(90f, 0f, 0f));
+                CreateSmoothPart(PrimitiveType.Capsule, "Forearm", new Vector3(0f, -0.01f, 0.30f), new Vector3(0.17f, 0.16f, 0.17f), skinCol, shader, armPivot, new Vector3(90f, 0f, 0f));
             }
 
             var handMount = new GameObject("HandWeaponMount").transform;

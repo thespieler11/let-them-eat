@@ -109,10 +109,13 @@ namespace LetThemEat.Horde
         public int ActiveBossIndex { get; private set; } = -1;
         public int DoorsBreached { get; private set; }
         public int NearestClosedDoorIndex { get; private set; } = -1;
+        public bool IsUsingCC0ZombieModels { get; private set; }
 
         public event Action<Vector3, int, bool> OnZombieKilled; // pos, xpValue, isBoss
         public event Action<Vector3, string> OnBossCrateDropped;
         public event Action<string> OnAnnouncement;
+        public event Action<Vector3> OnFloor2Splat;
+        public event Action<int, int> OnDoorBreached; // doorsBreached, totalDoors
 
         private MallGenerator _mall;
         private MallNavGrid _navGrid;
@@ -122,16 +125,16 @@ namespace LetThemEat.Horde
         // GPU Instancing buffers (1023 max per draw batch in Unity; flushed automatically for 1200+ horde!)
         private Mesh _cubeMesh;
         private Mesh _splatMesh;
+        private Mesh _zombieMesh;
+        private Mesh _bossZombieMesh;
         private Material _instancedMat;
         private Material _bloodDecalMat;
         private readonly Matrix4x4[] _bodyMatrices = new Matrix4x4[1023];
-        private readonly Matrix4x4[] _headMatrices = new Matrix4x4[1023];
-        private readonly Matrix4x4[] _armLMatrices = new Matrix4x4[1023];
-        private readonly Matrix4x4[] _armRMatrices = new Matrix4x4[1023];
         private readonly Vector4[] _bodyColors = new Vector4[1023];
-        private readonly Vector4[] _headColors = new Vector4[1023];
+        private readonly Matrix4x4[] _bossMatrices = new Matrix4x4[64];
+        private readonly Vector4[] _bossColors = new Vector4[64];
         private MaterialPropertyBlock _bodyMpb;
-        private MaterialPropertyBlock _headMpb;
+        private MaterialPropertyBlock _bossMpb;
 
         // Pooled 2F splat pancake puddles rendered via Graphics.RenderMeshInstanced
         private readonly SplatDecal[] _splats = new SplatDecal[MaxSplats];
@@ -329,9 +332,145 @@ namespace LetThemEat.Horde
             }
         }
 
+        private static bool IsZombiePropMeshName(string name)
+        {
+            if (string.IsNullOrEmpty(name)) return false;
+            string n = name.ToLowerInvariant();
+            return n.Contains("axe") || n.Contains("blade") || n.Contains("sword") ||
+                   n.Contains("shield") || n.Contains("arrow") || n.Contains("crossbow") ||
+                   n.Contains("quiver") || n.Contains("staff") || n.Contains("weapon");
+        }
+
+        private static Mesh ExtractNormalizedCC0ZombieMesh(string resourcePath, float targetHeight)
+        {
+            GameObject prefab = Resources.Load<GameObject>(resourcePath);
+            if (prefab == null) return null;
+
+            var tempRoot = UnityEngine.Object.Instantiate(prefab);
+            tempRoot.transform.position = Vector3.zero;
+            tempRoot.transform.rotation = Quaternion.identity;
+            tempRoot.transform.localScale = Vector3.one;
+
+            var combines = new List<CombineInstance>();
+            var bakedTempMeshes = new List<Mesh>();
+
+            var skinned = tempRoot.GetComponentsInChildren<SkinnedMeshRenderer>(true);
+            for (int i = 0; i < skinned.Length; i++)
+            {
+                var smr = skinned[i];
+                if (smr == null || smr.sharedMesh == null) continue;
+                if (IsZombiePropMeshName(smr.gameObject.name)) continue;
+
+                var baked = new Mesh();
+                smr.BakeMesh(baked, true);
+                bakedTempMeshes.Add(baked);
+
+                Matrix4x4 mtx = tempRoot.transform.worldToLocalMatrix * smr.transform.localToWorldMatrix;
+                int subCount = Mathf.Max(1, baked.subMeshCount);
+                for (int s = 0; s < subCount; s++)
+                {
+                    combines.Add(new CombineInstance { mesh = baked, subMeshIndex = s, transform = mtx });
+                }
+            }
+
+            if (combines.Count == 0)
+            {
+                var filters = tempRoot.GetComponentsInChildren<MeshFilter>(true);
+                for (int i = 0; i < filters.Length; i++)
+                {
+                    var mf = filters[i];
+                    if (mf == null || mf.sharedMesh == null) continue;
+                    if (IsZombiePropMeshName(mf.gameObject.name)) continue;
+
+                    Matrix4x4 mtx = tempRoot.transform.worldToLocalMatrix * mf.transform.localToWorldMatrix;
+                    int subCount = Mathf.Max(1, mf.sharedMesh.subMeshCount);
+                    for (int s = 0; s < subCount; s++)
+                    {
+                        combines.Add(new CombineInstance { mesh = mf.sharedMesh, subMeshIndex = s, transform = mtx });
+                    }
+                }
+            }
+
+            UnityEngine.Object.Destroy(tempRoot);
+
+            if (combines.Count == 0)
+            {
+                for (int i = 0; i < bakedTempMeshes.Count; i++) UnityEngine.Object.Destroy(bakedTempMeshes[i]);
+                return null;
+            }
+
+            var combined = new Mesh { name = $"CC0_{prefab.name}_Instanced" };
+            combined.indexFormat = UnityEngine.Rendering.IndexFormat.UInt32;
+            combined.CombineMeshes(combines.ToArray(), mergeSubMeshes: true, useMatrices: true, hasLightmapData: false);
+
+            for (int i = 0; i < bakedTempMeshes.Count; i++) UnityEngine.Object.Destroy(bakedTempMeshes[i]);
+
+            combined.RecalculateBounds();
+            Bounds b = combined.bounds;
+            if (b.size.y > 0.05f)
+            {
+                float scale = targetHeight / b.size.y;
+                var verts = combined.vertices;
+                Vector3 centerXZ = new Vector3(b.center.x, b.min.y, b.center.z);
+                for (int v = 0; v < verts.Length; v++)
+                {
+                    verts[v] = (verts[v] - centerXZ) * scale;
+                }
+                combined.vertices = verts;
+                combined.RecalculateBounds();
+                if (combined.normals == null || combined.normals.Length != verts.Length)
+                    combined.RecalculateNormals();
+            }
+
+            return combined;
+        }
+
+        /// <summary>
+        /// Smooth non-voxel sculpted Romero zombie mesh (capsules + spheres combined for single-draw GPU instancing)
+        /// used as fallback if the KayKit CC0 FBX prefabs have not been imported yet.
+        /// </summary>
+        private static Mesh BuildSmoothZombieFallbackMesh(bool isBoss)
+        {
+            var tmpCap = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Mesh capMesh = tmpCap.GetComponent<MeshFilter>().sharedMesh;
+            var tmpSph = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            Mesh sphMesh = tmpSph.GetComponent<MeshFilter>().sharedMesh;
+
+            float w = isBoss ? 1.16f : 1.0f;
+            var parts = new List<CombineInstance>
+            {
+                // Legs
+                new CombineInstance { mesh = capMesh, transform = Matrix4x4.TRS(new Vector3(-0.17f * w, 0.34f, 0f), Quaternion.identity, new Vector3(0.22f * w, 0.34f, 0.22f * w)) },
+                new CombineInstance { mesh = capMesh, transform = Matrix4x4.TRS(new Vector3(0.17f * w, 0.34f, 0f), Quaternion.identity, new Vector3(0.22f * w, 0.34f, 0.22f * w)) },
+                // Hunched Torso
+                new CombineInstance { mesh = capMesh, transform = Matrix4x4.TRS(new Vector3(0f, 0.96f, 0.04f), Quaternion.Euler(10f, 0f, 0f), new Vector3(0.68f * w, 0.54f, 0.44f * w)) },
+                // Rounded Skull/Head
+                new CombineInstance { mesh = sphMesh, transform = Matrix4x4.TRS(new Vector3(0f, 1.62f, 0.12f), Quaternion.identity, new Vector3(0.56f, 0.58f, 0.54f)) },
+                // Outstretched Romero Shambling Arms
+                new CombineInstance { mesh = capMesh, transform = Matrix4x4.TRS(new Vector3(-0.40f * w, 1.14f, 0.36f), Quaternion.Euler(78f, -6f, 0f), new Vector3(0.18f * w, 0.36f, 0.18f * w)) },
+                new CombineInstance { mesh = capMesh, transform = Matrix4x4.TRS(new Vector3(0.40f * w, 1.14f, 0.36f), Quaternion.Euler(78f, 6f, 0f), new Vector3(0.18f * w, 0.36f, 0.18f * w)) }
+            };
+
+            if (isBoss)
+            {
+                // Heavy armored pauldrons for boss silhouette
+                parts.Add(new CombineInstance { mesh = sphMesh, transform = Matrix4x4.TRS(new Vector3(-0.48f, 1.32f, 0.04f), Quaternion.identity, new Vector3(0.38f, 0.32f, 0.38f)) });
+                parts.Add(new CombineInstance { mesh = sphMesh, transform = Matrix4x4.TRS(new Vector3(0.48f, 1.32f, 0.04f), Quaternion.identity, new Vector3(0.38f, 0.32f, 0.38f)) });
+            }
+
+            var mesh = new Mesh { name = isBoss ? "SmoothBossZombieFallback" : "SmoothZombieFallback" };
+            mesh.CombineMeshes(parts.ToArray(), mergeSubMeshes: true, useMatrices: true, hasLightmapData: false);
+            mesh.RecalculateBounds();
+            mesh.RecalculateNormals();
+
+            UnityEngine.Object.Destroy(tmpCap);
+            UnityEngine.Object.Destroy(tmpSph);
+            return mesh;
+        }
+
         private void EnsureRenderResources()
         {
-            if (_cubeMesh != null) return;
+            if (_cubeMesh != null && _zombieMesh != null) return;
             var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
@@ -340,9 +479,23 @@ namespace LetThemEat.Horde
             _splatMesh = tmpCyl.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmpCyl);
 
+            // Extract real KayKit CC0 undead meshes (Skeleton_Minion for horde, Skeleton_Warrior for Minibosses)
+            _zombieMesh = ExtractNormalizedCC0ZombieMesh("Models/Zombies/Skeleton_Minion", 1.92f);
+            _bossZombieMesh = ExtractNormalizedCC0ZombieMesh("Models/Zombies/Skeleton_Warrior", 2.08f);
+            IsUsingCC0ZombieModels = _zombieMesh != null || _bossZombieMesh != null;
+
+            if (_zombieMesh == null) _zombieMesh = BuildSmoothZombieFallbackMesh(isBoss: false);
+            if (_bossZombieMesh == null) _bossZombieMesh = BuildSmoothZombieFallbackMesh(isBoss: true);
+
             var shader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _instancedMat = new Material(shader);
             _instancedMat.enableInstancing = true;
+            Texture2D skelTex = Resources.Load<Texture2D>("Models/Zombies/skeleton_texture");
+            if (skelTex != null)
+            {
+                if (_instancedMat.HasProperty("_BaseMap")) _instancedMat.SetTexture("_BaseMap", skelTex);
+                if (_instancedMat.HasProperty("_MainTex")) _instancedMat.SetTexture("_MainTex", skelTex);
+            }
 
             var litShader = Shader.Find("Universal Render Pipeline/Lit") ?? shader;
             _bloodDecalMat = new Material(litShader);
@@ -351,7 +504,7 @@ namespace LetThemEat.Horde
             if (_bloodDecalMat.HasProperty("_Metallic")) _bloodDecalMat.SetFloat("_Metallic", 0.08f);
 
             _bodyMpb = new MaterialPropertyBlock();
-            _headMpb = new MaterialPropertyBlock();
+            _bossMpb = new MaterialPropertyBlock();
             _splatMpb = new MaterialPropertyBlock();
             _bloodPartMpb = new MaterialPropertyBlock();
             _bloodDecalMpb = new MaterialPropertyBlock();
@@ -519,6 +672,7 @@ namespace LetThemEat.Horde
             _stats.XpGainMult += 0.25f;
             _stats.Luck += 0.15f;
             OnBossCrateDropped?.Invoke(door.InsideDropPos, $"{door.DoorName} BREACH CRATE");
+            OnDoorBreached?.Invoke(DoorsBreached, _mall.GlassDoors.Count);
             OnAnnouncement?.Invoke(
                 $"DOORS BREACHED {DoorsBreached}/{_mall.GlassDoors.Count}: {door.DoorName}! +25% XP, +15% LUCK & SUPPLY CRATE!");
             return true;
@@ -1131,6 +1285,7 @@ namespace LetThemEat.Horde
                             _stats.Kills++;
                             AudioSynth.Instance?.PlayBigSplat();
                             SpawnSplatDecal(splatPos, splatScale);
+                            OnFloor2Splat?.Invoke(splatPos);
                             OnZombieKilled?.Invoke(splatPos, xp, false);
                             continue;
                         }
@@ -1569,25 +1724,31 @@ namespace LetThemEat.Horde
 
         private void FlushZombieBatch(int batch)
         {
-            if (batch <= 0) return;
+            if (batch <= 0 || _zombieMesh == null) return;
 
             var rpBody = new RenderParams(_instancedMat) { matProps = _bodyMpb };
             _bodyMpb.SetVectorArray("_BaseColor", _bodyColors);
-            Graphics.RenderMeshInstanced(rpBody, _cubeMesh, 0, _bodyMatrices, batch);
+            Graphics.RenderMeshInstanced(rpBody, _zombieMesh, 0, _bodyMatrices, batch);
+        }
 
-            var rpHead = new RenderParams(_instancedMat) { matProps = _headMpb };
-            _headMpb.SetVectorArray("_BaseColor", _headColors);
-            Graphics.RenderMeshInstanced(rpHead, _cubeMesh, 0, _headMatrices, batch);
-            Graphics.RenderMeshInstanced(rpHead, _cubeMesh, 0, _armLMatrices, batch);
-            Graphics.RenderMeshInstanced(rpHead, _cubeMesh, 0, _armRMatrices, batch);
+        private void FlushBossBatch(int batch)
+        {
+            if (batch <= 0) return;
+            Mesh bossMesh = _bossZombieMesh != null ? _bossZombieMesh : _zombieMesh;
+            if (bossMesh == null) return;
+
+            var rpBoss = new RenderParams(_instancedMat) { matProps = _bossMpb };
+            _bossMpb.SetVectorArray("_BaseColor", _bossColors);
+            Graphics.RenderMeshInstanced(rpBoss, bossMesh, 0, _bossMatrices, batch);
         }
 
         private void RenderInstancedHorde()
         {
             int batch = 0;
+            int bossBatch = 0;
             Vector3 pPos = _player.transform.position;
-            Color regularSkin = new Color(0.42f, 0.62f, 0.38f); // Zombieville 3D sage-olive skin
-            Color bossSkin = new Color(0.38f, 0.58f, 0.34f);
+            Color regularSkin = new Color(0.46f, 0.66f, 0.40f); // Zombieville 3D sage-olive undead tint
+            Color bossSkin = new Color(0.42f, 0.62f, 0.36f);
 
             float swayAmp = RomeroCfg != null ? RomeroCfg.shamblingSwayDeg : 16f;
             float leanAmp = RomeroCfg != null ? RomeroCfg.shamblingForwardLeanDeg : 14f;
@@ -1609,10 +1770,7 @@ namespace LetThemEat.Horde
                 float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
 
                 Quaternion rot;
-                Vector3 bodyPos;
-                Vector3 headPos;
-                float armReachPitchL = -10f + Mathf.Sin(z.WobblePhase + 0.4f) * 12f;
-                float armReachPitchR = -10f + Mathf.Sin(z.WobblePhase + 2.4f) * 12f;
+                Vector3 rootPos;
 
                 if (z.FallingFrom2F)
                 {
@@ -1620,9 +1778,8 @@ namespace LetThemEat.Horde
                     float tumblePitch = z.WobblePhase * 125f;
                     float tumbleRoll = Mathf.Sin(z.WobblePhase * 1.35f) * 38f;
                     rot = Quaternion.Euler(tumblePitch, yaw, tumbleRoll);
-                    Vector3 pivot = z.Position + new Vector3(0f, 0.85f * z.Scale, 0f);
-                    bodyPos = pivot + rot * new Vector3(0f, -0.20f * z.Scale, 0f);
-                    headPos = pivot + rot * new Vector3(0f, 0.53f * z.Scale, 0f);
+                    Vector3 pivot = z.Position + new Vector3(0f, 0.95f * z.Scale, 0f);
+                    rootPos = pivot - rot * new Vector3(0f, 0.95f * z.Scale, 0f);
                 }
                 else if (z.StumbleTimer > 0f)
                 {
@@ -1631,45 +1788,39 @@ namespace LetThemEat.Horde
                     float pitch = 28f * Mathf.Sin(stumbleFrac * Mathf.PI) + 12f * stumbleFrac;
                     float stumbleRoll = Mathf.Sin(z.WobblePhase * 2.1f) * 24f;
                     rot = Quaternion.Euler(pitch, yaw, stumbleRoll);
-                    Vector3 feetPos = z.Position + new Vector3(0f, dragBob * 0.5f, 0f);
-                    bodyPos = feetPos + rot * new Vector3(0f, 0.65f * z.Scale, 0f);
-                    headPos = feetPos + rot * new Vector3(0f, 1.38f * z.Scale, 0f);
+                    rootPos = z.Position + new Vector3(0f, dragBob * 0.5f, 0f);
                 }
                 else
                 {
                     rot = Quaternion.Euler(shamblePitch, yaw, shambleRoll);
-                    Vector3 feetPos = z.Position + new Vector3(0f, dragBob, 0f);
-                    bodyPos = feetPos + rot * new Vector3(0f, 0.65f * z.Scale, 0f);
-                    headPos = feetPos + rot * new Vector3(0f, 1.38f * z.Scale, 0f);
+                    rootPos = z.Position + new Vector3(0f, dragBob, 0f);
                 }
 
-                // Torso matrix
-                Vector3 bodyScale = new Vector3(0.72f, 0.92f, 0.48f) * z.Scale;
-                _bodyMatrices[batch] = Matrix4x4.TRS(bodyPos, rot, bodyScale);
+                Vector3 unitScale = Vector3.one * z.Scale;
+                Color baseTint = Color.Lerp(z.IsBoss ? bossSkin : regularSkin, z.BodyColor, z.IsBoss ? 0.55f : 0.42f);
+                Color finalCol = Color.Lerp(baseTint, Color.white, z.HitFlash);
 
-                // Head matrix (Zombieville 3D sage-olive blocky zombie head)
-                Vector3 headScale = new Vector3(0.62f, 0.62f, 0.62f) * z.Scale;
-                _headMatrices[batch] = Matrix4x4.TRS(headPos, rot, headScale);
-
-                // Outstretched forward-reaching Romero zombie arms (GPU-instanced alongside head skin!)
-                Vector3 armScale = new Vector3(0.20f, 0.20f, 0.64f) * z.Scale;
-                Quaternion armRotL = rot * Quaternion.Euler(armReachPitchL, -6f, 0f);
-                Quaternion armRotR = rot * Quaternion.Euler(armReachPitchR, 6f, 0f);
-                Vector3 armPosL = bodyPos + rot * new Vector3(-0.44f * z.Scale, 0.22f * z.Scale, 0.36f * z.Scale);
-                Vector3 armPosR = bodyPos + rot * new Vector3(0.44f * z.Scale, 0.22f * z.Scale, 0.36f * z.Scale);
-                _armLMatrices[batch] = Matrix4x4.TRS(armPosL, armRotL, armScale);
-                _armRMatrices[batch] = Matrix4x4.TRS(armPosR, armRotR, armScale);
-
-                Color bodyCol = Color.Lerp(z.BodyColor, Color.white, z.HitFlash);
-                Color headCol = Color.Lerp(z.IsBoss ? bossSkin : regularSkin, Color.white, z.HitFlash);
-                _bodyColors[batch] = bodyCol;
-                _headColors[batch] = headCol;
-
-                batch++;
-                if (batch >= 1023)
+                if (z.IsBoss)
                 {
-                    FlushZombieBatch(batch);
-                    batch = 0;
+                    _bossMatrices[bossBatch] = Matrix4x4.TRS(rootPos, rot, unitScale);
+                    _bossColors[bossBatch] = finalCol;
+                    bossBatch++;
+                    if (bossBatch >= _bossMatrices.Length)
+                    {
+                        FlushBossBatch(bossBatch);
+                        bossBatch = 0;
+                    }
+                }
+                else
+                {
+                    _bodyMatrices[batch] = Matrix4x4.TRS(rootPos, rot, unitScale);
+                    _bodyColors[batch] = finalCol;
+                    batch++;
+                    if (batch >= 1023)
+                    {
+                        FlushZombieBatch(batch);
+                        batch = 0;
+                    }
                 }
             }
 
@@ -1693,21 +1844,9 @@ namespace LetThemEat.Horde
                     float rollWobble = Mathf.Sin(t * (b.Speed * 1.15f) + b.Phase) * 14f;
                     Quaternion rot = Quaternion.Euler(pitchLean, yaw, rollWobble);
 
-                    Vector3 pos = b.BasePos + door.InwardNormal * lunge;
-                    Vector3 bodyPos = pos + new Vector3(0f, 0.65f * b.Scale + hop, 0f);
-                    Vector3 bodyScale = new Vector3(0.72f, 0.92f, 0.48f) * b.Scale;
-                    _bodyMatrices[batch] = Matrix4x4.TRS(bodyPos, rot, bodyScale);
-
-                    Vector3 headPos = pos + new Vector3(0f, 1.38f * b.Scale + hop, 0f) + door.InwardNormal * (slam * 0.14f);
-                    Vector3 headScale = new Vector3(0.62f, 0.62f, 0.62f) * b.Scale;
-                    _headMatrices[batch] = Matrix4x4.TRS(headPos, rot, headScale);
-
-                    Vector3 armScale = new Vector3(0.20f, 0.20f, 0.64f) * b.Scale;
-                    _armLMatrices[batch] = Matrix4x4.TRS(bodyPos + rot * new Vector3(-0.44f * b.Scale, 0.24f * b.Scale, 0.38f * b.Scale), rot, armScale);
-                    _armRMatrices[batch] = Matrix4x4.TRS(bodyPos + rot * new Vector3(0.44f * b.Scale, 0.24f * b.Scale, 0.38f * b.Scale), rot, armScale);
-
-                    _bodyColors[batch] = b.BodyColor;
-                    _headColors[batch] = regularSkin;
+                    Vector3 pos = b.BasePos + door.InwardNormal * lunge + new Vector3(0f, hop, 0f);
+                    _bodyMatrices[batch] = Matrix4x4.TRS(pos, rot, Vector3.one * b.Scale);
+                    _bodyColors[batch] = Color.Lerp(regularSkin, b.BodyColor, 0.42f);
                     batch++;
                     if (batch >= 1023)
                     {
@@ -1720,6 +1859,10 @@ namespace LetThemEat.Horde
             if (batch > 0)
             {
                 FlushZombieBatch(batch);
+            }
+            if (bossBatch > 0)
+            {
+                FlushBossBatch(bossBatch);
             }
 
             // Render pooled Floor 1 olive-green 2F railing pancake splat decals (~7s fade)
