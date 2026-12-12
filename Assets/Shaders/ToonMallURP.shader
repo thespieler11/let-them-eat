@@ -125,17 +125,17 @@ Shader "LetThemEat/ToonMallURP"
                 float baseGrad = saturate(IN.localY + 0.62);
                 float cavityFactor = lerp(1.0 - _CavityAO, 1.0, hemiAO * lerp(0.72, 1.0, baseGrad));
 
-                // Subtle upward-facing skylight lift for crisp floor/character separation
-                float skyLift = saturate(N.y * 0.5 + 0.5) * lerp(0.45, 1.0, shadowAtten);
-                lighting = (lighting + float3(0.04, 0.05, 0.08) * skyLift) * cavityFactor;
+                // Warm upward-facing mall skylight lift for crisp floor/character separation
+                float skyLift = saturate(N.y * 0.5 + 0.5) * lerp(0.48, 1.0, shadowAtten);
+                lighting = (lighting + float3(0.06, 0.058, 0.052) * skyLift) * cavityFactor;
 
                 float3 shaded = baseColor.rgb * lighting;
 
-                // Soft chunky bevel catchlight along rounded chamfered edges
+                // Soft chunky vinyl/metallic bevel catchlight along smooth organic & chamfered curves
                 float3 H = normalize(L + V);
                 float ndoth = saturate(dot(N, H));
-                float bevelSpec = pow(ndoth, 22.0) * _BevelSheen * shadowAtten * saturate(1.0 - _EmissiveStrength);
-                shaded += keyColor * bevelSpec * 0.42;
+                float bevelSpec = (pow(ndoth, 20.0) * 0.80 + pow(ndoth, 56.0) * 0.35) * _BevelSheen * shadowAtten * saturate(1.0 - _EmissiveStrength);
+                shaded += keyColor * bevelSpec * 0.46;
 
                 // Glossy wet-specular highlight (used for persistent wet crimson blood puddles & footprints!)
                 if (_WetSpecular > 0.001)

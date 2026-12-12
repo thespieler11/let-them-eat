@@ -134,10 +134,17 @@ namespace LetThemEat.Combat
 
         private Mesh _cubeMesh;
         private Mesh _cylMesh;
+        private Mesh _headMesh;
         private Material _projMat;
         private MaterialPropertyBlock _mpb;
+        private MaterialPropertyBlock _cylMpb;
+        private MaterialPropertyBlock _headMpb;
         private readonly Matrix4x4[] _matrices = new Matrix4x4[RenderBatchLimit];
         private readonly Vector4[] _colors = new Vector4[RenderBatchLimit];
+        private readonly Matrix4x4[] _cylMatrices = new Matrix4x4[RenderBatchLimit];
+        private readonly Vector4[] _cylColors = new Vector4[RenderBatchLimit];
+        private readonly Matrix4x4[] _headMatrices = new Matrix4x4[RenderBatchLimit];
+        private readonly Vector4[] _headColors = new Vector4[RenderBatchLimit];
         private readonly Matrix4x4[] _ringMatrices = new Matrix4x4[MaxExplosions * 2];
         private readonly Vector4[] _ringColors = new Vector4[MaxExplosions * 2];
 
@@ -213,13 +220,15 @@ namespace LetThemEat.Combat
                 var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
                 _cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
                 Destroy(tmp);
-                var tmpCyl = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-                _cylMesh = tmpCyl.GetComponent<MeshFilter>().sharedMesh;
-                Destroy(tmpCyl);
-                var shader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+                _cylMesh = ProceduralOrganicMesh.GetMesh(OrganicMeshKind.Cylinder);
+                _headMesh = ProceduralOrganicMesh.GetMesh(OrganicMeshKind.Head);
+                var shader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
                 _projMat = new Material(shader);
                 _projMat.enableInstancing = true;
+                if (_projMat.HasProperty("_BevelSheen")) _projMat.SetFloat("_BevelSheen", 0.24f);
                 _mpb = new MaterialPropertyBlock();
+                _cylMpb = new MaterialPropertyBlock();
+                _headMpb = new MaterialPropertyBlock();
             }
         }
 
@@ -1538,9 +1547,11 @@ namespace LetThemEat.Combat
         private void RenderProjectiles()
         {
             int count = 0;
+            int cylCount = 0;
+            int headCount = 0;
 
-            // 1. Projectiles — stretched glowing tracer streaks, spinning stars, magma fireballs & lobbed grenades
-            for (int i = 0; i < MaxProjectiles && count + 2 <= RenderBatchLimit; i++)
+            // 1. Projectiles — stretched smooth cylindrical tracer streaks, spinning stars, magma fireballs & lobbed 40mm grenades
+            for (int i = 0; i < MaxProjectiles && count + 2 <= RenderBatchLimit && cylCount + 2 <= RenderBatchLimit && headCount + 2 <= RenderBatchLimit; i++)
             {
                 if (!_projs[i].Active) continue;
                 ref var p = ref _projs[i];
@@ -1559,50 +1570,50 @@ namespace LetThemEat.Combat
                 }
                 else if (p.IsLobbed)
                 {
-                    // Tumbling chunky 40mm grenade
+                    // Tumbling chunky smooth cylindrical 40mm grenade
                     float spin = Time.time * 520f + i * 29f;
-                    _matrices[count] = Matrix4x4.TRS(p.Position, Quaternion.Euler(spin, spin * 0.6f, 0f), new Vector3(sz * 0.82f, sz * 0.82f, sz * 1.25f));
-                    _colors[count] = p.Color;
-                    count++;
+                    _cylMatrices[cylCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(spin, spin * 0.6f, 0f), new Vector3(sz * 0.86f, sz * 1.28f, sz * 0.86f));
+                    _cylColors[cylCount] = p.Color;
+                    cylCount++;
                 }
                 else if (p.IsExplosive && p.Source == WeaponId.Pistol)
                 {
                     // Pistol +PP glowing magma fireball with hot white-yellow core!
                     float spin = Time.time * 480f + i * 19f;
-                    _matrices[count] = Matrix4x4.TRS(p.Position, Quaternion.Euler(spin, spin * 0.7f, 0f), new Vector3(sz, sz, sz));
-                    _colors[count] = p.Color;
-                    count++;
-                    _matrices[count] = Matrix4x4.TRS(p.Position, Quaternion.Euler(-spin, spin, 0f), new Vector3(sz * 0.62f, sz * 0.62f, sz * 1.35f));
-                    _colors[count] = new Color(1.00f, 0.92f, 0.32f);
-                    count++;
+                    _headMatrices[headCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(spin, spin * 0.7f, 0f), new Vector3(sz * 1.15f, sz * 1.15f, sz * 1.15f));
+                    _headColors[headCount] = p.Color;
+                    headCount++;
+                    _headMatrices[headCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(-spin, spin, 0f), new Vector3(sz * 0.72f, sz * 0.72f, sz * 1.45f));
+                    _headColors[headCount] = new Color(1.00f, 0.92f, 0.32f);
+                    headCount++;
                 }
                 else
                 {
-                    // Stretched glowing ballistic bullet tracer streak oriented along velocity!
+                    // Stretched glowing smooth cylindrical ballistic bullet tracer streak oriented along velocity!
                     Vector3 vel = p.Velocity;
                     Quaternion dirRot = vel.sqrMagnitude > 0.01f ? Quaternion.LookRotation(vel.normalized, Vector3.up) : Quaternion.identity;
                     float streakLen = p.Source == WeaponId.Sniper
                         ? (p.IsHackJob ? 3.8f : 3.0f)
                         : (p.Source == WeaponId.Shotgun ? (p.IsHackJob ? 1.85f : 1.35f) : 1.85f);
                     float thickness = Mathf.Max(0.11f, sz * 0.34f);
-                    _matrices[count] = Matrix4x4.TRS(p.Position, dirRot, new Vector3(thickness, thickness, streakLen));
-                    _colors[count] = p.Color;
-                    count++;
+                    _cylMatrices[cylCount] = Matrix4x4.TRS(p.Position, dirRot * Quaternion.Euler(90f, 0f, 0f), new Vector3(thickness, streakLen, thickness));
+                    _cylColors[cylCount] = p.Color;
+                    cylCount++;
                 }
             }
 
-            // 2. Ejecting brass & red shotgun shell casings
-            for (int i = 0; i < MaxCasings && count < RenderBatchLimit; i++)
+            // 2. Ejecting smooth cylindrical brass & red shotgun shell casings
+            for (int i = 0; i < MaxCasings && cylCount < RenderBatchLimit; i++)
             {
                 if (!_casings[i].Active) continue;
                 ref var c = ref _casings[i];
-                _matrices[count] = Matrix4x4.TRS(c.Position, Quaternion.Euler(c.Angles), new Vector3(0.08f, 0.08f, 0.19f));
-                _colors[count] = c.Color;
-                count++;
+                _cylMatrices[cylCount] = Matrix4x4.TRS(c.Position, Quaternion.Euler(c.Angles), new Vector3(0.085f, 0.20f, 0.085f));
+                _cylColors[cylCount] = c.Color;
+                cylCount++;
             }
 
-            // 3. GOD'S GIFT Cartoon Diaper Baby Companions (diaper body + peach head + glowing golden halo + tiny pistol!)
-            for (int i = 0; i < MaxBabies && count + 5 <= RenderBatchLimit; i++)
+            // 3. GOD'S GIFT Sculpted Organic Cartoon Diaper Baby Companions (rounded diaper, peach torso/head, golden halo, cylindrical pistol!)
+            for (int i = 0; i < MaxBabies && headCount + 3 <= RenderBatchLimit && cylCount + 2 <= RenderBatchLimit; i++)
             {
                 if (!_babies[i].Active) continue;
                 ref var b = ref _babies[i];
@@ -1611,21 +1622,21 @@ namespace LetThemEat.Combat
                 Quaternion rot = Quaternion.Euler(0f, b.AimYaw, wobble);
                 Vector3 fwd = rot * Vector3.forward;
 
-                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.24f + hop) - fwd * 0.16f, rot, new Vector3(0.42f, 0.30f, 0.36f));
-                _colors[count] = new Color(0.97f, 0.98f, 1.00f);
-                count++;
-                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.28f + hop) + fwd * 0.12f, rot, new Vector3(0.38f, 0.30f, 0.30f));
-                _colors[count] = new Color(1.00f, 0.84f, 0.72f);
-                count++;
-                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.62f + hop) + fwd * 0.18f, rot, new Vector3(0.46f, 0.44f, 0.44f));
-                _colors[count] = new Color(1.00f, 0.86f, 0.74f);
-                count++;
-                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.98f + hop * 0.5f) + fwd * 0.18f, Quaternion.Euler(0f, Time.time * 90f, 0f), new Vector3(0.44f, 0.07f, 0.44f));
-                _colors[count] = new Color(1.00f, 0.90f, 0.24f);
-                count++;
-                _matrices[count] = Matrix4x4.TRS(b.Position + Vector3.up * (0.44f + hop) + fwd * 0.48f, rot, new Vector3(0.11f, 0.14f, 0.34f));
-                _colors[count] = new Color(0.20f, 0.23f, 0.29f);
-                count++;
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.24f + hop) - fwd * 0.16f, rot, new Vector3(0.44f, 0.32f, 0.38f));
+                _headColors[headCount] = new Color(0.97f, 0.98f, 1.00f);
+                headCount++;
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.28f + hop) + fwd * 0.12f, rot, new Vector3(0.40f, 0.32f, 0.32f));
+                _headColors[headCount] = new Color(1.00f, 0.84f, 0.72f);
+                headCount++;
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.62f + hop) + fwd * 0.18f, rot, new Vector3(0.48f, 0.46f, 0.46f));
+                _headColors[headCount] = new Color(1.00f, 0.86f, 0.74f);
+                headCount++;
+                _cylMatrices[cylCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.98f + hop * 0.5f) + fwd * 0.18f, Quaternion.Euler(0f, Time.time * 90f, 0f), new Vector3(0.44f, 0.065f, 0.44f));
+                _cylColors[cylCount] = new Color(1.00f, 0.90f, 0.24f);
+                cylCount++;
+                _cylMatrices[cylCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.44f + hop) + fwd * 0.48f, rot * Quaternion.Euler(90f, 0f, 0f), new Vector3(0.11f, 0.34f, 0.14f));
+                _cylColors[cylCount] = new Color(0.20f, 0.23f, 0.29f);
+                cylCount++;
             }
 
             // 4. Tiny Orbiting Fork(s) from Small Stackable Pickup
@@ -1654,40 +1665,69 @@ namespace LetThemEat.Combat
                 count++;
             }
 
-            // 6. Fire Pools
-            for (int i = 0; i < MaxFirePools && count < RenderBatchLimit; i++)
+            // 6. Fire Pools (smooth circular glowing lava discs)
+            for (int i = 0; i < MaxFirePools && cylCount < RenderBatchLimit; i++)
             {
                 if (!_pools[i].Active) continue;
-                _matrices[count] = Matrix4x4.TRS(_pools[i].Position, Quaternion.identity, new Vector3(_pools[i].Radius * 1.9f, 0.14f, _pools[i].Radius * 1.9f));
-                _colors[count] = new Color(1f, 0.40f, 0.08f, 0.85f);
-                count++;
+                _cylMatrices[cylCount] = Matrix4x4.TRS(_pools[i].Position, Quaternion.identity, new Vector3(_pools[i].Radius * 1.9f, 0.12f, _pools[i].Radius * 1.9f));
+                _cylColors[cylCount] = new Color(1f, 0.40f, 0.08f, 0.85f);
+                cylCount++;
             }
 
-            // 7. Chastity Belt defensive aura pulse ring
-            if (_auraFlash > 0f && count < RenderBatchLimit)
+            // 7. Chastity Belt defensive aura pulse ring (smooth cylindrical energy wave)
+            if (_auraFlash > 0f && cylCount < RenderBatchLimit)
             {
-                _matrices[count] = Matrix4x4.TRS(_player.transform.position + Vector3.up * 0.25f, Quaternion.identity,
-                    new Vector3(_auraLastRadius * 1.9f, 0.12f, _auraLastRadius * 1.9f));
-                _colors[count] = new Color(0.76f, 0.84f, 0.96f, _auraFlash);
-                count++;
+                _cylMatrices[cylCount] = Matrix4x4.TRS(_player.transform.position + Vector3.up * 0.25f, Quaternion.identity,
+                    new Vector3(_auraLastRadius * 1.9f, 0.10f, _auraLastRadius * 1.9f));
+                _cylColors[cylCount] = new Color(0.76f, 0.84f, 0.96f, _auraFlash);
+                cylCount++;
             }
 
-            // 8. Short-lived VFX puffs (comic explosion smoke/fire clouds, flames, vacuum streaks, punch arcs, confetti)
-            for (int i = 0; i < MaxVfxPuffs && count < RenderBatchLimit; i++)
+            // 8. Short-lived VFX puffs (smooth rounded comic explosion smoke/fire clouds, flames, vacuum streaks, punch arcs)
+            for (int i = 0; i < MaxVfxPuffs && headCount < RenderBatchLimit; i++)
             {
                 if (!_puffs[i].Active) continue;
                 float frac = Mathf.Clamp01(_puffs[i].Life / _puffs[i].MaxLife);
-                float s = _puffs[i].Scale * Mathf.Lerp(0.32f, 1.05f, frac);
-                _matrices[count] = Matrix4x4.TRS(_puffs[i].Position, Quaternion.Euler(Time.time * 180f + i * 17f, Time.time * 280f + i * 23f, 0f), new Vector3(s, s, s));
-                _colors[count] = _puffs[i].Color;
-                count++;
+                float s = _puffs[i].Scale * Mathf.Lerp(0.32f, 1.08f, frac);
+                _headMatrices[headCount] = Matrix4x4.TRS(_puffs[i].Position, Quaternion.Euler(Time.time * 180f + i * 17f, Time.time * 280f + i * 23f, 0f), new Vector3(s, s, s));
+                _headColors[headCount] = _puffs[i].Color;
+                headCount++;
             }
 
-            if (count > 0)
+            if (count > 0 && _cubeMesh != null)
             {
-                var rp = new RenderParams(_projMat) { matProps = _mpb };
+                var rp = new RenderParams(_projMat)
+                {
+                    matProps = _mpb,
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On,
+                    receiveShadows = true
+                };
                 _mpb.SetVectorArray("_BaseColor", _colors);
                 Graphics.RenderMeshInstanced(rp, _cubeMesh, 0, _matrices, count);
+            }
+
+            if (cylCount > 0 && _cylMesh != null)
+            {
+                var rpCyl = new RenderParams(_projMat)
+                {
+                    matProps = _cylMpb,
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On,
+                    receiveShadows = true
+                };
+                _cylMpb.SetVectorArray("_BaseColor", _cylColors);
+                Graphics.RenderMeshInstanced(rpCyl, _cylMesh, 0, _cylMatrices, cylCount);
+            }
+
+            if (headCount > 0 && _headMesh != null)
+            {
+                var rpHead = new RenderParams(_projMat)
+                {
+                    matProps = _headMpb,
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off,
+                    receiveShadows = true
+                };
+                _headMpb.SetVectorArray("_BaseColor", _headColors);
+                Graphics.RenderMeshInstanced(rpHead, _headMesh, 0, _headMatrices, headCount);
             }
 
             // 9. Layered cartoon explosion shockwave rings & glowing core flashes (cylinder mesh instanced pass)

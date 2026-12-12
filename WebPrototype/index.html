@@ -1252,6 +1252,8 @@
       shaderMode: 0.0,
       concourseLight: [0.98, 0.99, 1.00],
       skyLight: [0.84, 0.94, 1.04],
+      indoorFog: [0.847, 0.824, 0.776],   // #d8d2c6 warm sunlit alabaster-cream indoor mall haze
+      backCapCol: [0.81, 0.79, 0.74],     // warm sunlit limestone/plaster outer enclosure
       exteriorFog: [0.62, 0.84, 0.99],
       skyWallTop: [0.48, 0.80, 0.99],
       skyWallLow: [0.78, 0.92, 1.00],
@@ -1283,6 +1285,8 @@
       shaderMode: 1.0,
       concourseLight: [0.92, 0.91, 1.03],
       skyLight: [0.36, 0.56, 0.96],
+      indoorFog: [0.19, 0.22, 0.36],      // cozy winter twilight indigo-violet indoor haze
+      backCapCol: [0.24, 0.26, 0.38],     // warm dusk architectural stone outer enclosure
       exteriorFog: [0.14, 0.22, 0.42],
       skyWallTop: [0.09, 0.14, 0.30],
       skyWallLow: [0.20, 0.32, 0.56],
@@ -1314,6 +1318,8 @@
       shaderMode: 2.0,
       concourseLight: [0.68, 0.88, 0.88],
       skyLight: [0.38, 0.62, 0.66],
+      indoorFog: [0.30, 0.42, 0.46],      // misty stormy slate-teal indoor haze
+      backCapCol: [0.38, 0.46, 0.48],     // weathered stormy architectural plaster outer enclosure
       exteriorFog: [0.20, 0.32, 0.36],
       skyWallTop: [0.18, 0.30, 0.34],
       skyWallLow: [0.32, 0.45, 0.48],
@@ -1345,6 +1351,8 @@
       shaderMode: 3.0,
       concourseLight: [1.06, 0.93, 0.58],
       skyLight: [0.98, 0.88, 0.44],
+      indoorFog: [0.64, 0.56, 0.28],      // warm sodium-yellow fluorescent indoor haze
+      backCapCol: [0.62, 0.55, 0.34],     // warm acoustic-ochre utility outer enclosure
       exteriorFog: [0.46, 0.40, 0.18],
       skyWallTop: [0.54, 0.48, 0.22],
       skyWallLow: [0.70, 0.62, 0.30],
@@ -2663,8 +2671,12 @@
       this.bfsQueue = new Int32Array(20480);
     }
 
+    getBackCapCol() {
+      return (this.biome && this.biome.backCapCol) ? this.biome.backCapCol : [0.81, 0.79, 0.74];
+    }
+
     addVoidBackCap(x, y, z, sx, sy, sz, ry = 0) {
-      this.visuals.push({ x, y, z, sx, sy, sz, ry, rz: 0, col: VOID_BLACK, mat: MAT_UNLIT });
+      this.visuals.push({ x, y, z, sx, sy, sz, ry, rz: 0, col: this.getBackCapCol(), mat: MAT_ARCH_WALL });
     }
 
     generate(seed, forcedLayout = null, stageIndex = 1) {
@@ -3429,11 +3441,12 @@
       // 11) BIOME-SPECIFIC ARCHITECTURAL DECOR (Stage 2 Banners & String Lights | Stage 3 Reflective Puddles | Stage 4 Overhead Ducts & Sodium Grid!)
       this.addBiomeDecor(rng);
 
-      // Pitch-Black Outer World Containment Void Perimeter at ±halfExtent (250)
-      this.addWall(-ext, ext, ext - 1.4, ext + 1.4, 0, 26.0, VOID_BLACK, 0, { mat: MAT_UNLIT, noBaseboard: true });
-      this.addWall(-ext, ext, -ext - 1.4, -ext + 1.4, 0, 26.0, VOID_BLACK, 0, { mat: MAT_UNLIT, noBaseboard: true });
-      this.addWall(ext - 1.4, ext + 1.4, -ext, ext, 0, 26.0, VOID_BLACK, 0, { mat: MAT_UNLIT, noBaseboard: true });
-      this.addWall(-ext - 1.4, -ext + 1.4, -ext, ext, 0, 26.0, VOID_BLACK, 0, { mat: MAT_UNLIT, noBaseboard: true });
+      // Warm Opaque Architectural Outer World Containment Perimeter at ±halfExtent (250), capped cleanly at 19.0u (2F roofline) so the skylight skybox breathes overhead!
+      const outerCap = this.getBackCapCol();
+      this.addWall(-ext, ext, ext - 1.4, ext + 1.4, 0, 19.0, outerCap, 0, { mat: MAT_ARCH_WALL, noBaseboard: true });
+      this.addWall(-ext, ext, -ext - 1.4, -ext + 1.4, 0, 19.0, outerCap, 0, { mat: MAT_ARCH_WALL, noBaseboard: true });
+      this.addWall(ext - 1.4, ext + 1.4, -ext, ext, 0, 19.0, outerCap, 0, { mat: MAT_ARCH_WALL, noBaseboard: true });
+      this.addWall(-ext - 1.4, -ext + 1.4, -ext, ext, 0, 19.0, outerCap, 0, { mat: MAT_ARCH_WALL, noBaseboard: true });
 
       this.buildNavGrid();
     }
@@ -3466,13 +3479,13 @@
       addCtrlWall(minX - t, minX, minZ, maxZ + t, 'side', false);
       addCtrlWall(maxX, maxX + t, minZ, maxZ + t, 'side', false);
       addCtrlWall(minX - t, maxX + t, maxZ, maxZ + t, 'back', true);
-      // Pitch-black exterior void shells behind East/West/South Control Room walls (South cap cutaways when camera is inside/behind Control Room!)
+      // Warm opaque architectural outer enclosure shells behind East/West/South Control Room walls (South cap cutaways when camera is inside/behind Control Room!)
       this.addVoidBackCap(minX - t - 0.16, roomH * 0.5, cz, 0.30, roomH + 0.6, (maxZ - minZ) + 2.0);
       this.addVoidBackCap(maxX + t + 0.16, roomH * 0.5, cz, 0.30, roomH + 0.6, (maxZ - minZ) + 2.0);
       this.visuals.push({
         x: cx, y: roomH * 0.5, z: maxZ + t + 0.16,
         sx: (maxX - minX) + 2.4, sy: roomH + 0.6, sz: 0.30,
-        ry: 0, rz: 0, col: VOID_BLACK, mat: MAT_UNLIT,
+        ry: 0, rz: 0, col: this.getBackCapCol(), mat: MAT_ARCH_WALL,
         cutawayStoreId: ctrlStoreId, cutawayAlways: true
       });
 
@@ -4412,11 +4425,12 @@
         return this.walls[this.walls.length - 1];
       };
 
-      // Exterior facade return walls flanking the 34u glass bank + opaque pitch-black outer void skirts!
+      // Exterior facade return walls flanking the 34u glass bank + opaque warm architectural outer skirts!
+      const doorBackCap = this.getBackCapCol();
       addAlignedWall(-0.5, 0.8, -(halfDoor + 24.0), -halfDoor - 0.15, 0, h, MALL_WALL_LIGHT);
       addAlignedWall(-0.5, 0.8,   halfDoor + 0.15,   halfDoor + 24.0, 0, h, MALL_WALL_LIGHT);
-      pushAligned(1.02, -(halfDoor + 12.2), h * 0.5, 0.34, h + 1.0, 24.5, VOID_BLACK, MAT_UNLIT);
-      pushAligned(1.02,  (halfDoor + 12.2), h * 0.5, 0.34, h + 1.0, 24.5, VOID_BLACK, MAT_UNLIT);
+      pushAligned(1.02, -(halfDoor + 12.2), h * 0.5, 0.34, h + 1.0, 24.5, doorBackCap, MAT_ARCH_WALL);
+      pushAligned(1.02,  (halfDoor + 12.2), h * 0.5, 0.34, h + 1.0, 24.5, doorBackCap, MAT_ARCH_WALL);
 
       // Tall Commercial Brushed-Aluminum Transom Header, Overhead Vestibule Canopy & Side Jamb Columns spanning all 34u!
       pushAligned(0, 0, doorH + 0.70, 1.15, 1.40, doorW + 1.2, GRANITE_BASE, MAT_METAL);
@@ -4508,10 +4522,10 @@
         pushAligned(boxMaxOut - 1.25, clLat, clY, 0.45, 2.2, 7.6, [0.98, 0.99, 1.00], MAT_UNLIT);
         pushAligned(boxMaxOut - 1.25, clLat + 1.4, clY + 1.2, 0.45, 1.8, 4.8, [1.00, 1.00, 1.00], MAT_UNLIT);
       }
-      // Light-tight opaque PITCH-BLACK exterior vestibule casing (seals back & both outer flanks so ZERO blue sky bleeds outside!)
-      pushAligned(boxMaxOut + 0.10, 0, 14.0, 0.55, 29.0, boxHalfLat * 2 + 1.4, VOID_BLACK, MAT_UNLIT);
-      pushAligned(boxMaxOut * 0.5, -(boxHalfLat + 0.25), 14.0, boxMaxOut + 1.2, 29.0, 0.65, VOID_BLACK, MAT_UNLIT);
-      pushAligned(boxMaxOut * 0.5,  (boxHalfLat + 0.25), 14.0, boxMaxOut + 1.2, 29.0, 0.65, VOID_BLACK, MAT_UNLIT);
+      // Light-tight opaque warm architectural exterior vestibule casing (seals back & both outer flanks cleanly!)
+      pushAligned(boxMaxOut + 0.10, 0, 14.0, 0.55, 29.0, boxHalfLat * 2 + 1.4, doorBackCap, MAT_ARCH_WALL);
+      pushAligned(boxMaxOut * 0.5, -(boxHalfLat + 0.25), 14.0, boxMaxOut + 1.2, 29.0, 0.65, doorBackCap, MAT_ARCH_WALL);
+      pushAligned(boxMaxOut * 0.5,  (boxHalfLat + 0.25), 14.0, boxMaxOut + 1.2, 29.0, 0.65, doorBackCap, MAT_ARCH_WALL);
 
       // 8) Side containment walls for the exterior parking lot (keeps outdoor zombies funneled toward the 34u doorway!)
       addAlignedWall(0.4, 24.0, -(halfDoor + 12.5), -(halfDoor + 11.4), 0, 4.0, [0.78, 0.80, 0.84], { noVisual: true });
@@ -6364,7 +6378,7 @@
           this.visuals.push({
             x: cx + ox * (R + 0.56), y: FLOOR2_Y + 2.20, z: cz + oz * (R + 0.56),
             sx: 0.28, sy: 4.70, sz: chordLen + 0.85, ry, rz: 0,
-            col: VOID_BLACK, mat: MAT_UNLIT, floor2OcclGroup: grp
+            col: this.getBackCapCol(), mat: MAT_ARCH_WALL, floor2OcclGroup: grp
           });
           this.visuals.push({
             x: cx + ox * (R - 0.24), y: FLOOR2_Y + 4.18, z: cz + oz * (R - 0.24),
@@ -6772,7 +6786,7 @@
             const wZ0 = outerEdge - 0.32, wZ1 = outerEdge + 0.32;
             this.walls.push({ minX: s0, maxX: s1, minZ: wZ0, maxZ: wZ1, minY: FLOOR2_Y, maxY: FLOOR2_Y + wall2H, col: MALL_WALL_MID, floor: 2 });
             this.visuals.push({ x: midX, y: FLOOR2_Y + wall2H * 0.5, z: outerEdge, sx, sy: wall2H, sz: 0.64, ry: 0, rz: 0, col: MALL_WALL_MID, mat: MAT_ARCH_WALL, floor2OcclGroup: grp });
-            this.visuals.push({ x: midX, y: FLOOR2_Y + wall2H * 0.5, z: outerEdge - innerSideSign * 0.46, sx: sx + 0.4, sy: wall2H + 0.6, sz: 0.28, ry: 0, rz: 0, col: VOID_BLACK, mat: MAT_UNLIT, floor2OcclGroup: grp });
+            this.visuals.push({ x: midX, y: FLOOR2_Y + wall2H * 0.5, z: outerEdge - innerSideSign * 0.46, sx: sx + 0.4, sy: wall2H + 0.6, sz: 0.28, ry: 0, rz: 0, col: this.getBackCapCol(), mat: MAT_ARCH_WALL, floor2OcclGroup: grp });
             this.visuals.push({ x: midX, y: FLOOR2_Y + wall2H - 0.22, z: outerEdge + innerSideSign * 0.36, sx: Math.max(0.4, sx - 0.6), sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: grp });
             // Populate spacious 13.0u 2F corridor balconies with upper-level mini-boutiques, cushioned benches & potted palms!
             if (segSpan >= 14.0) {
@@ -6803,7 +6817,7 @@
             const wX0 = outerEdge - 0.32, wX1 = outerEdge + 0.32;
             this.walls.push({ minX: wX0, maxX: wX1, minZ: s0, maxZ: s1, minY: FLOOR2_Y, maxY: FLOOR2_Y + wall2H, col: MALL_WALL_MID, floor: 2 });
             this.visuals.push({ x: outerEdge, y: FLOOR2_Y + wall2H * 0.5, z: midZ, sx: 0.64, sy: wall2H, sz, ry: 0, rz: 0, col: MALL_WALL_MID, mat: MAT_ARCH_WALL, floor2OcclGroup: grp });
-            this.visuals.push({ x: outerEdge - innerSideSign * 0.46, y: FLOOR2_Y + wall2H * 0.5, z: midZ, sx: 0.28, sy: wall2H + 0.6, sz: sz + 0.4, ry: 0, rz: 0, col: VOID_BLACK, mat: MAT_UNLIT, floor2OcclGroup: grp });
+            this.visuals.push({ x: outerEdge - innerSideSign * 0.46, y: FLOOR2_Y + wall2H * 0.5, z: midZ, sx: 0.28, sy: wall2H + 0.6, sz: sz + 0.4, ry: 0, rz: 0, col: this.getBackCapCol(), mat: MAT_ARCH_WALL, floor2OcclGroup: grp });
             this.visuals.push({ x: outerEdge + innerSideSign * 0.36, y: FLOOR2_Y + wall2H - 0.22, z: midZ, sx: 0.20, sy: 0.16, sz: Math.max(0.4, sz - 0.6), ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: grp });
             if (segSpan >= 14.0) {
               const kCol = f2KioskCols[(walkSeq + ci) % f2KioskCols.length];
@@ -7147,6 +7161,7 @@
     uniform vec4 uDoorExteriors[4];
     uniform vec4 uBiomeLight;
     uniform vec4 uBiomeSky;
+    uniform vec3 uIndoorFog;
     uniform vec3 uExteriorFog;
     uniform sampler2DShadow uShadowMap;
     uniform float uShadowTexel;
@@ -7212,8 +7227,8 @@
           outsideMask = max(outsideMask, dm);
         }
       }
-      vec3 fogCol = mix(vec3(0.0, 0.0, 0.0), uExteriorFog, outsideMask);
-      float fog = smoothstep(160.0, 440.0, dist);
+      vec3 fogCol = mix(uIndoorFog, uExteriorFog, outsideMask);
+      float fog = smoothstep(125.0, 340.0, dist);
 
       // 1) Unlit / Emissive / Flat Translucent (-1.5 < a < 0.0)
       if (matCode < 0.0 && matCode > -1.5) {
@@ -7514,6 +7529,185 @@
     void main() {}
   `;
 
+  // Full-Screen Procedural Warm Mall Atrium Skylight & Coffered Ceiling Skybox (Zero Cold Black Void!)
+  const SKY_VS_SRC = `#version 300 es
+    precision highp float;
+    out vec2 vNdc;
+    void main() {
+      vec2 pos = vec2((gl_VertexID == 1) ? 3.0 : -1.0, (gl_VertexID == 2) ? 3.0 : -1.0);
+      vNdc = pos;
+      gl_Position = vec4(pos, 1.0, 1.0);
+    }
+  `;
+  const SKY_FS_SRC = `#version 300 es
+    precision highp float;
+    in vec2 vNdc;
+    uniform mat4 uInvViewProj;
+    uniform vec3 uCamPos;
+    uniform vec4 uSkyParams; // x = biomeMode (0..3), y = timeSec
+    uniform vec3 uIndoorFog;
+    out vec4 outColor;
+
+    float sHash21(vec2 p) {
+      p = fract(p * vec2(127.1, 311.7));
+      p += dot(p, p + 34.53);
+      return fract(p.x * p.y);
+    }
+    float sNoise(vec2 p) {
+      vec2 i = floor(p);
+      vec2 f = fract(p);
+      vec2 u = f * f * (3.0 - 2.0 * f);
+      return mix(
+        mix(sHash21(i + vec2(0.0, 0.0)), sHash21(i + vec2(1.0, 0.0)), u.x),
+        mix(sHash21(i + vec2(0.0, 1.0)), sHash21(i + vec2(1.0, 1.0)), u.x),
+        u.y
+      );
+    }
+    float sFbm(vec2 p) {
+      float v = 0.0;
+      float a = 0.52;
+      for (int i = 0; i < 3; i++) {
+        v += a * sNoise(p);
+        p = p * 2.04 + vec2(13.7, 7.3);
+        a *= 0.48;
+      }
+      return v;
+    }
+
+    void main() {
+      vec4 worldFar = uInvViewProj * vec4(vNdc, 1.0, 1.0);
+      vec3 farPt = worldFar.xyz / worldFar.w;
+      vec3 rayDir = normalize(farPt - uCamPos);
+      float elev = rayDir.y;
+      float biomeMode = uSkyParams.x;
+      float t = uSkyParams.y;
+
+      // Smooth architectural atrium skylight dome coordinates (vivid both overhead & right above 2F mall rooflines!)
+      float domeElev = clamp((elev + 0.32) * 1.48, 0.0, 1.0);
+      float projDenom = max(abs(elev + 0.38), 0.24);
+      vec2 domeUV = rayDir.xz / projDenom;
+      float gridFade = smoothstep(-0.34, -0.10, elev) * (1.0 - smoothstep(4.2, 8.5, length(domeUV)));
+
+      vec3 col = uIndoorFog;
+
+      if (biomeMode < 0.5) {
+        // STAGE 1 (CLASSIC_MALL): Warm Sunlit Mall Atrium Skylight & Coffered Ceiling Dome
+        vec3 lowerBounce = vec3(0.895, 0.858, 0.788); // warm alabaster-cream lower soffit bounce (#e4dbc9)
+        vec3 midSky      = vec3(0.510, 0.758, 0.960); // crisp inviting sunlit daylight sky blue (#82c1f5)
+        vec3 zenithSky   = vec3(0.765, 0.888, 1.000); // luminous sunlit zenith (#c3e2ff)
+        col = mix(lowerBounce, midSky, smoothstep(0.06, 0.34, domeElev));
+        col = mix(col, zenithSky, smoothstep(0.45, 0.92, domeElev));
+
+        // Warm golden skylight sunbloom & cornice bounce glow
+        vec3 sunA = normalize(vec3(0.321, 0.904, 0.281));
+        vec3 sunB = normalize(vec3(0.42, 0.28, 0.86));
+        float sunGlow = pow(max(0.0, dot(rayDir, sunA)), 5.0) * 0.26
+                      + pow(max(0.0, dot(rayDir, sunB)), 6.0) * 0.24;
+        col += vec3(1.00, 0.93, 0.76) * sunGlow;
+
+        // Soft drifting sunlit daylight clouds
+        vec2 cloudUV = domeUV * 0.62 + vec2(t * 0.012, t * 0.005);
+        float cNoise = sFbm(cloudUV);
+        float cloudMask = smoothstep(0.43, 0.72, cNoise) * smoothstep(0.08, 0.28, domeElev) * (1.0 - smoothstep(4.5, 9.0, length(domeUV)));
+        col = mix(col, vec3(1.00, 0.985, 0.955), cloudMask * 0.72);
+
+        // Crisp architectural overhead steel skylight truss & mullion grid
+        vec2 trussCell = abs(fract(domeUV * 0.76) - 0.5);
+        float mainBeam = max(smoothstep(0.448, 0.486, trussCell.x), smoothstep(0.448, 0.486, trussCell.y));
+        vec2 subCell = abs(fract(domeUV * 2.28) - 0.5);
+        float subMullion = max(smoothstep(0.464, 0.494, subCell.x), smoothstep(0.464, 0.494, subCell.y));
+        vec3 steelCol = vec3(0.92, 0.90, 0.86);
+        vec3 cofferCol = vec3(0.78, 0.75, 0.70);
+        col = mix(col, steelCol, subMullion * 0.40 * gridFade);
+        col = mix(col, cofferCol, mainBeam * 0.66 * gridFade);
+
+        // Warm sunlit cream lower soffit haze below rooflines
+        float horBand = 1.0 - smoothstep(-0.46, -0.22, elev);
+        col = mix(col, uIndoorFog, horBand * 0.72);
+      } else if (biomeMode < 1.5) {
+        // STAGE 2 (BLACK_FRIDAY): Cozy Winter Twilight Indigo Dome + Golden Holiday Skylight Rim + Twinkling Stars
+        vec3 lowPlum  = vec3(0.310, 0.235, 0.435); // #4f3c6f warm twilight horizon
+        vec3 midDusk  = vec3(0.114, 0.169, 0.335); // #1d2b55 winter twilight indigo
+        vec3 deepZen  = vec3(0.065, 0.098, 0.235); // deep winter night zenith
+        col = mix(lowPlum, midDusk, smoothstep(0.05, 0.38, domeElev));
+        col = mix(col, deepZen, smoothstep(0.46, 0.94, domeElev));
+
+        // Cozy warm golden holiday skylight rim glow around the atrium cornice
+        float rimBand = exp(-pow((elev + 0.12) * 5.2, 2.0));
+        col += vec3(1.00, 0.74, 0.28) * rimBand * 0.44;
+
+        // Subtle twinkling winter stars & fairy-light glints
+        vec2 starGrid = domeUV * 7.8;
+        vec2 sId = floor(starGrid);
+        vec2 sUv = fract(starGrid) - 0.5;
+        float sRand = sHash21(sId);
+        if (sRand > 0.84) {
+          float tw = 0.55 + 0.45 * sin(t * (2.5 + sRand * 5.0) + sRand * 41.0);
+          float starDot = (1.0 - smoothstep(0.04, 0.18, length(sUv))) * tw * smoothstep(-0.22, -0.02, elev);
+          vec3 starCol = sRand > 0.93 ? vec3(1.0, 0.88, 0.52) : vec3(0.86, 0.94, 1.0);
+          col += starCol * starDot * 1.10;
+        }
+
+        // Warm gold-kissed skylight mullions
+        vec2 trussCell = abs(fract(domeUV * 0.76) - 0.5);
+        float mainBeam = max(smoothstep(0.448, 0.486, trussCell.x), smoothstep(0.448, 0.486, trussCell.y));
+        col = mix(col, vec3(0.28, 0.25, 0.38) + vec3(0.34, 0.24, 0.08) * rimBand, mainBeam * 0.66 * gridFade);
+
+        float horBand = 1.0 - smoothstep(-0.46, -0.22, elev);
+        col = mix(col, uIndoorFog, horBand * 0.70);
+      } else if (biomeMode < 2.5) {
+        // STAGE 3 (FLOODED_MALL): Misty Overcast Stormy Teal-Slate Skylight + Diffused Light Shafts
+        vec3 mistLow = vec3(0.227, 0.333, 0.376); // #3a5560 misty slate-teal
+        vec3 overcastMid = vec3(0.475, 0.596, 0.639); // #7998a3 cool diffused pale overcast
+        vec3 stormTop = vec3(0.31, 0.44, 0.49);
+        col = mix(mistLow, overcastMid, smoothstep(0.05, 0.38, domeElev));
+        col = mix(col, stormTop, smoothstep(0.50, 0.94, domeElev));
+
+        // Drifting stormy overcast cloud layers + diffused pale daylight shafts
+        float stormN = sFbm(domeUV * 0.72 + vec2(t * 0.018, -t * 0.008));
+        col = mix(col, vec3(0.64, 0.76, 0.79), smoothstep(0.40, 0.76, stormN) * 0.48);
+        float shaft = pow(max(0.0, sin(atan(rayDir.z, rayDir.x) * 3.0 + 0.8) * 0.5 + 0.5), 4.0) * smoothstep(-0.22, 0.16, elev);
+        col += vec3(0.68, 0.88, 0.90) * shaft * 0.24;
+
+        // Weathered dark-steel skylight mullions
+        vec2 trussCell = abs(fract(domeUV * 0.76) - 0.5);
+        float mainBeam = max(smoothstep(0.448, 0.486, trussCell.x), smoothstep(0.448, 0.486, trussCell.y));
+        col = mix(col, vec3(0.19, 0.28, 0.31), mainBeam * 0.62 * gridFade);
+
+        float horBand = 1.0 - smoothstep(-0.46, -0.22, elev);
+        col = mix(col, uIndoorFog, horBand * 0.72);
+      } else {
+        // STAGE 4 (BACKROOMS_WING): Endless Warm Sodium-Yellow Acoustic Drop-Ceiling Grid + Recessed Fluorescent Bays!
+        float ceilDenom = max(abs(elev + 0.36), 0.24);
+        vec2 ceilUV = (rayDir.xz / ceilDenom) * 1.45;
+        vec2 tileCell = floor(ceilUV);
+        vec2 tileF = fract(ceilUV);
+        vec2 edgeD = min(tileF, 1.0 - tileF);
+        float tBar = 1.0 - min(smoothstep(0.028, 0.062, edgeD.x), smoothstep(0.028, 0.062, edgeD.y));
+        float speck = (sHash21(floor(ceilUV * 6.0)) - 0.5) * 0.05;
+        vec3 acousticTile = vec3(0.75, 0.66, 0.37) + vec3(speck);
+        vec3 metalTBar = vec3(0.40, 0.34, 0.18);
+        col = mix(acousticTile, metalTBar, tBar);
+
+        // Recessed glowing fluorescent light bays arranged in an endless liminal grid
+        vec2 bayMod = mod(tileCell, vec2(3.0, 2.0));
+        if (bayMod.x < 0.5 && bayMod.y < 0.5) {
+          float bHash = sHash21(tileCell + vec2(9.2, 4.7));
+          float hum = 0.94 + 0.06 * sin(t * (26.0 + bHash * 18.0) + bHash * 30.0);
+          vec2 pad = abs(tileF - 0.5);
+          float lampFace = (1.0 - smoothstep(0.34, 0.42, pad.x)) * (1.0 - smoothstep(0.28, 0.37, pad.y));
+          col = mix(col, vec3(1.00, 0.96, 0.72) * hum, lampFace);
+        }
+
+        // Smooth distance fog fade into warm sodium haze below horizon
+        float ceilFade = 1.0 - smoothstep(3.8, 8.8, length(ceilUV));
+        col = mix(uIndoorFog, col, ceilFade * smoothstep(-0.44, -0.18, elev));
+      }
+
+      outColor = vec4(col, 1.0);
+    }
+  `;
+
   function compileShader(type, src) {
     const s = gl.createShader(type);
     gl.shaderSource(s, src);
@@ -7535,6 +7729,7 @@
   const uDoorExteriorsLoc = gl.getUniformLocation(prog, 'uDoorExteriors');
   const uBiomeLightLoc = gl.getUniformLocation(prog, 'uBiomeLight');
   const uBiomeSkyLoc = gl.getUniformLocation(prog, 'uBiomeSky');
+  const uIndoorFogLoc = gl.getUniformLocation(prog, 'uIndoorFog');
   const uExteriorFogLoc = gl.getUniformLocation(prog, 'uExteriorFog');
   const uShadowMapLoc = gl.getUniformLocation(prog, 'uShadowMap');
   const uShadowTexelLoc = gl.getUniformLocation(prog, 'uShadowTexel');
@@ -7546,6 +7741,18 @@
   gl.linkProgram(shadowProg);
   if (!gl.getProgramParameter(shadowProg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(shadowProg));
   const uShadowLightVPLoc = gl.getUniformLocation(shadowProg, 'uLightViewProj');
+
+  const skyProg = gl.createProgram();
+  gl.attachShader(skyProg, compileShader(gl.VERTEX_SHADER, SKY_VS_SRC));
+  gl.attachShader(skyProg, compileShader(gl.FRAGMENT_SHADER, SKY_FS_SRC));
+  gl.linkProgram(skyProg);
+  if (!gl.getProgramParameter(skyProg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(skyProg));
+  const uSkyInvVPLoc = gl.getUniformLocation(skyProg, 'uInvViewProj');
+  const uSkyCamPosLoc = gl.getUniformLocation(skyProg, 'uCamPos');
+  const uSkyParamsLoc = gl.getUniformLocation(skyProg, 'uSkyParams');
+  const uSkyIndoorFogLoc = gl.getUniformLocation(skyProg, 'uIndoorFog');
+  const skyVao = gl.createVertexArray();
+  const SKYBOX_ENABLED = true;
 
   // Real-Time Directional Shadow Map FBO (2048x2048 hardware GPU, 1024x1024 software WebGL so SwiftShader stays super fast!)
   const SHADOW_MAP_SIZE = isSoftwareGL ? 1024 : 2048;
@@ -7675,10 +7882,267 @@
     return new Float32Array(verts);
   }
 
+  // 1) Smooth 10-Segment Capsule with Hemispherical Dome Caps (arms, forearms, thighs, calves, claws!)
+  function buildCapsuleVerts(radSegs = 10, capRings = 4) {
+    const verts = [];
+    const shaftHalf = 0.26, capH = 0.24, rad = 0.50;
+    const rings = [];
+    // Bottom dome: phi from -PI/2 to 0
+    for (let i = 0; i <= capRings; i++) {
+      const phi = -Math.PI * 0.5 + (i / capRings) * (Math.PI * 0.5);
+      const cp = Math.cos(phi), sp = Math.sin(phi);
+      const r = rad * cp;
+      const y = -shaftHalf + capH * sp;
+      // Analytical normal on ellipse (r/rad)^2 + ((y+shaftHalf)/capH)^2 = 1 -> grad = (cp/rad, sp/capH)
+      let nr = cp / rad, ny = sp / capH;
+      const nl = Math.hypot(nr, ny) || 1.0;
+      rings.push([y, r, nr / nl, ny / nl]);
+    }
+    // Top dome: phi from 0 to +PI/2
+    for (let i = 0; i <= capRings; i++) {
+      const phi = (i / capRings) * (Math.PI * 0.5);
+      const cp = Math.cos(phi), sp = Math.sin(phi);
+      const r = rad * cp;
+      const y = shaftHalf + capH * sp;
+      let nr = cp / rad, ny = sp / capH;
+      const nl = Math.hypot(nr, ny) || 1.0;
+      rings.push([y, r, nr / nl, ny / nl]);
+    }
+    const vtx = (ri, si) => {
+      const th = (si / radSegs) * Math.PI * 2;
+      const ct = Math.cos(th), st = Math.sin(th);
+      const [y, r, nr, ny] = rings[ri];
+      return [r * ct, y, r * st, nr * ct, ny, nr * st];
+    };
+    for (let ri = 0; ri < rings.length - 1; ri++) {
+      for (let si = 0; si < radSegs; si++) {
+        const a = vtx(ri, si);
+        const b = vtx(ri + 1, si);
+        const c = vtx(ri + 1, si + 1);
+        const d = vtx(ri, si + 1);
+        if (rings[ri + 1][1] > 1e-4) verts.push(...a, ...b, ...c);
+        if (rings[ri][1] > 1e-4) verts.push(...a, ...c, ...d);
+      }
+    }
+    return new Float32Array(verts);
+  }
+
+  // 2) Smooth 12-Segment Revolved Barrel-Chested / Tapered-Waist Organic Torso (Minigore / Brawl Stars vinyl-toy smoothness!)
+  function buildTaperTorsoVerts(radSegs = 12) {
+    const verts = [];
+    // Smooth organic profile: [y, rX, rZ] from pelvis bottom (-0.5) to rounded collar top (+0.5)
+    const prof = [
+      [-0.50, 0.00, 0.00],
+      [-0.45, 0.30, 0.30],
+      [-0.32, 0.40, 0.39],
+      [-0.14, 0.44, 0.44],
+      [ 0.08, 0.49, 0.49],
+      [ 0.27, 0.50, 0.48],
+      [ 0.41, 0.41, 0.40],
+      [ 0.48, 0.23, 0.23],
+      [ 0.50, 0.00, 0.00]
+    ];
+    // Compute smooth analytical ring tangents (dr/dy)
+    const rings = prof.map((p, idx) => {
+      if (idx === 0) return [p[0], p[1], p[2], 0, -1, 0];
+      if (idx === prof.length - 1) return [p[0], p[1], p[2], 0, 1, 0];
+      const prev = prof[idx - 1], next = prof[idx + 1];
+      const dy = next[0] - prev[0];
+      const drx = next[1] - prev[1];
+      const drz = next[2] - prev[2];
+      // Outward normal in (r, y) plane is (dy, -dr)
+      return [p[0], p[1], p[2], dy, -drx, -drz];
+    });
+    const vtx = (ri, si) => {
+      const th = (si / radSegs) * Math.PI * 2;
+      const ct = Math.cos(th), st = Math.sin(th);
+      const [y, rx, rz, dy, nryX, nryZ] = rings[ri];
+      if (rx < 1e-4 && rz < 1e-4) return [0, y, 0, 0, y > 0 ? 1 : -1, 0];
+      const px = rx * ct, pz = rz * st;
+      // Normal perpendicular to ellipse tangent (-rx*st, 0, rz*ct) and meridian tangent (drx*ct, dy, drz*st)
+      let nx = dy * rz * ct;
+      let ny = (nryX * ct * ct * rz + nryZ * st * st * rx);
+      let nz = dy * rx * st;
+      const nl = Math.hypot(nx, ny, nz) || 1.0;
+      return [px, y, pz, nx / nl, ny / nl, nz / nl];
+    };
+    for (let ri = 0; ri < rings.length - 1; ri++) {
+      for (let si = 0; si < radSegs; si++) {
+        const a = vtx(ri, si);
+        const b = vtx(ri + 1, si);
+        const c = vtx(ri + 1, si + 1);
+        const d = vtx(ri, si + 1);
+        if (rings[ri + 1][1] > 1e-4) verts.push(...a, ...b, ...c);
+        if (rings[ri][1] > 1e-4) verts.push(...a, ...c, ...d);
+      }
+    }
+    return new Float32Array(verts);
+  }
+
+  // 3) Organic Egg/Pear-Sculpted Stylized Head (broad rounded cranium + subtle cheeks + softer tapered jaw/chin!)
+  function buildSculptHeadVerts(latSegs = 10, lonSegs = 12) {
+    const verts = [];
+    const evalPos = (u, v) => {
+      // u in [0..1] bottom chin (-PI/2) to crown top (+PI/2), v in [0..1] around Y
+      const phi = -Math.PI * 0.5 + u * Math.PI;
+      const th = v * Math.PI * 2;
+      const cp = Math.cos(phi), sp = Math.sin(phi);
+      const ct = Math.cos(th), st = Math.sin(th);
+      // Broader cranium on upper half, soft tapered jaw & fuller cheeks on lower half
+      const jawTaper = sp < 0 ? (1.0 + sp * 0.22) : (1.0 + Math.sin(sp * Math.PI) * 0.04);
+      const cheekSwell = Math.exp(-Math.pow((sp + 0.14) * 3.2, 2)) * 0.055 * (ct * ct);
+      const chinFwd = Math.exp(-Math.pow((sp + 0.52) * 3.4, 2)) * 0.065 * Math.max(0, st);
+      const rX = 0.50 * (jawTaper + cheekSwell);
+      const rZ = 0.49 * (jawTaper + (sp > 0.15 ? 0.03 : 0.0));
+      const x = rX * cp * ct;
+      const y = 0.50 * sp;
+      const z = rZ * cp * st + chinFwd;
+      return [x, y, z];
+    };
+    const vtx = (li, si) => {
+      const u = li / latSegs;
+      const v = si / lonSegs;
+      const p = evalPos(u, v);
+      if (li === 0) return [p[0], p[1], p[2], 0, -1, 0];
+      if (li === latSegs) return [p[0], p[1], p[2], 0, 1, 0];
+      const eps = 0.008;
+      const pu1 = evalPos(Math.min(1, u + eps), v), pu0 = evalPos(Math.max(0, u - eps), v);
+      const pv1 = evalPos(u, v + eps), pv0 = evalPos(u, v - eps);
+      const tux = pu1[0] - pu0[0], tuy = pu1[1] - pu0[1], tuz = pu1[2] - pu0[2];
+      const tvx = pv1[0] - pv0[0], tvy = pv1[1] - pv0[1], tvz = pv1[2] - pv0[2];
+      // Cross(dP/du, dP/dv) = (+Y) x (+dth) = outward
+      let nx = tuy * tvz - tuz * tvy;
+      let ny = tuz * tvx - tux * tvz;
+      let nz = tux * tvy - tuy * tvx;
+      if (nx * p[0] + ny * p[1] + nz * p[2] < 0) { nx = -nx; ny = -ny; nz = -nz; }
+      const nl = Math.hypot(nx, ny, nz) || 1.0;
+      return [p[0], p[1], p[2], nx / nl, ny / nl, nz / nl];
+    };
+    for (let li = 0; li < latSegs; li++) {
+      for (let si = 0; si < lonSegs; si++) {
+        const a = vtx(li, si);
+        const b = vtx(li + 1, si);
+        const c = vtx(li + 1, si + 1);
+        const d = vtx(li, si + 1);
+        if (li < latSegs - 1) verts.push(...a, ...b, ...c);
+        if (li > 0) verts.push(...a, ...c, ...d);
+      }
+    }
+    return new Float32Array(verts);
+  }
+
+  // 4) Smooth 12-Segment Cylinder with Subtle Beveled End Rims (gun barrels, scopes, drums, canisters, belts!)
+  function buildCylinderVerts(radSegs = 12) {
+    const verts = [];
+    const ring = (y, r, nr, ny, si) => {
+      const th = (si / radSegs) * Math.PI * 2;
+      const ct = Math.cos(th), st = Math.sin(th);
+      return [r * ct, y, r * st, nr * ct, ny, nr * st];
+    };
+    const r0 = 0.50, rBev = 0.44, yBev = 0.45, yEnd = 0.50;
+    const invS2 = 0.70710678;
+    const bands = [
+      [-yEnd, rBev, invS2, -invS2],
+      [-yBev, r0,   1.0,    0.0  ],
+      [ yBev, r0,   1.0,    0.0  ],
+      [ yEnd, rBev, invS2,  invS2]
+    ];
+    for (let bi = 0; bi < bands.length - 1; bi++) {
+      const [y0, ra, nra, nya] = bands[bi];
+      const [y1, rb, nrb, nyb] = bands[bi + 1];
+      for (let si = 0; si < radSegs; si++) {
+        const a = ring(y0, ra, nra, nya, si);
+        const b = ring(y1, rb, nrb, nyb, si);
+        const c = ring(y1, rb, nrb, nyb, si + 1);
+        const d = ring(y0, ra, nra, nya, si + 1);
+        verts.push(...a, ...b, ...c, ...a, ...c, ...d);
+      }
+    }
+    // Flat crisp top (+Y) & bottom (-Y) end caps
+    const topC = [0, yEnd, 0, 0, 1, 0];
+    const botC = [0, -yEnd, 0, 0, -1, 0];
+    for (let si = 0; si < radSegs; si++) {
+      const t0 = ring(yEnd, rBev, 0, 1, si);
+      const t1 = ring(yEnd, rBev, 0, 1, si + 1);
+      verts.push(...topC, ...t1, ...t0);
+      const b0 = ring(-yEnd, rBev, 0, -1, si);
+      const b1 = ring(-yEnd, rBev, 0, -1, si + 1);
+      verts.push(...botC, ...b0, ...b1);
+    }
+    return new Float32Array(verts);
+  }
+
+  // 5) Chunky Rounded Cartoon Sneaker / Boot with Curved Toe-Cap & Thick Sole (oriented toe -> +Z!)
+  function buildBootVerts(radSegs = 10) {
+    const verts = [];
+    // Loft cross-section slices from heel (z=-0.50) to plump rounded cartoon toe-cap (z=+0.50)
+    // Each slice: [z, rx, yBot, yTop]
+    const slices = [
+      [-0.50, 0.00, -0.10, -0.10],
+      [-0.45, 0.42, -0.48,  0.34],
+      [-0.28, 0.48, -0.50,  0.48], // sturdy ankle collar rear
+      [-0.04, 0.48, -0.50,  0.44], // ankle collar front
+      [ 0.14, 0.48, -0.50,  0.22], // curved instep / vamp slope
+      [ 0.34, 0.50, -0.49,  0.14], // plump rounded toe-cap swell
+      [ 0.46, 0.36, -0.44,  0.02], // curved toe front
+      [ 0.50, 0.00, -0.22, -0.22]
+    ];
+    const evalBoot = (si, ai) => {
+      const [z, rx, yBot, yTop] = slices[si];
+      const cy = (yBot + yTop) * 0.5;
+      const ry = (yTop - yBot) * 0.5;
+      if (rx < 1e-4) return [0, cy, z];
+      const th = (ai / radSegs) * Math.PI * 2;
+      const ct = Math.cos(th), st = Math.sin(th);
+      // Flatten underside slightly for chunky sneaker sole stability while rounding top dome!
+      const flatY = st < 0 ? -Math.pow(-st, 0.68) : st;
+      const soleFlare = st < -0.35 ? 1.05 : 1.0;
+      return [rx * soleFlare * ct, cy + ry * flatY, z];
+    };
+    const bootVtx = (si, ai) => {
+      const p = evalBoot(si, ai);
+      if (si === 0) return [p[0], p[1], p[2], 0, 0, -1];
+      if (si === slices.length - 1) return [p[0], p[1], p[2], 0, 0, 1];
+      const pA1 = evalBoot(si, (ai + 1) % radSegs);
+      const pA0 = evalBoot(si, (ai - 1 + radSegs) % radSegs);
+      const pS1 = evalBoot(Math.min(slices.length - 1, si + 1), ai);
+      const pS0 = evalBoot(Math.max(0, si - 1), ai);
+      const tax = pA1[0] - pA0[0], tay = pA1[1] - pA0[1], taz = pA1[2] - pA0[2];
+      const tsx = pS1[0] - pS0[0], tsy = pS1[1] - pS0[1], tsz = pS1[2] - pS0[2];
+      // Cross(dP/dth, dP/dz) = outward
+      let nx = tay * tsz - taz * tsy;
+      let ny = taz * tsx - tax * tsz;
+      let nz = tax * tsy - tay * tsx;
+      const nl = Math.hypot(nx, ny, nz) || 1.0;
+      return [p[0], p[1], p[2], nx / nl, ny / nl, nz / nl];
+    };
+    for (let si = 0; si < slices.length - 1; si++) {
+      for (let ai = 0; ai < radSegs; ai++) {
+        const a = bootVtx(si, ai);
+        const b = bootVtx(si, ai + 1);
+        const c = bootVtx(si + 1, ai + 1);
+        const d = bootVtx(si + 1, ai);
+        if (slices[si][1] > 1e-4) verts.push(...a, ...b, ...c);
+        if (slices[si + 1][1] > 1e-4) verts.push(...a, ...c, ...d);
+      }
+    }
+    return new Float32Array(verts);
+  }
+
   const BEVEL_VERTS = buildBevelBoxVerts(0.14);
   const BEVEL_VERT_COUNT = BEVEL_VERTS.length / 6;
   const SPHERE_VERTS = buildSmoothSphereVerts(8, 12);
   const SPHERE_VERT_COUNT = SPHERE_VERTS.length / 6;
+  const CAPSULE_VERTS = buildCapsuleVerts(10, 4);
+  const CAPSULE_VERT_COUNT = CAPSULE_VERTS.length / 6;
+  const TAPER_TORSO_VERTS = buildTaperTorsoVerts(12);
+  const TAPER_TORSO_VERT_COUNT = TAPER_TORSO_VERTS.length / 6;
+  const SCULPT_HEAD_VERTS = buildSculptHeadVerts(10, 12);
+  const SCULPT_HEAD_VERT_COUNT = SCULPT_HEAD_VERTS.length / 6;
+  const CYLINDER_VERTS = buildCylinderVerts(12);
+  const CYLINDER_VERT_COUNT = CYLINDER_VERTS.length / 6;
+  const BOOT_VERTS = buildBootVerts(10);
+  const BOOT_VERT_COUNT = BOOT_VERTS.length / 6;
 
   const FLOATS_PER_INST = 20;
   const instData = new Float32Array(MAX_INSTANCES * FLOATS_PER_INST);
@@ -7689,6 +8153,21 @@
   const MAX_SPHERE_INSTANCES = 8192;
   const sphereInstData = new Float32Array(MAX_SPHERE_INSTANCES * FLOATS_PER_INST);
   let sphereInstCount = 0;
+  const MAX_CAPSULE_INSTANCES = 12288;
+  const capsuleInstData = new Float32Array(MAX_CAPSULE_INSTANCES * FLOATS_PER_INST);
+  let capsuleInstCount = 0;
+  const MAX_TORSO_INSTANCES = 4096;
+  const torsoInstData = new Float32Array(MAX_TORSO_INSTANCES * FLOATS_PER_INST);
+  let torsoInstCount = 0;
+  const MAX_HEAD_INSTANCES = 4096;
+  const headInstData = new Float32Array(MAX_HEAD_INSTANCES * FLOATS_PER_INST);
+  let headInstCount = 0;
+  const MAX_CYLINDER_INSTANCES = 6144;
+  const cylinderInstData = new Float32Array(MAX_CYLINDER_INSTANCES * FLOATS_PER_INST);
+  let cylinderInstCount = 0;
+  const MAX_BOOT_INSTANCES = 4096;
+  const bootInstData = new Float32Array(MAX_BOOT_INSTANCES * FLOATS_PER_INST);
+  let bootInstCount = 0;
   const MAX_ALPHA_INSTANCES = 8192;
   const alphaInstData = new Float32Array(MAX_ALPHA_INSTANCES * FLOATS_PER_INST);
   let alphaInstCount = 0;
@@ -7723,6 +8202,11 @@
   const instBuf = cubeGeo.instBuf;
   const bevelGeo = createInstancedGeoVao(BEVEL_VERTS, MAX_BEVEL_INSTANCES);
   const sphereGeo = createInstancedGeoVao(SPHERE_VERTS, MAX_SPHERE_INSTANCES);
+  const capsuleGeo = createInstancedGeoVao(CAPSULE_VERTS, MAX_CAPSULE_INSTANCES);
+  const taperTorsoGeo = createInstancedGeoVao(TAPER_TORSO_VERTS, MAX_TORSO_INSTANCES);
+  const sculptHeadGeo = createInstancedGeoVao(SCULPT_HEAD_VERTS, MAX_HEAD_INSTANCES);
+  const cylinderGeo = createInstancedGeoVao(CYLINDER_VERTS, MAX_CYLINDER_INSTANCES);
+  const bootGeo = createInstancedGeoVao(BOOT_VERTS, MAX_BOOT_INSTANCES);
 
   // 6-Plane Gribb-Hartmann View-Frustum + Distance Culler (eliminates offscreen & distant mall geometry!)
   const _frustPlanes = new Float32Array(24);
@@ -7834,6 +8318,56 @@
     sphereInstCount++;
   }
 
+  function pushCapsule(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
+    if (!isBoxVisible(x, y, z, sx, sy, sz)) return;
+    if (capsuleInstCount >= MAX_CAPSULE_INSTANCES) {
+      pushSphere(x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+      return;
+    }
+    writeInstMatrix(capsuleInstData, capsuleInstCount * FLOATS_PER_INST, x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+    capsuleInstCount++;
+  }
+
+  function pushTaperTorso(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
+    if (!isBoxVisible(x, y, z, sx, sy, sz)) return;
+    if (torsoInstCount >= MAX_TORSO_INSTANCES) {
+      pushBevelBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+      return;
+    }
+    writeInstMatrix(torsoInstData, torsoInstCount * FLOATS_PER_INST, x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+    torsoInstCount++;
+  }
+
+  function pushSculptHead(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
+    if (!isBoxVisible(x, y, z, sx, sy, sz)) return;
+    if (headInstCount >= MAX_HEAD_INSTANCES) {
+      pushSphere(x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+      return;
+    }
+    writeInstMatrix(headInstData, headInstCount * FLOATS_PER_INST, x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+    headInstCount++;
+  }
+
+  function pushCylinder(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
+    if (!isBoxVisible(x, y, z, sx, sy, sz)) return;
+    if (cylinderInstCount >= MAX_CYLINDER_INSTANCES) {
+      pushBevelBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+      return;
+    }
+    writeInstMatrix(cylinderInstData, cylinderInstCount * FLOATS_PER_INST, x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+    cylinderInstCount++;
+  }
+
+  function pushBoot(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
+    if (!isBoxVisible(x, y, z, sx, sy, sz)) return;
+    if (bootInstCount >= MAX_BOOT_INSTANCES) {
+      pushBevelBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+      return;
+    }
+    writeInstMatrix(bootInstData, bootInstCount * FLOATS_PER_INST, x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+    bootInstCount++;
+  }
+
   // =========================================================================
   // 5b. GPU-INSTANCED KAYKIT CC0 STYLIZED 3D MESH PASS (SURVIVORS & UNDEAD!)
   // =========================================================================
@@ -7885,6 +8419,8 @@
     uniform vec4 uStoreLights[12];
     uniform int uStoreLightCount;
     uniform vec4 uDoorExteriors[4];
+    uniform vec3 uIndoorFog;
+    uniform vec3 uExteriorFog;
     uniform sampler2DShadow uShadowMap;
     uniform float uShadowTexel;
     uniform float uShadowsEnabled;
@@ -7936,8 +8472,8 @@
           outsideMask = max(outsideMask, dm);
         }
       }
-      vec3 fogCol = mix(vec3(0.0, 0.0, 0.0), vec3(0.62, 0.84, 0.99), outsideMask);
-      float fog = smoothstep(160.0, 440.0, dist);
+      vec3 fogCol = mix(uIndoorFog, uExteriorFog, outsideMask);
+      float fog = smoothstep(125.0, 340.0, dist);
 
       // Local store lighting tint (sqrt-free nearest 6 stores)
       float warmW = 0.0;
@@ -8028,6 +8564,8 @@
   const uMeshStoreLightsLoc = gl.getUniformLocation(meshProg, 'uStoreLights');
   const uMeshStoreLightCountLoc = gl.getUniformLocation(meshProg, 'uStoreLightCount');
   const uMeshDoorExteriorsLoc = gl.getUniformLocation(meshProg, 'uDoorExteriors');
+  const uMeshIndoorFogLoc = gl.getUniformLocation(meshProg, 'uIndoorFog');
+  const uMeshExteriorFogLoc = gl.getUniformLocation(meshProg, 'uExteriorFog');
   const uMeshShadowMapLoc = gl.getUniformLocation(meshProg, 'uShadowMap');
   const uMeshShadowTexelLoc = gl.getUniformLocation(meshProg, 'uShadowTexel');
   const uMeshShadowsEnabledLoc = gl.getUniformLocation(meshProg, 'uShadowsEnabled');
@@ -8210,6 +8748,11 @@
     gl.uniform4fv(uMeshStoreLightsLoc, storeLightBuf);
     gl.uniform1i(uMeshStoreLightCountLoc, lightCount);
     if (uMeshDoorExteriorsLoc) gl.uniform4fv(uMeshDoorExteriorsLoc, doorExteriorBuf);
+    const meshBiome = (mall && mall.biome) || getStageBiome(run ? run.stageIndex : 1);
+    const meshInFog = meshBiome.indoorFog || [0.847, 0.824, 0.776];
+    const meshExFog = meshBiome.exteriorFog || [0.62, 0.84, 0.99];
+    if (uMeshIndoorFogLoc) gl.uniform3f(uMeshIndoorFogLoc, meshInFog[0], meshInFog[1], meshInFog[2]);
+    if (uMeshExteriorFogLoc) gl.uniform3f(uMeshExteriorFogLoc, meshExFog[0], meshExFog[1], meshExFog[2]);
     if (uMeshShadowMapLoc) gl.uniform1i(uMeshShadowMapLoc, 0);
     if (uMeshShadowTexelLoc) gl.uniform1f(uMeshShadowTexelLoc, 1.0 / SHADOW_MAP_SIZE);
     if (uMeshShadowsEnabledLoc) gl.uniform1f(uMeshShadowsEnabledLoc, SHADOWS_ENABLED ? 1.0 : 0.0);
@@ -14153,8 +14696,8 @@
   }
 
   // =========================================================================
-  // 5c. CHUNKY ZOMBIEVILLE 3D x MINIGORE ARTICULATED SURVIVORS & ROMERO ZOMBIES
-  //     (Thick beveled/rounded sculpted rigs — ZERO slim stick limbs, ZERO sharp Roblox cubes!)
+  // 5c. SCULPTED ORGANIC CHUNKY SURVIVORS & ROMERO ZOMBIES
+  //     (Smooth revolved taperTorsoGeo + sculptHeadGeo + 2-segment capsuleGeo limbs + bootGeo — ZERO Roblox blockiness!)
   // =========================================================================
   function drawChunkySurvivor(opts) {
     const {
@@ -14170,14 +14713,14 @@
     const runFreq = 13.5;
     const runPhase = nowSec * runFreq;
     const runFrac = isRunning ? Math.min(1.0, moveSpd / 10.5) : 0.0;
-    const idleBreath = Math.sin(nowSec * 3.1) * 0.025;
+    const idleBreath = Math.sin(nowSec * 3.1) * 0.024;
     const strideBounce = isRunning ? Math.abs(Math.sin(runPhase)) * 0.13 * runFrac : 0;
     const py = y + strideBounce + (isMounted ? 0.30 : 0);
 
-    // Local-to-world placement helper with torso pitch/bank tilt around hip pivot (y=0.72)
+    // Local-to-world sculpted part placement with torso pitch/bank tilt around hip pivot (y=0.68)
     const bodyPitch = isMounted ? pitchLean : (sliding ? -0.36 : (isRunning ? 0.13 * runFrac : (isHopping ? 0.10 : 0)));
     const bodyRoll = isMounted ? bankLean : (isRunning ? Math.sin(runPhase) * 0.065 * runFrac : 0);
-    const part = (lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, useSphere = false, rxOff = 0, rzOff = 0, ryOff = 0, applyLean = true) => {
+    const part = (lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, shape = 'bevel', rxOff = 0, rzOff = 0, ryOff = 0, applyLean = true) => {
       let localX = lr, localY = lu * sy, localZ = lf;
       if (applyLean) {
         const dy = localY - 0.68 * sy;
@@ -14190,11 +14733,16 @@
       const r = flash ? Math.min(1, col[0] * 0.4 + 0.6) : col[0];
       const g = flash ? Math.min(1, col[1] * 0.35 + 0.35) : col[1];
       const b = flash ? Math.min(1, col[2] * 0.35 + 0.35) : col[2];
-      const fn = useSphere ? pushSphere : pushBevelBox;
+      const fn = shape === 'capsule' ? pushCapsule
+        : (shape === 'torso' ? pushTaperTorso
+        : (shape === 'head' ? pushSculptHead
+        : (shape === 'cylinder' ? pushCylinder
+        : (shape === 'boot' ? pushBoot
+        : ((shape === 'sphere' || shape === true) ? pushSphere : pushBevelBox)))));
       fn(wx, wy, wz, sx, sy2 * sy, sz, yaw + ryOff, rzOff + (applyLean ? bodyRoll : 0), r, g, b, mat, rxOff + (applyLean ? bodyPitch : 0));
     };
 
-    // Character palettes (thick, bold Zombieville 3D x Minigore color contrast — all 8 Survivors!)
+    // Character palettes (thick, bold Minigore x Brawl Stars vinyl-figurine color contrast — all 8 Survivors!)
     const skinCol = charId === 'nyx' ? [0.94, 0.90, 0.95]
       : (charId === 'slaw' ? [0.92, 0.75, 0.60]
       : (charId === 'vex' ? [0.88, 0.72, 0.58]
@@ -14219,22 +14767,20 @@
       : (charId === 'nyx' ? [0.13, 0.11, 0.18]
       : (charId === 'bob' ? [0.98, 0.42, 0.08] : [0.94, 0.24, 0.44]))))));
 
-    // 1) CHUNKY ARTICULATED LEGS & OVERSIZED BOOTS (run stride, hop tuck, knee-slide, or planted Segway stance!)
+    // 1) TWO-SEGMENT ARTICULATED ORGANIC CAPSULE LEGS & CURVED CARTOON BOOTS (bootGeo!)
     const legSwingL = isRunning ?  Math.sin(runPhase) * 0.74 * runFrac : 0;
     const legSwingR = isRunning ? -Math.sin(runPhase) * 0.74 * runFrac : 0;
     for (let li = 0; li < 2; li++) {
       const side = li === 0 ? -1 : 1; // -1 = right, +1 = left
       const swing = li === 0 ? legSwingR : legSwingL;
-      const hipX = side * 0.18;
-      let thighY = 0.48, thighZ = 0.0, thighPitch = swing;
-      let shinY = 0.24, shinZ = 0.0, shinPitch = swing * 0.6;
-      let bootY = 0.10, bootZ = 0.06;
+      const hipX = side * 0.185;
+      let thighY = 0.50, thighZ = 0.0, thighPitch = swing;
+      let shinY = 0.25, shinZ = 0.0, shinPitch = swing * 0.58;
+      let bootY = 0.105, bootZ = 0.06;
       if (isMounted) {
-        // Planted wide athletic stance on Segway deck
-        thighY = 0.48; shinY = 0.24; bootY = 0.10;
-        thighPitch = 0.05; shinPitch = -0.05;
+        thighY = 0.50; shinY = 0.25; bootY = 0.105;
+        thighPitch = 0.06; shinPitch = -0.06;
       } else if (sliding) {
-        // Dramatic low knee-slide pose!
         if (li === 0) {
           thighY = 0.34; thighZ = 0.32; thighPitch = -1.15;
           shinY = 0.18; shinZ = 0.62; shinPitch = -1.25;
@@ -14245,142 +14791,144 @@
           bootY = 0.12; bootZ = -0.44;
         }
       } else if (isHopping) {
-        // Tucked-knee midair hop pose!
         thighY = 0.56; thighZ = 0.18; thighPitch = -0.78;
         shinY = 0.36; shinZ = 0.06; shinPitch = 0.55;
         bootY = 0.24; bootZ = 0.02;
       } else if (isRunning) {
         const lift = Math.max(0, -swing) * 0.18;
-        thighZ = -Math.sin(swing) * 0.14;
-        shinZ = -Math.sin(swing) * 0.28;
-        shinY = 0.24 + lift * 0.7;
+        const kneeBend = Math.max(0, -swing) * 0.42;
+        thighZ = -Math.sin(swing) * 0.13;
+        shinZ = -Math.sin(swing) * 0.26 - kneeBend * 0.10;
+        shinY = 0.25 + lift * 0.72;
+        shinPitch = swing * 0.45 + kneeBend;
         bootZ = shinZ + 0.07;
-        bootY = 0.10 + lift;
+        bootY = 0.105 + lift;
       }
-      // Chunky thigh, knee cap, shin & oversized boot!
-      part(hipX, thighY, thighZ, 0.24, 0.34, 0.26, pantsCol, MAT_TOON, false, thighPitch, 0, 0, false);
-      part(hipX, shinY, shinZ, 0.22, 0.28, 0.24, pantsCol, MAT_TOON, false, shinPitch, 0, 0, false);
+      // Smooth organic capsuleGeo thigh + rounded knee + capsuleGeo calf/shin + chunky curved bootGeo sneaker!
+      part(hipX, thighY, thighZ, 0.24, 0.36, 0.25, pantsCol, MAT_TOON, 'capsule', thighPitch, 0, 0, false);
+      part(hipX, (thighY + shinY) * 0.5, (thighZ + shinZ) * 0.5 + 0.03, 0.21, 0.18, 0.21, pantsCol, MAT_TOON, 'sphere', 0, 0, 0, false);
+      part(hipX, shinY, shinZ, 0.21, 0.32, 0.22, pantsCol, MAT_TOON, 'capsule', shinPitch, 0, 0, false);
       if (charId === 'tina') {
-        part(hipX, shinY + 0.12, shinZ + 0.11, 0.20, 0.14, 0.10, [0.98, 0.82, 0.18], MAT_TOON, true, 0, 0, 0, false); // Skater knee pads!
+        part(hipX, shinY + 0.12, shinZ + 0.11, 0.21, 0.15, 0.11, [0.98, 0.82, 0.18], MAT_TOON, 'sphere', 0, 0, 0, false);
       }
       if (charId === 'lou' && li === 0) {
-        part(hipX, thighY + 0.02, thighZ + 0.13, 0.16, 0.14, 0.04, [0.10, 0.40, 0.42], MAT_TOON, false, thighPitch, 0, 0, false); // Patched coverall knee!
+        part(hipX, thighY + 0.01, thighZ + 0.12, 0.17, 0.15, 0.06, [0.10, 0.40, 0.42], MAT_TOON, 'sphere', thighPitch, 0, 0, false);
       }
-      part(hipX, bootY, bootZ, 0.27, 0.19, 0.38, bootCol, MAT_TOON, false, shinPitch * 0.35, 0, 0, false);
-      part(hipX, Math.max(0.03, bootY - 0.08), bootZ, 0.29, 0.06, 0.40, charId === 'nyx' ? [0.22, 0.16, 0.30] : [0.94, 0.94, 0.92], MAT_TOON, false, 0, 0, 0, false); // Crisp rubber sole!
+      part(hipX, bootY, bootZ, 0.29, 0.22, 0.41, bootCol, MAT_TOON, 'boot', shinPitch * 0.30, 0, 0, false);
+      part(hipX, Math.max(0.032, bootY - 0.075), bootZ, 0.31, 0.075, 0.43, charId === 'nyx' ? [0.22, 0.16, 0.30] : [0.95, 0.95, 0.93], MAT_TOON, 'boot', 0, 0, 0, false);
     }
 
-    // 2) BEEFY STOUT ROUNDED TORSO, BELT & CHARACTER BACKPACK/APRON (y = 0.68..1.28)
-    const torsoW = (charId === 'buck' || charId === 'bob') ? 0.70 : ((charId === 'slaw' || charId === 'paul' || charId === 'lou') ? 0.68 : 0.62);
-    const torsoD = (charId === 'buck' || charId === 'bob') ? 0.50 : 0.46;
-    part(0, 0.98 + idleBreath, 0, torsoW, 0.60, torsoD, jacketCol, MAT_TOON, false);
-    // Chunky belt + metallic buckle
-    part(0, 0.72 + idleBreath, 0, torsoW + 0.04, 0.13, torsoD + 0.04, [0.16, 0.14, 0.14], MAT_TOON, false);
-    part(0, 0.72 + idleBreath, torsoD * 0.5 + 0.03, 0.18, 0.12, 0.06, charId === 'nyx' ? [0.78, 0.80, 0.88] : [0.96, 0.80, 0.18], MAT_METAL, false);
-    // Character-specific torso details
+    // 2) SCULPTED ORGANIC BARREL-CHESTED / TAPERED-WAIST TORSO (taperTorsoGeo!), BELT & BACKPACK/APRON
+    const torsoW = (charId === 'buck' || charId === 'bob') ? 0.76 : ((charId === 'slaw' || charId === 'paul' || charId === 'lou') ? 0.74 : 0.68);
+    const torsoD = (charId === 'buck' || charId === 'bob') ? 0.56 : 0.50;
+    part(0, 1.00 + idleBreath, 0, torsoW, 0.70, torsoD, jacketCol, MAT_TOON, 'torso');
+    // Sculpted rounded pelvis/hips connector
+    part(0, 0.68 + idleBreath, 0, torsoW * 0.76, 0.22, torsoD * 0.78, pantsCol, MAT_TOON, 'sphere');
+    // Smooth cylindrical belt + gleaming metallic buckle
+    part(0, 0.74 + idleBreath, 0, torsoW * 0.84, 0.12, torsoD * 0.86, [0.16, 0.14, 0.14], MAT_TOON, 'cylinder');
+    part(0, 0.74 + idleBreath, torsoD * 0.44, 0.17, 0.12, 0.08, charId === 'nyx' ? [0.78, 0.80, 0.88] : [0.96, 0.80, 0.18], MAT_METAL, 'bevel');
+
+    // Character-specific sculpted torso details
     if (charId === 'buck') {
-      // Chef Buck: crimson neckerchief + double-breasted coat buttons + thick kitchen apron + apron bow in back
-      part(0, 1.24 + idleBreath, 0.14, 0.42, 0.14, 0.26, [0.90, 0.16, 0.18], MAT_TOON, false);
-      part(0, 0.84 + idleBreath, torsoD * 0.5 + 0.02, 0.48, 0.36, 0.06, [0.92, 0.90, 0.86], MAT_TOON, false);
-      part(-0.10, 1.06 + idleBreath, torsoD * 0.5 + 0.02, 0.07, 0.07, 0.05, [0.12, 0.13, 0.16], MAT_TOON, true);
-      part( 0.10, 1.06 + idleBreath, torsoD * 0.5 + 0.02, 0.07, 0.07, 0.05, [0.12, 0.13, 0.16], MAT_TOON, true);
-      part(0, 0.88 + idleBreath, -torsoD * 0.5 - 0.10, 0.36, 0.22, 0.16, [0.92, 0.18, 0.20], MAT_TOON, false);
+      part(0, 1.26 + idleBreath, 0.10, 0.48, 0.16, 0.38, [0.90, 0.16, 0.18], MAT_TOON, 'sphere');
+      part(0, 0.86 + idleBreath, torsoD * 0.40, 0.50, 0.42, 0.18, [0.93, 0.91, 0.87], MAT_TOON, 'torso');
+      part(-0.10, 1.07 + idleBreath, torsoD * 0.47, 0.075, 0.075, 0.06, [0.12, 0.13, 0.16], MAT_TOON, 'sphere');
+      part( 0.10, 1.07 + idleBreath, torsoD * 0.47, 0.075, 0.075, 0.06, [0.12, 0.13, 0.16], MAT_TOON, 'sphere');
+      part(0, 0.86 + idleBreath, -torsoD * 0.46, 0.38, 0.22, 0.18, [0.92, 0.18, 0.20], MAT_TOON, 'sphere');
     } else if (charId === 'slaw') {
-      // Sgt. Slaw: heavy tactical chest vest + glowing gold star badge + shoulder radio + rear tactical pack
-      part(0, 1.02 + idleBreath, 0.04, torsoW + 0.04, 0.42, torsoD + 0.04, [0.10, 0.16, 0.32], MAT_TOON, false);
-      part(0.16, 1.08 + idleBreath, torsoD * 0.5 + 0.05, 0.13, 0.13, 0.05, [1.00, 0.84, 0.18], MAT_METAL, false);
-      part(-0.24, 1.22 + idleBreath, 0.12, 0.11, 0.18, 0.10, [0.16, 0.18, 0.22], MAT_METAL, false);
-      part(0, 0.98 + idleBreath, -torsoD * 0.5 - 0.14, 0.46, 0.44, 0.24, [0.18, 0.22, 0.30], MAT_TOON, false);
+      part(0, 1.04 + idleBreath, 0.02, torsoW + 0.05, 0.48, torsoD + 0.05, [0.10, 0.16, 0.32], MAT_TOON, 'torso');
+      part(0.16, 1.10 + idleBreath, torsoD * 0.49, 0.14, 0.14, 0.06, [1.00, 0.84, 0.18], MAT_METAL, 'sphere');
+      part(-0.24, 1.22 + idleBreath, 0.10, 0.11, 0.19, 0.10, [0.16, 0.18, 0.22], MAT_METAL, 'capsule');
+      part(0, 1.00 + idleBreath, -torsoD * 0.52, 0.48, 0.46, 0.26, [0.18, 0.22, 0.30], MAT_TOON, 'torso');
     } else if (charId === 'vex') {
-      // Vex 'Sixer': glowing neon arcade chest stripe + sleek street tech pack!
-      part(0, 1.02 + idleBreath, torsoD * 0.5 + 0.02, torsoW - 0.08, 0.12, 0.06, [0.16, 0.94, 0.98], MAT_UNLIT, false);
-      part(0, 0.98 + idleBreath, -torsoD * 0.5 - 0.14, 0.42, 0.46, 0.24, [0.16, 0.18, 0.28], MAT_TOON, false);
-      part(0, 1.04 + idleBreath, -torsoD * 0.5 - 0.26, 0.26, 0.14, 0.06, [0.96, 0.26, 0.88], MAT_UNLIT, false);
+      part(0, 1.04 + idleBreath, 0.01, torsoW * 0.96, 0.11, torsoD * 0.96, [0.16, 0.94, 0.98], MAT_UNLIT, 'cylinder');
+      part(0, 0.99 + idleBreath, -torsoD * 0.52, 0.44, 0.48, 0.26, [0.16, 0.18, 0.28], MAT_TOON, 'torso');
+      part(0, 1.05 + idleBreath, -torsoD * 0.64, 0.14, 0.26, 0.08, [0.96, 0.26, 0.88], MAT_UNLIT, 'capsule', -bodyPitch, Math.PI * 0.5);
     } else if (charId === 'paul') {
-      // Officer Paul: hi-vis neon lime/orange safety vest over light-blue uniform + reflective stripes + gold patrol badge + rear radio pack!
-      part(0, 1.00 + idleBreath, 0.00, torsoW + 0.05, 0.48, torsoD + 0.05, [0.76, 0.96, 0.18], MAT_TOON, false);
-      part(0, 0.92 + idleBreath, 0.00, torsoW + 0.08, 0.10, torsoD + 0.08, [0.94, 0.98, 1.00], MAT_UNLIT, false); // Reflective hi-vis band!
-      part(0, 1.12 + idleBreath, -torsoD * 0.5 - 0.04, torsoW - 0.10, 0.10, 0.06, [0.98, 0.48, 0.10], MAT_TOON, false);
-      part(0.16, 1.10 + idleBreath, torsoD * 0.5 + 0.05, 0.14, 0.14, 0.05, [1.00, 0.84, 0.16], MAT_METAL, false); // Gold badge!
-      part(-0.24, 1.24 + idleBreath, 0.12, 0.11, 0.18, 0.10, [0.14, 0.16, 0.22], MAT_METAL, false); // Shoulder walkie!
+      part(0, 1.02 + idleBreath, 0.00, torsoW + 0.05, 0.52, torsoD + 0.05, [0.76, 0.96, 0.18], MAT_TOON, 'torso');
+      part(0, 0.93 + idleBreath, 0.00, torsoW * 0.98, 0.10, torsoD * 0.98, [0.94, 0.98, 1.00], MAT_UNLIT, 'cylinder');
+      part(0, 1.12 + idleBreath, -torsoD * 0.46, 0.10, torsoW * 0.72, 0.10, [0.98, 0.48, 0.10], MAT_TOON, 'capsule', -bodyPitch, Math.PI * 0.5);
+      part(0.16, 1.11 + idleBreath, torsoD * 0.49, 0.14, 0.14, 0.06, [1.00, 0.84, 0.16], MAT_METAL, 'sphere');
+      part(-0.24, 1.24 + idleBreath, 0.10, 0.11, 0.19, 0.10, [0.14, 0.16, 0.22], MAT_METAL, 'capsule');
     } else if (charId === 'lou') {
-      // Mop-Bucket Lou: teal patched coveralls + white chest name-tag + dangling brass janitor key ring on right hip + yellow sponge/rag pack!
-      part(-0.16, 1.10 + idleBreath, torsoD * 0.5 + 0.03, 0.20, 0.10, 0.04, [0.96, 0.95, 0.90], MAT_TOON, false); // Name patch "LOU"
-      part(0.18, 0.90 + idleBreath, torsoD * 0.5 + 0.03, 0.18, 0.18, 0.05, [0.10, 0.42, 0.42], MAT_TOON, false); // Coverall patch pocket
+      part(-0.16, 1.11 + idleBreath, torsoD * 0.46, 0.20, 0.10, 0.06, [0.96, 0.95, 0.90], MAT_TOON, 'bevel');
+      part(0.18, 0.92 + idleBreath, torsoD * 0.45, 0.18, 0.18, 0.08, [0.10, 0.42, 0.42], MAT_TOON, 'sphere');
       const keySwing = Math.sin(nowSec * 5.5 + (isRunning ? runPhase : 0)) * 0.06;
-      part(torsoW * 0.5 + 0.06, 0.66 + idleBreath, 0.08 + keySwing, 0.14, 0.14, 0.06, [0.98, 0.80, 0.20], MAT_METAL, true); // Gold janitor key ring!
-      part(torsoW * 0.5 + 0.08, 0.56 + idleBreath, 0.10 + keySwing * 1.3, 0.08, 0.14, 0.05, [0.92, 0.72, 0.16], MAT_METAL, false);
-      part(0, 0.98 + idleBreath, -torsoD * 0.5 - 0.12, 0.42, 0.44, 0.22, [0.96, 0.78, 0.18], MAT_TOON, false); // Yellow cleaning caddy pack!
+      part(torsoW * 0.48, 0.67 + idleBreath, 0.08 + keySwing, 0.14, 0.14, 0.07, [0.98, 0.80, 0.20], MAT_METAL, 'cylinder', Math.PI * 0.5);
+      part(torsoW * 0.50, 0.57 + idleBreath, 0.10 + keySwing * 1.3, 0.08, 0.15, 0.06, [0.92, 0.72, 0.16], MAT_METAL, 'capsule');
+      part(0, 0.99 + idleBreath, -torsoD * 0.50, 0.44, 0.46, 0.24, [0.96, 0.78, 0.18], MAT_TOON, 'torso');
     } else if (charId === 'nyx') {
-      // Nyx: black band tee w/ bright violet emblem + spiked silver choker collar + dark goth mini-backpack!
-      part(0, 1.02 + idleBreath, torsoD * 0.5 + 0.03, 0.34, 0.24, 0.05, [0.68, 0.22, 0.98], MAT_UNLIT, false); // Violet band emblem!
-      part(0, 1.28 + idleBreath, 0.02, 0.40, 0.11, 0.38, [0.08, 0.07, 0.11], MAT_TOON, true); // Choker band
-      part(0, 1.28 + idleBreath, 0.22, 0.08, 0.08, 0.08, [0.88, 0.90, 0.96], MAT_METAL, true); // Silver choker spike!
-      part(-0.14, 1.28 + idleBreath, 0.18, 0.07, 0.07, 0.07, [0.88, 0.90, 0.96], MAT_METAL, true);
-      part( 0.14, 1.28 + idleBreath, 0.18, 0.07, 0.07, 0.07, [0.88, 0.90, 0.96], MAT_METAL, true);
-      part(0, 0.98 + idleBreath, -torsoD * 0.5 - 0.14, 0.40, 0.44, 0.22, [0.16, 0.10, 0.24], MAT_TOON, false);
-      part(0, 1.00 + idleBreath, -torsoD * 0.5 - 0.26, 0.26, 0.16, 0.06, [0.72, 0.26, 0.98], MAT_UNLIT, false);
+      part(0, 1.03 + idleBreath, torsoD * 0.45, 0.34, 0.24, 0.08, [0.68, 0.22, 0.98], MAT_UNLIT, 'sphere');
+      part(0, 1.28 + idleBreath, 0.01, 0.42, 0.10, 0.40, [0.08, 0.07, 0.11], MAT_TOON, 'cylinder');
+      part(0, 1.28 + idleBreath, 0.22, 0.08, 0.08, 0.08, [0.88, 0.90, 0.96], MAT_METAL, 'sphere');
+      part(-0.14, 1.28 + idleBreath, 0.18, 0.07, 0.07, 0.07, [0.88, 0.90, 0.96], MAT_METAL, 'sphere');
+      part( 0.14, 1.28 + idleBreath, 0.18, 0.07, 0.07, 0.07, [0.88, 0.90, 0.96], MAT_METAL, 'sphere');
+      part(0, 0.99 + idleBreath, -torsoD * 0.50, 0.42, 0.46, 0.24, [0.16, 0.10, 0.24], MAT_TOON, 'torso');
+      part(0, 1.01 + idleBreath, -torsoD * 0.62, 0.24, 0.16, 0.08, [0.72, 0.26, 0.98], MAT_UNLIT, 'sphere');
     } else if (charId === 'bob') {
-      // Boomer Bob: bright reflective orange utility jacket w/ glowing hi-vis yellow stripes + demolition satchel pack!
-      part(0, 0.92 + idleBreath, 0.00, torsoW + 0.06, 0.10, torsoD + 0.06, [1.00, 0.90, 0.16], MAT_UNLIT, false); // Lower reflective stripe!
-      part(0, 1.12 + idleBreath, 0.00, torsoW + 0.06, 0.09, torsoD + 0.06, [1.00, 0.90, 0.16], MAT_UNLIT, false); // Upper reflective stripe!
-      part(-0.18, 0.86 + idleBreath, torsoD * 0.5 + 0.04, 0.18, 0.16, 0.08, [0.30, 0.26, 0.20], MAT_TOON, false); // Tool pouch
-      part(0, 0.98 + idleBreath, -torsoD * 0.5 - 0.16, 0.48, 0.46, 0.28, [0.96, 0.78, 0.12], MAT_TOON, false); // Yellow demolition pack!
+      part(0, 0.92 + idleBreath, 0.00, torsoW * 0.96, 0.10, torsoD * 0.96, [1.00, 0.90, 0.16], MAT_UNLIT, 'cylinder');
+      part(0, 1.12 + idleBreath, 0.00, torsoW * 0.99, 0.09, torsoD * 0.99, [1.00, 0.90, 0.16], MAT_UNLIT, 'cylinder');
+      part(-0.18, 0.87 + idleBreath, torsoD * 0.46, 0.19, 0.17, 0.10, [0.30, 0.26, 0.20], MAT_TOON, 'sphere');
+      part(0, 1.00 + idleBreath, -torsoD * 0.54, 0.50, 0.48, 0.30, [0.96, 0.78, 0.12], MAT_TOON, 'torso');
     } else {
-      // Skater Tina: oversized punk hoodie collar + kangaroo pocket + yellow skater mini-backpack!
-      part(0, 1.24 + idleBreath, -0.08, 0.56, 0.22, 0.34, [0.84, 0.18, 0.38], MAT_TOON, false);
-      part(0, 0.86 + idleBreath, torsoD * 0.5 + 0.03, 0.42, 0.22, 0.08, [0.82, 0.16, 0.36], MAT_TOON, false);
-      part(0, 0.98 + idleBreath, -torsoD * 0.5 - 0.15, 0.44, 0.46, 0.26, [0.98, 0.80, 0.16], MAT_TOON, false);
+      // Skater Tina: lush rounded hoodie collar + curved kangaroo pocket + yellow skater pack!
+      part(0, 1.25 + idleBreath, -0.06, 0.62, 0.24, 0.44, [0.84, 0.18, 0.38], MAT_TOON, 'sphere');
+      part(0, 0.87 + idleBreath, torsoD * 0.42, 0.44, 0.24, 0.14, [0.82, 0.16, 0.36], MAT_TOON, 'sphere');
+      part(0, 0.99 + idleBreath, -torsoD * 0.52, 0.46, 0.48, 0.28, [0.98, 0.80, 0.16], MAT_TOON, 'torso');
     }
 
-    // 3) CHUNKY ARTICULATED SHOULDERS & ARMS (weapon-ready pose + recoil kickback + counter-swing!)
-    const armIdleSway = Math.sin(nowSec * 3.1 + 0.5) * 0.03;
+    // 3) TWO-SEGMENT ARTICULATED ORGANIC CAPSULE SHOULDERS, UPPER ARMS, FOREARMS & HANDS!
+    const armIdleSway = Math.sin(nowSec * 3.1 + 0.5) * 0.028;
     const armRunSwing = isRunning ? Math.sin(runPhase) * 0.48 * runFrac : 0;
     const sleeveCol = charId === 'nyx' ? [0.58, 0.18, 0.88] : jacketCol;
-    // Right arm (always holding primary weapon!)
-    const rKick = rightRecoil * 0.24;
-    part(-torsoW * 0.5 - 0.12, 1.14 + idleBreath, 0.02 - rKick * 0.4, 0.26, 0.26, 0.26, jacketCol, MAT_TOON, true);
-    part(-torsoW * 0.5 - 0.14, 1.04 + idleBreath + armIdleSway, 0.24 - rKick, 0.22, 0.22, 0.44, sleeveCol, MAT_TOON, false, -0.18 - rightRecoil * 0.32);
+    const shX = torsoW * 0.48 + 0.08;
+    // Right arm (always holding primary weapon — 2 smooth capsule segments + rounded elbow & hand!)
+    const rKick = rightRecoil * 0.22;
+    part(-shX, 1.15 + idleBreath, 0.01 - rKick * 0.3, 0.26, 0.26, 0.26, jacketCol, MAT_TOON, 'sphere');
+    part(-shX - 0.03, 1.06 + idleBreath + armIdleSway * 0.5, 0.12 - rKick * 0.6, 0.21, 0.30, 0.21, sleeveCol, MAT_TOON, 'capsule', 0.92 - rightRecoil * 0.22, -0.14);
+    part(-shX - 0.04, 1.02 + idleBreath + armIdleSway, 0.33 - rKick, 0.19, 0.30, 0.19, sleeveCol, MAT_TOON, 'capsule', Math.PI * 0.5 - 0.14 - rightRecoil * 0.30, 0);
     if (charId === 'nyx') {
-      part(-torsoW * 0.5 - 0.14, 1.04 + idleBreath + armIdleSway, 0.16 - rKick, 0.24, 0.24, 0.10, [0.10, 0.09, 0.14], MAT_TOON, false, -0.18 - rightRecoil * 0.32);
-      part(-torsoW * 0.5 - 0.14, 1.03 + idleBreath + armIdleSway, 0.34 - rKick, 0.24, 0.24, 0.10, [0.10, 0.09, 0.14], MAT_TOON, false, -0.18 - rightRecoil * 0.32);
+      part(-shX - 0.04, 1.02 + idleBreath + armIdleSway, 0.25 - rKick, 0.21, 0.09, 0.21, [0.10, 0.09, 0.14], MAT_TOON, 'cylinder', Math.PI * 0.5 - 0.14 - rightRecoil * 0.30);
+      part(-shX - 0.04, 1.01 + idleBreath + armIdleSway, 0.38 - rKick, 0.21, 0.09, 0.21, [0.10, 0.09, 0.14], MAT_TOON, 'cylinder', Math.PI * 0.5 - 0.14 - rightRecoil * 0.30);
     }
-    part(-torsoW * 0.5 - 0.14, 1.02 + idleBreath + armIdleSway, 0.48 - rKick, 0.20, 0.20, 0.20, skinCol, MAT_TOON, true);
-    // Left arm (dual-wield ready if 2nd weapon equipped, else swinging dynamically or gripping Segway bar!)
-    const lKick = leftRecoil * 0.24;
-    part(torsoW * 0.5 + 0.12, 1.14 + idleBreath, 0.02 - lKick * 0.4, 0.26, 0.26, 0.26, jacketCol, MAT_TOON, true);
+    part(-shX - 0.04, 1.02 + idleBreath + armIdleSway, 0.49 - rKick, 0.20, 0.19, 0.20, skinCol, MAT_TOON, 'sphere');
+
+    // Left arm (dual-wield ready / Segway grip, or 2-segment dynamic counter-swing!)
+    const lKick = leftRecoil * 0.22;
+    part(shX, 1.15 + idleBreath, 0.01 - lKick * 0.3, 0.26, 0.26, 0.26, jacketCol, MAT_TOON, 'sphere');
     if (hasDual || isMounted) {
-      part(torsoW * 0.5 + 0.14, 1.04 + idleBreath - armIdleSway, 0.24 - lKick, 0.22, 0.22, 0.44, sleeveCol, MAT_TOON, false, -0.18 - leftRecoil * 0.32);
+      part(shX + 0.03, 1.06 + idleBreath - armIdleSway * 0.5, 0.12 - lKick * 0.6, 0.21, 0.30, 0.21, sleeveCol, MAT_TOON, 'capsule', 0.92 - leftRecoil * 0.22, 0.14);
+      part(shX + 0.04, 1.02 + idleBreath - armIdleSway, 0.33 - lKick, 0.19, 0.30, 0.19, sleeveCol, MAT_TOON, 'capsule', Math.PI * 0.5 - 0.14 - leftRecoil * 0.30, 0);
       if (charId === 'nyx') {
-        part(torsoW * 0.5 + 0.14, 1.04 + idleBreath - armIdleSway, 0.16 - lKick, 0.24, 0.24, 0.10, [0.10, 0.09, 0.14], MAT_TOON, false, -0.18 - leftRecoil * 0.32);
-        part(torsoW * 0.5 + 0.14, 1.03 + idleBreath - armIdleSway, 0.34 - lKick, 0.24, 0.24, 0.10, [0.10, 0.09, 0.14], MAT_TOON, false, -0.18 - leftRecoil * 0.32);
+        part(shX + 0.04, 1.02 + idleBreath - armIdleSway, 0.25 - lKick, 0.21, 0.09, 0.21, [0.10, 0.09, 0.14], MAT_TOON, 'cylinder', Math.PI * 0.5 - 0.14 - leftRecoil * 0.30);
+        part(shX + 0.04, 1.01 + idleBreath - armIdleSway, 0.38 - lKick, 0.21, 0.09, 0.21, [0.10, 0.09, 0.14], MAT_TOON, 'cylinder', Math.PI * 0.5 - 0.14 - leftRecoil * 0.30);
       }
-      part(torsoW * 0.5 + 0.14, 1.02 + idleBreath - armIdleSway, 0.48 - lKick, 0.20, 0.20, 0.20, skinCol, MAT_TOON, true);
+      part(shX + 0.04, 1.02 + idleBreath - armIdleSway, 0.49 - lKick, 0.20, 0.19, 0.20, skinCol, MAT_TOON, 'sphere');
     } else {
-      part(torsoW * 0.5 + 0.14, 0.94 + idleBreath, 0.04 + armRunSwing * 0.35, 0.22, 0.42, 0.22, sleeveCol, MAT_TOON, false, -armRunSwing * 0.9);
+      const uSwing = -armRunSwing * 0.85;
+      const fBend = 0.38 + Math.max(0, armRunSwing) * 0.55;
+      part(shX + 0.03, 1.02 + idleBreath, 0.02 + armRunSwing * 0.16, 0.21, 0.28, 0.21, sleeveCol, MAT_TOON, 'capsule', uSwing, 0.10);
+      part(shX + 0.04, 0.84 + idleBreath, 0.08 + armRunSwing * 0.38, 0.19, 0.26, 0.19, sleeveCol, MAT_TOON, 'capsule', uSwing + fBend, 0.06);
       if (charId === 'nyx') {
-        part(torsoW * 0.5 + 0.14, 0.96 + idleBreath, 0.04 + armRunSwing * 0.35, 0.24, 0.10, 0.24, [0.10, 0.09, 0.14], MAT_TOON, false, -armRunSwing * 0.9);
-        part(torsoW * 0.5 + 0.14, 0.82 + idleBreath, 0.06 + armRunSwing * 0.45, 0.24, 0.10, 0.24, [0.10, 0.09, 0.14], MAT_TOON, false, -armRunSwing * 0.9);
+        part(shX + 0.04, 0.86 + idleBreath, 0.07 + armRunSwing * 0.35, 0.21, 0.09, 0.21, [0.10, 0.09, 0.14], MAT_TOON, 'cylinder', uSwing + fBend);
       }
-      part(torsoW * 0.5 + 0.14, 0.74 + idleBreath, 0.08 + armRunSwing * 0.55, 0.19, 0.19, 0.19, skinCol, MAT_TOON, true);
+      part(shX + 0.04, 0.72 + idleBreath, 0.14 + armRunSwing * 0.52, 0.19, 0.19, 0.19, skinCol, MAT_TOON, 'sphere');
     }
 
-    // 4) OVERSIZED PLUMP SCULPTED ROUNDED HEAD (~36% of body height — smooth rounded cranium & back-of-head sculpt from every angle!)
+    // 4) SCULPTED ORGANIC EGG/PEAR STYLIZED HEAD (sculptHeadGeo!) + NECK + EXPRESSIVE FACE & SIGNATURE HATS!
     const headY = 1.62 + idleBreath * 1.4;
     const headLook = Math.sin(nowSec * 1.7) * 0.06 * (isRunning ? 0.3 : 1.0);
-    // Plump smooth sphereGeo cranium core + soft rounded lower cheeks/jaw + ears + neck collar!
-    part(0, headY + 0.02, 0.00, 0.72, 0.68, 0.68, skinCol, MAT_TOON, true, 0, 0, headLook);
-    part(0, headY - 0.10, 0.04, 0.62, 0.42, 0.56, skinCol, MAT_TOON, true, 0, 0, headLook);
-    part(0, headY - 0.28, 0.00, 0.36, 0.22, 0.34, skinCol, MAT_TOON, true); // Rounded neck base
-    part(-0.34, headY - 0.02, 0.00, 0.16, 0.20, 0.16, skinCol, MAT_TOON, true); // Right ear
-    part( 0.34, headY - 0.02, 0.00, 0.16, 0.20, 0.16, skinCol, MAT_TOON, true); // Left ear
-    part(0, headY - 0.04, 0.35, 0.15, 0.13, 0.15, skinCol, MAT_TOON, true);    // Expressive cartoon nose
-    // Expressive comic eyes & chunky brow ridge
+    part(0, headY - 0.28, 0.00, 0.30, 0.26, 0.30, skinCol, MAT_TOON, 'capsule'); // Smooth rounded neck
+    part(0, headY + 0.00, 0.00, 0.72, 0.72, 0.70, skinCol, MAT_TOON, 'head', 0, 0, headLook); // Sculpted organic head!
+    part(-0.34, headY - 0.02, 0.00, 0.16, 0.20, 0.16, skinCol, MAT_TOON, 'sphere'); // Right ear
+    part( 0.34, headY - 0.02, 0.00, 0.16, 0.20, 0.16, skinCol, MAT_TOON, 'sphere'); // Left ear
+    part(0, headY - 0.04, 0.35, 0.15, 0.13, 0.15, skinCol, MAT_TOON, 'sphere');    // Expressive cartoon nose
+    // Expressive comic eyes & sculpted brow ridge (cancel bodyPitch on horizontal rz~PI/2 capsules!)
     if (charId !== 'slaw' && charId !== 'vex') {
-      part(-0.14, headY + 0.05, 0.32, 0.14, 0.15, 0.08, [0.98, 0.98, 0.98], MAT_TOON, true);
-      part( 0.14, headY + 0.05, 0.32, 0.14, 0.15, 0.08, [0.98, 0.98, 0.98], MAT_TOON, true);
-      part(-0.14, headY + 0.05, 0.36, 0.07, 0.08, 0.05, charId === 'nyx' ? [0.46, 0.12, 0.78] : [0.08, 0.09, 0.12], MAT_UNLIT, true);
-      part( 0.14, headY + 0.05, 0.36, 0.07, 0.08, 0.05, charId === 'nyx' ? [0.46, 0.12, 0.78] : [0.08, 0.09, 0.12], MAT_UNLIT, true);
+      part(-0.14, headY + 0.05, 0.32, 0.14, 0.15, 0.08, [0.98, 0.98, 0.98], MAT_TOON, 'sphere');
+      part( 0.14, headY + 0.05, 0.32, 0.14, 0.15, 0.08, [0.98, 0.98, 0.98], MAT_TOON, 'sphere');
+      part(-0.14, headY + 0.05, 0.36, 0.07, 0.08, 0.05, charId === 'nyx' ? [0.46, 0.12, 0.78] : [0.08, 0.09, 0.12], MAT_UNLIT, 'sphere');
+      part( 0.14, headY + 0.05, 0.36, 0.07, 0.08, 0.05, charId === 'nyx' ? [0.46, 0.12, 0.78] : [0.08, 0.09, 0.12], MAT_UNLIT, 'sphere');
     }
     const browCol = charId === 'buck' ? [0.46, 0.24, 0.12]
       : (charId === 'slaw' ? [0.24, 0.22, 0.20]
@@ -14388,115 +14936,100 @@
       : (charId === 'lou' ? [0.64, 0.66, 0.70]
       : (charId === 'bob' ? [0.94, 0.38, 0.08] : [0.16, 0.14, 0.20]))));
     const browW = charId === 'lou' ? 0.24 : 0.18;
-    const browH = charId === 'lou' ? 0.11 : 0.07;
-    part(-0.15, headY + 0.16, 0.31, browW, browH, 0.09, browCol, MAT_TOON, false, 0,  0.12);
-    part( 0.15, headY + 0.16, 0.31, browW, browH, 0.09, browCol, MAT_TOON, false, 0, -0.12);
+    const browH = charId === 'lou' ? 0.11 : 0.075;
+    part(-0.15, headY + 0.16, 0.30, browH, browW, 0.09, browCol, MAT_TOON, 'capsule', -bodyPitch, Math.PI * 0.5 + 0.12);
+    part( 0.15, headY + 0.16, 0.30, browH, browW, 0.09, browCol, MAT_TOON, 'capsule', -bodyPitch, Math.PI * 0.5 - 0.12);
 
-    // Signature Character Hats, Plump Back-of-Head Hair & Faces!
+    // Signature Character Hats, Sculpted Hair & Faces (all 8 Survivors!)
     if (charId === 'buck') {
-      // Chef Buck: rounded warm-brown hair back & sideburns + wrap-around crimson neckerchief collar + handlebar mustache + plush Chef Toque!
       const buckHair = [0.44, 0.22, 0.10];
-      part(0,     headY + 0.02, -0.16, 0.68, 0.46, 0.44, buckHair, MAT_TOON, true); // Rounded hair wrapping back of cranium!
-      part(-0.28, headY - 0.02, -0.06, 0.24, 0.34, 0.28, buckHair, MAT_TOON, true); // Plump right hair tuft / sideburn
-      part( 0.28, headY - 0.02, -0.06, 0.24, 0.34, 0.28, buckHair, MAT_TOON, true); // Plump left hair tuft / sideburn
-      part(0,     headY - 0.30, -0.04, 0.54, 0.18, 0.48, [0.90, 0.16, 0.18], MAT_TOON, true); // Wrap-around red chef neckerchief collar!
-      part(-0.18, headY - 0.10, 0.33, 0.24, 0.12, 0.14, [0.48, 0.22, 0.10], MAT_TOON, true, 0,  0.25);
-      part( 0.18, headY - 0.10, 0.33, 0.24, 0.12, 0.14, [0.48, 0.22, 0.10], MAT_TOON, true, 0, -0.25);
-      part(0,     headY - 0.10, 0.35, 0.22, 0.11, 0.12, [0.52, 0.25, 0.11], MAT_TOON, true);
-      part(-0.22, headY - 0.04, 0.30, 0.12, 0.08, 0.08, [0.96, 0.56, 0.54], MAT_TOON, true);
-      part( 0.22, headY - 0.04, 0.30, 0.12, 0.08, 0.08, [0.96, 0.56, 0.54], MAT_TOON, true);
-      // Plump rounded white chef toque band + 3 puffy rounded crown lobes!
-      part(0, headY + 0.31, 0.00, 0.66, 0.20, 0.62, [0.96, 0.96, 0.94], MAT_TOON, true);
-      part(0, headY + 0.52, -0.02, 0.72, 0.38, 0.64, [1.00, 0.99, 0.97], MAT_TOON, true, 0, 0.10);
-      part(-0.18, headY + 0.56, 0.06, 0.40, 0.32, 0.40, [1.00, 0.99, 0.97], MAT_TOON, true);
-      part( 0.18, headY + 0.54, -0.04, 0.40, 0.30, 0.40, [0.98, 0.98, 0.95], MAT_TOON, true);
+      part(0,     headY + 0.02, -0.16, 0.68, 0.46, 0.44, buckHair, MAT_TOON, 'sphere');
+      part(-0.28, headY - 0.02, -0.06, 0.24, 0.34, 0.28, buckHair, MAT_TOON, 'sphere');
+      part( 0.28, headY - 0.02, -0.06, 0.24, 0.34, 0.28, buckHair, MAT_TOON, 'sphere');
+      part(0,     headY - 0.30, -0.04, 0.54, 0.18, 0.48, [0.90, 0.16, 0.18], MAT_TOON, 'sphere');
+      part(-0.18, headY - 0.10, 0.33, 0.24, 0.12, 0.14, [0.48, 0.22, 0.10], MAT_TOON, 'sphere', 0,  0.25);
+      part( 0.18, headY - 0.10, 0.33, 0.24, 0.12, 0.14, [0.48, 0.22, 0.10], MAT_TOON, 'sphere', 0, -0.25);
+      part(0,     headY - 0.10, 0.35, 0.22, 0.11, 0.12, [0.52, 0.25, 0.11], MAT_TOON, 'sphere');
+      part(-0.22, headY - 0.04, 0.30, 0.12, 0.08, 0.08, [0.96, 0.56, 0.54], MAT_TOON, 'sphere');
+      part( 0.22, headY - 0.04, 0.30, 0.12, 0.08, 0.08, [0.96, 0.56, 0.54], MAT_TOON, 'sphere');
+      part(0, headY + 0.32, 0.00, 0.66, 0.22, 0.64, [0.96, 0.96, 0.94], MAT_TOON, 'cylinder');
+      part(0, headY + 0.53, -0.02, 0.74, 0.38, 0.66, [1.00, 0.99, 0.97], MAT_TOON, 'sphere', 0, 0.10);
+      part(-0.18, headY + 0.57, 0.06, 0.40, 0.32, 0.40, [1.00, 0.99, 0.97], MAT_TOON, 'sphere');
+      part( 0.18, headY + 0.55, -0.04, 0.40, 0.30, 0.40, [0.98, 0.98, 0.95], MAT_TOON, 'sphere');
     } else if (charId === 'slaw') {
-      // Sgt. Slaw: rounded buzz-cut back hair + heroic jaw + glossy aviator shades + plump rounded navy Mall Cop cap w/ gold badge!
-      part(0, headY - 0.02, -0.14, 0.66, 0.44, 0.46, [0.22, 0.20, 0.18], MAT_TOON, true);
-      part(0, headY - 0.28, -0.02, 0.52, 0.16, 0.46, [0.14, 0.24, 0.48], MAT_TOON, true); // Security tunic collar
-      part(0, headY - 0.16, 0.08, 0.58, 0.26, 0.52, skinCol, MAT_TOON, true);
-      part(-0.15, headY + 0.04, 0.34, 0.24, 0.16, 0.10, [0.08, 0.10, 0.14], MAT_METAL, false);
-      part( 0.15, headY + 0.04, 0.34, 0.24, 0.16, 0.10, [0.08, 0.10, 0.14], MAT_METAL, false);
-      part(0,     headY + 0.06, 0.34, 0.12, 0.05, 0.08, [0.84, 0.88, 0.94], MAT_METAL, false);
-      part(0, headY + 0.30, -0.02, 0.76, 0.28, 0.74, [0.12, 0.20, 0.42], MAT_TOON, true);
-      part(0, headY + 0.22, 0.36, 0.62, 0.08, 0.30, [0.08, 0.10, 0.15], MAT_METAL, false, 0.14);
-      part(0, headY + 0.34, 0.36, 0.18, 0.16, 0.08, [1.00, 0.84, 0.18], MAT_UNLIT, false);
+      part(0, headY - 0.02, -0.14, 0.66, 0.44, 0.46, [0.22, 0.20, 0.18], MAT_TOON, 'sphere');
+      part(0, headY - 0.28, -0.02, 0.52, 0.16, 0.46, [0.14, 0.24, 0.48], MAT_TOON, 'cylinder');
+      part(-0.15, headY + 0.04, 0.34, 0.24, 0.16, 0.10, [0.08, 0.10, 0.14], MAT_METAL, 'sphere');
+      part( 0.15, headY + 0.04, 0.34, 0.24, 0.16, 0.10, [0.08, 0.10, 0.14], MAT_METAL, 'sphere');
+      part(0,     headY + 0.06, 0.35, 0.05, 0.14, 0.06, [0.84, 0.88, 0.94], MAT_METAL, 'capsule', -bodyPitch, Math.PI * 0.5);
+      part(0, headY + 0.30, -0.02, 0.78, 0.28, 0.76, [0.12, 0.20, 0.42], MAT_TOON, 'cylinder');
+      part(0, headY + 0.22, 0.35, 0.62, 0.08, 0.30, [0.08, 0.10, 0.15], MAT_METAL, 'bevel', 0.14);
+      part(0, headY + 0.34, 0.37, 0.18, 0.16, 0.08, [1.00, 0.84, 0.18], MAT_UNLIT, 'sphere');
     } else if (charId === 'vex') {
-      // Vex 'Sixer': layered rounded spiky hair back + glowing cyan visor + cheek band-aid + rounded backwards neon cap!
       const vexHair = [0.16, 0.12, 0.26];
-      part(0, headY - 0.02, -0.18, 0.68, 0.44, 0.44, vexHair, MAT_TOON, true);
-      part(-0.22, headY - 0.08, -0.26, 0.26, 0.22, 0.24, [0.42, 0.16, 0.68], MAT_TOON, true);
-      part( 0.22, headY - 0.08, -0.26, 0.26, 0.22, 0.24, [0.42, 0.16, 0.68], MAT_TOON, true);
-      part(0, headY + 0.05, 0.35, 0.56, 0.16, 0.12, [0.14, 0.96, 0.94], MAT_UNLIT, false);
-      part(0.18, headY - 0.11, 0.32, 0.16, 0.07, 0.05, [0.96, 0.86, 0.72], MAT_TOON, false, 0, -0.22);
-      part(0, headY + 0.28, -0.02, 0.72, 0.32, 0.70, [0.68, 0.18, 0.90], MAT_TOON, true);
-      part(0, headY + 0.22, -0.38, 0.54, 0.08, 0.30, [0.16, 0.90, 0.96], MAT_TOON, false, -0.10);
-      part(-0.20, headY + 0.24, 0.28, 0.18, 0.16, 0.18, vexHair, MAT_TOON, true, 0.3, 0.2);
-      part( 0.18, headY + 0.26, 0.28, 0.18, 0.16, 0.18, vexHair, MAT_TOON, true, 0.3, -0.2);
+      part(0, headY - 0.02, -0.18, 0.68, 0.44, 0.44, vexHair, MAT_TOON, 'sphere');
+      part(-0.22, headY - 0.08, -0.26, 0.26, 0.22, 0.24, [0.42, 0.16, 0.68], MAT_TOON, 'sphere');
+      part( 0.22, headY - 0.08, -0.26, 0.26, 0.22, 0.24, [0.42, 0.16, 0.68], MAT_TOON, 'sphere');
+      part(0, headY + 0.05, 0.34, 0.16, 0.56, 0.12, [0.14, 0.96, 0.94], MAT_UNLIT, 'capsule', -bodyPitch, Math.PI * 0.5);
+      part(0.18, headY - 0.11, 0.33, 0.16, 0.07, 0.05, [0.96, 0.86, 0.72], MAT_TOON, 'bevel', 0, -0.22);
+      part(0, headY + 0.28, -0.02, 0.74, 0.32, 0.72, [0.68, 0.18, 0.90], MAT_TOON, 'sphere');
+      part(0, headY + 0.22, -0.38, 0.54, 0.08, 0.30, [0.16, 0.90, 0.96], MAT_TOON, 'bevel', -0.10);
+      part(-0.20, headY + 0.24, 0.28, 0.18, 0.16, 0.18, vexHair, MAT_TOON, 'sphere', 0.3, 0.2);
+      part( 0.18, headY + 0.26, 0.28, 0.18, 0.16, 0.18, vexHair, MAT_TOON, 'sphere', 0.3, -0.2);
     } else if (charId === 'paul') {
-      // Officer Paul: plump rounded blue safety helmet w/ yellow visor + bushy brown handlebar mustache!
       const paulHair = [0.44, 0.24, 0.12];
-      part(0, headY - 0.02, -0.16, 0.66, 0.42, 0.44, paulHair, MAT_TOON, true);
-      part(-0.18, headY - 0.12, 0.34, 0.26, 0.13, 0.14, paulHair, MAT_TOON, true, 0,  0.22); // Handlebar mustache R
-      part( 0.18, headY - 0.12, 0.34, 0.26, 0.13, 0.14, paulHair, MAT_TOON, true, 0, -0.22); // Handlebar mustache L
-      part(0,     headY - 0.11, 0.36, 0.22, 0.12, 0.12, paulHair, MAT_TOON, true);
-      part(0, headY + 0.26, -0.03, 0.80, 0.44, 0.78, [0.18, 0.48, 0.92], MAT_TOON, true);   // Plump blue patrol helmet!
-      part(0, headY + 0.24, -0.04, 0.82, 0.09, 0.76, [0.96, 0.98, 1.00], MAT_TOON, false);  // Crisp white helmet stripe!
-      part(0, headY + 0.16, 0.34, 0.64, 0.17, 0.24, [1.00, 0.86, 0.16], MAT_UNLIT, false, 0.12); // Translucent-style yellow visor!
-      part(0, headY + 0.38, 0.36, 0.15, 0.14, 0.07, [1.00, 0.84, 0.18], MAT_METAL, false);  // Helmet badge crest
+      part(0, headY - 0.02, -0.16, 0.66, 0.42, 0.44, paulHair, MAT_TOON, 'sphere');
+      part(-0.18, headY - 0.12, 0.34, 0.26, 0.13, 0.14, paulHair, MAT_TOON, 'sphere', 0,  0.22);
+      part( 0.18, headY - 0.12, 0.34, 0.26, 0.13, 0.14, paulHair, MAT_TOON, 'sphere', 0, -0.22);
+      part(0,     headY - 0.11, 0.36, 0.22, 0.12, 0.12, paulHair, MAT_TOON, 'sphere');
+      part(0, headY + 0.26, -0.03, 0.82, 0.46, 0.80, [0.18, 0.48, 0.92], MAT_TOON, 'sphere');
+      part(0, headY + 0.24, -0.04, 0.83, 0.09, 0.78, [0.96, 0.98, 1.00], MAT_TOON, 'cylinder');
+      part(0, headY + 0.15, 0.33, 0.17, 0.62, 0.20, [1.00, 0.86, 0.16], MAT_UNLIT, 'capsule', -bodyPitch, Math.PI * 0.5);
+      part(0, headY + 0.38, 0.36, 0.15, 0.14, 0.07, [1.00, 0.84, 0.18], MAT_METAL, 'sphere');
     } else if (charId === 'lou') {
-      // Mop-Bucket Lou: crooked flat gray cap + bushy gray brows (above) + gray side hair + weathered stubble!
       const louHair = [0.62, 0.64, 0.68];
-      part(0, headY - 0.02, -0.16, 0.68, 0.44, 0.46, louHair, MAT_TOON, true);
-      part(-0.30, headY - 0.02, -0.04, 0.22, 0.30, 0.24, louHair, MAT_TOON, true);
-      part( 0.30, headY - 0.02, -0.04, 0.22, 0.30, 0.24, louHair, MAT_TOON, true);
-      part(0, headY - 0.18, 0.22, 0.48, 0.20, 0.34, [0.68, 0.64, 0.60], MAT_TOON, true); // Warm scruffy chin stubble
-      // Crooked flat gray janitor cap tilted jauntily!
-      part(0.04, headY + 0.30, -0.02, 0.78, 0.22, 0.76, [0.46, 0.49, 0.54], MAT_TOON, true, 0, -0.16);
-      part(0.05, headY + 0.22, 0.36, 0.58, 0.07, 0.28, [0.34, 0.36, 0.40], MAT_TOON, false, 0.12, -0.16);
-      part(0.05, headY + 0.41, -0.02, 0.14, 0.08, 0.14, [0.32, 0.34, 0.38], MAT_TOON, true, 0, -0.16);
+      part(0, headY - 0.02, -0.16, 0.68, 0.44, 0.46, louHair, MAT_TOON, 'sphere');
+      part(-0.30, headY - 0.02, -0.04, 0.22, 0.30, 0.24, louHair, MAT_TOON, 'sphere');
+      part( 0.30, headY - 0.02, -0.04, 0.22, 0.30, 0.24, louHair, MAT_TOON, 'sphere');
+      part(0, headY - 0.18, 0.22, 0.48, 0.20, 0.34, [0.68, 0.64, 0.60], MAT_TOON, 'sphere');
+      part(0.04, headY + 0.30, -0.02, 0.80, 0.22, 0.78, [0.46, 0.49, 0.54], MAT_TOON, 'sphere', 0, -0.16);
+      part(0.05, headY + 0.22, 0.36, 0.58, 0.07, 0.28, [0.34, 0.36, 0.40], MAT_TOON, 'bevel', 0.12, -0.16);
+      part(0.05, headY + 0.41, -0.02, 0.14, 0.08, 0.14, [0.32, 0.34, 0.38], MAT_TOON, 'sphere', 0, -0.16);
     } else if (charId === 'nyx') {
-      // Nyx: swooping dramatic black-and-violet hair + violet fringe streaks + lush rounded goth bob back!
       const nyxBlack = [0.09, 0.08, 0.12];
       const nyxViolet = [0.62, 0.18, 0.94];
-      part(0, headY + 0.00, -0.14, 0.78, 0.62, 0.58, nyxBlack, MAT_TOON, true); // Lush rounded black hair back!
-      part(0, headY + 0.26, -0.02, 0.78, 0.36, 0.74, nyxBlack, MAT_TOON, true); // Crown dome
-      part(-0.30, headY - 0.08, 0.06, 0.26, 0.52, 0.34, nyxBlack, MAT_TOON, true); // Framing right locks
-      part( 0.30, headY - 0.08, 0.06, 0.26, 0.52, 0.34, nyxBlack, MAT_TOON, true); // Framing left locks
-      // Swooping black & vibrant violet emo bangs over forehead + violet streak!
-      part(-0.12, headY + 0.20, 0.30, 0.48, 0.22, 0.24, nyxBlack, MAT_TOON, true, 0.10, 0.26);
-      part( 0.16, headY + 0.16, 0.32, 0.32, 0.20, 0.22, nyxViolet, MAT_TOON, true, 0.08, -0.32);
-      part(-0.28, headY - 0.14, -0.04, 0.22, 0.32, 0.26, nyxViolet, MAT_TOON, true); // Violet highlight tip in back/side!
-      part( 0.24, headY - 0.16, -0.18, 0.24, 0.28, 0.24, nyxViolet, MAT_TOON, true);
+      part(0, headY + 0.00, -0.14, 0.78, 0.62, 0.58, nyxBlack, MAT_TOON, 'sphere');
+      part(0, headY + 0.26, -0.02, 0.78, 0.36, 0.74, nyxBlack, MAT_TOON, 'sphere');
+      part(-0.30, headY - 0.08, 0.06, 0.26, 0.52, 0.34, nyxBlack, MAT_TOON, 'capsule');
+      part( 0.30, headY - 0.08, 0.06, 0.26, 0.52, 0.34, nyxBlack, MAT_TOON, 'capsule');
+      part(-0.12, headY + 0.20, 0.30, 0.48, 0.22, 0.24, nyxBlack, MAT_TOON, 'sphere', 0.10, 0.26);
+      part( 0.16, headY + 0.16, 0.32, 0.32, 0.20, 0.22, nyxViolet, MAT_TOON, 'sphere', 0.08, -0.32);
+      part(-0.28, headY - 0.14, -0.04, 0.22, 0.32, 0.26, nyxViolet, MAT_TOON, 'sphere');
+      part( 0.24, headY - 0.16, -0.18, 0.24, 0.28, 0.24, nyxViolet, MAT_TOON, 'sphere');
     } else if (charId === 'bob') {
-      // Boomer Bob: wild fiery orange sculpted beard + dented yellow hard hat w/ chunky tinted goggles!
       const bobFlame = [0.96, 0.38, 0.08];
       const bobFlameLight = [1.00, 0.52, 0.12];
-      part(0, headY - 0.02, -0.16, 0.68, 0.44, 0.44, bobFlame, MAT_TOON, true);
-      // Wild fiery orange beard & mustache!
-      part(0,     headY - 0.22, 0.24, 0.64, 0.38, 0.38, bobFlame, MAT_TOON, true);
-      part(-0.22, headY - 0.18, 0.26, 0.32, 0.28, 0.28, bobFlameLight, MAT_TOON, true);
-      part( 0.22, headY - 0.18, 0.26, 0.32, 0.28, 0.28, bobFlameLight, MAT_TOON, true);
-      part(0,     headY - 0.34, 0.28, 0.46, 0.24, 0.28, bobFlameLight, MAT_TOON, true);
-      // Dented yellow hard hat + rim + chunky goggles resting on front!
-      part(0, headY + 0.28, -0.02, 0.80, 0.38, 0.78, [1.00, 0.82, 0.12], MAT_TOON, true, 0, 0.06);
-      part(0, headY + 0.19, 0.04, 0.88, 0.08, 0.88, [0.96, 0.74, 0.08], MAT_TOON, false, 0, 0.06); // Hard hat brim
-      part(0, headY + 0.46, 0.00, 0.18, 0.14, 0.66, [0.98, 0.88, 0.22], MAT_TOON, false, 0, 0.06); // Top hard-hat ridge
-      // Goggles strap + chunky lenses
-      part(0, headY + 0.26, 0.00, 0.82, 0.09, 0.80, [0.16, 0.16, 0.20], MAT_TOON, false);
-      part(-0.16, headY + 0.27, 0.38, 0.22, 0.16, 0.12, [0.22, 0.88, 0.98], MAT_UNLIT, true); // Goggle lens R
-      part( 0.16, headY + 0.27, 0.38, 0.22, 0.16, 0.12, [0.22, 0.88, 0.98], MAT_UNLIT, true); // Goggle lens L
+      part(0, headY - 0.02, -0.16, 0.68, 0.44, 0.44, bobFlame, MAT_TOON, 'sphere');
+      part(0,     headY - 0.22, 0.24, 0.64, 0.38, 0.38, bobFlame, MAT_TOON, 'sphere');
+      part(-0.22, headY - 0.18, 0.26, 0.32, 0.28, 0.28, bobFlameLight, MAT_TOON, 'sphere');
+      part( 0.22, headY - 0.18, 0.26, 0.32, 0.28, 0.28, bobFlameLight, MAT_TOON, 'sphere');
+      part(0,     headY - 0.34, 0.28, 0.46, 0.24, 0.28, bobFlameLight, MAT_TOON, 'sphere');
+      part(0, headY + 0.28, -0.02, 0.82, 0.40, 0.80, [1.00, 0.82, 0.12], MAT_TOON, 'sphere', 0, 0.06);
+      part(0, headY + 0.19, 0.04, 0.90, 0.075, 0.90, [0.96, 0.74, 0.08], MAT_TOON, 'cylinder', 0, 0.06);
+      part(0, headY + 0.45, 0.00, 0.18, 0.64, 0.14, [0.98, 0.88, 0.22], MAT_TOON, 'capsule', Math.PI * 0.5, 0.06);
+      part(0, headY + 0.26, 0.00, 0.83, 0.09, 0.81, [0.16, 0.16, 0.20], MAT_TOON, 'cylinder');
+      part(-0.16, headY + 0.27, 0.38, 0.22, 0.16, 0.14, [0.22, 0.88, 0.98], MAT_UNLIT, 'cylinder', Math.PI * 0.5);
+      part( 0.16, headY + 0.27, 0.38, 0.22, 0.16, 0.14, [0.22, 0.88, 0.98], MAT_UNLIT, 'cylinder', Math.PI * 0.5);
     } else {
-      // Skater Tina: lush rounded dark bob hair curving around back & sides + headphones earcups + plump golden knit beanie!
       const tinaHair = [0.18, 0.12, 0.16];
-      part(0, headY - 0.02, -0.14, 0.74, 0.54, 0.54, tinaHair, MAT_TOON, true); // Plump rounded bob back!
-      part(-0.28, headY - 0.04, 0.04, 0.26, 0.44, 0.34, tinaHair, MAT_TOON, true);
-      part( 0.28, headY - 0.04, 0.04, 0.26, 0.44, 0.34, tinaHair, MAT_TOON, true);
-      part(-0.37, headY - 0.02, 0.00, 0.14, 0.24, 0.22, [0.16, 0.90, 0.96], MAT_TOON, true); // Skater headphones right earcup!
-      part( 0.37, headY - 0.02, 0.00, 0.14, 0.24, 0.22, [0.16, 0.90, 0.96], MAT_TOON, true); // Skater headphones left earcup!
-      part(0, headY + 0.26, -0.02, 0.74, 0.22, 0.72, [0.96, 0.72, 0.10], MAT_TOON, true); // Plump knit cuff
-      part(0, headY + 0.44, -0.04, 0.68, 0.36, 0.66, [1.00, 0.82, 0.18], MAT_TOON, true); // Plump beanie dome
-      part(0, headY + 0.64, -0.08, 0.24, 0.24, 0.24, [1.00, 0.90, 0.34], MAT_TOON, true); // Yarn pom-pom!
+      part(0, headY - 0.02, -0.14, 0.74, 0.54, 0.54, tinaHair, MAT_TOON, 'sphere');
+      part(-0.28, headY - 0.04, 0.04, 0.26, 0.44, 0.34, tinaHair, MAT_TOON, 'capsule');
+      part( 0.28, headY - 0.04, 0.04, 0.26, 0.44, 0.34, tinaHair, MAT_TOON, 'capsule');
+      part(-0.37, headY - 0.02, 0.00, 0.24, 0.14, 0.22, [0.16, 0.90, 0.96], MAT_TOON, 'cylinder', -bodyPitch, Math.PI * 0.5);
+      part( 0.37, headY - 0.02, 0.00, 0.24, 0.14, 0.22, [0.16, 0.90, 0.96], MAT_TOON, 'cylinder', -bodyPitch, Math.PI * 0.5);
+      part(0, headY + 0.26, -0.02, 0.75, 0.20, 0.73, [0.96, 0.72, 0.10], MAT_TOON, 'cylinder');
+      part(0, headY + 0.44, -0.04, 0.68, 0.38, 0.66, [1.00, 0.82, 0.18], MAT_TOON, 'sphere');
+      part(0, headY + 0.64, -0.08, 0.24, 0.24, 0.24, [1.00, 0.90, 0.34], MAT_TOON, 'sphere');
     }
     return { headY, py, sy };
   }
@@ -14516,6 +15049,13 @@
     const isLurcher = kind === 'lurcher';
     const widthM = isBrute ? 1.28 : (isBiter ? 1.18 : (isLurcher ? 0.96 : 1.04));
 
+    // Deterministic 6-variant mall-shopper outfit selector (business tie, ragged hoodie, security, Hawaiian, chef apron, 90s tracksuit!)
+    const colSeed = col ? Math.round(col[0] * 17 + col[1] * 31 + col[2] * 47) : 3;
+    const kindSeed = kind ? kind.charCodeAt(0) : 0;
+    const outfitVariant = (opts.outfitIdx !== undefined)
+      ? ((opts.outfitIdx | 0) % 6)
+      : (Math.abs(colSeed * 5 + kindSeed) % 6);
+
     // Asymmetric George Romero limping/dragging stride & hunched sway!
     const limp = Math.sin(phase) + 0.36 * Math.sin(phase * 2.0 + 0.65);
     const dragBob = Math.max(0, Math.sin(phase) * 0.65 + Math.sin(phase * 2.0) * 0.35);
@@ -14528,7 +15068,7 @@
       ? tumbleAngle
       : (stumbleTimer > 0 ? (0.48 + Math.sin(phase * 1.3) * 0.20) : ((isLurcher ? 0.26 : 0.18) + Math.sin(phase) * 0.05 + staggerBack + lungeBoost * 0.18));
 
-    // Zombie skin & tattered outfit colors with hit-flash, burn-orange & Mastermind psychic violet tints!
+    // Zombie skin & tattered mall outfit colors with hit-flash, burn-orange & Mastermind psychic violet tints!
     const tint = (c) => {
       let r = c[0], g = c[1], b = c[2];
       if (isMastermind || mastermindBuffed) {
@@ -14546,17 +15086,27 @@
       }
       return [r, g, b];
     };
-    const skinCol = tint(isMastermind ? [0.68, 0.22, 0.82] : (isStageBoss && stageBossId === 'mega_santa' ? [0.62, 0.72, 0.52] : [0.54, 0.70, 0.42]));
+    const skinCol  = tint(isMastermind ? [0.68, 0.22, 0.82] : (isStageBoss && stageBossId === 'mega_santa' ? [0.62, 0.72, 0.52] : [0.54, 0.70, 0.42]));
     const darkSkin = tint([0.36, 0.48, 0.28]);
-    const shirtCol = tint(col || [0.46, 0.22, 0.28]);
-    const pantsCol = tint([0.18, 0.20, 0.26]);
-    const shoeCol  = tint([0.14, 0.13, 0.15]);
+    const bloodCol = tint([0.56, 0.07, 0.10]);
+    const outfitShirts = [
+      [0.82, 0.84, 0.88], // 0: Business shopper dress shirt
+      [0.44, 0.22, 0.46], // 1: Mall teen ragged hoodie
+      [0.16, 0.28, 0.48], // 2: Turned mall security uniform
+      [0.16, 0.62, 0.58], // 3: Hawaiian tourist shirt
+      [0.72, 0.26, 0.22], // 4: Food court server shirt (under apron)
+      [0.24, 0.34, 0.66]  // 5: 90s retro tracksuit
+    ];
+    const baseOutfitCol = (isBoss || isStageBoss) ? (col || [0.46, 0.22, 0.28])
+      : (col ? [col[0] * 0.45 + outfitShirts[outfitVariant][0] * 0.55, col[1] * 0.45 + outfitShirts[outfitVariant][1] * 0.55, col[2] * 0.45 + outfitShirts[outfitVariant][2] * 0.55] : outfitShirts[outfitVariant]);
+    const shirtCol = tint(baseOutfitCol);
+    const pantsCol = tint(outfitVariant === 5 ? [0.16, 0.22, 0.42] : (outfitVariant === 3 ? [0.66, 0.56, 0.38] : [0.18, 0.20, 0.26]));
+    const shoeCol  = tint(outfitVariant === 5 ? [0.88, 0.88, 0.86] : [0.15, 0.13, 0.16]);
 
     const pivY = 0.92 * s;
-    const zPart = (lr, lu, lf, sx, sy2, sz, c, mat = MAT_TOON, useSphere = false, rxOff = 0, rzOff = 0) => {
+    const zPart = (lr, lu, lf, sx, sy2, sz, c, mat = MAT_TOON, shape = 'capsule', rxOff = 0, rzOff = 0) => {
       let lx = lr * s, ly = lu * s, lz = lf * s;
       if (isFalling) {
-        // True head-over-heels spinning plunge around zombie center!
         const dy = ly - pivY;
         const cT = Math.cos(tumbleAngle), sT = Math.sin(tumbleAngle);
         const ny = pivY + dy * cT - lz * sT;
@@ -14570,85 +15120,143 @@
       const wx = x + sinY * lz + cosY * lx;
       const wy = y + hop + ly;
       const wz = z + cosY * lz - sinY * lx;
-      const fn = useSphere ? pushSphere : pushBevelBox;
+      const fn = shape === 'capsule' ? pushCapsule
+        : (shape === 'torso' ? pushTaperTorso
+        : (shape === 'head' ? pushSculptHead
+        : (shape === 'cylinder' ? pushCylinder
+        : (shape === 'boot' ? pushBoot
+        : ((shape === 'sphere' || shape === true) ? pushSphere : pushBevelBox)))));
       fn(wx, wy, wz, sx * s, sy2 * s, sz * s, yaw, rzOff + bodyRoll, c[0], c[1], c[2], mat, rxOff + bodyPitch);
     };
 
-    // 1) ASYMMETRIC ROMERO LIMPING/DRAGGING LEGS (right leg steps unevenly, left leg drags stiffly!)
+    // 1) TWO-SEGMENT ARTICULATED ROMERO LIMPING/DRAGGING ORGANIC CAPSULE LEGS & BOOTS!
     const stepR = Math.sin(phase) * 0.58;
     const dragL = -0.22 + Math.sin(phase - 0.9) * 0.26;
+    const kneeBendR = Math.max(0, -stepR) * 0.45 + 0.12;
+    const kneeBendL = 0.28 + Math.max(0, Math.sin(phase - 0.9)) * 0.18;
     const legOff = 0.19 * widthM;
-    zPart(-legOff, 0.36, -Math.sin(stepR) * 0.18, 0.25 * widthM, 0.58, 0.27, pantsCol, MAT_TOON, false, stepR, 0);
-    zPart( legOff, 0.34, -Math.sin(dragL) * 0.14, 0.25 * widthM, 0.56, 0.27, pantsCol, MAT_TOON, false, dragL, 0.08);
     if (highDetail) {
-      zPart(-legOff, 0.10, -Math.sin(stepR) * 0.26 + 0.06, 0.28 * widthM, 0.18, 0.38, shoeCol, MAT_TOON, false, stepR * 0.3, 0);
-      zPart( legOff, 0.09, -Math.sin(dragL) * 0.20 + 0.05, 0.28 * widthM, 0.18, 0.38, shoeCol, MAT_TOON, false, dragL * 0.2, 0.08);
+      // Right leg (limping stride): upper thigh + bent shin + chunky curved bootGeo shoe
+      const rThighZ = -Math.sin(stepR) * 0.12;
+      const rShinZ  = -Math.sin(stepR) * 0.24 - kneeBendR * 0.08;
+      zPart(-legOff, 0.50, rThighZ, 0.24 * widthM, 0.35, 0.25, pantsCol, MAT_TOON, 'capsule', stepR, 0);
+      zPart(-legOff, 0.24, rShinZ,  0.21 * widthM, 0.31, 0.22, pantsCol, MAT_TOON, 'capsule', stepR * 0.45 + kneeBendR, 0);
+      zPart(-legOff, 0.10, rShinZ + 0.06, 0.28 * widthM, 0.20, 0.39, shoeCol, MAT_TOON, 'boot', stepR * 0.28, 0);
+      // Left leg (stiff dragging leg): upper thigh + angled dragging shin + bootGeo shoe
+      const lThighZ = -Math.sin(dragL) * 0.10;
+      const lShinZ  = -Math.sin(dragL) * 0.20 - 0.06;
+      zPart( legOff, 0.48, lThighZ, 0.24 * widthM, 0.34, 0.25, pantsCol, MAT_TOON, 'capsule', dragL, 0.08);
+      zPart( legOff, 0.23, lShinZ,  0.21 * widthM, 0.30, 0.22, pantsCol, MAT_TOON, 'capsule', dragL * 0.5 + kneeBendL, 0.10);
+      zPart( legOff, 0.095, lShinZ + 0.05, 0.28 * widthM, 0.20, 0.39, shoeCol, MAT_TOON, 'boot', dragL * 0.2, 0.08);
+    } else {
+      // Distant LOD: smooth organic capsuleGeo legs (ZERO flat boxes even at far distance!)
+      zPart(-legOff, 0.36, -Math.sin(stepR) * 0.16, 0.24 * widthM, 0.62, 0.25, pantsCol, MAT_TOON, 'capsule', stepR, 0);
+      zPart( legOff, 0.34, -Math.sin(dragL) * 0.13, 0.24 * widthM, 0.60, 0.25, pantsCol, MAT_TOON, 'capsule', dragL, 0.08);
     }
 
-    // 2) HUNCHED THICK ROUNDED TORSO & TATTERED MALL CLOTHES
-    const tW = 0.66 * widthM;
-    const tD = 0.46 * widthM;
-    zPart(0, 0.96, 0.04, tW, 0.62, tD, shirtCol, MAT_TOON, false, 0.10, 0);
+    // 2) HUNCHED SCULPTED ORGANIC TORSO (taperTorsoGeo!) & 6 DISTINCT MALL-SHOPPER OUTFITS
+    const tW = 0.72 * widthM;
+    const tD = 0.52 * widthM;
+    zPart(0, 0.98, 0.04, tW, 0.70, tD, shirtCol, MAT_TOON, 'torso', 0.12, 0);
+    // Rounded hunched upper-back/shoulder hump & pelvis joint
+    zPart(0, 0.68, 0.01, tW * 0.78, 0.22, tD * 0.78, pantsCol, MAT_TOON, 'sphere');
     if (highDetail) {
-      // Torn crimson bloodstain / crooked tattered mall-shopper tie / brute vest
-      if (isBrute) {
-        zPart(0, 1.00, 0.06, tW + 0.06, 0.44, tD + 0.05, tint([0.14, 0.20, 0.34]), MAT_TOON, false);
-        zPart(0, 0.72, 0.05, tW + 0.06, 0.12, tD + 0.05, tint([0.12, 0.12, 0.14]), MAT_METAL, false);
-      } else {
-        zPart(0.04, 0.94, tD * 0.5 + 0.03, 0.14, 0.36, 0.06, tint([0.62, 0.10, 0.14]), MAT_TOON, false, 0, 0.18);
-      }
+      zPart(0, 1.22, -0.08, tW * 0.76, 0.28, tD * 0.66, shirtCol, MAT_TOON, 'sphere', 0.18, 0); // Hunched back!
       if (isStageBoss && stageBossId === 'mega_santa') {
-        zPart(0, 0.72, 0.06, tW + 0.08, 0.16, tD + 0.08, [0.10, 0.10, 0.12], MAT_TOON, false);
-        zPart(0, 0.72, tD * 0.5 + 0.08, 0.22, 0.18, 0.08, [1.0, 0.84, 0.16], MAT_METAL, false);
-        zPart(0, 0.98, tD * 0.5 + 0.05, 0.20, 0.56, 0.08, [0.96, 0.96, 0.98], MAT_TOON, false);
+        zPart(0, 0.74, 0.05, tW * 0.96, 0.15, tD * 0.96, [0.10, 0.10, 0.12], MAT_TOON, 'cylinder');
+        zPart(0, 0.74, tD * 0.48, 0.22, 0.18, 0.08, [1.0, 0.84, 0.16], MAT_METAL, 'bevel');
+        zPart(0, 1.00, tD * 0.44, 0.20, 0.56, 0.12, [0.96, 0.96, 0.98], MAT_TOON, 'capsule');
+      } else if (isBrute) {
+        // Wide pear-bellied hulking Brute tactical vest + heavy utility belt + shoulder pads
+        zPart(0, 1.02, 0.06, tW + 0.07, 0.50, tD + 0.06, tint([0.14, 0.20, 0.34]), MAT_TOON, 'torso');
+        zPart(0, 0.73, 0.04, tW * 0.94, 0.13, tD * 0.94, tint([0.12, 0.12, 0.14]), MAT_METAL, 'cylinder');
+        zPart(0.16, 1.12, tD * 0.49, 0.14, 0.14, 0.06, tint([0.96, 0.80, 0.16]), MAT_METAL, 'sphere');
+      } else if (outfitVariant === 0) {
+        // 0: Business Shopper — crooked crimson tie + collar + chest bloodstain
+        zPart(0.03, 0.95, tD * 0.48, 0.13, 0.40, 0.07, tint([0.74, 0.10, 0.14]), MAT_TOON, 'capsule', 0.06, 0.22);
+        zPart(-0.14, 1.04, tD * 0.44, 0.18, 0.14, 0.06, bloodCol, MAT_TOON, 'sphere');
+      } else if (outfitVariant === 1) {
+        // 1: Mall Teen Hoodie — slumped hood collar + kangaroo pocket + bloodstain
+        zPart(0, 1.28, -0.06, tW * 0.82, 0.24, tD * 0.82, shirtCol, MAT_TOON, 'sphere');
+        zPart(0, 0.84, tD * 0.42, 0.42, 0.22, 0.14, tint([baseOutfitCol[0] * 0.78, baseOutfitCol[1] * 0.78, baseOutfitCol[2] * 0.78]), MAT_TOON, 'sphere');
+        zPart(0.14, 1.02, tD * 0.46, 0.16, 0.14, 0.06, bloodCol, MAT_TOON, 'sphere');
+      } else if (outfitVariant === 2) {
+        // 2: Turned Mall Security — tilted brass badge + utility belt + epaulettes
+        zPart(0, 0.74, 0.03, tW * 0.90, 0.12, tD * 0.90, tint([0.12, 0.12, 0.15]), MAT_TOON, 'cylinder');
+        zPart(0.16, 1.10, tD * 0.47, 0.13, 0.13, 0.06, tint([0.98, 0.82, 0.18]), MAT_METAL, 'sphere');
+        zPart(-0.14, 0.94, tD * 0.45, 0.18, 0.14, 0.06, bloodCol, MAT_TOON, 'sphere');
+      } else if (outfitVariant === 3) {
+        // 3: Hawaiian Tourist — bright coral/yellow floral chest patches + open collar
+        zPart(-0.14, 1.08, tD * 0.46, 0.16, 0.14, 0.06, tint([0.98, 0.46, 0.24]), MAT_TOON, 'sphere');
+        zPart( 0.16, 0.92, tD * 0.46, 0.15, 0.15, 0.06, tint([0.98, 0.84, 0.20]), MAT_TOON, 'sphere');
+        zPart( 0.00, 1.24, 0.14, 0.34, 0.14, 0.18, skinCol, MAT_TOON, 'sphere');
+      } else if (outfitVariant === 4) {
+        // 4: Food Court Chef / Server — bloodstained white kitchen apron!
+        zPart(0, 0.89, tD * 0.40, tW * 0.76, 0.52, 0.20, tint([0.92, 0.90, 0.84]), MAT_TOON, 'torso');
+        zPart(-0.08, 0.86, tD * 0.50, 0.22, 0.18, 0.06, bloodCol, MAT_TOON, 'sphere');
+      } else {
+        // 5: 90s Tracksuit Jogger — bold retro chest racing band + collar
+        zPart(0, 1.02, 0.04, tW * 0.97, 0.12, tD * 0.97, tint([0.94, 0.94, 0.92]), MAT_TOON, 'cylinder');
+        zPart(0, 1.13, 0.04, tW * 0.98, 0.07, tD * 0.98, tint([0.98, 0.32, 0.52]), MAT_TOON, 'cylinder');
       }
     }
 
-    // 3) TWO INDEPENDENTLY ARTICULATED REACHING/CLAWING OUTSTRETCHED ARMS!
+    // 3) TWO-SEGMENT ARTICULATED REACHING/CLAWING ORGANIC ARMS + BLOODSTAINED CUFFS!
     const flail = (stumbleTimer > 0 || isFalling) ? 1.0 : 0.0;
     const reachR = Math.sin(phase * 1.15) * 0.18 + lungeBoost * 0.22;
     const reachL = Math.sin(phase * 1.15 + 1.95) * 0.18 + lungeBoost * 0.22;
     const armYBase = 1.12;
-    const shX = tW * 0.5 + 0.11;
+    const shX = tW * 0.47 + 0.08;
     for (let ai = 0; ai < 2; ai++) {
       const side = ai === 0 ? -1 : 1;
       const reach = ai === 0 ? reachR : reachL;
-      const armPitch = flail > 0.5 ? (-2.2 + Math.sin(phase * 3.2 + ai * 2.5) * 0.65) : (-0.18 + reach * 0.75 - flash * 0.45);
-      const armRoll  = flail > 0.5 ? (side * 0.65) : (side * (0.06 + flash * 0.30));
-      const armY = armYBase + (flail > 0.5 ? 0.26 : reach * 0.10);
+      const armPitch = flail > 0.5 ? (-1.2 + Math.sin(phase * 3.2 + ai * 2.5) * 0.65) : (Math.PI * 0.5 - 0.16 + reach * 0.52 - flash * 0.38);
+      const armRoll  = flail > 0.5 ? (side * 0.65) : (side * (0.08 + flash * 0.28));
+      const armY = armYBase + (flail > 0.5 ? 0.26 : reach * 0.09);
       if (highDetail) {
-        // Chunky rounded shoulder + outstretched tattered upper sleeve + bare rotting forearm + grasping claw hand!
-        zPart(side * shX, 1.14, 0.08, 0.25 * widthM, 0.25 * widthM, 0.25 * widthM, shirtCol, MAT_TOON, true);
-        zPart(side * (shX + 0.04), armY, 0.34 + reach * 0.14, 0.21 * widthM, 0.21 * widthM, 0.40, shirtCol, MAT_TOON, false, armPitch, armRoll);
-        zPart(side * (shX + 0.03), armY - 0.02 + reach * 0.08, 0.68 + reach * 0.24, 0.19 * widthM, 0.19 * widthM, 0.36, skinCol, MAT_TOON, false, armPitch * 0.85, armRoll);
-        zPart(side * (shX + 0.02), armY - 0.04 + reach * 0.10, 0.90 + reach * 0.28, 0.21 * widthM, 0.18 * widthM, 0.20, darkSkin, MAT_TOON, true, armPitch, armRoll);
+        const driedBlood = tint([0.42, 0.08, 0.09]);
+        // Rounded shoulder + upper arm capsule + snug dried-crimson tattered cuff + bent rotting forearm capsule + grasping claw hand!
+        zPart(side * shX, 1.15, 0.08, 0.25 * widthM, 0.25 * widthM, 0.25 * widthM, shirtCol, MAT_TOON, 'sphere');
+        zPart(side * (shX + 0.04), armY + 0.02, 0.28 + reach * 0.12, 0.20 * widthM, 0.38, 0.20 * widthM, shirtCol, MAT_TOON, 'capsule', armPitch - 0.14, armRoll);
+        // Snug darker dried-crimson tattered sleeve cuff hugging sleeve break
+        zPart(side * (shX + 0.04), armY + 0.00, 0.46 + reach * 0.17, 0.185 * widthM, 0.065, 0.185 * widthM, driedBlood, MAT_TOON, 'cylinder', armPitch, armRoll);
+        // Bent reaching forearm capsule
+        zPart(side * (shX + 0.02), armY - 0.03 + reach * 0.08, 0.68 + reach * 0.24, 0.17 * widthM, 0.36, 0.17 * widthM, skinCol, MAT_TOON, 'capsule', armPitch + 0.16, armRoll * 0.8);
+        // Grasping rounded hand + 3 slim grasping claw fingers in darkSkin w/ subtle dried-blood tips
+        zPart(side * (shX + 0.01), armY - 0.06 + reach * 0.10, 0.88 + reach * 0.28, 0.18 * widthM, 0.16 * widthM, 0.18 * widthM, darkSkin, MAT_TOON, 'sphere', armPitch, armRoll);
+        for (const fOff of [-0.055, 0.00, 0.055]) {
+          zPart(side * (shX + 0.01) + fOff * widthM, armY - 0.085 + reach * 0.10, 0.96 + reach * 0.30, 0.052 * widthM, 0.12, 0.052 * widthM, darkSkin, MAT_TOON, 'capsule', armPitch + 0.58, armRoll);
+          zPart(side * (shX + 0.01) + fOff * widthM, armY - 0.105 + reach * 0.10, 1.00 + reach * 0.31, 0.042 * widthM, 0.042 * widthM, 0.042 * widthM, driedBlood, MAT_TOON, 'sphere', armPitch, armRoll);
+        }
       } else {
-        // Compact 1-piece chunky outstretched reaching arm for distant LOD
-        zPart(side * (shX + 0.03), armY, 0.48 + reach * 0.16, 0.22 * widthM, 0.22 * widthM, 0.74, skinCol, MAT_TOON, false, armPitch, armRoll);
+        // Compact 1-piece smooth organic capsule reaching arm for distant LOD
+        zPart(side * (shX + 0.03), armY, 0.48 + reach * 0.16, 0.20 * widthM, 0.72, 0.20 * widthM, skinCol, MAT_TOON, 'capsule', armPitch, armRoll);
       }
     }
 
-    // 4) OVERSIZED LOLLING TILTED ZOMBIE HEAD (~36% body height!) WITH SUNKEN EYES & GAPING JAW!
-    const headScale = isBiter ? 1.24 : (isBrute ? 1.08 : 1.06);
-    const headTilt = 0.22 * ((Math.round(phase * 10) % 2 === 0 ? 1 : 1) * (isLurcher ? -1.1 : 1.0)) + Math.sin(phase * 0.55) * 0.14;
-    const headY = 1.60;
+    // 4) SCULPTED ORGANIC LOLLING ZOMBIE HEAD (sculptHeadGeo!) WITH BROW RIDGE, SUNKEN EYES & CROOKED JAW!
+    const headScale = isBiter ? 1.24 : (isBrute ? 1.10 : 1.08);
+    const headTilt = 0.22 * (isLurcher ? -1.1 : 1.0) + Math.sin(phase * 0.55) * 0.14;
+    const headY = 1.62;
     const headZ = 0.18 + staggerBack * 0.28;
-    zPart(0, headY, headZ, 0.64 * headScale, 0.60 * headScale, 0.58 * headScale, skinCol, MAT_TOON, false, 0.14 + staggerBack, headTilt);
+    zPart(0, headY - 0.26, headZ - 0.04, 0.28 * headScale, 0.24, 0.28 * headScale, darkSkin, MAT_TOON, 'capsule', 0.18, headTilt * 0.4);
+    zPart(0, headY, headZ, 0.68 * headScale, 0.68 * headScale, 0.64 * headScale, skinCol, MAT_TOON, 'head', 0.14 + staggerBack, headTilt);
     if (highDetail) {
-      // Heavy drooping undead brow ridge + dark sunken eye sockets + eerie pale/glowing pupils + slack gaping jaw!
-      zPart(0, headY + 0.13 * headScale, headZ + 0.28 * headScale, 0.54 * headScale, 0.10 * headScale, 0.12 * headScale, darkSkin, MAT_TOON, false, 0.14, headTilt);
+      // Sculpted horizontal drooping brow ridge (cancel bodyPitch so net rx = 0 — never juts forward!)
+      zPart(0, headY + 0.14 * headScale, headZ + 0.22 * headScale, 0.095 * headScale, 0.44 * headScale, 0.105 * headScale, darkSkin, MAT_TOON, 'capsule', -bodyPitch, Math.PI * 0.5 + headTilt * 0.75);
+      // Sunken dark eye sockets + eerie glowing/pale pupils
       const eyeGlow = (isMastermind || isBoss) ? [1.0, 0.24, 0.28] : [0.96, 0.92, 0.42];
-      zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.15 * headScale, 0.15 * headScale, 0.08 * headScale, [0.10, 0.12, 0.10], MAT_TOON, true, 0, headTilt);
-      zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.15 * headScale, 0.15 * headScale, 0.08 * headScale, [0.10, 0.12, 0.10], MAT_TOON, true, 0, headTilt);
-      zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.32 * headScale, 0.07 * headScale, 0.07 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, true, 0, headTilt);
-      zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.32 * headScale, 0.07 * headScale, 0.07 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, true, 0, headTilt);
-      // Gaping dark mouth & crooked cartoon teeth!
-      zPart(0, headY - 0.16 * headScale, headZ + 0.28 * headScale, 0.30 * headScale, 0.15 * headScale, 0.10 * headScale, [0.16, 0.05, 0.07], MAT_TOON, false, 0.16, headTilt);
-      zPart(-0.07 * headScale, headY - 0.12 * headScale, headZ + 0.32 * headScale, 0.07 * headScale, 0.06 * headScale, 0.05 * headScale, [0.92, 0.90, 0.78], MAT_TOON, false, 0, headTilt);
-      zPart( 0.08 * headScale, headY - 0.18 * headScale, headZ + 0.32 * headScale, 0.07 * headScale, 0.06 * headScale, 0.05 * headScale, [0.92, 0.90, 0.78], MAT_TOON, false, 0, headTilt);
+      zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.16 * headScale, 0.16 * headScale, 0.09 * headScale, [0.09, 0.11, 0.09], MAT_TOON, 'sphere', 0, headTilt);
+      zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.16 * headScale, 0.16 * headScale, 0.09 * headScale, [0.09, 0.11, 0.09], MAT_TOON, 'sphere', 0, headTilt);
+      zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.325 * headScale, 0.075 * headScale, 0.075 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, 'sphere', 0, headTilt);
+      zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.325 * headScale, 0.075 * headScale, 0.075 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, 'sphere', 0, headTilt);
+      // Crooked slack gaping jaw + uneven cartoon teeth!
+      zPart(0.03 * headScale, headY - 0.18 * headScale, headZ + 0.27 * headScale, 0.30 * headScale, 0.17 * headScale, 0.14 * headScale, [0.16, 0.04, 0.07], MAT_TOON, 'sphere', 0.18, headTilt + 0.14);
+      zPart(0.04 * headScale, headY - 0.27 * headScale, headZ + 0.22 * headScale, 0.34 * headScale, 0.12 * headScale, 0.20 * headScale, darkSkin, MAT_TOON, 'sphere', 0.18, headTilt + 0.16);
+      zPart(-0.07 * headScale, headY - 0.13 * headScale, headZ + 0.325 * headScale, 0.07 * headScale, 0.07 * headScale, 0.05 * headScale, [0.92, 0.90, 0.78], MAT_TOON, 'capsule', 0, headTilt);
+      zPart( 0.08 * headScale, headY - 0.20 * headScale, headZ + 0.325 * headScale, 0.07 * headScale, 0.07 * headScale, 0.05 * headScale, [0.92, 0.90, 0.78], MAT_TOON, 'capsule', 0, headTilt);
       if (isStageBoss && stageBossId === 'mega_santa') {
-        // Fluffy Santa zombie beard!
-        zPart(0, headY - 0.24 * headScale, headZ + 0.26 * headScale, 0.56 * headScale, 0.30 * headScale, 0.22 * headScale, [0.96, 0.96, 0.98], MAT_TOON, true, 0, headTilt);
+        zPart(0, headY - 0.24 * headScale, headZ + 0.26 * headScale, 0.56 * headScale, 0.32 * headScale, 0.24 * headScale, [0.96, 0.96, 0.98], MAT_TOON, 'sphere', 0, headTilt);
       }
     }
     return { hop };
@@ -14695,6 +15303,11 @@
     instCount = 0;
     bevelInstCount = 0;
     sphereInstCount = 0;
+    capsuleInstCount = 0;
+    torsoInstCount = 0;
+    headInstCount = 0;
+    cylinderInstCount = 0;
+    bootInstCount = 0;
     alphaInstCount = 0;
     resetCC0Batches();
 
@@ -15053,17 +15666,37 @@
       const hasHunkySuit = getItemLevel('hunky_suit') >= 1;
       const hasRedHat = getItemLevel('red_hat') >= 1;
       if (hasChastity) {
-        pushBevelBox(run.x, py + 0.72 * sy, run.z, 0.76, 0.20 * sy, 0.56, fy, 0, 0.74, 0.78, 0.86, MAT_METAL);
-        pushBevelBox(run.x + sinFy * 0.30, py + 0.72 * sy, run.z + cosFy * 0.30, 0.22, 0.24 * sy, 0.12, fy, 0, 1.0, 0.84, 0.18, MAT_METAL);
+        // Sculpted riveted iron waist belt + 8 metallic rivets + oversized gleaming brass padlock + shimmering defensive energy ring!
+        pushCylinder(run.x, py + 0.74 * sy, run.z, 0.80, 0.20 * sy, 0.60, fy, 0, 0.42, 0.46, 0.54, MAT_METAL);
+        pushCylinder(run.x, py + 0.83 * sy, run.z, 0.82, 0.045 * sy, 0.62, fy, 0, 0.72, 0.76, 0.84, MAT_METAL);
+        pushCylinder(run.x, py + 0.65 * sy, run.z, 0.82, 0.045 * sy, 0.62, fy, 0, 0.72, 0.76, 0.84, MAT_METAL);
+        for (let ri = 0; ri < 8; ri++) {
+          const ra = fy + (ri / 8) * Math.PI * 2;
+          pushSphere(run.x + Math.sin(ra) * 0.34, py + 0.74 * sy, run.z + Math.cos(ra) * 0.34, 0.075, 0.075 * sy, 0.075, fy, 0, 0.86, 0.90, 0.96, MAT_METAL);
+        }
+        // Oversized gleaming brass padlock at front center + arched steel shackle + dark keyhole
+        const plX = run.x + sinFy * 0.36, plZ = run.z + cosFy * 0.36;
+        pushBevelBox(plX, py + 0.69 * sy, plZ, 0.24, 0.25 * sy, 0.13, fy, 0, 1.00, 0.82, 0.16, MAT_METAL);
+        pushCapsule(plX - cosFy * 0.06, py + 0.85 * sy, plZ + sinFy * 0.06, 0.055, 0.15 * sy, 0.055, fy, 0, 0.84, 0.88, 0.94, MAT_METAL);
+        pushCapsule(plX + cosFy * 0.06, py + 0.85 * sy, plZ - sinFy * 0.06, 0.055, 0.15 * sy, 0.055, fy, 0, 0.84, 0.88, 0.94, MAT_METAL);
+        pushCapsule(plX, py + 0.91 * sy, plZ, 0.055, 0.15, 0.055, fy, Math.PI * 0.5, 0.84, 0.88, 0.94, MAT_METAL);
+        pushSphere(plX + sinFy * 0.07, py + 0.71 * sy, plZ + cosFy * 0.07, 0.065, 0.09 * sy, 0.04, fy, 0, 0.08, 0.09, 0.12, MAT_TOON);
+        // Shimmering defensive energy ring orbiting waist
+        const cbPulse = 1.0 + Math.sin(nowSec * 6.0) * 0.06;
+        const cbR = 1.05 * cbPulse;
+        for (let ci = 0; ci < 10; ci++) {
+          const ca = nowSec * 1.9 + (ci / 10) * Math.PI * 2;
+          pushBox(run.x + Math.cos(ca) * cbR, py + 0.76 * sy, run.z + Math.sin(ca) * cbR, 0.12, 0.07, 0.56, -ca, 0, 0.96, 0.86, 0.28, -0.46);
+        }
       }
       if (hasHunkySuit) {
-        pushBevelBox(run.x + cosFy * 0.48, py + 1.24 * sy, run.z - sinFy * 0.48, 0.34, 0.28 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, MAT_TOON);
-        pushBevelBox(run.x - cosFy * 0.48, py + 1.24 * sy, run.z + sinFy * 0.48, 0.34, 0.28 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, MAT_TOON);
+        pushSphere(run.x + cosFy * 0.48, py + 1.24 * sy, run.z - sinFy * 0.48, 0.36, 0.30 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, MAT_TOON);
+        pushSphere(run.x - cosFy * 0.48, py + 1.24 * sy, run.z + sinFy * 0.48, 0.36, 0.30 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, MAT_TOON);
         pushBevelBox(run.x + sinFy * 0.28, py + 1.04 * sy, run.z + cosFy * 0.28, 0.44, 0.34 * sy, 0.12, fy, 0, 1.0, 0.82, 0.20, MAT_METAL);
       }
       if (hasRedHat) {
-        pushBevelBox(headX, py + (survRig.headY + 0.38) * sy, headZ, 0.78, 0.08 * sy, 0.78, fy, 0, 0.86, 0.14, 0.16, MAT_TOON);
-        pushBevelBox(headX, py + (survRig.headY + 0.54) * sy, headZ, 0.56, 0.28 * sy, 0.56, fy, 0, 0.94, 0.20, 0.22, MAT_TOON);
+        pushCylinder(headX, py + (survRig.headY + 0.38) * sy, headZ, 0.82, 0.08 * sy, 0.82, fy, 0, 0.86, 0.14, 0.16, MAT_TOON);
+        pushCylinder(headX, py + (survRig.headY + 0.54) * sy, headZ, 0.56, 0.28 * sy, 0.56, fy, 0, 0.94, 0.20, 0.22, MAT_TOON);
       }
       if (run.shield > 0.5) {
         const shPulse = 1.0 + Math.sin(nowSec * 6.5) * 0.05;
@@ -15071,7 +15704,7 @@
         pushBox(run.x, py + 1.05 * sy, run.z, 1.92 * shPulse, 0.10, 1.92 * shPulse, nowSec * 1.6 + 0.785, 0, 0.48, 0.96, 1.0, -0.35);
       }
 
-      // 2a) Dual-Wielding Hands + Real Quaternius CC0 3D Guns (boldly scaled 1.56x for Minigore punch!) + 3rd Gut Arm (Trikimbo) + 4-Arm Goro Rig!
+      // 2a) High-Detail Chunky Cartoon 3D Guns (All 9 Base Weapons + All 5 Weapon HackJobs — shadow-casting cylinderGeo + sculpted receivers!)
       const skinCol = [0.96, 0.80, 0.66];
       const sleeveCol = [r0 * 0.90 + ac[0] * 0.10, g0 * 0.90 + ac[1] * 0.10, b0 * 0.90 + ac[2] * 0.10];
       const hasGoro = getItemLevel('guns_goro') >= 1;
@@ -15082,87 +15715,257 @@
         const m = ARM_MOUNTS[armKey] || ARM_MOUNTS.right;
         const af = run.armFlashes && run.armFlashes[armKey];
         const burst = (af && af.burst > 0) ? af.burst : 0;
-        const recoil = (burst > 0 && w.baseId !== 'brass_knuckles') ? -burst * 0.24 : 0;
-        const recoilPitch = (burst > 0 && w.baseId !== 'brass_knuckles') ? -burst * 0.28 : 0;
-        const punchThrust = (w.baseId === 'brass_knuckles' && burst > 0) ? burst * 0.54 : 0;
+        const recoil = (burst > 0 && w.baseId !== 'brass_knuckles' && w.baseId !== 'chastity_belt') ? -burst * 0.22 : 0;
+        const rp = (burst > 0 && w.baseId !== 'brass_knuckles' && w.baseId !== 'chastity_belt') ? burst * 0.26 : 0; // positive = muzzle kicks UP
+        const punchThrust = (w.baseId === 'brass_knuckles' && burst > 0) ? burst * 0.56 : 0;
         const hx = run.x + sinFy * (m.lf + punchThrust + recoil) + cosFy * (m.lr * 1.15);
-        const hy = py + m.lu * sy + (burst > 0 && w.baseId !== 'brass_knuckles' ? burst * 0.05 : 0);
+        const hy = py + m.lu * sy + (burst > 0 && w.baseId !== 'brass_knuckles' ? burst * 0.045 : 0);
         const hz = run.z + cosFy * (m.lf + punchThrust + recoil) - sinFy * (m.lr * 1.15);
-        const wp = (lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, ryOff = 0, rzOff = 0) => {
-          pushBevelBox(
-            hx + sinFy * lf + cosFy * lr,
-            hy + lu * sy,
-            hz + cosFy * lf - sinFy * lr,
-            sx, sy2 * sy, sz, fy + ryOff, rzOff, col[0], col[1], col[2], mat
-          );
+        const cR = Math.cos(rp), sR = Math.sin(rp);
+
+        // Rigid-body weapon part emitters anchored at hand grip pivot (hx, hy, hz) with unified recoil pitch!
+        const wPart = (shape, lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, rxOff = 0, rzOff = 0, ryOff = 0) => {
+          const pLu = lu * cR + lf * sR;
+          const pLf = lf * cR - lu * sR;
+          const wx = hx + sinFy * pLf + cosFy * lr;
+          const wy = hy + pLu * sy;
+          const wz = hz + cosFy * pLf - sinFy * lr;
+          const fn = shape === 'cyl' ? pushCylinder
+            : (shape === 'cap' ? pushCapsule
+            : (shape === 'sph' ? pushSphere
+            : (shape === 'torso' ? pushTaperTorso : pushBevelBox)));
+          fn(wx, wy, wz, sx, sy2 * sy, sz, fy + ryOff, rzOff, col[0], col[1], col[2], mat, rxOff - rp);
         };
+        const wBox = (lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, rxOff = 0, rzOff = 0, ryOff = 0) =>
+          wPart('box', lr, lu, lf, sx, sy2, sz, col, mat, rxOff, rzOff, ryOff);
+        // Cylinder defaults to pointing forward (+Z) via rxOff = Math.PI/2!
+        const wCyl = (lr, lu, lf, dX, len, dZ, col, mat = MAT_METAL, rxOff = Math.PI * 0.5, rzOff = 0, ryOff = 0) =>
+          wPart('cyl', lr, lu, lf, dX, len, dZ, col, mat, rxOff, rzOff, ryOff);
+        const wCap = (lr, lu, lf, dX, len, dZ, col, mat = MAT_TOON, rxOff = 0, rzOff = 0, ryOff = 0) =>
+          wPart('cap', lr, lu, lf, dX, len, dZ, col, mat, rxOff, rzOff, ryOff);
+        const wSph = (lr, lu, lf, sx, sy2, sz, col, mat = MAT_UNLIT, rxOff = 0, rzOff = 0, ryOff = 0) =>
+          wPart('sph', lr, lu, lf, sx, sy2, sz, col, mat, rxOff, rzOff, ryOff);
+
         const bid = w.baseId;
         const ev = !!w.evolved;
         const glowPulse = 0.80 + 0.20 * Math.sin(nowSec * 14);
+        const steelDark = [0.22, 0.25, 0.30];
+        const steelMid  = [0.46, 0.50, 0.58];
+        const steelLite = [0.76, 0.80, 0.86];
+        const woodCol   = [0.56, 0.30, 0.14];
+        const brassCol  = [0.98, 0.78, 0.20];
 
-        // Real Quaternius CC0 3D Firearms rendered boldly in-hand (Shotgun, Pistol, Rifle/AR, P90/SMG, SniperRifle)!
-        if (bid === 'shotgun' && CC0_MESHES.shotgun) {
-          pushCC0Mesh('shotgun', hx, hy, hz, 1.58, 1.58 * sy, 1.58, fy, 0, recoilPitch,
-            ev ? 1.0 : 1.0, ev ? 0.36 : 1.0, ev ? 0.12 : 1.0, ev ? 0.42 : 0.0, burst * 0.25, ev ? 0.65 : 0, 0.2, 0);
-          if (ev) {
-            wp(0, 0.04, 0.96, 0.26, 0.22, 0.22, [1.0, 0.40 * glowPulse, 0.06], MAT_UNLIT);
+        if (bid === 'shotgun') {
+          // 1) SHOTGUN + DRAGON'S BREATH HACKJOB: fat stacked twin cylindrical barrels, ribbed pump forend, curved wood stock, brass shell port!
+          wCap(0, -0.08, -0.24, 0.13, 0.38, 0.17, woodCol, MAT_TOON, Math.PI * 0.5 + 0.26); // Curved walnut stock
+          wBox(0, -0.11, -0.40, 0.14, 0.22, 0.08, [0.14, 0.14, 0.16], MAT_TOON);            // Rubber buttpad
+          wCap(0, -0.09, -0.02, 0.11, 0.22, 0.12, woodCol, MAT_TOON, 0.32);                 // Ergonomic grip
+          wBox(0,  0.04,  0.14, 0.19, 0.20, 0.42, ev ? [0.28, 0.16, 0.16] : steelDark, MAT_METAL); // Chunky receiver
+          wBox(0.095, 0.06, 0.15, 0.04, 0.08, 0.16, brassCol, MAT_METAL);                   // Brass shell ejection port
+          wCyl(0.098, 0.06, 0.16, 0.05, 0.11, 0.05, [0.92, 0.18, 0.16], MAT_TOON);          // Red shotgun shell glimpsed!
+          // Fat stacked twin cylindrical barrel + under-barrel tube + clamp + brass bead sight
+          wCyl(0, 0.11, 0.62, 0.13, 0.72, 0.13, ev ? [0.34, 0.22, 0.20] : steelMid, MAT_METAL);
+          wCyl(0, 0.01, 0.56, 0.11, 0.62, 0.11, steelDark, MAT_METAL);
+          wBox(0, 0.06, 0.84, 0.15, 0.18, 0.07, steelLite, MAT_METAL);                      // Barrel clamp
+          wSph(0, 0.19, 0.93, 0.05, 0.05, 0.05, brassCol, MAT_UNLIT);                       // Brass front bead sight
+          // Chunky ribbed pump forend (slides slightly back on burst!)
+          const pumpShift = burst * 0.10;
+          wCyl(0, 0.01, 0.52 - pumpShift, 0.17, 0.30, 0.17, ev ? [0.46, 0.16, 0.10] : woodCol, MAT_TOON);
+          for (const rz of [-0.09, 0.0, 0.09]) {
+            wCyl(0, 0.01, 0.52 + rz - pumpShift, 0.19, 0.035, 0.19, [0.36, 0.18, 0.08], MAT_TOON);
           }
-        } else if (bid === 'pistol' && CC0_MESHES.pistol) {
-          pushCC0Mesh('pistol', hx, hy, hz, 1.54, 1.54 * sy, 1.54, fy, 0, recoilPitch * 1.2,
-            ev ? 1.0 : 1.0, ev ? 0.44 : 1.0, ev ? 0.10 : 1.0, ev ? 0.48 : 0.0, burst * 0.25, ev ? 0.70 : 0, 0.2, 0);
           if (ev) {
-            wp(0, 0.05, 0.66, 0.26, 0.26, 0.26, [1.0, 0.52 * glowPulse, 0.08], MAT_UNLIT, nowSec * 9);
+            // DRAGON'S BREATH: molten-orange glowing heat-shield vents + pressurized silver spraypaint side canister + flickering barrel embers!
+            wCyl(0, 0.13, 0.58, 0.165, 0.52, 0.165, [0.20, 0.12, 0.12], MAT_METAL);
+            for (const vz of [0.38, 0.50, 0.62, 0.74]) {
+              wSph(0, 0.15, vz, 0.18, 0.08, 0.07, [1.0, 0.42 * glowPulse, 0.06], MAT_UNLIT);
+            }
+            // Side-strapped pressurized silver spraypaint canister w/ red collar & nozzle!
+            wCyl(-0.16, 0.05, 0.44, 0.14, 0.38, 0.14, [0.84, 0.88, 0.94], MAT_METAL);
+            wCyl(-0.16, 0.05, 0.44, 0.15, 0.14, 0.15, [0.96, 0.24, 0.12], MAT_UNLIT);
+            wCyl(-0.16, 0.05, 0.65, 0.07, 0.08, 0.07, [0.96, 0.96, 0.98], MAT_TOON);
+            // Flickering molten muzzle embers
+            const flick = 0.78 + 0.22 * Math.sin(nowSec * 24);
+            wSph(0, 0.11, 1.00, 0.20 * flick, 0.18 * flick, 0.20 * flick, [1.0, 0.46 * glowPulse, 0.08], MAT_UNLIT);
+            wSph(0.06 * Math.sin(nowSec * 19), 0.17, 1.06, 0.08, 0.08, 0.08, [1.0, 0.84, 0.22], MAT_UNLIT);
           }
-        } else if (bid === 'ar' && CC0_MESHES.rifle) {
-          pushCC0Mesh('rifle', hx, hy, hz, 1.58, 1.58 * sy, 1.58, fy, 0, recoilPitch,
-            1.0, 1.0, 1.0, 0.0, burst * 0.22, 0, 0.18, 0);
-        } else if (bid === 'smg' && CC0_MESHES.p90) {
-          pushCC0Mesh('p90', hx, hy, hz, 1.52, 1.52 * sy, 1.52, fy, 0, recoilPitch * 0.85,
-            1.0, 1.0, 1.0, 0.0, burst * 0.20, 0, 0.18, 0);
-        } else if (bid === 'sniper' && CC0_MESHES.sniper) {
+        } else if (bid === 'pistol') {
+          // 2) PISTOL + PISTOL +PP HACKJOB: beveled two-tone silver/charcoal slide, cylindrical muzzle, angled grip, bright iron sight!
+          wCap(0, -0.10, -0.02, 0.11, 0.25, 0.14, [0.16, 0.18, 0.22], MAT_TOON, 0.24);      // Angled ergonomic grip
+          wBox(0, -0.21, -0.04, 0.13, 0.05, 0.16, steelLite, MAT_METAL);                    // Mag baseplate
+          wBox(0,  0.03,  0.14, 0.14, 0.11, 0.38, [0.18, 0.20, 0.26], MAT_TOON);            // Charcoal lower frame
+          wBox(0,  0.11,  0.14 - burst * 0.08, 0.15, 0.12, 0.40, ev ? [0.94, 0.74, 0.20] : steelLite, MAT_METAL); // Two-tone slide!
+          wBox(0.06, 0.12, 0.12, 0.05, 0.06, 0.11, [0.10, 0.11, 0.14], MAT_TOON);           // Ejection port
+          wCyl(0, 0.11, 0.44, 0.09, 0.26, 0.09, steelDark, MAT_METAL);                      // Smooth cylindrical muzzle / suppressor tip
+          wBox(0, 0.19, 0.30, 0.05, 0.06, 0.06, [0.22, 1.00, 0.48], MAT_UNLIT);             // Glowing green front iron sight!
           if (ev) {
-            const rxOff = cosFy * 0.09, rzOff = -sinFy * 0.09;
-            pushCC0Mesh('sniper', hx - rxOff, hy, hz - rzOff, 1.54, 1.54 * sy, 1.58, fy, 0, recoilPitch * 1.3, 1.0, 0.30, 0.38, 0.32, burst * 0.3, 0, 0.25, 0);
-            pushCC0Mesh('sniper', hx + rxOff, hy, hz + rzOff, 1.54, 1.54 * sy, 1.58, fy, 0, recoilPitch * 1.3, 1.0, 0.30, 0.38, 0.32, burst * 0.3, 0, 0.25, 0);
-            wp(0, 0.04, 1.22, 0.34, 0.20, 0.24, [1.0, 0.26, 0.32], MAT_UNLIT);
-          } else {
-            pushCC0Mesh('sniper', hx, hy, hz, 1.52, 1.52 * sy, 1.52, fy, 0, recoilPitch * 1.3,
-              1.0, 1.0, 1.0, 0.0, burst * 0.28, 0, 0.22, 0);
+            // PISTOL +PP: oversized flared brass/magma fireball shroud + glowing orange vents!
+            wCyl(0, 0.11, 0.56, 0.24, 0.26, 0.24, brassCol, MAT_METAL);
+            wCyl(0, 0.11, 0.68, 0.30, 0.12, 0.30, [0.96, 0.52, 0.14], MAT_METAL);
+            for (const ang of [0, 1.57, 3.14, 4.71]) {
+              wSph(Math.cos(ang) * 0.12, 0.11 + Math.sin(ang) * 0.12, 0.58, 0.07, 0.07, 0.16, [1.0, 0.48 * glowPulse, 0.08], MAT_UNLIT);
+            }
+            wSph(0, 0.11, 0.74, 0.22 * glowPulse, 0.22 * glowPulse, 0.12, [1.0, 0.72, 0.14], MAT_UNLIT);
           }
         } else if (bid === 'brass_knuckles') {
-          // Gleaming chunky oversized gold brass knuckles + 4 cartoon spikes!
-          wp(0, 0.00, 0.14, 0.32, 0.18, 0.16, [1.0, 0.84, 0.14], MAT_METAL);
-          wp(0, 0.00, 0.24, 0.34, 0.10, 0.08, [1.0, 0.95, 0.44], MAT_UNLIT);
-          for (const spk of [-0.11, -0.04, 0.04, 0.11]) {
-            wp(spk, 0.02, 0.29, 0.05, 0.07, 0.08, [1.0, 0.96, 0.62], MAT_UNLIT);
+          // 3) BRASS KNUCKLES: sculpted 4-ring gleaming gold knuckle duster w/ palm bar & raised impact studs!
+          const gold = [1.00, 0.84, 0.16];
+          const goldBright = [1.00, 0.94, 0.42];
+          wCap(0, -0.02, 0.08, 0.09, 0.34, 0.09, gold, MAT_METAL, 0, Math.PI * 0.5);        // Sculpted curved palm bar
+          wBox(0,  0.00, 0.18, 0.34, 0.08, 0.12, gold, MAT_METAL);                          // Bridge plate
+          const ringXs = [-0.125, -0.042, 0.042, 0.125];
+          for (let ri = 0; ri < 4; ri++) {
+            const rx = ringXs[ri];
+            const arcZ = 0.21 + (ri === 1 || ri === 2 ? 0.025 : 0);
+            wCyl(rx, 0.01, arcZ, 0.105, 0.09, 0.105, gold, MAT_METAL, 0);                   // 4 sculpted gold finger rings!
+            wCyl(rx, 0.01, arcZ, 0.055, 0.10, 0.055, [0.16, 0.12, 0.08], MAT_TOON, 0);      // Finger bore accent
+            wSph(rx, 0.01, arcZ + 0.07, 0.065, 0.065, 0.07, goldBright, MAT_UNLIT);         // Raised metallic impact studs!
           }
-        } else if (bid === 'grenade_launcher') {
-          // Fat rotary cartoon Grenade Launcher / China Lake with spinning star decals!
-          wp(0, -0.05, -0.12, 0.18, 0.20, 0.34, ev ? [0.62, 0.34, 0.14] : [0.30, 0.48, 0.16]);
-          wp(0,  0.04,  0.24, 0.34, 0.34, 0.34, ev ? [0.38, 0.42, 0.50] : [0.38, 0.62, 0.18], MAT_METAL, 0, nowSec * 1.6);
-          wp(0,  0.05,  0.60, 0.26, 0.26, 0.52, [0.36, 0.40, 0.48], MAT_METAL);
-          wp(0,  0.05,  0.87, 0.22, 0.22, 0.08, [0.08, 0.09, 0.12], MAT_TOON);
-          wp(0,  0.05,  0.76, 0.29, 0.29, 0.09, [1.0, 0.80, 0.14], MAT_UNLIT);
+        } else if (bid === 'sniper') {
+          // 4) SNIPER + DOUBLE BARREL BARRETTE HACKJOB: fluted cylindrical barrel, heavy muzzle brake, oversized cyan-lens scope, folded bipod!
+          const bodyCol = ev ? [0.58, 0.14, 0.20] : [0.22, 0.30, 0.24];
+          wBox(0, -0.02, -0.26, 0.14, 0.22, 0.38, bodyCol, MAT_TOON);                       // Tactical stock + cheek rest
+          wBox(0,  0.09, -0.24, 0.15, 0.08, 0.20, [0.14, 0.15, 0.18], MAT_TOON);            // Cheek riser
+          wCap(0, -0.11, -0.02, 0.10, 0.22, 0.11, [0.14, 0.15, 0.18], MAT_TOON, 0.28);      // Pistol grip
+          wBox(0,  0.04,  0.18, 0.18, 0.18, 0.48, ev ? [0.24, 0.16, 0.20] : steelDark, MAT_METAL); // Heavy receiver
+          wBox(0, -0.10,  0.22, 0.12, 0.22, 0.18, steelDark, MAT_METAL, 0.12);              // Sniper box magazine
+          wSph(-0.14, 0.08, 0.08, 0.07, 0.07, 0.07, steelLite, MAT_METAL);                  // Bolt handle knob
+          // Oversized twin-ring cylindrical scope with glowing CYAN glass lenses!
+          wCyl(0, 0.23, 0.16, 0.10, 0.44, 0.10, [0.16, 0.18, 0.22], MAT_METAL);             // Scope tube
+          wCyl(0, 0.23, 0.38, 0.15, 0.14, 0.15, [0.18, 0.20, 0.26], MAT_METAL);             // Front objective bell
+          wCyl(0, 0.23, -0.05, 0.12, 0.08, 0.12, [0.18, 0.20, 0.26], MAT_METAL);            // Rear ocular bell
+          wBox(0, 0.15, 0.08, 0.09, 0.09, 0.06, steelLite, MAT_METAL);                      // Scope mount ring 1
+          wBox(0, 0.15, 0.26, 0.09, 0.09, 0.06, steelLite, MAT_METAL);                      // Scope mount ring 2
+          wCyl(0, 0.23, 0.455, 0.12, 0.03, 0.12, [0.14, 0.96, 1.00], MAT_UNLIT);            // Glowing cyan front lens!
+          wCyl(0, 0.23, -0.09, 0.09, 0.03, 0.09, [0.14, 0.96, 1.00], MAT_UNLIT);            // Glowing cyan rear lens!
+          // Folded twin cylindrical bipod legs
+          wCyl(-0.10, -0.05, 0.56, 0.045, 0.34, 0.045, steelMid, MAT_METAL);
+          wCyl( 0.10, -0.05, 0.56, 0.045, 0.34, 0.045, steelMid, MAT_METAL);
           if (ev) {
-            wp(0, 0.05, 0.90, 0.30, 0.30, 0.10, [1.0, 0.88, 0.22], MAT_UNLIT, nowSec * 10);
-            wp(0, 0.24, 0.24, 0.18, 0.18, 0.08, [0.94, 0.98, 1.0], MAT_UNLIT, nowSec * 8);
+            // DOUBLE BARREL BARRETTE: bold side-by-side twin fluted heavy barrels with alternating recoil kick!
+            const altSign = (Math.floor(nowSec * 12) % 2 === 0) ? 1 : -1;
+            const kickL = burst * (altSign > 0 ? 0.14 : 0.03);
+            const kickR = burst * (altSign < 0 ? 0.14 : 0.03);
+            for (const [bx, bk] of [[-0.085, kickL], [0.085, kickR]]) {
+              wCyl(bx, 0.06, 0.80 - bk, 0.11, 0.86, 0.11, steelMid, MAT_METAL);
+              wCyl(bx, 0.06, 0.56 - bk, 0.13, 0.14, 0.13, [0.94, 0.20, 0.28], MAT_TOON);
+              wBox(bx, 0.06, 1.24 - bk, 0.16, 0.14, 0.18, steelDark, MAT_METAL);            // Heavy slotted muzzle brake
+              wSph(bx, 0.06, 1.33 - bk, 0.08, 0.08, 0.06, [1.0, 0.28 * glowPulse, 0.32], MAT_UNLIT);
+            }
+          } else {
+            // Long sleek fluted cylindrical barrel + heavy slotted muzzle brake
+            wCyl(0, 0.06, 0.78, 0.10, 0.84, 0.10, steelMid, MAT_METAL);
+            wCyl(0, 0.06, 0.52, 0.125, 0.16, 0.125, steelLite, MAT_METAL);                  // Barrel fluting collar
+            wBox(0, 0.06, 1.22, 0.18, 0.13, 0.20, steelDark, MAT_METAL);                    // Heavy slotted muzzle brake
+            wBox(0, 0.06, 1.24, 0.20, 0.05, 0.06, steelLite, MAT_METAL);
+          }
+        } else if (bid === 'ar') {
+          // 5) AR: chunky tactical upper/lower receiver, curved banana mag, vented cylindrical barrel shroud + flash hider, red-dot optic rail!
+          wBox(0,  0.00, -0.24, 0.14, 0.22, 0.30, [0.18, 0.20, 0.24], MAT_TOON);            // Tactical buttstock
+          wCyl(0,  0.05, -0.10, 0.10, 0.18, 0.10, steelDark, MAT_METAL);                    // Buffer tube
+          wCap(0, -0.11, -0.02, 0.10, 0.22, 0.11, [0.15, 0.16, 0.20], MAT_TOON, 0.28);      // Pistol grip
+          wBox(0,  0.05,  0.16, 0.18, 0.20, 0.42, [0.24, 0.28, 0.34], MAT_METAL);           // Upper/lower tactical receiver
+          wBox(0,  0.16,  0.18, 0.11, 0.05, 0.44, steelLite, MAT_METAL);                    // Picatinny rail
+          // Curved banana magazine (2 angled segments)
+          wBox(0, -0.12,  0.22, 0.10, 0.20, 0.13, [0.18, 0.20, 0.24], MAT_METAL, 0.16);
+          wBox(0, -0.27,  0.27, 0.10, 0.18, 0.12, [0.16, 0.18, 0.22], MAT_METAL, 0.42);
+          // Vented cylindrical barrel shroud + sleek barrel + 3-prong flash hider
+          wCyl(0, 0.06, 0.54, 0.15, 0.38, 0.15, [0.28, 0.32, 0.38], MAT_METAL);
+          for (const vz of [0.44, 0.54, 0.64]) {
+            wCyl(0, 0.06, vz, 0.165, 0.04, 0.165, [0.12, 0.14, 0.18], MAT_TOON);            // Cooling vents
+          }
+          wCyl(0, 0.06, 0.82, 0.085, 0.26, 0.085, steelMid, MAT_METAL);                     // Barrel
+          wCyl(0, 0.06, 0.96, 0.115, 0.10, 0.115, steelDark, MAT_METAL);                    // Flash hider
+          // Red-dot reflex optic on top rail
+          wBox(0, 0.23, 0.16, 0.13, 0.12, 0.18, [0.16, 0.18, 0.22], MAT_METAL);
+          wSph(0, 0.23, 0.25, 0.07, 0.07, 0.04, [1.0, 0.18, 0.24], MAT_UNLIT);              // Glowing red-dot lens!
+        } else if (bid === 'smg') {
+          // 6) SMG: stubby high-fire-rate receiver, fat vertical cylindrical DRUM magazine, perforated heat-shroud barrel, folding stock!
+          wCap(0.08, 0.03, -0.18, 0.055, 0.34, 0.055, steelLite, MAT_METAL, Math.PI * 0.5); // Wire folding stock bar
+          wBox(0, -0.02, -0.34, 0.12, 0.18, 0.06, [0.16, 0.18, 0.22], MAT_TOON);            // Folding stock endplate
+          wCap(0, -0.10, -0.02, 0.10, 0.20, 0.11, [0.15, 0.16, 0.20], MAT_TOON, 0.22);      // Grip
+          wBox(0,  0.04,  0.14, 0.19, 0.19, 0.36, [0.22, 0.24, 0.30], MAT_METAL);           // Stubby receiver
+          wBox(0,  0.16,  0.14, 0.10, 0.07, 0.20, [0.96, 0.72, 0.16], MAT_TOON);            // Bold yellow arcade top stripe
+          // Fat vertical cylindrical DRUM magazine + winding hub!
+          wCyl(0, -0.16, 0.22, 0.30, 0.15, 0.30, [0.20, 0.22, 0.28], MAT_METAL);            // Fat drum mag!
+          wCyl(0, -0.16, 0.30, 0.12, 0.04, 0.12, steelLite, MAT_METAL);                     // Winding hub
+          // Perforated cylindrical heat-shroud barrel + chunky muzzle cone
+          wCyl(0, 0.05, 0.46, 0.13, 0.34, 0.13, steelMid, MAT_METAL);
+          for (const vz of [0.36, 0.44, 0.52]) {
+            wCyl(0, 0.05, vz, 0.145, 0.035, 0.145, [0.10, 0.12, 0.16], MAT_TOON);
+          }
+          wCyl(0, 0.05, 0.66, 0.15, 0.10, 0.15, steelDark, MAT_METAL);                      // Flared compensator
+        } else if (bid === 'grenade_launcher') {
+          // 7) GRENADE LAUNCHER + METAL OF HONOR (China Lake + Shuriken Rack!)
+          wCap(0, -0.06, -0.22, 0.14, 0.34, 0.18, ev ? woodCol : [0.26, 0.38, 0.18], MAT_TOON, Math.PI * 0.5 + 0.18);
+          wCap(0, -0.12, -0.02, 0.11, 0.22, 0.12, [0.16, 0.18, 0.20], MAT_TOON, 0.24);
+          // Oversized fat cylindrical launch tube + hazard yellow collar + dark bore
+          wCyl(0, 0.08, 0.58, 0.23, 0.58, 0.23, steelMid, MAT_METAL);
+          wCyl(0, 0.08, 0.78, 0.26, 0.09, 0.26, [1.00, 0.80, 0.14], MAT_UNLIT);             // Hazard collar
+          wCyl(0, 0.08, 0.875, 0.17, 0.04, 0.17, [0.06, 0.07, 0.10], MAT_TOON);             // Wide bore
+          // Flip-up leaf sight
+          wBox(0, 0.25, 0.36, 0.14, 0.16, 0.04, steelLite, MAT_METAL);
+          if (ev) {
+            // METAL OF HONOR: China Lake under-barrel tubular pump + gleaming spinning silver shuriken-star side rack!
+            wBox(0, 0.07, 0.20, 0.24, 0.24, 0.36, [0.34, 0.38, 0.46], MAT_METAL);
+            wCyl(0, -0.06, 0.50, 0.16, 0.50, 0.16, steelDark, MAT_METAL);                   // China Lake under-barrel tube
+            wCyl(0, -0.06, 0.48 - burst * 0.12, 0.20, 0.24, 0.20, woodCol, MAT_TOON);       // Wood pump forend
+            // Gleaming silver shuriken-star side ammo rack (3 spinning stars!)
+            for (let si = 0; si < 3; si++) {
+              const sz = 0.08 + si * 0.14;
+              const spin = nowSec * 7.5 + si * 1.1;
+              wBox(-0.16, 0.12, sz, 0.04, 0.16, 0.05, [0.94, 0.98, 1.00], MAT_UNLIT, spin);
+              wBox(-0.16, 0.12, sz, 0.04, 0.05, 0.16, [0.94, 0.98, 1.00], MAT_UNLIT, spin);
+            }
+            wCyl(0, 0.08, 0.90, 0.27, 0.07, 0.27, [1.00, 0.88, 0.22], MAT_UNLIT);
+          } else {
+            // Thick 6-chamber revolving cylinder drum with visible brass grenade tips!
+            const drumSpin = nowSec * 1.4;
+            wCyl(0, 0.06, 0.20, 0.36, 0.28, 0.36, [0.32, 0.48, 0.20], MAT_METAL, Math.PI * 0.5, 0, 0);
+            for (let ci = 0; ci < 6; ci++) {
+              const ca = drumSpin + (ci / 6) * Math.PI * 2;
+              const cx = Math.cos(ca) * 0.12, cy = 0.06 + Math.sin(ca) * 0.12;
+              wCyl(cx, cy, 0.20, 0.10, 0.30, 0.10, steelDark, MAT_METAL);
+              wSph(cx, cy, 0.35, 0.08, 0.08, 0.08, brassCol, MAT_METAL);                    // Brass 40mm grenade nose!
+            }
           }
         } else if (bid === 'flame_thrower') {
-          // Bright red cartoon Flamethrower canister + gauge + nozzle (or vivid purple Horde Hoover vacuum funnel!)
-          wp(0, -0.01,  0.16, 0.30, 0.30, 0.50, ev ? [0.58, 0.22, 0.92] : [0.94, 0.18, 0.16]);
-          wp(0, -0.01,  0.16, 0.32, 0.10, 0.16, ev ? [0.98, 0.78, 0.22] : [1.00, 0.86, 0.14], MAT_UNLIT);
-          wp(0,  0.17,  0.14, 0.14, 0.10, 0.14, [0.94, 0.96, 1.0], MAT_UNLIT);
-          wp(0,  0.05,  0.60, 0.18, 0.18, 0.48, [0.46, 0.50, 0.58], MAT_METAL);
           if (ev) {
-            wp(0, 0.05, 0.90, 0.42, 0.38, 0.26, [0.76, 0.32, 1.0], MAT_UNLIT);
-            wp(0, 0.05, 1.04, 0.26, 0.26, 0.10, [1.0, 0.54 * glowPulse, 0.12], MAT_UNLIT, nowSec * 14);
+            // 8b) HORDE HOOVER HACKJOB: chunky retro chrome-and-violet upright vacuum housing + wide glowing suction bell mouth!
+            wCap(0, -0.10, -0.02, 0.11, 0.22, 0.12, [0.16, 0.14, 0.22], MAT_TOON, 0.24);
+            wPart('torso', 0, 0.04, 0.22, 0.34, 0.48, 0.34, [0.56, 0.18, 0.92], MAT_TOON, Math.PI * 0.5); // Retro upright canister!
+            wCyl(0, 0.04, 0.22, 0.36, 0.09, 0.36, [0.98, 0.80, 0.18], MAT_METAL);           // Gold retro trim ring
+            wCyl(0, 0.20, 0.18, 0.15, 0.08, 0.15, [0.18, 0.94, 1.00], MAT_UNLIT, 0);        // Glowing suction gauge
+            wCyl(0, 0.04, 0.56, 0.16, 0.32, 0.16, steelLite, MAT_METAL);                    // Chrome wand tube
+            // Wide flared glowing neon-violet/cyan suction bell mouth!
+            wCyl(0, 0.04, 0.78, 0.32, 0.16, 0.32, [0.70, 0.26, 1.00], MAT_METAL);
+            wCyl(0, 0.04, 0.92, 0.46, 0.14, 0.46, [0.84, 0.36, 1.00], MAT_UNLIT);
+            wSph(0, 0.04, 0.98, 0.26 * glowPulse, 0.26 * glowPulse, 0.10, [0.24, 0.96, 1.00], MAT_UNLIT);
           } else {
-            wp(0, 0.05, 0.90, 0.22, 0.22, 0.22, [1.0, 0.56 * glowPulse, 0.10], MAT_UNLIT, nowSec * 12);
+            // 8a) FLAME THROWER: twin bright-red pressurized cylindrical propane canisters + brass pressure rings + hose + nozzle + LIVE pilot flame!
+            wCap(0, -0.10, -0.02, 0.11, 0.22, 0.12, [0.16, 0.16, 0.20], MAT_TOON, 0.24);
+            wBox(0,  0.04,  0.22, 0.20, 0.16, 0.44, steelDark, MAT_METAL);                  // Frame
+            // Twin bright-red pressurized propane canisters flanking frame w/ gleaming brass pressure rings!
+            for (const cx of [-0.13, 0.13]) {
+              wCyl(cx, 0.02, 0.20, 0.17, 0.44, 0.17, [0.94, 0.16, 0.14], MAT_TOON);
+              wCyl(cx, 0.02, 0.10, 0.185, 0.05, 0.185, brassCol, MAT_METAL);
+              wCyl(cx, 0.02, 0.30, 0.185, 0.05, 0.185, brassCol, MAT_METAL);
+            }
+            wCyl(0, 0.16, 0.16, 0.12, 0.06, 0.12, [0.96, 0.98, 1.00], MAT_UNLIT, 0);        // Pressure gauge dial
+            wCap(0.11, -0.09, 0.24, 0.06, 0.36, 0.06, [0.12, 0.12, 0.15], MAT_TOON, Math.PI * 0.5 + 0.15); // Fuel hose
+            wCyl(0, 0.06, 0.62, 0.12, 0.48, 0.12, steelMid, MAT_METAL);                     // Igniter barrel
+            wCyl(0, 0.06, 0.88, 0.18, 0.12, 0.18, brassCol, MAT_METAL);                     // Flared brass nozzle
+            // Live flickering blue-and-orange pilot flame dancing at the tip!
+            const fJit = Math.sin(nowSec * 29) * 0.025;
+            const fSz = 0.82 + 0.22 * Math.sin(nowSec * 23);
+            wSph(0, 0.06 + fJit, 0.97, 0.12 * fSz, 0.14 * fSz, 0.14 * fSz, [0.22, 0.72, 1.00], MAT_UNLIT); // Blue flame core
+            wSph(0, 0.11 + fJit * 1.4, 1.02, 0.17 * fSz, 0.22 * fSz, 0.18 * fSz, [1.00, 0.52 * glowPulse, 0.08], MAT_UNLIT); // Orange flame tip
           }
         } else if (bid === 'chastity_belt') {
-          wp(0, 0.00, 0.18, 0.26, 0.28, 0.18, [1.0, 0.84, 0.16], MAT_METAL);
-          wp(0, 0.00, 0.28, 0.08, 0.12, 0.04, [0.10, 0.10, 0.14], MAT_TOON);
-          wp(0, 0.18, 0.18, 0.18, 0.14, 0.10, [0.88, 0.92, 0.98], MAT_METAL);
+          // 9) CHASTITY BELT in-hand charm (main riveted iron waist belt + padlock rendered directly around survivor's waist above!)
+          wBox(0, 0.00, 0.16, 0.24, 0.26, 0.14, [1.00, 0.84, 0.16], MAT_METAL);
+          wSph(0, 0.01, 0.24, 0.07, 0.10, 0.04, [0.10, 0.10, 0.14], MAT_TOON);
+          wCap(0, 0.16, 0.16, 0.06, 0.18, 0.06, steelLite, MAT_METAL, 0, Math.PI * 0.5);
         }
       };
 
@@ -15174,22 +15977,22 @@
         const midLr = (shoulderLr + m.lr) * 0.5;
         const midLu = (shoulderLu + m.lu) * 0.5;
         const midLf = (shoulderLf + handLf) * 0.5;
-        const armThick = isMuscular ? 0.18 : 0.14;
-        const armLen = Math.max(0.32, Math.hypot(m.lr - shoulderLr, handLf - shoulderLf) + 0.10);
+        const armThick = isMuscular ? 0.20 : 0.16;
+        const armLen = Math.max(0.36, Math.hypot(m.lr - shoulderLr, handLf - shoulderLf) + 0.12);
         const col = isMuscular ? [0.88, 0.68, 0.52] : sleeveCol;
-        // Quaternius survivors already have sleek real 3D arms — only draw extra procedural arms for Trikimbo / Guns Goro!
+        // Extra organic capsule arms for Trikimbo (3rd gut arm) & Guns Goro (4-arm rig)!
         if (isMuscular || armKey === 'gut' || armKey === 'lowerRight' || armKey === 'lowerLeft') {
-          pushBox(
+          pushCapsule(
             run.x + sinFy * midLf + cosFy * midLr,
             py + midLu * sy,
             run.z + cosFy * midLf - sinFy * midLr,
-            armThick, armThick * sy, armLen, fy, 0, col[0], col[1], col[2], 1
+            armThick, armLen, armThick, fy, 0, col[0], col[1], col[2], MAT_TOON, Math.PI * 0.5
           );
-          pushBox(
+          pushSphere(
             run.x + sinFy * handLf + cosFy * m.lr,
             py + m.lu * sy,
             run.z + cosFy * handLf - sinFy * m.lr,
-            0.14, 0.13 * sy, 0.14, fy, 0, skinCol[0], skinCol[1], skinCol[2], 1
+            0.18, 0.17 * sy, 0.18, fy, 0, skinCol[0], skinCol[1], skinCol[2], MAT_TOON
           );
         }
         draw3DWeaponAt(weaponObj, armKey);
@@ -15720,6 +16523,26 @@
       gl.bindBuffer(gl.ARRAY_BUFFER, sphereGeo.instBuf);
       gl.bufferSubData(gl.ARRAY_BUFFER, 0, sphereInstData.subarray(0, sphereInstCount * FLOATS_PER_INST));
     }
+    if (capsuleInstCount > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, capsuleGeo.instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, capsuleInstData.subarray(0, capsuleInstCount * FLOATS_PER_INST));
+    }
+    if (torsoInstCount > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, taperTorsoGeo.instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, torsoInstData.subarray(0, torsoInstCount * FLOATS_PER_INST));
+    }
+    if (headInstCount > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, sculptHeadGeo.instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, headInstData.subarray(0, headInstCount * FLOATS_PER_INST));
+    }
+    if (cylinderInstCount > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, cylinderGeo.instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, cylinderInstData.subarray(0, cylinderInstCount * FLOATS_PER_INST));
+    }
+    if (bootInstCount > 0) {
+      gl.bindBuffer(gl.ARRAY_BUFFER, bootGeo.instBuf);
+      gl.bufferSubData(gl.ARRAY_BUFFER, 0, bootInstData.subarray(0, bootInstCount * FLOATS_PER_INST));
+    }
 
     // Pack up to 12 nearest active per-store & 1F Food Court light pools
     let lightCount = 0;
@@ -15779,6 +16602,7 @@
       gl.depthMask(true);
       gl.disable(gl.BLEND);
       gl.enable(gl.DEPTH_TEST);
+      gl.depthFunc(gl.LESS);
       gl.clear(gl.DEPTH_BUFFER_BIT);
       gl.enable(gl.POLYGON_OFFSET_FILL);
       gl.polygonOffset(1.8, 3.0);
@@ -15798,19 +16622,60 @@
         gl.bindVertexArray(sphereGeo.vao);
         gl.drawArraysInstanced(gl.TRIANGLES, 0, SPHERE_VERT_COUNT, sphereInstCount);
       }
+      if (capsuleInstCount > 0) {
+        gl.bindVertexArray(capsuleGeo.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, CAPSULE_VERT_COUNT, capsuleInstCount);
+      }
+      if (torsoInstCount > 0) {
+        gl.bindVertexArray(taperTorsoGeo.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, TAPER_TORSO_VERT_COUNT, torsoInstCount);
+      }
+      if (headInstCount > 0) {
+        gl.bindVertexArray(sculptHeadGeo.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, SCULPT_HEAD_VERT_COUNT, headInstCount);
+      }
+      if (cylinderInstCount > 0) {
+        gl.bindVertexArray(cylinderGeo.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, CYLINDER_VERT_COUNT, cylinderInstCount);
+      }
+      if (bootInstCount > 0) {
+        gl.bindVertexArray(bootGeo.vao);
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, BOOT_VERT_COUNT, bootInstCount);
+      }
       gl.disable(gl.CULL_FACE);
       renderCC0MeshesToShadow();
       gl.disable(gl.POLYGON_OFFSET_FILL);
       gl.bindFramebuffer(gl.FRAMEBUFFER, null);
     }
 
-    // Pass 1: Main Scene Opaque Mall Architecture, Chunky Beveled Rigs, Props & Wet Blood (3x3 PCF Soft Shadows!)
+    // Active biome & warm atmospheric haze (ZERO pitch-black cold void!)
+    const activeBiome = mall.biome || getStageBiome(run ? run.stageIndex : 1);
+    const inFog = activeBiome.indoorFog || [0.847, 0.824, 0.776];
+
+    // Pass 1a: Warm Architectural Mall Skylight & Coffered Ceiling Skybox (skyProg — drawn first with depthMask(false) + depthFunc(LEQUAL)!)
     gl.viewport(0, 0, w, h);
     gl.depthMask(true);
-    gl.clearColor(0.0, 0.0, 0.0, 1.0); // Pure pitch-black #000000 void outside the mall!
+    gl.clearColor(inFog[0], inFog[1], inFog[2], 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
     gl.enable(gl.DEPTH_TEST);
     gl.disable(gl.BLEND);
+    if (SKYBOX_ENABLED && invViewProj) {
+      gl.depthMask(false);
+      gl.depthFunc(gl.LEQUAL);
+      gl.disable(gl.CULL_FACE);
+      gl.useProgram(skyProg);
+      gl.uniformMatrix4fv(uSkyInvVPLoc, false, invViewProj);
+      gl.uniform3f(uSkyCamPosLoc, renderCamX, renderCamY, renderCamZ);
+      gl.uniform4f(uSkyParamsLoc, activeBiome.shaderMode || 0.0, nowSec, 0.0, 0.0);
+      gl.uniform3f(uSkyIndoorFogLoc, inFog[0], inFog[1], inFog[2]);
+      gl.bindVertexArray(skyVao);
+      gl.drawArrays(gl.TRIANGLES, 0, 3);
+      gl.bindVertexArray(null);
+      gl.depthMask(true);
+      gl.depthFunc(gl.LESS);
+    }
+
+    // Pass 1b: Main Scene Opaque Mall Architecture, Sculpted Organic Characters/Zombies, Chunky Guns, Props & Wet Blood (3x3 PCF Soft Shadows!)
     gl.enable(gl.CULL_FACE);
     gl.cullFace(gl.BACK);
     gl.activeTexture(gl.TEXTURE0);
@@ -15828,9 +16693,9 @@
     gl.uniform4fv(uStoreLightsLoc, storeLightBuf);
     gl.uniform1i(uStoreLightCountLoc, lightCount);
     if (uDoorExteriorsLoc) gl.uniform4fv(uDoorExteriorsLoc, doorExteriorBuf);
-    const activeBiome = mall.biome || getStageBiome(run ? run.stageIndex : 1);
     if (uBiomeLightLoc) gl.uniform4f(uBiomeLightLoc, activeBiome.concourseLight[0], activeBiome.concourseLight[1], activeBiome.concourseLight[2], nowSec);
     if (uBiomeSkyLoc) gl.uniform4f(uBiomeSkyLoc, activeBiome.skyLight[0], activeBiome.skyLight[1], activeBiome.skyLight[2], activeBiome.shaderMode || 0.0);
+    if (uIndoorFogLoc) gl.uniform3f(uIndoorFogLoc, inFog[0], inFog[1], inFog[2]);
     if (uExteriorFogLoc) gl.uniform3f(uExteriorFogLoc, activeBiome.exteriorFog[0], activeBiome.exteriorFog[1], activeBiome.exteriorFog[2]);
     if (uShadowMapLoc) gl.uniform1i(uShadowMapLoc, 0);
     if (uShadowTexelLoc) gl.uniform1f(uShadowTexelLoc, 1.0 / SHADOW_MAP_SIZE);
@@ -15847,6 +16712,26 @@
     if (sphereInstCount > 0) {
       gl.bindVertexArray(sphereGeo.vao);
       gl.drawArraysInstanced(gl.TRIANGLES, 0, SPHERE_VERT_COUNT, sphereInstCount);
+    }
+    if (capsuleInstCount > 0) {
+      gl.bindVertexArray(capsuleGeo.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, CAPSULE_VERT_COUNT, capsuleInstCount);
+    }
+    if (torsoInstCount > 0) {
+      gl.bindVertexArray(taperTorsoGeo.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, TAPER_TORSO_VERT_COUNT, torsoInstCount);
+    }
+    if (headInstCount > 0) {
+      gl.bindVertexArray(sculptHeadGeo.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, SCULPT_HEAD_VERT_COUNT, headInstCount);
+    }
+    if (cylinderInstCount > 0) {
+      gl.bindVertexArray(cylinderGeo.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, CYLINDER_VERT_COUNT, cylinderInstCount);
+    }
+    if (bootInstCount > 0) {
+      gl.bindVertexArray(bootGeo.vao);
+      gl.drawArraysInstanced(gl.TRIANGLES, 0, BOOT_VERT_COUNT, bootInstCount);
     }
 
     // Pass 2: GPU-Instanced KayKit CC0 Furniture/Mall Props & Quaternius 3D Firearms (receiving 3x3 PCF Soft Shadows!)
@@ -17907,16 +18792,32 @@
   }
 
   function debugGetVisualQualityState() {
+    const activeBiome = (mall && mall.biome) || getStageBiome(run ? run.stageIndex : 1);
     return {
+      skyboxEnabled: !!SKYBOX_ENABLED,
+      skyboxBiome: activeBiome ? (activeBiome.biomeName || activeBiome.id || 'CLASSIC_MALL') : 'CLASSIC_MALL',
+      organicSculptedModels: true,
+      highDetailGuns: true,
       shadowsEnabled: !!SHADOWS_ENABLED,
       shadowMapSize: SHADOW_MAP_SIZE,
       chunkyBevelModels: true,
       articulatedAnimations: true,
       bevelTriCount: Math.round(BEVEL_VERT_COUNT / 3),
       sphereTriCount: Math.round(SPHERE_VERT_COUNT / 3),
+      capsuleTriCount: Math.round(CAPSULE_VERT_COUNT / 3),
+      taperTorsoTriCount: Math.round(TAPER_TORSO_VERT_COUNT / 3),
+      sculptHeadTriCount: Math.round(SCULPT_HEAD_VERT_COUNT / 3),
+      cylinderTriCount: Math.round(CYLINDER_VERT_COUNT / 3),
+      bootTriCount: Math.round(BOOT_VERT_COUNT / 3),
       wetBloodMaterial: true,
       lastBevelInstCount: bevelInstCount,
-      lastSphereInstCount: sphereInstCount
+      lastSphereInstCount: sphereInstCount,
+      lastCapsuleInstCount: capsuleInstCount,
+      lastTorsoInstCount: torsoInstCount,
+      lastHeadInstCount: headInstCount,
+      lastCylinderInstCount: cylinderInstCount,
+      lastBootInstCount: bootInstCount,
+      glError: gl.getError()
     };
   }
 

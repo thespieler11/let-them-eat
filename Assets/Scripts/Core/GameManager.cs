@@ -125,13 +125,12 @@ namespace LetThemEat.Core
             SecurityRoomLobby lobby = null)
         {
             _mainCam = cam;
+            Database = GameDatabase.EnsureLoaded();
             if (_mainCam != null)
             {
-                _mainCam.clearFlags = CameraClearFlags.SolidColor;
-                _mainCam.backgroundColor = Color.black;
                 _mainCam.farClipPlane = Mathf.Max(_mainCam.farClipPlane, 620f);
             }
-            RenderSettings.fogColor = Color.black;
+            MallGenerator.ApplyBiomeSkyboxAndFog(Database.GetStageBiome(1), _mainCam);
             Mall = mall;
             Player = player;
             Horde = horde;
@@ -139,7 +138,6 @@ namespace LetThemEat.Core
             Loot = loot;
             Segways = segways != null ? segways : new GameObject("SegwayManager").AddComponent<SegwayManager>();
             Lobby = lobby != null ? lobby : new GameObject("SecurityRoomLobby").AddComponent<SecurityRoomLobby>();
-            Database = GameDatabase.EnsureLoaded();
             Meta = new MetaProgression();
             Meta.Load();
             Meta.OnChanged += () => Lobby?.RefreshMetaVisuals(Meta, Database);
@@ -736,6 +734,10 @@ namespace LetThemEat.Core
             if (Lobby != null && Database != null)
             {
                 Lobby.EnterLobby(_mainCam, Meta, Database, Database.GetCharacter(SelectedCharacter), Mall);
+            }
+            if (Database != null)
+            {
+                MallGenerator.ApplyBiomeSkyboxAndFog(CurrentBiome ?? Database.GetStageBiome(1), _mainCam);
             }
         }
 
@@ -1471,7 +1473,7 @@ namespace LetThemEat.Core
             };
         }
 
-        // --- Spec 024 Debug / Parity Helpers ---
+        // --- Spec 024 + Spec 026 Debug / Parity Helpers ---
         public VisualQualityDebugState DebugGetVisualQualityState()
         {
             bool shadowsOn = QualitySettings.shadows != ShadowQuality.Disable;
@@ -1484,12 +1486,19 @@ namespace LetThemEat.Core
                     break;
                 }
             }
+            var biome = CurrentBiome ?? (Database != null ? Database.GetStageBiome(CurrentStageIndex) : null);
+            string biomeKey = biome != null && !string.IsNullOrEmpty(biome.biomeKey) ? biome.biomeKey : "CLASSIC_MALL";
+            bool skyboxOn = RenderSettings.skybox != null || _mainCam == null || _mainCam.clearFlags == CameraClearFlags.Skybox;
             return new VisualQualityDebugState
             {
                 ShadowsEnabled = shadowsOn,
                 ShadowMapSize = 2048,
                 ChunkyBevelModels = Player == null || Player.IsUsingChunkyBevelRig,
-                ArticulatedAnimations = true
+                ArticulatedAnimations = true,
+                SkyboxEnabled = skyboxOn,
+                SkyboxBiome = biomeKey,
+                OrganicSculptedModels = Player == null || Player.IsUsingOrganicSculptedRig,
+                HighDetailGuns = Player == null || Player.IsUsingHighDetailGuns
             };
         }
 

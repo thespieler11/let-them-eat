@@ -211,6 +211,11 @@ namespace LetThemEat.Horde
         private Mesh _bevelChunkyMesh;
         private Mesh _bevelHeadMesh;
         private Mesh _bevelTightMesh;
+        private Mesh _organicTorsoMesh;
+        private Mesh _organicCapsuleMesh;
+        private Mesh _organicHeadMesh;
+        private Mesh _organicBootMesh;
+        private Mesh _organicCylMesh;
         private Material _instancedMat;
         private Material _bloodDecalMat;
         private Material _mastermindAuraMat;
@@ -220,6 +225,16 @@ namespace LetThemEat.Horde
         private readonly Vector4[] _headColors = new Vector4[1023];
         private readonly Matrix4x4[] _tightMatrices = new Matrix4x4[1023];
         private readonly Vector4[] _tightColors = new Vector4[1023];
+        private readonly Matrix4x4[] _torsoMatrices = new Matrix4x4[1023];
+        private readonly Vector4[] _torsoColors = new Vector4[1023];
+        private readonly Matrix4x4[] _capsuleMatrices = new Matrix4x4[1023];
+        private readonly Vector4[] _capsuleColors = new Vector4[1023];
+        private readonly Matrix4x4[] _orgHeadMatrices = new Matrix4x4[1023];
+        private readonly Vector4[] _orgHeadColors = new Vector4[1023];
+        private readonly Matrix4x4[] _bootMatrices = new Matrix4x4[1023];
+        private readonly Vector4[] _bootColors = new Vector4[1023];
+        private readonly Matrix4x4[] _cylMatrices = new Matrix4x4[1023];
+        private readonly Vector4[] _cylColors = new Vector4[1023];
         private readonly Matrix4x4[] _bossMatrices = new Matrix4x4[256];
         private readonly Vector4[] _bossColors = new Vector4[256];
         private readonly Matrix4x4[] _mastermindMatrices = new Matrix4x4[32];
@@ -227,9 +242,19 @@ namespace LetThemEat.Horde
         private int _chunkyCount;
         private int _headCount;
         private int _tightCount;
+        private int _torsoCount;
+        private int _capsuleCount;
+        private int _orgHeadCount;
+        private int _bootCount;
+        private int _cylCount;
         private MaterialPropertyBlock _bodyMpb;
         private MaterialPropertyBlock _headMpb;
         private MaterialPropertyBlock _tightMpb;
+        private MaterialPropertyBlock _torsoMpb;
+        private MaterialPropertyBlock _capsuleMpb;
+        private MaterialPropertyBlock _orgHeadMpb;
+        private MaterialPropertyBlock _bootMpb;
+        private MaterialPropertyBlock _cylMpb;
         private MaterialPropertyBlock _bossMpb;
         private MaterialPropertyBlock _mastermindMpb;
 
@@ -774,7 +799,7 @@ namespace LetThemEat.Horde
 
         private void EnsureRenderResources()
         {
-            if (_cubeMesh != null && _bevelChunkyMesh != null && _bevelHeadMesh != null && _instancedMat != null) return;
+            if (_cubeMesh != null && _organicTorsoMesh != null && _organicCapsuleMesh != null && _organicHeadMesh != null && _instancedMat != null) return;
             var tmp = GameObject.CreatePrimitive(PrimitiveType.Cube);
             _cubeMesh = tmp.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmp);
@@ -783,26 +808,31 @@ namespace LetThemEat.Horde
             _splatMesh = tmpCyl.GetComponent<MeshFilter>().sharedMesh;
             Destroy(tmpCyl);
 
-            // Chunky beveled Zombieville 3D x Minigore articulated part meshes (Spec 024)
+            // Chunky beveled + smooth sculpted organic revolved meshes (Spec 024 + Spec 026)
             _bevelChunkyMesh = ProceduralBevelMesh.GetMesh(BevelStyle.Chunky);
             _bevelHeadMesh = ProceduralBevelMesh.GetMesh(BevelStyle.Head);
             _bevelTightMesh = ProceduralBevelMesh.GetMesh(BevelStyle.Tight);
+            _organicTorsoMesh = ProceduralOrganicMesh.GetMesh(OrganicMeshKind.Torso);
+            _organicCapsuleMesh = ProceduralOrganicMesh.GetMesh(OrganicMeshKind.Capsule);
+            _organicHeadMesh = ProceduralOrganicMesh.GetMesh(OrganicMeshKind.Head);
+            _organicBootMesh = ProceduralOrganicMesh.GetMesh(OrganicMeshKind.Boot);
+            _organicCylMesh = ProceduralOrganicMesh.GetMesh(OrganicMeshKind.Cylinder);
 
-            // Preserve CC0 zombie presence tracking while rendering chunky articulated beveled rigs
+            // Preserve CC0 zombie presence tracking while rendering smooth sculpted organic rigs
             _zombieMesh = ExtractNormalizedCC0ZombieMesh("Models/Zombies/ZombieSmooth", 1.88f);
             _bossZombieMesh = ExtractNormalizedCC0ZombieMesh("Models/Zombies/Zombie", 2.04f);
             IsUsingCC0ZombieModels = _zombieMesh != null || _bossZombieMesh != null;
 
-            if (_zombieMesh == null) _zombieMesh = _bevelChunkyMesh;
-            if (_bossZombieMesh == null) _bossZombieMesh = _bevelChunkyMesh;
-            _mastermindMesh = _bevelHeadMesh;
+            if (_zombieMesh == null) _zombieMesh = _organicTorsoMesh;
+            if (_bossZombieMesh == null) _bossZombieMesh = _organicTorsoMesh;
+            _mastermindMesh = _organicHeadMesh;
             _auraRingMesh = BuildAuraRingMesh();
 
             var shader = Shader.Find("LetThemEat/ToonMallURP") ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _instancedMat = new Material(shader);
             _instancedMat.enableInstancing = true;
             if (_instancedMat.HasProperty("_CavityAO")) _instancedMat.SetFloat("_CavityAO", 0.24f);
-            if (_instancedMat.HasProperty("_BevelSheen")) _instancedMat.SetFloat("_BevelSheen", 0.18f);
+            if (_instancedMat.HasProperty("_BevelSheen")) _instancedMat.SetFloat("_BevelSheen", 0.22f);
 
             // Glossy wet-specular crimson blood material (catches overhead skylight sheen on matte-to-medium tiles!)
             _bloodDecalMat = new Material(shader);
@@ -823,6 +853,11 @@ namespace LetThemEat.Horde
             _bodyMpb = new MaterialPropertyBlock();
             _headMpb = new MaterialPropertyBlock();
             _tightMpb = new MaterialPropertyBlock();
+            _torsoMpb = new MaterialPropertyBlock();
+            _capsuleMpb = new MaterialPropertyBlock();
+            _orgHeadMpb = new MaterialPropertyBlock();
+            _bootMpb = new MaterialPropertyBlock();
+            _cylMpb = new MaterialPropertyBlock();
             _bossMpb = new MaterialPropertyBlock();
             _mastermindMpb = new MaterialPropertyBlock();
             _splatMpb = new MaterialPropertyBlock();
@@ -2835,47 +2870,32 @@ namespace LetThemEat.Horde
             }
         }
 
-        private void FlushChunkyBatch()
+        private void FlushOrganicBatch(Mesh mesh, MaterialPropertyBlock mpb, Matrix4x4[] matrices, Vector4[] colors, ref int count)
         {
-            if (_chunkyCount <= 0 || _bevelChunkyMesh == null || _instancedMat == null) return;
+            if (count <= 0 || mesh == null || _instancedMat == null || mpb == null)
+            {
+                count = 0;
+                return;
+            }
             var rp = new RenderParams(_instancedMat)
             {
-                matProps = _bodyMpb,
+                matProps = mpb,
                 shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On,
                 receiveShadows = true
             };
-            _bodyMpb.SetVectorArray("_BaseColor", _bodyColors);
-            Graphics.RenderMeshInstanced(rp, _bevelChunkyMesh, 0, _bodyMatrices, _chunkyCount);
-            _chunkyCount = 0;
+            mpb.SetVectorArray("_BaseColor", colors);
+            Graphics.RenderMeshInstanced(rp, mesh, 0, matrices, count);
+            count = 0;
         }
 
-        private void FlushHeadBatch()
-        {
-            if (_headCount <= 0 || _bevelHeadMesh == null || _instancedMat == null) return;
-            var rp = new RenderParams(_instancedMat)
-            {
-                matProps = _headMpb,
-                shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On,
-                receiveShadows = true
-            };
-            _headMpb.SetVectorArray("_BaseColor", _headColors);
-            Graphics.RenderMeshInstanced(rp, _bevelHeadMesh, 0, _headMatrices, _headCount);
-            _headCount = 0;
-        }
-
-        private void FlushTightBatch()
-        {
-            if (_tightCount <= 0 || _bevelTightMesh == null || _instancedMat == null) return;
-            var rp = new RenderParams(_instancedMat)
-            {
-                matProps = _tightMpb,
-                shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On,
-                receiveShadows = true
-            };
-            _tightMpb.SetVectorArray("_BaseColor", _tightColors);
-            Graphics.RenderMeshInstanced(rp, _bevelTightMesh, 0, _tightMatrices, _tightCount);
-            _tightCount = 0;
-        }
+        private void FlushChunkyBatch() => FlushOrganicBatch(_bevelChunkyMesh, _bodyMpb, _bodyMatrices, _bodyColors, ref _chunkyCount);
+        private void FlushHeadBatch() => FlushOrganicBatch(_bevelHeadMesh, _headMpb, _headMatrices, _headColors, ref _headCount);
+        private void FlushTightBatch() => FlushOrganicBatch(_bevelTightMesh, _tightMpb, _tightMatrices, _tightColors, ref _tightCount);
+        private void FlushTorsoBatch() => FlushOrganicBatch(_organicTorsoMesh, _torsoMpb, _torsoMatrices, _torsoColors, ref _torsoCount);
+        private void FlushCapsuleBatch() => FlushOrganicBatch(_organicCapsuleMesh, _capsuleMpb, _capsuleMatrices, _capsuleColors, ref _capsuleCount);
+        private void FlushOrgHeadBatch() => FlushOrganicBatch(_organicHeadMesh, _orgHeadMpb, _orgHeadMatrices, _orgHeadColors, ref _orgHeadCount);
+        private void FlushBootBatch() => FlushOrganicBatch(_organicBootMesh, _bootMpb, _bootMatrices, _bootColors, ref _bootCount);
+        private void FlushCylBatch() => FlushOrganicBatch(_organicCylMesh, _cylMpb, _cylMatrices, _cylColors, ref _cylCount);
 
         private void PushBevelPart(BevelStyle style, Matrix4x4 mtx, Color col)
         {
@@ -2899,6 +2919,43 @@ namespace LetThemEat.Horde
                 _bodyColors[_chunkyCount] = col;
                 _chunkyCount++;
                 if (_chunkyCount >= 1023) FlushChunkyBatch();
+            }
+        }
+
+        private void PushOrganicPart(OrganicMeshKind kind, Matrix4x4 mtx, Color col)
+        {
+            switch (kind)
+            {
+                case OrganicMeshKind.Torso:
+                    _torsoMatrices[_torsoCount] = mtx;
+                    _torsoColors[_torsoCount] = col;
+                    _torsoCount++;
+                    if (_torsoCount >= 1023) FlushTorsoBatch();
+                    break;
+                case OrganicMeshKind.Head:
+                    _orgHeadMatrices[_orgHeadCount] = mtx;
+                    _orgHeadColors[_orgHeadCount] = col;
+                    _orgHeadCount++;
+                    if (_orgHeadCount >= 1023) FlushOrgHeadBatch();
+                    break;
+                case OrganicMeshKind.Boot:
+                    _bootMatrices[_bootCount] = mtx;
+                    _bootColors[_bootCount] = col;
+                    _bootCount++;
+                    if (_bootCount >= 1023) FlushBootBatch();
+                    break;
+                case OrganicMeshKind.Cylinder:
+                    _cylMatrices[_cylCount] = mtx;
+                    _cylColors[_cylCount] = col;
+                    _cylCount++;
+                    if (_cylCount >= 1023) FlushCylBatch();
+                    break;
+                default:
+                    _capsuleMatrices[_capsuleCount] = mtx;
+                    _capsuleColors[_capsuleCount] = col;
+                    _capsuleCount++;
+                    if (_capsuleCount >= 1023) FlushCapsuleBatch();
+                    break;
             }
         }
 
@@ -2961,32 +3018,79 @@ namespace LetThemEat.Horde
                 rootPos = pos + new Vector3(0f, dragBob + hoverY, 0f);
             }
 
-            // Archetype chunky proportions (Zombieville 3D x Minigore: thick torso, oversized ~36% head, zero spindly sticks!)
+            // Spec 026 Archetype Sculpted Silhouettes:
+            // Wide pear-bellied hulking Brutes (1.28x), squat wide-headed Ankle-Biters, towering armored Stage Bosses, pulsing Masterminds!
             bool isBrute = (kind == ZombieKind.MallCop) || isBoss;
             bool isBiter = (kind == ZombieKind.AnkleBiter);
-            float torsoW = isMastermind ? 0.86f : (isBoss ? 1.06f : (isBrute ? 0.96f : (isBiter ? 0.78f : 0.74f)));
-            float torsoH = isBiter ? 0.54f : (isBoss ? 0.76f : 0.68f);
-            float torsoD = isBrute ? 0.62f : 0.52f;
-            float legH = isBiter ? 0.34f : 0.46f;
-            float headS = isMastermind ? 0.82f : (isBiter ? 0.80f : (isBoss ? 0.74f : 0.70f));
+            float torsoW = isMastermind ? 0.92f : (isBoss ? 1.18f : (isBrute ? 1.06f : (isBiter ? 0.86f : 0.82f)));
+            float torsoH = isBiter ? 0.56f : (isBoss ? 0.80f : 0.72f);
+            float torsoD = isBrute ? 0.72f : 0.58f;
+            float legH = isBiter ? 0.34f : 0.48f;
+            float headS = isMastermind ? 0.86f : (isBiter ? 0.84f : (isBoss ? 0.78f : 0.74f));
             float hipY = legH + 0.14f;
-            float torsoCenterY = hipY + torsoH * 0.5f;
-            float shoulderY = hipY + torsoH - 0.10f;
-            float headBaseY = hipY + torsoH + 0.04f;
 
-            // Stylized undead palette with hit-flash & Mastermind aura glow
+            // 6 Distinct Mall-Shopper Outfits (0=Office Tie, 1=Ragged Hoodie, 2=Security, 3=Hawaiian, 4=Chef Apron, 5=90s Tracksuit)
+            int outfit = (kind == ZombieKind.MallCop) ? 2 : (Mathf.Abs(seedIdx) % 6);
+
+            // Stylized undead palette with 6 distinct shopper garment themes + hit-flash & Mastermind aura glow
             Color skinBase = isMastermind
                 ? Color.Lerp(new Color(0.56f, 0.14f, 0.78f), new Color(0.96f, 0.28f, 0.92f), pulse * 0.45f)
-                : (isBoss ? new Color(0.42f, 0.62f, 0.36f) : new Color(0.48f, 0.68f, 0.41f));
-            Color skinDark = Color.Lerp(skinBase, new Color(0.18f, 0.28f, 0.16f), 0.35f);
-            Color shirtCol = isMastermind ? new Color(0.24f, 0.08f, 0.34f) : clothColor;
-            Color pantsCol = isMastermind
-                ? new Color(0.14f, 0.06f, 0.22f)
-                : (isBrute ? new Color(0.12f, 0.16f, 0.28f) : new Color(0.20f, 0.22f, 0.28f));
-            Color bootCol = new Color(0.12f, 0.13f, 0.16f);
-            Color eyeCol = (isMastermind || isBoss)
-                ? Color.Lerp(new Color(1.00f, 0.22f, 0.18f), new Color(1.00f, 0.84f, 0.16f), pulse)
-                : new Color(0.10f, 0.12f, 0.10f);
+                : (isBoss ? new Color(0.42f, 0.62f, 0.36f) : new Color(0.49f, 0.69f, 0.42f));
+            Color skinDark = Color.Lerp(skinBase, new Color(0.16f, 0.26f, 0.15f), 0.38f);
+            Color shirtCol = clothColor;
+            Color pantsCol = new Color(0.20f, 0.22f, 0.28f);
+            Color shoeCol = new Color(0.13f, 0.14f, 0.18f);
+            Color cuffBlood = new Color(0.52f, 0.08f, 0.10f);
+
+            if (isMastermind)
+            {
+                shirtCol = new Color(0.24f, 0.08f, 0.34f);
+                pantsCol = new Color(0.14f, 0.06f, 0.22f);
+            }
+            else if (isStageBoss)
+            {
+                if (stageBossIdx == 2) { shirtCol = new Color(0.86f, 0.12f, 0.16f); pantsCol = new Color(0.76f, 0.10f, 0.14f); }
+                else if (stageBossIdx == 3) { shirtCol = new Color(0.86f, 0.68f, 0.14f); pantsCol = new Color(0.58f, 0.46f, 0.12f); }
+                else if (stageBossIdx == 4) { shirtCol = new Color(0.18f, 0.22f, 0.30f); pantsCol = new Color(0.12f, 0.15f, 0.22f); }
+                else { shirtCol = new Color(0.18f, 0.24f, 0.44f); pantsCol = new Color(0.14f, 0.18f, 0.32f); }
+            }
+            else if (!isBoss)
+            {
+                switch (outfit)
+                {
+                    case 0: // Office Shopper (dress shirt + crooked crimson tie)
+                        shirtCol = Color.Lerp(clothColor, new Color(0.82f, 0.86f, 0.90f), 0.45f);
+                        pantsCol = new Color(0.18f, 0.20f, 0.26f);
+                        break;
+                    case 1: // Ragged Hoodie Shopper
+                        shirtCol = Color.Lerp(clothColor, new Color(0.56f, 0.22f, 0.28f), 0.35f);
+                        pantsCol = new Color(0.16f, 0.22f, 0.34f);
+                        shoeCol = new Color(0.76f, 0.78f, 0.82f);
+                        break;
+                    case 2: // Mall Security Shirt
+                        shirtCol = new Color(0.20f, 0.34f, 0.58f);
+                        pantsCol = new Color(0.11f, 0.15f, 0.26f);
+                        break;
+                    case 3: // Hawaiian Tourist
+                        shirtCol = (seedIdx % 2 == 0) ? new Color(0.90f, 0.36f, 0.30f) : new Color(0.16f, 0.70f, 0.66f);
+                        pantsCol = new Color(0.68f, 0.58f, 0.40f);
+                        break;
+                    case 4: // Food Court Chef Apron
+                        shirtCol = new Color(0.88f, 0.87f, 0.82f);
+                        pantsCol = new Color(0.18f, 0.20f, 0.22f);
+                        break;
+                    default: // 90s Tracksuit
+                        shirtCol = (seedIdx % 2 == 0) ? new Color(0.22f, 0.68f, 0.54f) : new Color(0.54f, 0.24f, 0.72f);
+                        pantsCol = Color.Lerp(shirtCol, Color.black, 0.25f);
+                        shoeCol = new Color(0.90f, 0.92f, 0.95f);
+                        break;
+                }
+            }
+
+            Color socketCol = new Color(0.08f, 0.10f, 0.08f);
+            Color pupilCol = (isMastermind || isBoss)
+                ? Color.Lerp(new Color(1.00f, 0.22f, 0.18f), new Color(1.00f, 0.86f, 0.18f), pulse)
+                : new Color(0.88f, 0.96f, 0.42f); // Eerie pale-glowing undead pupils inside dark sunken sockets!
 
             if (isMastermindBuffed)
             {
@@ -3005,90 +3109,190 @@ namespace LetThemEat.Horde
 
             Matrix4x4 rootMtx = Matrix4x4.TRS(rootPos, rootRot, Vector3.one * scale);
 
-            // 1. ASYMMETRIC ROMERO DRAGGING / LIMPING LEGS
+            // 1. TWO-SEGMENT ARTICULATED ORGANIC LEGS (Romero asymmetric dragging limp + chunky rounded shoes!)
             float legLSwing = flailing ? (sinW * 55f) : (sinW * 34f);
             float legRSwing = flailing ? (-sinW * 55f) : (-10f + Mathf.Sin(wobblePhase - 0.55f) * 11f);
             float legRRoll = flailing ? 12f : -8f;
-            float hipX = torsoW * 0.28f;
+            float kneeLBend = flailing ? 28f : Mathf.Max(4f, -cosW * 26f + 8f);
+            float kneeRBend = flailing ? 24f : 16f; // Dragging right leg stays slightly crooked!
+            float hipX = torsoW * 0.26f;
+            float segH = legH * 0.54f;
 
+            // Smooth rounded pelvis pill
+            PushOrganicPart(OrganicMeshKind.Capsule, rootMtx * Matrix4x4.TRS(new Vector3(0f, hipY - 0.02f, 0f), Quaternion.Euler(0f, 0f, 90f), new Vector3(torsoD * 0.64f, torsoW * 0.82f, torsoD * 0.72f)), pantsCol);
+
+            // Left Leg (Upper Thigh -> Knee -> Lower Shin -> Chunky Boot)
             Matrix4x4 legLPivot = rootMtx * Matrix4x4.TRS(new Vector3(-hipX, hipY, 0f), Quaternion.Euler(legLSwing, 0f, 0f), Vector3.one);
-            PushBevelPart(BevelStyle.Chunky, legLPivot * Matrix4x4.TRS(new Vector3(0f, -legH * 0.5f, 0f), Quaternion.identity, new Vector3(0.27f, legH, 0.28f)), pantsCol);
+            PushOrganicPart(OrganicMeshKind.Capsule, legLPivot * Matrix4x4.TRS(new Vector3(0f, -segH * 0.52f, 0f), Quaternion.identity, new Vector3(0.27f, segH * 1.12f, 0.28f)), pantsCol);
+            Matrix4x4 shinLPivot = legLPivot * Matrix4x4.TRS(new Vector3(0f, -segH, 0f), Quaternion.Euler(kneeLBend, 0f, 0f), Vector3.one);
+            PushOrganicPart(OrganicMeshKind.Capsule, shinLPivot * Matrix4x4.TRS(new Vector3(0f, -segH * 0.48f, 0f), Quaternion.identity, new Vector3(0.23f, segH * 1.08f, 0.24f)), outfit == 3 ? skinBase : Color.Lerp(pantsCol, Color.black, 0.10f));
             if (detailed)
-                PushBevelPart(BevelStyle.Chunky, legLPivot * Matrix4x4.TRS(new Vector3(0f, -legH - 0.05f, 0.05f), Quaternion.identity, new Vector3(0.30f, 0.18f, 0.40f)), bootCol);
+                PushOrganicPart(OrganicMeshKind.Boot, shinLPivot * Matrix4x4.TRS(new Vector3(0f, -segH - 0.02f, 0.06f), Quaternion.identity, new Vector3(0.30f, 0.20f, 0.42f)), shoeCol);
 
+            // Right Dragging Leg (Upper Thigh -> Knee -> Lower Shin -> Chunky Boot)
             Matrix4x4 legRPivot = rootMtx * Matrix4x4.TRS(new Vector3(hipX, hipY, 0f), Quaternion.Euler(legRSwing, 0f, legRRoll), Vector3.one);
-            PushBevelPart(BevelStyle.Chunky, legRPivot * Matrix4x4.TRS(new Vector3(0f, -legH * 0.5f, 0f), Quaternion.identity, new Vector3(0.27f, legH, 0.28f)), pantsCol);
+            PushOrganicPart(OrganicMeshKind.Capsule, legRPivot * Matrix4x4.TRS(new Vector3(0f, -segH * 0.52f, 0f), Quaternion.identity, new Vector3(0.27f, segH * 1.12f, 0.28f)), pantsCol);
+            Matrix4x4 shinRPivot = legRPivot * Matrix4x4.TRS(new Vector3(0f, -segH, 0f), Quaternion.Euler(kneeRBend, 0f, 0f), Vector3.one);
+            PushOrganicPart(OrganicMeshKind.Capsule, shinRPivot * Matrix4x4.TRS(new Vector3(0f, -segH * 0.48f, 0f), Quaternion.identity, new Vector3(0.23f, segH * 1.08f, 0.24f)), outfit == 3 ? skinBase : Color.Lerp(pantsCol, Color.black, 0.10f));
             if (detailed)
-                PushBevelPart(BevelStyle.Chunky, legRPivot * Matrix4x4.TRS(new Vector3(0f, -legH - 0.05f, 0.05f), Quaternion.identity, new Vector3(0.30f, 0.18f, 0.40f)), bootCol);
+                PushOrganicPart(OrganicMeshKind.Boot, shinRPivot * Matrix4x4.TRS(new Vector3(0f, -segH - 0.02f, 0.06f), Quaternion.identity, new Vector3(0.30f, 0.20f, 0.42f)), shoeCol);
 
-            // 2. HUNCHED SWAYING THICK TORSO (+ tattered tie / Brute armor)
-            Quaternion torsoLocalRot = Quaternion.Euler(shamblePitch * 0.55f, sinW * 7f, shambleRoll * 0.55f);
+            // 2. HUNCHED SMOOTH SCULPTED ORGANIC TORSO & ROUNDED SHOULDERS
+            Quaternion torsoLocalRot = Quaternion.Euler(shamblePitch * 0.62f + 6f, sinW * 7f, shambleRoll * 0.55f);
             Matrix4x4 torsoPivot = rootMtx * Matrix4x4.TRS(new Vector3(0f, hipY, 0f), torsoLocalRot, Vector3.one);
-            PushBevelPart(BevelStyle.Chunky, torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH * 0.5f, 0f), Quaternion.identity, new Vector3(torsoW, torsoH, torsoD)), shirtCol);
-            if (detailed)
+            PushOrganicPart(OrganicMeshKind.Torso, torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH * 0.52f, 0f), Quaternion.identity, new Vector3(torsoW, torsoH * 1.08f, torsoD)), shirtCol);
+            // Rounded hunched upper-back & shoulder caps (zero box edges!)
+            float armX = torsoW * 0.47f + 0.08f;
+            PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH * 0.84f, -torsoD * 0.18f), Quaternion.identity, new Vector3(torsoW * 0.64f, torsoH * 0.34f, torsoD * 0.52f)), Color.Lerp(shirtCol, Color.black, 0.10f));
+            PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX + 0.04f, torsoH - 0.10f, 0.03f), Quaternion.identity, new Vector3(0.30f, 0.28f, 0.30f)), shirtCol);
+            PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX - 0.04f, torsoH - 0.10f, 0.03f), Quaternion.identity, new Vector3(0.30f, 0.28f, 0.30f)), shirtCol);
+
+            // Distinct Outfit Garment Details (6 Mall-Shopper Variants!)
+            if (detailed && !isMastermind)
             {
-                // Belt & tattered mall shopper necktie / bloodstain front patch
-                PushBevelPart(BevelStyle.Tight, torsoPivot * Matrix4x4.TRS(new Vector3(0f, 0.06f, 0f), Quaternion.identity, new Vector3(torsoW + 0.04f, 0.12f, torsoD + 0.04f)), bootCol);
-                Color tieCol = (seedIdx % 3 == 0) ? new Color(0.68f, 0.14f, 0.16f) : new Color(0.26f, 0.16f, 0.14f);
-                PushBevelPart(BevelStyle.Tight, torsoPivot * Matrix4x4.TRS(new Vector3(0.03f, torsoH * 0.54f, torsoD * 0.52f), Quaternion.Euler(0f, 0f, -8f), new Vector3(0.14f, 0.34f, 0.06f)), tieCol);
+                // Cylindrical belt around tapered waist
+                PushOrganicPart(OrganicMeshKind.Cylinder, torsoPivot * Matrix4x4.TRS(new Vector3(0f, 0.07f, 0.01f), Quaternion.identity, new Vector3(torsoW * 0.84f, 0.11f, torsoD * 0.84f)), shoeCol);
+
+                if (!isBoss && !isStageBoss)
+                {
+                    if (outfit == 0)
+                    {
+                        // Office Shopper: crooked bloodstained crimson tie + collar!
+                        PushBevelPart(BevelStyle.Tight, torsoPivot * Matrix4x4.TRS(new Vector3(0.03f, torsoH * 0.54f, torsoD * 0.50f), Quaternion.Euler(0f, 0f, -10f), new Vector3(0.13f, 0.36f, 0.05f)), new Color(0.68f, 0.12f, 0.14f));
+                    }
+                    else if (outfit == 1)
+                    {
+                        // Ragged Hoodie: bunched hood collar + front kangaroo pocket!
+                        PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH * 0.90f, -torsoD * 0.24f), Quaternion.identity, new Vector3(torsoW * 0.72f, 0.24f, 0.36f)), Color.Lerp(shirtCol, Color.black, 0.16f));
+                        PushOrganicPart(OrganicMeshKind.Capsule, torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH * 0.28f, torsoD * 0.44f), Quaternion.Euler(0f, 0f, 90f), new Vector3(0.18f, 0.42f, 0.12f)), Color.Lerp(shirtCol, Color.white, 0.10f));
+                    }
+                    else if (outfit == 2)
+                    {
+                        // Mall Security: shiny brass chest badge!
+                        PushOrganicPart(OrganicMeshKind.Cylinder, torsoPivot * Matrix4x4.TRS(new Vector3(0.18f, torsoH * 0.68f, torsoD * 0.48f), Quaternion.Euler(90f, 0f, 0f), new Vector3(0.14f, 0.05f, 0.14f)), new Color(1.00f, 0.82f, 0.20f));
+                    }
+                    else if (outfit == 3)
+                    {
+                        // Hawaiian Tourist: bright floral chest accent blotches!
+                        Color flowerCol = (seedIdx % 2 == 0) ? new Color(1.00f, 0.84f, 0.22f) : new Color(1.00f, 0.48f, 0.62f);
+                        PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-0.14f, torsoH * 0.58f, torsoD * 0.46f), Quaternion.identity, new Vector3(0.18f, 0.18f, 0.08f)), flowerCol);
+                        PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(0.15f, torsoH * 0.38f, torsoD * 0.46f), Quaternion.identity, new Vector3(0.16f, 0.16f, 0.08f)), flowerCol);
+                    }
+                    else if (outfit == 4)
+                    {
+                        // Food Court Chef: stained white apron bib + red neckerchief!
+                        PushOrganicPart(OrganicMeshKind.Torso, torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH * 0.38f, 0.09f), Quaternion.identity, new Vector3(torsoW * 0.80f, torsoH * 0.72f, torsoD * 0.86f)), new Color(0.95f, 0.92f, 0.86f));
+                        PushOrganicPart(OrganicMeshKind.Cylinder, torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH * 0.92f, 0.04f), Quaternion.identity, new Vector3(0.46f, 0.10f, 0.40f)), new Color(0.84f, 0.16f, 0.16f));
+                    }
+                    else
+                    {
+                        // 90s Tracksuit: bright retro horizontal racing stripe!
+                        PushOrganicPart(OrganicMeshKind.Cylinder, torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH * 0.58f, 0.01f), Quaternion.identity, new Vector3(torsoW * 0.96f, 0.10f, torsoD * 0.96f)), new Color(0.96f, 0.94f, 0.26f));
+                    }
+                }
             }
 
-            // 3. OVERSIZED TILTED SCULPTED ZOMBIE HEAD (~36% height!) w/ sunken eyes & slack jaw
+            // 3. OVERSIZED SCULPTED ORGANIC ZOMBIE HEAD w/ brow ridge, sunken sockets, eerie pupils & crooked jaw!
             float sideTilt = (seedIdx % 2 == 0) ? 10f : -10f;
             Quaternion headLocalRot = Quaternion.Euler(-8f + dragWave * 5f - hitFlash * 16f, cosW * 8f, sideTilt + Mathf.Sin(wobblePhase + 0.8f) * 14f);
-            Matrix4x4 headPivot = torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH + 0.02f, 0.05f), headLocalRot, Vector3.one);
-            PushBevelPart(BevelStyle.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.48f, 0f), Quaternion.identity, new Vector3(headS * 1.04f, headS * 0.96f, headS * 0.98f)), skinBase);
+            Matrix4x4 headPivot = torsoPivot * Matrix4x4.TRS(new Vector3(0f, torsoH + 0.02f, 0.06f), headLocalRot, Vector3.one);
+            PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.48f, 0f), Quaternion.identity, new Vector3(headS * 1.06f, headS * 1.00f, headS * 1.02f)), skinBase);
 
             if (detailed)
             {
-                // Heavy brow ridge, sunken dark eyes (or glowing boss eyes), and slack hanging jaw
-                float faceZ = headS * 0.47f;
-                PushBevelPart(BevelStyle.Chunky, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.64f, faceZ), Quaternion.identity, new Vector3(headS * 0.78f, headS * 0.16f, 0.12f)), skinDark);
-                PushBevelPart(BevelStyle.Head, headPivot * Matrix4x4.TRS(new Vector3(-headS * 0.20f, headS * 0.50f, faceZ + 0.03f), Quaternion.identity, new Vector3(headS * 0.18f, headS * 0.20f, 0.09f)), eyeCol);
-                PushBevelPart(BevelStyle.Head, headPivot * Matrix4x4.TRS(new Vector3(headS * 0.20f, headS * 0.50f, faceZ + 0.03f), Quaternion.identity, new Vector3(headS * 0.18f, headS * 0.20f, 0.09f)), eyeCol);
-                PushBevelPart(BevelStyle.Chunky, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.20f, faceZ * 0.85f), Quaternion.Euler(14f, 0f, 0f), new Vector3(headS * 0.46f, headS * 0.18f, headS * 0.26f)), new Color(0.24f, 0.07f, 0.08f));
+                float faceZ = headS * 0.46f;
+                // Sculpted rounded brow ridge
+                PushOrganicPart(OrganicMeshKind.Capsule, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.64f, faceZ), Quaternion.Euler(0f, 0f, 90f), new Vector3(headS * 0.16f, headS * 0.74f, 0.14f)), skinDark);
+                // Sunken dark eye sockets + eerie pale/glowing undead pupils!
+                PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(-headS * 0.20f, headS * 0.50f, faceZ + 0.01f), Quaternion.identity, new Vector3(headS * 0.21f, headS * 0.22f, 0.10f)), socketCol);
+                PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(headS * 0.20f, headS * 0.50f, faceZ + 0.01f), Quaternion.identity, new Vector3(headS * 0.21f, headS * 0.22f, 0.10f)), socketCol);
+                PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(-headS * 0.19f, headS * 0.50f, faceZ + 0.055f), Quaternion.identity, new Vector3(headS * 0.09f, headS * 0.09f, 0.06f)), pupilCol);
+                PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(headS * 0.19f, headS * 0.50f, faceZ + 0.055f), Quaternion.identity, new Vector3(headS * 0.09f, headS * 0.09f, 0.06f)), pupilCol);
+                // Crooked hanging zombie jaw + pale teeth strip
+                float jawTilt = (seedIdx % 2 == 0) ? 7f : -7f;
+                PushOrganicPart(OrganicMeshKind.Capsule, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.21f, faceZ * 0.86f), Quaternion.Euler(14f, 0f, 90f + jawTilt), new Vector3(headS * 0.20f, headS * 0.44f, headS * 0.24f)), new Color(0.24f, 0.06f, 0.08f));
+                PushOrganicPart(OrganicMeshKind.Capsule, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.26f, faceZ * 0.96f), Quaternion.Euler(0f, 0f, 90f + jawTilt), new Vector3(headS * 0.065f, headS * 0.30f, headS * 0.07f)), new Color(0.92f, 0.90f, 0.78f));
             }
 
-            // 4. TWO INDEPENDENTLY ARTICULATED CHUNKY REACHING OUTSTRETCHED ARMS
-            float armX = torsoW * 0.5f + 0.13f;
-            float armLPitch = flailing ? (-132f + sinW * 24f) : (-78f + Mathf.Sin(wobblePhase * 1.15f) * 18f);
-            float armRPitch = flailing ? (-112f - cosW * 24f) : (-66f + Mathf.Cos(wobblePhase * 1.05f + 0.9f) * 20f);
+            // 4. TWO-SEGMENT ARTICULATED ORGANIC REACHING OUTSTRETCHED ARMS (+ bloodstained cuffs & grasping claw hands!)
+            float armLPitch = flailing ? (-132f + sinW * 24f) : (-76f + Mathf.Sin(wobblePhase * 1.15f) * 18f);
+            float armRPitch = flailing ? (-112f - cosW * 24f) : (-64f + Mathf.Cos(wobblePhase * 1.05f + 0.9f) * 20f);
             float armLYaw = 8f + cosW * 8f;
             float armRYaw = -8f + sinW * 8f;
 
+            // Left Reaching Arm (Upper Sleeve Capsule -> Elbow Bend -> Forearm Skin Capsule -> Grasping Rounded Hand)
             Matrix4x4 armLPivot = torsoPivot * Matrix4x4.TRS(new Vector3(-armX, torsoH - 0.12f, 0.06f), Quaternion.Euler(armLPitch, armLYaw, -6f), Vector3.one);
-            PushBevelPart(BevelStyle.Chunky, armLPivot * Matrix4x4.TRS(new Vector3(0f, -0.17f, 0f), Quaternion.identity, new Vector3(0.24f, 0.34f, 0.24f)), shirtCol);
-            PushBevelPart(BevelStyle.Chunky, armLPivot * Matrix4x4.TRS(new Vector3(0f, -0.44f, 0f), Quaternion.identity, new Vector3(0.21f, 0.32f, 0.21f)), skinBase);
+            PushOrganicPart(OrganicMeshKind.Capsule, armLPivot * Matrix4x4.TRS(new Vector3(0f, -0.17f, 0f), Quaternion.identity, new Vector3(0.24f, 0.34f, 0.24f)), shirtCol);
+            Matrix4x4 elbowLPivot = armLPivot * Matrix4x4.TRS(new Vector3(0f, -0.32f, 0f), Quaternion.Euler(-22f, 0f, 4f), Vector3.one);
+            PushOrganicPart(OrganicMeshKind.Capsule, elbowLPivot * Matrix4x4.TRS(new Vector3(0f, -0.15f, 0f), Quaternion.identity, new Vector3(0.20f, 0.32f, 0.20f)), skinBase);
+            if (detailed)
+            {
+                PushOrganicPart(OrganicMeshKind.Cylinder, elbowLPivot * Matrix4x4.TRS(new Vector3(0f, -0.02f, 0f), Quaternion.identity, new Vector3(0.23f, 0.07f, 0.23f)), cuffBlood);
+                PushOrganicPart(OrganicMeshKind.Head, elbowLPivot * Matrix4x4.TRS(new Vector3(0f, -0.33f, 0.03f), Quaternion.identity, new Vector3(0.21f, 0.22f, 0.19f)), skinDark);
+            }
 
+            // Right Reaching Arm (Upper Sleeve Capsule -> Elbow Bend -> Forearm Skin Capsule -> Grasping Rounded Hand)
             Matrix4x4 armRPivot = torsoPivot * Matrix4x4.TRS(new Vector3(armX, torsoH - 0.12f, 0.06f), Quaternion.Euler(armRPitch, armRYaw, 6f), Vector3.one);
-            PushBevelPart(BevelStyle.Chunky, armRPivot * Matrix4x4.TRS(new Vector3(0f, -0.17f, 0f), Quaternion.identity, new Vector3(0.24f, 0.34f, 0.24f)), shirtCol);
-            PushBevelPart(BevelStyle.Chunky, armRPivot * Matrix4x4.TRS(new Vector3(0f, -0.44f, 0f), Quaternion.identity, new Vector3(0.21f, 0.32f, 0.21f)), skinBase);
+            PushOrganicPart(OrganicMeshKind.Capsule, armRPivot * Matrix4x4.TRS(new Vector3(0f, -0.17f, 0f), Quaternion.identity, new Vector3(0.24f, 0.34f, 0.24f)), shirtCol);
+            Matrix4x4 elbowRPivot = armRPivot * Matrix4x4.TRS(new Vector3(0f, -0.32f, 0f), Quaternion.Euler(-18f, 0f, -4f), Vector3.one);
+            PushOrganicPart(OrganicMeshKind.Capsule, elbowRPivot * Matrix4x4.TRS(new Vector3(0f, -0.15f, 0f), Quaternion.identity, new Vector3(0.20f, 0.32f, 0.20f)), skinBase);
+            if (detailed)
+            {
+                PushOrganicPart(OrganicMeshKind.Cylinder, elbowRPivot * Matrix4x4.TRS(new Vector3(0f, -0.02f, 0f), Quaternion.identity, new Vector3(0.23f, 0.07f, 0.23f)), cuffBlood);
+                PushOrganicPart(OrganicMeshKind.Head, elbowRPivot * Matrix4x4.TRS(new Vector3(0f, -0.33f, 0.03f), Quaternion.identity, new Vector3(0.21f, 0.22f, 0.19f)), skinDark);
+            }
 
-            // 5. ARCHETYPE / BOSS / MASTERMIND SILHOUETTE SIGNATURES
+            // 5. ARCHETYPE / OUTFIT HEADGEAR / STAGE BOSS / MASTERMIND SILHOUETTE SIGNATURES
             if (isMastermind)
             {
                 Color psyGlow = Color.Lerp(new Color(0.96f, 0.16f, 0.86f), new Color(1.00f, 0.45f, 0.98f), pulse);
-                PushBevelPart(BevelStyle.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.92f, -0.04f), Quaternion.identity, new Vector3(headS * 1.18f, headS * 0.56f, headS * 1.16f)), psyGlow);
-                PushBevelPart(BevelStyle.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX - 0.18f, torsoH + 0.14f + sinW * 0.08f, 0f), Quaternion.identity, Vector3.one * 0.34f), psyGlow);
-                PushBevelPart(BevelStyle.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX + 0.18f, torsoH + 0.14f - sinW * 0.08f, 0f), Quaternion.identity, Vector3.one * 0.34f), psyGlow);
+                PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.94f, -0.04f), Quaternion.identity, new Vector3(headS * 1.24f, headS * 0.62f, headS * 1.22f)), psyGlow);
+                PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX - 0.22f, torsoH + 0.14f + sinW * 0.09f, 0f), Quaternion.identity, Vector3.one * 0.36f), psyGlow);
+                PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX + 0.22f, torsoH + 0.14f - sinW * 0.09f, 0f), Quaternion.identity, Vector3.one * 0.36f), psyGlow);
             }
             else if (isStageBoss || isBoss)
             {
                 Color armorCol = isStageBoss
-                    ? (stageBossIdx == 2 ? new Color(0.92f, 0.12f, 0.16f) : new Color(0.95f, 0.74f, 0.16f))
+                    ? (stageBossIdx == 2 ? new Color(0.92f, 0.12f, 0.16f) : (stageBossIdx == 3 ? new Color(0.94f, 0.76f, 0.14f) : new Color(0.95f, 0.76f, 0.18f)))
                     : new Color(0.16f, 0.22f, 0.38f);
-                // Chunky armored shoulder pauldrons & crown/helmet
-                PushBevelPart(BevelStyle.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX, torsoH - 0.06f, 0f), Quaternion.identity, new Vector3(0.42f, 0.36f, 0.42f)), armorCol);
-                PushBevelPart(BevelStyle.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX, torsoH - 0.06f, 0f), Quaternion.identity, new Vector3(0.42f, 0.36f, 0.42f)), armorCol);
-                PushBevelPart(BevelStyle.Tight, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.96f, 0f), Quaternion.identity, new Vector3(headS * 0.96f, headS * 0.32f, headS * 0.96f)), armorCol);
+                // Smooth sculpted armored pauldrons
+                PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX, torsoH - 0.04f, 0f), Quaternion.identity, new Vector3(0.46f, 0.40f, 0.46f)), armorCol);
+                PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX, torsoH - 0.04f, 0f), Quaternion.identity, new Vector3(0.46f, 0.40f, 0.46f)), armorCol);
+                if (isStageBoss && stageBossIdx == 2)
+                {
+                    // Black Friday Mega-Santa: fluffy white beard, white fur trim & red Santa hat w/ pom-pom!
+                    PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.12f, headS * 0.38f), Quaternion.identity, new Vector3(headS * 0.84f, headS * 0.44f, headS * 0.42f)), Color.white);
+                    PushOrganicPart(OrganicMeshKind.Cylinder, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.88f, 0f), Quaternion.identity, new Vector3(headS * 1.12f, headS * 0.22f, headS * 1.10f)), Color.white);
+                    PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 1.12f, -0.06f), Quaternion.Euler(-14f, 0f, 0f), new Vector3(headS * 0.84f, headS * 0.52f, headS * 0.84f)), armorCol);
+                    PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 1.38f, -0.18f), Quaternion.identity, Vector3.one * (headS * 0.30f)), Color.white);
+                }
+                else if (isStageBoss && stageBossIdx == 3)
+                {
+                    // Maintenance Colossus: twin pressurized cylindrical hazmat tanks on back + domed helmet!
+                    PushOrganicPart(OrganicMeshKind.Cylinder, torsoPivot * Matrix4x4.TRS(new Vector3(-0.22f, torsoH * 0.56f, -torsoD * 0.58f), Quaternion.identity, new Vector3(0.32f, 0.74f, 0.32f)), new Color(0.22f, 0.86f, 0.44f));
+                    PushOrganicPart(OrganicMeshKind.Cylinder, torsoPivot * Matrix4x4.TRS(new Vector3(0.22f, torsoH * 0.56f, -torsoD * 0.58f), Quaternion.identity, new Vector3(0.32f, 0.74f, 0.32f)), new Color(0.22f, 0.86f, 0.44f));
+                    PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.92f, 0f), Quaternion.identity, new Vector3(headS * 1.12f, headS * 0.46f, headS * 1.12f)), armorCol);
+                }
+                else
+                {
+                    // Towering armored crown / riot helmet
+                    PushOrganicPart(OrganicMeshKind.Cylinder, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.96f, 0f), Quaternion.identity, new Vector3(headS * 0.98f, headS * 0.34f, headS * 0.98f)), armorCol);
+                }
             }
-            else if (kind == ZombieKind.MallCop && detailed)
+            else if (detailed && (kind == ZombieKind.MallCop || outfit == 2))
             {
-                // Chunky mall cop shoulder pads & security cap
+                // Chunky mall security shoulder pads & smooth rounded security cap + brim
                 Color copNavy = new Color(0.10f, 0.18f, 0.36f);
-                PushBevelPart(BevelStyle.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX + 0.02f, torsoH - 0.08f, 0f), Quaternion.identity, new Vector3(0.32f, 0.28f, 0.32f)), copNavy);
-                PushBevelPart(BevelStyle.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX - 0.02f, torsoH - 0.08f, 0f), Quaternion.identity, new Vector3(0.32f, 0.28f, 0.32f)), copNavy);
-                PushBevelPart(BevelStyle.Tight, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.94f, 0.04f), Quaternion.identity, new Vector3(headS * 1.06f, headS * 0.24f, headS * 1.10f)), copNavy);
+                PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX + 0.02f, torsoH - 0.08f, 0f), Quaternion.identity, new Vector3(0.34f, 0.30f, 0.34f)), copNavy);
+                PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX - 0.02f, torsoH - 0.08f, 0f), Quaternion.identity, new Vector3(0.34f, 0.30f, 0.34f)), copNavy);
+                PushOrganicPart(OrganicMeshKind.Cylinder, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.90f, 0f), Quaternion.identity, new Vector3(headS * 1.04f, headS * 0.24f, headS * 1.04f)), copNavy);
+                PushOrganicPart(OrganicMeshKind.Boot, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.82f, headS * 0.42f), Quaternion.Euler(10f, 0f, 0f), new Vector3(headS * 0.80f, headS * 0.10f, headS * 0.42f)), shoeCol);
+            }
+            else if (detailed && outfit == 4)
+            {
+                // Food Court Chef zombie: plump crooked white chef toque!
+                PushOrganicPart(OrganicMeshKind.Cylinder, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.92f, 0f), Quaternion.Euler(0f, 0f, -8f), new Vector3(headS * 0.84f, headS * 0.24f, headS * 0.84f)), Color.white);
+                PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0.04f, headS * 1.18f, 0f), Quaternion.Euler(0f, 0f, -8f), new Vector3(headS * 1.02f, headS * 0.48f, headS * 1.00f)), Color.white);
             }
         }
 
@@ -3111,6 +3315,11 @@ namespace LetThemEat.Horde
             _chunkyCount = 0;
             _headCount = 0;
             _tightCount = 0;
+            _torsoCount = 0;
+            _capsuleCount = 0;
+            _orgHeadCount = 0;
+            _bootCount = 0;
+            _cylCount = 0;
 
             Vector3 pPos = _player.transform.position;
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 6.5f);
@@ -3194,6 +3403,11 @@ namespace LetThemEat.Horde
                 }
             }
 
+            FlushTorsoBatch();
+            FlushCapsuleBatch();
+            FlushOrgHeadBatch();
+            FlushBootBatch();
+            FlushCylBatch();
             FlushChunkyBatch();
             FlushHeadBatch();
             FlushTightBatch();

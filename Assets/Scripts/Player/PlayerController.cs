@@ -74,6 +74,8 @@ namespace LetThemEat.Player
         public bool IsUsingCC0Model { get; private set; }
         public bool IsUsingCC0WeaponModels { get; private set; }
         public bool IsUsingChunkyBevelRig { get; private set; } = true;
+        public bool IsUsingOrganicSculptedRig { get; private set; } = true;
+        public bool IsUsingHighDetailGuns { get; private set; } = true;
 
         public class SurvivorRigRefs
         {
@@ -82,6 +84,8 @@ namespace LetThemEat.Player
             public Transform HeadPivot;
             public Transform LeftLegPivot;
             public Transform RightLegPivot;
+            public Transform LeftShinPivot;
+            public Transform RightShinPivot;
             public Transform LeftBootPivot;
             public Transform RightBootPivot;
             public Transform LeftShoulderCap;
@@ -113,6 +117,9 @@ namespace LetThemEat.Player
         private readonly Vector3[] _armBaseLocalPos = new Vector3[ArmCount];
         private readonly float[] _armRecoilOffsets = new float[ArmCount];
         private readonly float[] _armRecoilPitch = new float[ArmCount];
+        private readonly float[] _armRecoilYaw = new float[ArmCount];
+        private readonly int[] _armAltShotParity = new int[ArmCount];
+        private readonly Transform[] _armLiveAccents = new Transform[ArmCount];
         private readonly Vector3?[] _armAimOverrides = new Vector3?[ArmCount];
         private readonly Transform[] _barrelTips = new Transform[ArmCount];
         private readonly Transform[] _muzzleFlashes = new Transform[ArmCount];
@@ -457,9 +464,59 @@ namespace LetThemEat.Player
                 castShadows);
         }
 
+        private static GameObject CreateOrganicPart(
+            string name,
+            OrganicMeshKind kind,
+            Vector3 localPos,
+            Vector3 scale,
+            Color color,
+            Shader shader,
+            Transform parent,
+            Vector3? eulerAngles = null,
+            float emissiveStrength = 0f,
+            bool castShadows = true)
+        {
+            Quaternion rot = eulerAngles.HasValue ? Quaternion.Euler(eulerAngles.Value) : Quaternion.identity;
+            return ProceduralOrganicMesh.CreatePart(
+                name,
+                kind,
+                parent,
+                localPos,
+                scale,
+                CreateStyledMaterial(shader, color, emissiveStrength),
+                rot,
+                castShadows);
+        }
+
+        private static GameObject CreateCylinderAlongZ(
+            string name,
+            Vector3 localPos,
+            float diameterX,
+            float diameterY,
+            float lengthZ,
+            Color color,
+            Shader shader,
+            Transform parent,
+            float emissiveStrength = 0f,
+            bool castShadows = true,
+            Vector3? extraEuler = null)
+        {
+            Quaternion rot = Quaternion.Euler(90f, 0f, 0f);
+            if (extraEuler.HasValue) rot = Quaternion.Euler(extraEuler.Value) * rot;
+            return ProceduralOrganicMesh.CreatePart(
+                name,
+                OrganicMeshKind.Cylinder,
+                parent,
+                localPos,
+                new Vector3(diameterX, lengthZ, diameterY),
+                CreateStyledMaterial(shader, color, emissiveStrength),
+                rot,
+                castShadows);
+        }
+
         /// <summary>
         /// Backward-compatible overload shared by SecurityRoomLobby and external callers.
-        /// Builds the chunky Zombieville 3D x Minigore articulated beveled survivor rig!
+        /// Builds the sculpted organic Zombieville 3D x Minigore articulated survivor rig!
         /// </summary>
         public static GameObject BuildSurvivorBodyVisual(CharacterData ch, Transform parent, out bool usedCC0)
         {
@@ -467,11 +524,11 @@ namespace LetThemEat.Player
         }
 
         /// <summary>
-        /// Builds a chunky, thick, rounded-bevel Zombieville 3D x Minigore articulated 3D survivor rig (~1.96u tall):
-        /// - Oversized expressive sculpted rounded head (~36% body height) with brow ridge, comic eyes, jaw & signature hats/hair
-        /// - Stout beveled torso, broad shoulder caps, utility belt/apron/hoodie/backpack details
-        /// - Articulated chunky legs & cuffed boots with live idle/run/hop/slide/Segway animations
-        /// - Real-time shadow casting & receiving enabled on every single part!
+        /// Builds a smooth sculpted organic Zombieville 3D x Minigore articulated 3D survivor rig (~1.96u tall, Spec 026):
+        /// - Zero flat Roblox boxes: smooth revolved TaperedTorso, SculptedHead, two-segment Capsule limbs, ChunkyBoot sneakers
+        /// - Oversized expressive sculpted egg/pear head (~36% body height) with brow ridge, comic eyes, ears & signature headgear
+        /// - All 8 survivors with tailored sculpted outfits (aprons, vests, hoodies, coveralls, backpacks, helmets, beanies)
+        /// - Real-time soft shadow casting & receiving enabled on every single part!
         /// </summary>
         public static GameObject BuildSurvivorBodyVisual(CharacterData ch, Transform parent, out bool usedCC0, out SurvivorRigRefs rig)
         {
@@ -485,7 +542,7 @@ namespace LetThemEat.Player
             Color skinShadow = new Color(0.92f, 0.72f, 0.57f);
             Color pants = new Color(0.18f, 0.22f, 0.32f);
             Color bootDark = new Color(0.12f, 0.13f, 0.17f);
-            Color bootSole = new Color(0.88f, 0.90f, 0.94f);
+            Color bootSole = new Color(0.90f, 0.92f, 0.95f);
             Color eyeWhite = new Color(0.98f, 0.99f, 1.00f);
             Color eyeInk = new Color(0.07f, 0.08f, 0.11f);
             Color steel = new Color(0.76f, 0.80f, 0.86f);
@@ -502,20 +559,20 @@ namespace LetThemEat.Player
                 else if (ch.id == CharacterId.BoomerBob) pants = new Color(0.20f, 0.24f, 0.30f);
             }
 
-            var root = new GameObject("ChunkySurvivorRig");
+            var root = new GameObject("OrganicSculptedSurvivorRig");
             root.transform.SetParent(parent, false);
 
             rig = new SurvivorRigRefs();
 
-            // 1. Pelvis / Hip Pivot (y = 0.60u)
+            // 1. Sculpted Pelvis / Hip Pivot (y = 0.60u)
             var pelvis = new GameObject("PelvisPivot").transform;
             pelvis.SetParent(root.transform, false);
             pelvis.localPosition = new Vector3(0f, 0.60f, 0f);
             rig.PelvisPivot = pelvis;
 
-            CreateBevelPart("HipBlock", new Vector3(0f, -0.02f, 0f), new Vector3(0.68f, 0.22f, 0.48f), pants, shader, pelvis, BevelStyle.Chunky);
+            CreateOrganicPart("HipPelvis", OrganicMeshKind.Capsule, new Vector3(0f, -0.02f, 0f), new Vector3(0.46f, 0.72f, 0.48f), pants, shader, pelvis, new Vector3(0f, 0f, 90f));
 
-            // 2. Chunky Articulated Legs & Boots (Left & Right)
+            // 2. Two-Segment Articulated Organic Legs & Chunky Cartoon Sneakers/Boots (Left & Right)
             for (int side = -1; side <= 1; side += 2)
             {
                 bool isLeft = side < 0;
@@ -524,273 +581,269 @@ namespace LetThemEat.Player
                 legPivot.localPosition = new Vector3(side * 0.20f, -0.04f, 0f);
                 if (isLeft) rig.LeftLegPivot = legPivot; else rig.RightLegPivot = legPivot;
 
-                // Stout rounded thigh/pant leg
-                CreateBevelPart(isLeft ? "LegL" : "LegR", new Vector3(0f, -0.22f, 0f), new Vector3(0.28f, 0.42f, 0.30f), pants, shader, legPivot, BevelStyle.Chunky);
-                // Knee cuff highlight
-                CreateBevelPart(isLeft ? "KneePadL" : "KneePadR", new Vector3(0f, -0.24f, 0.14f), new Vector3(0.20f, 0.14f, 0.08f), Color.Lerp(pants, accent, 0.25f), shader, legPivot, BevelStyle.Tight);
+                // Smooth organic upper thigh capsule
+                CreateOrganicPart(isLeft ? "ThighL" : "ThighR", OrganicMeshKind.Capsule, new Vector3(0f, -0.12f, 0f), new Vector3(0.30f, 0.28f, 0.31f), pants, shader, legPivot);
+
+                // Articulated knee/shin pivot for smooth two-segment leg bending!
+                var shinPivot = new GameObject(isLeft ? "LeftShinPivot" : "RightShinPivot").transform;
+                shinPivot.SetParent(legPivot, false);
+                shinPivot.localPosition = new Vector3(0f, -0.22f, 0f);
+                if (isLeft) rig.LeftShinPivot = shinPivot; else rig.RightShinPivot = shinPivot;
+
+                // Smooth organic calf/shin capsule + rounded knee pad accent
+                CreateOrganicPart(isLeft ? "ShinL" : "ShinR", OrganicMeshKind.Capsule, new Vector3(0f, -0.11f, -0.01f), new Vector3(0.26f, 0.27f, 0.27f), Color.Lerp(pants, Color.black, 0.08f), shader, shinPivot);
+                CreateOrganicPart(isLeft ? "KneePadL" : "KneePadR", OrganicMeshKind.Head, new Vector3(0f, -0.02f, 0.13f), new Vector3(0.18f, 0.14f, 0.10f), Color.Lerp(pants, accent, 0.28f), shader, shinPivot);
 
                 var bootPivot = new GameObject(isLeft ? "LeftBootPivot" : "RightBootPivot").transform;
-                bootPivot.SetParent(legPivot, false);
-                bootPivot.localPosition = new Vector3(0f, -0.44f, 0.03f);
+                bootPivot.SetParent(shinPivot, false);
+                bootPivot.localPosition = new Vector3(0f, -0.22f, 0.04f);
                 if (isLeft) rig.LeftBootPivot = bootPivot; else rig.RightBootPivot = bootPivot;
 
-                // Chunky sneaker/boot + white midsole trim
+                // Chunky rounded cartoon sneaker/boot + thick contrasting sole & rubber toe cap!
                 Color shoeCol = (ch != null && ch.id == CharacterId.SkaterTina) ? primary
                     : ((ch != null && ch.id == CharacterId.BoomerBob) ? new Color(0.54f, 0.32f, 0.14f) : bootDark);
-                CreateBevelPart(isLeft ? "BootUpperL" : "BootUpperR", new Vector3(0f, -0.02f, 0.04f), new Vector3(0.31f, 0.20f, 0.44f), shoeCol, shader, bootPivot, BevelStyle.Chunky);
-                CreateBevelPart(isLeft ? "BootSoleL" : "BootSoleR", new Vector3(0f, -0.10f, 0.04f), new Vector3(0.33f, 0.07f, 0.46f), bootSole, shader, bootPivot, BevelStyle.Tight);
+                CreateOrganicPart(isLeft ? "BootUpperL" : "BootUpperR", OrganicMeshKind.Boot, new Vector3(0f, -0.02f, 0.04f), new Vector3(0.32f, 0.22f, 0.46f), shoeCol, shader, bootPivot);
+                CreateOrganicPart(isLeft ? "BootSoleL" : "BootSoleR", OrganicMeshKind.Boot, new Vector3(0f, -0.10f, 0.04f), new Vector3(0.35f, 0.08f, 0.49f), bootSole, shader, bootPivot);
+                CreateOrganicPart(isLeft ? "BootToeCapL" : "BootToeCapR", OrganicMeshKind.Head, new Vector3(0f, -0.05f, 0.22f), new Vector3(0.26f, 0.13f, 0.16f), Color.Lerp(bootSole, shoeCol, 0.35f), shader, bootPivot);
             }
 
-            // 3. Stout Chunky Torso Pivot (y = 0.64u relative to root -> local +0.04 from pelvis)
+            // 3. Smooth Barrel-Chested / Tapered-Waist Organic Torso Pivot (y = 0.64u relative to root)
             var torso = new GameObject("TorsoPivot").transform;
             torso.SetParent(pelvis, false);
             torso.localPosition = new Vector3(0f, 0.04f, 0f);
             rig.TorsoPivot = torso;
 
-            // Thick sculpted chest block
-            CreateBevelPart("TorsoCore", new Vector3(0f, 0.34f, 0f), new Vector3(0.80f, 0.68f, 0.54f), primary, shader, torso, BevelStyle.Chunky);
-            // Belt + buckle
-            CreateBevelPart("UtilityBelt", new Vector3(0f, 0.05f, 0f), new Vector3(0.84f, 0.14f, 0.58f), bootDark, shader, torso, BevelStyle.Tight);
-            CreateBevelPart("BeltBuckle", new Vector3(0f, 0.05f, 0.29f), new Vector3(0.18f, 0.12f, 0.06f), accent, shader, torso, BevelStyle.Tight, null, 0.35f);
-            // Neck collar
-            CreateBevelPart("NeckCollar", new Vector3(0f, 0.69f, 0f), new Vector3(0.34f, 0.14f, 0.32f), skinShadow, shader, torso, BevelStyle.Head);
+            // Plump vinyl-smooth revolved torso silhouette (zero sharp box corners!)
+            CreateOrganicPart("TorsoCore", OrganicMeshKind.Torso, new Vector3(0f, 0.35f, 0f), new Vector3(0.88f, 0.74f, 0.62f), primary, shader, torso);
+            // Smooth cylindrical utility belt + metallic buckle
+            CreateOrganicPart("UtilityBelt", OrganicMeshKind.Cylinder, new Vector3(0f, 0.06f, 0.01f), new Vector3(0.76f, 0.13f, 0.56f), bootDark, shader, torso);
+            CreateBevelPart("BeltBuckle", new Vector3(0f, 0.06f, 0.29f), new Vector3(0.18f, 0.12f, 0.07f), accent, shader, torso, BevelStyle.Tight, null, 0.35f);
+            // Smooth rounded neck cylinder/capsule
+            CreateOrganicPart("NeckCollar", OrganicMeshKind.Capsule, new Vector3(0f, 0.70f, 0f), new Vector3(0.32f, 0.18f, 0.30f), skinShadow, shader, torso);
 
-            // Broad chunky rounded shoulder caps
+            // Broad smooth rounded organic shoulder deltoid caps
             Color shCol = (ch != null && ch.id == CharacterId.NyxGoth)
                 ? accent
                 : Color.Lerp(primary, accent, 0.22f);
-            var shL = CreateBevelPart("ShoulderCapL", new Vector3(-0.46f, 0.56f, 0f), new Vector3(0.30f, 0.28f, 0.30f), shCol, shader, torso, BevelStyle.Head);
-            var shR = CreateBevelPart("ShoulderCapR", new Vector3(0.46f, 0.56f, 0f), new Vector3(0.30f, 0.28f, 0.30f), shCol, shader, torso, BevelStyle.Head);
+            var shL = CreateOrganicPart("ShoulderCapL", OrganicMeshKind.Head, new Vector3(-0.46f, 0.56f, 0f), new Vector3(0.32f, 0.30f, 0.32f), shCol, shader, torso);
+            var shR = CreateOrganicPart("ShoulderCapR", OrganicMeshKind.Head, new Vector3(0.46f, 0.56f, 0f), new Vector3(0.32f, 0.30f, 0.32f), shCol, shader, torso);
             rig.LeftShoulderCap = shL.transform;
             rig.RightShoulderCap = shR.transform;
 
-            // Character-distinct torso garments & back gear
+            // Character-distinct sculpted torso garments & back gear (All 8 Survivors!)
             if (ch != null && ch.id == CharacterId.ChefBuck)
             {
-                // Double-breasted white apron + red butcher trim + brass coat buttons
-                CreateBevelPart("ChefApronFront", new Vector3(0f, 0.22f, 0.27f), new Vector3(0.56f, 0.56f, 0.08f), new Color(0.99f, 0.97f, 0.93f), shader, torso, BevelStyle.Tight);
-                CreateBevelPart("ChefApronStrap", new Vector3(0f, 0.50f, 0.28f), new Vector3(0.58f, 0.08f, 0.09f), accent, shader, torso, BevelStyle.Tight);
-                CreateBevelPart("ChefButtonL", new Vector3(-0.14f, 0.58f, 0.28f), new Vector3(0.08f, 0.08f, 0.05f), new Color(0.95f, 0.78f, 0.20f), shader, torso, BevelStyle.Head);
-                CreateBevelPart("ChefButtonR", new Vector3(0.14f, 0.58f, 0.28f), new Vector3(0.08f, 0.08f, 0.05f), new Color(0.95f, 0.78f, 0.20f), shader, torso, BevelStyle.Head);
-                CreateBevelPart("ChefNeckerchief", new Vector3(0f, 0.65f, 0.14f), new Vector3(0.46f, 0.12f, 0.32f), accent, shader, torso, BevelStyle.Chunky);
+                // Sculpted butcher apron shell + curved red neckerchief + brass coat buttons
+                CreateOrganicPart("ChefApronShell", OrganicMeshKind.Torso, new Vector3(0f, 0.24f, 0.09f), new Vector3(0.72f, 0.58f, 0.54f), new Color(0.99f, 0.97f, 0.93f), shader, torso);
+                CreateOrganicPart("ChefApronBand", OrganicMeshKind.Cylinder, new Vector3(0f, 0.50f, 0.04f), new Vector3(0.78f, 0.08f, 0.56f), accent, shader, torso);
+                CreateOrganicPart("ChefButtonL", OrganicMeshKind.Head, new Vector3(-0.14f, 0.58f, 0.29f), new Vector3(0.08f, 0.08f, 0.06f), new Color(0.95f, 0.78f, 0.20f), shader, torso);
+                CreateOrganicPart("ChefButtonR", OrganicMeshKind.Head, new Vector3(0.14f, 0.58f, 0.29f), new Vector3(0.08f, 0.08f, 0.06f), new Color(0.95f, 0.78f, 0.20f), shader, torso);
+                CreateOrganicPart("ChefNeckerchief", OrganicMeshKind.Cylinder, new Vector3(0f, 0.65f, 0.04f), new Vector3(0.48f, 0.11f, 0.42f), accent, shader, torso);
             }
             else if (ch != null && ch.id == CharacterId.SargeantSlaw)
             {
-                // Kevlar tactical vest + gold star badge + shoulder radio + ammo pouches
+                // Sculpted tactical kevlar vest + gold star badge + shoulder radio + rounded tactical pack
                 Color vestCol = new Color(0.10f, 0.16f, 0.32f);
-                CreateBevelPart("KevlarVest", new Vector3(0f, 0.36f, 0f), new Vector3(0.86f, 0.52f, 0.60f), vestCol, shader, torso, BevelStyle.Chunky);
-                CreateBevelPart("SlawGoldBadge", new Vector3(0.20f, 0.48f, 0.31f), new Vector3(0.14f, 0.15f, 0.05f), accent, shader, torso, BevelStyle.Tight, null, 0.55f);
-                CreateBevelPart("SlawRadioMic", new Vector3(-0.24f, 0.56f, 0.29f), new Vector3(0.11f, 0.14f, 0.09f), bootDark, shader, torso, BevelStyle.Tight);
-                CreateBevelPart("SlawBackPack", new Vector3(0f, 0.38f, -0.34f), new Vector3(0.56f, 0.48f, 0.20f), new Color(0.15f, 0.20f, 0.30f), shader, torso, BevelStyle.Chunky);
+                CreateOrganicPart("KevlarVest", OrganicMeshKind.Torso, new Vector3(0f, 0.37f, 0f), new Vector3(0.94f, 0.56f, 0.68f), vestCol, shader, torso);
+                CreateOrganicPart("SlawGoldBadge", OrganicMeshKind.Cylinder, new Vector3(0.20f, 0.48f, 0.33f), new Vector3(0.15f, 0.05f, 0.15f), accent, shader, torso, new Vector3(90f, 0f, 0f), 0.55f);
+                CreateOrganicPart("SlawRadioMic", OrganicMeshKind.Capsule, new Vector3(-0.24f, 0.55f, 0.31f), new Vector3(0.11f, 0.16f, 0.10f), bootDark, shader, torso);
+                CreateOrganicPart("SlawBackPack", OrganicMeshKind.Capsule, new Vector3(0f, 0.38f, -0.34f), new Vector3(0.54f, 0.52f, 0.28f), new Color(0.15f, 0.20f, 0.30f), shader, torso);
             }
             else if (ch != null && ch.id == CharacterId.VexSixShooter)
             {
-                // Open arcade bomber jacket + glowing tee stripe + diagonal bandolier
-                CreateBevelPart("VexInnerTee", new Vector3(0f, 0.36f, 0.26f), new Vector3(0.32f, 0.56f, 0.08f), accent, shader, torso, BevelStyle.Tight, null, 0.40f);
-                CreateBevelPart("VexBandolier", new Vector3(0f, 0.38f, 0.29f), new Vector3(0.74f, 0.10f, 0.07f), bootDark, shader, torso, BevelStyle.Tight, new Vector3(0f, 0f, -38f));
-                CreateBevelPart("VexJacketCollar", new Vector3(0f, 0.66f, -0.04f), new Vector3(0.62f, 0.14f, 0.46f), Color.Lerp(primary, Color.black, 0.22f), shader, torso, BevelStyle.Chunky);
+                // Sculpted arcade bomber jacket collar + glowing tee chest + diagonal bandolier strap
+                CreateOrganicPart("VexInnerTee", OrganicMeshKind.Capsule, new Vector3(0f, 0.36f, 0.26f), new Vector3(0.34f, 0.56f, 0.14f), accent, shader, torso, null, 0.40f);
+                CreateOrganicPart("VexBandolier", OrganicMeshKind.Capsule, new Vector3(0f, 0.38f, 0.28f), new Vector3(0.12f, 0.78f, 0.12f), bootDark, shader, torso, new Vector3(0f, 0f, 52f));
+                CreateOrganicPart("VexJacketCollar", OrganicMeshKind.Cylinder, new Vector3(0f, 0.66f, -0.02f), new Vector3(0.62f, 0.14f, 0.48f), Color.Lerp(primary, Color.black, 0.22f), shader, torso);
             }
             else if (ch != null && ch.id == CharacterId.SkaterTina)
             {
-                // Oversized punk hoodie pocket + sporty teal/magenta backpack + skateboard strapped on back!
-                CreateBevelPart("TinaHoodiePocket", new Vector3(0f, 0.20f, 0.28f), new Vector3(0.48f, 0.22f, 0.09f), Color.Lerp(primary, Color.white, 0.14f), shader, torso, BevelStyle.Chunky);
-                CreateBevelPart("TinaHoodCollar", new Vector3(0f, 0.64f, -0.14f), new Vector3(0.62f, 0.20f, 0.34f), primary, shader, torso, BevelStyle.Head);
-                CreateBevelPart("TinaBackpack", new Vector3(0f, 0.36f, -0.34f), new Vector3(0.54f, 0.50f, 0.22f), accent, shader, torso, BevelStyle.Chunky);
-                CreateBevelPart("TinaDeckBack", new Vector3(0f, 0.42f, -0.46f), new Vector3(0.28f, 0.88f, 0.06f), new Color(0.20f, 0.88f, 0.96f), shader, torso, BevelStyle.Head, new Vector3(0f, 0f, 16f));
+                // Sculpted punk hoodie pouch + plush hood collar + rounded backpack + curved skateboard strapped on back!
+                CreateOrganicPart("TinaHoodiePocket", OrganicMeshKind.Capsule, new Vector3(0f, 0.20f, 0.28f), new Vector3(0.24f, 0.52f, 0.14f), Color.Lerp(primary, Color.white, 0.14f), shader, torso, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("TinaHoodCollar", OrganicMeshKind.Head, new Vector3(0f, 0.64f, -0.14f), new Vector3(0.64f, 0.24f, 0.38f), primary, shader, torso);
+                CreateOrganicPart("TinaBackpack", OrganicMeshKind.Capsule, new Vector3(0f, 0.36f, -0.34f), new Vector3(0.52f, 0.54f, 0.28f), accent, shader, torso);
+                CreateOrganicPart("TinaDeckBack", OrganicMeshKind.Capsule, new Vector3(0f, 0.42f, -0.47f), new Vector3(0.28f, 0.90f, 0.08f), new Color(0.20f, 0.88f, 0.96f), shader, torso, new Vector3(0f, 0f, 16f));
             }
             else if (ch != null && ch.id == CharacterId.OfficerPaul)
             {
-                // Hi-vis lime/orange safety vest over light-blue mall cop shirt + reflective stripes + shiny badge!
+                // Sculpted hi-vis lime safety vest over mall cop shirt + reflective bands + round badge + walkie!
                 Color hiVisLime = new Color(0.76f, 0.98f, 0.16f);
                 Color hiVisOrange = new Color(1.00f, 0.50f, 0.10f);
-                CreateBevelPart("PaulHiVisVest", new Vector3(0f, 0.36f, 0f), new Vector3(0.84f, 0.52f, 0.58f), hiVisLime, shader, torso, BevelStyle.Chunky, null, 0.30f);
-                CreateBevelPart("PaulReflectStripe1", new Vector3(0f, 0.22f, 0f), new Vector3(0.87f, 0.08f, 0.61f), hiVisOrange, shader, torso, BevelStyle.Tight, null, 0.45f);
-                CreateBevelPart("PaulReflectStripe2", new Vector3(0f, 0.46f, 0f), new Vector3(0.87f, 0.07f, 0.61f), new Color(0.92f, 0.96f, 1.00f), shader, torso, BevelStyle.Tight, null, 0.55f);
-                CreateBevelPart("PaulCopBadge", new Vector3(0.20f, 0.50f, 0.31f), new Vector3(0.14f, 0.15f, 0.05f), new Color(1.00f, 0.82f, 0.18f), shader, torso, BevelStyle.Tight, null, 0.65f);
-                CreateBevelPart("PaulWalkie", new Vector3(-0.24f, 0.52f, 0.30f), new Vector3(0.11f, 0.16f, 0.09f), bootDark, shader, torso, BevelStyle.Tight);
+                CreateOrganicPart("PaulHiVisVest", OrganicMeshKind.Torso, new Vector3(0f, 0.37f, 0f), new Vector3(0.92f, 0.56f, 0.66f), hiVisLime, shader, torso, null, 0.28f);
+                CreateOrganicPart("PaulReflectStripe1", OrganicMeshKind.Cylinder, new Vector3(0f, 0.22f, 0.01f), new Vector3(0.84f, 0.08f, 0.62f), hiVisOrange, shader, torso, null, 0.45f);
+                CreateOrganicPart("PaulReflectStripe2", OrganicMeshKind.Cylinder, new Vector3(0f, 0.46f, 0.01f), new Vector3(0.90f, 0.07f, 0.65f), new Color(0.92f, 0.96f, 1.00f), shader, torso, null, 0.55f);
+                CreateOrganicPart("PaulCopBadge", OrganicMeshKind.Cylinder, new Vector3(0.20f, 0.50f, 0.33f), new Vector3(0.15f, 0.05f, 0.15f), new Color(1.00f, 0.82f, 0.18f), shader, torso, new Vector3(90f, 0f, 0f), 0.65f);
+                CreateOrganicPart("PaulWalkie", OrganicMeshKind.Capsule, new Vector3(-0.24f, 0.52f, 0.31f), new Vector3(0.11f, 0.18f, 0.10f), bootDark, shader, torso);
             }
             else if (ch != null && ch.id == CharacterId.JanitorLou)
             {
-                // Teal patched coveralls + stitched front pockets + name patch + dangling brass janitor key ring!
+                // Sculpted teal patched coveralls + curved chest bib + name patch + dangling brass janitor key ring!
                 Color patchCol = new Color(0.12f, 0.42f, 0.44f);
                 Color brass = new Color(0.98f, 0.80f, 0.20f);
-                CreateBevelPart("LouCoverallBib", new Vector3(0f, 0.38f, 0.27f), new Vector3(0.62f, 0.56f, 0.08f), Color.Lerp(primary, Color.white, 0.08f), shader, torso, BevelStyle.Chunky);
-                CreateBevelPart("LouPocketL", new Vector3(-0.18f, 0.24f, 0.30f), new Vector3(0.18f, 0.16f, 0.06f), patchCol, shader, torso, BevelStyle.Tight);
-                CreateBevelPart("LouNamePatch", new Vector3(0.18f, 0.50f, 0.30f), new Vector3(0.22f, 0.10f, 0.05f), new Color(0.98f, 0.94f, 0.82f), shader, torso, BevelStyle.Tight);
-                CreateBevelPart("LouKeyRing", new Vector3(0.45f, 0.02f, 0.12f), new Vector3(0.14f, 0.14f, 0.06f), brass, shader, torso, BevelStyle.Head, null, 0.55f);
-                CreateBevelPart("LouKeyDangle1", new Vector3(0.47f, -0.10f, 0.14f), new Vector3(0.06f, 0.16f, 0.04f), brass, shader, torso, BevelStyle.Tight, new Vector3(0f, 0f, -12f), 0.45f);
-                CreateBevelPart("LouKeyDangle2", new Vector3(0.44f, -0.11f, 0.08f), new Vector3(0.05f, 0.14f, 0.04f), steel, shader, torso, BevelStyle.Tight, new Vector3(0f, 0f, 14f));
+                CreateOrganicPart("LouCoverallBib", OrganicMeshKind.Torso, new Vector3(0f, 0.38f, 0.05f), new Vector3(0.80f, 0.60f, 0.58f), Color.Lerp(primary, Color.white, 0.08f), shader, torso);
+                CreateBevelPart("LouPocketL", new Vector3(-0.18f, 0.24f, 0.31f), new Vector3(0.18f, 0.16f, 0.06f), patchCol, shader, torso, BevelStyle.Tight);
+                CreateBevelPart("LouNamePatch", new Vector3(0.18f, 0.50f, 0.31f), new Vector3(0.22f, 0.10f, 0.05f), new Color(0.98f, 0.94f, 0.82f), shader, torso, BevelStyle.Tight);
+                CreateOrganicPart("LouKeyRing", OrganicMeshKind.Cylinder, new Vector3(0.45f, 0.04f, 0.12f), new Vector3(0.15f, 0.05f, 0.15f), brass, shader, torso, new Vector3(0f, 0f, 90f), 0.55f);
+                CreateOrganicPart("LouKeyDangle1", OrganicMeshKind.Capsule, new Vector3(0.47f, -0.09f, 0.14f), new Vector3(0.06f, 0.17f, 0.05f), brass, shader, torso, new Vector3(0f, 0f, -12f), 0.45f);
+                CreateOrganicPart("LouKeyDangle2", OrganicMeshKind.Capsule, new Vector3(0.44f, -0.10f, 0.08f), new Vector3(0.05f, 0.15f, 0.05f), steel, shader, torso, new Vector3(0f, 0f, 14f));
             }
             else if (ch != null && ch.id == CharacterId.NyxGoth)
             {
-                // Spiked choker + black band tee w/ glowing violet skull/band graphic + purple-black striped shoulder bands!
+                // Cylindrical spiked choker + glowing violet chest crest + striped shoulder sleeves!
                 Color bandViolet = new Color(0.74f, 0.22f, 1.00f);
-                CreateBevelPart("NyxChoker", new Vector3(0f, 0.68f, 0f), new Vector3(0.40f, 0.10f, 0.38f), bootDark, shader, torso, BevelStyle.Tight);
-                CreateBevelPart("NyxSpikeF", new Vector3(0f, 0.68f, 0.21f), new Vector3(0.07f, 0.07f, 0.08f), steel, shader, torso, BevelStyle.Head, null, 0.45f);
-                CreateBevelPart("NyxSpikeL", new Vector3(-0.18f, 0.68f, 0.12f), new Vector3(0.06f, 0.06f, 0.07f), steel, shader, torso, BevelStyle.Head, null, 0.45f);
-                CreateBevelPart("NyxSpikeR", new Vector3(0.18f, 0.68f, 0.12f), new Vector3(0.06f, 0.06f, 0.07f), steel, shader, torso, BevelStyle.Head, null, 0.45f);
-                CreateBevelPart("NyxBandLogo", new Vector3(0f, 0.40f, 0.28f), new Vector3(0.44f, 0.30f, 0.05f), bandViolet, shader, torso, BevelStyle.Tight, null, 0.70f);
-                CreateBevelPart("NyxStripeBandL", new Vector3(-0.46f, 0.56f, 0f), new Vector3(0.32f, 0.09f, 0.32f), bootDark, shader, torso, BevelStyle.Tight);
-                CreateBevelPart("NyxStripeBandR", new Vector3(0.46f, 0.56f, 0f), new Vector3(0.32f, 0.09f, 0.32f), bootDark, shader, torso, BevelStyle.Tight);
+                CreateOrganicPart("NyxChoker", OrganicMeshKind.Cylinder, new Vector3(0f, 0.68f, 0f), new Vector3(0.40f, 0.10f, 0.38f), bootDark, shader, torso);
+                CreateOrganicPart("NyxSpikeF", OrganicMeshKind.Head, new Vector3(0f, 0.68f, 0.21f), new Vector3(0.07f, 0.07f, 0.09f), steel, shader, torso, null, 0.45f);
+                CreateOrganicPart("NyxSpikeL", OrganicMeshKind.Head, new Vector3(-0.18f, 0.68f, 0.12f), new Vector3(0.06f, 0.06f, 0.08f), steel, shader, torso, null, 0.45f);
+                CreateOrganicPart("NyxSpikeR", OrganicMeshKind.Head, new Vector3(0.18f, 0.68f, 0.12f), new Vector3(0.06f, 0.06f, 0.08f), steel, shader, torso, null, 0.45f);
+                CreateOrganicPart("NyxBandLogo", OrganicMeshKind.Head, new Vector3(0f, 0.40f, 0.30f), new Vector3(0.42f, 0.28f, 0.08f), bandViolet, shader, torso, null, 0.70f);
+                CreateOrganicPart("NyxStripeBandL", OrganicMeshKind.Cylinder, new Vector3(-0.46f, 0.56f, 0f), new Vector3(0.34f, 0.08f, 0.34f), bootDark, shader, torso);
+                CreateOrganicPart("NyxStripeBandR", OrganicMeshKind.Cylinder, new Vector3(0.46f, 0.56f, 0f), new Vector3(0.34f, 0.08f, 0.34f), bootDark, shader, torso);
             }
             else if (ch != null && ch.id == CharacterId.BoomerBob)
             {
-                // Bright orange reflective utility jacket w/ silver safety stripes + tool belt pouches + demolition pack!
+                // Bright orange reflective utility jacket w/ cylindrical silver safety bands + tool pouches + twin cylindrical demo pack!
                 Color reflectSilver = new Color(0.92f, 0.96f, 1.00f);
                 Color hazardYel = new Color(1.00f, 0.84f, 0.12f);
-                CreateBevelPart("BobReflectBottom", new Vector3(0f, 0.20f, 0f), new Vector3(0.84f, 0.09f, 0.58f), reflectSilver, shader, torso, BevelStyle.Tight, null, 0.50f);
-                CreateBevelPart("BobReflectChest", new Vector3(0f, 0.46f, 0f), new Vector3(0.84f, 0.09f, 0.58f), reflectSilver, shader, torso, BevelStyle.Tight, null, 0.50f);
-                CreateBevelPart("BobToolPouchL", new Vector3(-0.34f, 0.06f, 0.24f), new Vector3(0.20f, 0.18f, 0.14f), new Color(0.48f, 0.28f, 0.12f), shader, torso, BevelStyle.Chunky);
-                CreateBevelPart("BobToolPouchR", new Vector3(0.34f, 0.06f, 0.24f), new Vector3(0.20f, 0.18f, 0.14f), new Color(0.48f, 0.28f, 0.12f), shader, torso, BevelStyle.Chunky);
-                CreateBevelPart("BobDemoPack", new Vector3(0f, 0.38f, -0.35f), new Vector3(0.58f, 0.52f, 0.24f), new Color(0.34f, 0.38f, 0.42f), shader, torso, BevelStyle.Chunky);
-                CreateBevelPart("BobDemoStripe", new Vector3(0f, 0.42f, -0.47f), new Vector3(0.50f, 0.12f, 0.04f), hazardYel, shader, torso, BevelStyle.Tight, null, 0.55f);
+                CreateOrganicPart("BobReflectBottom", OrganicMeshKind.Cylinder, new Vector3(0f, 0.20f, 0.01f), new Vector3(0.84f, 0.09f, 0.62f), reflectSilver, shader, torso, null, 0.50f);
+                CreateOrganicPart("BobReflectChest", OrganicMeshKind.Cylinder, new Vector3(0f, 0.46f, 0.01f), new Vector3(0.90f, 0.09f, 0.64f), reflectSilver, shader, torso, null, 0.50f);
+                CreateOrganicPart("BobToolPouchL", OrganicMeshKind.Capsule, new Vector3(-0.34f, 0.07f, 0.24f), new Vector3(0.20f, 0.20f, 0.16f), new Color(0.48f, 0.28f, 0.12f), shader, torso);
+                CreateOrganicPart("BobToolPouchR", OrganicMeshKind.Capsule, new Vector3(0.34f, 0.07f, 0.24f), new Vector3(0.20f, 0.20f, 0.16f), new Color(0.48f, 0.28f, 0.12f), shader, torso);
+                CreateOrganicPart("BobDemoCanL", OrganicMeshKind.Cylinder, new Vector3(-0.15f, 0.40f, -0.36f), new Vector3(0.24f, 0.52f, 0.24f), new Color(0.34f, 0.38f, 0.42f), shader, torso);
+                CreateOrganicPart("BobDemoCanR", OrganicMeshKind.Cylinder, new Vector3(0.15f, 0.40f, -0.36f), new Vector3(0.24f, 0.52f, 0.24f), new Color(0.34f, 0.38f, 0.42f), shader, torso);
+                CreateOrganicPart("BobDemoBandL", OrganicMeshKind.Cylinder, new Vector3(-0.15f, 0.44f, -0.36f), new Vector3(0.26f, 0.10f, 0.26f), hazardYel, shader, torso, null, 0.55f);
+                CreateOrganicPart("BobDemoBandR", OrganicMeshKind.Cylinder, new Vector3(0.15f, 0.44f, -0.36f), new Vector3(0.26f, 0.10f, 0.26f), hazardYel, shader, torso, null, 0.55f);
             }
 
-            // 4. Oversized Expressive Sculpted Head Pivot (~36% of total body height = Minigore/Zombieville signature!)
+            // 4. Oversized Expressive Organic Sculpted Head Pivot (~36% of total body height — ZERO square head!)
             var headPivot = new GameObject("HeadPivot").transform;
             headPivot.SetParent(torso, false);
             headPivot.localPosition = new Vector3(0f, 0.72f, 0f);
             rig.HeadPivot = headPivot;
 
-            // Main sculpted rounded-pill head (0.72 wide x 0.68 tall x 0.68 deep -> top around y = 1.98u!)
             Color headSkin = (ch != null && ch.id == CharacterId.NyxGoth) ? new Color(0.96f, 0.92f, 0.95f) : skin;
             Color headShadow = (ch != null && ch.id == CharacterId.NyxGoth) ? new Color(0.84f, 0.78f, 0.86f) : skinShadow;
-            CreateBevelPart("HeadSkull", new Vector3(0f, 0.34f, 0f), new Vector3(0.72f, 0.68f, 0.68f), headSkin, shader, headPivot, BevelStyle.Head);
-            // Sculpted rounded ears
-            CreateBevelPart("EarL", new Vector3(-0.37f, 0.32f, -0.02f), new Vector3(0.11f, 0.18f, 0.14f), headShadow, shader, headPivot, BevelStyle.Head);
-            CreateBevelPart("EarR", new Vector3(0.37f, 0.32f, -0.02f), new Vector3(0.11f, 0.18f, 0.14f), headShadow, shader, headPivot, BevelStyle.Head);
-            // Chunky expressive brow ridge & cute rounded nose
-            CreateBevelPart("BrowRidge", new Vector3(0f, 0.46f, 0.31f), new Vector3(0.56f, 0.11f, 0.14f), headShadow, shader, headPivot, BevelStyle.Chunky);
-            CreateBevelPart("Nose", new Vector3(0f, 0.31f, 0.35f), new Vector3(0.14f, 0.13f, 0.12f), headShadow, shader, headPivot, BevelStyle.Head);
-            // Expressive comic eyes (white sclera + deep ink pupils)
-            CreateBevelPart("EyeWhiteL", new Vector3(-0.15f, 0.36f, 0.32f), new Vector3(0.14f, 0.16f, 0.08f), eyeWhite, shader, headPivot, BevelStyle.Head);
-            CreateBevelPart("EyeWhiteR", new Vector3(0.15f, 0.36f, 0.32f), new Vector3(0.14f, 0.16f, 0.08f), eyeWhite, shader, headPivot, BevelStyle.Head);
-            CreateBevelPart("EyePupilL", new Vector3(-0.15f, 0.36f, 0.36f), new Vector3(0.08f, 0.11f, 0.05f), eyeInk, shader, headPivot, BevelStyle.Head);
-            CreateBevelPart("EyePupilR", new Vector3(0.15f, 0.36f, 0.36f), new Vector3(0.08f, 0.11f, 0.05f), eyeInk, shader, headPivot, BevelStyle.Head);
+            CreateOrganicPart("HeadSkull", OrganicMeshKind.Head, new Vector3(0f, 0.35f, 0f), new Vector3(0.76f, 0.72f, 0.72f), headSkin, shader, headPivot);
+            // Smooth sculpted ears
+            CreateOrganicPart("EarL", OrganicMeshKind.Head, new Vector3(-0.37f, 0.33f, -0.02f), new Vector3(0.12f, 0.19f, 0.15f), headShadow, shader, headPivot);
+            CreateOrganicPart("EarR", OrganicMeshKind.Head, new Vector3(0.37f, 0.33f, -0.02f), new Vector3(0.12f, 0.19f, 0.15f), headShadow, shader, headPivot);
+            // Sculpted rounded brow ridge & expressive cartoon nose
+            CreateOrganicPart("BrowRidge", OrganicMeshKind.Capsule, new Vector3(0f, 0.47f, 0.31f), new Vector3(0.12f, 0.56f, 0.14f), headShadow, shader, headPivot, new Vector3(0f, 0f, 90f));
+            CreateOrganicPart("Nose", OrganicMeshKind.Head, new Vector3(0f, 0.31f, 0.36f), new Vector3(0.15f, 0.14f, 0.13f), headShadow, shader, headPivot);
+            // Expressive rounded comic eyes (white sclera + deep ink pupils)
+            CreateOrganicPart("EyeWhiteL", OrganicMeshKind.Head, new Vector3(-0.15f, 0.37f, 0.33f), new Vector3(0.15f, 0.17f, 0.09f), eyeWhite, shader, headPivot);
+            CreateOrganicPart("EyeWhiteR", OrganicMeshKind.Head, new Vector3(0.15f, 0.37f, 0.33f), new Vector3(0.15f, 0.17f, 0.09f), eyeWhite, shader, headPivot);
+            CreateOrganicPart("EyePupilL", OrganicMeshKind.Head, new Vector3(-0.15f, 0.37f, 0.37f), new Vector3(0.085f, 0.115f, 0.06f), eyeInk, shader, headPivot);
+            CreateOrganicPart("EyePupilR", OrganicMeshKind.Head, new Vector3(0.15f, 0.37f, 0.37f), new Vector3(0.085f, 0.115f, 0.06f), eyeInk, shader, headPivot);
 
-            // 5. Signature Character Facial Details & Sculpted Headgear
+            // 5. Signature Character Facial Details & Sculpted Headgear (All 8 Survivors!)
             if (ch != null && ch.id == CharacterId.ChefBuck)
             {
                 Color stacheBrown = new Color(0.26f, 0.16f, 0.10f);
-                // Bushy eyebrows + huge curled handlebar mustache!
-                CreateBevelPart("BuckBrowL", new Vector3(-0.16f, 0.48f, 0.36f), new Vector3(0.18f, 0.07f, 0.07f), stacheBrown, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, -10f));
-                CreateBevelPart("BuckBrowR", new Vector3(0.16f, 0.48f, 0.36f), new Vector3(0.18f, 0.07f, 0.07f), stacheBrown, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, 10f));
-                CreateBevelPart("MustacheCore", new Vector3(0f, 0.21f, 0.36f), new Vector3(0.42f, 0.12f, 0.12f), stacheBrown, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("MustacheCurlL", new Vector3(-0.24f, 0.24f, 0.35f), new Vector3(0.16f, 0.11f, 0.10f), stacheBrown, shader, headPivot, BevelStyle.Head, new Vector3(0f, 0f, -30f));
-                CreateBevelPart("MustacheCurlR", new Vector3(0.24f, 0.24f, 0.35f), new Vector3(0.16f, 0.11f, 0.10f), stacheBrown, shader, headPivot, BevelStyle.Head, new Vector3(0f, 0f, 30f));
-                // Plump crooked white chef toque!
+                CreateOrganicPart("BuckBrowL", OrganicMeshKind.Capsule, new Vector3(-0.16f, 0.49f, 0.37f), new Vector3(0.075f, 0.20f, 0.075f), stacheBrown, shader, headPivot, new Vector3(0f, 0f, 80f));
+                CreateOrganicPart("BuckBrowR", OrganicMeshKind.Capsule, new Vector3(0.16f, 0.49f, 0.37f), new Vector3(0.075f, 0.20f, 0.075f), stacheBrown, shader, headPivot, new Vector3(0f, 0f, 100f));
+                CreateOrganicPart("MustacheCore", OrganicMeshKind.Capsule, new Vector3(0f, 0.21f, 0.37f), new Vector3(0.13f, 0.44f, 0.13f), stacheBrown, shader, headPivot, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("MustacheCurlL", OrganicMeshKind.Head, new Vector3(-0.25f, 0.24f, 0.36f), new Vector3(0.16f, 0.12f, 0.11f), stacheBrown, shader, headPivot, new Vector3(0f, 0f, -30f));
+                CreateOrganicPart("MustacheCurlR", OrganicMeshKind.Head, new Vector3(0.25f, 0.24f, 0.36f), new Vector3(0.16f, 0.12f, 0.11f), stacheBrown, shader, headPivot, new Vector3(0f, 0f, 30f));
                 var toqueRoot = new GameObject("ChefToquePivot").transform;
                 toqueRoot.SetParent(headPivot, false);
                 toqueRoot.localPosition = new Vector3(0.03f, 0.65f, -0.02f);
                 toqueRoot.localRotation = Quaternion.Euler(-4f, 0f, -8f);
-                CreateSmoothPart(PrimitiveType.Cylinder, "ChefToqueBand", new Vector3(0f, 0.10f, 0f), new Vector3(0.66f, 0.14f, 0.66f), Color.white, shader, toqueRoot);
-                CreateBevelPart("ChefToquePuffMain", new Vector3(0f, 0.34f, 0f), new Vector3(0.86f, 0.44f, 0.84f), Color.white, shader, toqueRoot, BevelStyle.Head);
-                CreateBevelPart("ChefToquePuffL", new Vector3(-0.24f, 0.38f, 0.10f), new Vector3(0.46f, 0.36f, 0.46f), Color.white, shader, toqueRoot, BevelStyle.Head);
-                CreateBevelPart("ChefToquePuffR", new Vector3(0.24f, 0.36f, -0.08f), new Vector3(0.44f, 0.34f, 0.44f), Color.white, shader, toqueRoot, BevelStyle.Head);
+                CreateOrganicPart("ChefToqueBand", OrganicMeshKind.Cylinder, new Vector3(0f, 0.11f, 0f), new Vector3(0.66f, 0.24f, 0.66f), Color.white, shader, toqueRoot);
+                CreateOrganicPart("ChefToquePuffMain", OrganicMeshKind.Head, new Vector3(0f, 0.36f, 0f), new Vector3(0.88f, 0.46f, 0.86f), Color.white, shader, toqueRoot);
+                CreateOrganicPart("ChefToquePuffL", OrganicMeshKind.Head, new Vector3(-0.24f, 0.39f, 0.10f), new Vector3(0.48f, 0.38f, 0.48f), Color.white, shader, toqueRoot);
+                CreateOrganicPart("ChefToquePuffR", OrganicMeshKind.Head, new Vector3(0.24f, 0.37f, -0.08f), new Vector3(0.46f, 0.36f, 0.46f), Color.white, shader, toqueRoot);
             }
             else if (ch != null && ch.id == CharacterId.SargeantSlaw)
             {
-                // Square heroic jaw + dark aviator sunglasses + thick navy police cap with gold star!
                 Color navyCap = new Color(0.10f, 0.18f, 0.38f);
-                CreateBevelPart("SlawSquareJaw", new Vector3(0f, 0.12f, 0.08f), new Vector3(0.68f, 0.24f, 0.60f), skin, shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("SlawGrin", new Vector3(0f, 0.16f, 0.37f), new Vector3(0.26f, 0.06f, 0.04f), new Color(0.32f, 0.18f, 0.16f), shader, headPivot, BevelStyle.Tight);
-                CreateBevelPart("AviatorLensL", new Vector3(-0.16f, 0.36f, 0.36f), new Vector3(0.24f, 0.16f, 0.08f), new Color(0.06f, 0.10f, 0.16f), shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("AviatorLensR", new Vector3(0.16f, 0.36f, 0.36f), new Vector3(0.24f, 0.16f, 0.08f), new Color(0.06f, 0.10f, 0.16f), shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("AviatorBridge", new Vector3(0f, 0.40f, 0.37f), new Vector3(0.56f, 0.04f, 0.05f), steel, shader, headPivot, BevelStyle.Tight);
-                // Peaked security cap
-                CreateBevelPart("SecurityCapBand", new Vector3(0f, 0.62f, 0f), new Vector3(0.76f, 0.16f, 0.74f), navyCap, shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("SecurityCapCrown", new Vector3(0f, 0.76f, -0.02f), new Vector3(0.84f, 0.20f, 0.80f), navyCap, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("SecurityCapVisor", new Vector3(0f, 0.56f, 0.40f), new Vector3(0.64f, 0.07f, 0.32f), bootDark, shader, headPivot, BevelStyle.Tight, new Vector3(12f, 0f, 0f));
-                CreateBevelPart("SecurityCapBadge", new Vector3(0f, 0.72f, 0.38f), new Vector3(0.16f, 0.16f, 0.07f), accent, shader, headPivot, BevelStyle.Head, null, 0.75f);
+                CreateOrganicPart("SlawHeroJaw", OrganicMeshKind.Capsule, new Vector3(0f, 0.13f, 0.08f), new Vector3(0.26f, 0.64f, 0.56f), skin, shader, headPivot, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("SlawGrin", OrganicMeshKind.Capsule, new Vector3(0f, 0.16f, 0.38f), new Vector3(0.06f, 0.26f, 0.05f), new Color(0.32f, 0.18f, 0.16f), shader, headPivot, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("AviatorLensL", OrganicMeshKind.Head, new Vector3(-0.16f, 0.37f, 0.37f), new Vector3(0.24f, 0.17f, 0.09f), new Color(0.06f, 0.10f, 0.16f), shader, headPivot);
+                CreateOrganicPart("AviatorLensR", OrganicMeshKind.Head, new Vector3(0.16f, 0.37f, 0.37f), new Vector3(0.24f, 0.17f, 0.09f), new Color(0.06f, 0.10f, 0.16f), shader, headPivot);
+                CreateOrganicPart("AviatorBridge", OrganicMeshKind.Capsule, new Vector3(0f, 0.41f, 0.38f), new Vector3(0.04f, 0.56f, 0.05f), steel, shader, headPivot, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("SecurityCapBand", OrganicMeshKind.Cylinder, new Vector3(0f, 0.62f, 0f), new Vector3(0.76f, 0.16f, 0.74f), navyCap, shader, headPivot);
+                CreateOrganicPart("SecurityCapCrown", OrganicMeshKind.Head, new Vector3(0f, 0.76f, -0.02f), new Vector3(0.86f, 0.24f, 0.82f), navyCap, shader, headPivot);
+                CreateOrganicPart("SecurityCapVisor", OrganicMeshKind.Boot, new Vector3(0f, 0.56f, 0.36f), new Vector3(0.64f, 0.08f, 0.38f), bootDark, shader, headPivot, new Vector3(12f, 0f, 0f));
+                CreateOrganicPart("SecurityCapBadge", OrganicMeshKind.Cylinder, new Vector3(0f, 0.72f, 0.39f), new Vector3(0.16f, 0.06f, 0.16f), accent, shader, headPivot, new Vector3(90f, 0f, 0f), 0.75f);
             }
             else if (ch != null && ch.id == CharacterId.VexSixShooter)
             {
-                // Spiky stylized hair + cheek band-aid + glowing retro arcade visor + backwards snapback cap!
                 Color hairDark = new Color(0.16f, 0.12f, 0.24f);
-                CreateBevelPart("VexBandAid", new Vector3(0.22f, 0.23f, 0.35f), new Vector3(0.16f, 0.06f, 0.04f), new Color(0.98f, 0.93f, 0.84f), shader, headPivot, BevelStyle.Tight, new Vector3(0f, 0f, -18f));
-                CreateBevelPart("VexSmirk", new Vector3(0.03f, 0.16f, 0.35f), new Vector3(0.20f, 0.05f, 0.04f), eyeInk, shader, headPivot, BevelStyle.Tight, new Vector3(0f, 0f, 8f));
-                CreateBevelPart("VexArcadeVisor", new Vector3(0f, 0.38f, 0.35f), new Vector3(0.62f, 0.16f, 0.12f), accent, shader, headPivot, BevelStyle.Chunky, null, 0.90f);
-                // Spiky hair bangs sticking out the front
-                CreateBevelPart("VexSpikeL", new Vector3(-0.18f, 0.58f, 0.30f), new Vector3(0.16f, 0.22f, 0.18f), hairDark, shader, headPivot, BevelStyle.Chunky, new Vector3(28f, 0f, 18f));
-                CreateBevelPart("VexSpikeM", new Vector3(0f, 0.62f, 0.33f), new Vector3(0.18f, 0.24f, 0.18f), hairDark, shader, headPivot, BevelStyle.Chunky, new Vector3(34f, 0f, -4f));
-                CreateBevelPart("VexSpikeR", new Vector3(0.18f, 0.57f, 0.30f), new Vector3(0.16f, 0.20f, 0.18f), hairDark, shader, headPivot, BevelStyle.Chunky, new Vector3(26f, 0f, -20f));
-                // Backwards snapback cap
-                CreateBevelPart("VexCapDome", new Vector3(0f, 0.66f, -0.04f), new Vector3(0.76f, 0.32f, 0.74f), primary, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("VexCapBackBrim", new Vector3(0f, 0.56f, -0.44f), new Vector3(0.56f, 0.07f, 0.34f), accent, shader, headPivot, BevelStyle.Tight, new Vector3(-10f, 0f, 0f));
+                CreateBevelPart("VexBandAid", new Vector3(0.22f, 0.23f, 0.36f), new Vector3(0.16f, 0.06f, 0.04f), new Color(0.98f, 0.93f, 0.84f), shader, headPivot, BevelStyle.Tight, new Vector3(0f, 0f, -18f));
+                CreateOrganicPart("VexSmirk", OrganicMeshKind.Capsule, new Vector3(0.03f, 0.16f, 0.36f), new Vector3(0.05f, 0.20f, 0.05f), eyeInk, shader, headPivot, new Vector3(0f, 0f, 98f));
+                CreateOrganicPart("VexArcadeVisor", OrganicMeshKind.Capsule, new Vector3(0f, 0.38f, 0.35f), new Vector3(0.17f, 0.64f, 0.16f), accent, shader, headPivot, new Vector3(0f, 0f, 90f), 0.90f);
+                CreateOrganicPart("VexSpikeL", OrganicMeshKind.Capsule, new Vector3(-0.18f, 0.58f, 0.30f), new Vector3(0.16f, 0.24f, 0.16f), hairDark, shader, headPivot, new Vector3(28f, 0f, 18f));
+                CreateOrganicPart("VexSpikeM", OrganicMeshKind.Capsule, new Vector3(0f, 0.62f, 0.33f), new Vector3(0.18f, 0.26f, 0.18f), hairDark, shader, headPivot, new Vector3(34f, 0f, -4f));
+                CreateOrganicPart("VexSpikeR", OrganicMeshKind.Capsule, new Vector3(0.18f, 0.57f, 0.30f), new Vector3(0.16f, 0.22f, 0.16f), hairDark, shader, headPivot, new Vector3(26f, 0f, -20f));
+                CreateOrganicPart("VexCapDome", OrganicMeshKind.Head, new Vector3(0f, 0.66f, -0.04f), new Vector3(0.78f, 0.34f, 0.76f), primary, shader, headPivot);
+                CreateOrganicPart("VexCapBackBrim", OrganicMeshKind.Boot, new Vector3(0f, 0.56f, -0.40f), new Vector3(0.56f, 0.08f, 0.38f), accent, shader, headPivot, new Vector3(-10f, 180f, 0f));
             }
             else if (ch != null && ch.id == CharacterId.OfficerPaul)
             {
-                // Blue safety helmet w/ yellow safety visor + bushy brown handlebar mustache!
                 Color helmetBlue = new Color(0.16f, 0.42f, 0.86f);
                 Color stacheBrown = new Color(0.34f, 0.20f, 0.10f);
-                CreateBevelPart("PaulStacheCore", new Vector3(0f, 0.21f, 0.36f), new Vector3(0.46f, 0.13f, 0.12f), stacheBrown, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("PaulStacheL", new Vector3(-0.26f, 0.18f, 0.35f), new Vector3(0.15f, 0.13f, 0.10f), stacheBrown, shader, headPivot, BevelStyle.Head, new Vector3(0f, 0f, 26f));
-                CreateBevelPart("PaulStacheR", new Vector3(0.26f, 0.18f, 0.35f), new Vector3(0.15f, 0.13f, 0.10f), stacheBrown, shader, headPivot, BevelStyle.Head, new Vector3(0f, 0f, -26f));
-                CreateBevelPart("PaulHelmetDome", new Vector3(0f, 0.64f, -0.02f), new Vector3(0.84f, 0.40f, 0.82f), helmetBlue, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("PaulHelmetStripe", new Vector3(0f, 0.78f, -0.02f), new Vector3(0.14f, 0.16f, 0.84f), accent, shader, headPivot, BevelStyle.Tight, null, 0.50f);
-                CreateBevelPart("PaulYellowVisor", new Vector3(0f, 0.44f, 0.39f), new Vector3(0.68f, 0.22f, 0.14f), new Color(1.00f, 0.88f, 0.18f), shader, headPivot, BevelStyle.Chunky, new Vector3(8f, 0f, 0f), 0.70f);
-                CreateBevelPart("PaulChinStrap", new Vector3(0f, 0.04f, 0.20f), new Vector3(0.54f, 0.06f, 0.10f), bootDark, shader, headPivot, BevelStyle.Tight);
+                CreateOrganicPart("PaulStacheCore", OrganicMeshKind.Capsule, new Vector3(0f, 0.21f, 0.37f), new Vector3(0.14f, 0.48f, 0.13f), stacheBrown, shader, headPivot, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("PaulStacheL", OrganicMeshKind.Head, new Vector3(-0.26f, 0.18f, 0.36f), new Vector3(0.16f, 0.14f, 0.11f), stacheBrown, shader, headPivot, new Vector3(0f, 0f, 26f));
+                CreateOrganicPart("PaulStacheR", OrganicMeshKind.Head, new Vector3(0.26f, 0.18f, 0.36f), new Vector3(0.16f, 0.14f, 0.11f), stacheBrown, shader, headPivot, new Vector3(0f, 0f, -26f));
+                CreateOrganicPart("PaulHelmetDome", OrganicMeshKind.Head, new Vector3(0f, 0.64f, -0.02f), new Vector3(0.86f, 0.44f, 0.84f), helmetBlue, shader, headPivot);
+                CreateOrganicPart("PaulHelmetStripe", OrganicMeshKind.Capsule, new Vector3(0f, 0.80f, -0.02f), new Vector3(0.14f, 0.82f, 0.14f), accent, shader, headPivot, new Vector3(90f, 0f, 0f), 0.50f);
+                CreateOrganicPart("PaulYellowVisor", OrganicMeshKind.Capsule, new Vector3(0f, 0.44f, 0.39f), new Vector3(0.22f, 0.70f, 0.16f), new Color(1.00f, 0.88f, 0.18f), shader, headPivot, new Vector3(8f, 0f, 90f), 0.70f);
+                CreateOrganicPart("PaulChinStrap", OrganicMeshKind.Capsule, new Vector3(0f, 0.04f, 0.20f), new Vector3(0.07f, 0.56f, 0.10f), bootDark, shader, headPivot, new Vector3(0f, 0f, 90f));
             }
             else if (ch != null && ch.id == CharacterId.JanitorLou)
             {
-                // Crooked flat gray cap + bushy gray eyebrows + scruffy gray stubble!
                 Color grayHair = new Color(0.56f, 0.58f, 0.62f);
                 Color capGray = new Color(0.42f, 0.45f, 0.50f);
-                CreateBevelPart("LouBrowL", new Vector3(-0.16f, 0.48f, 0.36f), new Vector3(0.21f, 0.08f, 0.08f), grayHair, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, -8f));
-                CreateBevelPart("LouBrowR", new Vector3(0.16f, 0.48f, 0.36f), new Vector3(0.21f, 0.08f, 0.08f), grayHair, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, 8f));
-                CreateBevelPart("LouStache", new Vector3(0f, 0.20f, 0.36f), new Vector3(0.36f, 0.10f, 0.09f), grayHair, shader, headPivot, BevelStyle.Head);
+                CreateOrganicPart("LouBrowL", OrganicMeshKind.Capsule, new Vector3(-0.16f, 0.49f, 0.37f), new Vector3(0.085f, 0.22f, 0.085f), grayHair, shader, headPivot, new Vector3(0f, 0f, 82f));
+                CreateOrganicPart("LouBrowR", OrganicMeshKind.Capsule, new Vector3(0.16f, 0.49f, 0.37f), new Vector3(0.085f, 0.22f, 0.085f), grayHair, shader, headPivot, new Vector3(0f, 0f, 98f));
+                CreateOrganicPart("LouStache", OrganicMeshKind.Capsule, new Vector3(0f, 0.20f, 0.37f), new Vector3(0.11f, 0.38f, 0.10f), grayHair, shader, headPivot, new Vector3(0f, 0f, 90f));
                 var capPivot = new GameObject("LouFlatCapPivot").transform;
                 capPivot.SetParent(headPivot, false);
                 capPivot.localPosition = new Vector3(0.03f, 0.62f, 0f);
                 capPivot.localRotation = Quaternion.Euler(4f, 0f, -9f);
-                CreateBevelPart("LouCapCrown", new Vector3(0f, 0.08f, -0.02f), new Vector3(0.80f, 0.22f, 0.80f), capGray, shader, capPivot, BevelStyle.Head);
-                CreateBevelPart("LouCapBrim", new Vector3(0f, -0.02f, 0.40f), new Vector3(0.62f, 0.06f, 0.30f), Color.Lerp(capGray, Color.black, 0.25f), shader, capPivot, BevelStyle.Tight, new Vector3(12f, 0f, 0f));
+                CreateOrganicPart("LouCapCrown", OrganicMeshKind.Head, new Vector3(0f, 0.08f, -0.02f), new Vector3(0.82f, 0.24f, 0.82f), capGray, shader, capPivot);
+                CreateOrganicPart("LouCapBrim", OrganicMeshKind.Boot, new Vector3(0f, -0.02f, 0.36f), new Vector3(0.62f, 0.07f, 0.34f), Color.Lerp(capGray, Color.black, 0.25f), shader, capPivot, new Vector3(12f, 0f, 0f));
             }
             else if (ch != null && ch.id == CharacterId.NyxGoth)
             {
-                // Swooping black-and-violet hair + dark eyeliner + dark lipstick!
                 Color hairBlk = new Color(0.08f, 0.07f, 0.12f);
                 Color hairVio = new Color(0.66f, 0.18f, 0.96f);
-                CreateBevelPart("NyxLip", new Vector3(0f, 0.15f, 0.35f), new Vector3(0.16f, 0.05f, 0.04f), new Color(0.22f, 0.06f, 0.28f), shader, headPivot, BevelStyle.Tight);
-                CreateBevelPart("NyxHairTop", new Vector3(0f, 0.64f, -0.04f), new Vector3(0.80f, 0.30f, 0.78f), hairBlk, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("NyxHairBack", new Vector3(0f, 0.36f, -0.34f), new Vector3(0.76f, 0.56f, 0.22f), hairBlk, shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("NyxSwoopBang", new Vector3(-0.14f, 0.48f, 0.34f), new Vector3(0.46f, 0.26f, 0.18f), hairBlk, shader, headPivot, BevelStyle.Chunky, new Vector3(10f, 0f, -24f));
-                CreateBevelPart("NyxVioletStreak", new Vector3(-0.22f, 0.44f, 0.37f), new Vector3(0.16f, 0.24f, 0.12f), hairVio, shader, headPivot, BevelStyle.Chunky, new Vector3(12f, 0f, -26f), 0.75f);
-                CreateBevelPart("NyxSideLockL", new Vector3(-0.36f, 0.24f, 0.12f), new Vector3(0.14f, 0.40f, 0.24f), hairBlk, shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("NyxSideLockR", new Vector3(0.36f, 0.24f, 0.12f), new Vector3(0.14f, 0.40f, 0.24f), hairVio, shader, headPivot, BevelStyle.Chunky, null, 0.45f);
+                CreateOrganicPart("NyxLip", OrganicMeshKind.Capsule, new Vector3(0f, 0.15f, 0.36f), new Vector3(0.055f, 0.17f, 0.05f), new Color(0.22f, 0.06f, 0.28f), shader, headPivot, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("NyxHairTop", OrganicMeshKind.Head, new Vector3(0f, 0.64f, -0.04f), new Vector3(0.84f, 0.34f, 0.82f), hairBlk, shader, headPivot);
+                CreateOrganicPart("NyxHairBack", OrganicMeshKind.Capsule, new Vector3(0f, 0.34f, -0.32f), new Vector3(0.76f, 0.62f, 0.28f), hairBlk, shader, headPivot);
+                CreateOrganicPart("NyxSwoopBang", OrganicMeshKind.Capsule, new Vector3(-0.14f, 0.48f, 0.33f), new Vector3(0.26f, 0.48f, 0.19f), hairBlk, shader, headPivot, new Vector3(10f, 0f, 66f));
+                CreateOrganicPart("NyxVioletStreak", OrganicMeshKind.Capsule, new Vector3(-0.22f, 0.44f, 0.37f), new Vector3(0.15f, 0.28f, 0.13f), hairVio, shader, headPivot, new Vector3(12f, 0f, -26f), 0.75f);
+                CreateOrganicPart("NyxSideLockL", OrganicMeshKind.Capsule, new Vector3(-0.37f, 0.24f, 0.10f), new Vector3(0.16f, 0.44f, 0.24f), hairBlk, shader, headPivot);
+                CreateOrganicPart("NyxSideLockR", OrganicMeshKind.Capsule, new Vector3(0.37f, 0.24f, 0.10f), new Vector3(0.16f, 0.44f, 0.24f), hairVio, shader, headPivot, null, 0.45f);
             }
             else if (ch != null && ch.id == CharacterId.BoomerBob)
             {
-                // Dented yellow hard hat w/ safety goggles + wild fiery orange beard & brows!
                 Color fieryBeard = new Color(0.92f, 0.36f, 0.08f);
                 Color hardHatYel = new Color(1.00f, 0.84f, 0.10f);
-                CreateBevelPart("BobBrowL", new Vector3(-0.16f, 0.48f, 0.36f), new Vector3(0.22f, 0.08f, 0.08f), fieryBeard, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, -14f));
-                CreateBevelPart("BobBrowR", new Vector3(0.16f, 0.48f, 0.36f), new Vector3(0.22f, 0.08f, 0.08f), fieryBeard, shader, headPivot, BevelStyle.Chunky, new Vector3(0f, 0f, 14f));
-                // Wild chunky fiery orange beard!
-                CreateBevelPart("BobBeardMain", new Vector3(0f, 0.10f, 0.26f), new Vector3(0.68f, 0.34f, 0.34f), fieryBeard, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("BobBeardPoint", new Vector3(0f, -0.06f, 0.32f), new Vector3(0.42f, 0.22f, 0.22f), Color.Lerp(fieryBeard, Color.yellow, 0.15f), shader, headPivot, BevelStyle.Head);
-                // Dented yellow hard hat + safety goggles on front!
-                CreateBevelPart("BobHardHatBrim", new Vector3(0f, 0.58f, 0.04f), new Vector3(0.88f, 0.08f, 0.90f), hardHatYel, shader, headPivot, BevelStyle.Tight);
-                CreateBevelPart("BobHardHatDome", new Vector3(0f, 0.74f, -0.02f), new Vector3(0.80f, 0.34f, 0.78f), hardHatYel, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("BobHardHatRidge", new Vector3(0f, 0.90f, -0.02f), new Vector3(0.16f, 0.10f, 0.72f), hardHatYel, shader, headPivot, BevelStyle.Tight);
-                CreateBevelPart("BobGoggleL", new Vector3(-0.18f, 0.67f, 0.38f), new Vector3(0.20f, 0.15f, 0.12f), new Color(0.28f, 0.90f, 1.00f), shader, headPivot, BevelStyle.Head, null, 0.70f);
-                CreateBevelPart("BobGoggleR", new Vector3(0.18f, 0.67f, 0.38f), new Vector3(0.20f, 0.15f, 0.12f), new Color(0.28f, 0.90f, 1.00f), shader, headPivot, BevelStyle.Head, null, 0.70f);
-                CreateBevelPart("BobGoggleStrap", new Vector3(0f, 0.67f, 0f), new Vector3(0.84f, 0.06f, 0.80f), bootDark, shader, headPivot, BevelStyle.Tight);
+                CreateOrganicPart("BobBrowL", OrganicMeshKind.Capsule, new Vector3(-0.16f, 0.49f, 0.37f), new Vector3(0.085f, 0.23f, 0.085f), fieryBeard, shader, headPivot, new Vector3(0f, 0f, 76f));
+                CreateOrganicPart("BobBrowR", OrganicMeshKind.Capsule, new Vector3(0.16f, 0.49f, 0.37f), new Vector3(0.085f, 0.23f, 0.085f), fieryBeard, shader, headPivot, new Vector3(0f, 0f, 104f));
+                CreateOrganicPart("BobBeardMain", OrganicMeshKind.Head, new Vector3(0f, 0.11f, 0.26f), new Vector3(0.70f, 0.38f, 0.38f), fieryBeard, shader, headPivot);
+                CreateOrganicPart("BobBeardPoint", OrganicMeshKind.Head, new Vector3(0f, -0.06f, 0.32f), new Vector3(0.44f, 0.24f, 0.24f), Color.Lerp(fieryBeard, Color.yellow, 0.15f), shader, headPivot);
+                CreateOrganicPart("BobHardHatBrim", OrganicMeshKind.Cylinder, new Vector3(0f, 0.58f, 0.04f), new Vector3(0.90f, 0.08f, 0.92f), hardHatYel, shader, headPivot);
+                CreateOrganicPart("BobHardHatDome", OrganicMeshKind.Head, new Vector3(0f, 0.74f, -0.02f), new Vector3(0.82f, 0.38f, 0.80f), hardHatYel, shader, headPivot);
+                CreateOrganicPart("BobHardHatRidge", OrganicMeshKind.Capsule, new Vector3(0f, 0.90f, -0.02f), new Vector3(0.16f, 0.70f, 0.12f), hardHatYel, shader, headPivot, new Vector3(90f, 0f, 0f));
+                CreateCylinderAlongZ("BobGoggleL", new Vector3(-0.18f, 0.67f, 0.39f), 0.20f, 0.16f, 0.12f, new Color(0.28f, 0.90f, 1.00f), shader, headPivot, 0.70f);
+                CreateCylinderAlongZ("BobGoggleR", new Vector3(0.18f, 0.67f, 0.39f), 0.20f, 0.16f, 0.12f, new Color(0.28f, 0.90f, 1.00f), shader, headPivot, 0.70f);
+                CreateOrganicPart("BobGoggleStrap", OrganicMeshKind.Cylinder, new Vector3(0f, 0.67f, 0f), new Vector3(0.84f, 0.06f, 0.82f), bootDark, shader, headPivot);
             }
             else
             {
-                // Skater Tina: chunky knit yellow beanie + folded cuff + pom-pom + punk headphones + side bangs!
+                // Skater Tina: sculpted knit yellow beanie + folded cuff + pom-pom + punk headphones + side bangs!
                 Color hairCol = new Color(0.18f, 0.10f, 0.22f);
                 Color beanieCuff = Color.Lerp(accent, new Color(0.95f, 0.72f, 0.08f), 0.5f);
-                CreateBevelPart("TinaMouth", new Vector3(0f, 0.16f, 0.35f), new Vector3(0.18f, 0.05f, 0.04f), new Color(0.76f, 0.22f, 0.38f), shader, headPivot, BevelStyle.Tight);
-                CreateBevelPart("TinaHairL", new Vector3(-0.34f, 0.26f, 0.14f), new Vector3(0.14f, 0.34f, 0.22f), hairCol, shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("TinaHairR", new Vector3(0.34f, 0.26f, 0.14f), new Vector3(0.14f, 0.34f, 0.22f), hairCol, shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("TinaBeanieCuff", new Vector3(0f, 0.58f, -0.01f), new Vector3(0.78f, 0.18f, 0.76f), beanieCuff, shader, headPivot, BevelStyle.Chunky);
-                CreateBevelPart("TinaBeanieDome", new Vector3(0f, 0.74f, -0.04f), new Vector3(0.74f, 0.34f, 0.74f), accent, shader, headPivot, BevelStyle.Head, new Vector3(-8f, 0f, 0f));
-                CreateBevelPart("TinaBeaniePom", new Vector3(0f, 0.94f, -0.08f), new Vector3(0.24f, 0.22f, 0.24f), Color.white, shader, headPivot, BevelStyle.Head);
-                // Chunky punk headphones
-                CreateBevelPart("TinaEarCupL", new Vector3(-0.42f, 0.34f, 0f), new Vector3(0.16f, 0.26f, 0.26f), primary, shader, headPivot, BevelStyle.Head);
-                CreateBevelPart("TinaEarCupR", new Vector3(0.42f, 0.34f, 0f), new Vector3(0.16f, 0.26f, 0.26f), primary, shader, headPivot, BevelStyle.Head);
+                CreateOrganicPart("TinaMouth", OrganicMeshKind.Capsule, new Vector3(0f, 0.16f, 0.36f), new Vector3(0.055f, 0.18f, 0.05f), new Color(0.76f, 0.22f, 0.38f), shader, headPivot, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("TinaHairL", OrganicMeshKind.Capsule, new Vector3(-0.35f, 0.26f, 0.12f), new Vector3(0.16f, 0.38f, 0.22f), hairCol, shader, headPivot);
+                CreateOrganicPart("TinaHairR", OrganicMeshKind.Capsule, new Vector3(0.35f, 0.26f, 0.12f), new Vector3(0.16f, 0.38f, 0.22f), hairCol, shader, headPivot);
+                CreateOrganicPart("TinaBeanieCuff", OrganicMeshKind.Cylinder, new Vector3(0f, 0.58f, -0.01f), new Vector3(0.80f, 0.18f, 0.78f), beanieCuff, shader, headPivot);
+                CreateOrganicPart("TinaBeanieDome", OrganicMeshKind.Head, new Vector3(0f, 0.75f, -0.04f), new Vector3(0.76f, 0.38f, 0.76f), accent, shader, headPivot, new Vector3(-8f, 0f, 0f));
+                CreateOrganicPart("TinaBeaniePom", OrganicMeshKind.Head, new Vector3(0f, 0.96f, -0.08f), new Vector3(0.26f, 0.24f, 0.26f), Color.white, shader, headPivot);
+                CreateOrganicPart("TinaEarCupL", OrganicMeshKind.Cylinder, new Vector3(-0.42f, 0.34f, 0f), new Vector3(0.26f, 0.15f, 0.26f), primary, shader, headPivot, new Vector3(0f, 0f, 90f));
+                CreateOrganicPart("TinaEarCupR", OrganicMeshKind.Cylinder, new Vector3(0.42f, 0.34f, 0f), new Vector3(0.26f, 0.15f, 0.26f), primary, shader, headPivot, new Vector3(0f, 0f, 90f));
             }
 
             return root;
@@ -805,6 +858,7 @@ namespace LetThemEat.Player
             BuildSurvivorBodyVisual(ch, _visualRoot, out bool usedCC0, out _rig);
             IsUsingCC0Model = usedCC0;
             IsUsingChunkyBevelRig = true;
+            IsUsingOrganicSculptedRig = true;
         }
 
         private int ComputeRigSignature()
@@ -844,6 +898,9 @@ namespace LetThemEat.Player
                 _muzzleFlashes[i] = null;
                 _muzzleFlashRenderers[i] = null;
                 _muzzleFlashTimers[i] = 0f;
+                _armRecoilYaw[i] = 0f;
+                _armAltShotParity[i] = 0;
+                _armLiveAccents[i] = null;
             }
 
             var shader = ResolveToonShader();
@@ -882,293 +939,326 @@ namespace LetThemEat.Player
                 _armBaseLocalPos[armIndex] = shoulderPos;
                 _armRecoilOffsets[armIndex] = 0f;
                 _armRecoilPitch[armIndex] = 0f;
+                _armRecoilYaw[armIndex] = 0f;
             }
 
             if (weapon == null)
             {
-                // Chunky beveled free arm swinging dynamically at side during run/idle
-                CreateBevelPart("IdleUpperArm", new Vector3(0f, -0.15f, 0f), new Vector3(0.24f, 0.34f, 0.24f), sleeveCol, shader, armPivot, BevelStyle.Chunky);
-                CreateBevelPart("IdleHand", new Vector3(0f, -0.36f, 0.03f), new Vector3(0.22f, 0.21f, 0.22f), skinCol, shader, armPivot, BevelStyle.Head);
+                // Smooth two-segment organic free arm swinging dynamically at side during run/idle
+                CreateOrganicPart("IdleUpperArm", OrganicMeshKind.Capsule, new Vector3(0f, -0.12f, 0f), new Vector3(0.24f, 0.28f, 0.24f), sleeveCol, shader, armPivot);
+                CreateOrganicPart("IdleForearm", OrganicMeshKind.Capsule, new Vector3(0f, -0.29f, 0.04f), new Vector3(0.20f, 0.24f, 0.20f), skinCol, shader, armPivot, new Vector3(-14f, 0f, 0f));
+                CreateOrganicPart("IdleHand", OrganicMeshKind.Head, new Vector3(0f, -0.40f, 0.07f), new Vector3(0.21f, 0.19f, 0.21f), skinCol, shader, armPivot);
                 return;
             }
 
             if (isGutArm)
             {
-                // Hilarious chunky 3rd arm sprouting straight forward out of the belly!
-                CreateBevelPart("GutSleeve", new Vector3(0f, 0f, 0.13f), new Vector3(0.24f, 0.24f, 0.30f), sleeveCol, shader, armPivot, BevelStyle.Chunky);
-                CreateBevelPart("GutForearm", new Vector3(0f, 0f, 0.34f), new Vector3(0.21f, 0.21f, 0.26f), skinCol, shader, armPivot, BevelStyle.Chunky);
+                // Smooth sculpted 3rd belly arm sprouting forward!
+                CreateOrganicPart("GutSleeve", OrganicMeshKind.Capsule, new Vector3(0f, 0f, 0.14f), new Vector3(0.24f, 0.30f, 0.24f), sleeveCol, shader, armPivot, new Vector3(90f, 0f, 0f));
+                CreateOrganicPart("GutForearm", OrganicMeshKind.Capsule, new Vector3(0f, 0f, 0.34f), new Vector3(0.20f, 0.26f, 0.20f), skinCol, shader, armPivot, new Vector3(90f, 0f, 0f));
+                CreateOrganicPart("GutFist", OrganicMeshKind.Head, new Vector3(0f, 0f, 0.45f), new Vector3(0.20f, 0.20f, 0.19f), skinCol, shader, armPivot);
             }
             else
             {
-                // Beefy extended shooting arm aiming forward (+Z)
-                CreateBevelPart("ShoulderSleeve", new Vector3(0f, 0.02f, 0.11f), new Vector3(0.26f, 0.26f, 0.32f), sleeveCol, shader, armPivot, BevelStyle.Chunky);
-                CreateBevelPart("Forearm", new Vector3(0f, -0.01f, 0.32f), new Vector3(0.22f, 0.22f, 0.26f), skinCol, shader, armPivot, BevelStyle.Chunky);
-                CreateBevelPart("ChunkyFist", new Vector3(0f, -0.01f, 0.45f), new Vector3(0.21f, 0.21f, 0.20f), skinCol, shader, armPivot, BevelStyle.Head);
+                // Smooth two-segment sculpted shooting arm aiming forward (+Z)
+                CreateOrganicPart("ShoulderSleeve", OrganicMeshKind.Capsule, new Vector3(0f, 0.02f, 0.12f), new Vector3(0.26f, 0.32f, 0.26f), sleeveCol, shader, armPivot, new Vector3(88f, 0f, 0f));
+                CreateOrganicPart("Forearm", OrganicMeshKind.Capsule, new Vector3(0f, -0.01f, 0.33f), new Vector3(0.21f, 0.27f, 0.21f), skinCol, shader, armPivot, new Vector3(92f, 0f, 0f));
+                CreateOrganicPart("ChunkyFist", OrganicMeshKind.Head, new Vector3(0f, -0.01f, 0.46f), new Vector3(0.21f, 0.20f, 0.20f), skinCol, shader, armPivot);
             }
 
             var handMount = new GameObject("HandWeaponMount").transform;
             handMount.SetParent(armPivot, false);
             handMount.localPosition = new Vector3(0f, 0.02f, 0.48f);
 
-            float barrelTipZ = BuildWeaponModel(weapon.Data.id, weapon.IsHackJob, handMount, shader);
+            float barrelTipZ = BuildWeaponModel(weapon.Data.id, weapon.IsHackJob, handMount, shader, armIndex);
 
             var tip = new GameObject("BarrelTip").transform;
             tip.SetParent(handMount, false);
             tip.localPosition = new Vector3(0f, 0.02f, barrelTipZ);
             _barrelTips[armIndex] = tip;
 
-            // Chunky 3D cartoon muzzle flash starburst (3 crossed spiky star rays + hot white core)
+            // Chunky 3D cartoon muzzle flash starburst (3 crossed spiky star rays + glowing core)
             Color flashCol = weapon.IsHackJob ? weapon.ActiveColor : new Color(1.00f, 0.78f, 0.16f);
             var flashRoot = new GameObject("MuzzleFlashStarburst").transform;
             flashRoot.SetParent(handMount, false);
             flashRoot.localPosition = new Vector3(0f, 0.02f, barrelTipZ + 0.14f);
-            var rayA = CreatePart("FlashRayA", Vector3.zero, new Vector3(0.46f, 0.12f, 0.12f), flashCol, shader, flashRoot, 1.85f);
-            var rayB = CreatePart("FlashRayB", Vector3.zero, new Vector3(0.12f, 0.46f, 0.12f), flashCol, shader, flashRoot, 1.85f);
-            var rayC = CreatePart("FlashRayC", new Vector3(0f, 0f, 0.08f), new Vector3(0.16f, 0.16f, 0.48f), flashCol, shader, flashRoot, 1.85f);
-            rayA.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
-            rayB.transform.localRotation = Quaternion.Euler(0f, 0f, 22f);
-            CreatePart("FlashCore", Vector3.zero, new Vector3(0.22f, 0.22f, 0.22f), new Color(1.00f, 0.98f, 0.86f), shader, flashRoot, 2.20f);
+            var rayA = CreateOrganicPart("FlashRayA", OrganicMeshKind.Capsule, Vector3.zero, new Vector3(0.11f, 0.48f, 0.11f), flashCol, shader, flashRoot, new Vector3(0f, 0f, 68f), 1.85f, castShadows: false);
+            var rayB = CreateOrganicPart("FlashRayB", OrganicMeshKind.Capsule, Vector3.zero, new Vector3(0.11f, 0.48f, 0.11f), flashCol, shader, flashRoot, new Vector3(0f, 0f, -22f), 1.85f, castShadows: false);
+            var rayC = CreateOrganicPart("FlashRayC", OrganicMeshKind.Capsule, new Vector3(0f, 0f, 0.10f), new Vector3(0.16f, 0.50f, 0.16f), flashCol, shader, flashRoot, new Vector3(90f, 0f, 0f), 1.85f, castShadows: false);
+            CreateOrganicPart("FlashCore", OrganicMeshKind.Head, Vector3.zero, new Vector3(0.24f, 0.24f, 0.24f), new Color(1.00f, 0.98f, 0.86f), shader, flashRoot, null, 2.20f, castShadows: false);
 
             _muzzleFlashes[armIndex] = flashRoot;
             _muzzleFlashRenderers[armIndex] = rayC.GetComponent<MeshRenderer>();
             flashRoot.gameObject.SetActive(false);
         }
 
-        private bool TryBuildCC0WeaponPrefab(WeaponId id, bool isHackJob, Transform handMount, Shader shader, out float barrelTipZ)
+        private float BuildWeaponModel(WeaponId id, bool isHackJob, Transform handMount, Shader shader, int armIndex = -1)
         {
-            barrelTipZ = 0.78f;
             string weaponPath = ResolveWeaponModelPath(id);
-            if (string.IsNullOrEmpty(weaponPath)) return false;
-
-            GameObject prefab = Resources.Load<GameObject>(weaponPath);
-            if (prefab == null) return false;
-
-            var inst = Object.Instantiate(prefab, handMount, false);
-            inst.name = $"CC0_{prefab.name}";
-            inst.transform.localPosition = Vector3.zero;
-            inst.transform.localRotation = Quaternion.identity;
-            inst.transform.localScale = Vector3.one;
-
-            var cols = inst.GetComponentsInChildren<Collider>(true);
-            for (int i = 0; i < cols.Length; i++) Object.Destroy(cols[i]);
-            var anims = inst.GetComponentsInChildren<Animator>(true);
-            for (int i = 0; i < anims.Length; i++)
+            if (!string.IsNullOrEmpty(weaponPath) && Resources.Load<GameObject>(weaponPath) != null)
             {
-                if (anims[i].runtimeAnimatorController == null) anims[i].enabled = false;
+                IsUsingCC0WeaponModels = true;
             }
+            IsUsingHighDetailGuns = true;
 
-            // Style Quaternius weapon materials with ToonMallURP while preserving metallic/wood contrast
-            var renderers = inst.GetComponentsInChildren<Renderer>(true);
-            Bounds combined = default;
-            bool hasBounds = false;
-            for (int i = 0; i < renderers.Length; i++)
-            {
-                var r = renderers[i];
-                if (r == null) continue;
-                r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On;
-                r.receiveShadows = true;
-                var srcMats = r.sharedMaterials;
-                if (srcMats != null && srcMats.Length > 0)
-                {
-                    var styled = new Material[srcMats.Length];
-                    for (int m = 0; m < srcMats.Length; m++)
-                    {
-                        var sm = srcMats[m];
-                        Color col = new Color(0.24f, 0.27f, 0.33f);
-                        if (sm != null)
-                        {
-                            if (sm.HasProperty("_BaseColor")) col = sm.GetColor("_BaseColor");
-                            else if (sm.HasProperty("_Color")) col = sm.GetColor("_Color");
-                        }
-                        if (isHackJob)
-                        {
-                            Color hjGlow = id == WeaponId.Sniper
-                                ? new Color(1.00f, 0.26f, 0.36f)
-                                : new Color(1.00f, 0.42f, 0.10f);
-                            col = Color.Lerp(col, hjGlow, 0.28f);
-                        }
-                        styled[m] = CreateStyledMaterial(shader, col, isHackJob ? 0.25f : 0f);
-                    }
-                    r.sharedMaterials = styled;
-                }
-                if (!hasBounds) { combined = r.bounds; hasBounds = true; }
-                else combined.Encapsulate(r.bounds);
-            }
-
-            // Bold chunky Zombieville 3D x Minigore weapon scaling (~1.22x punch!)
-            float targetLen = id == WeaponId.Pistol ? 0.68f
-                : (id == WeaponId.Sniper ? 1.34f
-                : (id == WeaponId.SMG ? 0.88f : 1.08f));
-
-            if (hasBounds)
-            {
-                Vector3 localSize = handMount.InverseTransformVector(combined.size);
-                localSize = new Vector3(Mathf.Abs(localSize.x), Mathf.Abs(localSize.y), Mathf.Abs(localSize.z));
-                // Orient the gun's longest horizontal axis along +Z (barrel forward)
-                if (localSize.x > localSize.z * 1.15f)
-                {
-                    inst.transform.localRotation = Quaternion.Euler(0f, 90f, 0f);
-                }
-                float maxAxis = Mathf.Max(0.05f, Mathf.Max(localSize.x, Mathf.Max(localSize.y, localSize.z)));
-                float scale = targetLen / maxAxis;
-                inst.transform.localScale = Vector3.one * scale;
-                inst.transform.localPosition = new Vector3(0f, 0.02f, targetLen * 0.28f);
-            }
-
-            barrelTipZ = targetLen * 0.86f;
-
-            // Layer signature HackJob attachments cleanly onto the real Quaternius 3D gun!
-            if (isHackJob)
-            {
-                if (id == WeaponId.Shotgun)
-                {
-                    CreatePart("DragonSprayCan", new Vector3(0.14f, 0.02f, barrelTipZ * 0.52f), new Vector3(0.12f, 0.18f, 0.24f), new Color(0.86f, 0.90f, 0.95f), shader, handMount, 0.35f);
-                    CreatePart("DragonIgniteCage", new Vector3(0f, 0.06f, barrelTipZ + 0.06f), new Vector3(0.22f, 0.20f, 0.18f), new Color(1.00f, 0.36f, 0.06f), shader, handMount, 1.55f);
-                    barrelTipZ += 0.14f;
-                }
-                else if (id == WeaponId.Pistol)
-                {
-                    CreatePart("PistolPPBarrel", new Vector3(0f, 0.05f, barrelTipZ + 0.08f), new Vector3(0.24f, 0.24f, 0.24f), new Color(1.00f, 0.44f, 0.08f), shader, handMount, 1.60f);
-                    barrelTipZ += 0.20f;
-                }
-                else if (id == WeaponId.Sniper)
-                {
-                    CreatePart("BarretteBrake", new Vector3(0f, 0.04f, barrelTipZ + 0.08f), new Vector3(0.28f, 0.18f, 0.20f), new Color(1.00f, 0.22f, 0.34f), shader, handMount, 1.50f);
-                    barrelTipZ += 0.18f;
-                }
-            }
-
-            IsUsingCC0WeaponModels = true;
-            return true;
-        }
-
-        private float BuildWeaponModel(WeaponId id, bool isHackJob, Transform handMount, Shader shader)
-        {
-            if (TryBuildCC0WeaponPrefab(id, isHackJob, handMount, shader, out float cc0BarrelTipZ))
-            {
-                return cc0BarrelTipZ;
-            }
-
-            Color gunSteel = new Color(0.24f, 0.27f, 0.33f);
-            Color darkSteel = new Color(0.14f, 0.16f, 0.21f);
-            Color chrome = new Color(0.86f, 0.90f, 0.95f);
-            Color wood = new Color(0.60f, 0.35f, 0.16f);
-            Color brightWood = new Color(0.84f, 0.44f, 0.14f);
-            Color gold = new Color(1.00f, 0.80f, 0.18f);
+            Color gunSteel = new Color(0.24f, 0.27f, 0.34f);
+            Color darkSteel = new Color(0.13f, 0.15f, 0.20f);
+            Color gunMetal = new Color(0.34f, 0.38f, 0.46f);
+            Color chrome = new Color(0.86f, 0.90f, 0.96f);
+            Color wood = new Color(0.58f, 0.33f, 0.15f);
+            Color brightWood = new Color(0.84f, 0.45f, 0.16f);
+            Color brass = new Color(0.95f, 0.74f, 0.22f);
+            Color gold = new Color(1.00f, 0.82f, 0.18f);
+            Color moltenOrange = new Color(1.00f, 0.40f, 0.06f);
+            Color cyanLens = new Color(0.24f, 0.94f, 1.00f);
 
             switch (id)
             {
                 case WeaponId.Shotgun:
-                    // Chunky cartoon double-wide shotgun barrel + oversized pump grip + brass shell rack
-                    CreatePart("ShotgunStock", new Vector3(0f, -0.04f, -0.08f), new Vector3(0.18f, 0.22f, 0.28f), wood, shader, handMount);
-                    CreatePart("ShotgunReceiver", new Vector3(0f, 0.02f, 0.16f), new Vector3(0.24f, 0.22f, 0.36f), gunSteel, shader, handMount);
-                    CreatePart("ShotgunShellStrip", new Vector3(0.13f, 0.03f, 0.16f), new Vector3(0.05f, 0.10f, 0.24f), new Color(0.92f, 0.18f, 0.16f), shader, handMount);
-                    CreatePart("ShotgunBarrelL", new Vector3(-0.065f, 0.07f, 0.50f), new Vector3(0.11f, 0.12f, 0.62f), darkSteel, shader, handMount);
-                    CreatePart("ShotgunBarrelR", new Vector3(0.065f, 0.07f, 0.50f), new Vector3(0.11f, 0.12f, 0.62f), darkSteel, shader, handMount);
-                    CreatePart("ShotgunPump", new Vector3(0f, -0.05f, 0.46f), new Vector3(0.24f, 0.16f, 0.32f), brightWood, shader, handMount);
+                    // High-Detail Shotgun: curved wood stock, sculpted receiver, brass shell port w/ 3 shells,
+                    // fat stacked twin cylindrical barrels, ribbed pump forend & bead front sight!
+                    CreateOrganicPart("ShotgunStock", OrganicMeshKind.Capsule, new Vector3(0f, -0.05f, -0.10f), new Vector3(0.16f, 0.36f, 0.21f), wood, shader, handMount, new Vector3(76f, 0f, 0f));
+                    CreateBevelPart("ShotgunButtPad", new Vector3(0f, -0.08f, -0.26f), new Vector3(0.16f, 0.22f, 0.06f), darkSteel, shader, handMount, BevelStyle.Tight);
+                    CreateBevelPart("ShotgunReceiver", new Vector3(0f, 0.02f, 0.16f), new Vector3(0.22f, 0.21f, 0.36f), gunSteel, shader, handMount, BevelStyle.Chunky);
+                    CreateBevelPart("ShotgunEjectPort", new Vector3(0.115f, 0.05f, 0.18f), new Vector3(0.03f, 0.08f, 0.16f), brass, shader, handMount, BevelStyle.Tight);
+                    // Side shell carrier with 3 smooth cylindrical red/brass shells
+                    for (int sh = 0; sh < 3; sh++)
+                    {
+                        float sz = 0.07f + sh * 0.085f;
+                        CreateOrganicPart($"ShotgunShellRed_{sh}", OrganicMeshKind.Cylinder, new Vector3(-0.125f, 0.03f, sz), new Vector3(0.055f, 0.11f, 0.055f), new Color(0.92f, 0.16f, 0.14f), shader, handMount);
+                        CreateOrganicPart($"ShotgunShellBrass_{sh}", OrganicMeshKind.Cylinder, new Vector3(-0.125f, -0.03f, sz), new Vector3(0.058f, 0.04f, 0.058f), brass, shader, handMount);
+                    }
+                    // Fat stacked twin smooth cylindrical barrels (over/under + twin side punch!)
+                    CreateCylinderAlongZ("ShotgunBarrelTop", new Vector3(0f, 0.095f, 0.56f), 0.135f, 0.135f, 0.72f, darkSteel, shader, handMount);
+                    CreateCylinderAlongZ("ShotgunBarrelUnder", new Vector3(0f, -0.015f, 0.50f), 0.120f, 0.120f, 0.58f, gunMetal, shader, handMount);
+                    CreateCylinderAlongZ("ShotgunBarrelClamp", new Vector3(0f, 0.04f, 0.76f), 0.15f, 0.22f, 0.08f, gunSteel, shader, handMount);
+                    CreateOrganicPart("ShotgunBeadSight", OrganicMeshKind.Head, new Vector3(0f, 0.175f, 0.88f), new Vector3(0.045f, 0.045f, 0.045f), gold, shader, handMount, null, 0.65f);
+                    // Ribbed wooden pump forend
+                    CreateCylinderAlongZ("ShotgunPump", new Vector3(0f, -0.045f, 0.48f), 0.20f, 0.17f, 0.34f, brightWood, shader, handMount);
+                    for (int rb = 0; rb < 3; rb++)
+                    {
+                        CreateCylinderAlongZ($"ShotgunPumpRib_{rb}", new Vector3(0f, -0.045f, 0.39f + rb * 0.09f), 0.215f, 0.185f, 0.035f, wood, shader, handMount);
+                    }
                     if (isHackJob)
                     {
-                        CreatePart("DragonSprayCan", new Vector3(0.16f, 0.02f, 0.44f), new Vector3(0.14f, 0.20f, 0.26f), chrome, shader, handMount, 0.35f);
-                        CreatePart("DragonCanCap", new Vector3(0.16f, 0.14f, 0.44f), new Vector3(0.10f, 0.08f, 0.10f), new Color(1.00f, 0.38f, 0.06f), shader, handMount, 1.35f);
-                        CreatePart("DragonIgniteCage", new Vector3(0f, 0.07f, 0.84f), new Vector3(0.26f, 0.22f, 0.20f), new Color(1.00f, 0.36f, 0.06f), shader, handMount, 1.55f);
-                        return 0.94f;
-                    }
-                    return 0.84f;
-
-                case WeaponId.Pistol:
-                    CreatePart("PistolGrip", new Vector3(0f, -0.10f, 0.02f), new Vector3(0.15f, 0.24f, 0.15f), darkSteel, shader, handMount);
-                    CreatePart("PistolGuard", new Vector3(0f, -0.06f, 0.14f), new Vector3(0.08f, 0.09f, 0.14f), gunSteel, shader, handMount);
-                    CreatePart("PistolSlide", new Vector3(0f, 0.06f, 0.22f), new Vector3(0.18f, 0.19f, 0.40f), isHackJob ? new Color(0.38f, 0.16f, 0.12f) : chrome, shader, handMount);
-                    CreatePart("PistolRearSight", new Vector3(0f, 0.17f, 0.06f), new Vector3(0.14f, 0.06f, 0.06f), darkSteel, shader, handMount);
-                    CreatePart("PistolFrontSight", new Vector3(0f, 0.17f, 0.38f), new Vector3(0.06f, 0.06f, 0.06f), new Color(1.00f, 0.28f, 0.16f), shader, handMount, 0.85f);
-                    if (isHackJob)
-                    {
-                        CreatePart("PistolPPBarrel", new Vector3(0f, 0.06f, 0.50f), new Vector3(0.26f, 0.26f, 0.28f), new Color(1.00f, 0.44f, 0.08f), shader, handMount, 1.60f);
-                        CreatePart("PistolPPGlowRing", new Vector3(0f, 0.06f, 0.64f), new Vector3(0.28f, 0.28f, 0.08f), new Color(1.00f, 0.82f, 0.16f), shader, handMount, 1.80f);
-                        return 0.70f;
-                    }
-                    return 0.46f;
-
-                case WeaponId.BrassKnuckles:
-                    CreatePart("KnucklePalmBar", new Vector3(0f, -0.02f, 0.06f), new Vector3(0.32f, 0.16f, 0.12f), gold, shader, handMount, 0.55f);
-                    CreatePart("KnuckleFrontBridge", new Vector3(0f, 0.02f, 0.18f), new Vector3(0.36f, 0.20f, 0.12f), new Color(1.00f, 0.88f, 0.30f), shader, handMount, 0.90f);
-                    for (int s = 0; s < 4; s++)
-                    {
-                        float sx = -0.12f + s * 0.08f;
-                        CreatePart($"KnuckleStud_{s}", new Vector3(sx, 0.02f, 0.26f), new Vector3(0.065f, 0.12f, 0.08f), new Color(1.00f, 0.95f, 0.56f), shader, handMount, 1.15f);
-                    }
-                    return 0.32f;
-
-                case WeaponId.Sniper:
-                    CreatePart("SniperStock", new Vector3(0f, -0.02f, 0.00f), new Vector3(0.18f, 0.20f, 0.40f), wood, shader, handMount);
-                    CreatePart("SniperReceiver", new Vector3(0f, 0.04f, 0.28f), new Vector3(0.18f, 0.18f, 0.36f), gunSteel, shader, handMount);
-                    CreatePart("SniperScopeMount", new Vector3(0f, 0.15f, 0.28f), new Vector3(0.10f, 0.08f, 0.22f), darkSteel, shader, handMount);
-                    CreatePart("SniperScopeTube", new Vector3(0f, 0.22f, 0.30f), new Vector3(0.16f, 0.16f, 0.44f), gunSteel, shader, handMount);
-                    CreatePart("SniperScopeLensF", new Vector3(0f, 0.22f, 0.53f), new Vector3(0.18f, 0.18f, 0.06f), new Color(0.28f, 0.94f, 1.00f), shader, handMount, 1.40f);
-                    if (isHackJob)
-                    {
-                        CreatePart("BarretteBarrelL", new Vector3(-0.085f, 0.05f, 0.66f), new Vector3(0.10f, 0.11f, 0.96f), darkSteel, shader, handMount);
-                        CreatePart("BarretteBarrelR", new Vector3(0.085f, 0.05f, 0.66f), new Vector3(0.10f, 0.11f, 0.96f), darkSteel, shader, handMount);
-                        CreatePart("BarretteBrake", new Vector3(0f, 0.05f, 1.18f), new Vector3(0.32f, 0.20f, 0.22f), new Color(1.00f, 0.22f, 0.34f), shader, handMount, 1.50f);
-                        return 1.30f;
-                    }
-                    CreatePart("SniperBarrel", new Vector3(0f, 0.05f, 0.64f), new Vector3(0.12f, 0.12f, 0.90f), darkSteel, shader, handMount);
-                    CreatePart("SniperMuzzleBrake", new Vector3(0f, 0.05f, 1.10f), new Vector3(0.22f, 0.16f, 0.16f), chrome, shader, handMount);
-                    return 1.18f;
-
-                case WeaponId.AR:
-                    CreatePart("ArStock", new Vector3(0f, 0.00f, -0.06f), new Vector3(0.16f, 0.20f, 0.28f), darkSteel, shader, handMount);
-                    CreatePart("ArReceiver", new Vector3(0f, 0.04f, 0.22f), new Vector3(0.20f, 0.21f, 0.42f), gunSteel, shader, handMount);
-                    CreatePart("ArMag", new Vector3(0f, -0.16f, 0.28f), new Vector3(0.11f, 0.28f, 0.14f), darkSteel, shader, handMount);
-                    CreatePart("ArShroud", new Vector3(0f, 0.05f, 0.54f), new Vector3(0.16f, 0.16f, 0.32f), new Color(0.28f, 0.33f, 0.40f), shader, handMount);
-                    CreatePart("ArBarrel", new Vector3(0f, 0.05f, 0.76f), new Vector3(0.11f, 0.11f, 0.28f), darkSteel, shader, handMount);
-                    CreatePart("ArCarryHandle", new Vector3(0f, 0.18f, 0.22f), new Vector3(0.11f, 0.10f, 0.30f), chrome, shader, handMount);
-                    return 0.90f;
-
-                case WeaponId.SMG:
-                    CreatePart("SmgBody", new Vector3(0f, 0.04f, 0.18f), new Vector3(0.20f, 0.21f, 0.38f), gunSteel, shader, handMount);
-                    CreatePart("SmgStripe", new Vector3(0f, 0.08f, 0.18f), new Vector3(0.22f, 0.06f, 0.32f), gold, shader, handMount, 0.45f);
-                    CreatePart("SmgDrumMag", new Vector3(0f, -0.14f, 0.24f), new Vector3(0.26f, 0.26f, 0.18f), darkSteel, shader, handMount);
-                    CreatePart("SmgBarrel", new Vector3(0f, 0.05f, 0.44f), new Vector3(0.12f, 0.12f, 0.22f), darkSteel, shader, handMount);
-                    return 0.58f;
-
-                case WeaponId.GrenadeLauncher:
-                    CreatePart("GlStock", new Vector3(0f, -0.02f, -0.04f), new Vector3(0.18f, 0.20f, 0.26f), wood, shader, handMount);
-                    CreatePart("GlTube", new Vector3(0f, 0.07f, 0.36f), new Vector3(0.24f, 0.24f, 0.58f),
-                        isHackJob ? new Color(0.24f, 0.38f, 0.22f) : new Color(0.32f, 0.48f, 0.28f), shader, handMount);
-                    CreatePart("GlRotaryDrum", new Vector3(0f, -0.04f, 0.24f), new Vector3(0.32f, 0.28f, 0.26f), darkSteel, shader, handMount);
-                    CreatePart("GlMuzzleRing", new Vector3(0f, 0.07f, 0.66f), new Vector3(0.28f, 0.28f, 0.10f), isHackJob ? gold : gunSteel, shader, handMount, isHackJob ? 1.35f : 0f);
-                    if (isHackJob)
-                    {
-                        CreatePart("ChinaLakeStarL", new Vector3(-0.14f, 0.07f, 0.40f), new Vector3(0.05f, 0.16f, 0.16f), gold, shader, handMount, 1.35f);
-                        CreatePart("ChinaLakeStarR", new Vector3(0.14f, 0.07f, 0.40f), new Vector3(0.05f, 0.16f, 0.16f), gold, shader, handMount, 1.35f);
-                    }
-                    return 0.76f;
-
-                case WeaponId.FlameThrower:
-                    CreatePart("FlameTank", new Vector3(0f, -0.08f, 0.16f), new Vector3(0.28f, 0.26f, 0.38f),
-                        isHackJob ? new Color(0.92f, 0.18f, 0.24f) : new Color(0.96f, 0.22f, 0.14f), shader, handMount);
-                    CreatePart("FlameTankBand", new Vector3(0f, -0.08f, 0.16f), new Vector3(0.30f, 0.28f, 0.10f), gold, shader, handMount);
-                    CreatePart("FlamePipe", new Vector3(0f, 0.06f, 0.46f), new Vector3(0.15f, 0.15f, 0.56f), gunSteel, shader, handMount);
-                    if (isHackJob)
-                    {
-                        CreatePart("HooverNozzleNeck", new Vector3(0f, 0.06f, 0.76f), new Vector3(0.26f, 0.22f, 0.16f), chrome, shader, handMount);
-                        CreatePart("HooverFunnel", new Vector3(0f, 0.06f, 0.90f), new Vector3(0.42f, 0.28f, 0.18f), new Color(0.24f, 0.90f, 1.00f), shader, handMount, 1.55f);
+                        // DRAGON'S BREATH: molten-orange heat-shield vents + pressurized silver-spraypaint side canister + live flickering barrel embers!
+                        CreateCylinderAlongZ("DragonHeatShield", new Vector3(0f, 0.105f, 0.60f), 0.175f, 0.175f, 0.50f, darkSteel, shader, handMount);
+                        for (int v = 0; v < 4; v++)
+                        {
+                            CreateCylinderAlongZ($"DragonHeatVent_{v}", new Vector3(0f, 0.105f, 0.42f + v * 0.115f), 0.188f, 0.188f, 0.042f, moltenOrange, shader, handMount, 1.55f, castShadows: false);
+                        }
+                        // Pressurized Silver Spraypaint canister strapped to the right side!
+                        CreateCylinderAlongZ("DragonSprayCan", new Vector3(0.175f, 0.02f, 0.46f), 0.145f, 0.145f, 0.30f, chrome, shader, handMount, 0.25f);
+                        CreateCylinderAlongZ("DragonSprayBand", new Vector3(0.175f, 0.02f, 0.46f), 0.158f, 0.158f, 0.06f, brass, shader, handMount);
+                        CreateCylinderAlongZ("DragonSprayNozzle", new Vector3(0.175f, 0.02f, 0.63f), 0.085f, 0.085f, 0.08f, moltenOrange, shader, handMount, 1.25f);
+                        var emberCage = new GameObject("DragonEmberTip").transform;
+                        emberCage.SetParent(handMount, false);
+                        emberCage.localPosition = new Vector3(0f, 0.095f, 0.94f);
+                        CreateCylinderAlongZ("DragonIgniteShroud", Vector3.zero, 0.21f, 0.21f, 0.14f, moltenOrange, shader, emberCage, 1.65f, castShadows: false);
+                        CreateOrganicPart("DragonEmberCore", OrganicMeshKind.Head, new Vector3(0f, 0.02f, 0.05f), new Vector3(0.16f, 0.16f, 0.18f), new Color(1.00f, 0.82f, 0.22f), shader, emberCage, null, 1.95f, castShadows: false);
+                        if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = emberCage;
                         return 1.02f;
                     }
-                    CreatePart("FlamePilot", new Vector3(0f, 0.08f, 0.78f), new Vector3(0.18f, 0.18f, 0.18f), new Color(1.00f, 0.54f, 0.08f), shader, handMount, 1.65f);
-                    return 0.84f;
+                    return 0.92f;
+
+                case WeaponId.Pistol:
+                    // High-Detail Pistol: angled ergonomic grip, beveled two-tone silver/charcoal slide,
+                    // smooth cylindrical suppressor/muzzle tip, bright front iron sight!
+                    CreateOrganicPart("PistolGrip", OrganicMeshKind.Capsule, new Vector3(0f, -0.11f, 0.01f), new Vector3(0.145f, 0.27f, 0.155f), darkSteel, shader, handMount, new Vector3(-16f, 0f, 0f));
+                    CreateBevelPart("PistolLowerFrame", new Vector3(0f, 0.00f, 0.18f), new Vector3(0.155f, 0.10f, 0.36f), darkSteel, shader, handMount, BevelStyle.Tight);
+                    CreateBevelPart("PistolGuard", new Vector3(0f, -0.065f, 0.14f), new Vector3(0.065f, 0.085f, 0.14f), gunSteel, shader, handMount, BevelStyle.Tight);
+                    CreateBevelPart("PistolSlide", new Vector3(0f, 0.085f, 0.20f), new Vector3(0.175f, 0.145f, 0.42f), isHackJob ? new Color(0.32f, 0.14f, 0.12f) : chrome, shader, handMount, BevelStyle.Chunky);
+                    CreateBevelPart("PistolRearSight", new Vector3(0f, 0.175f, 0.04f), new Vector3(0.13f, 0.055f, 0.055f), darkSteel, shader, handMount, BevelStyle.Tight);
+                    CreateOrganicPart("PistolFrontSight", OrganicMeshKind.Head, new Vector3(0f, 0.175f, 0.38f), new Vector3(0.065f, 0.065f, 0.065f), new Color(1.00f, 0.30f, 0.14f), shader, handMount, null, 1.15f);
+                    if (isHackJob)
+                    {
+                        // PISTOL +PP: oversized flared brass/magma fireball shroud + glowing orange side vents!
+                        CreateCylinderAlongZ("PistolPPNeck", new Vector3(0f, 0.075f, 0.46f), 0.18f, 0.18f, 0.14f, brass, shader, handMount, 0.45f);
+                        CreateCylinderAlongZ("PistolPPShroud", new Vector3(0f, 0.075f, 0.59f), 0.26f, 0.26f, 0.22f, darkSteel, shader, handMount);
+                        CreateCylinderAlongZ("PistolPPVent1", new Vector3(0f, 0.075f, 0.54f), 0.275f, 0.275f, 0.045f, moltenOrange, shader, handMount, 1.75f, castShadows: false);
+                        CreateCylinderAlongZ("PistolPPVent2", new Vector3(0f, 0.075f, 0.63f), 0.285f, 0.285f, 0.045f, moltenOrange, shader, handMount, 1.75f, castShadows: false);
+                        var ppCrown = CreateCylinderAlongZ("PistolPPCrown", new Vector3(0f, 0.075f, 0.71f), 0.31f, 0.31f, 0.065f, gold, shader, handMount, 1.85f, castShadows: false);
+                        if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = ppCrown.transform;
+                        return 0.76f;
+                    }
+                    // Smooth cylindrical suppressor / extended muzzle tip
+                    CreateCylinderAlongZ("PistolSuppressor", new Vector3(0f, 0.075f, 0.52f), 0.115f, 0.115f, 0.24f, darkSteel, shader, handMount);
+                    CreateCylinderAlongZ("PistolMuzzleTip", new Vector3(0f, 0.075f, 0.645f), 0.125f, 0.125f, 0.035f, gunMetal, shader, handMount);
+                    return 0.67f;
+
+                case WeaponId.BrassKnuckles:
+                    // High-Detail Brass Knuckles: chunky sculpted 4-ring gleaming gold knuckle duster w/ metallic sheen & raised impact studs!
+                    CreateOrganicPart("KnucklePalmBar", OrganicMeshKind.Capsule, new Vector3(0f, -0.02f, 0.04f), new Vector3(0.11f, 0.36f, 0.11f), brass, shader, handMount, new Vector3(0f, 0f, 90f), 0.45f);
+                    CreateOrganicPart("KnuckleFrontBridge", OrganicMeshKind.Capsule, new Vector3(0f, 0.02f, 0.20f), new Vector3(0.12f, 0.40f, 0.12f), gold, shader, handMount, new Vector3(0f, 0f, 90f), 0.75f);
+                    for (int s = 0; s < 4; s++)
+                    {
+                        float sx = -0.135f + s * 0.09f;
+                        // 4 sculpted cylindrical finger rings + raised impact studs
+                        CreateOrganicPart($"KnuckleRing_{s}", OrganicMeshKind.Cylinder, new Vector3(sx, 0.00f, 0.12f), new Vector3(0.095f, 0.16f, 0.15f), gold, shader, handMount, null, 0.55f);
+                        CreateOrganicPart($"KnuckleStud_{s}", OrganicMeshKind.Head, new Vector3(sx, 0.025f, 0.275f), new Vector3(0.075f, 0.095f, 0.085f), new Color(1.00f, 0.96f, 0.58f), shader, handMount, null, 1.15f);
+                    }
+                    return 0.34f;
+
+                case WeaponId.Sniper:
+                    // High-Detail Sniper: sculpted cheek-rest stock, receiver, oversized twin-ring cylindrical scope
+                    // w/ glowing cyan glass lenses, folded twin cylindrical bipod, long fluted barrel & muzzle brake!
+                    CreateOrganicPart("SniperStock", OrganicMeshKind.Capsule, new Vector3(0f, -0.02f, -0.04f), new Vector3(0.16f, 0.44f, 0.20f), wood, shader, handMount, new Vector3(84f, 0f, 0f));
+                    CreateOrganicPart("SniperCheekRest", OrganicMeshKind.Capsule, new Vector3(0f, 0.07f, -0.06f), new Vector3(0.15f, 0.22f, 0.10f), darkSteel, shader, handMount, new Vector3(90f, 0f, 0f));
+                    CreateBevelPart("SniperReceiver", new Vector3(0f, 0.04f, 0.28f), new Vector3(0.18f, 0.18f, 0.38f), gunSteel, shader, handMount, BevelStyle.Chunky);
+                    CreateOrganicPart("SniperBoltHandle", OrganicMeshKind.Capsule, new Vector3(0.13f, 0.06f, 0.22f), new Vector3(0.055f, 0.14f, 0.055f), chrome, shader, handMount, new Vector3(0f, 0f, 70f));
+                    // Oversized twin-ring cylindrical sniper scope with glowing cyan lenses!
+                    CreateOrganicPart("ScopeMountRear", OrganicMeshKind.Cylinder, new Vector3(0f, 0.155f, 0.18f), new Vector3(0.09f, 0.11f, 0.09f), darkSteel, shader, handMount);
+                    CreateOrganicPart("ScopeMountFront", OrganicMeshKind.Cylinder, new Vector3(0f, 0.155f, 0.40f), new Vector3(0.09f, 0.11f, 0.09f), darkSteel, shader, handMount);
+                    CreateCylinderAlongZ("SniperScopeTube", new Vector3(0f, 0.235f, 0.30f), 0.135f, 0.135f, 0.46f, gunSteel, shader, handMount);
+                    CreateCylinderAlongZ("SniperScopeBellF", new Vector3(0f, 0.235f, 0.54f), 0.19f, 0.19f, 0.12f, darkSteel, shader, handMount);
+                    CreateCylinderAlongZ("SniperScopeBellR", new Vector3(0f, 0.235f, 0.08f), 0.16f, 0.16f, 0.09f, darkSteel, shader, handMount);
+                    CreateCylinderAlongZ("SniperScopeLensF", new Vector3(0f, 0.235f, 0.605f), 0.165f, 0.165f, 0.03f, cyanLens, shader, handMount, 1.50f, castShadows: false);
+                    CreateCylinderAlongZ("SniperScopeLensR", new Vector3(0f, 0.235f, 0.03f), 0.135f, 0.135f, 0.03f, cyanLens, shader, handMount, 1.15f, castShadows: false);
+                    // Folded twin cylindrical bipod legs underneath forend
+                    CreateCylinderAlongZ("SniperBipodL", new Vector3(-0.075f, -0.085f, 0.66f), 0.055f, 0.055f, 0.32f, darkSteel, shader, handMount, 0f, true, new Vector3(-12f, -6f, 0f));
+                    CreateCylinderAlongZ("SniperBipodR", new Vector3(0.075f, -0.085f, 0.66f), 0.055f, 0.055f, 0.32f, darkSteel, shader, handMount, 0f, true, new Vector3(-12f, 6f, 0f));
+
+                    if (isHackJob)
+                    {
+                        // DOUBLE BARREL BARRETTE: bold side-by-side twin fluted cylindrical barrels + dual crimson brakes!
+                        CreateCylinderAlongZ("BarretteBarrelL", new Vector3(-0.085f, 0.055f, 0.80f), 0.105f, 0.105f, 0.96f, darkSteel, shader, handMount);
+                        CreateCylinderAlongZ("BarretteBarrelR", new Vector3(0.085f, 0.055f, 0.80f), 0.105f, 0.105f, 0.96f, darkSteel, shader, handMount);
+                        CreateBevelPart("BarretteClampMid", new Vector3(0f, 0.055f, 0.72f), new Vector3(0.28f, 0.13f, 0.09f), gunMetal, shader, handMount, BevelStyle.Tight);
+                        CreateBevelPart("BarretteClampTip", new Vector3(0f, 0.055f, 1.06f), new Vector3(0.28f, 0.13f, 0.09f), gunMetal, shader, handMount, BevelStyle.Tight);
+                        CreateBevelPart("BarretteBrakeL", new Vector3(-0.085f, 0.055f, 1.32f), new Vector3(0.14f, 0.17f, 0.20f), new Color(1.00f, 0.22f, 0.34f), shader, handMount, BevelStyle.Tight, null, 1.45f);
+                        CreateBevelPart("BarretteBrakeR", new Vector3(0.085f, 0.055f, 1.32f), new Vector3(0.14f, 0.17f, 0.20f), new Color(1.00f, 0.22f, 0.34f), shader, handMount, BevelStyle.Tight, null, 1.45f);
+                        return 1.42f;
+                    }
+                    CreateCylinderAlongZ("SniperBarrel", new Vector3(0f, 0.055f, 0.78f), 0.11f, 0.11f, 0.92f, darkSteel, shader, handMount);
+                    CreateCylinderAlongZ("SniperFluteRing1", new Vector3(0f, 0.055f, 0.62f), 0.13f, 0.13f, 0.05f, gunMetal, shader, handMount);
+                    CreateCylinderAlongZ("SniperFluteRing2", new Vector3(0f, 0.055f, 0.92f), 0.13f, 0.13f, 0.05f, gunMetal, shader, handMount);
+                    CreateBevelPart("SniperMuzzleBrake", new Vector3(0f, 0.055f, 1.26f), new Vector3(0.22f, 0.16f, 0.18f), chrome, shader, handMount, BevelStyle.Tight);
+                    return 1.34f;
+
+                case WeaponId.AR:
+                    // High-Detail AR: chunky tactical upper/lower receiver, angled curved magazine,
+                    // vented cylindrical barrel shroud + flash hider, red-dot optic rail!
+                    CreateBevelPart("ArStock", new Vector3(0f, -0.01f, -0.10f), new Vector3(0.15f, 0.20f, 0.28f), darkSteel, shader, handMount, BevelStyle.Chunky);
+                    CreateBevelPart("ArReceiverLower", new Vector3(0f, 0.01f, 0.20f), new Vector3(0.18f, 0.13f, 0.40f), darkSteel, shader, handMount, BevelStyle.Tight);
+                    CreateBevelPart("ArReceiverUpper", new Vector3(0f, 0.09f, 0.22f), new Vector3(0.20f, 0.13f, 0.44f), gunSteel, shader, handMount, BevelStyle.Chunky);
+                    CreateOrganicPart("ArCurvedMag", OrganicMeshKind.Capsule, new Vector3(0f, -0.17f, 0.29f), new Vector3(0.11f, 0.32f, 0.15f), darkSteel, shader, handMount, new Vector3(16f, 0f, 0f));
+                    // Vented cylindrical handguard shroud + cooling rings
+                    CreateCylinderAlongZ("ArVentedShroud", new Vector3(0f, 0.065f, 0.56f), 0.175f, 0.175f, 0.34f, gunMetal, shader, handMount);
+                    for (int vr = 0; vr < 3; vr++)
+                    {
+                        CreateCylinderAlongZ($"ArShroudVent_{vr}", new Vector3(0f, 0.065f, 0.47f + vr * 0.09f), 0.188f, 0.188f, 0.03f, darkSteel, shader, handMount);
+                    }
+                    CreateCylinderAlongZ("ArBarrel", new Vector3(0f, 0.065f, 0.80f), 0.095f, 0.095f, 0.26f, darkSteel, shader, handMount);
+                    CreateCylinderAlongZ("ArFlashHider", new Vector3(0f, 0.065f, 0.94f), 0.13f, 0.13f, 0.10f, chrome, shader, handMount);
+                    // Top Picatinny rail + cylindrical red-dot optic
+                    CreateBevelPart("ArOpticRail", new Vector3(0f, 0.17f, 0.24f), new Vector3(0.10f, 0.045f, 0.34f), darkSteel, shader, handMount, BevelStyle.Tight);
+                    CreateCylinderAlongZ("ArRedDotTube", new Vector3(0f, 0.23f, 0.24f), 0.13f, 0.13f, 0.22f, darkSteel, shader, handMount);
+                    CreateCylinderAlongZ("ArRedDotLens", new Vector3(0f, 0.23f, 0.355f), 0.105f, 0.105f, 0.025f, new Color(1.00f, 0.22f, 0.18f), shader, handMount, 1.50f, castShadows: false);
+                    return 0.98f;
+
+                case WeaponId.SMG:
+                    // High-Detail SMG: stubby high-fire-rate receiver, fat vertical cylindrical drum magazine,
+                    // perforated cylindrical heat-shroud barrel, wire folding stock!
+                    CreateBevelPart("SmgReceiver", new Vector3(0f, 0.045f, 0.18f), new Vector3(0.20f, 0.20f, 0.38f), gunSteel, shader, handMount, BevelStyle.Chunky);
+                    CreateBevelPart("SmgGoldStripe", new Vector3(0f, 0.09f, 0.18f), new Vector3(0.215f, 0.055f, 0.32f), gold, shader, handMount, BevelStyle.Tight, null, 0.45f);
+                    // Fat vertical cylindrical drum magazine underneath!
+                    CreateOrganicPart("SmgDrumMag", OrganicMeshKind.Cylinder, new Vector3(0f, -0.14f, 0.24f), new Vector3(0.28f, 0.22f, 0.28f), darkSteel, shader, handMount);
+                    CreateOrganicPart("SmgDrumCap", OrganicMeshKind.Cylinder, new Vector3(0f, -0.14f, 0.24f), new Vector3(0.30f, 0.05f, 0.30f), brass, shader, handMount);
+                    // Perforated cylindrical heat-shroud barrel
+                    CreateCylinderAlongZ("SmgHeatShroud", new Vector3(0f, 0.055f, 0.46f), 0.145f, 0.145f, 0.24f, gunMetal, shader, handMount);
+                    CreateCylinderAlongZ("SmgBarrelTip", new Vector3(0f, 0.055f, 0.59f), 0.10f, 0.10f, 0.09f, darkSteel, shader, handMount);
+                    // Compact wire folding stock
+                    CreateCylinderAlongZ("SmgFoldStockTop", new Vector3(0.06f, 0.09f, -0.10f), 0.04f, 0.04f, 0.24f, chrome, shader, handMount);
+                    CreateCylinderAlongZ("SmgFoldStockBot", new Vector3(0.06f, -0.01f, -0.10f), 0.04f, 0.04f, 0.24f, chrome, shader, handMount);
+                    CreateBevelPart("SmgFoldButt", new Vector3(0.06f, 0.04f, -0.22f), new Vector3(0.06f, 0.16f, 0.05f), darkSteel, shader, handMount, BevelStyle.Tight);
+                    return 0.64f;
+
+                case WeaponId.GrenadeLauncher:
+                    // High-Detail Grenade Launcher: oversized fat cylindrical launch tube + thick 6-chamber revolving
+                    // cylindrical drum + leaf sight; Metal of Honor adds China Lake pump tube + silver shuriken star racks!
+                    CreateOrganicPart("GlStock", OrganicMeshKind.Capsule, new Vector3(0f, -0.03f, -0.08f), new Vector3(0.17f, 0.34f, 0.20f), wood, shader, handMount, new Vector3(80f, 0f, 0f));
+                    Color glOlive = isHackJob ? new Color(0.24f, 0.40f, 0.22f) : new Color(0.32f, 0.50f, 0.28f);
+                    CreateCylinderAlongZ("GlLaunchTube", new Vector3(0f, 0.085f, 0.46f), 0.23f, 0.23f, 0.62f, glOlive, shader, handMount);
+                    CreateCylinderAlongZ("GlMuzzleCollar", new Vector3(0f, 0.085f, 0.77f), 0.27f, 0.27f, 0.09f, isHackJob ? gold : darkSteel, shader, handMount, isHackJob ? 1.15f : 0f);
+                    // Thick 6-chamber revolving cylinder drum with 6 brass 40mm shell rings!
+                    CreateCylinderAlongZ("GlRotaryDrum", new Vector3(0f, -0.02f, 0.22f), 0.34f, 0.34f, 0.26f, darkSteel, shader, handMount);
+                    for (int ch = 0; ch < 6; ch++)
+                    {
+                        float ang = ch * (Mathf.PI * 2f / 6f);
+                        float cx = Mathf.Cos(ang) * 0.115f;
+                        float cy = -0.02f + Mathf.Sin(ang) * 0.115f;
+                        CreateCylinderAlongZ($"GlDrumChamber_{ch}", new Vector3(cx, cy, 0.355f), 0.075f, 0.075f, 0.035f, brass, shader, handMount);
+                    }
+                    // Flip-up leaf ladder sight
+                    CreateBevelPart("GlLeafSight", new Vector3(0f, 0.25f, 0.54f), new Vector3(0.12f, 0.14f, 0.04f), chrome, shader, handMount, BevelStyle.Tight);
+                    if (isHackJob)
+                    {
+                        // METAL OF HONOR: China Lake under-barrel cylindrical pump tube + gleaming silver shuriken-star side racks!
+                        CreateCylinderAlongZ("ChinaLakePumpTube", new Vector3(0f, -0.075f, 0.56f), 0.135f, 0.135f, 0.44f, darkSteel, shader, handMount);
+                        CreateCylinderAlongZ("ChinaLakePumpGrip", new Vector3(0f, -0.075f, 0.54f), 0.19f, 0.19f, 0.22f, brightWood, shader, handMount);
+                        for (int side = -1; side <= 1; side += 2)
+                        {
+                            string sTag = side < 0 ? "L" : "R";
+                            CreateBevelPart($"ShurikenStarA_{sTag}", new Vector3(side * 0.18f, 0.085f, 0.48f), new Vector3(0.035f, 0.20f, 0.055f), chrome, shader, handMount, BevelStyle.Tight, new Vector3(45f, 0f, 0f), 1.05f);
+                            CreateBevelPart($"ShurikenStarB_{sTag}", new Vector3(side * 0.18f, 0.085f, 0.48f), new Vector3(0.035f, 0.055f, 0.20f), chrome, shader, handMount, BevelStyle.Tight, new Vector3(45f, 0f, 0f), 1.05f);
+                        }
+                        return 0.84f;
+                    }
+                    return 0.82f;
+
+                case WeaponId.FlameThrower:
+                    // High-Detail Flame Thrower: twin bright-red pressurized cylindrical fuel canisters w/ brass pressure rings
+                    // + hose + cylindrical burner nozzle w/ live flickering blue-orange pilot flame;
+                    // Horde Hoover adds chunky retro vacuum housing + wide glowing cyan suction bell mouth!
+                    Color fuelRed = isHackJob ? new Color(0.90f, 0.16f, 0.24f) : new Color(0.96f, 0.20f, 0.12f);
+                    CreateCylinderAlongZ("FuelTankL", new Vector3(-0.11f, -0.08f, 0.18f), 0.165f, 0.165f, 0.42f, fuelRed, shader, handMount);
+                    CreateCylinderAlongZ("FuelTankR", new Vector3(0.11f, -0.08f, 0.18f), 0.165f, 0.165f, 0.42f, fuelRed, shader, handMount);
+                    CreateCylinderAlongZ("FuelRingL", new Vector3(-0.11f, -0.08f, 0.18f), 0.180f, 0.180f, 0.055f, brass, shader, handMount);
+                    CreateCylinderAlongZ("FuelRingR", new Vector3(0.11f, -0.08f, 0.18f), 0.180f, 0.180f, 0.055f, brass, shader, handMount);
+                    CreateOrganicPart("FuelHose", OrganicMeshKind.Capsule, new Vector3(0f, -0.02f, 0.38f), new Vector3(0.075f, 0.22f, 0.075f), darkSteel, shader, handMount, new Vector3(45f, 0f, 0f));
+                    CreateCylinderAlongZ("FlameNozzleBarrel", new Vector3(0f, 0.075f, 0.50f), 0.145f, 0.145f, 0.56f, gunSteel, shader, handMount);
+                    CreateCylinderAlongZ("FlameNozzleTip", new Vector3(0f, 0.075f, 0.78f), 0.19f, 0.19f, 0.10f, darkSteel, shader, handMount);
+                    if (isHackJob)
+                    {
+                        // HORDE HOOVER: chunky retro vacuum motor housing + wide glowing suction bell mouth!
+                        CreateCylinderAlongZ("HooverMotorHousing", new Vector3(0f, 0.075f, 0.24f), 0.28f, 0.26f, 0.34f, new Color(0.16f, 0.72f, 0.84f), shader, handMount);
+                        CreateCylinderAlongZ("HooverNozzleNeck", new Vector3(0f, 0.075f, 0.82f), 0.24f, 0.24f, 0.14f, chrome, shader, handMount);
+                        var bellRoot = new GameObject("HooverSuctionBell").transform;
+                        bellRoot.SetParent(handMount, false);
+                        bellRoot.localPosition = new Vector3(0f, 0.075f, 0.96f);
+                        CreateCylinderAlongZ("HooverBellMid", new Vector3(0f, 0f, -0.04f), 0.34f, 0.30f, 0.12f, new Color(0.18f, 0.76f, 0.92f), shader, bellRoot, 0.45f);
+                        CreateCylinderAlongZ("HooverBellMouth", new Vector3(0f, 0f, 0.06f), 0.44f, 0.36f, 0.10f, cyanLens, shader, bellRoot, 1.55f, castShadows: false);
+                        if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = bellRoot;
+                        return 1.06f;
+                    }
+                    // Live flickering blue-orange pilot flame at burner nozzle!
+                    var pilotRoot = new GameObject("FlamePilotTip").transform;
+                    pilotRoot.SetParent(handMount, false);
+                    pilotRoot.localPosition = new Vector3(0f, 0.095f, 0.86f);
+                    CreateOrganicPart("FlamePilotOuter", OrganicMeshKind.Head, Vector3.zero, new Vector3(0.16f, 0.20f, 0.18f), new Color(1.00f, 0.48f, 0.06f), shader, pilotRoot, null, 1.75f, castShadows: false);
+                    CreateOrganicPart("FlamePilotBlueCore", OrganicMeshKind.Head, new Vector3(0f, -0.02f, -0.02f), new Vector3(0.09f, 0.12f, 0.11f), cyanLens, shader, pilotRoot, null, 2.00f, castShadows: false);
+                    if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = pilotRoot;
+                    return 0.90f;
 
                 case WeaponId.ChastityBelt:
-                    CreatePart("BeltLockBody", new Vector3(0f, 0.02f, 0.20f), new Vector3(0.34f, 0.34f, 0.16f), chrome, shader, handMount, 0.55f);
-                    CreatePart("BeltLockArch", new Vector3(0f, 0.24f, 0.20f), new Vector3(0.24f, 0.16f, 0.10f), gunSteel, shader, handMount);
-                    CreatePart("BeltKeyhole", new Vector3(0f, 0.02f, 0.29f), new Vector3(0.08f, 0.14f, 0.05f), darkSteel, shader, handMount);
-                    CreatePart("BeltAuraRim", new Vector3(0f, 0.02f, 0.20f), new Vector3(0.38f, 0.08f, 0.18f), new Color(0.44f, 0.84f, 1.00f), shader, handMount, 1.25f);
-                    return 0.36f;
+                    // High-Detail Chastity Belt: sculpted riveted iron belt segment + oversized gleaming brass padlock + shimmering cyan energy ring!
+                    CreateOrganicPart("IronBeltBand", OrganicMeshKind.Cylinder, new Vector3(0f, 0.02f, 0.12f), new Vector3(0.42f, 0.14f, 0.22f), gunMetal, shader, handMount);
+                    for (int rv = -2; rv <= 2; rv++)
+                    {
+                        CreateOrganicPart($"IronRivet_{rv}", OrganicMeshKind.Head, new Vector3(rv * 0.085f, 0.02f, 0.22f), new Vector3(0.045f, 0.045f, 0.045f), chrome, shader, handMount);
+                    }
+                    CreateBevelPart("BeltPadlockBody", new Vector3(0f, 0.00f, 0.24f), new Vector3(0.26f, 0.28f, 0.13f), gold, shader, handMount, BevelStyle.Chunky, null, 0.45f);
+                    CreateOrganicPart("BeltShackleL", OrganicMeshKind.Capsule, new Vector3(-0.075f, 0.19f, 0.24f), new Vector3(0.055f, 0.16f, 0.055f), chrome, shader, handMount);
+                    CreateOrganicPart("BeltShackleR", OrganicMeshKind.Capsule, new Vector3(0.075f, 0.19f, 0.24f), new Vector3(0.055f, 0.16f, 0.055f), chrome, shader, handMount);
+                    CreateOrganicPart("BeltShackleTop", OrganicMeshKind.Capsule, new Vector3(0f, 0.255f, 0.24f), new Vector3(0.055f, 0.20f, 0.055f), chrome, shader, handMount, new Vector3(0f, 0f, 90f));
+                    CreateOrganicPart("BeltKeyhole", OrganicMeshKind.Capsule, new Vector3(0f, -0.01f, 0.31f), new Vector3(0.055f, 0.11f, 0.03f), darkSteel, shader, handMount);
+                    var auraRing = CreateOrganicPart("BeltEnergyRing", OrganicMeshKind.Cylinder, new Vector3(0f, 0.02f, 0.20f), new Vector3(0.48f, 0.045f, 0.48f), cyanLens, shader, handMount, null, 1.45f, castShadows: false);
+                    if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = auraRing.transform;
+                    return 0.38f;
 
                 default:
-                    CreatePart("DefaultGun", new Vector3(0f, 0.02f, 0.24f), new Vector3(0.18f, 0.20f, 0.58f), gunSteel, shader, handMount);
-                    return 0.58f;
+                    CreateCylinderAlongZ("DefaultGunBarrel", new Vector3(0f, 0.04f, 0.36f), 0.14f, 0.14f, 0.56f, gunSteel, shader, handMount);
+                    return 0.64f;
             }
         }
 
@@ -1187,9 +1277,11 @@ namespace LetThemEat.Player
         public void TriggerArmMuzzleFlash(int armIndex, Color flashColor)
         {
             if (armIndex < 0 || armIndex >= ArmCount) return;
-            // Snappy backward weapon recoil kick + upward muzzle pitch jolt (Spec 024 combat juice!)
+            // Snappy backward weapon recoil kick + upward muzzle pitch jolt + alternating twin-barrel yaw punch!
             _armRecoilOffsets[armIndex] = Mathf.Min(0.26f, _armRecoilOffsets[armIndex] + 0.17f);
             _armRecoilPitch[armIndex] = Mathf.Min(22f, _armRecoilPitch[armIndex] + 14f);
+            _armAltShotParity[armIndex] = 1 - _armAltShotParity[armIndex];
+            _armRecoilYaw[armIndex] = (_armAltShotParity[armIndex] == 0 ? 1f : -1f) * 4.5f;
 
             var mf = _muzzleFlashes[armIndex];
             if (mf == null) return;
@@ -1725,7 +1817,7 @@ namespace LetThemEat.Player
                 var pivot = _armPivots[a];
                 if (pivot == null) continue;
 
-                // Spring-back recoil offset & pitch
+                // Spring-back recoil offset, pitch, and alternating twin-barrel yaw punch
                 if (_armRecoilOffsets[a] > 0.0005f)
                     _armRecoilOffsets[a] = Mathf.MoveTowards(_armRecoilOffsets[a], 0f, dt * 1.55f);
                 else
@@ -1735,6 +1827,18 @@ namespace LetThemEat.Player
                     _armRecoilPitch[a] = Mathf.MoveTowards(_armRecoilPitch[a], 0f, dt * 135f);
                 else
                     _armRecoilPitch[a] = 0f;
+
+                if (Mathf.Abs(_armRecoilYaw[a]) > 0.01f)
+                    _armRecoilYaw[a] = Mathf.MoveTowards(_armRecoilYaw[a], 0f, dt * 60f);
+                else
+                    _armRecoilYaw[a] = 0f;
+
+                // Live weapon accent animation (Flame Thrower pilot flame flicker, Dragon's Breath embers, Horde Hoover suction pulse)
+                if (_armLiveAccents[a] != null)
+                {
+                    float flick = 0.88f + 0.22f * Mathf.Sin(Time.time * 24f + a * 2.1f) + 0.10f * Mathf.Cos(Time.time * 39f + a);
+                    _armLiveAccents[a].localScale = new Vector3(flick, flick, flick);
+                }
 
                 bool isFreeEmptyLeftArm = (a == ArmLeftMain && Stats != null && Stats.Weapons.Count <= 1);
                 Quaternion desiredLocal;
@@ -1758,7 +1862,7 @@ namespace LetThemEat.Player
                     }
                     float bobPitch = Mathf.Sin(_animStridePhase * 2f + a * 0.8f) * 3.5f * runFrac;
                     float swayRoll = Mathf.Sin(_animIdlePhase * 1.9f + a) * 2.2f;
-                    desiredLocal = Quaternion.Euler(-_armRecoilPitch[a] + bobPitch, relYaw, swayRoll);
+                    desiredLocal = Quaternion.Euler(-_armRecoilPitch[a] + bobPitch, relYaw + _armRecoilYaw[a], swayRoll);
                 }
 
                 pivot.localRotation = Quaternion.Slerp(pivot.localRotation, desiredLocal, Mathf.Clamp01(24f * dt));
@@ -1809,6 +1913,8 @@ namespace LetThemEat.Player
             Quaternion headRot = Quaternion.identity;
             Quaternion legLRot = Quaternion.identity;
             Quaternion legRRot = Quaternion.identity;
+            Quaternion shinLRot = Quaternion.identity;
+            Quaternion shinRRot = Quaternion.identity;
             Quaternion bootLRot = Quaternion.identity;
             Quaternion bootRRot = Quaternion.identity;
 
@@ -1816,10 +1922,12 @@ namespace LetThemEat.Player
             {
                 // Planted wide-foot gyro stance leaning into acceleration, braking, and sweeping arcs!
                 pelvisPos = new Vector3(0f, 0.58f + breath * 0.012f, 0f);
-                legLRot = Quaternion.Euler(-10f, 0f, -5f);
-                legRRot = Quaternion.Euler(-10f, 0f, 5f);
-                bootLRot = Quaternion.Euler(10f, 0f, 0f);
-                bootRRot = Quaternion.Euler(10f, 0f, 0f);
+                legLRot = Quaternion.Euler(-12f, 0f, -5f);
+                legRRot = Quaternion.Euler(-12f, 0f, 5f);
+                shinLRot = Quaternion.Euler(14f, 0f, 0f);
+                shinRRot = Quaternion.Euler(14f, 0f, 0f);
+                bootLRot = Quaternion.Euler(-2f, 0f, 0f);
+                bootRRot = Quaternion.Euler(-2f, 0f, 0f);
                 torsoRot = Quaternion.Euler(SegwayLeanPitch * 0.72f - staggerAmt * 14f, 0f, SegwayLeanRoll * 0.68f);
                 torsoScale = new Vector3(1f + breath * 0.018f, 1f + breath * 0.015f, 1f);
                 headRot = Quaternion.Euler(-SegwayLeanPitch * 0.35f, Mathf.Sin(_animIdlePhase * 0.45f) * 5f, -SegwayLeanRoll * 0.32f);
@@ -1830,33 +1938,39 @@ namespace LetThemEat.Player
                 pelvisPos = new Vector3(0f, 0.28f, -0.05f);
                 pelvisRot = Quaternion.Euler(-14f, 0f, 0f);
                 torsoRot = Quaternion.Euler(-22f - staggerAmt * 10f, 0f, 6f);
-                legLRot = Quaternion.Euler(-68f, -8f, -6f);
-                legRRot = Quaternion.Euler(52f, 8f, 8f);
-                bootLRot = Quaternion.Euler(28f, 0f, 0f);
-                bootRRot = Quaternion.Euler(-24f, 0f, 0f);
+                legLRot = Quaternion.Euler(-62f, -8f, -6f);
+                legRRot = Quaternion.Euler(36f, 8f, 8f);
+                shinLRot = Quaternion.Euler(24f, 0f, 0f);
+                shinRRot = Quaternion.Euler(46f, 0f, 0f);
+                bootLRot = Quaternion.Euler(18f, 0f, 0f);
+                bootRRot = Quaternion.Euler(-18f, 0f, 0f);
                 headRot = Quaternion.Euler(30f, 0f, -6f);
             }
             else if (!IsGrounded)
             {
-                // Energetic hop with tucked knees & subtle forward lean
+                // Energetic hop with tucked two-segment knees & subtle forward lean
                 pelvisPos = new Vector3(0f, 0.64f, 0f);
                 torsoRot = Quaternion.Euler(12f - staggerAmt * 12f, 0f, 0f);
-                legLRot = Quaternion.Euler(-44f, 0f, -4f);
-                legRRot = Quaternion.Euler(-22f, 0f, 4f);
-                bootLRot = Quaternion.Euler(26f, 0f, 0f);
-                bootRRot = Quaternion.Euler(18f, 0f, 0f);
+                legLRot = Quaternion.Euler(-48f, 0f, -4f);
+                legRRot = Quaternion.Euler(-28f, 0f, 4f);
+                shinLRot = Quaternion.Euler(48f, 0f, 0f);
+                shinRRot = Quaternion.Euler(34f, 0f, 0f);
+                bootLRot = Quaternion.Euler(12f, 0f, 0f);
+                bootRRot = Quaternion.Euler(10f, 0f, 0f);
                 headRot = Quaternion.Euler(-8f, 0f, 0f);
             }
             else if (speedFrac > 0.08f)
             {
-                // Energetic Zombieville 3D x Minigore run stride + sprint lean + hip counter-twist!
+                // Energetic Zombieville 3D x Minigore run stride + two-segment knee bend + hip counter-twist!
                 float s = Mathf.Sin(_animStridePhase);
                 float c = Mathf.Cos(_animStridePhase);
-                float legSwing = 44f * speedFrac;
+                float legSwing = 42f * speedFrac;
                 legLRot = Quaternion.Euler(s * legSwing, 0f, -3f);
                 legRRot = Quaternion.Euler(-s * legSwing, 0f, 3f);
-                bootLRot = Quaternion.Euler(Mathf.Max(0f, -c) * 26f * speedFrac, 0f, 0f);
-                bootRRot = Quaternion.Euler(Mathf.Max(0f, c) * 26f * speedFrac, 0f, 0f);
+                shinLRot = Quaternion.Euler(Mathf.Max(0f, -c) * 44f * speedFrac + 6f * speedFrac, 0f, 0f);
+                shinRRot = Quaternion.Euler(Mathf.Max(0f, c) * 44f * speedFrac + 6f * speedFrac, 0f, 0f);
+                bootLRot = Quaternion.Euler(Mathf.Max(0f, c) * 16f * speedFrac, 0f, 0f);
+                bootRRot = Quaternion.Euler(Mathf.Max(0f, -c) * 16f * speedFrac, 0f, 0f);
 
                 pelvisPos = new Vector3(0f, 0.59f + Mathf.Abs(c) * 0.045f * speedFrac, 0f);
                 pelvisRot = Quaternion.Euler(0f, s * 8f * speedFrac, -s * 4.5f * speedFrac);
@@ -1880,8 +1994,10 @@ namespace LetThemEat.Player
                     -breath * 2.0f + staggerAmt * 12f,
                     Mathf.Sin(_animIdlePhase * 0.42f) * 7.5f,
                     Mathf.Sin(_animIdlePhase * 0.63f) * 3.2f);
-                legLRot = Quaternion.Euler(0f, -4f, -2f);
-                legRRot = Quaternion.Euler(0f, 4f, 2f);
+                legLRot = Quaternion.Euler(-4f, -4f, -2f);
+                legRRot = Quaternion.Euler(-4f, 4f, 2f);
+                shinLRot = Quaternion.Euler(6f, 0f, 0f);
+                shinRRot = Quaternion.Euler(6f, 0f, 0f);
             }
 
             float k = Mathf.Clamp01(18f * dt);
@@ -1903,6 +2019,10 @@ namespace LetThemEat.Player
                 _rig.LeftLegPivot.localRotation = Quaternion.Slerp(_rig.LeftLegPivot.localRotation, legLRot, k);
             if (_rig.RightLegPivot != null)
                 _rig.RightLegPivot.localRotation = Quaternion.Slerp(_rig.RightLegPivot.localRotation, legRRot, k);
+            if (_rig.LeftShinPivot != null)
+                _rig.LeftShinPivot.localRotation = Quaternion.Slerp(_rig.LeftShinPivot.localRotation, shinLRot, k);
+            if (_rig.RightShinPivot != null)
+                _rig.RightShinPivot.localRotation = Quaternion.Slerp(_rig.RightShinPivot.localRotation, shinRRot, k);
             if (_rig.LeftBootPivot != null)
                 _rig.LeftBootPivot.localRotation = Quaternion.Slerp(_rig.LeftBootPivot.localRotation, bootLRot, k);
             if (_rig.RightBootPivot != null)

@@ -820,12 +820,126 @@ namespace LetThemEat.Mall
             ShapeCounts = _shapeCounts;
         }
 
-        private void ApplyBiomeLighting()
+        private static Material _sharedMallSkyboxMat;
+
+        public static Color GetBiomeWarmFogColor(MallBiomeType biomeType)
+        {
+            switch (biomeType)
+            {
+                case MallBiomeType.BlackFriday:
+                    return new Color(0.24f, 0.21f, 0.36f); // Cozy winter twilight dusk haze
+                case MallBiomeType.FloodedMall:
+                    return new Color(0.32f, 0.44f, 0.48f); // Misty slate-teal overcast haze
+                case MallBiomeType.BackroomsWing:
+                    return new Color(0.78f, 0.72f, 0.46f); // Warm sodium-yellow acoustic ceiling haze
+                default:
+                    return new Color(0.847f, 0.816f, 0.761f); // Stage 1 warm alabaster-cream indoor mall haze (#d8d0c2)
+            }
+        }
+
+        public static Color GetBiomeEnclosureColor(StageBiomeConfig biome)
+        {
+            MallBiomeType bt = biome != null ? biome.biomeType : MallBiomeType.ClassicMall;
+            Color fog = GetBiomeWarmFogColor(bt);
+            Color wall = biome != null ? biome.wallTint : new Color(0.86f, 0.87f, 0.89f);
+            switch (bt)
+            {
+                case MallBiomeType.BlackFriday:
+                    return Color.Lerp(new Color(0.26f, 0.24f, 0.36f), fog, 0.45f);
+                case MallBiomeType.FloodedMall:
+                    return Color.Lerp(new Color(0.38f, 0.48f, 0.50f), fog, 0.45f);
+                case MallBiomeType.BackroomsWing:
+                    return Color.Lerp(new Color(0.80f, 0.74f, 0.48f), fog, 0.40f);
+                default:
+                    return Color.Lerp(wall, fog, 0.42f); // Warm neutral plaster enclosure wall (never cold black!)
+            }
+        }
+
+        public static void ApplyBiomeSkyboxAndFog(StageBiomeConfig biome, Camera targetCam = null)
+        {
+            var b = biome ?? GameDatabase.EnsureLoaded().GetStageBiome(1);
+            Color warmFog = GetBiomeWarmFogColor(b.biomeType);
+
+            Shader skyShader = Shader.Find("LetThemEat/MallSkyboxURP");
+            if (skyShader != null)
+            {
+                if (_sharedMallSkyboxMat == null || _sharedMallSkyboxMat.shader != skyShader)
+                {
+                    _sharedMallSkyboxMat = new Material(skyShader) { name = "LetThemEat_MallSkyboxMat" };
+                }
+
+                float biomeIdx = (float)b.biomeType;
+                _sharedMallSkyboxMat.SetFloat("_BiomeIndex", biomeIdx);
+
+                switch (b.biomeType)
+                {
+                    case MallBiomeType.BlackFriday:
+                        _sharedMallSkyboxMat.SetColor("_SkyHorizonColor", new Color(0.290f, 0.231f, 0.408f)); // #4a3b68 warm twilight horizon
+                        _sharedMallSkyboxMat.SetColor("_SkyMidColor", new Color(0.165f, 0.215f, 0.385f));
+                        _sharedMallSkyboxMat.SetColor("_SkyZenithColor", new Color(0.114f, 0.169f, 0.322f)); // #1d2b52 winter twilight indigo
+                        _sharedMallSkyboxMat.SetColor("_CeilingBounceColor", new Color(0.255f, 0.215f, 0.340f));
+                        _sharedMallSkyboxMat.SetColor("_MullionColor", new Color(0.360f, 0.320f, 0.420f));
+                        _sharedMallSkyboxMat.SetColor("_CloudColor", new Color(1.000f, 0.845f, 0.480f)); // Golden holiday fairy-light glow
+                        _sharedMallSkyboxMat.SetVector("_SunDir", new Vector4(0.28f, 0.65f, 0.55f, 0f));
+                        _sharedMallSkyboxMat.SetFloat("_CloudSpeed", 0.011f);
+                        break;
+
+                    case MallBiomeType.FloodedMall:
+                        _sharedMallSkyboxMat.SetColor("_SkyHorizonColor", new Color(0.475f, 0.596f, 0.639f)); // #7998a3 diffused pale overcast
+                        _sharedMallSkyboxMat.SetColor("_SkyMidColor", new Color(0.325f, 0.450f, 0.495f));
+                        _sharedMallSkyboxMat.SetColor("_SkyZenithColor", new Color(0.227f, 0.333f, 0.376f)); // #3a5560 misty slate-teal clouds
+                        _sharedMallSkyboxMat.SetColor("_CeilingBounceColor", new Color(0.310f, 0.415f, 0.440f));
+                        _sharedMallSkyboxMat.SetColor("_MullionColor", new Color(0.210f, 0.275f, 0.295f));
+                        _sharedMallSkyboxMat.SetColor("_CloudColor", new Color(0.760f, 0.860f, 0.880f));
+                        _sharedMallSkyboxMat.SetVector("_SunDir", new Vector4(-0.32f, 0.74f, 0.42f, 0f));
+                        _sharedMallSkyboxMat.SetFloat("_CloudSpeed", 0.022f);
+                        break;
+
+                    case MallBiomeType.BackroomsWing:
+                        _sharedMallSkyboxMat.SetColor("_SkyHorizonColor", new Color(0.812f, 0.761f, 0.533f)); // Warm sodium-amber haze
+                        _sharedMallSkyboxMat.SetColor("_SkyMidColor", new Color(0.847f, 0.800f, 0.580f)); // Acoustic drop-ceiling tile cream
+                        _sharedMallSkyboxMat.SetColor("_SkyZenithColor", new Color(0.765f, 0.710f, 0.470f));
+                        _sharedMallSkyboxMat.SetColor("_CeilingBounceColor", new Color(0.740f, 0.675f, 0.420f));
+                        _sharedMallSkyboxMat.SetColor("_MullionColor", new Color(0.555f, 0.515f, 0.355f)); // T-bar grid rails
+                        _sharedMallSkyboxMat.SetColor("_CloudColor", new Color(1.000f, 0.955f, 0.710f)); // Glowing sodium-yellow fluorescent bays
+                        _sharedMallSkyboxMat.SetVector("_SunDir", new Vector4(0.0f, 1.0f, 0.0f, 0f));
+                        _sharedMallSkyboxMat.SetFloat("_CloudSpeed", 0.0f);
+                        break;
+
+                    default: // Stage 1 CLASSIC_MALL — warm sunlit daylight mall skylight glass dome!
+                        _sharedMallSkyboxMat.SetColor("_SkyHorizonColor", new Color(0.847f, 0.816f, 0.761f)); // #d8d0c2 golden-cream lower bounce
+                        _sharedMallSkyboxMat.SetColor("_SkyMidColor", new Color(0.557f, 0.773f, 0.949f));     // #8ec5f2 crisp pale sky blue
+                        _sharedMallSkyboxMat.SetColor("_SkyZenithColor", new Color(0.784f, 0.894f, 1.000f));  // #c8e4ff sunlit zenith
+                        _sharedMallSkyboxMat.SetColor("_CeilingBounceColor", new Color(0.895f, 0.865f, 0.812f));
+                        _sharedMallSkyboxMat.SetColor("_MullionColor", new Color(0.455f, 0.480f, 0.520f));
+                        _sharedMallSkyboxMat.SetColor("_CloudColor", new Color(1.000f, 0.985f, 0.940f));
+                        _sharedMallSkyboxMat.SetVector("_SunDir", new Vector4(0.36f, 0.78f, 0.51f, 0f));
+                        _sharedMallSkyboxMat.SetFloat("_CloudSpeed", 0.016f);
+                        break;
+                }
+
+                RenderSettings.skybox = _sharedMallSkyboxMat;
+            }
+
+            Camera cam = targetCam != null ? targetCam : Camera.main;
+            if (cam != null)
+            {
+                cam.clearFlags = RenderSettings.skybox != null ? CameraClearFlags.Skybox : CameraClearFlags.SolidColor;
+                cam.backgroundColor = warmFog;
+            }
+
+            RenderSettings.fog = true;
+            RenderSettings.fogMode = FogMode.ExponentialSquared;
+            RenderSettings.fogColor = warmFog;
+            RenderSettings.fogDensity = b.biomeType == MallBiomeType.BackroomsWing ? 0.0021f : 0.00165f;
+        }
+
+        public void ApplyBiomeLighting()
         {
             var b = ActiveBiome ?? GameDatabase.EnsureLoaded().GetStageBiome(1);
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
             RenderSettings.ambientLight = b.ambientTint;
-            RenderSettings.fogColor = Color.black; // Pure pitch-black exterior void invariant!
+            ApplyBiomeSkyboxAndFog(b);
 
             var lights = FindObjectsByType<Light>(FindObjectsSortMode.None);
             for (int i = 0; i < lights.Length; i++)
@@ -914,16 +1028,21 @@ namespace LetThemEat.Mall
 
         private Material CreatePitchBlackVoidMaterial()
         {
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit")
-                ?? Shader.Find("Unlit/Color")
+            // Spec 026: Warm biome-matched neutral architectural plaster enclosure (zero cold black outer space!)
+            Shader shader = Shader.Find("LetThemEat/ToonMallURP")
                 ?? _litShader
+                ?? Shader.Find("Universal Render Pipeline/Unlit")
                 ?? Shader.Find("Standard");
-            var mat = new Material(unlit);
-            mat.color = Color.black;
-            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.black);
-            if (mat.HasProperty("_Color")) mat.SetColor("_Color", Color.black);
-            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0f);
+            Color enclosureCol = GetBiomeEnclosureColor(ActiveBiome);
+            var mat = new Material(shader);
+            mat.color = enclosureCol;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", enclosureCol);
+            if (mat.HasProperty("_Color")) mat.SetColor("_Color", enclosureCol);
+            if (mat.HasProperty("_Smoothness")) mat.SetFloat("_Smoothness", 0.08f);
             if (mat.HasProperty("_Metallic")) mat.SetFloat("_Metallic", 0f);
+            if (mat.HasProperty("_BevelSheen")) mat.SetFloat("_BevelSheen", 0.04f);
+            if (mat.HasProperty("_RimDarken")) mat.SetFloat("_RimDarken", 0.08f);
+            if (mat.HasProperty("_CavityAO")) mat.SetFloat("_CavityAO", 0.14f);
             if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", Color.black);
             return mat;
         }
@@ -948,18 +1067,19 @@ namespace LetThemEat.Mall
         private void BuildExteriorBlackVoidShell()
         {
             float outerSpan = HalfExtent * 2f + 460f;
-            // Pitch-black void floor beneath everything outside the interior mall floor slabs
-            CreatePitchBlackVoidBox("ExteriorPitchBlackVoidFloor",
+            // Warm architectural plaster floor skirt beneath outer corridors/store backsides (never cold pitch black!)
+            CreatePitchBlackVoidBox("ExteriorWarmEnclosureFloor",
                 new Vector3(0f, -0.62f, 0f),
                 new Vector3(outerSpan, 0.24f, outerSpan));
 
-            // Distant pitch-black perimeter horizon curtains beyond all exterior doors so zero sky/grey bleeds
+            // Distant warm plaster perimeter enclosure walls capped at mall roofline so the sunlit Skylight Skybox shines overhead!
             float wallDist = HalfExtent + 95f;
-            float wallH = 120f;
-            CreatePitchBlackVoidBox("VoidCurtainN", new Vector3(0f, wallH * 0.4f, wallDist), new Vector3(outerSpan, wallH, 4f));
-            CreatePitchBlackVoidBox("VoidCurtainS", new Vector3(0f, wallH * 0.4f, -wallDist), new Vector3(outerSpan, wallH, 4f));
-            CreatePitchBlackVoidBox("VoidCurtainE", new Vector3(wallDist, wallH * 0.4f, 0f), new Vector3(4f, wallH, outerSpan));
-            CreatePitchBlackVoidBox("VoidCurtainW", new Vector3(-wallDist, wallH * 0.4f, 0f), new Vector3(4f, wallH, outerSpan));
+            float wallH = 26f;
+            float wallY = wallH * 0.5f - 1.0f;
+            CreatePitchBlackVoidBox("EnclosureCurtainN", new Vector3(0f, wallY, wallDist), new Vector3(outerSpan, wallH, 4f));
+            CreatePitchBlackVoidBox("EnclosureCurtainS", new Vector3(0f, wallY, -wallDist), new Vector3(outerSpan, wallH, 4f));
+            CreatePitchBlackVoidBox("EnclosureCurtainE", new Vector3(wallDist, wallY, 0f), new Vector3(4f, wallH, outerSpan));
+            CreatePitchBlackVoidBox("EnclosureCurtainW", new Vector3(-wallDist, wallY, 0f), new Vector3(4f, wallH, outerSpan));
         }
 
         private void BuildPitchBlackControlRoomBacking(Vector3 origin, float halfW, float halfD)

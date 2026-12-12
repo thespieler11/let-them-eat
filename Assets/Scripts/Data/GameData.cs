@@ -957,6 +957,10 @@ namespace LetThemEat.Data
         public int ShadowMapSize;
         public bool ChunkyBevelModels;
         public bool ArticulatedAnimations;
+        public bool SkyboxEnabled;
+        public string SkyboxBiome;
+        public bool OrganicSculptedModels;
+        public bool HighDetailGuns;
     }
 
     public struct SegwayDynamicsDebugState
@@ -1254,6 +1258,304 @@ namespace LetThemEat.Data
             mesh.triangles = tris;
             mesh.RecalculateBounds();
             return mesh;
+        }
+    }
+
+    /// <summary>
+    /// Smooth organic revolved/lathe 3D mesh primitives (Spec 026):
+    /// Eliminates flat Roblox-style blockiness across all 8 survivors, Romero zombies, Stage Bosses,
+    /// and high-detail chunky cartoon 3D guns using analytical outward vertex normals!
+    /// </summary>
+    public enum OrganicMeshKind
+    {
+        Capsule = 0,
+        Torso = 1,
+        Head = 2,
+        Cylinder = 3,
+        Boot = 4
+    }
+
+    public static class ProceduralOrganicMesh
+    {
+        private static Mesh _capsuleMesh;
+        private static Mesh _torsoMesh;
+        private static Mesh _headMesh;
+        private static Mesh _cylinderMesh;
+        private static Mesh _bootMesh;
+
+        public static Mesh GetMesh(OrganicMeshKind kind)
+        {
+            switch (kind)
+            {
+                case OrganicMeshKind.Torso:
+                    if (_torsoMesh == null) _torsoMesh = CreateTaperedTorsoMesh();
+                    return _torsoMesh;
+                case OrganicMeshKind.Head:
+                    if (_headMesh == null) _headMesh = CreateSculptedHeadMesh();
+                    return _headMesh;
+                case OrganicMeshKind.Cylinder:
+                    if (_cylinderMesh == null) _cylinderMesh = CreateCylinderMesh();
+                    return _cylinderMesh;
+                case OrganicMeshKind.Boot:
+                    if (_bootMesh == null) _bootMesh = CreateChunkyBootMesh();
+                    return _bootMesh;
+                default:
+                    if (_capsuleMesh == null) _capsuleMesh = CreateCapsuleMesh();
+                    return _capsuleMesh;
+            }
+        }
+
+        public static GameObject CreatePart(
+            string name,
+            OrganicMeshKind kind,
+            Transform parent,
+            Vector3 localPos,
+            Vector3 localScale,
+            Material material,
+            Quaternion? localRot = null,
+            bool castShadows = true)
+        {
+            var go = new GameObject(name);
+            if (parent != null) go.transform.SetParent(parent, false);
+            go.transform.localPosition = localPos;
+            go.transform.localRotation = localRot.HasValue ? localRot.Value : Quaternion.identity;
+            go.transform.localScale = localScale;
+
+            var mf = go.AddComponent<MeshFilter>();
+            mf.sharedMesh = GetMesh(kind);
+            var mr = go.AddComponent<MeshRenderer>();
+            mr.sharedMaterial = material;
+            mr.shadowCastingMode = castShadows
+                ? UnityEngine.Rendering.ShadowCastingMode.On
+                : UnityEngine.Rendering.ShadowCastingMode.Off;
+            mr.receiveShadows = true;
+            return go;
+        }
+
+        /// <summary>
+        /// Helper for smooth closed revolved/lathe meshes around Y (theta=0 along +Z, x=sin, z=cos).
+        /// Computes analytical smooth normals from finite-difference surface tangents dP/dTheta x dP/dRing.
+        /// </summary>
+        private static Mesh BuildLatheSurface(
+            string meshName,
+            int radialSegments,
+            int ringCount,
+            Func<int, float, Vector3> samplePoint)
+        {
+            int cols = radialSegments + 1;
+            int rows = ringCount;
+            int vertCount = rows * cols;
+            var verts = new Vector3[vertCount];
+            var norms = new Vector3[vertCount];
+            var uvs = new Vector2[vertCount];
+
+            for (int r = 0; r < rows; r++)
+            {
+                float v = r / (float)(rows - 1);
+                for (int s = 0; s <= radialSegments; s++)
+                {
+                    float u = s / (float)radialSegments;
+                    float theta = u * Mathf.PI * 2f;
+                    int idx = r * cols + s;
+                    verts[idx] = samplePoint(r, theta);
+                    uvs[idx] = new Vector2(u, v);
+                }
+            }
+
+            // Compute analytical smooth normals from parametric surface tangents
+            for (int r = 0; r < rows; r++)
+            {
+                for (int s = 0; s <= radialSegments; s++)
+                {
+                    int idx = r * cols + s;
+                    if (r == 0)
+                    {
+                        norms[idx] = Vector3.down;
+                        continue;
+                    }
+                    if (r == rows - 1)
+                    {
+                        norms[idx] = Vector3.up;
+                        continue;
+                    }
+
+                    int sPrev = (s == 0) ? radialSegments - 1 : s - 1;
+                    int sNext = (s == radialSegments) ? 1 : s + 1;
+                    Vector3 dTheta = verts[r * cols + sNext] - verts[r * cols + sPrev];
+                    Vector3 dRing = verts[(r + 1) * cols + s] - verts[(r - 1) * cols + s];
+                    Vector3 n = Vector3.Cross(dTheta, dRing);
+                    if (n.sqrMagnitude < 1e-10f)
+                    {
+                        Vector3 p = verts[idx];
+                        n = new Vector3(p.x, p.y * 0.25f, p.z);
+                    }
+                    norms[idx] = n.sqrMagnitude > 1e-10f ? n.normalized : Vector3.up;
+                }
+            }
+
+            var tris = new int[(rows - 1) * radialSegments * 6];
+            int t = 0;
+            for (int r = 0; r < rows - 1; r++)
+            {
+                for (int s = 0; s < radialSegments; s++)
+                {
+                    int i00 = r * cols + s;
+                    int i10 = i00 + 1;
+                    int i01 = i00 + cols;
+                    int i11 = i01 + 1;
+
+                    tris[t++] = i00;
+                    tris[t++] = i10;
+                    tris[t++] = i11;
+
+                    tris[t++] = i00;
+                    tris[t++] = i11;
+                    tris[t++] = i01;
+                }
+            }
+
+            var mesh = new Mesh { name = meshName };
+            mesh.vertices = verts;
+            mesh.normals = norms;
+            mesh.uv = uvs;
+            mesh.triangles = tris;
+            mesh.RecalculateBounds();
+            return mesh;
+        }
+
+        /// <summary>
+        /// Smooth 12-segment unit capsule (y in [-0.5, +0.5], XZ radius 0.5) with smooth hemispherical dome caps.
+        /// Used for upper arms, forearms, thighs, shins, necks, shoulder deltoids, claws, and rounded gear.
+        /// </summary>
+        public static Mesh CreateCapsuleMesh(string meshName = "Organic_Capsule", int radialSegments = 12, int capRings = 4)
+        {
+            int segs = Mathf.Max(8, radialSegments);
+            int cap = Mathf.Max(3, capRings);
+            int totalRings = cap * 2 + 2; // bottom pole .. bottom eq .. top eq .. top pole
+            const float capH = 0.25f;
+            const float cylHalf = 0.25f;
+            const float rad = 0.5f;
+
+            float[] ringY = new float[totalRings];
+            float[] ringR = new float[totalRings];
+            int cursor = 0;
+
+            for (int i = 0; i <= cap; i++)
+            {
+                float a = -Mathf.PI * 0.5f + (i / (float)cap) * (Mathf.PI * 0.5f);
+                ringY[cursor] = -cylHalf + Mathf.Sin(a) * capH;
+                ringR[cursor] = Mathf.Cos(a) * rad;
+                cursor++;
+            }
+            for (int i = 0; i <= cap; i++)
+            {
+                float a = (i / (float)cap) * (Mathf.PI * 0.5f);
+                ringY[cursor] = cylHalf + Mathf.Sin(a) * capH;
+                ringR[cursor] = Mathf.Cos(a) * rad;
+                cursor++;
+            }
+
+            return BuildLatheSurface(meshName, segs, totalRings, (r, theta) =>
+            {
+                float rr = ringR[r];
+                return new Vector3(Mathf.Sin(theta) * rr, ringY[r], Mathf.Cos(theta) * rr);
+            });
+        }
+
+        /// <summary>
+        /// Smooth 14-segment revolved barrel-chested / tapered-waist organic torso silhouette
+        /// (y in [-0.5, +0.5], XZ bounds ~[-0.5, +0.5]) for plump toy-vinyl Minigore / Brawl Stars style.
+        /// </summary>
+        public static Mesh CreateTaperedTorsoMesh(string meshName = "Organic_TaperedTorso", int radialSegments = 14)
+        {
+            int segs = Mathf.Max(10, radialSegments);
+            // Profile from bottom pelvic pole (-0.5) through tapered waist, broad barrel chest & rounded shoulders to top pole (+0.5)
+            float[] py = { -0.50f, -0.45f, -0.34f, -0.18f,  0.00f,  0.18f,  0.34f,  0.44f,  0.49f,  0.50f };
+            float[] rx = {  0.00f,  0.30f,  0.41f,  0.41f,  0.46f,  0.50f,  0.49f,  0.38f,  0.18f,  0.00f };
+            float[] rz = {  0.00f,  0.28f,  0.40f,  0.41f,  0.48f,  0.50f,  0.45f,  0.35f,  0.18f,  0.00f };
+            float[] cz = {  0.00f,  0.00f,  0.01f,  0.02f,  0.03f,  0.025f, 0.005f,-0.01f,  0.00f,  0.00f };
+
+            return BuildLatheSurface(meshName, segs, py.Length, (r, theta) =>
+            {
+                float st = Mathf.Sin(theta);
+                float ct = Mathf.Cos(theta);
+                // Slight organic pectoral fullness on front (+Z) and subtle rounded upper-back taper
+                float chestBoost = (r >= 4 && r <= 6 && ct > 0f) ? (ct * ct * 0.035f) : 0f;
+                return new Vector3(
+                    st * rx[r],
+                    py[r],
+                    ct * (rz[r] + chestBoost) + cz[r]);
+            });
+        }
+
+        /// <summary>
+        /// Organic egg/pear-sculpted stylized character & zombie head (y in [-0.5, +0.5]):
+        /// Softly tapered lower jaw & chin, plump rounded cheeks, and broad smooth cranium dome!
+        /// </summary>
+        public static Mesh CreateSculptedHeadMesh(string meshName = "Organic_SculptedHead", int radialSegments = 16)
+        {
+            int segs = Mathf.Max(12, radialSegments);
+            float[] py = { -0.50f, -0.46f, -0.36f, -0.22f, -0.06f,  0.10f,  0.25f,  0.38f,  0.46f,  0.50f };
+            float[] rx = {  0.00f,  0.22f,  0.37f,  0.45f,  0.49f,  0.50f,  0.48f,  0.40f,  0.24f,  0.00f };
+            float[] rz = {  0.00f,  0.22f,  0.37f,  0.46f,  0.50f,  0.50f,  0.48f,  0.41f,  0.24f,  0.00f };
+            float[] cz = {  0.00f,  0.03f,  0.035f, 0.025f, 0.015f, 0.00f, -0.01f, -0.015f,-0.01f,  0.00f };
+
+            return BuildLatheSurface(meshName, segs, py.Length, (r, theta) =>
+            {
+                float st = Mathf.Sin(theta);
+                float ct = Mathf.Cos(theta);
+                // Subtle soft cheek fullness & gentle chin forward contour on +Z
+                float cheek = (r >= 2 && r <= 4) ? (Mathf.Abs(st) * 0.025f) : 0f;
+                float faceFwd = (r >= 1 && r <= 3 && ct > 0f) ? (ct * 0.022f) : 0f;
+                return new Vector3(
+                    st * (rx[r] + cheek),
+                    py[r],
+                    ct * (rz[r] + faceFwd) + cz[r]);
+            });
+        }
+
+        /// <summary>
+        /// Smooth 14-segment chamfer-rimmed cylinder (y in [-0.5, +0.5], XZ radius 0.5).
+        /// Ideal for gun barrels, fluted sniper tubes, scopes, rotary drums, fuel canisters & suppressor tips!
+        /// </summary>
+        public static Mesh CreateCylinderMesh(string meshName = "Organic_Cylinder", int radialSegments = 14)
+        {
+            int segs = Mathf.Max(10, radialSegments);
+            // Subtle end-cap bevel rings catch bright specular rim highlights at barrel muzzles & drum rims
+            float[] py = { -0.50f, -0.50f, -0.455f, -0.18f,  0.18f,  0.455f,  0.50f,  0.50f };
+            float[] rr = {  0.00f,  0.44f,  0.50f,   0.50f,  0.50f,  0.50f,   0.44f,  0.00f };
+
+            return BuildLatheSurface(meshName, segs, py.Length, (r, theta) =>
+            {
+                float rad = rr[r];
+                return new Vector3(Mathf.Sin(theta) * rad, py[r], Mathf.Cos(theta) * rad);
+            });
+        }
+
+        /// <summary>
+        /// Chunky rounded cartoon sneaker/boot oriented along +Z (heel at -0.5, bulbous rounded toe-cap at +0.5,
+        /// grounded sole at y = -0.5, ankle collar at y = +0.5, width in [-0.5, +0.5]).
+        /// </summary>
+        public static Mesh CreateChunkyBootMesh(string meshName = "Organic_ChunkyBoot", int radialSegments = 14)
+        {
+            int segs = Mathf.Max(10, radialSegments);
+            // Built along Y then sculpted with forward bulbous toe-box projection along +Z
+            float[] py = { -0.50f, -0.47f, -0.34f, -0.14f,  0.08f,  0.28f,  0.43f,  0.50f };
+            float[] rx = {  0.00f,  0.44f,  0.50f,  0.49f,  0.45f,  0.39f,  0.33f,  0.00f };
+            float[] rz = {  0.00f,  0.45f,  0.50f,  0.49f,  0.43f,  0.33f,  0.27f,  0.00f };
+            float[] cz = {  0.00f,  0.01f,  0.02f,  0.01f, -0.04f, -0.12f, -0.14f, -0.14f };
+
+            return BuildLatheSurface(meshName, segs, py.Length, (r, theta) =>
+            {
+                float st = Mathf.Sin(theta);
+                float ct = Mathf.Cos(theta);
+                // Bulbous rounded cartoon sneaker toe-cap on lower front (+Z)
+                float toeBulge = (r >= 1 && r <= 4 && ct > 0f) ? (Mathf.Pow(ct, 1.5f) * 0.08f) : 0f;
+                return new Vector3(
+                    st * rx[r],
+                    py[r],
+                    ct * (rz[r] + toeBulge) + cz[r]);
+            });
         }
     }
 }

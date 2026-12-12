@@ -29,8 +29,8 @@ namespace LetThemEat.Core
                 cam = camGo.AddComponent<Camera>();
                 camGo.AddComponent<AudioListener>();
             }
-            cam.clearFlags = CameraClearFlags.SolidColor;
-            cam.backgroundColor = Color.black; // Pure pitch-black exterior void (spec 020)
+            cam.clearFlags = CameraClearFlags.Skybox;
+            cam.backgroundColor = MallGenerator.GetBiomeWarmFogColor(LetThemEat.Data.MallBiomeType.ClassicMall);
             cam.fieldOfView = 62f;
             cam.farClipPlane = 620f;
 
@@ -58,11 +58,8 @@ namespace LetThemEat.Core
             QualitySettings.shadowDistance = 128f;
 
             RenderSettings.ambientMode = UnityEngine.Rendering.AmbientMode.Flat;
-            RenderSettings.ambientLight = new Color(0.44f, 0.47f, 0.52f); // Clean balanced indoor mall ambient
-            RenderSettings.fog = true;
-            RenderSettings.fogMode = FogMode.ExponentialSquared;
-            RenderSettings.fogColor = Color.black; // Pure pitch-black distance void fog (spec 020)
-            RenderSettings.fogDensity = 0.0020f;
+            RenderSettings.ambientLight = new Color(0.46f, 0.48f, 0.51f); // Warm balanced indoor mall ambient
+            MallGenerator.ApplyBiomeSkyboxAndFog(LetThemEat.Data.GameDatabase.EnsureLoaded().GetStageBiome(1), cam);
 
             // Core Systems
             gameObject.AddComponent<AudioSynth>();
