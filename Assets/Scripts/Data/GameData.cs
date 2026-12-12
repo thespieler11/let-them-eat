@@ -1074,6 +1074,76 @@ namespace LetThemEat.Data
         public int CompletedChallengesCount;
     }
 
+    // --- Spec 032: Persistent Run History, Accessibility & Steam Deck Polish Data ---
+    [Serializable]
+    public struct RunHistoryLoadoutSlot
+    {
+        public string Id;
+        public string Name;
+        public int Level;
+        public Rarity Rarity;
+        public bool IsHackJob;
+        public bool IsWeapon;
+    }
+
+    [Serializable]
+    public class RunHistoryEntry
+    {
+        public string Id = "";
+        public string Timestamp = "";
+        public CharacterId SurvivorId = CharacterId.ChefBuck;
+        public string SurvivorName = "Chef Buck";
+        public bool Victory;
+        public int StageReached = 1;
+        public float TimeSec;
+        public int Kills;
+        public int MallBucksEarned;
+        public string Mode = "SOLO";
+        public int ShiftTier = 1;
+        public List<RunHistoryLoadoutSlot> Weapons = new List<RunHistoryLoadoutSlot>();
+        public List<RunHistoryLoadoutSlot> Items = new List<RunHistoryLoadoutSlot>();
+        public int HackJobsCount;
+    }
+
+    [Serializable]
+    public struct BestRunStats
+    {
+        public int BestStage;
+        public int BestKills;
+        public float BestTimeSec;
+        public int BestBucks;
+    }
+
+    [Serializable]
+    public struct SteamPolishSettingsState
+    {
+        public float ShakeScale;
+        public bool ShowDamageNumbers;
+        public bool HighContrastTelegraphs;
+        public string InputGlyphMode;
+    }
+
+    [Serializable]
+    public struct SteamPolishDebugState
+    {
+        public int CctvActiveCams;
+        public int CctvFrameCount;
+        public bool CctvModalOpen;
+        public int CctvSelectedCam;
+        public int RunHistoryCount;
+        public BestRunStats BestRun;
+        public SteamPolishSettingsState Settings;
+        public string ActiveGlyphMode;
+        public int ControlRoomSignposts;
+    }
+
+    public static class HighContrastTelegraphPalette
+    {
+        // Electric Cyan (#00F5FF) + Canary Yellow (#FFEE00) for red-green colorblind clarity (Spec 032)
+        public static readonly Color ElectricCyan = new Color(0.000f, 0.961f, 1.000f, 0.98f);
+        public static readonly Color CanaryYellow = new Color(1.000f, 0.933f, 0.000f, 0.98f);
+    }
+
     public struct SegwayDynamicsDebugState
     {
         public float Speed;

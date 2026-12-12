@@ -25,6 +25,7 @@ namespace LetThemEat.Player
 
         public bool IsActive { get; private set; }
         public bool IsDowned { get; private set; }
+        public bool HighContrastTelegraphs = false;
         public float MaxHp => Stats != null ? Stats.MaxHp : 120f;
         public float CurrentHp { get; set; } = 120f;
         public float CurrentShield { get; set; }
@@ -802,12 +803,26 @@ namespace LetThemEat.Player
             if (_groundRingOuterRenderer == null || _groundRingOuterRenderer.sharedMaterial == null) return;
             float pulse = 0.82f + 0.18f * Mathf.Sin(Time.unscaledTime * (IsDowned ? 9.0f : 4.2f));
             Color col = IsDowned
-                ? Color.Lerp(ColDownedCrimson, ColP2Accent, 0.35f * pulse)
+                ? (HighContrastTelegraphs
+                    ? Color.Lerp(HighContrastTelegraphPalette.ElectricCyan, HighContrastTelegraphPalette.CanaryYellow, 0.35f * pulse)
+                    : Color.Lerp(ColDownedCrimson, ColP2Accent, 0.35f * pulse))
                 : Color.Lerp(ColP2Cyan, Color.white, 0.22f * pulse);
             var mat = _groundRingOuterRenderer.sharedMaterial;
             mat.color = col;
             if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
             if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", col * (IsDowned ? 1.9f : 1.45f));
+
+            if (_groundRingInnerRenderer != null && _groundRingInnerRenderer.sharedMaterial != null)
+            {
+                Color innerCol = (IsDowned && HighContrastTelegraphs)
+                    ? Color.Lerp(HighContrastTelegraphPalette.CanaryYellow, HighContrastTelegraphPalette.ElectricCyan, 0.25f * pulse)
+                    : (IsDowned ? Color.Lerp(ColP2Accent, Color.white, 0.30f * pulse) : new Color(0.08f, 0.10f, 0.14f));
+                var imat = _groundRingInnerRenderer.sharedMaterial;
+                imat.color = innerCol;
+                if (imat.HasProperty("_BaseColor")) imat.SetColor("_BaseColor", innerCol);
+                if (imat.HasProperty("_EmissionColor")) imat.SetColor("_EmissionColor", innerCol * (IsDowned ? 1.7f : 0.4f));
+            }
+
             if (_groundRingRoot != null)
             {
                 float s = IsDowned ? (1.0f + 0.14f * pulse) : 1.0f;

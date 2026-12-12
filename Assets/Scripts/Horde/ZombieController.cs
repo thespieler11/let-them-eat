@@ -228,6 +228,20 @@ namespace LetThemEat.Horde
             }
         }
 
+        public static Color ResolveTelegraphOuterColor(bool highContrast, Color normalColorA, Color normalColorB, float pulse)
+        {
+            return highContrast
+                ? Color.Lerp(HighContrastTelegraphPalette.ElectricCyan, HighContrastTelegraphPalette.CanaryYellow, 0.35f * pulse)
+                : Color.Lerp(normalColorA, normalColorB, pulse);
+        }
+
+        public static Color ResolveTelegraphInnerColor(bool highContrast, Color normalColorA, Color normalColorB, float t)
+        {
+            return highContrast
+                ? Color.Lerp(HighContrastTelegraphPalette.CanaryYellow, HighContrastTelegraphPalette.ElectricCyan, 0.30f * t)
+                : Color.Lerp(normalColorA, normalColorB, t);
+        }
+
         /// <summary>
         /// Emits a sculpted tubular-chrome 3D shopping cart (~1.2u wide, rounded wire basket frame,
         /// 4 caster wheels, bright red push handle & stacked colorful grocery/cereal boxes)
@@ -240,13 +254,18 @@ namespace LetThemEat.Horde
             bool telegraphGlow,
             float pulse,
             Action<OrganicMeshKind, Matrix4x4, Color> pushOrganic,
-            Action<BevelStyle, Matrix4x4, Color> pushBevel)
+            Action<BevelStyle, Matrix4x4, Color> pushBevel,
+            bool highContrastTelegraphs = false)
         {
             Color chrome = telegraphGlow
-                ? Color.Lerp(new Color(0.84f, 0.88f, 0.94f), new Color(1.00f, 0.78f, 0.16f), 0.45f + 0.35f * pulse)
+                ? (highContrastTelegraphs
+                    ? Color.Lerp(HighContrastTelegraphPalette.ElectricCyan, HighContrastTelegraphPalette.CanaryYellow, 0.45f * pulse)
+                    : Color.Lerp(new Color(0.84f, 0.88f, 0.94f), new Color(1.00f, 0.78f, 0.16f), 0.45f + 0.35f * pulse))
                 : new Color(0.82f, 0.86f, 0.92f);
             Color chromeDark = new Color(0.46f, 0.50f, 0.58f);
-            Color handleRed = new Color(0.92f, 0.16f, 0.18f);
+            Color handleRed = (telegraphGlow && highContrastTelegraphs)
+                ? HighContrastTelegraphPalette.CanaryYellow
+                : new Color(0.92f, 0.16f, 0.18f);
             Color wheelRubber = new Color(0.11f, 0.12f, 0.16f);
             Color boxCereal = new Color(1.00f, 0.78f, 0.14f);
             Color boxSoda = new Color(0.88f, 0.16f, 0.22f);
@@ -325,7 +344,8 @@ namespace LetThemEat.Horde
             bool telegraphGlow,
             float pulse,
             Action<OrganicMeshKind, Matrix4x4, Color> pushOrganic,
-            Action<BevelStyle, Matrix4x4, Color> pushBevel)
+            Action<BevelStyle, Matrix4x4, Color> pushBevel,
+            bool highContrastTelegraphs = false)
         {
             Color apronWhite = new Color(0.95f, 0.92f, 0.84f);
             Color greaseStain = new Color(0.76f, 0.46f, 0.10f);
@@ -333,7 +353,9 @@ namespace LetThemEat.Horde
             Color toqueWhite = new Color(0.98f, 0.98f, 0.96f);
             Color chrome = new Color(0.80f, 0.84f, 0.90f);
             Color amberGlow = telegraphGlow
-                ? Color.Lerp(new Color(1.00f, 0.68f, 0.08f), new Color(1.00f, 0.95f, 0.48f), pulse)
+                ? (highContrastTelegraphs
+                    ? Color.Lerp(HighContrastTelegraphPalette.ElectricCyan, HighContrastTelegraphPalette.CanaryYellow, pulse)
+                    : Color.Lerp(new Color(1.00f, 0.68f, 0.08f), new Color(1.00f, 0.95f, 0.48f), pulse))
                 : Color.Lerp(new Color(0.98f, 0.56f, 0.08f), new Color(1.00f, 0.82f, 0.22f), pulse * 0.6f);
 
             if (hitFlash > 0.001f)

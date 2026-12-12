@@ -44,7 +44,8 @@ namespace LetThemEat.UI
         private Texture2D _whiteTex;
         private bool _allDoorsBannerTriggered;
         private float _allDoorsBannerTimer;
-        private int _codexTab = 0; // 0 = HackJob Codex, 1 = Weapon Mastery, 2 = Shift Checklist
+        private int _codexTab = 0; // 0 = HackJob Codex, 1 = Weapon Mastery, 2 = Shift Checklist, 3 = Run Log
+        private Vector2 _runLogScroll;
         private bool _confirmResetSave = false;
         private readonly Dictionary<CharacterId, Texture2D> _portraitCache = new Dictionary<CharacterId, Texture2D>();
 
@@ -102,6 +103,11 @@ namespace LetThemEat.UI
         private GUIStyle _dmgPopupStyle;
         private GUIStyle _critPopupStyle;
 
+        private string GetGlyph(string action)
+        {
+            return _gm != null ? _gm.GetActionGlyph(action) : ControlInput.GetActionGlyph(action);
+        }
+
         public void Initialize(GameManager gm)
         {
             if (_subscribedHorde != null)
@@ -113,6 +119,7 @@ namespace LetThemEat.UI
             _allDoorsBannerTriggered = false;
             _allDoorsBannerTimer = 0f;
             _codexTab = 0;
+            _runLogScroll = Vector2.zero;
             _confirmResetSave = false;
             _hpGhostPct = 1f;
             _hpGhostHoldTimer = 0f;
@@ -144,6 +151,7 @@ namespace LetThemEat.UI
 
         private void HandleDamageDealt(Vector3 worldPos, float dmg, bool isCrit)
         {
+            if (_gm != null && _gm.Meta != null && !_gm.Meta.ShowDamageNumbers) return;
             if (dmg < 0.5f) return;
             int idx = _damagePopupCursor++ % MaxDamagePopups;
             int rounded = Mathf.Max(1, Mathf.RoundToInt(dmg));
@@ -511,7 +519,7 @@ namespace LetThemEat.UI
                 return;
             }
 
-            // Station Overlays (Lockers = 8 SURVIVORS, Upgrades = 8 STOREFRONTS, Codex = 3-TAB EVIDENCE BOARD)
+            // Station Overlays (Lockers = 8 SURVIVORS, Upgrades = 8 STOREFRONTS, Codex = 4-TAB EVIDENCE BOARD, CCTV = LIVE 4-CAM MONITOR)
             if (modal == LobbyStationKind.Lockers)
             {
                 DrawLobbyLockersModal(w, h);
@@ -523,6 +531,10 @@ namespace LetThemEat.UI
             else if (modal == LobbyStationKind.Codex)
             {
                 DrawLobbyCodexModal(w, h);
+            }
+            else if (modal == LobbyStationKind.CctvMonitors)
+            {
+                DrawLobbyCctvModal(w, h);
             }
             else
             {
@@ -630,14 +642,14 @@ namespace LetThemEat.UI
                 _gm.RerollMallSeed();
             }
 
-            // Center: Compact clickable station tabs (SURVIVORS | STOREFRONTS | CODEX | SETTINGS | PATROL!)
+            // Center: Compact clickable station tabs (SURVIVORS | SHOPS | CODEX | CCTV | SETTINGS | PATROL!)
             float availCenter = seedR.x - leftEnd - 12f;
-            float tabW = Mathf.Clamp((availCenter - 118f) / 4f, 64f, 96f);
-            float patrolW = Mathf.Clamp(88f, 74f, 96f);
-            float gap = 5f;
-            float totalTabsW = tabW * 4f + patrolW + gap * 4f;
+            float patrolW = Mathf.Clamp(82f, 68f, 90f);
+            float gap = 4f;
+            float tabW = Mathf.Clamp((availCenter - patrolW - gap * 5f - 8f) / 5f, 54f, 84f);
+            float totalTabsW = tabW * 5f + patrolW + gap * 5f;
             float tabsX = leftEnd + Mathf.Max(4f, (availCenter - totalTabsW) * 0.5f);
-            if (totalTabsW <= availCenter + 8f)
+            if (totalTabsW <= availCenter + 12f)
             {
                 LobbyStationKind cur = _gm.ActiveLobbyModal;
                 if (DrawChunkyButton(new Rect(tabsX, topY + 2f, tabW, barH - 4f), "SURVIVORS",
@@ -655,13 +667,18 @@ namespace LetThemEat.UI
                 {
                     _gm.OpenLobbyModal(cur == LobbyStationKind.Codex ? LobbyStationKind.None : LobbyStationKind.Codex);
                 }
-                if (DrawChunkyButton(new Rect(tabsX + (tabW + gap) * 3f, topY + 2f, tabW, barH - 4f), "SETTINGS",
+                if (DrawChunkyButton(new Rect(tabsX + (tabW + gap) * 3f, topY + 2f, tabW, barH - 4f), "CCTV",
+                    cur == LobbyStationKind.CctvMonitors ? ColGreen : ColCream, ColInk, _microBadgeStyle, false, 3f, 4f))
+                {
+                    _gm.OpenLobbyModal(cur == LobbyStationKind.CctvMonitors ? LobbyStationKind.None : LobbyStationKind.CctvMonitors);
+                }
+                if (DrawChunkyButton(new Rect(tabsX + (tabW + gap) * 4f, topY + 2f, tabW, barH - 4f), "SETTINGS",
                     _gm.SettingsModalOpen ? ColCyan : ColCream, ColInk, _microBadgeStyle, false, 3f, 4f))
                 {
                     if (_gm.SettingsModalOpen) _gm.CloseSettingsModal();
                     else { _confirmResetSave = false; _gm.OpenSettingsModal(); }
                 }
-                if (DrawChunkyButton(new Rect(tabsX + (tabW + gap) * 4f, topY + 1f, patrolW, barH - 2f), "PATROL!",
+                if (DrawChunkyButton(new Rect(tabsX + (tabW + gap) * 5f, topY + 1f, patrolW, barH - 2f), "PATROL!",
                     ColGreen, ColInk, _btnSmallStyle, false, 4f, 4f))
                 {
                     _gm.StartRun(_gm.SelectedCharacter);
@@ -675,10 +692,11 @@ namespace LetThemEat.UI
             Camera cam = Camera.main;
             if (cam == null) return;
 
-            DrawSingleLobbyMarker(cam, LobbyStationKind.Lockers, "LOCKERS (8)", ColCyan);
-            DrawSingleLobbyMarker(cam, LobbyStationKind.Upgrades, "SHOPS (8)", ColGold);
-            DrawSingleLobbyMarker(cam, LobbyStationKind.Codex, "CODEX", ColOrange);
-            DrawSingleLobbyMarker(cam, LobbyStationKind.PatrolDoor, "PATROL DOOR", ColGreen);
+            DrawSingleLobbyMarker(cam, LobbyStationKind.Lockers, "SURVIVORS", ColCyan);
+            DrawSingleLobbyMarker(cam, LobbyStationKind.Upgrades, "MALL UPGRADES", ColGold);
+            DrawSingleLobbyMarker(cam, LobbyStationKind.Codex, "CODEX & LOG", ColOrange);
+            DrawSingleLobbyMarker(cam, LobbyStationKind.CctvMonitors, "CCTV MONITORS", ColGreen);
+            DrawSingleLobbyMarker(cam, LobbyStationKind.PatrolDoor, "ENTER MALL \u2192", ColGreen);
 
             if (_gm.CoopEnabled && _gm.Lobby.CoopPreviewEnabled)
             {
@@ -704,7 +722,7 @@ namespace LetThemEat.UI
             if (gx < 40f || gx > Screen.width - 40f || gy < 66f || gy > Screen.height - 64f) return;
 
             bool near = _gm.Lobby.NearestStation == kind;
-            float pw = Mathf.Clamp(label.Length * 8.2f + 22f, 76f, 138f);
+            float pw = Mathf.Clamp(label.Length * 8.2f + 22f, 76f, 148f);
             float ph = near ? 24f : 20f;
             Rect r = new Rect(gx - pw * 0.5f, gy - ph * 0.5f, pw, ph);
             DrawChunkyBox(r, near ? accent : ColCream, near ? 3f : 2f, near ? 3f : 2f, near ? 0.98f : 0.88f, false);
@@ -717,15 +735,19 @@ namespace LetThemEat.UI
 
         private void DrawLobbyWalkPromptBar(float w, float h)
         {
-            if (_gm.Lobby != null && _gm.Lobby.NearestStation != LobbyStationKind.None && !string.IsNullOrEmpty(_gm.Lobby.NearestStationPrompt))
+            string fGlyph = GetGlyph("interact");
+            if (_gm.Lobby != null && _gm.Lobby.NearestStation != LobbyStationKind.None)
             {
                 LobbyStationKind kind = _gm.Lobby.NearestStation;
-                string prompt = _gm.Lobby.NearestStationPrompt;
-                Color fill = kind == LobbyStationKind.PatrolDoor ? ColGreen
+                string actionLabel = !string.IsNullOrEmpty(_gm.Lobby.NearestStationActionName)
+                    ? _gm.Lobby.NearestStationActionName
+                    : kind.ToString().ToUpperInvariant();
+                string prompt = $"{fGlyph} {actionLabel}";
+                Color fill = (kind == LobbyStationKind.PatrolDoor || kind == LobbyStationKind.CctvMonitors) ? ColGreen
                     : (kind == LobbyStationKind.Lockers ? ColCyan
                     : (kind == LobbyStationKind.Upgrades ? ColGold : ColOrange));
 
-                float pw = Mathf.Clamp(prompt.Length * 11f + 42f, 178f, 270f);
+                float pw = Mathf.Clamp(prompt.Length * 11f + 42f, 178f, 286f);
                 Rect pr = new Rect((w - pw) * 0.5f, h - 78f, pw, 44f);
                 if (DrawChunkyButton(pr, prompt, fill, ColInk, _pillStyle, false, 4f, 5f))
                 {
@@ -734,10 +756,14 @@ namespace LetThemEat.UI
             }
             else
             {
-                float hintW = Mathf.Min(610f, w - 32f);
+                string moveGlyph = GetGlyph("move");
+                string coopGlyph = GetGlyph("coop");
+                string musicGlyph = GetGlyph("music");
+                string hint = $"{moveGlyph} WALK  \u2022  {fGlyph} SURVIVORS / UPGRADES / CODEX / CCTV / ENTER MALL  \u2022  {coopGlyph} 2P CO-OP  \u2022  {musicGlyph} MUSIC";
+                float hintW = Mathf.Min(680f, w - 32f);
                 Rect hr = new Rect((w - hintW) * 0.5f, h - 46f, hintW, 28f);
                 DrawChunkyBox(hr, ColSocket, 3f, 3f, 0.90f, false);
-                DrawInkLabel(hr, "WASD WALK  \u2022  [F] LOCKERS / SHOPS / CODEX / PATROL  \u2022  [F2] 2P CO-OP  \u2022  [M] MUSIC", _microBadgeStyle, ColCream);
+                DrawInkLabel(hr, hint, _microBadgeStyle, ColCream);
             }
         }
 
@@ -750,7 +776,7 @@ namespace LetThemEat.UI
             int totalChars = _gm.Database != null && _gm.Database.Characters != null ? _gm.Database.Characters.Count : 8;
             DrawOutlinedLabel(new Rect(0, headerY, w, 38f), $"CHARACTER LOCKERS ({unlockedCount}/{totalChars})", _headerStyle, ColGold, ColInk, 3);
 
-            if (DrawChunkyButton(new Rect(w - 118f, headerY + 2f, 100f, 32f), "BACK [ESC]", ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+            if (DrawChunkyButton(new Rect(w - 134f, headerY + 2f, 116f, 32f), $"BACK {GetGlyph("back")}", ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
             {
                 _gm.CloseLobbyModal();
                 return;
@@ -921,7 +947,7 @@ namespace LetThemEat.UI
             float headerY = 68f;
             DrawOutlinedLabel(new Rect(0, headerY, w, 40f), "STOREFRONT RENTALS (8 SHOPS)", _headerStyle, ColGold, ColInk, 3);
 
-            if (DrawChunkyButton(new Rect(w - 118f, headerY + 2f, 100f, 34f), "BACK [ESC]", ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+            if (DrawChunkyButton(new Rect(w - 134f, headerY + 2f, 116f, 34f), $"BACK {GetGlyph("back")}", ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
             {
                 _gm.CloseLobbyModal();
                 return;
@@ -1027,10 +1053,12 @@ namespace LetThemEat.UI
             int totalWep = _gm.Database != null && _gm.Database.Weapons != null ? _gm.Database.Weapons.Count : 9;
             int doneChal = _gm.Meta != null ? _gm.Meta.GetCompletedChallengesArray().Length : 0;
             int totalChal = _gm.Database != null && _gm.Database.ShiftChallenges != null ? _gm.Database.ShiftChallenges.Count : 12;
+            int runLogCount = _gm.Meta != null ? _gm.Meta.RunHistory.Count : 0;
 
-            DrawOutlinedLabel(new Rect(0, headerY, w, 38f), "EVIDENCE BOARD CODEX", _headerStyle, ColGold, ColInk, 3);
+            DrawOutlinedLabel(new Rect(0, headerY, w, 38f), "EVIDENCE BOARD CODEX & LOG", _headerStyle, ColGold, ColInk, 3);
 
-            if (DrawChunkyButton(new Rect(w - 118f, headerY + 2f, 100f, 32f), "BACK [ESC]", ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+            string backLbl = $"BACK {GetGlyph("back")}";
+            if (DrawChunkyButton(new Rect(w - 134f, headerY + 2f, 116f, 32f), backLbl, ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
             {
                 _gm.CloseLobbyModal();
                 return;
@@ -1038,26 +1066,29 @@ namespace LetThemEat.UI
 
             if (_gm.Database == null || _gm.Meta == null) return;
 
-            // 3 Chunky Evidence Board Tabs
-            float panelW = Mathf.Min(920f, w - 36f);
+            // 4 Chunky Evidence Board Tabs (HackJobs | Weapon Mastery | Shift Checklist | Run Log)
+            float panelW = Mathf.Min(940f, w - 36f);
             float px = (w - panelW) * 0.5f;
             float tabY = headerY + 44f;
-            float tabGap = 10f;
-            float tabW = (panelW - tabGap * 2f) / 3f;
+            float tabGap = 8f;
+            float tabW = (panelW - tabGap * 3f) / 4f;
             const float tabH = 34f;
 
             if (DrawChunkyButton(new Rect(px, tabY, tabW, tabH), $"HACKJOBS ({unlockedHj}/{totalHj})",
                 _codexTab == 0 ? ColOrange : ColCream, ColInk, _btnSmallStyle, false, 3f, 3f))
                 _codexTab = 0;
-            if (DrawChunkyButton(new Rect(px + tabW + tabGap, tabY, tabW, tabH), $"WEAPON MASTERY ({masteredWep}/{totalWep})",
+            if (DrawChunkyButton(new Rect(px + (tabW + tabGap), tabY, tabW, tabH), $"MASTERY ({masteredWep}/{totalWep})",
                 _codexTab == 1 ? ColGold : ColCream, ColInk, _btnSmallStyle, false, 3f, 3f))
                 _codexTab = 1;
-            if (DrawChunkyButton(new Rect(px + (tabW + tabGap) * 2f, tabY, tabW, tabH), $"SHIFT CHECKLIST ({doneChal}/{totalChal})",
+            if (DrawChunkyButton(new Rect(px + (tabW + tabGap) * 2f, tabY, tabW, tabH), $"CHECKLIST ({doneChal}/{totalChal})",
                 _codexTab == 2 ? ColCyan : ColCream, ColInk, _btnSmallStyle, false, 3f, 3f))
                 _codexTab = 2;
+            if (DrawChunkyButton(new Rect(px + (tabW + tabGap) * 3f, tabY, tabW, tabH), $"RUN LOG ({runLogCount})",
+                _codexTab == 3 ? ColGreen : ColCream, ColInk, _btnSmallStyle, false, 3f, 3f))
+                _codexTab = 3;
 
             float py = tabY + tabH + 10f;
-            float panelH = Mathf.Clamp(h - py - 18f, 260f, 430f);
+            float panelH = Mathf.Clamp(h - py - 18f, 260f, 460f);
             Rect boardR = new Rect(px, py, panelW, panelH);
 
             // Warm corkboard wooden frame + procedural corkboard backdrop!
@@ -1184,7 +1215,7 @@ namespace LetThemEat.UI
                     if (mastered && pinTex != null) GUI.DrawTexture(new Rect(cr.x + cr.width * 0.5f - 8f, cr.y - 6f, 16f, 16f), pinTex);
                 }
             }
-            else
+            else if (_codexTab == 2)
             {
                 // TAB 3: SHIFT CHECKLIST (0/12) in a crisp 2 columns x 6 rows layout pinned on corkboard!
                 DrawHalftoneStrip(new Rect(corkInner.x + 2f, corkInner.y + 2f, corkInner.width - 4f, 28f), ColCyan, 0.20f);
@@ -1230,6 +1261,11 @@ namespace LetThemEat.UI
                         $"{prog}/{ch.targetCount}", _barSmallStyle, ColSocket, 2f, 0f);
                 }
             }
+            else
+            {
+                // TAB 4: RUN LOG (Persistent Run History & Best Builds Archive — Spec 032!)
+                DrawCodexRunLogTab(corkInner, pinTex);
+            }
 
             // 4 Red Pushpin corner accents pinned to the Evidence Board!
             if (pinTex != null)
@@ -1239,6 +1275,331 @@ namespace LetThemEat.UI
                 GUI.DrawTexture(new Rect(boardR.xMax - pinSz - 2f, boardR.y + 2f, pinSz, pinSz), pinTex);
                 GUI.DrawTexture(new Rect(boardR.x + 2f, boardR.yMax - pinSz - 2f, pinSz, pinSz), pinTex);
                 GUI.DrawTexture(new Rect(boardR.xMax - pinSz - 2f, boardR.yMax - pinSz - 2f, pinSz, pinSz), pinTex);
+            }
+        }
+
+        private void DrawCodexRunLogTab(Rect corkInner, Texture2D pinTex)
+        {
+            var meta = _gm.Meta;
+            var best = meta.BestRun;
+            var history = meta.RunHistory;
+
+            // Top summary medal strip: ALL-TIME BEST SHIFT
+            Rect bannerR = new Rect(corkInner.x + 10f, corkInner.y + 8f, corkInner.width - 20f, 52f);
+            DrawChunkyFramedBox(bannerR, ColCreamWarm, ColGold, 3f, 3f, 4f);
+            DrawHalftoneStrip(new Rect(bannerR.x + 4f, bannerR.y + 4f, bannerR.width - 8f, 12f), ColGold, 0.22f);
+
+            int bestMins = Mathf.FloorToInt(best.BestTimeSec / 60f);
+            int bestSecs = Mathf.FloorToInt(best.BestTimeSec % 60f);
+            string bestStageTxt = best.BestStage > 0 ? $"STG {best.BestStage}/4" : "--";
+            string bestTimeTxt = best.BestTimeSec > 0.1f ? $"{bestMins:00}:{bestSecs:00}" : "--:--";
+
+            DrawInkLabel(new Rect(bannerR.x + 10f, bannerR.y + 4f, bannerR.width - 20f, 18f),
+                "\u2605  ALL-TIME BEST SHIFT  \u2605", _microBadgeStyle, ColInk);
+
+            float statY = bannerR.y + 22f;
+            float statW = (bannerR.width - 20f) / 4f;
+            DrawInkLabel(new Rect(bannerR.x + 10f, statY, statW, 24f), $"BEST STAGE: {bestStageTxt}", _badgeStyle, ColInk);
+            DrawInkLabel(new Rect(bannerR.x + 10f + statW, statY, statW, 24f), $"MOST KILLS: {best.BestKills}", _badgeStyle, ColRed);
+            DrawInkLabel(new Rect(bannerR.x + 10f + statW * 2f, statY, statW, 24f), $"LONGEST: {bestTimeTxt}", _badgeStyle, new Color(0.10f, 0.44f, 0.62f));
+            DrawInkLabel(new Rect(bannerR.x + 10f + statW * 3f, statY, statW, 24f), $"TOTAL RUNS: {Mathf.Max(meta.TotalRuns, history.Count)}", _badgeStyle, new Color(0.14f, 0.50f, 0.20f));
+
+            Rect listViewR = new Rect(corkInner.x + 10f, bannerR.yMax + 10f, corkInner.width - 20f, corkInner.yMax - bannerR.yMax - 18f);
+
+            if (history == null || history.Count == 0)
+            {
+                // Clean empty state when brand new
+                Rect emptyR = new Rect(listViewR.x + 36f, listViewR.y + (listViewR.height - 96f) * 0.5f, listViewR.width - 72f, 96f);
+                DrawChunkyBox(emptyR, ColCream, 4f, 5f);
+                DrawInkLabel(new Rect(emptyR.x + 12f, emptyR.y + 18f, emptyR.width - 24f, 30f),
+                    "NO SHIFTS LOGGED YET \u2014 STEP THROUGH THE PATROL DOORS!", _badgeStyle, ColInk);
+                DrawInkLabel(new Rect(emptyR.x + 12f, emptyR.y + 52f, emptyR.width - 24f, 24f),
+                    "YOUR LAST 10 SHIFTS & FINAL EQUIPPED BUILDS WILL BE PINNED HERE AUTOMATICALLY.", _microBadgeStyle, new Color(0.32f, 0.28f, 0.42f));
+                return;
+            }
+
+            const float cardH = 92f;
+            const float cardGap = 9f;
+            float contentH = Mathf.Max(listViewR.height, history.Count * (cardH + cardGap) + 6f);
+            float contentW = listViewR.width - 18f;
+
+            _runLogScroll = GUI.BeginScrollView(listViewR, _runLogScroll, new Rect(0f, 0f, contentW, contentH));
+            for (int i = 0; i < history.Count; i++)
+            {
+                var run = history[i];
+                if (run == null) continue;
+                float cy = i * (cardH + cardGap) + 4f;
+                Rect cardR = new Rect(4f, cy, contentW - 8f, cardH);
+
+                // Pinned Shift Incident Report card
+                DrawChunkyBox(cardR, run.Victory ? ColCreamWarm : ColCream, 3f, 4f, 1f, true, run.Victory, new Color(0.078f, 0.071f, 0.114f, 0.08f));
+                if (pinTex != null)
+                {
+                    GUI.DrawTexture(new Rect(cardR.x + cardR.width * 0.5f - 8f, cardR.y - 6f, 16f, 16f), pinTex);
+                }
+
+                // Survivor portrait thumbnail on left
+                var chData = _gm.Database != null ? _gm.Database.GetCharacter(run.SurvivorId) : null;
+                Texture2D portTex = GetCharacterPortrait(chData);
+                Rect portR = new Rect(cardR.x + 10f, cardR.y + 10f, 68f, 68f);
+                DrawChunkyBox(portR, ColSocket, 3f, 2f, 1f, false);
+                if (portTex != null)
+                {
+                    GUI.DrawTexture(new Rect(portR.x + 3f, portR.y + 3f, portR.width - 6f, portR.height - 6f), portTex, ScaleMode.ScaleAndCrop);
+                }
+                else
+                {
+                    DrawRect(new Rect(portR.x + 3f, portR.y + 3f, portR.width - 6f, portR.height - 6f), chData != null ? chData.primaryColor : ColGold);
+                }
+
+                // Center-left header: Survivor Name, Victory/Shift Ended stamp, Mode & Tier pills, Key Stats
+                float infoX = portR.xMax + 10f;
+                float stripW = 266f;
+                float infoW = Mathf.Max(180f, cardR.xMax - infoX - stripW - 14f);
+
+                string survName = !string.IsNullOrEmpty(run.SurvivorName) ? run.SurvivorName.ToUpperInvariant() : run.SurvivorId.ToString().ToUpperInvariant();
+                DrawInkLabel(new Rect(infoX, cardR.y + 8f, 152f, 22f), survName, _badgeStyle, ColInk);
+
+                Rect stampR = new Rect(infoX + 154f, cardR.y + 7f, 102f, 22f);
+                DrawTiltedStamp(stampR, -2.2f, run.Victory ? ColGreen : ColRed,
+                    run.Victory ? "VICTORY!" : "SHIFT ENDED", _microBadgeStyle, run.Victory ? ColInk : Color.white, 2f, 2f);
+
+                string modeStr = string.IsNullOrEmpty(run.Mode) ? "SOLO" : run.Mode.ToUpperInvariant();
+                Color modeCol = modeStr == "DAILY" ? ColOrange : (modeStr.Contains("CO-OP") ? ColCyan : ColCreamWarm);
+                Rect modePill = new Rect(infoX, cardR.y + 34f, 76f, 20f);
+                DrawChunkyBox(modePill, modeCol, 2f, 0f, 1f, false);
+                DrawInkLabel(modePill, modeStr, _microBadgeStyle, ColInk);
+
+                Rect tierPill = new Rect(modePill.xMax + 6f, cardR.y + 34f, 64f, 20f);
+                DrawChunkyBox(tierPill, ColSocket, 2f, 0f, 1f, false);
+                DrawInkLabel(tierPill, $"TIER {Mathf.Max(1, run.ShiftTier)}", _microBadgeStyle, ColGold);
+
+                if (!string.IsNullOrEmpty(run.Timestamp))
+                {
+                    DrawInkLabel(new Rect(tierPill.xMax + 8f, cardR.y + 35f, Mathf.Max(70f, infoW - 154f), 18f),
+                        run.Timestamp, _barSmallStyle, new Color(0.32f, 0.28f, 0.40f));
+                }
+
+                int rm = Mathf.FloorToInt(run.TimeSec / 60f);
+                int rs = Mathf.FloorToInt(run.TimeSec % 60f);
+                string statsLine = $"STAGE {Mathf.Clamp(run.StageReached, 1, 4)}/4  \u2022  {rm:00}:{rs:00}  \u2022  \u2620 {run.Kills}  \u2022  ${run.MallBucksEarned}";
+                DrawInkLabel(new Rect(infoX, cardR.y + 60f, infoW, 22f), statsLine, _badgeStyle, ColInk);
+
+                // Right side: Final Equipped Loadout Icon Strip (2W + 4I w/ HackJob golden rim!)
+                float lx = cardR.xMax - stripW - 8f;
+                DrawInkLabel(new Rect(lx, cardR.y + 6f, stripW, 16f),
+                    $"FINAL LOADOUT ({run.HackJobsCount} HACKJOBS)", _barSmallStyle, new Color(0.28f, 0.24f, 0.36f));
+
+                float slotY = cardR.y + 26f;
+                const float slotSz = 38f;
+                const float slotGap = 5f;
+                float cursorX = lx;
+
+                // Up to 2 Weapons
+                for (int wIdx = 0; wIdx < 2; wIdx++)
+                {
+                    Rect sr = new Rect(cursorX, slotY, slotSz, slotSz);
+                    if (run.Weapons != null && wIdx < run.Weapons.Count)
+                    {
+                        var slot = run.Weapons[wIdx];
+                        Color rim = slot.IsHackJob ? ColGold : RarityColors.GetColor(slot.Rarity);
+                        DrawChunkyFramedBox(sr, ColSocket, rim, 2f, 2f, 2f);
+                        if (System.Enum.TryParse<WeaponId>(slot.Id, true, out var wid))
+                        {
+                            Texture2D ico = IconGenerator.GetWeaponIcon(wid, slot.IsHackJob);
+                            if (ico != null) GUI.DrawTexture(new Rect(sr.x + 4f, sr.y + 4f, sr.width - 8f, sr.height - 8f), ico);
+                        }
+                        if (slot.IsHackJob)
+                        {
+                            Rect hjTag = new Rect(sr.x + 1f, sr.y + 1f, 16f, 12f);
+                            DrawChunkyBox(hjTag, ColGold, 1f, 0f, 1f, false);
+                            DrawInkLabel(hjTag, "HJ", _barSmallStyle, ColInk);
+                        }
+                        Rect lvR = new Rect(sr.xMax - 20f, sr.yMax - 12f, 19f, 11f);
+                        DrawChunkyBox(lvR, ColCream, 1f, 0f, 1f, false);
+                        DrawInkLabel(lvR, $"L{slot.Level}", _barSmallStyle, ColInk);
+                    }
+                    else
+                    {
+                        DrawChunkyBox(sr, ColSocket, 2f, 0f, 0.55f, false);
+                    }
+                    cursorX += slotSz + slotGap;
+                }
+
+                cursorX += 4f; // Tiny separator between 2W and 4I
+
+                // Up to 4 Items
+                for (int iIdx = 0; iIdx < 4; iIdx++)
+                {
+                    Rect sr = new Rect(cursorX, slotY, slotSz, slotSz);
+                    if (run.Items != null && iIdx < run.Items.Count)
+                    {
+                        var slot = run.Items[iIdx];
+                        Color rim = slot.IsHackJob ? ColGold : RarityColors.GetColor(slot.Rarity);
+                        DrawChunkyFramedBox(sr, ColSocket, rim, 2f, 2f, 2f);
+                        if (System.Enum.TryParse<ItemId>(slot.Id, true, out var iid))
+                        {
+                            Texture2D ico = IconGenerator.GetItemIcon(iid);
+                            if (ico != null) GUI.DrawTexture(new Rect(sr.x + 4f, sr.y + 4f, sr.width - 8f, sr.height - 8f), ico);
+                        }
+                        if (slot.IsHackJob)
+                        {
+                            Rect hjTag = new Rect(sr.x + 1f, sr.y + 1f, 16f, 12f);
+                            DrawChunkyBox(hjTag, ColGold, 1f, 0f, 1f, false);
+                            DrawInkLabel(hjTag, "HJ", _barSmallStyle, ColInk);
+                        }
+                        Rect lvR = new Rect(sr.xMax - 20f, sr.yMax - 12f, 19f, 11f);
+                        DrawChunkyBox(lvR, ColCream, 1f, 0f, 1f, false);
+                        DrawInkLabel(lvR, $"L{slot.Level}", _barSmallStyle, ColInk);
+                    }
+                    else
+                    {
+                        DrawChunkyBox(sr, ColSocket, 2f, 0f, 0.55f, false);
+                    }
+                    cursorX += slotSz + slotGap;
+                }
+            }
+            GUI.EndScrollView();
+        }
+
+        private void DrawLobbyCctvModal(float w, float h)
+        {
+            DrawRect(new Rect(0, 58f, w, h - 58f), new Color(0.055f, 0.068f, 0.088f, 0.78f));
+
+            float headerY = 66f;
+            DrawOutlinedLabel(new Rect(0, headerY, w, 38f), "SECURITY CCTV MONITOR", _headerStyle, ColGreen, ColInk, 3);
+
+            string closeLbl = $"CLOSE {GetGlyph("back")}";
+            if (DrawChunkyButton(new Rect(w - 138f, headerY + 2f, 120f, 32f), closeLbl, ColCream, ColInk, _btnSmallStyle, false, 3f, 4f))
+            {
+                _gm.CloseCctvModal();
+                return;
+            }
+
+            float panelW = Mathf.Min(920f, w - 36f);
+            float px = (w - panelW) * 0.5f;
+            float statusY = headerY + 42f;
+
+            // Stage 1 Biome badge & Daily Shift Seed status bar (zero banned copy!)
+            var stage1Biome = _gm.Database != null ? _gm.Database.GetStageBiome(1) : null;
+            string biomeLabel = stage1Biome != null
+                ? $"STAGE 1 BIOME: {stage1Biome.displayName.ToUpperInvariant()} ({stage1Biome.subtitle.ToUpperInvariant()})"
+                : "STAGE 1 BIOME: WILLAMETTE PLAZA (CLASSIC 90S MALL)";
+            string dailyLabel = _gm.DailyShiftActive
+                ? $"DAILY SHIFT ACTIVE \u2022 UTC {MetaProgression.GetTodayUtcDateKey()} (#{_gm.MallSeed})"
+                : $"STANDARD PATROL \u2022 MALL SEED #{_gm.MallSeed}";
+
+            float halfStatusW = (panelW - 10f) * 0.5f;
+            Rect bioPill = new Rect(px, statusY, halfStatusW, 28f);
+            DrawChunkyBox(bioPill, ColCreamWarm, 3f, 3f, 1f, false);
+            DrawInkLabel(bioPill, biomeLabel, _microBadgeStyle, ColInk);
+
+            Rect dailyPill = new Rect(px + halfStatusW + 10f, statusY, halfStatusW, 28f);
+            DrawChunkyBox(dailyPill, _gm.DailyShiftActive ? ColOrange : ColCream, 3f, 3f, 1f, false);
+            DrawInkLabel(dailyPill, dailyLabel, _microBadgeStyle, ColInk);
+
+            // Camera channel tabs: ALL CAMS (2x2) | CAM 01 | CAM 02 | CAM 03 | CAM 04
+            float tabY = statusY + 36f;
+            const float tabH = 32f;
+            float tabGap = 8f;
+            float tabW = (panelW - tabGap * 4f) / 5f;
+            int selCam = _gm.CctvSelectedCam;
+            string[] tabLabels = { "ALL CAMS (2\u00D72)", "CAM 01", "CAM 02", "CAM 03", "CAM 04" };
+            for (int t = 0; t < 5; t++)
+            {
+                if (DrawChunkyButton(new Rect(px + t * (tabW + tabGap), tabY, tabW, tabH), tabLabels[t],
+                    selCam == t ? ColGreen : ColCream, ColInk, _btnSmallStyle, false, 3f, 3f))
+                {
+                    _gm.SelectCctvCam(t);
+                }
+            }
+
+            // Chunky steel CRT console bezel
+            float bezelY = tabY + tabH + 10f;
+            float bezelH = Mathf.Clamp(h - bezelY - 22f, 260f, 430f);
+            Rect bezelR = new Rect(px, bezelY, panelW, bezelH);
+            DrawChunkyFramedBox(bezelR, new Color(0.08f, 0.11f, 0.13f), new Color(0.24f, 0.28f, 0.34f), 4f, 6f, 6f);
+
+            Rect screenInner = new Rect(bezelR.x + 12f, bezelR.y + 12f, bezelR.width - 24f, bezelR.height - 24f);
+            bool recBlink = ((int)(Time.unscaledTime * 2.2f) & 1) == 0;
+            string liveUtc = System.DateTime.UtcNow.ToString("HH:mm:ss");
+
+            if (selCam == 0)
+            {
+                // 2x2 Live Quad Surveillance Grid (click any feed to zoom in!)
+                const float cellGap = 10f;
+                float cw = (screenInner.width - cellGap) * 0.5f;
+                float ch = (screenInner.height - cellGap) * 0.5f;
+                for (int c = 0; c < SecurityRoomLobby.CctvCamCount; c++)
+                {
+                    int col = c % 2;
+                    int row = c / 2;
+                    Rect cellR = new Rect(screenInner.x + col * (cw + cellGap), screenInner.y + row * (ch + cellGap), cw, ch);
+                    DrawChunkyBox(cellR, new Color(0.05f, 0.14f, 0.10f), 3f, 3f, 1f, false);
+
+                    Texture2D camTex = _gm.Lobby != null ? _gm.Lobby.GetCctvCamTexture(c) : null;
+                    Rect texR = new Rect(cellR.x + 3f, cellR.y + 3f, cellR.width - 6f, cellR.height - 6f);
+                    if (camTex != null)
+                    {
+                        GUI.DrawTexture(texR, camTex, ScaleMode.StretchToFill);
+                    }
+
+                    // Phosphor camera title bar & click-to-zoom button
+                    Rect hdrR = new Rect(cellR.x + 6f, cellR.y + 6f, cellR.width - 68f, 20f);
+                    DrawRect(hdrR, new Color(0.05f, 0.10f, 0.08f, 0.78f));
+                    DrawInkLabel(hdrR, SecurityRoomLobby.CctvCamNames[c], _microBadgeStyle, new Color(0.54f, 1.00f, 0.66f));
+
+                    Rect subR = new Rect(cellR.x + 6f, cellR.yMax - 22f, cellR.width - 12f, 18f);
+                    DrawRect(subR, new Color(0.05f, 0.10f, 0.08f, 0.72f));
+                    DrawInkLabel(subR, $"{SecurityRoomLobby.CctvCamSubtitles[c]}  \u2022  {liveUtc}", _barSmallStyle, new Color(0.70f, 0.98f, 0.78f));
+
+                    if (recBlink)
+                    {
+                        Rect recR = new Rect(cellR.xMax - 58f, cellR.y + 6f, 52f, 18f);
+                        DrawRect(recR, new Color(0.24f, 0.04f, 0.06f, 0.85f));
+                        DrawInkLabel(recR, "\u25CF REC", _barSmallStyle, ColRed);
+                    }
+
+                    if (GUI.Button(cellR, GUIContent.none, _invisibleBtnStyle))
+                    {
+                        _gm.SelectCctvCam(c + 1);
+                    }
+                }
+            }
+            else
+            {
+                // Single Zoomed Camera Feed (CAM 01..04)
+                int camIdx = Mathf.Clamp(selCam - 1, 0, SecurityRoomLobby.CctvCamCount - 1);
+                Rect viewR = new Rect(screenInner.x, screenInner.y, screenInner.width, screenInner.height - 42f);
+                DrawChunkyBox(viewR, new Color(0.05f, 0.14f, 0.10f), 3f, 3f, 1f, false);
+
+                Texture2D camTex = _gm.Lobby != null ? _gm.Lobby.GetCctvCamTexture(camIdx) : null;
+                if (camTex != null)
+                {
+                    GUI.DrawTexture(new Rect(viewR.x + 4f, viewR.y + 4f, viewR.width - 8f, viewR.height - 8f), camTex, ScaleMode.StretchToFill);
+                }
+
+                Rect titleBar = new Rect(viewR.x + 10f, viewR.y + 10f, Mathf.Min(360f, viewR.width - 96f), 26f);
+                DrawRect(titleBar, new Color(0.05f, 0.10f, 0.08f, 0.82f));
+                DrawInkLabel(titleBar, SecurityRoomLobby.CctvCamNames[camIdx], _badgeStyle, new Color(0.58f, 1.00f, 0.68f));
+
+                if (recBlink)
+                {
+                    Rect recR = new Rect(viewR.xMax - 80f, viewR.y + 10f, 68f, 24f);
+                    DrawRect(recR, new Color(0.26f, 0.04f, 0.06f, 0.88f));
+                    DrawInkLabel(recR, "\u25CF REC", _badgeStyle, ColRed);
+                }
+
+                Rect footBar = new Rect(viewR.x + 10f, viewR.yMax - 28f, viewR.width - 20f, 22f);
+                DrawRect(footBar, new Color(0.05f, 0.10f, 0.08f, 0.80f));
+                DrawInkLabel(footBar, $"{SecurityRoomLobby.CctvCamSubtitles[camIdx]}  \u2022  LIVE FEED {liveUtc} UTC",
+                    _microBadgeStyle, new Color(0.74f, 1.00f, 0.82f));
+
+                if (DrawChunkyButton(new Rect(screenInner.x + (screenInner.width - 230f) * 0.5f, viewR.yMax + 8f, 230f, 34f),
+                    "RETURN TO 2\u00D72 QUAD", ColGold, ColInk, _btnSmallStyle, false, 3f, 3f))
+                {
+                    _gm.SelectCctvCam(0);
+                }
             }
         }
 
@@ -1881,9 +2242,10 @@ namespace LetThemEat.UI
                 DrawRect(new Rect(0, 0, w, h), WithAlpha(ColRed, flashA));
             }
 
-            // Punchy comic screen-space shake over the first 1.0s
+            // Punchy comic screen-space shake over the first 1.0s (scaled by ShakeScale setting; 0% = rock steady!)
+            float shakeScale = _gm.Meta != null ? Mathf.Clamp01(_gm.Meta.ShakeScale) : 1.0f;
             float shakeFactor = Mathf.Clamp01(1f - elapsed / 1.0f);
-            float shakeMag = shakeFactor * shakeFactor * 14f;
+            float shakeMag = shakeFactor * shakeFactor * 14f * shakeScale;
             float sx = Mathf.Sin(elapsed * 68f) * shakeMag;
             float sy = Mathf.Cos(elapsed * 54f) * shakeMag * 0.7f;
 
@@ -1911,6 +2273,7 @@ namespace LetThemEat.UI
 
         private void DrawFloatingDamagePopups()
         {
+            if (_gm != null && _gm.Meta != null && !_gm.Meta.ShowDamageNumbers) return;
             Camera cam = Camera.main;
             if (cam == null) return;
 
@@ -1947,6 +2310,8 @@ namespace LetThemEat.UI
 
             int reviveCost = _gm.CurrentReviveCost;
             bool canAfford = _gm.Meta != null && _gm.Meta.MallBucks >= reviveCost;
+            bool highContrast = _gm.Meta != null && _gm.Meta.HighContrastTelegraphs;
+            string fGlyph = GetGlyph("interact");
             float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8.5f);
 
             // 1. Cyan P2 overhead badge (or pulsing downed revive prompt over P2!)
@@ -1961,13 +2326,15 @@ namespace LetThemEat.UI
                     if (_gm.CoopPartner.IsDowned)
                     {
                         string lbl = canAfford
-                            ? $"P2 DOWN  \u2022  [F] REVIVE \u2014 \uD83D\uDCB5 {reviveCost}"
+                            ? $"P2 DOWN  \u2022  {fGlyph} REVIVE \u2014 \uD83D\uDCB5 {reviveCost}"
                             : $"P2 DOWN  \u2022  NOT ENOUGH \uD83D\uDCB5 (NEED {reviveCost})";
                         float bw = Mathf.Clamp(lbl.Length * 7.6f + 22f, 180f, 300f);
                         Rect r = new Rect(gx - bw * 0.5f, gy - 14f, bw, 26f);
-                        Color fill = canAfford ? Color.Lerp(ColGold, ColCyan, pulse * 0.5f) : Color.Lerp(ColRed, ColOrange, pulse * 0.4f);
+                        Color fill = highContrast
+                            ? Color.Lerp(HighContrastTelegraphPalette.ElectricCyan, HighContrastTelegraphPalette.CanaryYellow, pulse * 0.5f)
+                            : (canAfford ? Color.Lerp(ColGold, ColCyan, pulse * 0.5f) : Color.Lerp(ColRed, ColOrange, pulse * 0.4f));
                         DrawChunkyBox(r, fill, 3f, 3f, 0.98f, false);
-                        DrawInkLabel(r, lbl, _microBadgeStyle, canAfford ? ColInk : Color.white);
+                        DrawInkLabel(r, lbl, _microBadgeStyle, (canAfford || highContrast) ? ColInk : Color.white);
                     }
                     else
                     {
@@ -1990,13 +2357,15 @@ namespace LetThemEat.UI
                     if (gx >= -80f && gx <= Screen.width + 80f && gy >= -30f && gy <= Screen.height + 30f)
                     {
                         string lbl = canAfford
-                            ? $"P1 DOWN  \u2022  [F]/[H] REVIVE \u2014 \uD83D\uDCB5 {reviveCost}"
+                            ? $"P1 DOWN  \u2022  {fGlyph}/[H] REVIVE \u2014 \uD83D\uDCB5 {reviveCost}"
                             : $"P1 DOWN  \u2022  NOT ENOUGH \uD83D\uDCB5 (NEED {reviveCost})";
                         float bw = Mathf.Clamp(lbl.Length * 7.6f + 22f, 180f, 310f);
                         Rect r = new Rect(gx - bw * 0.5f, gy - 14f, bw, 26f);
-                        Color fill = canAfford ? Color.Lerp(ColGold, ColCyan, pulse * 0.5f) : Color.Lerp(ColRed, ColOrange, pulse * 0.4f);
+                        Color fill = highContrast
+                            ? Color.Lerp(HighContrastTelegraphPalette.ElectricCyan, HighContrastTelegraphPalette.CanaryYellow, pulse * 0.5f)
+                            : (canAfford ? Color.Lerp(ColGold, ColCyan, pulse * 0.5f) : Color.Lerp(ColRed, ColOrange, pulse * 0.4f));
                         DrawChunkyBox(r, fill, 3f, 3f, 0.98f, false);
-                        DrawInkLabel(r, lbl, _microBadgeStyle, canAfford ? ColInk : Color.white);
+                        DrawInkLabel(r, lbl, _microBadgeStyle, (canAfford || highContrast) ? ColInk : Color.white);
                     }
                 }
             }
@@ -2045,6 +2414,7 @@ namespace LetThemEat.UI
         {
             if (_gm.State != GameState.Playing) return;
 
+            string fGlyph = GetGlyph("interact");
             string prompt = null;
             Color fill = ColGold;
 
@@ -2054,8 +2424,8 @@ namespace LetThemEat.UI
                 if (canAffordRevive)
                 {
                     prompt = downedNum == 2
-                        ? $"[F] REVIVE P2 \u2014 \uD83D\uDCB5 {reviveCost}"
-                        : $"[F]/[H] REVIVE P1 \u2014 \uD83D\uDCB5 {reviveCost}";
+                        ? $"{fGlyph} REVIVE P2 \u2014 \uD83D\uDCB5 {reviveCost}"
+                        : $"{fGlyph}/[H] REVIVE P1 \u2014 \uD83D\uDCB5 {reviveCost}";
                     fill = ColCyan;
                 }
                 else
@@ -2069,24 +2439,24 @@ namespace LetThemEat.UI
             {
                 if (_gm.Segways.IsMounted)
                 {
-                    prompt = "[F] PARK";
+                    prompt = $"{fGlyph} PARK";
                     fill = ColCyan;
                 }
                 else if (_gm.Segways.NearestMountableSegway != null)
                 {
                     int pct = Mathf.RoundToInt(_gm.Segways.NearestMountableSegway.BatteryPercent);
-                    prompt = $"[F] RIDE {pct}%";
+                    prompt = $"{fGlyph} RIDE {pct}%";
                     fill = ColGold;
                 }
                 else
                 {
-                    prompt = _gm.Segways.InteractPrompt.ToUpper();
+                    prompt = _gm.Segways.InteractPrompt.ToUpper().Replace("[F]", fGlyph);
                 }
             }
-            // Priority 2: Active Flash-Sale Register Crate ([F] P1 / [H] or Gamepad X P2 -> opens P1 High-Rarity Draft!)
+            // Priority 2: Active Flash-Sale Register Crate ([F]/[X] P1 / [H] or Gamepad X P2 -> opens P1 High-Rarity Draft!)
             else if (_gm.MallEvents != null && _gm.MallEvents.HasActiveFlashSale && _gm.MallEvents.IsPlayerNearCrate)
             {
-                prompt = _gm.CoopEnabled ? "[F]/[H] FLASH SALE CRATE" : "[F] FLASH SALE CRATE";
+                prompt = _gm.CoopEnabled ? $"{fGlyph}/[H] FLASH SALE CRATE" : $"{fGlyph} FLASH SALE CRATE";
                 fill = ColGold;
             }
             // Priority 3: Heavy Steel Stage Exit Door (Call Stage Boss / Enter Next Stage!)
@@ -2094,7 +2464,7 @@ namespace LetThemEat.UI
             {
                 if (_gm.ExitDoorState == StageExitState.Ready)
                 {
-                    prompt = "[F] CALL STAGE BOSS";
+                    prompt = $"{fGlyph} CALL STAGE BOSS";
                     fill = ColGold;
                 }
                 else if (_gm.ExitDoorState == StageExitState.BossActive)
@@ -2104,14 +2474,14 @@ namespace LetThemEat.UI
                 }
                 else if (_gm.ExitDoorState == StageExitState.Unlocked && _gm.CurrentStageIndex < 4)
                 {
-                    prompt = $"[F] ENTER STAGE {_gm.CurrentStageIndex + 1}";
+                    prompt = $"{fGlyph} ENTER STAGE {_gm.CurrentStageIndex + 1}";
                     fill = ColGreen;
                 }
             }
             // Priority 4: Closed Glass Mall Entrance Door
             else if (_gm.Horde != null && _gm.Horde.NearestClosedDoorIndex >= 0)
             {
-                prompt = "[F] BREACH";
+                prompt = $"{fGlyph} BREACH";
                 fill = ColRed;
             }
 
@@ -2542,22 +2912,24 @@ namespace LetThemEat.UI
                 }
             }
 
-            // Chunky REROLL (N) [R] and BANISH (N) [B] action bar below the 3 draft cards!
+            // Chunky REROLL and BANISH action bar below the 3 draft cards (dynamic KB+M / Xbox+Deck glyphs!)
             int rerolls = _gm.Stats != null ? _gm.Stats.RerollsLeft : 0;
             int banishes = _gm.Stats != null ? _gm.Stats.BanishesLeft : 0;
             float actionY = Mathf.Min(h - 60f, startY + cardH + 20f);
-            float btnW = 196f;
+            float btnW = 212f;
             float btnGap = 16f;
             float rowX = (w - (btnW * 2f + btnGap)) * 0.5f;
+            string rerollGlyph = GetGlyph("reroll");
+            string banishGlyph = GetGlyph("banish");
 
             Color rerollCol = rerolls > 0 ? ColCyan : new Color(0.54f, 0.54f, 0.58f);
-            if (DrawChunkyButton(new Rect(rowX, actionY, btnW, 42f), $"REROLL ({rerolls})  [R]", rerollCol, ColInk, _btnStyle, false, 4f, 6f))
+            if (DrawChunkyButton(new Rect(rowX, actionY, btnW, 42f), $"REROLL ({rerolls})  {rerollGlyph}", rerollCol, ColInk, _btnStyle, false, 4f, 6f))
             {
                 _gm.TryRerollDraft();
             }
 
             Color banishCol = banishMode ? ColRed : (banishes > 0 ? ColOrange : new Color(0.54f, 0.54f, 0.58f));
-            string banishTxt = banishMode ? "CANCEL BANISH [B]" : $"BANISH ({banishes})  [B]";
+            string banishTxt = banishMode ? $"CANCEL BANISH {banishGlyph}" : $"BANISH ({banishes})  {banishGlyph}";
             if (DrawChunkyButton(new Rect(rowX + btnW + btnGap, actionY, btnW, 42f), banishTxt, banishCol,
                 banishMode ? Color.white : ColInk, _btnStyle, banishMode, 4f, 6f))
             {
@@ -2566,7 +2938,7 @@ namespace LetThemEat.UI
         }
 
         // =====================================================================
-        // 4. PAUSE MODAL + PERSISTED SETTINGS MODAL (Spec 025 RC v1.0)
+        // 4. PAUSE MODAL + EXPANDED SETTINGS MODAL (Spec 025 + Spec 032 Steam Deck UX)
         // =====================================================================
         private void DrawPauseModal()
         {
@@ -2617,7 +2989,7 @@ namespace LetThemEat.UI
                 _gm.OpenSettingsModal();
             }
             if (DrawChunkyButton(new Rect(bx + pad + halfW + 12f, by + 176f, halfW, 38f),
-                musicOn ? "MUSIC: ON [M]" : "MUSIC: OFF [M]",
+                musicOn ? $"MUSIC: ON {GetGlyph("music")}" : $"MUSIC: OFF {GetGlyph("music")}",
                 musicOn ? ColGreen : ColOrange, ColInk, _btnSmallStyle))
             {
                 _gm.ToggleMusic(showToast: true);
@@ -2629,13 +3001,13 @@ namespace LetThemEat.UI
             DrawChunkyBox(modePill, ColCreamWarm, 3f, 3f);
             DrawInkLabel(modePill, "MOUSE-STEER CAMERA  \u2022  180\u00B0 AUTO-FIRE  \u2022  ZERO CROSSHAIR", _microBadgeStyle, ColInk);
 
-            // Tiny 2-line keybind cheat-sheet (moved here OFF the HUD!)
+            // Dynamic keybind cheat-sheet (adapts cleanly to KB+Mouse vs Xbox / Steam Deck glyphs!)
             Rect keyBox = new Rect(bx + pad, by + 272f, innerW, 96f);
             DrawChunkyBox(keyBox, ColSocket, 3f, 3f, 1f, false);
             DrawInkLabel(new Rect(keyBox.x + 8f, keyBox.y + 8f, keyBox.width - 16f, 80f),
-                "Mouse Steer Look  \u2022  WASD / LS Move  \u2022  Auto-Fire Front 180\u00B0  \u2022  Hold LMB/RT Shoot Ahead\n" +
-                "Space Hop  \u2022  Shift Slide  \u2022  [F] Segway / Doors / Stage Exit\n" +
-                "[R] Draft Reroll  \u2022  [B] Draft Banish  \u2022  [M] 90s Mall Synth Music  \u2022  [Esc] Pause",
+                $"{GetGlyph("move")} Move  \u2022  Auto-Fire Front 180\u00B0  \u2022  {GetGlyph("e")} Camera Turn\n" +
+                $"{GetGlyph("hop")} Hop  \u2022  {GetGlyph("slide")} Slide  \u2022  {GetGlyph("interact")} Segway / Doors / Stage Exit\n" +
+                $"{GetGlyph("reroll")} Reroll  \u2022  {GetGlyph("banish")} Banish  \u2022  {GetGlyph("music")} Music  \u2022  {GetGlyph("pause")} Pause",
                 _smallCenterStyle, ColCream);
         }
 
@@ -2643,110 +3015,167 @@ namespace LetThemEat.UI
         {
             DrawRect(new Rect(0, 0, w, h), ColBackdrop);
 
-            float boxW = Mathf.Min(490f, w - 36f);
-            float boxH = 408f;
+            float boxW = Mathf.Min(540f, w - 32f);
+            float boxH = Mathf.Min(612f, h - 20f);
             float bx = (w - boxW) * 0.5f;
             float by = (h - boxH) * 0.5f;
 
             Rect setR = new Rect(bx, by, boxW, boxH);
             DrawChunkyBox(setR, ColCream, 4f, 6f);
-            DrawHalftoneStrip(new Rect(bx + 4f, by + 4f, boxW - 8f, 14f), ColCyan, 0.22f);
+            DrawHalftoneStrip(new Rect(bx + 4f, by + 4f, boxW - 8f, 12f), ColCyan, 0.22f);
             DrawCornerTapeAccents(setR, 20f, 0.85f);
 
-            DrawOutlinedLabel(new Rect(bx, by + 24f, boxW, 40f), "SETTINGS", _headerStyle, ColGold, ColInk, 3);
+            DrawOutlinedLabel(new Rect(bx, by + 18f, boxW, 36f), "SETTINGS & ACCESSIBILITY", _headerStyle, ColGold, ColInk, 3);
 
-            float pad = 24f;
+            float pad = 20f;
             float innerW = boxW - pad * 2f;
-            float rowY = by + 76f;
+            float rowY = by + 60f;
+            float halfW = (innerW - 10f) * 0.5f;
 
             // 1. Mouse Sensitivity (0.40x - 2.20x)
             float curSens = _gm.Meta != null ? _gm.Meta.MouseSensitivity : 1.0f;
-            Rect sensBox = new Rect(bx + pad, rowY, innerW, 64f);
+            Rect sensBox = new Rect(bx + pad, rowY, innerW, 56f);
             DrawChunkyBox(sensBox, ColCreamWarm, 3f, 3f, 1f, false);
-            DrawInkLabel(new Rect(sensBox.x + 10f, sensBox.y + 5f, sensBox.width - 20f, 20f),
-                $"MOUSE SENSITIVITY:  {curSens:0.00}x  (0.40x \u2013 2.20x)", _badgeStyle, ColInk);
+            DrawInkLabel(new Rect(sensBox.x + 10f, sensBox.y + 4f, sensBox.width - 20f, 18f),
+                $"MOUSE SENSITIVITY:  {curSens:0.00}x  (0.40x \u2013 2.20x)", _microBadgeStyle, ColInk);
 
-            float sBtnW = 38f;
-            if (DrawChunkyButton(new Rect(sensBox.x + 10f, sensBox.y + 29f, sBtnW, 26f), "-", ColGold, ColInk, _btnSmallStyle, false, 2f, 2f))
+            float sBtnW = 36f;
+            if (DrawChunkyButton(new Rect(sensBox.x + 10f, sensBox.y + 24f, sBtnW, 24f), "-", ColGold, ColInk, _btnSmallStyle, false, 2f, 2f))
             {
                 _gm.SetMouseSensitivity(Mathf.Round((curSens - 0.1f) * 10f) / 10f);
             }
-            Rect sliderR = new Rect(sensBox.x + 16f + sBtnW, sensBox.y + 34f, sensBox.width - 32f - sBtnW * 2f, 20f);
+            Rect sliderR = new Rect(sensBox.x + 16f + sBtnW, sensBox.y + 29f, sensBox.width - 32f - sBtnW * 2f, 18f);
             float newSens = GUI.HorizontalSlider(sliderR, curSens, 0.4f, 2.2f);
             if (Mathf.Abs(newSens - curSens) > 0.005f)
             {
                 _gm.SetMouseSensitivity(Mathf.Round(newSens * 20f) / 20f);
             }
-            if (DrawChunkyButton(new Rect(sensBox.xMax - 10f - sBtnW, sensBox.y + 29f, sBtnW, 26f), "+", ColGold, ColInk, _btnSmallStyle, false, 2f, 2f))
+            if (DrawChunkyButton(new Rect(sensBox.xMax - 10f - sBtnW, sensBox.y + 24f, sBtnW, 24f), "+", ColGold, ColInk, _btnSmallStyle, false, 2f, 2f))
             {
                 _gm.SetMouseSensitivity(Mathf.Round((curSens + 0.1f) * 10f) / 10f);
             }
-            rowY += 76f;
+            rowY += 64f;
 
             // 2. Music ON/OFF & SFX ON/OFF
             bool musicOn = _gm.Meta == null || _gm.Meta.MusicEnabled;
             bool sfxOn = _gm.Meta == null || _gm.Meta.SfxEnabled;
-            float halfW = (innerW - 12f) * 0.5f;
-            if (DrawChunkyButton(new Rect(bx + pad, rowY, halfW, 42f),
+            if (DrawChunkyButton(new Rect(bx + pad, rowY, halfW, 36f),
                 musicOn ? "90s SYNTH MUSIC: ON" : "90s SYNTH MUSIC: OFF",
-                musicOn ? ColGreen : ColOrange, ColInk, _btnSmallStyle, false, 3f, 4f))
+                musicOn ? ColGreen : ColOrange, ColInk, _microBadgeStyle, false, 3f, 3f))
             {
                 _gm.SetMusicEnabled(!musicOn, showToast: false);
             }
-            if (DrawChunkyButton(new Rect(bx + pad + halfW + 12f, rowY, halfW, 42f),
+            if (DrawChunkyButton(new Rect(bx + pad + halfW + 10f, rowY, halfW, 36f),
                 sfxOn ? "SFX AUDIO: ON" : "SFX AUDIO: OFF",
-                sfxOn ? ColGreen : ColOrange, ColInk, _btnSmallStyle, false, 3f, 4f))
+                sfxOn ? ColGreen : ColOrange, ColInk, _microBadgeStyle, false, 3f, 3f))
             {
                 _gm.SetSfxEnabled(!sfxOn);
             }
-            rowY += 56f;
+            rowY += 44f;
 
             // 3. Camera Distance Preset (Tight / Normal / Wide)
             CameraDistancePreset curCam = _gm.Meta != null ? _gm.Meta.CameraDistance : CameraDistancePreset.Normal;
-            Rect camBox = new Rect(bx + pad, rowY, innerW, 66f);
+            Rect camBox = new Rect(bx + pad, rowY, innerW, 56f);
             DrawChunkyBox(camBox, ColCreamWarm, 3f, 3f, 1f, false);
-            DrawInkLabel(new Rect(camBox.x + 10f, camBox.y + 5f, camBox.width - 20f, 20f),
-                "CAMERA DISTANCE", _badgeStyle, ColInk);
+            DrawInkLabel(new Rect(camBox.x + 10f, camBox.y + 4f, camBox.width - 20f, 18f),
+                "CAMERA DISTANCE", _microBadgeStyle, ColInk);
             float thirdGap = 8f;
             float thirdW = (camBox.width - 20f - thirdGap * 2f) / 3f;
-            if (DrawChunkyButton(new Rect(camBox.x + 10f, camBox.y + 28f, thirdW, 30f), "TIGHT",
-                curCam == CameraDistancePreset.Tight ? ColCyan : ColCream, ColInk, _btnSmallStyle, false, 2f, 2f))
+            if (DrawChunkyButton(new Rect(camBox.x + 10f, camBox.y + 23f, thirdW, 26f), "TIGHT",
+                curCam == CameraDistancePreset.Tight ? ColCyan : ColCream, ColInk, _microBadgeStyle, false, 2f, 2f))
                 _gm.SetCameraDistance(CameraDistancePreset.Tight);
-            if (DrawChunkyButton(new Rect(camBox.x + 10f + thirdW + thirdGap, camBox.y + 28f, thirdW, 30f), "NORMAL",
-                curCam == CameraDistancePreset.Normal ? ColCyan : ColCream, ColInk, _btnSmallStyle, false, 2f, 2f))
+            if (DrawChunkyButton(new Rect(camBox.x + 10f + thirdW + thirdGap, camBox.y + 23f, thirdW, 26f), "NORMAL",
+                curCam == CameraDistancePreset.Normal ? ColCyan : ColCream, ColInk, _microBadgeStyle, false, 2f, 2f))
                 _gm.SetCameraDistance(CameraDistancePreset.Normal);
-            if (DrawChunkyButton(new Rect(camBox.x + 10f + (thirdW + thirdGap) * 2f, camBox.y + 28f, thirdW, 30f), "WIDE",
-                curCam == CameraDistancePreset.Wide ? ColCyan : ColCream, ColInk, _btnSmallStyle, false, 2f, 2f))
+            if (DrawChunkyButton(new Rect(camBox.x + 10f + (thirdW + thirdGap) * 2f, camBox.y + 23f, thirdW, 26f), "WIDE",
+                curCam == CameraDistancePreset.Wide ? ColCyan : ColCream, ColInk, _microBadgeStyle, false, 2f, 2f))
                 _gm.SetCameraDistance(CameraDistancePreset.Wide);
-            rowY += 80f;
+            rowY += 64f;
 
-            // 4. Reset Save (with 2-step confirmation)
+            // 4. Spec 032: Screen Shake (0% / 25% / 50% / 75% / 100%)
+            float curShake = _gm.Meta != null ? _gm.Meta.ShakeScale : 1.0f;
+            Rect shakeBox = new Rect(bx + pad, rowY, innerW, 56f);
+            DrawChunkyBox(shakeBox, ColCreamWarm, 3f, 3f, 1f, false);
+            DrawInkLabel(new Rect(shakeBox.x + 10f, shakeBox.y + 4f, shakeBox.width - 20f, 18f),
+                $"SCREEN SHAKE:  {Mathf.RoundToInt(curShake * 100f)}%", _microBadgeStyle, ColInk);
+            float[] shakeSteps = { 0f, 0.25f, 0.50f, 0.75f, 1.00f };
+            float shGap = 6f;
+            float shW = (shakeBox.width - 20f - shGap * 4f) / 5f;
+            for (int si = 0; si < shakeSteps.Length; si++)
+            {
+                float stepVal = shakeSteps[si];
+                bool activeStep = Mathf.Abs(curShake - stepVal) < 0.08f;
+                if (DrawChunkyButton(new Rect(shakeBox.x + 10f + si * (shW + shGap), shakeBox.y + 23f, shW, 26f),
+                    $"{Mathf.RoundToInt(stepVal * 100f)}%", activeStep ? ColGold : ColCream, ColInk, _microBadgeStyle, false, 2f, 2f))
+                {
+                    _gm.SetShakeScale(stepVal);
+                }
+            }
+            rowY += 64f;
+
+            // 5. Spec 032: Damage Numbers ON/OFF & High-Contrast Colorblind Telegraphs OFF/ON
+            bool dmgNumsOn = _gm.Meta == null || _gm.Meta.ShowDamageNumbers;
+            bool highContrastOn = _gm.Meta != null && _gm.Meta.HighContrastTelegraphs;
+            if (DrawChunkyButton(new Rect(bx + pad, rowY, halfW, 38f),
+                dmgNumsOn ? "DAMAGE NUMBERS: ON" : "DAMAGE NUMBERS: OFF",
+                dmgNumsOn ? ColGreen : ColOrange, ColInk, _microBadgeStyle, false, 3f, 3f))
+            {
+                _gm.SetShowDamageNumbers(!dmgNumsOn);
+            }
+            if (DrawChunkyButton(new Rect(bx + pad + halfW + 10f, rowY, halfW, 38f),
+                highContrastOn ? "HIGH-CONTRAST TELEGRAPHS: ON" : "HIGH-CONTRAST TELEGRAPHS: OFF",
+                highContrastOn ? HighContrastTelegraphPalette.ElectricCyan : ColCream, ColInk, _microBadgeStyle, false, 3f, 3f))
+            {
+                _gm.SetHighContrastTelegraphs(!highContrastOn);
+            }
+            rowY += 46f;
+
+            // 6. Spec 032: Button Glyphs (AUTO / KB+MOUSE / XBOX)
+            string curGlyphMode = _gm.Meta != null ? _gm.Meta.InputGlyphMode : MetaProgression.GlyphModeAuto;
+            string activeGlyphLbl = _gm.GetActiveGlyphMode() == MetaProgression.GlyphModeGamepad ? "XBOX / DECK" : "KB+MOUSE";
+            Rect glyphBox = new Rect(bx + pad, rowY, innerW, 56f);
+            DrawChunkyBox(glyphBox, ColCreamWarm, 3f, 3f, 1f, false);
+            DrawInkLabel(new Rect(glyphBox.x + 10f, glyphBox.y + 4f, glyphBox.width - 20f, 18f),
+                $"BUTTON GLYPHS  (ACTIVE: {activeGlyphLbl})", _microBadgeStyle, ColInk);
+            if (DrawChunkyButton(new Rect(glyphBox.x + 10f, glyphBox.y + 23f, thirdW, 26f), "AUTO",
+                curGlyphMode == MetaProgression.GlyphModeAuto ? ColGreen : ColCream, ColInk, _microBadgeStyle, false, 2f, 2f))
+                _gm.SetInputGlyphMode(MetaProgression.GlyphModeAuto);
+            if (DrawChunkyButton(new Rect(glyphBox.x + 10f + thirdW + thirdGap, glyphBox.y + 23f, thirdW, 26f), "KB+MOUSE",
+                curGlyphMode == MetaProgression.GlyphModeKbm ? ColCyan : ColCream, ColInk, _microBadgeStyle, false, 2f, 2f))
+                _gm.SetInputGlyphMode(MetaProgression.GlyphModeKbm);
+            if (DrawChunkyButton(new Rect(glyphBox.x + 10f + (thirdW + thirdGap) * 2f, glyphBox.y + 23f, thirdW, 26f), "XBOX / DECK",
+                curGlyphMode == MetaProgression.GlyphModeGamepad ? ColGold : ColCream, ColInk, _microBadgeStyle, false, 2f, 2f))
+                _gm.SetInputGlyphMode(MetaProgression.GlyphModeGamepad);
+            rowY += 64f;
+
+            // 7. Reset Save (with 2-step confirmation)
             if (!_confirmResetSave)
             {
-                if (DrawChunkyButton(new Rect(bx + pad, rowY, innerW, 38f), "RESET SAVE DATA",
-                    new Color(0.92f, 0.34f, 0.36f), Color.white, _btnSmallStyle, true, 3f, 3f))
+                if (DrawChunkyButton(new Rect(bx + pad, rowY, innerW, 34f), "RESET SAVE DATA",
+                    new Color(0.92f, 0.34f, 0.36f), Color.white, _microBadgeStyle, true, 3f, 3f))
                 {
                     _confirmResetSave = true;
                 }
             }
             else
             {
-                if (DrawChunkyButton(new Rect(bx + pad, rowY, halfW, 38f), "CONFIRM RESET?",
-                    ColRed, Color.white, _btnSmallStyle, true, 3f, 3f))
+                if (DrawChunkyButton(new Rect(bx + pad, rowY, halfW, 34f), "CONFIRM RESET?",
+                    ColRed, Color.white, _microBadgeStyle, true, 3f, 3f))
                 {
                     _confirmResetSave = false;
                     _gm.ResetAllSaveData();
                 }
-                if (DrawChunkyButton(new Rect(bx + pad + halfW + 12f, rowY, halfW, 38f), "CANCEL",
-                    ColCreamWarm, ColInk, _btnSmallStyle, false, 3f, 3f))
+                if (DrawChunkyButton(new Rect(bx + pad + halfW + 10f, rowY, halfW, 34f), "CANCEL",
+                    ColCreamWarm, ColInk, _microBadgeStyle, false, 3f, 3f))
                 {
                     _confirmResetSave = false;
                 }
             }
-            rowY += 52f;
+            rowY += 42f;
 
-            // 5. Close button
-            if (DrawChunkyButton(new Rect(bx + pad, rowY, innerW, 44f), "DONE  [ESC]", ColGold, ColInk, _btnBigStyle))
+            // 8. Close button
+            float doneH = Mathf.Clamp(setR.yMax - rowY - 14f, 34f, 42f);
+            if (DrawChunkyButton(new Rect(bx + pad, rowY, innerW, doneH), $"DONE  {GetGlyph("back")}", ColGold, ColInk, _btnStyle))
             {
                 _confirmResetSave = false;
                 _gm.CloseSettingsModal();

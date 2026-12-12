@@ -83,6 +83,7 @@
     .w-3\.5 { width: 0.875rem; }
     .w-4 { width: 1rem; }
     .w-5 { width: 1.25rem; }
+    .w-6 { width: 1.5rem; }
     .w-7 { width: 1.75rem; }
     .w-8 { width: 2rem; }
     .w-9 { width: 2.25rem; }
@@ -110,6 +111,7 @@
     .h-3\.5 { height: 0.875rem; }
     .h-4 { height: 1rem; }
     .h-5 { height: 1.25rem; }
+    .h-6 { height: 1.5rem; }
     .h-7 { height: 1.75rem; }
     .h-8 { height: 2rem; }
     .h-9 { height: 2.25rem; }
@@ -737,9 +739,47 @@
     }
     .z-40 { z-index: 40; }
     .max-h-\[86vh\] { max-height: 86vh; }
+    .max-h-\[88vh\] { max-height: 88vh; }
     .max-h-\[66vh\] { max-height: 66vh; }
     .max-h-32 { max-height: 8rem; }
     .icon-svg svg { width: 100%; height: 100%; display: block; }
+    /* Wave G: Live CCTV CRT Bezel, Polaroid Run Log Cards & Steam Deck Glyphs */
+    .cctv-crt-frame {
+      background: #0a1410;
+      border: 5px solid #14121d;
+      box-shadow: inset 0 0 22px rgba(0, 0, 0, 0.85), 0 6px 0 #14121d;
+      position: relative;
+      overflow: hidden;
+    }
+    .cctv-crt-frame::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(180deg, rgba(46, 242, 123, 0.05) 0px, rgba(46, 242, 123, 0.05) 1px, transparent 1px, transparent 3px);
+    }
+    .polaroid-card {
+      background: #fffdf5;
+      border: 3.5px solid #14121d;
+      box-shadow: 0 5px 0 #14121d;
+      position: relative;
+    }
+    .run-stamp-win {
+      transform: rotate(-7deg);
+      background: #4cd137;
+      color: #14121d;
+      border: 2.5px solid #14121d;
+      box-shadow: 0 2px 0 #14121d;
+    }
+    .run-stamp-end {
+      transform: rotate(6deg);
+      background: #ff4757;
+      color: #ffffff;
+      border: 2.5px solid #14121d;
+      box-shadow: 0 2px 0 #14121d;
+    }
+    .grid-cols-5 { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+    .grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   </style>
 </head>
 <body class="bg-[#000000] text-[#14121d]">
@@ -941,19 +981,19 @@
 
   <!-- WALKABLE 3D MALL CONTROL ROOM LOBBY (CLEAN NON-BLOCKING HUD ON BOOT!) -->
   <div id="menuOverlay" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-5 pointer-events-none">
-    <!-- Compact Non-Blocking Top Bar -->
-    <div class="w-full mx-auto flex flex-wrap items-center justify-between gap-1.5 pointer-events-auto" style="max-width:1240px">
-      <div class="flex flex-wrap items-center gap-2">
-        <div class="comic-box comic-halftone bg-[#ffcf33] rounded-2xl px-2.5 py-1 flex items-center gap-1.5 sticker-tilt-l">
+    <!-- Compact Non-Blocking Single-Row Top Bar -->
+    <div class="w-full mx-auto flex items-center justify-between gap-1.5 pointer-events-auto" style="max-width:1260px">
+      <div class="flex items-center gap-1.5 shrink-0">
+        <div class="comic-box comic-halftone bg-[#ffcf33] rounded-2xl px-2 py-1 flex items-center gap-1.5 sticker-tilt-l">
           <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#ff4757] border-[2px] border-[#14121d]"></span>
           <div>
-            <div class="text-sm sm:text-base font-black tracking-tight text-[#14121d] leading-none uppercase">DEAD MALL</div>
+            <div class="text-sm font-black tracking-tight text-[#14121d] leading-none uppercase">DEAD MALL</div>
             <div class="text-[8px] font-black tracking-widest text-[#14121d]/75 uppercase mt-0.5">RC v1.0 · CONTROL ROOM</div>
           </div>
         </div>
         <!-- Crisp Top-Left Mall Bucks Wallet Sticker w/ Coin-Clink Glow -->
-        <div id="lobbyWalletSticker" class="wallet-sticker comic-pill comic-halftone bg-[#4cd137] text-[#14121d] px-3 py-1 inline-flex items-center gap-1.5 font-black text-xs sm:text-sm tabular-nums" title="Mall Bucks Wallet — Spend on Storefront Rentals & Survivors!">
-          <svg viewBox="0 0 32 32" class="w-5 h-5 shrink-0" aria-hidden="true">
+        <div id="lobbyWalletSticker" class="wallet-sticker comic-pill comic-halftone bg-[#4cd137] text-[#14121d] px-2.5 py-1 inline-flex items-center gap-1 font-black text-xs tabular-nums" title="Mall Bucks Wallet — Spend on Storefront Rentals & Survivors!">
+          <svg viewBox="0 0 32 32" class="w-4 h-4 shrink-0" aria-hidden="true">
             <rect x="2" y="7" width="28" height="18" rx="4" fill="#ffe885" stroke="#14121d" stroke-width="2.8"/>
             <circle cx="16" cy="16" r="5" fill="#4cd137" stroke="#14121d" stroke-width="2.2"/>
             <text x="16" y="19.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#14121d">$</text>
@@ -971,36 +1011,39 @@
       </div>
 
       <!-- Compact Station Quick-Access, Shift Tier Ascension, Daily Shift, Settings & Patrol -->
-      <div class="flex flex-wrap items-center gap-1">
-        <button id="tabSurvivors" data-lobby-tab="lockers" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase">
+      <div class="flex items-center gap-1 shrink-0">
+        <button id="tabSurvivors" data-lobby-tab="lockers" class="comic-btn cursor-pointer px-1.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[10px] tracking-wide uppercase whitespace-nowrap">
           LOCKERS
         </button>
-        <button id="tabStorefronts" data-lobby-tab="upgrades" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase">
+        <button id="tabStorefronts" data-lobby-tab="upgrades" class="comic-btn cursor-pointer px-1.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[10px] tracking-wide uppercase whitespace-nowrap">
           UPGRADES
         </button>
-        <button id="tabCodex" data-lobby-tab="codex" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase">
+        <button id="tabCodex" data-lobby-tab="codex" class="comic-btn cursor-pointer px-1.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[10px] tracking-wide uppercase whitespace-nowrap">
           CODEX
         </button>
+        <button id="tabCctv" type="button" class="comic-btn cursor-pointer px-1.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[10px] tracking-wide uppercase whitespace-nowrap" title="Inspect Live 4-Cam Mall Security CCTV Wall">
+          CCTV
+        </button>
         <!-- Selectable Shift Tier Ascension -->
-        <div class="comic-box rounded-xl bg-[#fff6dc] px-1 py-0.5 inline-flex items-center gap-1" title="Shift Tier Ascension (+18% HP, +12% Horde, +8% Spd, +30% Mall Bucks per tier)">
+        <div class="comic-box rounded-xl bg-[#fff6dc] px-1 py-0.5 inline-flex items-center gap-0.5" title="Shift Tier Ascension (+18% HP, +12% Horde, +8% Spd, +30% Mall Bucks per tier)">
           <button id="btnTierPrev" type="button" class="cursor-pointer px-1 py-0.5 rounded-lg bg-[#e6dfd0] border-[2px] border-[#14121d] text-[9px] font-black">◀</button>
           <span id="lobbyShiftTierBadge" class="text-[10px] font-black text-[#14121d] uppercase px-0.5 whitespace-nowrap tabular-nums">TIER 1</span>
           <button id="btnTierNext" type="button" class="cursor-pointer px-1 py-0.5 rounded-lg bg-[#e6dfd0] border-[2px] border-[#14121d] text-[9px] font-black">▶</button>
         </div>
         <!-- One-Click Daily Shift Toggle -->
-        <button id="btnDailyShift" type="button" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase whitespace-nowrap">
+        <button id="btnDailyShift" type="button" class="comic-btn cursor-pointer px-1.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[10px] tracking-wide uppercase whitespace-nowrap">
           📅 DAILY
         </button>
-        <button id="btnRerollMall" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase">
+        <button id="btnRerollMall" class="comic-btn cursor-pointer px-1.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[10px] tracking-wide uppercase whitespace-nowrap">
           #<span id="menuSeed">1998</span>
         </button>
-        <button id="btnLobbySettings" type="button" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase" title="Settings (Mouse Sensitivity, Music, SFX, Camera)">
+        <button id="btnLobbySettings" type="button" class="comic-btn cursor-pointer px-1.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[10px] tracking-wide uppercase" title="Settings (Mouse Sensitivity, Screen Shake, Accessibility, Glyphs, Audio)">
           ⚙
         </button>
-        <button id="btnCoopToggle" type="button" class="comic-btn cursor-pointer px-2.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase whitespace-nowrap" title="Toggle Local 2-Player Couch Co-op ([F2] or Gamepad #2 Start/A)">
+        <button id="btnCoopToggle" type="button" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[10px] tracking-wide uppercase whitespace-nowrap" title="Toggle Local 2-Player Couch Co-op ([F2] or Gamepad #2 Start/A)">
           2P CO-OP: OFF
         </button>
-        <button id="btnStartRun" class="comic-btn comic-halftone sticker-tilt-r cursor-pointer px-3.5 py-1 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase">
+        <button id="btnStartRun" class="comic-btn comic-halftone sticker-tilt-r cursor-pointer px-3 py-1 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-[11px] tracking-wide uppercase whitespace-nowrap">
           PATROL!
         </button>
       </div>
@@ -1037,7 +1080,7 @@
             <div id="storefrontGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full"></div>
           </div>
 
-          <!-- Station 3: 3-TAB EVIDENCE BOARD CODEX (Corkboard Tan Backdrop + Red Pushpins!) -->
+          <!-- Station 3: 4-TAB EVIDENCE BOARD CODEX (Corkboard Tan Backdrop + Red Pushpins + RUN LOG!) -->
           <div id="lobbyPanelCodex" class="hidden w-full">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div class="flex flex-wrap items-center gap-2">
@@ -1049,6 +1092,9 @@
                 </button>
                 <button id="codexTabChecklist" type="button" class="comic-btn cursor-pointer px-3 py-1.5 rounded-xl bg-white text-[#14121d] font-black text-xs uppercase tracking-wide">
                   SHIFT CHECKLIST <span id="checklistCountBadge" class="tabular-nums">0/12</span>
+                </button>
+                <button id="codexTabRunlog" type="button" class="comic-btn cursor-pointer px-3 py-1.5 rounded-xl bg-white text-[#14121d] font-black text-xs uppercase tracking-wide">
+                  📸 RUN LOG <span id="runLogCountBadge" class="tabular-nums">0/10</span>
                 </button>
               </div>
               <div id="codexMasterySummary" class="sticker-tilt-r px-3 py-1 rounded-full bg-[#14121d] text-[#ffcf33] border-[2.5px] border-[#14121d] text-[11px] font-black tracking-wide uppercase">
@@ -1087,7 +1133,47 @@
                 <div id="shiftChecklistList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
                 <div id="lobbyCareerStats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t-[3px] border-[#14121d]/30 text-center"></div>
               </div>
+
+              <!-- Tab 4: RUN LOG — Persistent Shift Incident Report Archive (Last 10 Runs + All-Time Best Strip) -->
+              <div id="codexPaneRunlog" class="hidden p-1 flex flex-col gap-3">
+                <div id="runLogBestStrip" class="rounded-2xl bg-[#ffe885] comic-halftone border-[3.5px] border-[#14121d] shadow-[0_4px_0_#14121d] p-3"></div>
+                <div id="runLogList" class="grid grid-cols-1 sm:grid-cols-2 gap-3"></div>
+              </div>
             </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Wave G: Interactive SECURITY CCTV MONITOR Modal (4 Live Feeds Quad / Single Zoom) -->
+    <div id="cctvModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#14121d]/68 pointer-events-auto">
+      <div class="w-full max-w-5xl max-h-[88vh] comic-box-lg comic-paper-card rounded-3xl overflow-hidden flex flex-col">
+        <div class="comic-halftone bg-[#14121d] px-4 py-2.5 border-b-[4px] border-[#14121d] flex items-center justify-between gap-2 shrink-0" style="background-color:#14121d;">
+          <div class="flex items-center gap-2 min-w-0">
+            <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-[#ff4757] text-white border-[2px] border-[#fff6dc] text-[10px] font-black tracking-widest uppercase shrink-0">● LIVE</span>
+            <div class="sticker-tilt-l text-lg font-black text-[#4cd137] uppercase tracking-wide leading-none whitespace-nowrap">SECURITY CCTV MONITOR</div>
+            <span id="cctvBiomeBadge" class="px-2 py-0.5 rounded-full bg-[#ffcf33] text-[#14121d] border-[2px] border-[#14121d] text-[10px] font-black uppercase tracking-wide whitespace-nowrap">STAGE 1 · WILLAMETTE PLAZA</span>
+            <span id="cctvShiftBadge" class="px-2 py-0.5 rounded-full bg-[#25ccf7] text-[#14121d] border-[2px] border-[#14121d] text-[10px] font-black uppercase tracking-wide whitespace-nowrap">STANDARD SHIFT</span>
+          </div>
+          <button id="btnCloseCctv" type="button" class="comic-btn cursor-pointer px-3 py-1 rounded-xl bg-[#ff4757] text-white font-black text-xs tracking-wide uppercase shrink-0 whitespace-nowrap">
+            CLOSE [ESC]
+          </button>
+        </div>
+
+        <div class="p-3.5 flex flex-col gap-2.5 overflow-y-auto flex-1" style="background:#e6dfd0;">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <button id="btnCctvCam0" data-cctv-cam="0" type="button" class="comic-btn cursor-pointer px-2.5 py-1 rounded-xl bg-[#4cd137] text-[#14121d] font-black text-[11px] uppercase">2×2 QUAD</button>
+              <button id="btnCctvCam1" data-cctv-cam="1" type="button" class="comic-btn cursor-pointer px-2.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] uppercase">CAM 01 · GRAND COURT</button>
+              <button id="btnCctvCam2" data-cctv-cam="2" type="button" class="comic-btn cursor-pointer px-2.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] uppercase">CAM 02 · FOOD COURT</button>
+              <button id="btnCctvCam3" data-cctv-cam="3" type="button" class="comic-btn cursor-pointer px-2.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] uppercase">CAM 03 · CONCOURSE</button>
+              <button id="btnCctvCam4" data-cctv-cam="4" type="button" class="comic-btn cursor-pointer px-2.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] uppercase">CAM 04 · EXTERIOR</button>
+            </div>
+            <span id="cctvActiveFeedLabel" class="px-2.5 py-1 rounded-full bg-[#14121d] text-[#4cd137] text-[10px] font-black tracking-wider uppercase">QUAD VIEW · CLICK ANY FEED TO ZOOM</span>
+          </div>
+
+          <div class="cctv-crt-frame rounded-2xl w-full mx-auto" style="max-width:860px;aspect-ratio:16/10;">
+            <canvas id="cctvModalCanvas" width="800" height="500" class="w-full h-full block cursor-pointer"></canvas>
           </div>
         </div>
       </div>
@@ -1102,7 +1188,7 @@
         DAILY SHIFT ACTIVE
       </div>
       <div id="lobbyWalkHint" class="comic-pill bg-[#14121d] text-[#fff6dc] px-4 py-1 text-[11px] font-black tracking-wide">
-        <span class="text-[#ffcf33]">WASD</span> Walk Control Room · <span class="text-[#25ccf7]">[F]</span> Lockers / Upgrades / Codex / Patrol · <span class="text-[#4cd137]">[M]</span> Music
+        <span class="text-[#ffcf33]">WASD</span> Walk Control Room · <span class="text-[#25ccf7]">[F]</span> Survivors / Upgrades / Codex / CCTV / Patrol · <span class="text-[#4cd137]">[M]</span> Music
       </div>
     </div>
   </div>
@@ -1156,7 +1242,7 @@
           </div>
           <button id="btnPauseSettings" class="comic-btn cursor-pointer w-full py-2 rounded-xl bg-white text-[#14121d] font-black text-xs tracking-wide uppercase">⚙ SETTINGS (SENSITIVITY / CAMERA / AUDIO)</button>
         </div>
-        <div class="rounded-2xl bg-[#14121d] text-[#fff6dc] px-3.5 py-2.5 text-[11px] font-bold leading-relaxed">
+        <div id="pauseControlsHint" class="rounded-2xl bg-[#14121d] text-[#fff6dc] px-3.5 py-2.5 text-[11px] font-bold leading-relaxed">
           <div><span class="text-[#ffcf33]">WASD / LS</span> Move · <span class="text-[#25ccf7]">MOUSE / RS</span> Steer · <span class="text-[#4cd137]">LMB / RT</span> Smash Ahead</div>
           <div><span class="text-[#4cd137]">SPACE / A</span> Hop · <span class="text-[#ffcf33]">SHIFT / B</span> Slide · <span class="text-[#25ccf7]">F / X</span> Interact · <span class="text-[#ffcf33]">M</span> Music · <span class="text-[#fff6dc]">ESC</span> Pause</div>
         </div>
@@ -1164,32 +1250,38 @@
     </div>
   </div>
 
-  <!-- PERSISTED SETTINGS MODAL (Control Room & Pause) -->
-  <div id="settingsOverlay" class="fixed inset-0 z-60 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/72">
-    <div class="comic-box-lg comic-paper-card rounded-3xl overflow-hidden max-w-md w-full">
-      <div class="comic-halftone bg-[#25ccf7] px-5 py-3.5 border-b-[4px] border-[#14121d] flex items-center justify-between">
-        <h2 class="sticker-tilt-l text-2xl font-black text-[#14121d] uppercase tracking-wide">⚙ SETTINGS</h2>
+  <!-- PERSISTED SETTINGS MODAL (Control Room & Pause — Audio, Camera, Comfort, Colorblind & Steam Deck Glyphs!) -->
+  <div id="settingsOverlay" class="fixed inset-0 z-60 hidden flex flex-col items-center justify-center p-4 bg-[#14121d]/72">
+    <div class="comic-box-lg comic-paper-card rounded-3xl overflow-hidden max-w-xl w-full max-h-[88vh] flex flex-col">
+      <div class="comic-halftone bg-[#25ccf7] px-5 py-3 border-b-[4px] border-[#14121d] flex items-center justify-between shrink-0">
+        <div class="flex items-center gap-2">
+          <h2 class="sticker-tilt-l text-2xl font-black text-[#14121d] uppercase tracking-wide">⚙ SETTINGS</h2>
+          <span id="settingsGlyphStatusPill" class="px-2 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] text-[9px] font-black uppercase tracking-wider">KB+MOUSE</span>
+        </div>
         <button id="btnCloseSettings" type="button" class="comic-btn cursor-pointer px-3 py-1 rounded-xl bg-[#ff4757] text-white font-black text-xs uppercase">CLOSE</button>
       </div>
-      <div class="p-5 flex flex-col gap-3.5">
-        <!-- Mouse Sensitivity -->
-        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-3">
-          <div class="flex items-center justify-between mb-2">
-            <span class="text-xs font-black uppercase text-[#14121d]">MOUSE SENSITIVITY</span>
-            <span id="settingsSensVal" class="sticker-tilt-r px-2 py-0.5 rounded-full bg-[#ffcf33] border-[2px] border-[#14121d] text-xs font-black tabular-nums">1.0×</span>
+      <div class="p-4 flex flex-col gap-3 overflow-y-auto flex-1">
+        <!-- Mouse Sensitivity & Audio Row -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+          <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-2.5">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="text-[11px] font-black uppercase text-[#14121d]">MOUSE SENSITIVITY</span>
+              <span id="settingsSensVal" class="sticker-tilt-r px-2 py-0.5 rounded-full bg-[#ffcf33] border-[2px] border-[#14121d] text-[11px] font-black tabular-nums">1.0×</span>
+            </div>
+            <input id="settingsSensSlider" type="range" min="0.4" max="2.2" step="0.1" value="1.0" class="rc-slider" />
           </div>
-          <input id="settingsSensSlider" type="range" min="0.4" max="2.2" step="0.1" value="1.0" class="rc-slider" />
-        </div>
-
-        <!-- Audio Toggles -->
-        <div class="grid grid-cols-2 gap-2.5">
-          <button id="btnSettingsMusic" type="button" class="comic-btn cursor-pointer py-2.5 rounded-2xl bg-[#4cd137] text-[#14121d] font-black text-xs uppercase">🎵 MUSIC: ON [M]</button>
-          <button id="btnSettingsSfx" type="button" class="comic-btn cursor-pointer py-2.5 rounded-2xl bg-[#4cd137] text-[#14121d] font-black text-xs uppercase">🔊 SFX: ON</button>
+          <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-2.5 flex flex-col justify-between">
+            <div class="text-[11px] font-black uppercase text-[#14121d] mb-1.5">AUDIO</div>
+            <div class="grid grid-cols-2 gap-2">
+              <button id="btnSettingsMusic" type="button" class="comic-btn cursor-pointer py-1.5 rounded-xl bg-[#4cd137] text-[#14121d] font-black text-[11px] uppercase">🎵 MUSIC: ON</button>
+              <button id="btnSettingsSfx" type="button" class="comic-btn cursor-pointer py-1.5 rounded-xl bg-[#4cd137] text-[#14121d] font-black text-[11px] uppercase">🔊 SFX: ON</button>
+            </div>
+          </div>
         </div>
 
         <!-- Camera Distance -->
-        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-3">
-          <div class="text-xs font-black uppercase text-[#14121d] mb-2">CAMERA DISTANCE</div>
+        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-2.5">
+          <div class="text-[11px] font-black uppercase text-[#14121d] mb-1.5">CAMERA DISTANCE</div>
           <div class="grid grid-cols-3 gap-2">
             <button id="btnCamTight" data-cam-dist="tight" type="button" class="comic-btn cursor-pointer py-1.5 rounded-xl bg-white text-[#14121d] font-black text-xs uppercase">TIGHT</button>
             <button id="btnCamNormal" data-cam-dist="normal" type="button" class="comic-btn cursor-pointer py-1.5 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-xs uppercase">NORMAL</button>
@@ -1197,9 +1289,46 @@
           </div>
         </div>
 
+        <!-- Wave G: Screen Shake Intensity (0% - 100%) -->
+        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-black uppercase text-[#14121d]">SCREEN SHAKE INTENSITY</span>
+            <span id="settingsShakeVal" class="sticker-tilt-r px-2 py-0.5 rounded-full bg-[#ffcf33] border-[2px] border-[#14121d] text-[11px] font-black tabular-nums">100%</span>
+          </div>
+          <div class="grid grid-cols-5 gap-1.5">
+            <button id="btnShake0" data-shake-scale="0" type="button" class="comic-btn cursor-pointer py-1 rounded-xl bg-white text-[#14121d] font-black text-[11px] tabular-nums">0%</button>
+            <button id="btnShake25" data-shake-scale="0.25" type="button" class="comic-btn cursor-pointer py-1 rounded-xl bg-white text-[#14121d] font-black text-[11px] tabular-nums">25%</button>
+            <button id="btnShake50" data-shake-scale="0.5" type="button" class="comic-btn cursor-pointer py-1 rounded-xl bg-white text-[#14121d] font-black text-[11px] tabular-nums">50%</button>
+            <button id="btnShake75" data-shake-scale="0.75" type="button" class="comic-btn cursor-pointer py-1 rounded-xl bg-white text-[#14121d] font-black text-[11px] tabular-nums">75%</button>
+            <button id="btnShake100" data-shake-scale="1" type="button" class="comic-btn cursor-pointer py-1 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-[11px] tabular-nums">100%</button>
+          </div>
+        </div>
+
+        <!-- Wave G: Comfort & Colorblind Accessibility Toggles -->
+        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-2.5">
+          <div class="text-[11px] font-black uppercase text-[#14121d] mb-1.5">ACCESSIBILITY &amp; COMBAT CLARITY</div>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+            <button id="btnSettingsDmgNums" type="button" class="comic-btn cursor-pointer py-2 px-2.5 rounded-xl bg-[#4cd137] text-[#14121d] font-black text-[11px] uppercase">💥 DAMAGE NUMBERS: ON</button>
+            <button id="btnSettingsHighContrast" type="button" class="comic-btn cursor-pointer py-2 px-2.5 rounded-xl bg-white text-[#14121d] font-black text-[11px] uppercase">👁 HIGH-CONTRAST TELEGRAPHS: OFF</button>
+          </div>
+        </div>
+
+        <!-- Wave G: Controller / Steam Deck Button Glyphs -->
+        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-2.5">
+          <div class="flex items-center justify-between mb-1.5">
+            <span class="text-[11px] font-black uppercase text-[#14121d]">BUTTON GLYPHS (STEAM DECK / CONTROLLER)</span>
+            <span id="settingsGlyphPreview" class="text-[10px] font-black text-[#14121d]/75">[F] · [SPACE] · [SHIFT] · [R] · [E]</span>
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <button id="btnGlyphAuto" data-glyph-mode="auto" type="button" class="comic-btn cursor-pointer py-1.5 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-[11px] uppercase">AUTO</button>
+            <button id="btnGlyphKbm" data-glyph-mode="kbm" type="button" class="comic-btn cursor-pointer py-1.5 rounded-xl bg-white text-[#14121d] font-black text-[11px] uppercase">KB + MOUSE</button>
+            <button id="btnGlyphGamepad" data-glyph-mode="gamepad" type="button" class="comic-btn cursor-pointer py-1.5 rounded-xl bg-white text-[#14121d] font-black text-[11px] uppercase">🎮 XBOX / DECK</button>
+          </div>
+        </div>
+
         <!-- Reset Save (with inline confirm) -->
         <div class="pt-2 border-t-[3px] border-[#14121d]/20 flex items-center justify-between gap-2">
-          <span class="text-[11px] font-bold text-[#14121d]/70">Wipe Mall Bucks, Unlocks & Codex</span>
+          <span class="text-[11px] font-bold text-[#14121d]/70">Wipe Mall Bucks, Unlocks, Run Log &amp; Codex</span>
           <button id="btnSettingsReset" type="button" class="comic-btn cursor-pointer px-3.5 py-1.5 rounded-xl bg-[#ff4757] text-white font-black text-xs uppercase">RESET SAVE</button>
         </div>
       </div>
@@ -2216,12 +2345,41 @@
     { id: 'kills_2500',          name: 'Mall Legend',       desc: 'Kill 2,500 Total Zombies',              target: 2500, reward: 250, stat: m => m.totalKills || 0 }
   ];
 
+  const VALID_SHAKE_SCALES = [0, 0.25, 0.5, 0.75, 1.0];
+  const VALID_GLYPH_MODES = ['auto', 'kbm', 'gamepad'];
+  const MAX_RUN_HISTORY = 10;
+
+  function sanitizeShakeScale(val) {
+    const n = Number(val);
+    if (!Number.isFinite(n)) return 1.0;
+    const clamped = Math.max(0, Math.min(1, n));
+    let best = 1.0, bestD = Infinity;
+    for (let i = 0; i < VALID_SHAKE_SCALES.length; i++) {
+      const d = Math.abs(VALID_SHAKE_SCALES[i] - clamped);
+      if (d < bestD) { bestD = d; best = VALID_SHAKE_SCALES[i]; }
+    }
+    return best;
+  }
+
+  function createDefaultBestRun() {
+    return {
+      bestStage: 1,
+      bestKills: 0,
+      bestTimeSec: 0,
+      bestBucks: 0
+    };
+  }
+
   function createDefaultSettings() {
     return {
       mouseSens: 1.0,
       musicEnabled: true,
       sfxEnabled: true,
-      camDistMode: 'normal' // 'tight' | 'normal' | 'wide'
+      camDistMode: 'normal', // 'tight' | 'normal' | 'wide'
+      shakeScale: 1.0, // 0 | 0.25 | 0.5 | 0.75 | 1.0
+      showDamageNumbers: true,
+      highContrastTelegraphs: false,
+      inputGlyphMode: 'auto' // 'auto' | 'kbm' | 'gamepad'
     };
   }
 
@@ -2252,8 +2410,64 @@
       masteredWeapons: [],
       completedChallenges: [],
       dailyBests: {},
+      runHistory: [],
+      bestRun: createDefaultBestRun(),
       settings: createDefaultSettings()
     };
+  }
+
+  function sanitizeRunHistoryEntry(raw) {
+    if (!raw || typeof raw !== 'object') return null;
+    const ch = CHARACTERS.find(c => c.id === raw.survivorId) || CHARACTERS[0];
+    const modeRaw = String(raw.mode || 'SOLO').toUpperCase();
+    const mode = ['SOLO', '2P CO-OP', 'DAILY'].includes(modeRaw) ? modeRaw : 'SOLO';
+    const cleanSlotList = (arr, maxLen) => {
+      if (!Array.isArray(arr)) return [];
+      return arr.slice(0, maxLen).map(x => ({
+        id: String((x && x.id) || ''),
+        name: String((x && x.name) || (x && x.id) || ''),
+        icon: String((x && x.icon) || (x && x.id) || 'tome'),
+        level: Math.max(1, ((x && x.level) | 0) || 1),
+        rarity: String((x && x.rarity) || 'common'),
+        isHackjob: !!(x && (x.isHackjob || x.isHackJob))
+      })).filter(x => x.id);
+    };
+    return {
+      id: String(raw.id || `run_${Date.now()}`),
+      timestamp: Number.isFinite(Number(raw.timestamp)) ? Number(raw.timestamp) : Date.now(),
+      survivorId: ch.id,
+      survivorName: String(raw.survivorName || ch.name),
+      victory: !!raw.victory,
+      stageReached: Math.max(1, Math.min(STAGE_BIOMES.length, (raw.stageReached | 0) || 1)),
+      timeSec: Math.max(0, Math.floor(Number(raw.timeSec) || 0)),
+      kills: Math.max(0, (raw.kills | 0) || 0),
+      mallBucksEarned: Math.max(0, Math.round(Number(raw.mallBucksEarned) || 0)),
+      mode,
+      shiftTier: Math.max(1, (raw.shiftTier | 0) || 1),
+      weapons: cleanSlotList(raw.weapons, MAX_WEAPONS),
+      items: cleanSlotList(raw.items, MAX_ITEMS),
+      hackjobsCount: Math.max(0, (raw.hackjobsCount | 0) || 0)
+    };
+  }
+
+  function computeBestRunStats(history, existingBest = null, metaObj = null) {
+    const out = {
+      bestStage: Math.max(1, (existingBest && existingBest.bestStage | 0) || (metaObj && metaObj.maxStageReached | 0) || 1),
+      bestKills: Math.max(0, (existingBest && existingBest.bestKills | 0) || 0),
+      bestTimeSec: Math.max(0, Math.floor(Number(existingBest && existingBest.bestTimeSec) || Number(metaObj && metaObj.bestTimeSec) || 0)),
+      bestBucks: Math.max(0, Math.round(Number(existingBest && existingBest.bestBucks) || 0))
+    };
+    if (Array.isArray(history)) {
+      for (let i = 0; i < history.length; i++) {
+        const r = history[i];
+        if (!r) continue;
+        if ((r.stageReached || 1) > out.bestStage) out.bestStage = r.stageReached;
+        if ((r.kills || 0) > out.bestKills) out.bestKills = r.kills;
+        if ((r.timeSec || 0) > out.bestTimeSec) out.bestTimeSec = r.timeSec;
+        if ((r.mallBucksEarned || 0) > out.bestBucks) out.bestBucks = r.mallBucksEarned;
+      }
+    }
+    return out;
   }
 
   function loadMeta() {
@@ -2273,6 +2487,9 @@
       }
       const pSet = (parsed.settings && typeof parsed.settings === 'object') ? parsed.settings : {};
       const validCamModes = ['tight', 'normal', 'wide'];
+      const cleanHistory = Array.isArray(parsed.runHistory)
+        ? parsed.runHistory.map(sanitizeRunHistoryEntry).filter(Boolean).slice(0, MAX_RUN_HISTORY)
+        : [];
       const merged = {
         ...def,
         mallBucks: Math.max(0, Number.isFinite(parsed.mallBucks) ? Math.floor(parsed.mallBucks) : def.mallBucks),
@@ -2298,11 +2515,17 @@
         masteredWeapons: Array.isArray(parsed.masteredWeapons) ? Array.from(new Set(parsed.masteredWeapons.filter(id => !!WEAPONS[id]))) : [],
         completedChallenges: Array.isArray(parsed.completedChallenges) ? Array.from(new Set(parsed.completedChallenges)) : [],
         dailyBests: (parsed.dailyBests && typeof parsed.dailyBests === 'object') ? { ...parsed.dailyBests } : {},
+        runHistory: cleanHistory,
+        bestRun: computeBestRunStats(cleanHistory, parsed.bestRun, parsed),
         settings: {
           mouseSens: Math.max(0.4, Math.min(2.2, Number.isFinite(Number(pSet.mouseSens)) ? +Number(pSet.mouseSens).toFixed(2) : 1.0)),
           musicEnabled: pSet.musicEnabled !== undefined ? !!pSet.musicEnabled : true,
           sfxEnabled: pSet.sfxEnabled !== undefined ? !!pSet.sfxEnabled : true,
-          camDistMode: validCamModes.includes(pSet.camDistMode) ? pSet.camDistMode : 'normal'
+          camDistMode: validCamModes.includes(pSet.camDistMode) ? pSet.camDistMode : 'normal',
+          shakeScale: sanitizeShakeScale(pSet.shakeScale !== undefined ? pSet.shakeScale : 1.0),
+          showDamageNumbers: pSet.showDamageNumbers !== undefined ? !!pSet.showDamageNumbers : true,
+          highContrastTelegraphs: pSet.highContrastTelegraphs !== undefined ? !!pSet.highContrastTelegraphs : false,
+          inputGlyphMode: VALID_GLYPH_MODES.includes(pSet.inputGlyphMode) ? pSet.inputGlyphMode : 'auto'
         }
       };
       if (parsed.storefrontLevels && typeof parsed.storefrontLevels === 'object') {
@@ -2319,9 +2542,104 @@
 
   let meta = loadMeta();
   let activeLobbyTab = 'survivors';
-  let activeCodexSubTab = 'hackjobs'; // 'hackjobs' | 'weapons' | 'checklist'
+  let activeCodexSubTab = 'hackjobs'; // 'hackjobs' | 'weapons' | 'checklist' | 'runlog'
   let dailyShiftActive = false;
   let unlockToastTimer = 0;
+
+  // Wave G: Live Steam Deck / Xbox Controller vs KB+Mouse Input Glyph System
+  let lastInputDevice = 'kbm'; // 'kbm' | 'gamepad'
+  const INPUT_GLYPHS = {
+    interact: { kbm: '[F]',     gamepad: '[X]' },
+    jump:     { kbm: '[SPACE]', gamepad: '[A]' },
+    slide:    { kbm: '[SHIFT]', gamepad: '[B]' },
+    reroll:   { kbm: '[R]',     gamepad: '[Y]' },
+    ability:  { kbm: '[E]',     gamepad: '[LB]' },
+    banish:   { kbm: '[B]',     gamepad: '[LB]' },
+    close:    { kbm: '[ESC]',   gamepad: '[B]' }
+  };
+
+  function getEffectiveGlyphMode() {
+    const mode = (meta && meta.settings && meta.settings.inputGlyphMode) || 'auto';
+    if (mode === 'gamepad') return 'gamepad';
+    if (mode === 'kbm') return 'kbm';
+    return lastInputDevice === 'gamepad' ? 'gamepad' : 'kbm';
+  }
+
+  function getActionGlyph(action) {
+    const def = INPUT_GLYPHS[action] || INPUT_GLYPHS.interact;
+    return getEffectiveGlyphMode() === 'gamepad' ? def.gamepad : def.kbm;
+  }
+
+  function noteInputDevice(dev) {
+    const norm = dev === 'gamepad' ? 'gamepad' : 'kbm';
+    if (lastInputDevice === norm) return;
+    lastInputDevice = norm;
+    if (typeof refreshAllInputGlyphs === 'function') refreshAllInputGlyphs();
+  }
+
+  function isHighContrastTelegraphs() {
+    return !!(meta && meta.settings && meta.settings.highContrastTelegraphs);
+  }
+
+  function getShakeScale() {
+    if (!meta || !meta.settings) return 1.0;
+    return sanitizeShakeScale(meta.settings.shakeScale);
+  }
+
+  function isShowDamageNumbers() {
+    if (!meta || !meta.settings) return true;
+    return meta.settings.showDamageNumbers !== false;
+  }
+
+  function recordRunHistoryEntry({ victory = false, totalRunSec = 0, activeTier = 1 } = {}) {
+    if (!run) return null;
+    if (!Array.isArray(meta.runHistory)) meta.runHistory = [];
+    const ch = run.char || CHARACTERS.find(c => c.id === selectedCharId) || CHARACTERS[0];
+    const weaponsSnap = (run.weapons || []).map(w => ({
+      id: w.id,
+      name: (w.data && w.data.name) ? w.data.name : w.id,
+      icon: (w.data && w.data.icon) ? w.data.icon : w.id,
+      level: Math.max(1, w.level | 0),
+      rarity: w.evolved ? 'hackjob' : (w.bestRarity || 'common'),
+      isHackjob: !!w.evolved
+    }));
+    const itemsSnap = (run.items || []).map(eq => {
+      const it = getItemDef(eq.id);
+      return {
+        id: eq.id,
+        name: it ? it.name : eq.id,
+        icon: it ? it.icon : 'tome',
+        level: Math.max(1, eq.level | 0),
+        rarity: eq.isHackJob ? 'hackjob' : (eq.bestRarity || (it && it.rarity) || 'common'),
+        isHackjob: !!eq.isHackJob
+      };
+    });
+    const hjCount = weaponsSnap.filter(w => w.isHackjob).length + itemsSnap.filter(i => i.isHackjob).length;
+    const entry = sanitizeRunHistoryEntry({
+      id: `run_${Date.now()}_${Math.floor(Math.random() * 10000)}`,
+      timestamp: Date.now(),
+      survivorId: ch.id,
+      survivorName: ch.name,
+      victory: !!victory,
+      stageReached: victory ? STAGE_BIOMES.length : Math.max(1, run.stageIndex || 1),
+      timeSec: Math.max(0, Math.floor(totalRunSec || 0)),
+      kills: Math.max(0, run.kills | 0),
+      mallBucksEarned: Math.max(0, Math.round(run.mallBucksEarned || 0)),
+      mode: (run.dailyShift || dailyShiftActive) ? 'DAILY' : ((run.coopEnabled || coopEnabled) ? '2P CO-OP' : 'SOLO'),
+      shiftTier: Math.max(1, (activeTier || run.shiftTier || getActiveShiftTier()) | 0),
+      weapons: weaponsSnap,
+      items: itemsSnap,
+      hackjobsCount: hjCount
+    });
+    if (!entry) return null;
+    meta.runHistory.unshift(entry);
+    if (meta.runHistory.length > MAX_RUN_HISTORY) {
+      meta.runHistory = meta.runHistory.slice(0, MAX_RUN_HISTORY);
+    }
+    meta.bestRun = computeBestRunStats(meta.runHistory, meta.bestRun, meta);
+    saveMeta();
+    return entry;
+  }
 
   function getDailyShiftDateKey() {
     const now = new Date();
@@ -4769,6 +5087,10 @@
         isSmall: true, pieces: occlPieces
       });
 
+      const cctvWallX = (minX + (doorX - doorHalf - 0.18)) * 0.5;
+      const cctvWallZ = frontZ + 1.56;
+      const corkboardZ = deskZ + 1.95;
+
       this.controlRoom = {
         id: ctrlStoreId,
         minX, maxX, minZ, maxZ,
@@ -4783,11 +5105,14 @@
         tableX, tableZ,
         deskX, deskZ,
         lockerX, lockerZ,
+        cctvWallX, cctvWallZ,
+        corkboardZ,
         stations: [
-          { id: 'lockers',  label: '[F] LOCKERS',      title: 'CHARACTER LOCKERS',       x: maxX - 2.55, z: lockerZ,      radius: 2.85, col: '#ffcf33' },
-          { id: 'upgrades', label: '[F] UPGRADES',     title: 'STOREFRONT RENTALS',      x: tableX,      z: tableZ,       radius: 3.60, col: '#25ccf7', isTable: true },
-          { id: 'codex',    label: '[F] CODEX',        title: 'CODEX & SHIFT CHECKLIST', x: minX + 2.85, z: deskZ,        radius: 3.10, col: '#ffcf33' },
-          { id: 'patrol',   label: '[F] START PATROL', title: 'START PATROL',            x: doorX,       z: frontZ + 1.8, radius: 2.95, col: '#4cd137' }
+          { id: 'lockers',  label: '[F] SURVIVORS',     signpost: 'SURVIVORS',     title: 'CHARACTER LOCKERS',       x: maxX - 2.55,    z: lockerZ,       radius: 2.85, col: '#ffcf33' },
+          { id: 'upgrades', label: '[F] MALL UPGRADES', signpost: 'MALL UPGRADES', title: 'STOREFRONT RENTALS',      x: tableX,         z: tableZ,        radius: 3.60, col: '#25ccf7', isTable: true },
+          { id: 'codex',    label: '[F] CODEX & LOG',   signpost: 'CODEX & LOG',   title: 'CODEX & RUN LOG',         x: minX + 2.85,    z: corkboardZ,    radius: 2.90, col: '#ffe885' },
+          { id: 'cctv',     label: '[F] CCTV MONITORS', signpost: 'CCTV MONITORS', title: 'SECURITY CCTV MONITOR',   x: cctvWallX + 0.4, z: frontZ + 3.25, radius: 2.95, col: '#4cd137' },
+          { id: 'patrol',   label: '[F] ENTER MALL →',  signpost: 'ENTER MALL →',  title: 'START PATROL',            x: doorX,          z: frontZ + 1.8,  radius: 2.95, col: '#4cd137' }
         ]
       };
     }
@@ -9353,6 +9678,452 @@
   const skyVao = gl.createVertexArray();
   const SKYBOX_ENABLED = true;
 
+  // Wave G: Dedicated Lightweight Textured Quad Pass for Live Animated 4-Cam Control Room CRT Monitors!
+  const CCTV_VS_SRC = `#version 300 es
+    precision highp float;
+    layout(location = 0) in vec3 aPos;
+    layout(location = 1) in vec2 aUv;
+    uniform mat4 uViewProj;
+    out vec2 vUv;
+    void main() {
+      vUv = aUv;
+      gl_Position = uViewProj * vec4(aPos, 1.0);
+    }
+  `;
+  const CCTV_FS_SRC = `#version 300 es
+    precision highp float;
+    in vec2 vUv;
+    uniform sampler2D uCctvTex;
+    uniform float uTime;
+    out vec4 outColor;
+    void main() {
+      vec3 texCol = texture(uCctvTex, vUv).rgb;
+      vec2 qUv = fract(vUv * 2.0);
+      vec2 c = qUv - 0.5;
+      float vig = 1.0 - dot(c, c) * 0.78;
+      float scan = 0.93 + 0.07 * sin((qUv.y * 160.0) + uTime * 8.0);
+      vec3 col = texCol * vig * scan * 1.12;
+      outColor = vec4(clamp(col, 0.0, 1.0), 1.0);
+    }
+  `;
+  const cctvProg = gl.createProgram();
+  gl.attachShader(cctvProg, compileShader(gl.VERTEX_SHADER, CCTV_VS_SRC));
+  gl.attachShader(cctvProg, compileShader(gl.FRAGMENT_SHADER, CCTV_FS_SRC));
+  gl.linkProgram(cctvProg);
+  if (!gl.getProgramParameter(cctvProg, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(cctvProg));
+  const uCctvViewProjLoc = gl.getUniformLocation(cctvProg, 'uViewProj');
+  const uCctvTexLoc = gl.getUniformLocation(cctvProg, 'uCctvTex');
+  const uCctvTimeLoc = gl.getUniformLocation(cctvProg, 'uTime');
+
+  const cctvCanvas = document.createElement('canvas');
+  cctvCanvas.width = 512;
+  cctvCanvas.height = 384;
+  const cctvCtx = cctvCanvas.getContext('2d');
+  const cctvTex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, cctvTex);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+  gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cctvCanvas);
+  gl.bindTexture(gl.TEXTURE_2D, null);
+
+  const cctvVao = gl.createVertexArray();
+  const cctvVbo = gl.createBuffer();
+  gl.bindVertexArray(cctvVao);
+  gl.bindBuffer(gl.ARRAY_BUFFER, cctvVbo);
+  // Up to 8 CRT quads * 6 verts * 5 floats (x, y, z, u, v)
+  const cctvQuadData = new Float32Array(8 * 6 * 5);
+  gl.bufferData(gl.ARRAY_BUFFER, cctvQuadData.byteLength, gl.DYNAMIC_DRAW);
+  gl.enableVertexAttribArray(0);
+  gl.vertexAttribPointer(0, 3, gl.FLOAT, false, 20, 0);
+  gl.enableVertexAttribArray(1);
+  gl.vertexAttribPointer(1, 2, gl.FLOAT, false, 20, 12);
+  gl.bindVertexArray(null);
+
+  const CCTV_CAMS = [
+    { idx: 1, code: 'CAM 01', zone: 'GRAND COURT',    sub: 'FOUNTAIN ROTUNDA · SHAMBLERS DETECTED' },
+    { idx: 2, code: 'CAM 02', zone: 'FOOD COURT',     sub: 'FRYER BRUTE PATROL · NO LOOT · MEALS ONLY' },
+    { idx: 3, code: 'CAM 03', zone: 'MAIN CONCOURSE', sub: 'SKYLIGHT CORRIDOR · CART PUSHER ACTIVE' },
+    { idx: 4, code: 'CAM 04', zone: 'EXTERIOR DOORS', sub: 'PARKING LOT GLASS BANK · HORDE CROWDING' }
+  ];
+  const cctvState = {
+    frameCount: 0,
+    lastUpdateSec: -999,
+    selectedCam: 0, // 0 = 2x2 quad, 1..4 = single cam zoom
+    modalOpen: false
+  };
+
+  function drawSingleCctvFeed(ctx, camIdx, x, y, w, h, nowSec, detailed = false) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(x, y, w, h);
+    ctx.clip();
+
+    // Base dark green CRT phosphor background
+    const bgGrad = ctx.createRadialGradient(x + w * 0.5, y + h * 0.5, w * 0.08, x + w * 0.5, y + h * 0.5, w * 0.72);
+    if (camIdx === 4) {
+      bgGrad.addColorStop(0, '#18341c');
+      bgGrad.addColorStop(1, '#07140b');
+    } else {
+      bgGrad.addColorStop(0, '#0f2d1c');
+      bgGrad.addColorStop(1, '#05120a');
+    }
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(x, y, w, h);
+
+    const drawZombieBlip = (zx, zy, rad, labelCol = '#7dff9b', isBrute = false) => {
+      ctx.save();
+      ctx.fillStyle = 'rgba(46, 242, 123, 0.24)';
+      ctx.beginPath();
+      ctx.arc(zx, zy, rad * 1.9, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = labelCol;
+      ctx.strokeStyle = '#041208';
+      ctx.lineWidth = Math.max(1.2, rad * 0.35);
+      ctx.beginPath();
+      ctx.arc(zx, zy, rad, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      if (isBrute) {
+        // Chunky outstretched shoulders/fryer glow
+        ctx.fillStyle = '#ffe066';
+        ctx.beginPath();
+        ctx.arc(zx + rad * 1.15, zy - rad * 0.3, rad * 0.48, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+
+    if (camIdx === 1) {
+      // CAM 01 — GRAND COURT: Tile grid, circular marble fountain, shamblers & rotating radar sweep beam!
+      ctx.strokeStyle = 'rgba(72, 232, 134, 0.14)';
+      ctx.lineWidth = 1;
+      const step = w / 10;
+      for (let gx = x; gx <= x + w; gx += step) {
+        ctx.beginPath(); ctx.moveTo(gx, y); ctx.lineTo(gx, y + h); ctx.stroke();
+      }
+      for (let gy = y; gy <= y + h; gy += step) {
+        ctx.beginPath(); ctx.moveTo(x, gy); ctx.lineTo(x + w, gy); ctx.stroke();
+      }
+      const fcx = x + w * 0.5, fcy = y + h * 0.54;
+      const fR = Math.min(w, h) * 0.22;
+      // Rotating surveillance sweep beam
+      const sweepA = nowSec * 1.15;
+      ctx.save();
+      ctx.translate(fcx, fcy);
+      ctx.rotate(sweepA);
+      const swGrad = ctx.createLinearGradient(0, 0, fR * 2.5, 0);
+      swGrad.addColorStop(0, 'rgba(92, 255, 148, 0.30)');
+      swGrad.addColorStop(1, 'rgba(92, 255, 148, 0.0)');
+      ctx.fillStyle = swGrad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.arc(0, 0, Math.max(w, h) * 0.65, -0.32, 0.18);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      // Circular marble fountain rim & animated water ripples
+      ctx.fillStyle = 'rgba(42, 168, 128, 0.36)';
+      ctx.strokeStyle = '#6ef7a6';
+      ctx.lineWidth = detailed ? 3 : 2;
+      ctx.beginPath(); ctx.arc(fcx, fcy, fR, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = 'rgba(148, 255, 200, 0.55)';
+      ctx.lineWidth = 1.2;
+      const rip = ((nowSec * 0.65) % 1.0) * fR * 0.85;
+      ctx.beginPath(); ctx.arc(fcx, fcy, Math.max(3, rip), 0, Math.PI * 2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(fcx, fcy, fR * 0.32, 0, Math.PI * 2); ctx.stroke();
+      // 7 shambling Romero zombies orbiting & wandering around Grand Court
+      for (let zi = 0; zi < 7; zi++) {
+        const ang = zi * 0.91 + nowSec * (0.24 + (zi % 3) * 0.08) * (zi % 2 === 0 ? 1 : -0.8);
+        const orbit = fR * (1.35 + (zi % 3) * 0.42) + Math.sin(nowSec * 1.3 + zi * 2.1) * (fR * 0.18);
+        const zx = fcx + Math.cos(ang) * orbit;
+        const zy = fcy + Math.sin(ang) * orbit * 0.82;
+        drawZombieBlip(zx, zy, detailed ? 5.8 : 3.8);
+      }
+    } else if (camIdx === 2) {
+      // CAM 02 — FOOD COURT: Vendor counters, tables/chairs, Fryer Brute + "NO LOOT · MEALS ONLY" ticker
+      ctx.fillStyle = 'rgba(46, 242, 123, 0.16)';
+      ctx.strokeStyle = '#48e886';
+      ctx.lineWidth = detailed ? 2.4 : 1.5;
+      // Top fast-food vendor counters
+      const counterH = h * 0.17;
+      for (let ci = 0; ci < 3; ci++) {
+        const cx0 = x + w * (0.08 + ci * 0.30);
+        ctx.fillRect(cx0, y + h * 0.16, w * 0.24, counterH);
+        ctx.strokeRect(cx0, y + h * 0.16, w * 0.24, counterH);
+      }
+      // Scattered food court tables & chairs
+      const tables = [
+        [0.24, 0.52], [0.50, 0.50], [0.76, 0.54],
+        [0.32, 0.72], [0.64, 0.70]
+      ];
+      for (let ti = 0; ti < tables.length; ti++) {
+        const tx = x + w * tables[ti][0], ty = y + h * tables[ti][1];
+        const tr = Math.min(w, h) * 0.068;
+        ctx.fillStyle = 'rgba(84, 240, 148, 0.14)';
+        ctx.beginPath(); ctx.arc(tx, ty, tr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        for (let ch = 0; ch < 4; ch++) {
+          const ca = ch * Math.PI * 0.5 + 0.4;
+          ctx.fillStyle = 'rgba(84, 240, 148, 0.35)';
+          ctx.fillRect(tx + Math.cos(ca) * (tr + 3) - 2, ty + Math.sin(ca) * (tr + 3) - 2, 4, 4);
+        }
+      }
+      // Chunky Fryer Brute shambling between tables!
+      const bX = x + w * (0.5 + Math.sin(nowSec * 0.52) * 0.32);
+      const bY = y + h * (0.60 + Math.cos(nowSec * 0.85) * 0.10);
+      drawZombieBlip(bX, bY, detailed ? 9.5 : 6.2, '#ffd43b', true);
+      for (let zi = 0; zi < 3; zi++) {
+        const zx = x + w * (0.22 + zi * 0.26 + Math.sin(nowSec * 0.7 + zi * 2.0) * 0.08);
+        const zy = y + h * (0.44 + Math.cos(nowSec * 0.6 + zi * 1.5) * 0.08);
+        drawZombieBlip(zx, zy, detailed ? 5.2 : 3.4);
+      }
+      // Crisp "NO LOOT · MEALS ONLY" surveillance ticker strip
+      const tickH = detailed ? 22 : 14;
+      ctx.fillStyle = 'rgba(4, 18, 10, 0.86)';
+      ctx.fillRect(x, y + h - tickH, w, tickH);
+      ctx.fillStyle = '#ffe066';
+      ctx.font = `900 ${detailed ? 12 : 8.5}px monospace`;
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillText('NO LOOT · MEALS ONLY · FRYER BRUTE ON FLOOR', x + w * 0.5, y + h - tickH * 0.5);
+    } else if (camIdx === 3) {
+      // CAM 03 — MAIN CONCOURSE: Long corridor, bright skylight light pools & Shopping Cart Pusher!
+      ctx.strokeStyle = '#3bd97a';
+      ctx.lineWidth = detailed ? 2.4 : 1.5;
+      // Corridor side walls & storefront bays
+      ctx.strokeRect(x + w * 0.06, y + h * 0.20, w * 0.88, h * 0.66);
+      for (let bi = 1; bi <= 3; bi++) {
+        const bx = x + w * (0.06 + bi * 0.22);
+        ctx.beginPath(); ctx.moveTo(bx, y + h * 0.20); ctx.lineTo(bx, y + h * 0.27); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(bx, y + h * 0.86); ctx.lineTo(bx, y + h * 0.79); ctx.stroke();
+      }
+      // Bright skylight floor light pools down the concourse center
+      for (let si = 0; si < 3; si++) {
+        const sx = x + w * (0.22 + si * 0.28), sy = y + h * 0.53;
+        const pGrad = ctx.createRadialGradient(sx, sy, 2, sx, sy, w * 0.14);
+        pGrad.addColorStop(0, 'rgba(154, 255, 198, 0.32)');
+        pGrad.addColorStop(1, 'rgba(46, 242, 123, 0.0)');
+        ctx.fillStyle = pGrad;
+        ctx.fillRect(sx - w * 0.14, sy - h * 0.24, w * 0.28, h * 0.48);
+      }
+      // Shopping Cart Pusher trundling down the concourse!
+      const cartProg = ((nowSec * 0.18) % 1.0);
+      const cpX = x + w * (0.14 + cartProg * 0.72);
+      const cpY = y + h * (0.54 + Math.sin(nowSec * 2.4) * 0.03);
+      // Wireframe shopping cart ahead of pusher
+      const cw = detailed ? 18 : 11, ch = detailed ? 12 : 7;
+      ctx.strokeStyle = '#a8ffce';
+      ctx.fillStyle = 'rgba(168, 255, 206, 0.25)';
+      ctx.lineWidth = detailed ? 2 : 1.2;
+      ctx.fillRect(cpX + (detailed ? 9 : 6), cpY - ch * 0.5, cw, ch);
+      ctx.strokeRect(cpX + (detailed ? 9 : 6), cpY - ch * 0.5, cw, ch);
+      drawZombieBlip(cpX, cpY, detailed ? 7.2 : 4.8, '#5ef2ff');
+      // Flanking concourse shamblers
+      for (let zi = 0; zi < 4; zi++) {
+        const zx = x + w * (0.18 + zi * 0.20 + Math.cos(nowSec * 0.55 + zi * 1.7) * 0.07);
+        const zy = y + h * (zi % 2 === 0 ? 0.36 : 0.70) + Math.sin(nowSec * 0.9 + zi) * 4;
+        drawZombieBlip(zx, zy, detailed ? 5.2 : 3.5);
+      }
+    } else {
+      // CAM 04 — EXTERIOR DOORS: Warm daylight parking lot glow outside + wide glass doors + crowding horde!
+      const dayGrad = ctx.createLinearGradient(x, y + h * 0.14, x, y + h * 0.56);
+      dayGrad.addColorStop(0, 'rgba(235, 255, 168, 0.42)');
+      dayGrad.addColorStop(1, 'rgba(94, 214, 128, 0.14)');
+      ctx.fillStyle = dayGrad;
+      ctx.fillRect(x, y + h * 0.14, w, h * 0.42);
+      // Parking lot lane lines outside
+      ctx.strokeStyle = 'rgba(220, 255, 170, 0.26)';
+      ctx.lineWidth = detailed ? 2 : 1.2;
+      for (let pi = 0; pi < 5; pi++) {
+        const px = x + w * (0.14 + pi * 0.18);
+        ctx.beginPath(); ctx.moveTo(px, y + h * 0.16); ctx.lineTo(px, y + h * 0.36); ctx.stroke();
+      }
+      // Wide commercial glass entrance door bank across middle
+      const doorY = y + h * 0.56;
+      ctx.strokeStyle = '#9dffcc';
+      ctx.lineWidth = detailed ? 4 : 2.5;
+      ctx.beginPath(); ctx.moveTo(x + w * 0.06, doorY); ctx.lineTo(x + w * 0.94, doorY); ctx.stroke();
+      for (let dp = 0; dp <= 6; dp++) {
+        const dpx = x + w * (0.08 + dp * 0.14);
+        ctx.beginPath(); ctx.moveTo(dpx, doorY - 5); ctx.lineTo(dpx, doorY + 5); ctx.stroke();
+      }
+      // 9 zombies crowding & pressing against the wide exterior glass bank!
+      for (let zi = 0; zi < 9; zi++) {
+        const baseFrac = 0.12 + (zi / 8) * 0.76;
+        const zx = x + w * baseFrac + Math.sin(nowSec * 1.4 + zi * 1.9) * (detailed ? 7 : 4);
+        const press = Math.abs(Math.sin(nowSec * 2.2 + zi * 1.3));
+        const zy = doorY - (detailed ? 14 : 9) - (zi % 2) * (detailed ? 14 : 8) + press * (detailed ? 5 : 3);
+        drawZombieBlip(zx, zy, detailed ? 6.2 : 4.1, zi % 3 === 0 ? '#ffe066' : '#7dff9b');
+      }
+    }
+
+    // Green phosphor scanlines & subtle VHS static grain specks
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    const scanStep = detailed ? 4 : 3;
+    for (let sy = y; sy < y + h; sy += scanStep) {
+      ctx.fillRect(x, sy, w, 1);
+    }
+    const seedTick = Math.floor(nowSec * 12);
+    ctx.fillStyle = 'rgba(180, 255, 200, 0.18)';
+    for (let g = 0; g < (detailed ? 28 : 14); g++) {
+      const gx = x + (((seedTick * 37 + g * 97 + camIdx * 53) % 997) / 997) * w;
+      const gy = y + (((seedTick * 53 + g * 61 + camIdx * 29) % 991) / 991) * h;
+      ctx.fillRect(gx, gy, detailed ? 3 : 2, 1.5);
+    }
+
+    // Top CCTV OSD strip: CAM ID + Zone + Blinking Red ● REC + Live HH:MM:SS
+    const camDef = CCTV_CAMS[camIdx - 1] || CCTV_CAMS[0];
+    const barH = detailed ? 28 : 18;
+    ctx.fillStyle = 'rgba(4, 16, 10, 0.80)';
+    ctx.fillRect(x, y, w, barH);
+    ctx.fillStyle = '#6ef7a6';
+    ctx.font = `900 ${detailed ? 14 : 9.5}px monospace`;
+    ctx.textAlign = 'left';
+    ctx.textBaseline = 'middle';
+    ctx.fillText(`${camDef.code} — ${camDef.zone}`, x + (detailed ? 10 : 6), y + barH * 0.5);
+
+    const nowD = new Date();
+    const hh = String(nowD.getHours()).padStart(2, '0');
+    const mm = String(nowD.getMinutes()).padStart(2, '0');
+    const ss = String(nowD.getSeconds()).padStart(2, '0');
+    const recBlink = Math.floor(nowSec * 2) % 2 === 0;
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#c8ffe0';
+    ctx.fillText(`${hh}:${mm}:${ss}`, x + w - (detailed ? 10 : 6), y + barH * 0.5);
+    if (recBlink) {
+      const recX = x + w - (detailed ? 122 : 76);
+      ctx.fillStyle = '#ff4757';
+      ctx.beginPath();
+      ctx.arc(recX, y + barH * 0.5, detailed ? 4.5 : 3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.font = `900 ${detailed ? 11 : 8}px monospace`;
+      ctx.textAlign = 'left';
+      ctx.fillText('REC', recX + (detailed ? 7 : 5), y + barH * 0.5);
+    }
+
+    // Crisp inner CRT border
+    ctx.strokeStyle = 'rgba(72, 232, 134, 0.48)';
+    ctx.lineWidth = detailed ? 2.5 : 1.5;
+    ctx.strokeRect(x + 1, y + 1, w - 2, h - 2);
+    ctx.restore();
+  }
+
+  function updateCctvFeeds(nowSec, force = false) {
+    if (!force && (nowSec - cctvState.lastUpdateSec) < (1 / 12)) return;
+    cctvState.lastUpdateSec = nowSec;
+    cctvState.frameCount++;
+
+    // Render 2x2 atlas onto shared 512x384 offscreen canvas
+    const hw = cctvCanvas.width * 0.5;
+    const hh = cctvCanvas.height * 0.5;
+    drawSingleCctvFeed(cctvCtx, 1, 0,  0,  hw, hh, nowSec, false);
+    drawSingleCctvFeed(cctvCtx, 2, hw, 0,  hw, hh, nowSec, false);
+    drawSingleCctvFeed(cctvCtx, 3, 0,  hh, hw, hh, nowSec, false);
+    drawSingleCctvFeed(cctvCtx, 4, hw, hh, hw, hh, nowSec, false);
+
+    // Upload dynamic 2x2 CCTV texture to GPU (cleanly restores TEXTURE0 afterward!)
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, cctvTex);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, cctvCanvas);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+
+    // Also render live interactive CCTV modal canvas when open!
+    if (cctvState.modalOpen) {
+      const mCanvas = document.getElementById('cctvModalCanvas');
+      if (mCanvas) {
+        const mCtx = mCanvas.getContext('2d');
+        const mw = mCanvas.width, mh = mCanvas.height;
+        mCtx.clearRect(0, 0, mw, mh);
+        if (cctvState.selectedCam >= 1 && cctvState.selectedCam <= 4) {
+          drawSingleCctvFeed(mCtx, cctvState.selectedCam, 0, 0, mw, mh, nowSec, true);
+        } else {
+          const qW = mw * 0.5, qH = mh * 0.5;
+          drawSingleCctvFeed(mCtx, 1, 0,  0,  qW, qH, nowSec, true);
+          drawSingleCctvFeed(mCtx, 2, qW, 0,  qW, qH, nowSec, true);
+          drawSingleCctvFeed(mCtx, 3, 0,  qH, qW, qH, nowSec, true);
+          drawSingleCctvFeed(mCtx, 4, qW, qH, qW, qH, nowSec, true);
+        }
+      }
+    }
+  }
+
+  function renderCctvMonitorQuads(nowSec) {
+    const cr = mall.controlRoom;
+    if (!cr) return;
+    // Only render when player is in Control Room or near NW Grand Court
+    if (gameState !== 'menu' && run && Math.hypot(run.x - cr.cx, run.z - cr.cz) > 38) return;
+
+    updateCctvFeeds(nowSec, cctvState.frameCount === 0);
+
+    let off = 0;
+    const emitVert = (x, y, z, u, v) => {
+      cctvQuadData[off++] = x;
+      cctvQuadData[off++] = y;
+      cctvQuadData[off++] = z;
+      cctvQuadData[off++] = u;
+      cctvQuadData[off++] = v;
+    };
+    const emitQuadZ = (cx, cy, z, w, h, camIdx) => {
+      const u0 = ((camIdx - 1) % 2) * 0.5, u1 = u0 + 0.5;
+      const v0 = Math.floor((camIdx - 1) / 2) * 0.5, v1 = v0 + 0.5;
+      const x0 = cx - w * 0.5, x1 = cx + w * 0.5;
+      const y0 = cy - h * 0.5, y1 = cy + h * 0.5;
+      emitVert(x0, y1, z, u0, v0);
+      emitVert(x0, y0, z, u0, v1);
+      emitVert(x1, y0, z, u1, v1);
+      emitVert(x0, y1, z, u0, v0);
+      emitVert(x1, y0, z, u1, v1);
+      emitVert(x1, y1, z, u1, v0);
+    };
+    const emitQuadX = (x, cy, cz, d, h, camIdx) => {
+      const u0 = ((camIdx - 1) % 2) * 0.5, u1 = u0 + 0.5;
+      const v0 = Math.floor((camIdx - 1) / 2) * 0.5, v1 = v0 + 0.5;
+      const z0 = cz - d * 0.5, z1 = cz + d * 0.5;
+      const y0 = cy - h * 0.5, y1 = cy + h * 0.5;
+      emitVert(x, y1, z1, u0, v0);
+      emitVert(x, y0, z1, u0, v1);
+      emitVert(x, y0, z0, u1, v1);
+      emitVert(x, y1, z1, u0, v0);
+      emitVert(x, y0, z0, u1, v1);
+      emitVert(x, y1, z0, u1, v0);
+    };
+
+    // 4 Prominent Back-Wall CRT Screens on NW Control Room Wall (directly visible on boot!)
+    const cwX = cr.cctvWallX;
+    const cwZ = cr.cctvWallZ + 0.165;
+    emitQuadZ(cwX - 1.46, 4.18, cwZ, 2.32, 1.32, 1); // CAM 01
+    emitQuadZ(cwX + 1.46, 4.18, cwZ, 2.32, 1.32, 2); // CAM 02
+    emitQuadZ(cwX - 1.46, 2.58, cwZ, 2.32, 1.32, 3); // CAM 03
+    emitQuadZ(cwX + 1.46, 2.58, cwZ, 2.32, 1.32, 4); // CAM 04
+
+    // 4 Live West Security Desk Wall CRT Monitors (visible while walking around Security Desk!)
+    const westX = cr.minX + 0.445;
+    const deskZ = cr.deskZ;
+    emitQuadX(westX, 3.35, deskZ - 2.25, 1.72, 0.96, 1);
+    emitQuadX(westX, 3.35, deskZ - 0.35, 1.72, 0.96, 2);
+    emitQuadX(westX, 2.10, deskZ - 2.25, 1.72, 0.96, 3);
+    emitQuadX(westX, 2.10, deskZ - 0.35, 1.72, 0.96, 4);
+
+    const vertCount = off / 5;
+    gl.useProgram(cctvProg);
+    gl.uniformMatrix4fv(uCctvViewProjLoc, false, viewProj);
+    gl.uniform1f(uCctvTimeLoc, nowSec);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, cctvTex);
+    gl.uniform1i(uCctvTexLoc, 0);
+    gl.enable(gl.DEPTH_TEST);
+    gl.depthMask(true);
+    gl.disable(gl.BLEND);
+    gl.disable(gl.CULL_FACE);
+    gl.bindVertexArray(cctvVao);
+    gl.bindBuffer(gl.ARRAY_BUFFER, cctvVbo);
+    gl.bufferSubData(gl.ARRAY_BUFFER, 0, cctvQuadData.subarray(0, off));
+    gl.drawArrays(gl.TRIANGLES, 0, vertCount);
+    gl.bindVertexArray(null);
+    gl.bindTexture(gl.TEXTURE_2D, null);
+  }
+
   // Real-Time Directional Shadow Map FBO (2048x2048 hardware GPU, 1024x1024 software WebGL so SwiftShader stays super fast!)
   const SHADOW_MAP_SIZE = isSoftwareGL ? 1024 : 2048;
   const SHADOW_FRUSTUM_HALF = 62.0;
@@ -11299,11 +12070,18 @@
       btn.style.color = '#14121d';
       btn.classList.toggle('comic-halftone', !!coopEnabled);
     }
-    const hint = document.getElementById('lobbyWalkHint');
-    if (hint) {
-      hint.innerHTML = coopEnabled
-        ? '<span class="text-[#ffcf33]">P1 WASD</span> · <span class="text-[#25ccf7]">P2 IJKL / GP#2</span> · <span class="text-[#25ccf7]">[F]</span> Stations & Patrol (P1 Host) · <span class="text-[#4cd137]">[F2]</span> 2P Co-op'
-        : '<span class="text-[#ffcf33]">WASD</span> Walk Control Room · <span class="text-[#25ccf7]">[F]</span> Lockers / Upgrades / Codex / Patrol · <span class="text-[#4cd137]">[M]</span> Music';
+    if (typeof syncLobbyPromptUI === 'function') {
+      syncLobbyPromptUI();
+    } else {
+      const hint = document.getElementById('lobbyWalkHint');
+      if (hint) {
+        const isGp = getEffectiveGlyphMode() === 'gamepad';
+        const moveKey = isGp ? 'LS' : 'WASD';
+        const actKey = getActionGlyph('interact');
+        hint.innerHTML = coopEnabled
+          ? `<span class="text-[#ffcf33]">P1 ${moveKey}</span> · <span class="text-[#25ccf7]">P2 IJKL / GP#2</span> · <span class="text-[#25ccf7]">${actKey}</span> Survivors / Upgrades / Codex / CCTV / Patrol · <span class="text-[#4cd137]">[F2]</span> 2P Co-op`
+          : `<span class="text-[#ffcf33]">${moveKey}</span> Walk Control Room · <span class="text-[#25ccf7]">${actKey}</span> Survivors / Upgrades / Codex / CCTV / Patrol · <span class="text-[#4cd137]">[M]</span> Music`;
+      }
     }
   }
 
@@ -11351,6 +12129,7 @@
     if (totalRunSec > (meta.bestTimeSec || 0)) meta.bestTimeSec = totalRunSec;
     const dailyRes = recordDailyShiftResult(run.stageIndex || 1, totalRunSec, run.kills, false);
     checkShiftChallenges();
+    recordRunHistoryEntry({ victory: false, totalRunSec, activeTier: run.shiftTier || getActiveShiftTier() });
     saveMeta();
     SFX.updateSegwayHum(false, 0);
     mouseLeftDown = false;
@@ -11409,7 +12188,7 @@
         SFX.playerDowned();
         spawnParticles(p2.x, p2.y + 1.0, p2.z, [0.15, 0.85, 1.0], 16, 10);
         addFloatText(p2.x, p2.y + 3.05, p2.z, 'P2 DOWNED!', '#25ccf7', true, 1.3);
-        showBanner(`P2 DOWNED! [F] REVIVE FOR 💵 ${cost}!`, 2.2);
+        showBanner(`P2 DOWNED! ${getActionGlyph('interact')} REVIVE FOR 💵 ${cost}!`, 2.2);
       }
       if (run.p1Downed) {
         triggerRunOver();
@@ -12290,6 +13069,7 @@
     awardMallBucks(victoryBonus, true, { isBossBounty: true });
     const dailyRes = recordDailyShiftResult(STAGE_BIOMES.length, totalRunSec, run.kills, true);
     checkShiftChallenges();
+    recordRunHistoryEntry({ victory: true, totalRunSec, activeTier });
     saveMeta();
     SFX.updateSegwayHum(false, 0);
     SFX.shiftVictory();
@@ -12697,6 +13477,7 @@
 
   function bootIntoControlRoomLobby(forcedLayout = null) {
     dismissActiveCeremonies();
+    if (typeof closeCctvModal === 'function') closeCctvModal();
     initMallWorldAndRun({ inControlRoom: true, forcedLayout });
   }
 
@@ -14821,6 +15602,7 @@
   }
 
   function renderBossTelegraphs(nowSec = 0) {
+    const hc = isHighContrastTelegraphs();
     for (let i = 0; i < bossTelegraphs.length; i++) {
       const tg = bossTelegraphs[i];
       const u = Math.max(0, Math.min(1, tg.t / Math.max(0.05, tg.dur)));
@@ -14832,23 +15614,52 @@
         const innerRad = Math.max(0.55, tr.rad * (0.14 + u * 0.86));
         const innerChord = (2 * Math.PI * innerRad) / segs;
         const fy = tr.y + 0.095;
-        // Subtle crimson ground fill disc
-        pushCylinder(tr.x, tr.y + 0.055, tr.z, tr.rad * 1.96, 0.02, tr.rad * 1.96, 0, 0, 0.98, 0.10, 0.14, -(0.14 + u * 0.24));
-        for (let s = 0; s < segs; s++) {
-          const ra = (s / segs) * Math.PI * 2 + nowSec * 0.9;
-          const ca = Math.cos(ra), sa = Math.sin(ra);
-          // Crisp pulsing crimson outer danger border ring
-          pushBox(
-            tr.x + ca * tr.rad, fy, tr.z + sa * tr.rad,
-            0.34, 0.09, outerChord * 0.94, -ra, 0,
-            1.0, 0.12 + 0.18 * pulse, 0.14, -(0.72 + 0.26 * pulse)
-          );
-          // Expanding golden timing ring filling outward to exact impact moment!
-          pushBox(
-            tr.x + ca * innerRad, fy + 0.025, tr.z + sa * innerRad,
-            0.24, 0.08, innerChord * 0.92, -ra, 0,
-            1.0, 0.82, 0.16, -(0.65 + 0.30 * u)
-          );
+        if (hc) {
+          // High-Contrast / Colorblind Mode: Electric Cyan (#00F5FF) + Canary Yellow (#FFEE00) double-stroked rings!
+          pushCylinder(tr.x, tr.y + 0.055, tr.z, tr.rad * 1.96, 0.02, tr.rad * 1.96, 0, 0, 0.0, 0.96, 1.0, -(0.18 + u * 0.24));
+          const outerEdgeR = tr.rad + 0.24;
+          const outerEdgeChord = (2 * Math.PI * outerEdgeR) / segs;
+          for (let s = 0; s < segs; s++) {
+            const ra = (s / segs) * Math.PI * 2 + nowSec * 0.9;
+            const ca = Math.cos(ra), sa = Math.sin(ra);
+            // Outer stroke: Electric Cyan (#00F5FF)
+            pushBox(
+              tr.x + ca * outerEdgeR, fy, tr.z + sa * outerEdgeR,
+              0.30, 0.10, outerEdgeChord * 0.96, -ra, 0,
+              0.0, 0.96, 1.0, -(0.86 + 0.14 * pulse)
+            );
+            // Companion inner border stroke: Canary Yellow (#FFEE00)
+            pushBox(
+              tr.x + ca * tr.rad, fy + 0.015, tr.z + sa * tr.rad,
+              0.26, 0.10, outerChord * 0.94, -ra, 0,
+              1.0, 0.93, 0.0, -(0.88 + 0.12 * pulse)
+            );
+            // Expanding timing ring: Electric Cyan + Canary Yellow pulse
+            pushBox(
+              tr.x + ca * innerRad, fy + 0.03, tr.z + sa * innerRad,
+              0.26, 0.09, innerChord * 0.92, -ra, 0,
+              0.0, 0.96, 1.0, -(0.78 + 0.22 * u)
+            );
+          }
+        } else {
+          // Subtle crimson ground fill disc
+          pushCylinder(tr.x, tr.y + 0.055, tr.z, tr.rad * 1.96, 0.02, tr.rad * 1.96, 0, 0, 0.98, 0.10, 0.14, -(0.14 + u * 0.24));
+          for (let s = 0; s < segs; s++) {
+            const ra = (s / segs) * Math.PI * 2 + nowSec * 0.9;
+            const ca = Math.cos(ra), sa = Math.sin(ra);
+            // Crisp pulsing crimson outer danger border ring
+            pushBox(
+              tr.x + ca * tr.rad, fy, tr.z + sa * tr.rad,
+              0.34, 0.09, outerChord * 0.94, -ra, 0,
+              1.0, 0.12 + 0.18 * pulse, 0.14, -(0.72 + 0.26 * pulse)
+            );
+            // Expanding golden timing ring filling outward to exact impact moment!
+            pushBox(
+              tr.x + ca * innerRad, fy + 0.025, tr.z + sa * innerRad,
+              0.24, 0.08, innerChord * 0.92, -ra, 0,
+              1.0, 0.82, 0.16, -(0.65 + 0.30 * u)
+            );
+          }
         }
       }
     }
@@ -14982,9 +15793,14 @@
     });
   }
 
-  function addFloatText(x, y, z, text, color = '#ffffff', big = false, dur = 0.65) {
+  function addFloatText(x, y, z, text, color = '#ffffff', big = false, dur = 0.65, isDamage = null) {
+    const str = String(text || '');
+    const inferredDamage = (isDamage !== null)
+      ? !!isDamage
+      : (/^[+-]?\d+!?$/.test(str.trim()) || /\b(CRIT|BACKSTAB|GREASE|FALL|SHD|CART -)\b/i.test(str));
+    if (inferredDamage && !isShowDamageNumbers()) return;
     if (floatTexts.length > 60) floatTexts.shift();
-    floatTexts.push({ x, y, z, text, color, big, life: dur, maxLife: dur });
+    floatTexts.push({ x, y, z, text: str, color, big, life: dur, maxLife: dur, isDamage: inferredDamage });
   }
 
   function applyBurn(z, dps, dur) {
@@ -15262,7 +16078,7 @@
           } else {
             run.exitDoorState = 'unlocked';
             SFX.exitUnlocked();
-            showBanner(`STAGE BOSS SLAIN! STAGE EXIT UNLOCKED — [F] ENTER STAGE ${(run.stageIndex || 1) + 1}!`, 2.2);
+            showBanner(`STAGE BOSS SLAIN! STAGE EXIT UNLOCKED — ${getActionGlyph('interact')} ENTER STAGE ${(run.stageIndex || 1) + 1}!`, 2.2);
           }
         } else if (z.isMastermind) {
           for (let k = 0; k < 8; k++) {
@@ -16262,13 +17078,14 @@
     const bnLeft = Math.max(0, run.banishesLeft | 0);
     const hasBanishable = activeChoices.some(c => !!getBanishKeyForChoice(c));
     if (rrBtn) {
-      rrBtn.textContent = `🎲 REROLL (${rrLeft}) [R]`;
+      rrBtn.textContent = `🎲 REROLL (${rrLeft}) ${getActionGlyph('reroll')}`;
       rrBtn.disabled = rrLeft <= 0;
       rrBtn.style.opacity = rrLeft > 0 ? '1' : '0.45';
       rrBtn.style.cursor = rrLeft > 0 ? 'pointer' : 'not-allowed';
     }
     if (bnBtn) {
-      bnBtn.textContent = draftBanishMode ? `✕ CANCEL BANISH [B]` : `🚫 BANISH (${bnLeft}) [B]`;
+      const bGlyph = getActionGlyph('banish');
+      bnBtn.textContent = draftBanishMode ? `✕ CANCEL BANISH ${bGlyph}` : `🚫 BANISH (${bnLeft}) ${bGlyph}`;
       const canBanish = bnLeft > 0 && hasBanishable;
       bnBtn.disabled = !canBanish && !draftBanishMode;
       bnBtn.style.opacity = (canBanish || draftBanishMode) ? '1' : '0.45';
@@ -16277,6 +17094,7 @@
       bnBtn.style.color = draftBanishMode ? '#ffcf33' : '#ffffff';
     }
     if (bnHint) {
+      bnHint.textContent = `🚫 BANISH MODE — PICK ANY CARD TO BANISH IT FOR THIS RUN · ${getActionGlyph('banish')} CANCEL`;
       bnHint.classList.toggle('hidden', !draftBanishMode);
     }
     const container = document.getElementById('draftCards');
@@ -16907,9 +17725,13 @@
     };
     const a = held(0), b = held(1), x = held(2), y = held(3);
     const lb = held(4), rb = held(5), rt = held(7), start = held(9);
+    const lsX = dz(ax[0]), lsY = dz(ax[1]), rsX = dz(ax[2]), rsY = dz(ax[3]);
+    if (lsX !== 0 || lsY !== 0 || rsX !== 0 || rsY !== 0 || a || b || x || y || lb || rb || rt || start) {
+      noteInputDevice('gamepad');
+    }
     return {
-      lsX: dz(ax[0]), lsY: dz(ax[1]),
-      rsX: dz(ax[2]), rsY: dz(ax[3]),
+      lsX, lsY,
+      rsX, rsY,
       a, b, x, y, lb, rb, rt, start,
       aPressed: edge('a', a),
       bPressed: edge('b', b),
@@ -19051,17 +19873,18 @@
   // 9. RENDERING (Walkable 3D Mall Control Room + WebGL2 Instanced CC0 3D + HUD)
   // =========================================================================
   const LOBBY_STATIONS = [
-    { id: 'lockers',  label: '[F] LOCKERS',      title: 'CHARACTER LOCKERS',        col: '#ffcf33' },
-    { id: 'upgrades', label: '[F] UPGRADES',     title: 'STOREFRONT RENTALS',       col: '#25ccf7', isTable: true },
-    { id: 'codex',    label: '[F] CODEX',        title: 'CODEX & SHIFT CHECKLIST',  col: '#ffcf33' },
-    { id: 'patrol',   label: '[F] START PATROL', title: 'START PATROL',             col: '#4cd137' }
+    { id: 'lockers',  label: '[F] SURVIVORS',     signpost: 'SURVIVORS',     title: 'CHARACTER LOCKERS',        col: '#ffcf33' },
+    { id: 'upgrades', label: '[F] MALL UPGRADES', signpost: 'MALL UPGRADES', title: 'STOREFRONT RENTALS',       col: '#25ccf7', isTable: true },
+    { id: 'codex',    label: '[F] CODEX & LOG',   signpost: 'CODEX & LOG',   title: 'CODEX & RUN LOG',          col: '#ffe885' },
+    { id: 'cctv',     label: '[F] CCTV MONITORS', signpost: 'CCTV MONITORS', title: 'SECURITY CCTV MONITOR',    col: '#4cd137' },
+    { id: 'patrol',   label: '[F] ENTER MALL →',  signpost: 'ENTER MALL →',  title: 'START PATROL',             col: '#4cd137' }
   ];
   const lobbyPlayer = {
     x: -29.0, z: 52.6, vx: 0, vz: 0,
     facingYaw: Math.PI,
     bobPhase: 0,
-    activeStation: null, // null | 'lockers' | 'upgrades' | 'codex'
-    nearbyStation: null, // null | 'lockers' | 'upgrades' | 'codex' | 'patrol'
+    activeStation: null, // null | 'lockers' | 'upgrades' | 'codex' | 'cctv'
+    nearbyStation: null, // null | 'lockers' | 'upgrades' | 'codex' | 'cctv' | 'patrol'
     camX: -29.0, camY: 5.4, camZ: 58.0,
     lookX: -29.0, lookY: 1.55, lookZ: 47.0
   };
@@ -19070,14 +19893,22 @@
     return (mall.controlRoom && mall.controlRoom.stations) ? mall.controlRoom.stations : LOBBY_STATIONS;
   }
 
+  function formatStationInteractLabel(st) {
+    if (!st) return '';
+    const g = getActionGlyph('interact');
+    const name = st.signpost || st.title || st.id.toUpperCase();
+    return `${g} ${name}`;
+  }
+
   function syncLobbyPromptUI() {
     const btn = document.getElementById('btnLobbyInteract');
     const hint = document.getElementById('lobbyWalkHint');
     const stations = getActiveControlRoomStations();
     const st = lobbyPlayer.nearbyStation ? stations.find(s => s.id === lobbyPlayer.nearbyStation) : null;
+    const anyModal = !!lobbyPlayer.activeStation || cctvState.modalOpen;
     if (btn) {
-      if (st && !lobbyPlayer.activeStation) {
-        btn.textContent = st.label;
+      if (st && !anyModal) {
+        btn.textContent = formatStationInteractLabel(st);
         btn.style.backgroundColor = st.col;
         btn.classList.remove('hidden');
       } else {
@@ -19085,7 +19916,13 @@
       }
     }
     if (hint) {
-      hint.classList.toggle('hidden', !!lobbyPlayer.activeStation);
+      const isGp = getEffectiveGlyphMode() === 'gamepad';
+      const moveKey = isGp ? 'LS' : 'WASD';
+      const actKey = getActionGlyph('interact');
+      hint.innerHTML = coopEnabled
+        ? `<span class="text-[#ffcf33]">P1 ${moveKey}</span> · <span class="text-[#25ccf7]">P2 IJKL / GP#2</span> · <span class="text-[#25ccf7]">${actKey}</span> Survivors / Upgrades / Codex / CCTV / Patrol · <span class="text-[#4cd137]">[F2]</span> 2P Co-op`
+        : `<span class="text-[#ffcf33]">${moveKey}</span> Walk Control Room · <span class="text-[#25ccf7]">${actKey}</span> Survivors / Upgrades / Codex / CCTV / Patrol · <span class="text-[#4cd137]">[M]</span> Music`;
+      hint.classList.toggle('hidden', anyModal);
     }
   }
 
@@ -19119,9 +19956,10 @@
     if (gp2Lob && (gp2Lob.startPressed || (!coopEnabled && gp2Lob.aPressed))) {
       setCoopEnabled(!coopEnabled);
     }
-    if (lobbyPlayer.activeStation) {
+    if (lobbyPlayer.activeStation || cctvState.modalOpen) {
       if (gpLob && gpLob.bPressed) {
-        closeLobbyStation();
+        if (cctvState.modalOpen) closeCctvModal();
+        else closeLobbyStation();
       }
       run.vx = 0; run.vz = 0;
       lobbyPlayer.vx = 0; lobbyPlayer.vz = 0;
@@ -19219,7 +20057,7 @@
     const cr = mall.controlRoom;
     if (!cr) return;
 
-    // 1) Physical Heavy Steel Reinforced PATROL Security Door Leaf (swings open into Grand Court when opened, slams shut behind player!)
+    // 1) Physical Heavy Steel Reinforced PATROL Security Door Leaf + Pulsing Neon Green OPEN Marquee!
     const swingAng = cr.doorAnim * 1.56;
     const hingeX = cr.doorX - cr.doorHalf;
     const hingeZ = cr.doorZ + 0.25;
@@ -19233,8 +20071,37 @@
       patrolNear ? 0.22 : 0.18, patrolNear ? 0.52 : 0.24, patrolNear ? 0.28 : 0.30, MAT_METAL);
     pushBox(leafCx, 3.15, leafCz, 1.55, 0.82, 0.28, leafRy, 0, 0.70, 0.92, 1.00, MAT_UNLIT);
     pushBox(leafCx, 1.72, leafCz, cr.doorW - 0.72, 0.14, 0.34, leafRy, 0, 0.92, 0.95, 0.98, MAT_METAL);
+    // Warm pulsing emerald OPEN marquee bar above PATROL doorway
+    const openPulse = 0.78 + 0.22 * Math.sin(nowSec * 3.8);
+    pushBox(cr.doorX, 5.42, cr.doorZ + 1.56, 3.65, 0.62, 0.12, 0, 0, 0.10, 0.12, 0.16, MAT_METAL);
+    pushBox(cr.doorX, 5.42, cr.doorZ + 1.63, 3.38, 0.44, 0.06, 0, 0, 0.18 * openPulse, 0.98 * openPulse, 0.32 * openPulse, MAT_UNLIT);
 
-    // 2) West Wall: Live 6-Monitor CCTV Security Console + Coffee Mug + Pink Donut Box + Codex Corkboard!
+    // 2a) North-West Back-Wall 2x2 Live CCTV Monitor Bank (Chunky CRT Housings; Live WebGL2 Textured Screens drawn in renderCctvMonitorQuads!)
+    const cwX = cr.cctvWallX;
+    const cwZ = cr.cctvWallZ;
+    // Console shelf under NW CCTV Monitor Bank
+    pushBox(cwX, 0.56, cr.minZ + 2.05, 5.85, 1.12, 1.25, 0, 0, 0.26, 0.30, 0.38, MAT_ARCH_WALL);
+    pushBox(cwX, 1.16, cr.minZ + 2.05, 6.00, 0.08, 1.38, 0, 0, 0.60, 0.64, 0.72, MAT_METAL);
+    // Keyboard & red status LEDs on NW Security Console
+    pushBox(cwX - 0.4, 1.24, cr.minZ + 2.22, 1.55, 0.08, 0.52, 0, 0, 0.14, 0.16, 0.22, MAT_TOON);
+    pushBox(cwX + 1.35, 1.25, cr.minZ + 2.15, 0.46, 0.10, 0.40, 0, 0, 0.22, 0.88, 0.36, MAT_UNLIT);
+    // 4 Chunky Dark CRT Monitor Housings (2x2 grid facing +Z directly toward player & boot camera!)
+    const nwSpecs = [
+      [cwX - 1.46, 4.18],
+      [cwX + 1.46, 4.18],
+      [cwX - 1.46, 2.58],
+      [cwX + 1.46, 2.58]
+    ];
+    for (let mi = 0; mi < nwSpecs.length; mi++) {
+      const [mx, my] = nwSpecs[mi];
+      pushBox(mx, my, cwZ, 2.64, 1.52, 0.30, 0, 0, 0.12, 0.14, 0.18, MAT_METAL);
+      pushBox(mx, my, cwZ + 0.145, 2.40, 1.36, 0.03, 0, 0, 0.04, 0.09, 0.06, MAT_UNLIT);
+    }
+    // Backlit Enamel Overhead Signpost Plaque above NW CCTV Monitor Bank
+    pushBox(cwX, 5.36, cwZ + 0.04, 3.60, 0.48, 0.12, 0, 0, 0.10, 0.12, 0.16, MAT_METAL);
+    pushBox(cwX, 5.36, cwZ + 0.11, 3.36, 0.34, 0.04, 0, 0, 0.18, 0.90, 0.44, MAT_UNLIT);
+
+    // 2b) West Wall: Security Desk + Coffee Mug + Pink Donut Box + 4 Side CRT Monitors + Physical Corkboard Evidence Board!
     const deskX = cr.deskX, deskZ = cr.deskZ;
     pushBox(deskX, 0.56, deskZ, 2.15, 1.12, 7.0, 0, 0, 0.30, 0.34, 0.42, MAT_ARCH_WALL);
     pushBox(deskX, 1.15, deskZ, 2.28, 0.08, 7.15, 0, 0, 0.62, 0.66, 0.72, MAT_METAL);
@@ -19243,26 +20110,31 @@
     pushBox(deskX + 0.44, 1.28, deskZ + 1.65, 0.68, 0.20, 0.68, 0.18, 0, 0.98, 0.58, 0.74, MAT_TOON);
     pushBox(deskX + 0.44, 1.40, deskZ + 1.65, 0.22, 0.09, 0.22, 0.18, 0, 0.46, 0.24, 0.12, MAT_TOON);
 
-    // 6 Glowing Live Mall CCTV Monitors mounted above West Security Desk (showing animated zombies shambling in the mall!)
-    const camWallX = cr.minX + 0.26;
+    // 4 Side CRT Monitor Housings above North half of West Security Desk (live textured screens drawn in renderCctvMonitorQuads!)
+    const camWallX = cr.minX + 0.28;
     for (let row = 0; row < 2; row++) {
-      for (let col = 0; col < 3; col++) {
-        const mz = deskZ - 2.15 + col * 2.15;
-        const my = 2.05 + row * 1.28;
-        const camIdx = row * 3 + col;
-        const flicker = 0.88 + 0.12 * Math.sin(nowSec * (6 + camIdx * 1.7) + camIdx * 2.1);
-        pushBox(camWallX, my, mz, 0.28, 1.08, 1.88, 0, 0, 0.12, 0.14, 0.18, MAT_METAL);
-        pushBox(camWallX + 0.14, my, mz, 0.06, 0.88, 1.66, 0, 0, 0.12 * flicker, 0.34 * flicker, 0.22 * flicker, MAT_UNLIT);
-        for (let zi = 0; zi < 3; zi++) {
-          const zShift = Math.sin(nowSec * (0.75 + zi * 0.35) + camIdx * 1.4 + zi * 2.2) * 0.54;
-          const zBob = Math.abs(Math.sin(nowSec * 3.8 + zi * 1.7)) * 0.04;
-          pushBox(camWallX + 0.19, my - 0.10 + zBob, mz + zShift, 0.05, 0.36, 0.16, 0, 0, 0.32, 0.94, 0.44, MAT_UNLIT);
-        }
-        if (Math.floor(nowSec * 2 + camIdx) % 2 === 0) {
-          pushBox(camWallX + 0.19, my + 0.32, mz - 0.66, 0.05, 0.09, 0.09, 0, 0, 1.0, 0.18, 0.22, MAT_UNLIT);
-        }
+      for (let col = 0; col < 2; col++) {
+        const mz = deskZ - 2.25 + col * 1.90;
+        const my = 2.10 + row * 1.25;
+        pushBox(camWallX, my, mz, 0.30, 1.12, 1.84, 0, 0, 0.12, 0.14, 0.18, MAT_METAL);
+        pushBox(camWallX + 0.15, my, mz, 0.03, 0.98, 1.74, 0, 0, 0.04, 0.09, 0.06, MAT_UNLIT);
       }
     }
+
+    // Physical 3D Corkboard Evidence Board on West Wall South (CODEX & LOG!)
+    const corkZ = cr.corkboardZ;
+    pushBox(cr.minX + 0.20, 2.72, corkZ, 0.16, 2.10, 2.85, 0, 0, 0.38, 0.22, 0.10, MAT_TOON);
+    pushBox(cr.minX + 0.27, 2.72, corkZ, 0.08, 1.84, 2.58, 0, 0, 0.78, 0.58, 0.36, MAT_TOON);
+    // Pinned cream Polaroid/Evidence cards + red pushpins on Corkboard
+    const noteOffsets = [[-0.65, 0.38], [0.05, 0.44], [0.72, 0.30], [-0.45, -0.34], [0.35, -0.36]];
+    for (let ni = 0; ni < noteOffsets.length; ni++) {
+      const [dzN, dyN] = noteOffsets[ni];
+      pushBox(cr.minX + 0.33, 2.72 + dyN, corkZ + dzN, 0.04, 0.52, 0.46, 0, 0, 0.98, 0.95, 0.86, MAT_TOON);
+      pushBox(cr.minX + 0.36, 2.94 + dyN, corkZ + dzN, 0.05, 0.08, 0.08, 0, 0, 0.98, 0.24, 0.28, MAT_UNLIT);
+    }
+    // Backlit Enamel Overhead Plaque above Corkboard
+    pushBox(cr.minX + 0.26, 4.18, corkZ, 0.14, 0.44, 2.50, 0, 0, 0.10, 0.12, 0.16, MAT_METAL);
+    pushBox(cr.minX + 0.32, 4.18, corkZ, 0.05, 0.30, 2.32, 0, 0, 1.0, 0.88, 0.44, MAT_UNLIT);
 
     // 3) Center: Miniature 8-Shop Storefront Rentals Diorama Table (reflects ALL 8 live Lv.0-5 permanent storefront upgrades!)
     const tx = cr.tableX, tz = cr.tableZ, ty = 1.02;
@@ -19286,7 +20158,7 @@
       }
     });
 
-    // 4) East Wall: 8-Bay Character Lockers Bank (4 Starters + 4 Unlockables!)
+    // 4) East Wall: 8-Bay Character Lockers Bank + Overhead Backlit Enamel Plaque (SURVIVORS!)
     const lx = cr.lockerX, lz = cr.lockerZ;
     for (let li = 0; li < CHARACTERS.length; li++) {
       const ch = CHARACTERS[li];
@@ -19302,13 +20174,17 @@
         isSel ? 0.24 : (unlocked ? 0.92 : 0.38),
         isSel ? MAT_UNLIT : MAT_METAL);
     }
+    pushBox(cr.maxX - 0.24, 3.72, lz, 0.14, 0.46, 3.40, 0, 0, 0.10, 0.12, 0.16, MAT_METAL);
+    pushBox(cr.maxX - 0.31, 3.72, lz, 0.05, 0.32, 3.18, 0, 0, 1.0, 0.82, 0.20, MAT_UNLIT);
 
     // 5) Glowing Floor Station Pads when in Control Room Lobby!
     if (gameState === 'menu') {
       const pulse = 0.88 + 0.12 * Math.sin(nowSec * 5.2);
       for (const st of cr.stations) {
         const isNear = lobbyPlayer.nearbyStation === st.id;
-        const c = st.id === 'patrol' ? [0.28, 0.96, 0.38] : (st.id === 'upgrades' ? [0.16, 0.86, 1.0] : [1.0, 0.82, 0.20]);
+        const c = (st.id === 'patrol' || st.id === 'cctv')
+          ? [0.28, 0.96, 0.38]
+          : (st.id === 'upgrades' ? [0.16, 0.86, 1.0] : [1.0, 0.82, 0.20]);
         if (!st.isTable) {
           pushBox(st.x, 0.036, st.z, (isNear ? 2.4 : 1.8) * pulse, 0.024, (isNear ? 2.4 : 1.8) * pulse, nowSec * 0.8, 0, c[0], c[1], c[2], isNear ? -0.76 : -0.34);
         }
@@ -20039,9 +20915,9 @@
 
     // Rock-Steady Aim-Pointing Camera (or smooth Control Room framing when gameState === 'menu')
     if (!camState.initialized) updateDynamicCamera(0.016, true);
-    const effShake = gameState === 'playing' ? Math.min(CAMERA_CONFIG.maxBannerShake, run.shake || 0) : 0;
-    const sx = (Math.random() - 0.5) * effShake * 0.38;
-    const sy = (Math.random() - 0.5) * effShake * 0.28;
+    const effShake = gameState === 'playing' ? Math.min(CAMERA_CONFIG.maxBannerShake, run.shake || 0) * getShakeScale() : 0;
+    const sx = effShake > 0 ? (Math.random() - 0.5) * effShake * 0.38 : 0;
+    const sy = effShake > 0 ? (Math.random() - 0.5) * effShake * 0.28 : 0;
     const renderCamX = camPos[0] + sx;
     const renderCamY = camState.underFloor2
       ? Math.min(CAMERA_CONFIG.under2FMaxY, camPos[1] + sy)
@@ -20435,9 +21311,15 @@
         if (isDowned) {
           const dPulse = 1.0 + Math.sin(nowSec * 7.5) * 0.10;
           const dRad = 1.15 * dPulse;
+          const hcD = isHighContrastTelegraphs();
           for (let ri = 0; ri < 10; ri++) {
             const ra = nowSec * 1.4 + (ri / 10) * Math.PI * 2;
-            pushBox(actor.x + Math.cos(ra) * dRad, actor.y + 0.045, actor.z + Math.sin(ra) * dRad, 0.14, 0.04, 0.56, -ra, 0, 1.0, 0.22, 0.30, -0.78);
+            if (hcD) {
+              pushBox(actor.x + Math.cos(ra) * (dRad + 0.14), actor.y + 0.045, actor.z + Math.sin(ra) * (dRad + 0.14), 0.16, 0.05, 0.62, -ra, 0, 0.0, 0.96, 1.0, -0.92);
+              pushBox(actor.x + Math.cos(ra) * (dRad - 0.08), actor.y + 0.055, actor.z + Math.sin(ra) * (dRad - 0.08), 0.14, 0.05, 0.54, -ra, 0, 1.0, 0.93, 0.0, -0.92);
+            } else {
+              pushBox(actor.x + Math.cos(ra) * dRad, actor.y + 0.045, actor.z + Math.sin(ra) * dRad, 0.14, 0.04, 0.56, -ra, 0, 1.0, 0.22, 0.30, -0.78);
+            }
           }
         } else if (isP2) {
           const p2Pulse = 1.0 + Math.sin(nowSec * 4.2) * 0.05;
@@ -20885,11 +21767,20 @@
           if (z.cartTelegraphTimer > 0) {
             // 0.7s wheel-squeak straight bowling lane telegraph arrow!
             const lx = Math.sin(z.cartLungeYaw), lz = Math.cos(z.cartLungeYaw);
+            const perpX = lz, perpZ = -lx;
             const pulse = 0.55 + 0.45 * Math.sin(nowSec * 26);
+            const hcE = isHighContrastTelegraphs();
             for (let step = 1; step <= 6; step++) {
               const d = 1.6 + step * 1.55;
               const aFade = (0.32 + 0.36 * pulse) * (1.0 - step * 0.08);
-              pushBox(z.x + lx * d, z.y + 0.08, z.z + lz * d, 1.18, 0.04, 0.65, z.cartLungeYaw, 0, 1.0, 0.78, 0.14, -aFade);
+              if (hcE) {
+                const bx = z.x + lx * d, bz = z.z + lz * d;
+                pushBox(bx, z.y + 0.085, bz, 1.32, 0.055, 0.72, z.cartLungeYaw, 0, 0.0, 0.96, 1.0, -Math.min(0.95, aFade + 0.30));
+                pushBox(bx + perpX * 0.74, z.y + 0.095, bz + perpZ * 0.74, 0.20, 0.06, 0.80, z.cartLungeYaw, 0, 1.0, 0.93, 0.0, -0.92);
+                pushBox(bx - perpX * 0.74, z.y + 0.095, bz - perpZ * 0.74, 0.20, 0.06, 0.80, z.cartLungeYaw, 0, 1.0, 0.93, 0.0, -0.92);
+              } else {
+                pushBox(z.x + lx * d, z.y + 0.08, z.z + lz * d, 1.18, 0.04, 0.65, z.cartLungeYaw, 0, 1.0, 0.78, 0.14, -aFade);
+              }
             }
           }
         } else if (z.kind === 'fryer_brute' && !isFalling) {
@@ -20912,11 +21803,19 @@
             const gPulse = 0.60 + 0.40 * Math.sin(nowSec * 22);
             const segs = 16;
             const chord = (2 * Math.PI * gR) / segs;
+            const hcG = isHighContrastTelegraphs();
             for (let rs = 0; rs < segs; rs++) {
               const ra = (rs / segs) * Math.PI * 2 + nowSec * 1.4;
-              pushBox(z.greaseTargetX + Math.cos(ra) * gR, z.y + 0.09, z.greaseTargetZ + Math.sin(ra) * gR, 0.28, 0.06, chord * 0.86, -ra, 0, 1.0, 0.70, 0.10, -(0.45 + 0.38 * gPulse));
+              if (hcG) {
+                const outerR = gR + 0.18;
+                const innerR = gR - 0.12;
+                pushBox(z.greaseTargetX + Math.cos(ra) * outerR, z.y + 0.095, z.greaseTargetZ + Math.sin(ra) * outerR, 0.26, 0.08, chord * 0.92, -ra, 0, 0.0, 0.96, 1.0, -(0.84 + 0.14 * gPulse));
+                pushBox(z.greaseTargetX + Math.cos(ra) * innerR, z.y + 0.105, z.greaseTargetZ + Math.sin(ra) * innerR, 0.22, 0.08, chord * 0.86, -ra, 0, 1.0, 0.93, 0.0, -(0.86 + 0.12 * gPulse));
+              } else {
+                pushBox(z.greaseTargetX + Math.cos(ra) * gR, z.y + 0.09, z.greaseTargetZ + Math.sin(ra) * gR, 0.28, 0.06, chord * 0.86, -ra, 0, 1.0, 0.70, 0.10, -(0.45 + 0.38 * gPulse));
+              }
             }
-            pushSphere(z.greaseTargetX, z.y + 0.06, z.greaseTargetZ, gR * 1.85 * Math.max(0.25, prog), 0.03, gR * 1.85 * Math.max(0.25, prog), 0, 0, 1.0, 0.64, 0.08, -0.34);
+            pushSphere(z.greaseTargetX, z.y + 0.06, z.greaseTargetZ, gR * 1.85 * Math.max(0.25, prog), 0.03, gR * 1.85 * Math.max(0.25, prog), 0, 0, hcG ? 0.0 : 1.0, hcG ? 0.96 : 0.64, hcG ? 1.0 : 0.08, hcG ? -0.30 : -0.34);
           }
         } else if (z.kind === 'riot_cop' && !isFalling && z.shieldIntact) {
           // Wave F: Curved-Top Clear-Framed "MALL SEC" Polycarbonate Riot Shield!
@@ -20995,6 +21894,7 @@
       renderBossTelegraphs(nowSec);
 
       // 3b) Stage Boss Hazards (Jumpable Shockwave Rings & Mega-Santa Explosive Gift-Boxes!)
+      const hcHazard = isHighContrastTelegraphs();
       for (let hi = 0; hi < bossHazards.length; hi++) {
         const h = bossHazards[hi];
         if (h.kind === 'shockwave') {
@@ -21003,16 +21903,26 @@
           const alpha = Math.max(0.28, 1.0 - h.rad / h.maxRad);
           for (let rs = 0; rs < segs; rs++) {
             const ra = (rs / segs) * Math.PI * 2 + nowSec * 0.8;
-            pushBox(
-              h.x + Math.cos(ra) * h.rad, h.y + 0.24, h.z + Math.sin(ra) * h.rad,
-              0.55, 0.34, chord * 0.90, -ra, 0,
-              h.col[0], h.col[1], h.col[2], -alpha
-            );
+            if (hcHazard) {
+              pushBox(h.x + Math.cos(ra) * (h.rad + 0.22), h.y + 0.24, h.z + Math.sin(ra) * (h.rad + 0.22), 0.34, 0.36, chord * 0.92, -ra, 0, 0.0, 0.96, 1.0, -Math.max(0.70, alpha));
+              pushBox(h.x + Math.cos(ra) * Math.max(0.2, h.rad - 0.14), h.y + 0.26, h.z + Math.sin(ra) * Math.max(0.2, h.rad - 0.14), 0.28, 0.34, chord * 0.88, -ra, 0, 1.0, 0.93, 0.0, -Math.max(0.75, alpha));
+            } else {
+              pushBox(
+                h.x + Math.cos(ra) * h.rad, h.y + 0.24, h.z + Math.sin(ra) * h.rad,
+                0.55, 0.34, chord * 0.90, -ra, 0,
+                h.col[0], h.col[1], h.col[2], -alpha
+              );
+            }
           }
         } else if (h.kind === 'gift_bomb') {
           // Ground blast-zone warning disc + spinning wrapped explosive gift box!
           const pulse = 0.72 + 0.28 * Math.sin(nowSec * 16 + hi);
-          pushBox(h.tx, 0.06, h.tz, h.blastRad * 1.45, 0.04, h.blastRad * 1.45, nowSec * 2.5, 0, 1.0, 0.22 * pulse, 0.18, -0.45);
+          if (hcHazard) {
+            pushBox(h.tx, 0.06, h.tz, h.blastRad * 1.56, 0.04, h.blastRad * 1.56, nowSec * 2.5, 0, 0.0, 0.96, 1.0, -0.58);
+            pushBox(h.tx, 0.075, h.tz, h.blastRad * 1.32, 0.04, h.blastRad * 1.32, -nowSec * 2.5, 0, 1.0, 0.93, 0.0, -0.64);
+          } else {
+            pushBox(h.tx, 0.06, h.tz, h.blastRad * 1.45, 0.04, h.blastRad * 1.45, nowSec * 2.5, 0, 1.0, 0.22 * pulse, 0.18, -0.45);
+          }
           pushBox(h.x, h.y, h.z, 1.15, 1.15, 1.15, nowSec * 6.0 + hi, nowSec * 4.5, h.col[0], h.col[1], h.col[2], MAT_TOON);
           pushBox(h.x, h.y, h.z, 1.24, 1.24, 0.24, nowSec * 6.0 + hi, nowSec * 4.5, 1.0, 0.86, 0.18, MAT_UNLIT);
           pushBox(h.x, h.y, h.z, 0.24, 1.24, 1.24, nowSec * 6.0 + hi, nowSec * 4.5, 1.0, 0.86, 0.18, MAT_UNLIT);
@@ -21038,7 +21948,16 @@
         // Glossy golden-amber oil pool (uses MAT_WET_BLOOD glossy wet specular!) + translucent sizzling rim
         pushSphere(gp.x, gy, gp.z, r * 1.96, 0.055, r * 1.96, gp.rot, 0, 0.94, 0.58, 0.06, MAT_WET_BLOOD);
         pushSphere(gp.x, gy + 0.014, gp.z, r * 1.48, 0.048, r * 1.48, gp.rot + 0.5, 0, 1.0, 0.78, 0.14, MAT_WET_BLOOD);
-        pushSphere(gp.x, gy + 0.022, gp.z, r * 2.08, 0.030, r * 2.08, gp.rot, 0, 1.0, 0.74, 0.14, -(0.38 * shrink));
+        pushSphere(gp.x, gy + 0.022, gp.z, r * 2.08, 0.030, r * 2.08, gp.rot, 0, hcHazard ? 0.0 : 1.0, hcHazard ? 0.96 : 0.74, hcHazard ? 1.0 : 0.14, -(0.38 * shrink));
+        if (hcHazard && r > 0.4) {
+          const gSegs = 16;
+          const gChord = (2 * Math.PI * r) / gSegs;
+          for (let rs = 0; rs < gSegs; rs++) {
+            const ra = (rs / gSegs) * Math.PI * 2 + nowSec * 0.7;
+            pushBox(gp.x + Math.cos(ra) * (r + 0.14), gy + 0.04, gp.z + Math.sin(ra) * (r + 0.14), 0.22, 0.06, gChord * 0.92, -ra, 0, 0.0, 0.96, 1.0, -(0.88 * shrink));
+            pushBox(gp.x + Math.cos(ra) * Math.max(0.2, r - 0.10), gy + 0.05, gp.z + Math.sin(ra) * Math.max(0.2, r - 0.10), 0.18, 0.06, gChord * 0.86, -ra, 0, 1.0, 0.93, 0.0, -(0.90 * shrink));
+          }
+        }
         // Animated bubbling golden-amber grease bubbles popping across the puddle!
         for (let bi = 0; bi < 5; bi++) {
           const ba = gp.rot + bi * 1.256 + nowSec * 0.45;
@@ -21751,6 +22670,11 @@
     gl.disable(gl.CULL_FACE);
     flushCC0Meshes(renderCamX, renderCamY, renderCamZ, lightCount);
 
+    // Pass 2b: Wave G Live Animated 4-Cam Control Room CRT Monitor Screens (dedicated textured quad pass, restores shadow map on TEXTURE0!)
+    renderCctvMonitorQuads(nowSec);
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_2D, SHADOWS_ENABLED ? shadowDepthTex : null);
+
     // Pass 3: Translucent Glowing Pads, Shrine Beams, Curved Water Ripples/Jets/Mist & Reflective Architectural Glass
     if (alphaInstCount > 0 || alphaCylCount > 0 || alphaSphereCount > 0) {
       gl.enable(gl.BLEND);
@@ -21781,37 +22705,55 @@
     gl.activeTexture(gl.TEXTURE0);
     gl.bindTexture(gl.TEXTURE_2D, null);
 
-    // 2D Overlay: Control Room Station Stickers (when in menu), Chain Lightning, Marquee Signs, Risk Shrine, Glass Doors & Damage Numbers
+    // 2D Overlay: Control Room Diegetic Overhead Enamel Signposts (when in menu), Chain Lightning, Marquee Signs, Risk Shrine, Glass Doors & Damage Numbers
     fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
-    if (gameState === 'menu' && mall.controlRoom && !lobbyPlayer.activeStation) {
+    if (gameState === 'menu' && mall.controlRoom && !lobbyPlayer.activeStation && !cctvState.modalOpen) {
       const cr = mall.controlRoom;
-      const drawCtrlTag = (wx, wy, wz, text, bgCol) => {
+      const gAct = getActionGlyph('interact');
+      const drawEnamelPlacard = (wx, wy, wz, text, bgCol, textCol = '#14121d', opts = {}) => {
         const pt = projectToScreen(wx, wy, wz);
-        if (!pt || pt[1] < 58 || pt[1] > fxCanvas.height - 64) return;
+        if (!pt || pt[1] < 54 || pt[1] > fxCanvas.height - 60) return;
+        const clampedX = Math.max(82, Math.min(fxCanvas.width - 82, pt[0]));
         fxCtx.save();
-        fxCtx.font = '900 11px "Trebuchet MS", system-ui, sans-serif';
-        const tw = fxCtx.measureText(text).width + 16;
-        const th = 22;
-        const rx = pt[0] - tw * 0.5, ry = pt[1] - th * 0.5;
+        const fontPx = opts.marquee ? 12 : 11;
+        fxCtx.font = `900 ${fontPx}px "Trebuchet MS", system-ui, sans-serif`;
+        const padX = opts.marquee ? 22 : 16;
+        const tw = fxCtx.measureText(text).width + padX;
+        const th = opts.marquee ? 26 : 22;
+        const rx = clampedX - tw * 0.5, ry = pt[1] - th * 0.5;
+        if (opts.marquee) {
+          const glowA = 0.28 + 0.24 * Math.sin(nowSec * 4.2);
+          fxCtx.fillStyle = `rgba(76, 209, 55, ${glowA.toFixed(2)})`;
+          fxCtx.fillRect(rx - 6, ry - 4, tw + 12, th + 10);
+        }
+        // Thick ink drop shadow + backlit enamel placard face + inner highlight strip + screw rivets
         fxCtx.fillStyle = '#14121d';
-        fxCtx.fillRect(rx - 2, ry + 1, tw + 4, th + 3);
+        fxCtx.fillRect(rx - 2, ry + 2, tw + 4, th + 3);
         fxCtx.fillStyle = bgCol;
         fxCtx.fillRect(rx, ry, tw, th);
-        fxCtx.strokeStyle = '#14121d';
-        fxCtx.lineWidth = 2.5;
+        fxCtx.fillStyle = 'rgba(255, 255, 255, 0.24)';
+        fxCtx.fillRect(rx + 2, ry + 2, tw - 4, 4);
+        fxCtx.strokeStyle = opts.active ? '#ffffff' : '#14121d';
+        fxCtx.lineWidth = opts.active ? 3.2 : 2.6;
         fxCtx.strokeRect(rx, ry, tw, th);
         fxCtx.fillStyle = '#14121d';
+        fxCtx.fillRect(rx + 4, ry + th * 0.5 - 1.5, 3, 3);
+        fxCtx.fillRect(rx + tw - 7, ry + th * 0.5 - 1.5, 3, 3);
+        fxCtx.fillStyle = textCol;
         fxCtx.textAlign = 'center';
         fxCtx.textBaseline = 'middle';
-        fxCtx.fillText(text, pt[0], pt[1] + 0.5);
+        fxCtx.fillText(text, clampedX, pt[1] + 0.5);
         fxCtx.restore();
       };
-      drawCtrlTag(cr.deskX + 0.2, 4.15, cr.deskZ, lobbyPlayer.nearbyStation === 'codex' ? '[F] CODEX' : 'LIVE CCTV / CODEX', '#ffcf33');
-      drawCtrlTag(cr.lockerX, 3.65, cr.lockerZ, lobbyPlayer.nearbyStation === 'lockers' ? '[F] LOCKERS' : 'LOCKERS', '#ffcf33');
-      drawCtrlTag(cr.tableX, 2.35, cr.tableZ, lobbyPlayer.nearbyStation === 'upgrades' ? '[F] UPGRADES' : 'STOREFRONT RENTALS', '#25ccf7');
-      drawCtrlTag(cr.doorX, 5.45, cr.doorZ + 0.4, lobbyPlayer.nearbyStation === 'patrol' ? '[F] START PATROL' : 'PATROL DOOR →', '#4cd137');
+      const near = lobbyPlayer.nearbyStation;
+      // 5 Crisp Diegetic Backlit Comic Enamel Station Signposts (zero overlap, zero occlusion!)
+      drawEnamelPlacard(cr.lockerX - 0.35, 3.92, cr.lockerZ, near === 'lockers' ? `${gAct} SURVIVORS` : 'SURVIVORS', '#ffcf33', '#14121d', { active: near === 'lockers' });
+      drawEnamelPlacard(cr.tableX, 2.38, cr.tableZ, near === 'upgrades' ? `${gAct} MALL UPGRADES` : 'MALL UPGRADES', '#25ccf7', '#14121d', { active: near === 'upgrades' });
+      drawEnamelPlacard(cr.minX + 0.55, 4.18, cr.corkboardZ, near === 'codex' ? `${gAct} CODEX & LOG` : 'CODEX & LOG', '#ffe885', '#14121d', { active: near === 'codex' });
+      drawEnamelPlacard(cr.cctvWallX, 5.10, cr.cctvWallZ + 0.2, near === 'cctv' ? `${gAct} CCTV MONITORS` : 'CCTV MONITORS', '#14121d', '#4cd137', { active: near === 'cctv' });
+      drawEnamelPlacard(cr.doorX, 5.05, cr.doorZ + 1.65, near === 'patrol' ? `${gAct} ENTER MALL →` : 'OPEN · ENTER MALL →', '#4cd137', '#14121d', { marquee: true, active: near === 'patrol' });
       if (coopEnabled && run && run.p2 && run.p2.active) {
-        drawCtrlTag(run.p2.x, run.p2.y + 2.48, run.p2.z, 'P2 SUPPORT', '#25ccf7');
+        drawEnamelPlacard(run.p2.x, run.p2.y + 2.48, run.p2.z, 'P2 SUPPORT', '#25ccf7', '#14121d');
       }
       return;
     }
@@ -21972,6 +22914,7 @@
       }
 
       // Full-Width 24u Exterior Commercial Glass Door Floating Labels
+      const gActPlay = getActionGlyph('interact');
       fxCtx.font = '900 12px system-ui, sans-serif';
       for (const d of mall.glassDoors) {
         const distD = distToDoorSegment(run.x, run.z, d);
@@ -21981,7 +22924,7 @@
         const label = d.breached
           ? `⚠ ${d.name} OPEN — HORDE FLOODING IN FROM PARKING LOT!`
           : (distD < 8.5
-            ? `[F] BREACH ${d.name} — +25% XP, +15% LUCK & BONUS CRATE!`
+            ? `${gActPlay} BREACH ${d.name} — +25% XP, +15% LUCK & BONUS CRATE!`
             : `${d.name} (34u GLASS BANK — HORDE OUTSIDE)`);
         const tw = fxCtx.measureText(label).width + 16;
         fxCtx.fillStyle = d.breached ? 'rgba(62,10,20,0.92)' : 'rgba(12,24,42,0.92)';
@@ -22003,10 +22946,10 @@
           const label = exState === 'boss_active'
             ? `⚠ DEFEAT ${biome.boss.name} TO UNLOCK STAGE EXIT!`
             : (exState === 'unlocked'
-              ? `★ STAGE EXIT UNLOCKED — [F] ENTER STAGE ${(run.stageIndex || 1) + 1} ★`
+              ? `★ STAGE EXIT UNLOCKED — ${gActPlay} ENTER STAGE ${(run.stageIndex || 1) + 1} ★`
               : (run.nearbyExitDoor
-                ? `[F] CALL STAGE ${biome.stageIndex} BOSS (${biome.boss.name})`
-                : `STAGE EXIT — [F] CALL STAGE BOSS`));
+                ? `${gActPlay} CALL STAGE ${biome.stageIndex} BOSS (${biome.boss.name})`
+                : `STAGE EXIT — ${gActPlay} CALL STAGE BOSS`));
           fxCtx.font = '900 12px system-ui, sans-serif';
           const tw = fxCtx.measureText(label).width + 18;
           fxCtx.fillStyle = exState === 'boss_active' ? 'rgba(62,10,16,0.92)' : 'rgba(10,34,20,0.92)';
@@ -22046,7 +22989,7 @@
             const secs = Math.max(0, Math.ceil(fs.timeLeft));
             const nearFs = distFs <= FLASH_SALE_CONFIG.interactRange;
             const label = nearFs
-              ? `🏷️ 75% OFF · [F] OPEN FLASH SALE! (${secs}s)`
+              ? `🏷️ 75% OFF · ${gActPlay} OPEN FLASH SALE! (${secs}s)`
               : `🏷️ 75% OFF · ${fs.storeName.toUpperCase()} (${secs}s)`;
             fxCtx.font = '900 12px system-ui, sans-serif';
             const tw = fxCtx.measureText(label).width + 20;
@@ -22141,7 +23084,7 @@
         fxCtx.font = inMountRange ? '900 11px system-ui, sans-serif' : '900 10px system-ui, sans-serif';
         const label = isDead
           ? 'SECURITY • DEAD 0%'
-          : (inMountRange ? `[F] RIDE SEGWAY (${pct}%)` : `🔋 ${pct}%`);
+          : (inMountRange ? `${gActPlay} RIDE SEGWAY (${pct}%)` : `🔋 ${pct}%`);
         const tw = fxCtx.measureText(label).width + 26;
         const th = inMountRange ? 20 : 17;
         const bx = pt[0] - tw / 2;
@@ -22205,7 +23148,7 @@
           const canAfford = bal >= revCost;
           const distR = Math.hypot(living.x - downed.x, living.z - downed.z);
           const inRange = distR <= COOP_CONFIG.reviveRange && Math.abs(living.y - downed.y) <= 2.4;
-          const keyHint = downedNum === 2 ? '[F]' : '[H]';
+          const keyHint = downedNum === 2 ? gActPlay : '[H]';
           const promptTxt = canAfford
             ? `${keyHint} REVIVE — 💵 ${revCost}`
             : `NOT ENOUGH 💵 (${bal}/${revCost})`;
@@ -22224,7 +23167,9 @@
       }
 
       // Floating Damage & Snappy Yellow CRIT Numbers (ZERO 2D crosshair/reticle clutter!)
+      const showDmgNow = isShowDamageNumbers();
       for (const ft of floatTexts) {
+        if (ft.isDamage && !showDmgNow) continue;
         const pt = projectToScreen(ft.x, ft.y, ft.z);
         if (!pt) continue;
         const age = Math.max(0, ft.maxLife - ft.life);
@@ -22417,7 +23362,8 @@
     const timerEl = document.getElementById('hudTimer');
     if (timerEl) timerEl.textContent = `${mins}:${secs}`;
 
-    // Contextual Bottom-Center [F] Interact Sticker Pills (only when in range!)
+    // Contextual Bottom-Center Interact Sticker Pills (only when in range!)
+    const gHudAct = getActionGlyph('interact');
     const revivePromptWrap = document.getElementById('revivePromptWrap');
     const revivePromptBtn = document.getElementById('btnRevivePartner');
     let showRevivePrompt = false;
@@ -22432,7 +23378,7 @@
           const bal = Math.max(0, Math.floor(meta.mallBucks || 0));
           const canAfford = bal >= cost;
           if (revivePromptBtn) {
-            const keyHint = downedNum === 2 ? '[F]' : '[H]';
+            const keyHint = downedNum === 2 ? gHudAct : '[H]';
             revivePromptBtn.textContent = canAfford
               ? `${keyHint} REVIVE — 💵 ${cost}`
               : `NOT ENOUGH 💵 (${bal}/${cost})`;
@@ -22454,10 +23400,10 @@
       if (showExitPrompt) {
         exitPromptWrap.classList.remove('hidden');
         if (run.exitDoorState === 'unlocked') {
-          exitPromptBtn.textContent = `[F] ENTER STAGE ${(run.stageIndex || 1) + 1}`;
+          exitPromptBtn.textContent = `${gHudAct} ENTER STAGE ${(run.stageIndex || 1) + 1}`;
           exitPromptBtn.style.backgroundColor = '#ffcf33';
         } else {
-          exitPromptBtn.textContent = '[F] CALL STAGE BOSS';
+          exitPromptBtn.textContent = `${gHudAct} CALL STAGE BOSS`;
           exitPromptBtn.style.backgroundColor = '#4cd137';
         }
       } else {
@@ -22473,7 +23419,7 @@
     if (fsPromptWrap && fsPromptBtn) {
       if (showFlashSalePrompt) {
         fsPromptWrap.classList.remove('hidden');
-        const keyTxt = (!run.p1Downed && mallEvents.nearbyFlashSale) ? '[F]' : '[H]';
+        const keyTxt = (!run.p1Downed && mallEvents.nearbyFlashSale) ? gHudAct : '[H]';
         fsPromptBtn.textContent = `🏷️ ${keyTxt} OPEN FLASH SALE`;
       } else {
         fsPromptWrap.classList.add('hidden');
@@ -22497,7 +23443,7 @@
     if (segPromptWrap && segPromptBtn) {
       if (showRidePrompt) {
         segPromptWrap.classList.remove('hidden');
-        segPromptBtn.textContent = `[F] RIDE ${Math.ceil(run.nearbySegway.charge)}%`;
+        segPromptBtn.textContent = `${gHudAct} RIDE ${Math.ceil(run.nearbySegway.charge)}%`;
       } else {
         segPromptWrap.classList.add('hidden');
       }
@@ -22508,7 +23454,7 @@
     if (promptWrap && promptBtn) {
       if (!showRevivePrompt && !showFlashSalePrompt && gameState === 'playing' && !run.p1Downed && run.nearbyDoor && !run.nearbyDoor.breached && !showRidePrompt && !showExitPrompt) {
         promptWrap.classList.remove('hidden');
-        promptBtn.textContent = '[F] BREACH';
+        promptBtn.textContent = `${gHudAct} BREACH`;
       } else {
         promptWrap.classList.add('hidden');
       }
@@ -22894,22 +23840,105 @@
     if (!tab || tab === 'walk' || tab === 'none') return null;
     if (tab === 'survivors' || tab === 'lockers') return 'lockers';
     if (tab === 'storefronts' || tab === 'upgrades') return 'upgrades';
-    if (tab === 'codex') return 'codex';
+    if (tab === 'codex' || tab === 'runlog') return 'codex';
+    if (tab === 'cctv') return 'cctv';
     return null;
+  }
+
+  function isCctvModalOpen() {
+    return !!cctvState.modalOpen;
+  }
+
+  function syncCctvModalUI() {
+    const biome = getStageBiome(run ? (run.stageIndex || 1) : 1);
+    const bEl = document.getElementById('cctvBiomeBadge');
+    if (bEl) bEl.textContent = `STAGE ${biome.stageIndex} · ${biome.name.toUpperCase()}`;
+    const sEl = document.getElementById('cctvShiftBadge');
+    if (sEl) {
+      sEl.textContent = dailyShiftActive
+        ? `DAILY SHIFT #${getDailyShiftDateKey()}`
+        : `STANDARD SHIFT #${mallSeed} · TIER ${getActiveShiftTier()}`;
+      sEl.style.backgroundColor = dailyShiftActive ? '#25ccf7' : '#ffe885';
+    }
+    for (let idx = 0; idx <= 4; idx++) {
+      const btn = document.getElementById(`btnCctvCam${idx}`);
+      if (btn) {
+        const active = cctvState.selectedCam === idx;
+        btn.style.backgroundColor = active ? '#4cd137' : '#fff6dc';
+      }
+    }
+    const lbl = document.getElementById('cctvActiveFeedLabel');
+    if (lbl) {
+      if (cctvState.selectedCam >= 1 && cctvState.selectedCam <= 4) {
+        const cDef = CCTV_CAMS[cctvState.selectedCam - 1];
+        lbl.textContent = `${cDef.code} · ${cDef.zone} — ${cDef.sub}`;
+      } else {
+        lbl.textContent = '2×2 QUAD VIEW · CLICK ANY FEED TO ZOOM';
+      }
+    }
+    const closeBtn = document.getElementById('btnCloseCctv');
+    if (closeBtn) closeBtn.textContent = `CLOSE ${getActionGlyph('close')}`;
+  }
+
+  function selectCctvCam(idx) {
+    const n = Number(idx) | 0;
+    cctvState.selectedCam = (n >= 1 && n <= 4) ? n : 0;
+    syncCctvModalUI();
+    updateCctvFeeds(performance.now() * 0.001, true);
+    return { ok: true, selectedCam: cctvState.selectedCam };
+  }
+
+  function openCctvModal(camIdx = null) {
+    if (lobbyPlayer.activeStation && lobbyPlayer.activeStation !== 'cctv') {
+      closeLobbyStation();
+    }
+    cctvState.modalOpen = true;
+    lobbyPlayer.activeStation = 'cctv';
+    if (camIdx !== null && camIdx !== undefined) {
+      const n = Number(camIdx) | 0;
+      cctvState.selectedCam = (n >= 1 && n <= 4) ? n : 0;
+    }
+    for (const k in keys) keys[k] = false;
+    const modal = document.getElementById('cctvModal');
+    if (modal) modal.classList.remove('hidden');
+    const tabBtn = document.getElementById('tabCctv');
+    if (tabBtn) tabBtn.style.backgroundColor = '#4cd137';
+    syncCctvModalUI();
+    updateCctvFeeds(performance.now() * 0.001, true);
+    syncLobbyPromptUI();
+    return { ok: true, cctvModalOpen: true, selectedCam: cctvState.selectedCam };
+  }
+
+  function closeCctvModal() {
+    cctvState.modalOpen = false;
+    if (lobbyPlayer.activeStation === 'cctv') lobbyPlayer.activeStation = null;
+    const modal = document.getElementById('cctvModal');
+    if (modal) modal.classList.add('hidden');
+    const tabBtn = document.getElementById('tabCctv');
+    if (tabBtn) tabBtn.style.backgroundColor = '#fff6dc';
+    syncLobbyPromptUI();
+    return { ok: true, cctvModalOpen: false };
   }
 
   function openLobbyStation(stationId) {
     if (stationId === 'patrol') {
+      closeCctvModal();
       openPatrolDoorAndStartRun();
       return true;
     }
     const norm = normalizeLobbyStation(stationId);
+    if (norm === 'cctv') {
+      openCctvModal();
+      return true;
+    }
+    closeCctvModal();
     if (!norm) {
       closeLobbyStation();
       return false;
     }
     lobbyPlayer.activeStation = norm;
     activeLobbyTab = norm === 'lockers' ? 'survivors' : (norm === 'upgrades' ? 'storefronts' : 'codex');
+    if (stationId === 'runlog') activeCodexSubTab = 'runlog';
     for (const k in keys) keys[k] = false;
     const modal = document.getElementById('lobbyStationModal');
     if (modal) modal.classList.remove('hidden');
@@ -22936,10 +23965,11 @@
   }
 
   function closeLobbyStation() {
+    closeCctvModal();
     lobbyPlayer.activeStation = null;
     const modal = document.getElementById('lobbyStationModal');
     if (modal) modal.classList.add('hidden');
-    ['tabSurvivors', 'tabStorefronts', 'tabCodex'].forEach(tid => {
+    ['tabSurvivors', 'tabStorefronts', 'tabCodex', 'tabCctv'].forEach(tid => {
       const el = document.getElementById(tid);
       if (el) el.style.backgroundColor = '#fff6dc';
     });
@@ -22948,6 +23978,10 @@
 
   function interactLobbyStation() {
     if (gameState !== 'menu') return false;
+    if (cctvState.modalOpen) {
+      closeCctvModal();
+      return true;
+    }
     if (lobbyPlayer.activeStation) {
       closeLobbyStation();
       return true;
@@ -22963,22 +23997,24 @@
     if (!norm) {
       closeLobbyStation();
     } else {
-      openLobbyStation(norm);
+      openLobbyStation(tab);
     }
   }
 
   function setCodexSubTab(subTab) {
-    const valid = ['hackjobs', 'weapons', 'checklist'];
+    const valid = ['hackjobs', 'weapons', 'checklist', 'runlog'];
     activeCodexSubTab = valid.includes(subTab) ? subTab : 'hackjobs';
     const panes = {
       hackjobs: document.getElementById('codexPaneHackjobs'),
       weapons: document.getElementById('codexPaneWeapons'),
-      checklist: document.getElementById('codexPaneChecklist')
+      checklist: document.getElementById('codexPaneChecklist'),
+      runlog: document.getElementById('codexPaneRunlog')
     };
     const btns = {
       hackjobs: document.getElementById('codexTabHackjobs'),
       weapons: document.getElementById('codexTabWeapons'),
-      checklist: document.getElementById('codexTabChecklist')
+      checklist: document.getElementById('codexTabChecklist'),
+      runlog: document.getElementById('codexTabRunlog')
     };
     for (const k of valid) {
       if (panes[k]) panes[k].classList.toggle('hidden', k !== activeCodexSubTab);
@@ -23043,6 +24079,128 @@
     };
   }
 
+  function refreshAllInputGlyphs() {
+    const isGp = getEffectiveGlyphMode() === 'gamepad';
+    const closeStationBtn = document.getElementById('btnCloseLobbyStation');
+    if (closeStationBtn) closeStationBtn.textContent = `CLOSE ${getActionGlyph('close')}`;
+    const closeCctvBtn = document.getElementById('btnCloseCctv');
+    if (closeCctvBtn) closeCctvBtn.textContent = `CLOSE ${getActionGlyph('close')}`;
+    const pauseHint = document.getElementById('pauseControlsHint');
+    if (pauseHint) {
+      if (isGp) {
+        pauseHint.innerHTML = `<div><span class="text-[#ffcf33]">LS</span> Move · <span class="text-[#25ccf7]">RS</span> Steer · <span class="text-[#4cd137]">RT</span> Smash Ahead</div><div><span class="text-[#4cd137]">[A]</span> Hop · <span class="text-[#ffcf33]">[B]</span> Slide · <span class="text-[#25ccf7]">[X]</span> Interact · <span class="text-[#ffcf33]">[Y]</span> Reroll · <span class="text-[#fff6dc]">[LB]</span> Ability/Banish</div>`;
+      } else {
+        pauseHint.innerHTML = `<div><span class="text-[#ffcf33]">WASD / LS</span> Move · <span class="text-[#25ccf7]">MOUSE / RS</span> Steer · <span class="text-[#4cd137]">LMB / RT</span> Smash Ahead</div><div><span class="text-[#4cd137]">[SPACE]</span> Hop · <span class="text-[#ffcf33]">[SHIFT]</span> Slide · <span class="text-[#25ccf7]">[F]</span> Interact · <span class="text-[#ffcf33]">[R]</span> Reroll · <span class="text-[#fff6dc]">[E]</span> Ability</div>`;
+      }
+    }
+    if (typeof syncLobbyPromptUI === 'function') syncLobbyPromptUI();
+    if (gameState === 'draft' && typeof syncDraftActionButtons === 'function') syncDraftActionButtons();
+    if (typeof syncSettingsUI === 'function') syncSettingsUI();
+  }
+
+  function setSteamSettings(patch = {}) {
+    if (!meta.settings) meta.settings = createDefaultSettings();
+    if (patch && typeof patch === 'object') {
+      if (patch.shakeScale !== undefined) {
+        meta.settings.shakeScale = sanitizeShakeScale(patch.shakeScale);
+      }
+      if (patch.showDamageNumbers !== undefined) {
+        meta.settings.showDamageNumbers = !!patch.showDamageNumbers;
+      }
+      if (patch.highContrastTelegraphs !== undefined) {
+        meta.settings.highContrastTelegraphs = !!patch.highContrastTelegraphs;
+      }
+      if (patch.inputGlyphMode !== undefined && VALID_GLYPH_MODES.includes(patch.inputGlyphMode)) {
+        meta.settings.inputGlyphMode = patch.inputGlyphMode;
+      }
+      if (patch.mouseSens !== undefined && Number.isFinite(Number(patch.mouseSens))) {
+        meta.settings.mouseSens = Math.max(0.4, Math.min(2.2, +Number(patch.mouseSens).toFixed(2)));
+      }
+      if (patch.camDistMode !== undefined && ['tight', 'normal', 'wide'].includes(patch.camDistMode)) {
+        meta.settings.camDistMode = patch.camDistMode;
+      }
+    }
+    saveMeta();
+    refreshAllInputGlyphs();
+    return {
+      ok: true,
+      settings: {
+        shakeScale: meta.settings.shakeScale,
+        showDamageNumbers: meta.settings.showDamageNumbers,
+        highContrastTelegraphs: meta.settings.highContrastTelegraphs,
+        inputGlyphMode: meta.settings.inputGlyphMode
+      },
+      activeGlyphMode: getEffectiveGlyphMode()
+    };
+  }
+
+  function seedSampleRunHistory() {
+    if (!Array.isArray(meta.runHistory)) meta.runHistory = [];
+    const nowMs = Date.now();
+    const samples = [
+      sanitizeRunHistoryEntry({
+        id: `sample_win_${nowMs}`,
+        timestamp: nowMs - 1000 * 60 * 14,
+        survivorId: 'buck',
+        survivorName: 'Chef Buck',
+        victory: true,
+        stageReached: 4,
+        timeSec: 582,
+        kills: 648,
+        mallBucksEarned: 790,
+        mode: 'SOLO',
+        shiftTier: 2,
+        weapons: [
+          { id: 'dragons_breath', name: "Dragon's Breath Shotgun", icon: 'dragons_breath', level: 8, rarity: 'hackjob', isHackjob: true },
+          { id: 'smg', name: 'Mall-Cop SMG', icon: 'smg', level: 6, rarity: 'ohwow', isHackjob: false }
+        ],
+        items: [
+          { id: 'spraypaint', name: 'Silver Spraypaint', icon: 'spraypaint', level: 4, rarity: 'nice', isHackjob: false },
+          { id: 'slushie', name: 'Energy Slushie', icon: 'slushie', level: 3, rarity: 'nice', isHackjob: false },
+          { id: 'nanotech', name: 'NanoTech', icon: 'nanotech', level: 3, rarity: 'hackjob', isHackjob: true },
+          { id: 'vip', name: 'VIP Mall Pass', icon: 'vip', level: 2, rarity: 'ohwow', isHackjob: false }
+        ],
+        hackjobsCount: 2
+      }),
+      sanitizeRunHistoryEntry({
+        id: `sample_coop_${nowMs - 1}`,
+        timestamp: nowMs - 1000 * 60 * 65,
+        survivorId: 'tina',
+        survivorName: 'Skater Tina',
+        victory: false,
+        stageReached: 3,
+        timeSec: 412,
+        kills: 419,
+        mallBucksEarned: 430,
+        mode: '2P CO-OP',
+        shiftTier: 1,
+        weapons: [
+          { id: 'metal_of_honor', name: 'Metal of Honor', icon: 'metal_of_honor', level: 7, rarity: 'hackjob', isHackjob: true },
+          { id: 'shotgun', name: '12-Gauge Shotgun', icon: 'shotgun', level: 5, rarity: 'nice', isHackjob: false }
+        ],
+        items: [
+          { id: 'guns_goro', name: 'Guns Goro', icon: 'guns_goro', level: 3, rarity: 'hackjob', isHackjob: true },
+          { id: 'nitro_wheels', name: 'Nitro Cart Wheels', icon: 'nitro_wheels', level: 4, rarity: 'ohwow', isHackjob: false },
+          { id: 'buffet', name: 'Golden Buffet', icon: 'buffet', level: 2, rarity: 'ohwow', isHackjob: false }
+        ],
+        hackjobsCount: 2
+      })
+    ].filter(Boolean);
+    meta.runHistory = [...samples, ...meta.runHistory].slice(0, MAX_RUN_HISTORY);
+    meta.totalRuns = Math.max(meta.totalRuns || 0, meta.runHistory.length);
+    const histWins = meta.runHistory.filter(r => r && r.victory).length;
+    meta.victories = Math.max(meta.victories || 0, histWins);
+    meta.bestRun = computeBestRunStats(meta.runHistory, meta.bestRun, meta);
+    saveMeta();
+    buildLobbyUI();
+    return {
+      ok: true,
+      runHistoryCount: meta.runHistory.length,
+      bestRun: { ...meta.bestRun },
+      latest: meta.runHistory[0] || null
+    };
+  }
+
   let resetConfirmTimer = null;
   function syncSettingsUI() {
     const s = meta.settings || createDefaultSettings();
@@ -23053,7 +24211,7 @@
 
     const bMus = document.getElementById('btnSettingsMusic');
     if (bMus) {
-      bMus.textContent = SFX.musicEnabled ? '🎵 MUSIC: ON [M]' : '🎵 MUSIC: OFF [M]';
+      bMus.textContent = SFX.musicEnabled ? '🎵 MUSIC: ON' : '🎵 MUSIC: OFF';
       bMus.style.backgroundColor = SFX.musicEnabled ? '#4cd137' : '#ff4757';
       bMus.style.color = SFX.musicEnabled ? '#14121d' : '#ffffff';
     }
@@ -23070,6 +24228,53 @@
         btn.style.backgroundColor = (m === mode) ? '#ffcf33' : '#ffffff';
       }
     });
+
+    // Wave G: Screen Shake Intensity (0% - 100%)
+    const shScale = sanitizeShakeScale(s.shakeScale);
+    const shVal = document.getElementById('settingsShakeVal');
+    if (shVal) shVal.textContent = `${Math.round(shScale * 100)}%`;
+    [[0, 'btnShake0'], [0.25, 'btnShake25'], [0.5, 'btnShake50'], [0.75, 'btnShake75'], [1.0, 'btnShake100']].forEach(([v, id]) => {
+      const btn = document.getElementById(id);
+      if (btn) {
+        btn.style.backgroundColor = (Math.abs(shScale - v) < 0.01) ? '#ffcf33' : '#ffffff';
+      }
+    });
+
+    // Wave G: Damage Numbers & High-Contrast / Colorblind Telegraphs
+    const bDmg = document.getElementById('btnSettingsDmgNums');
+    if (bDmg) {
+      const on = s.showDamageNumbers !== false;
+      bDmg.textContent = on ? '💥 DAMAGE NUMBERS: ON' : '💥 DAMAGE NUMBERS: OFF';
+      bDmg.style.backgroundColor = on ? '#4cd137' : '#e6dfd0';
+      bDmg.style.color = '#14121d';
+    }
+    const bHc = document.getElementById('btnSettingsHighContrast');
+    if (bHc) {
+      const hcOn = !!s.highContrastTelegraphs;
+      bHc.textContent = hcOn ? '👁 HIGH-CONTRAST TELEGRAPHS: ON' : '👁 HIGH-CONTRAST TELEGRAPHS: OFF';
+      bHc.style.backgroundColor = hcOn ? '#00f5ff' : '#ffffff';
+      bHc.style.color = '#14121d';
+      bHc.style.boxShadow = hcOn ? '0 0 0 3px #ffee00, 0 4px 0 #14121d' : '';
+    }
+
+    // Wave G: Controller / Steam Deck Button Glyphs
+    const gMode = VALID_GLYPH_MODES.includes(s.inputGlyphMode) ? s.inputGlyphMode : 'auto';
+    const effGlyph = getEffectiveGlyphMode();
+    [['auto', 'btnGlyphAuto'], ['kbm', 'btnGlyphKbm'], ['gamepad', 'btnGlyphGamepad']].forEach(([m, id]) => {
+      const btn = document.getElementById(id);
+      if (btn) btn.style.backgroundColor = (gMode === m) ? '#ffcf33' : '#ffffff';
+    });
+    const gPill = document.getElementById('settingsGlyphStatusPill');
+    if (gPill) {
+      gPill.textContent = effGlyph === 'gamepad' ? '🎮 XBOX / DECK' : '⌨ KB + MOUSE';
+      gPill.style.backgroundColor = effGlyph === 'gamepad' ? '#4cd137' : '#14121d';
+      gPill.style.color = effGlyph === 'gamepad' ? '#14121d' : '#ffcf33';
+    }
+    const gPrev = document.getElementById('settingsGlyphPreview');
+    if (gPrev) {
+      gPrev.textContent = `${getActionGlyph('interact')} · ${getActionGlyph('jump')} · ${getActionGlyph('slide')} · ${getActionGlyph('reroll')} · ${getActionGlyph('ability')}`;
+    }
+
     syncPauseToggles();
   }
 
@@ -23117,8 +24322,8 @@
       bootIntoControlRoomLobby();
     }
     buildLobbyUI();
-    syncSettingsUI();
-    showUnlockToast('SAVE WIPED', 'FRESH SHIFT READY', 'All Mall Bucks, Unlocks & Codex reset.', 2.6);
+    refreshAllInputGlyphs();
+    showUnlockToast('SAVE WIPED', 'FRESH SHIFT READY', 'All Mall Bucks, Unlocks, Run Log & Codex reset.', 2.6);
   }
 
   function buildLobbyUI() {
@@ -23141,7 +24346,7 @@
       if (lobbyPlayer.activeStation === 'upgrades') {
         modalSubEl.textContent = '8 Permanent Storefront Rentals (Lv. 0–5) · Visibly upgrade the Control Room Diorama!';
       } else if (lobbyPlayer.activeStation === 'codex') {
-        modalSubEl.textContent = '3-Tab Evidence Board · HackJob Mastery (+1.5% DMG) · Weapon Mastery (+2% Crit DMG) · 12 Shift Challenges';
+        modalSubEl.textContent = '4-Tab Evidence Board · HackJobs · Weapon Mastery · 12 Shift Challenges · Persistent Run Log';
       } else {
         modalSubEl.textContent = `${meta.unlockedSurvivors.length}/${CHARACTERS.length} Survivors Unlocked · Complete Shift Challenges or spend Mall Bucks!`;
       }
@@ -23428,6 +24633,115 @@
         <div class="rounded-xl border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] bg-[#e0f2fe] py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/70">DAILY PB</div><div class="text-sm font-black tabular-nums">${dpb ? `S${dpb.stage} · ${dpb.score}` : 'NONE'}</div></div>
       `;
     }
+
+    // Tab 4: RUN LOG — Persistent Shift Incident Report Archive (All-Time Best Shift Strip + Polaroid Cards!)
+    const history = Array.isArray(meta.runHistory) ? meta.runHistory : [];
+    meta.bestRun = computeBestRunStats(history, meta.bestRun, meta);
+    const runLogBadge = document.getElementById('runLogCountBadge');
+    if (runLogBadge) runLogBadge.textContent = `${history.length}/${MAX_RUN_HISTORY}`;
+
+    const bestStripEl = document.getElementById('runLogBestStrip');
+    if (bestStripEl) {
+      const br = meta.bestRun || createDefaultBestRun();
+      const bMin = String(Math.floor((br.bestTimeSec || 0) / 60)).padStart(2, '0');
+      const bSec = String(Math.floor((br.bestTimeSec || 0) % 60)).padStart(2, '0');
+      bestStripEl.innerHTML = `
+        <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+          <span class="sticker-tilt-l inline-block px-2.5 py-0.5 rounded-lg bg-[#14121d] text-[#ffcf33] text-[10px] font-black tracking-wider uppercase">🏆 ALL-TIME BEST SHIFT</span>
+          <span class="px-2 py-0.5 rounded-full bg-[#fff6dc] border-[2px] border-[#14121d] text-[10px] font-black uppercase tabular-nums">${meta.totalRuns || history.length} TOTAL RUNS · ${meta.victories || 0} WINS</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
+          <div class="rounded-xl bg-[#fff6dc] border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] py-1.5 px-2">
+            <div class="text-[9px] font-black text-[#14121d]/65 uppercase">BEST STAGE</div>
+            <div class="text-base font-black text-[#16a34a] tabular-nums">STAGE ${br.bestStage || 1}/4</div>
+          </div>
+          <div class="rounded-xl bg-[#fff6dc] border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] py-1.5 px-2">
+            <div class="text-[9px] font-black text-[#14121d]/65 uppercase">MOST KILLS</div>
+            <div class="text-base font-black text-[#ff4757] tabular-nums">☠ ${br.bestKills || 0}</div>
+          </div>
+          <div class="rounded-xl bg-[#fff6dc] border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] py-1.5 px-2">
+            <div class="text-[9px] font-black text-[#14121d]/65 uppercase">LONGEST SHIFT</div>
+            <div class="text-base font-black text-[#14121d] tabular-nums">${bMin}:${bSec}</div>
+          </div>
+          <div class="rounded-xl bg-[#fff6dc] border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] py-1.5 px-2">
+            <div class="text-[9px] font-black text-[#14121d]/65 uppercase">BEST PAYOUT</div>
+            <div class="text-base font-black text-[#d97706] tabular-nums">💵 +${br.bestBucks || 0}</div>
+          </div>
+        </div>
+      `;
+    }
+
+    const runLogListEl = document.getElementById('runLogList');
+    if (runLogListEl) {
+      if (history.length === 0) {
+        runLogListEl.innerHTML = `
+          <div class="sm:col-span-2 rounded-2xl bg-[#fff6dc] border-[3.5px] border-[#14121d] shadow-[0_4px_0_#14121d] p-6 text-center">
+            <div class="text-2xl mb-1">📸</div>
+            <div class="text-sm font-black text-[#14121d] uppercase tracking-wide">NO SHIFTS LOGGED YET — STEP THROUGH THE PATROL DOORS!</div>
+            <div class="text-[11px] font-bold text-[#14121d]/70 mt-1">Your last 10 runs, final HackJobs &amp; best builds are pinned automatically here.</div>
+          </div>
+        `;
+      } else {
+        runLogListEl.innerHTML = history.map((entry, idx) => {
+          const portUri = CHAR_PORTRAITS[entry.survivorId] || CHAR_PORTRAITS.buck || '';
+          const mins = String(Math.floor((entry.timeSec || 0) / 60)).padStart(2, '0');
+          const secs = String(Math.floor((entry.timeSec || 0) % 60)).padStart(2, '0');
+          const tilt = idx % 2 === 0 ? '-0.65deg' : '0.65deg';
+          const pinCol = entry.victory ? '#ffcf33' : '#ff4757';
+          const modeBg = entry.mode === 'DAILY' ? '#25ccf7' : (entry.mode === '2P CO-OP' ? '#a855f7' : '#e6dfd0');
+          const modeFg = entry.mode === '2P CO-OP' ? '#ffffff' : '#14121d';
+          const renderMiniSlot = (slot) => {
+            const isHJ = !!slot.isHackjob;
+            const rar = isHJ ? 'hackjob' : (slot.rarity || 'common');
+            const rim = isHJ ? '#ffcf33' : ((RARITY[rar] && RARITY[rar].hex) || '#94a3b8');
+            const sparkCls = isHJ ? 'slot-hackjob-spark' : (rar === 'ohwow' ? 'slot-rarity-ohwow' : (rar === 'nice' ? 'slot-rarity-nice' : ''));
+            return `
+              <div class="relative w-9 h-9 rounded-lg comic-slot ${sparkCls} flex items-center justify-center p-1 shrink-0" style="background:${isHJ ? '#ffe885' : '#fff6dc'};box-shadow:inset 0 0 0 2px ${rim}, 0 2px 0 #14121d;" title="${slot.name} Lv.${slot.level}${isHJ ? ' ★ HACKJOB' : ''}">
+                ${iconHtml(slot.icon || slot.id, 'w-6 h-6')}
+                <span class="absolute -bottom-1.5 -right-1.5 px-1 rounded bg-[#14121d] text-[#ffcf33] text-[8px] font-black leading-tight">L${slot.level}</span>
+              </div>
+            `;
+          };
+          const loadoutSlots = [
+            ...(entry.weapons || []).map(renderMiniSlot),
+            ...(entry.items || []).map(renderMiniSlot)
+          ].join('') || '<span class="text-[10px] font-bold text-[#14121d]/55">BASIC ISSUE GEAR</span>';
+
+          return `
+            <div class="polaroid-card rounded-2xl p-3 flex flex-col gap-2" style="transform:rotate(${tilt});">
+              <span class="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 w-3.5 h-3.5 rounded-full border-[2px] border-[#14121d]" style="background:${pinCol};box-shadow:0 2px 0 rgba(20,18,29,0.4);"></span>
+              <div class="flex items-start justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                  <img src="${portUri}" alt="${entry.survivorName}" class="w-12 h-12 rounded-xl border-[3px] border-[#14121d] object-cover bg-[#14121d] shrink-0" style="object-position:center 18%;" />
+                  <div class="min-w-0">
+                    <div class="text-sm font-black text-[#14121d] leading-tight truncate">${entry.survivorName}</div>
+                    <div class="flex flex-wrap items-center gap-1 mt-1">
+                      <span class="px-1.5 py-0.5 rounded-full border-[2px] border-[#14121d] text-[9px] font-black uppercase" style="background:${modeBg};color:${modeFg};">${entry.mode}</span>
+                      <span class="px-1.5 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] text-[9px] font-black uppercase">TIER ${entry.shiftTier || 1}</span>
+                      ${entry.hackjobsCount > 0 ? `<span class="px-1.5 py-0.5 rounded-full bg-[#ffe885] border-[2px] border-[#14121d] text-[9px] font-black uppercase">★ ${entry.hackjobsCount} HJ</span>` : ''}
+                    </div>
+                  </div>
+                </div>
+                <span class="px-2 py-0.5 rounded-lg text-[10px] font-black uppercase tracking-wider shrink-0 ${entry.victory ? 'run-stamp-win' : 'run-stamp-end'}">
+                  ${entry.victory ? 'VICTORY!' : 'SHIFT ENDED'}
+                </span>
+              </div>
+              <div class="grid grid-cols-4 gap-1 text-center text-[10px] font-black tabular-nums">
+                <div class="rounded-lg bg-[#fff6dc] border-[2px] border-[#14121d] py-1 px-1"><div class="text-[8px] text-[#14121d]/60">STAGE</div><div>S${entry.stageReached}/4</div></div>
+                <div class="rounded-lg bg-[#fff6dc] border-[2px] border-[#14121d] py-1 px-1"><div class="text-[8px] text-[#14121d]/60">TIME</div><div>${mins}:${secs}</div></div>
+                <div class="rounded-lg bg-[#fff6dc] border-[2px] border-[#14121d] py-1 px-1"><div class="text-[8px] text-[#14121d]/60">KILLS</div><div class="text-[#ff4757]">☠ ${entry.kills}</div></div>
+                <div class="rounded-lg bg-[#fff6dc] border-[2px] border-[#14121d] py-1 px-1"><div class="text-[8px] text-[#14121d]/60">PAYOUT</div><div class="text-[#16a34a]">+$${entry.mallBucksEarned}</div></div>
+              </div>
+              <div class="pt-1.5 border-t-[2px] border-[#14121d]/20">
+                <div class="text-[9px] font-black text-[#14121d]/65 uppercase mb-1">FINAL EQUIPPED LOADOUT</div>
+                <div class="flex flex-wrap items-center gap-1.5">${loadoutSlots}</div>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+    }
+
     setCodexSubTab(activeCodexSubTab);
   }
   function buildCharacterMenu() { buildLobbyUI(); }
@@ -23444,6 +24758,50 @@
       };
     }
   });
+  const tabCctvEl = document.getElementById('tabCctv');
+  if (tabCctvEl) {
+    tabCctvEl.onclick = () => {
+      SFX.unlock();
+      SFX.coin();
+      if (cctvState.modalOpen) closeCctvModal();
+      else openCctvModal();
+    };
+  }
+  const btnCloseCctvEl = document.getElementById('btnCloseCctv');
+  if (btnCloseCctvEl) btnCloseCctvEl.onclick = closeCctvModal;
+  const cctvModalEl = document.getElementById('cctvModal');
+  if (cctvModalEl) {
+    cctvModalEl.onclick = (e) => {
+      if (e.target === cctvModalEl) closeCctvModal();
+    };
+  }
+  for (let ci = 0; ci <= 4; ci++) {
+    const cBtn = document.getElementById(`btnCctvCam${ci}`);
+    if (cBtn) {
+      cBtn.onclick = () => {
+        SFX.unlock();
+        SFX.coin();
+        selectCctvCam(ci);
+      };
+    }
+  }
+  const cctvModalCanvasEl = document.getElementById('cctvModalCanvas');
+  if (cctvModalCanvasEl) {
+    cctvModalCanvasEl.onclick = (e) => {
+      SFX.unlock();
+      SFX.coin();
+      if (cctvState.selectedCam >= 1 && cctvState.selectedCam <= 4) {
+        selectCctvCam(0);
+      } else {
+        const rect = cctvModalCanvasEl.getBoundingClientRect();
+        const rx = (e.clientX - rect.left) / Math.max(1, rect.width);
+        const ry = (e.clientY - rect.top) / Math.max(1, rect.height);
+        const camIdx = (ry < 0.5 ? (rx < 0.5 ? 1 : 2) : (rx < 0.5 ? 3 : 4));
+        selectCctvCam(camIdx);
+      }
+    };
+  }
+
   const btnQuickLockersEl = document.getElementById('btnQuickLockers');
   if (btnQuickLockersEl) {
     btnQuickLockersEl.onclick = () => {
@@ -23463,13 +24821,15 @@
   const btnLobbyInteractEl = document.getElementById('btnLobbyInteract');
   if (btnLobbyInteractEl) btnLobbyInteractEl.onclick = interactLobbyStation;
 
-  // 3-Tab Evidence Board Codex sub-tab buttons
+  // 4-Tab Evidence Board Codex sub-tab buttons
   const cTabHJ = document.getElementById('codexTabHackjobs');
   if (cTabHJ) cTabHJ.onclick = () => { SFX.unlock(); SFX.coin(); setCodexSubTab('hackjobs'); };
   const cTabWM = document.getElementById('codexTabWeapons');
   if (cTabWM) cTabWM.onclick = () => { SFX.unlock(); SFX.coin(); setCodexSubTab('weapons'); };
   const cTabCL = document.getElementById('codexTabChecklist');
   if (cTabCL) cTabCL.onclick = () => { SFX.unlock(); SFX.coin(); setCodexSubTab('checklist'); };
+  const cTabRL = document.getElementById('codexTabRunlog');
+  if (cTabRL) cTabRL.onclick = () => { SFX.unlock(); SFX.coin(); setCodexSubTab('runlog'); };
 
   // Shift Tier Ascension Prev/Next & Daily Shift Toggle
   const btnTierPrevEl = document.getElementById('btnTierPrev');
@@ -23552,6 +24912,39 @@
         saveMeta();
         syncSettingsUI();
         if (run) updateDynamicCamera(0.016, true);
+      };
+    }
+  });
+  // Wave G: Screen Shake Intensity (0%..100%), Damage Numbers, High-Contrast Telegraphs & Button Glyphs
+  [[0, 'btnShake0'], [0.25, 'btnShake25'], [0.5, 'btnShake50'], [0.75, 'btnShake75'], [1.0, 'btnShake100']].forEach(([scale, id]) => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.onclick = () => {
+        SFX.unlock(); SFX.coin();
+        setSteamSettings({ shakeScale: scale });
+      };
+    }
+  });
+  const btnSettingsDmgNumsEl = document.getElementById('btnSettingsDmgNums');
+  if (btnSettingsDmgNumsEl) {
+    btnSettingsDmgNumsEl.onclick = () => {
+      SFX.unlock(); SFX.coin();
+      setSteamSettings({ showDamageNumbers: !isShowDamageNumbers() });
+    };
+  }
+  const btnSettingsHighContrastEl = document.getElementById('btnSettingsHighContrast');
+  if (btnSettingsHighContrastEl) {
+    btnSettingsHighContrastEl.onclick = () => {
+      SFX.unlock(); SFX.coin();
+      setSteamSettings({ highContrastTelegraphs: !isHighContrastTelegraphs() });
+    };
+  }
+  [['auto', 'btnGlyphAuto'], ['kbm', 'btnGlyphKbm'], ['gamepad', 'btnGlyphGamepad']].forEach(([gMode, id]) => {
+    const btn = document.getElementById(id);
+    if (btn) {
+      btn.onclick = () => {
+        SFX.unlock(); SFX.coin();
+        setSteamSettings({ inputGlyphMode: gMode });
       };
     }
   });
@@ -23735,8 +25128,9 @@
 
   window.addEventListener('keydown', e => {
     keys[e.code] = true;
+    noteInputDevice('kbm');
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
-      if (gameState === 'playing' || (gameState === 'menu' && !lobbyPlayer.activeStation)) e.preventDefault();
+      if (gameState === 'playing' || (gameState === 'menu' && !lobbyPlayer.activeStation && !cctvState.modalOpen)) e.preventDefault();
     }
     if (e.code === 'F2' && !e.repeat) {
       e.preventDefault();
@@ -23747,13 +25141,14 @@
     }
     if (e.code === 'Escape' && !e.repeat) {
       if (isSettingsOpen()) { closeSettingsModal(); return; }
+      if (cctvState.modalOpen) { closeCctvModal(); return; }
       if (gameState === 'draft' && draftBanishMode) { toggleDraftBanishMode(); return; }
       if (gameState === 'playing') pauseGame();
       else if (gameState === 'paused') resumeGame();
       else if (gameState === 'menu' && lobbyPlayer.activeStation) closeLobbyStation();
       return;
     }
-    if (isSettingsOpen()) return;
+    if (isSettingsOpen() || cctvState.modalOpen) return;
     if (gameState === 'menu' && (e.code === 'KeyF' || e.code === 'Enter') && !e.repeat) {
       if (!lobbyPlayer.activeStation && lobbyPlayer.nearbyStation) {
         interactLobbyStation();
@@ -23793,6 +25188,7 @@
   window.addEventListener('keyup', e => { keys[e.code] = false; });
 
   glCanvas.addEventListener('mousedown', e => {
+    noteInputDevice('kbm');
     if (gameState !== 'playing') return;
     SFX.unlock();
     mouseClientX = e.clientX;
@@ -23877,7 +25273,7 @@
 
   // Boot directly inside the physically attached Control Room with live 3D mall & roaming zombies right outside the PATROL door!
   bootIntoControlRoomLobby();
-  syncSettingsUI();
+  refreshAllInputGlyphs();
 
   let lastTime = performance.now();
   let frameSync = null;
@@ -24865,11 +26261,42 @@
     return openActiveFlashSaleEvent(run, { ignoreDist: true });
   }
 
+  function debugGetSteamPolishState() {
+    const s = (meta && meta.settings) ? meta.settings : createDefaultSettings();
+    const cr = mall && mall.controlRoom;
+    const signposts = (cr && Array.isArray(cr.stations))
+      ? cr.stations.map(st => st.signpost || st.title || st.id)
+      : ['SURVIVORS', 'MALL UPGRADES', 'CODEX & LOG', 'CCTV MONITORS', 'ENTER MALL →'];
+    return {
+      cctvActiveCams: CCTV_CAMS.length,
+      cctvFrameCount: cctvState.frameCount,
+      cctvModalOpen: isCctvModalOpen(),
+      cctvSelectedCam: cctvState.selectedCam,
+      runHistoryCount: Array.isArray(meta.runHistory) ? meta.runHistory.length : 0,
+      runHistory: Array.isArray(meta.runHistory) ? meta.runHistory.slice(0, MAX_RUN_HISTORY) : [],
+      bestRun: { ...(meta.bestRun || createDefaultBestRun()) },
+      settings: {
+        shakeScale: sanitizeShakeScale(s.shakeScale),
+        showDamageNumbers: s.showDamageNumbers !== false,
+        highContrastTelegraphs: !!s.highContrastTelegraphs,
+        inputGlyphMode: VALID_GLYPH_MODES.includes(s.inputGlyphMode) ? s.inputGlyphMode : 'auto'
+      },
+      activeGlyphMode: getEffectiveGlyphMode(),
+      controlRoomSignposts: signposts
+    };
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
     mall,
     getRun: () => run,
+    getSteamPolishState: debugGetSteamPolishState,
+    openCctvModal,
+    closeCctvModal,
+    selectCctvCam,
+    setSteamSettings,
+    seedSampleRunHistory,
     getMallEventsState: debugGetMallEventsState,
     spawnElite: debugSpawnElite,
     triggerFlashSale: debugTriggerFlashSale,

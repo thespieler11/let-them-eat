@@ -22,11 +22,15 @@ namespace LetThemEat.Core
         public const int StartingMallBucks = 150;
         public const int StorefrontCount = 8;
         public const int MaxStorefrontLevel = 5;
+        public const int MaxRunHistoryEntries = 10;
+        public const string GlyphModeAuto = "auto";
+        public const string GlyphModeKbm = "kbm";
+        public const string GlyphModeGamepad = "gamepad";
 
         [Serializable]
         private class SavePayload
         {
-            public int version = 2;
+            public int version = 3;
             public int mallBucks = StartingMallBucks;
             public int totalKills = 0;
             public int totalRuns = 0;
@@ -54,6 +58,14 @@ namespace LetThemEat.Core
             public bool musicEnabled = true;
             public bool sfxEnabled = true;
             public int cameraDistance = (int)CameraDistancePreset.Normal;
+
+            // Spec 032: Persistent Run History (cap 10), All-Time Best Run & Steam Deck Accessibility Settings
+            public List<RunHistoryEntry> runHistory = new List<RunHistoryEntry>();
+            public BestRunStats bestRun;
+            public float shakeScale = 1.0f;
+            public bool showDamageNumbers = true;
+            public bool highContrastTelegraphs = false;
+            public string inputGlyphMode = GlyphModeAuto;
         }
 
         public int MallBucks { get; private set; } = StartingMallBucks;
@@ -77,6 +89,14 @@ namespace LetThemEat.Core
         public bool MusicEnabled { get; private set; } = true;
         public bool SfxEnabled { get; private set; } = true;
         public CameraDistancePreset CameraDistance { get; private set; } = CameraDistancePreset.Normal;
+        public float ShakeScale { get; private set; } = 1.0f;
+        public bool ShowDamageNumbers { get; private set; } = true;
+        public bool HighContrastTelegraphs { get; private set; } = false;
+        public string InputGlyphMode { get; private set; } = GlyphModeAuto;
+
+        // Persistent Run History (newest first, cap 10) & All-Time Best Shift
+        public IReadOnlyList<RunHistoryEntry> RunHistory => _runHistory;
+        public BestRunStats BestRun { get; private set; }
 
         private readonly int[] _storefrontLevels = new int[StorefrontCount];
         private readonly HashSet<string> _codexHackJobs = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -85,6 +105,7 @@ namespace LetThemEat.Core
         private readonly HashSet<CharacterId> _unlockedCharacters = new HashSet<CharacterId>();
         private readonly HashSet<string> _completedChallenges = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         private readonly Dictionary<string, int> _challengeProgress = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
+        private readonly List<RunHistoryEntry> _runHistory = new List<RunHistoryEntry>();
 
         public event Action OnChanged;
 
@@ -296,7 +317,7 @@ namespace LetThemEat.Core
                 DailyBestKills = Mathf.Max(0, payload.dailyBestKills);
                 DailyBestScore = Mathf.Max(0, payload.dailyBestScore);
 
-                // Settings (handle v1 saves where mouseSensitivity would default to 0)
+                // Settings (handle v1/v2 saves cleanly so defaults stay sane on upgrade)
                 MouseSensitivity = payload.version >= 2
                     ? Mathf.Clamp(payload.mouseSensitivity, 0.4f, 2.2f)
                     : 1.0f;
@@ -305,6 +326,37 @@ namespace LetThemEat.Core
                 CameraDistance = (CameraDistancePreset)Mathf.Clamp(
                     payload.version >= 2 ? payload.cameraDistance : (int)CameraDistancePreset.Normal,
                     0, 2);
+
+                ShakeScale = payload.version >= 3 ? Mathf.Clamp01(payload.shakeScale) : 1.0f;
+                ShowDamageNumbers = payload.version >= 3 ? payload.showDamageNumbers : true;
+                HighContrastTelegraphs = payload.version >= 3 ? payload.highContrastTelegraphs : false;
+                InputGlyphMode = payload.version >= 3
+                    ? NormalizeInputGlyphMode(payload.inputGlyphMode)
+                    : GlyphModeAuto;
+
+                _runHistory.Clear();
+                if (payload.runHistory != null)
+                {
+                    int limit = Mathf.Min(MaxRunHistoryEntries, payload.runHistory.Count);
+                    for (int i = 0; i < limit; i++)
+                    {
+                        var entry = payload.runHistory[i];
+                        if (entry != null)
+                        {
+                            if (entry.Weapons == null) entry.Weapons = new List<RunHistoryLoadoutSlot>();
+                            if (entry.Items == null) entry.Items = new List<RunHistoryLoadoutSlot>();
+                            _runHistory.Add(entry);
+                        }
+                    }
+                }
+                BestRun = new BestRunStats
+                {
+                    BestStage = Mathf.Max(0, payload.bestRun.BestStage),
+                    BestKills = Mathf.Max(0, payload.bestRun.BestKills),
+                    BestTimeSec = Mathf.Max(0f, payload.bestRun.BestTimeSec),
+                    BestBucks = Mathf.Max(0, payload.bestRun.BestBucks)
+                };
+                MergeBestRunFromHistory();
             }
             catch
             {
@@ -327,6 +379,10 @@ namespace LetThemEat.Core
             bool prevMusic = MusicEnabled;
             bool prevSfx = SfxEnabled;
             CameraDistancePreset prevCam = CameraDistance;
+            float prevShake = ShakeScale;
+            bool prevDmgNums = ShowDamageNumbers;
+            bool prevHighContrast = HighContrastTelegraphs;
+            string prevGlyphs = InputGlyphMode;
 
             MallBucks = StartingMallBucks;
             TotalKills = 0;
@@ -343,6 +399,8 @@ namespace LetThemEat.Core
             EnsureStarterCharactersUnlocked();
             _completedChallenges.Clear();
             _challengeProgress.Clear();
+            _runHistory.Clear();
+            BestRun = default;
             DailyBestDate = "";
             DailyBestStage = 0;
             DailyBestTimeSec = 0f;
@@ -355,6 +413,10 @@ namespace LetThemEat.Core
                 MusicEnabled = prevMusic;
                 SfxEnabled = prevSfx;
                 CameraDistance = prevCam;
+                ShakeScale = prevShake;
+                ShowDamageNumbers = prevDmgNums;
+                HighContrastTelegraphs = prevHighContrast;
+                InputGlyphMode = NormalizeInputGlyphMode(prevGlyphs);
             }
             else
             {
@@ -362,6 +424,10 @@ namespace LetThemEat.Core
                 MusicEnabled = true;
                 SfxEnabled = true;
                 CameraDistance = CameraDistancePreset.Normal;
+                ShakeScale = 1.0f;
+                ShowDamageNumbers = true;
+                HighContrastTelegraphs = false;
+                InputGlyphMode = GlyphModeAuto;
             }
         }
 
@@ -376,7 +442,7 @@ namespace LetThemEat.Core
         {
             var payload = new SavePayload
             {
-                version = 2,
+                version = 3,
                 mallBucks = MallBucks,
                 totalKills = TotalKills,
                 totalRuns = TotalRuns,
@@ -399,7 +465,13 @@ namespace LetThemEat.Core
                 mouseSensitivity = MouseSensitivity,
                 musicEnabled = MusicEnabled,
                 sfxEnabled = SfxEnabled,
-                cameraDistance = (int)CameraDistance
+                cameraDistance = (int)CameraDistance,
+                runHistory = new List<RunHistoryEntry>(_runHistory),
+                bestRun = BestRun,
+                shakeScale = ShakeScale,
+                showDamageNumbers = ShowDamageNumbers,
+                highContrastTelegraphs = HighContrastTelegraphs,
+                inputGlyphMode = NormalizeInputGlyphMode(InputGlyphMode)
             };
 
             for (int i = 0; i < StorefrontCount; i++)
@@ -423,6 +495,15 @@ namespace LetThemEat.Core
         }
 
         // --- Settings Mutators ---
+        public static string NormalizeInputGlyphMode(string mode)
+        {
+            if (string.IsNullOrEmpty(mode)) return GlyphModeAuto;
+            string m = mode.Trim().ToLowerInvariant();
+            if (m == "kbm" || m == "kb+mouse" || m == "keyboard" || m == "mouse") return GlyphModeKbm;
+            if (m == "gamepad" || m == "xbox" || m == "deck" || m == "steamdeck" || m == "controller") return GlyphModeGamepad;
+            return GlyphModeAuto;
+        }
+
         public void SetMouseSensitivity(float value, bool persist = true)
         {
             MouseSensitivity = Mathf.Clamp(value, 0.4f, 2.2f);
@@ -449,6 +530,78 @@ namespace LetThemEat.Core
             CameraDistance = preset;
             if (persist) Save();
             OnChanged?.Invoke();
+        }
+
+        public void SetShakeScale(float scale, bool persist = true)
+        {
+            ShakeScale = Mathf.Clamp01(scale);
+            if (persist) Save();
+            OnChanged?.Invoke();
+        }
+
+        public void SetShowDamageNumbers(bool enabled, bool persist = true)
+        {
+            ShowDamageNumbers = enabled;
+            if (persist) Save();
+            OnChanged?.Invoke();
+        }
+
+        public void SetHighContrastTelegraphs(bool enabled, bool persist = true)
+        {
+            HighContrastTelegraphs = enabled;
+            if (persist) Save();
+            OnChanged?.Invoke();
+        }
+
+        public void SetInputGlyphMode(string mode, bool persist = true)
+        {
+            InputGlyphMode = NormalizeInputGlyphMode(mode);
+            if (persist) Save();
+            OnChanged?.Invoke();
+        }
+
+        public void RecordRunHistory(RunHistoryEntry entry, bool persist = true)
+        {
+            if (entry == null) return;
+            if (string.IsNullOrEmpty(entry.Id))
+            {
+                entry.Id = $"run_{DateTime.UtcNow.Ticks}_{_runHistory.Count}";
+            }
+            if (string.IsNullOrEmpty(entry.Timestamp))
+            {
+                entry.Timestamp = DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm");
+            }
+            if (entry.Weapons == null) entry.Weapons = new List<RunHistoryLoadoutSlot>();
+            if (entry.Items == null) entry.Items = new List<RunHistoryLoadoutSlot>();
+
+            _runHistory.Insert(0, entry);
+            while (_runHistory.Count > MaxRunHistoryEntries)
+            {
+                _runHistory.RemoveAt(_runHistory.Count - 1);
+            }
+
+            UpdateBestRunWithEntry(entry);
+            if (persist) Save();
+            OnChanged?.Invoke();
+        }
+
+        private void UpdateBestRunWithEntry(RunHistoryEntry entry)
+        {
+            if (entry == null) return;
+            var b = BestRun;
+            if (entry.StageReached > b.BestStage) b.BestStage = entry.StageReached;
+            if (entry.Kills > b.BestKills) b.BestKills = entry.Kills;
+            if (entry.TimeSec > b.BestTimeSec) b.BestTimeSec = entry.TimeSec;
+            if (entry.MallBucksEarned > b.BestBucks) b.BestBucks = entry.MallBucksEarned;
+            BestRun = b;
+        }
+
+        private void MergeBestRunFromHistory()
+        {
+            for (int i = 0; i < _runHistory.Count; i++)
+            {
+                UpdateBestRunWithEntry(_runHistory[i]);
+            }
         }
 
         public static float GetCameraDistanceMultiplier(CameraDistancePreset preset)

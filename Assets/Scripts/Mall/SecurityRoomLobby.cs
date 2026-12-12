@@ -12,23 +12,42 @@ namespace LetThemEat.Mall
         Lockers = 1,
         Upgrades = 2,
         Codex = 3,
-        PatrolDoor = 4
+        PatrolDoor = 4,
+        CctvMonitors = 5
     }
 
     /// <summary>
-    /// Physically walkable 3D Mall Security / Control Room Lobby (Spec 019 + #152).
+    /// Physically walkable 3D Mall Security / Control Room Lobby (Spec 019 + #152 + Spec 032).
     /// The player spawns directly inside the Control Room and walks around with WASD / Left Stick
     /// to interact with:
-    ///   - Character Lockers ([F] LOCKERS -> Character Select with 4 cartoon portraits)
-    ///   - Storefront Rentals Diorama Table ([F] UPGRADES -> Mall Bucks Lv.0-5 permanent upgrades)
-    ///   - Corkboard Evidence Board & CRT Terminal ([F] CODEX -> HackJob Codex 0/9 & Shift Checklist)
-    ///   - PATROL Security Door ([F] START PATROL -> launch run into the Mall)
-    /// Also features a wall of 6 live animated CCTV monitors showing Romero zombies shambling in the mall,
-    /// a security desk with coffee mug & pink donut box, and a cosmetic Segway charging dock.
+    ///   - Character Lockers ([F]/[X] SURVIVORS -> Character Select with 8 cartoon portraits)
+    ///   - Storefront Rentals Diorama Table ([F]/[X] MALL UPGRADES -> Mall Bucks Lv.0-5 permanent upgrades)
+    ///   - Corkboard Evidence Board ([F]/[X] CODEX & LOG -> 4-Tab Evidence Board w/ Run History Log)
+    ///   - 4-Feed CCTV Monitor Desk ([F]/[X] CCTV MONITORS -> Live 2x2 / zoomed CAM 01..04 viewer)
+    ///   - PATROL Security Door ([F]/[X] ENTER MALL -> launch run into the Mall)
+    /// Also features a back-wall 4-feed live animated CCTV monitor bank, 5 diegetic backlit overhead
+    /// station signposts, security desk with coffee mug & pink donut box, and cosmetic Segway charging dock.
     /// </summary>
     public class SecurityRoomLobby : MonoBehaviour
     {
         public static readonly Vector3 DefaultRoomOrigin = new Vector3(28.8f, 0f, -46.4f);
+        public const int CctvCamCount = 4;
+
+        public static readonly string[] CctvCamNames =
+        {
+            "CAM 01 GRAND COURT",
+            "CAM 02 FOOD COURT",
+            "CAM 03 MAIN CONCOURSE",
+            "CAM 04 EXTERIOR DOORS"
+        };
+
+        public static readonly string[] CctvCamSubtitles =
+        {
+            "FOUNTAIN ATRIUM · RADAR SWEEP",
+            "NO LOOT · MEALS ONLY",
+            "SKYLIGHT CORRIDOR · CART ALERT",
+            "PARKING ENTRANCE · DAYLIGHT"
+        };
 
         private const float RoomHalfW = 6.8f;
         private const float RoomHalfD = 5.4f;
@@ -40,6 +59,7 @@ namespace LetThemEat.Mall
         private static readonly Vector3 LockersPos    = new Vector3(5.45f, 0f, 0.70f);
         private static readonly Vector3 DioramaPos    = new Vector3(-2.55f, 0f, -2.05f);
         private static readonly Vector3 CodexPos      = new Vector3(-5.65f, 0f, -0.25f);
+        private static readonly Vector3 CctvPos       = new Vector3(-3.85f, 0f, 2.10f);
         private static readonly Vector3 PatrolDoorPos = new Vector3(0.00f, 0f, 4.55f);
 
         // Rectangular solid furniture obstacles in local XZ (minX, maxX, minZ, maxZ)
@@ -51,6 +71,7 @@ namespace LetThemEat.Mall
         public bool IsUsingCC0SurvivorModel { get; private set; }
         public LobbyStationKind NearestStation { get; private set; } = LobbyStationKind.None;
         public string NearestStationPrompt { get; private set; } = "";
+        public string NearestStationActionName { get; private set; } = "";
         public Vector3 PlayerLocalPos => _playerLocalPos;
         public Vector3 RoomWorldOrigin => _roomOrigin;
         public Vector3 PlayerWorldPos => _roomOrigin + _playerLocalPos;
@@ -62,6 +83,14 @@ namespace LetThemEat.Mall
         public Vector3 P2WorldPos => _roomOrigin + _p2LocalPos;
         public float P2Yaw => _p2Yaw;
         public Vector3 GetP2BadgeWorldPosition() => _roomOrigin + _p2LocalPos + Vector3.up * 2.25f;
+        public int CctvFrameCount { get; private set; }
+        public int ControlRoomSignpostCount => _signpostCount;
+        public Texture2D CctvQuadTexture => _cctvQuadTexture;
+        public Texture2D GetCctvCamTexture(int camIndex)
+        {
+            if (camIndex < 0 || camIndex >= CctvCamCount) return _cctvQuadTexture;
+            return _cctvCamTextures[camIndex];
+        }
 
         private Vector3 _roomOrigin = DefaultRoomOrigin;
         private GameObject _root;
@@ -76,19 +105,23 @@ namespace LetThemEat.Mall
         private Transform _patrolDoorLeafLPivot;
         private Transform _patrolDoorLeafRPivot;
         private MeshRenderer _patrolSignRenderer;
+        private MeshRenderer _enterMallMarqueeRenderer;
         private readonly List<Transform> _flagshipSpinners = new List<Transform>();
         private readonly Dictionary<LobbyStationKind, MeshRenderer> _stationRings = new Dictionary<LobbyStationKind, MeshRenderer>();
+        private readonly List<Texture2D> _signpostTextures = new List<Texture2D>();
+        private int _signpostCount;
 
         private bool _patrolDoorOpen;
         private bool _patrolDoorSlammed;
         private float _doorOpenAngle; // 0 = closed, 108 = wide open into Grand Court
 
-        // Live animated CCTV security monitor textures (6 screens)
-        private const int CctvCount = 6;
-        private const int CctvW = 64;
-        private const int CctvH = 48;
-        private readonly Texture2D[] _cctvTextures = new Texture2D[CctvCount];
+        // Live animated 4-cam CCTV security monitor textures (~10 Hz, SRP Batcher clean!)
+        private const int CctvW = 128;
+        private const int CctvH = 96;
+        private readonly Texture2D[] _cctvCamTextures = new Texture2D[CctvCamCount];
+        private Texture2D _cctvQuadTexture;
         private readonly Color32[] _cctvPixelBuf = new Color32[CctvW * CctvH];
+        private readonly Color32[] _cctvQuadBuf = new Color32[(CctvW * 2) * (CctvH * 2)];
         private float _cctvAnimTimer;
         private float _cctvClock;
 
@@ -259,7 +292,19 @@ namespace LetThemEat.Mall
             _doorOpenAngle = Mathf.MoveTowards(_doorOpenAngle, targetAngle, speed * Mathf.Max(0.001f, dt));
             ApplyPatrolDoorAngles();
 
-            // Keep CCTV monitors and flagship spinners subtly alive while the room sits attached to the mall!
+            // Gently pulse the backlit green ENTER MALL -> marquee above the PATROL double doors
+            if (_enterMallMarqueeRenderer != null && _enterMallMarqueeRenderer.sharedMaterial != null)
+            {
+                float pulse = 0.80f + 0.20f * Mathf.Sin(Time.unscaledTime * 3.8f);
+                Color marqueeTint = _patrolDoorSlammed
+                    ? new Color(1.00f, 0.36f, 0.34f)
+                    : Color.Lerp(new Color(0.74f, 1.00f, 0.78f), Color.white, pulse * 0.65f);
+                var m = _enterMallMarqueeRenderer.sharedMaterial;
+                m.color = marqueeTint;
+                if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", marqueeTint);
+            }
+
+            // Keep flagship spinners subtly alive while the room sits attached to the mall!
             for (int i = 0; i < _flagshipSpinners.Count; i++)
             {
                 if (_flagshipSpinners[i] != null)
@@ -320,11 +365,12 @@ namespace LetThemEat.Mall
         {
             switch (kind)
             {
-                case LobbyStationKind.Lockers:    return _roomOrigin + LockersPos + new Vector3(0.4f, 2.55f, 0f);
-                case LobbyStationKind.Upgrades:   return _roomOrigin + DioramaPos + new Vector3(0f, 1.95f, 0f);
-                case LobbyStationKind.Codex:      return _roomOrigin + CodexPos + new Vector3(-0.6f, 2.55f, 0f);
-                case LobbyStationKind.PatrolDoor: return _roomOrigin + PatrolDoorPos + new Vector3(0f, 3.15f, 0.35f);
-                default:                          return _roomOrigin;
+                case LobbyStationKind.Lockers:      return _roomOrigin + LockersPos + new Vector3(0.4f, 2.55f, 0f);
+                case LobbyStationKind.Upgrades:     return _roomOrigin + DioramaPos + new Vector3(0f, 1.95f, 0f);
+                case LobbyStationKind.Codex:        return _roomOrigin + CodexPos + new Vector3(-0.6f, 2.55f, 0f);
+                case LobbyStationKind.CctvMonitors: return _roomOrigin + new Vector3(-4.10f, 3.30f, RoomHalfD - 0.65f);
+                case LobbyStationKind.PatrolDoor:   return _roomOrigin + PatrolDoorPos + new Vector3(0f, 3.15f, 0.35f);
+                default:                            return _roomOrigin;
             }
         }
 
@@ -334,12 +380,12 @@ namespace LetThemEat.Mall
 
             TickDoorAnimation(dt);
 
-            // Animate 6 CCTV monitors showing Romero zombies shambling across the mall (~12 FPS refresh)
+            // Animate 4-feed live CCTV monitor wall & quad Texture2D smoothly at ~10 Hz
             _cctvClock += dt;
             _cctvAnimTimer -= dt;
             if (_cctvAnimTimer <= 0f)
             {
-                _cctvAnimTimer = 0.085f;
+                _cctvAnimTimer = 0.10f;
                 UpdateAllCctvMonitors(_cctvClock);
             }
 
@@ -466,15 +512,17 @@ namespace LetThemEat.Mall
         {
             NearestStation = LobbyStationKind.None;
             NearestStationPrompt = "";
+            NearestStationActionName = "";
 
             float bestDist = 3.05f;
-            CheckStationCandidate(LobbyStationKind.Lockers, LockersPos, "[F] LOCKERS", 2.85f, ref bestDist);
-            CheckStationCandidate(LobbyStationKind.Upgrades, DioramaPos, "[F] UPGRADES", 3.05f, ref bestDist);
-            CheckStationCandidate(LobbyStationKind.Codex, CodexPos, "[F] CODEX", 2.85f, ref bestDist);
-            CheckStationCandidate(LobbyStationKind.PatrolDoor, PatrolDoorPos, "[F] START PATROL", 3.00f, ref bestDist);
+            CheckStationCandidate(LobbyStationKind.Lockers, LockersPos, "SURVIVORS", 2.85f, ref bestDist);
+            CheckStationCandidate(LobbyStationKind.Upgrades, DioramaPos, "MALL UPGRADES", 3.05f, ref bestDist);
+            CheckStationCandidate(LobbyStationKind.Codex, CodexPos, "CODEX & LOG", 2.85f, ref bestDist);
+            CheckStationCandidate(LobbyStationKind.CctvMonitors, CctvPos, "CCTV MONITORS", 2.75f, ref bestDist);
+            CheckStationCandidate(LobbyStationKind.PatrolDoor, PatrolDoorPos, "ENTER MALL", 3.00f, ref bestDist);
         }
 
-        private void CheckStationCandidate(LobbyStationKind kind, Vector3 stationLocalPos, string prompt, float radius, ref float bestDist)
+        private void CheckStationCandidate(LobbyStationKind kind, Vector3 stationLocalPos, string actionName, float radius, ref float bestDist)
         {
             float dx = _playerLocalPos.x - stationLocalPos.x;
             float dz = _playerLocalPos.z - stationLocalPos.z;
@@ -483,7 +531,8 @@ namespace LetThemEat.Mall
             {
                 bestDist = dist;
                 NearestStation = kind;
-                NearestStationPrompt = prompt;
+                NearestStationActionName = actionName;
+                NearestStationPrompt = $"{ControlInput.GetActionGlyph("interact")} {actionName}";
             }
         }
 
@@ -507,11 +556,12 @@ namespace LetThemEat.Mall
         {
             switch (kind)
             {
-                case LobbyStationKind.Lockers:    return new Color(0.22f, 0.88f, 1.00f);
-                case LobbyStationKind.Upgrades:   return new Color(1.00f, 0.82f, 0.20f);
-                case LobbyStationKind.Codex:      return new Color(0.96f, 0.36f, 0.42f);
-                case LobbyStationKind.PatrolDoor: return new Color(0.32f, 0.94f, 0.42f);
-                default:                          return Color.white;
+                case LobbyStationKind.Lockers:      return new Color(0.22f, 0.88f, 1.00f);
+                case LobbyStationKind.Upgrades:     return new Color(1.00f, 0.82f, 0.20f);
+                case LobbyStationKind.Codex:        return new Color(0.96f, 0.36f, 0.42f);
+                case LobbyStationKind.CctvMonitors: return new Color(0.24f, 0.96f, 0.58f);
+                case LobbyStationKind.PatrolDoor:   return new Color(0.32f, 0.94f, 0.42f);
+                default:                            return Color.white;
             }
         }
 
@@ -534,6 +584,11 @@ namespace LetThemEat.Mall
             {
                 desiredLocalPos = new Vector3(-1.2f, 2.95f, -2.4f);
                 desiredLocalLook = new Vector3(-6.4f, 1.85f, -0.25f);
+            }
+            else if (openModal == LobbyStationKind.CctvMonitors)
+            {
+                desiredLocalPos = new Vector3(-3.85f, 2.75f, 0.25f);
+                desiredLocalLook = new Vector3(-4.10f, 2.52f, RoomHalfD - 0.30f);
             }
             else
             {
@@ -630,10 +685,10 @@ namespace LetThemEat.Mall
             AddPointLight("CctvMonitorGlow", new Vector3(-4.0f, 2.6f, 3.8f), new Color(0.36f, 0.92f, 0.64f), 1.35f, 11f);
             AddPointLight("PatrolExitGlow", new Vector3(0f, 3.2f, 4.6f), new Color(0.32f, 0.96f, 0.48f), 1.25f, 10f);
 
-            // 3. Wall of 6 Glowing Animated CCTV Monitors (North-West wall right beside PATROL door!)
+            // 3. Wall of 4 Live Animated CCTV Surveillance Monitors (North-West wall right beside PATROL door!)
             BuildCctvMonitorWall(toon);
 
-            // 4. Security Desk with Coffee Mug, Pink Donut Box & CRT Codex Terminal (below CCTV bank!)
+            // 4. Security Desk with Coffee Mug, Pink Donut Box & Live Quad-Feed CRT Terminal (below CCTV bank!)
             BuildSecurityDesk(toon);
 
             // 5. Corkboard Evidence Board with Red String & Shift Checklist Clipboard (West wall)
@@ -648,10 +703,14 @@ namespace LetThemEat.Mall
             // 8. Heavy Reinforced PATROL Security Door on North wall opening directly onto Grand Court white tiles!
             BuildPatrolDoor(toon);
 
-            // 9. Interactive floor highlight rings at each of the 4 stations
+            // 8B. 5 Crisp Diegetic Backlit Overhead Enamel Wall Signposts (Spec 032)
+            BuildOverheadStationSignposts(toon);
+
+            // 9. Interactive floor highlight rings at each of the 5 stations
             BuildStationFloorRing(LobbyStationKind.Lockers, LockersPos, 1.35f, toon);
             BuildStationFloorRing(LobbyStationKind.Upgrades, DioramaPos + new Vector3(0f, 0f, 1.55f), 1.15f, toon);
             BuildStationFloorRing(LobbyStationKind.Codex, CodexPos, 1.30f, toon);
+            BuildStationFloorRing(LobbyStationKind.CctvMonitors, CctvPos, 1.15f, toon);
             BuildStationFloorRing(LobbyStationKind.PatrolDoor, PatrolDoorPos - new Vector3(0f, 0f, 0.45f), 1.45f, toon);
 
             // 10. Walkable Player Survivor Avatar Root + optional 2P Co-op Partner Avatar Root
@@ -669,42 +728,50 @@ namespace LetThemEat.Mall
         {
             var wallRoot = new GameObject("CctvMonitorBank").transform;
             wallRoot.SetParent(_root.transform, false);
-            wallRoot.localPosition = new Vector3(-4.10f, 2.52f, RoomHalfD - 0.34f);
+            wallRoot.localPosition = new Vector3(-4.10f, 2.46f, RoomHalfD - 0.34f);
 
             // Heavy steel monitor rack backing
-            CreateBox("CctvRackFrame", new Vector3(0f, 0f, 0.16f), new Vector3(4.5f, 2.25f, 0.26f),
+            CreateBox("CctvRackFrame", new Vector3(0f, 0f, 0.16f), new Vector3(4.55f, 2.35f, 0.26f),
                 new Color(0.14f, 0.16f, 0.20f), toon, wallRoot);
 
-            Shader unlit = Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture") ?? Shader.Find("Standard");
+            Shader unlit = ResolveUnlitShader();
 
-            for (int i = 0; i < CctvCount; i++)
+            // Unified 2x2 Quad CCTV Texture (256x192) for the Security Desk terminal & HUD modal
+            _cctvQuadTexture = new Texture2D(CctvW * 2, CctvH * 2, TextureFormat.RGBA32, false)
             {
-                int col = i % 3;
-                int row = i / 3;
-                float mx = (col - 1) * 1.42f;
-                float my = (row == 0 ? 0.50f : -0.50f);
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
 
-                // Chunky CRT casing
-                CreateBox($"CctvCase_{i}", new Vector3(mx, my, 0.04f), new Vector3(1.26f, 0.88f, 0.38f),
-                    new Color(0.20f, 0.22f, 0.27f), toon, wallRoot);
+            // 4 chunky 2x2 back-wall CRT surveillance monitors (CAM 01..04)
+            for (int i = 0; i < CctvCamCount; i++)
+            {
+                int col = i % 2;
+                int row = i / 2;
+                float mx = (col == 0 ? -1.04f : 1.04f);
+                float my = (row == 0 ? 0.54f : -0.54f);
+
+                // Chunky CRT casing + dark bezel trim
+                CreateBox($"CctvCase_{i}", new Vector3(mx, my, 0.04f), new Vector3(1.94f, 1.02f, 0.38f),
+                    new Color(0.18f, 0.20f, 0.25f), toon, wallRoot);
                 // Recording LED
-                CreateBox($"CctvLed_{i}", new Vector3(mx + 0.50f, my - 0.34f, -0.16f), new Vector3(0.08f, 0.06f, 0.04f),
+                CreateBox($"CctvLed_{i}", new Vector3(mx + 0.80f, my - 0.40f, -0.16f), new Vector3(0.09f, 0.06f, 0.04f),
                     new Color(1.00f, 0.20f, 0.22f), toon, wallRoot, 1.6f);
 
-                // Live animated CRT screen quad
+                // Live animated CRT screen texture (128x96)
                 var tex = new Texture2D(CctvW, CctvH, TextureFormat.RGBA32, false)
                 {
                     filterMode = FilterMode.Point,
                     wrapMode = TextureWrapMode.Clamp
                 };
-                _cctvTextures[i] = tex;
+                _cctvCamTextures[i] = tex;
 
                 var screen = GameObject.CreatePrimitive(PrimitiveType.Quad);
                 screen.name = $"CctvScreen_{i}";
                 screen.transform.SetParent(wallRoot, false);
                 screen.transform.localPosition = new Vector3(mx, my + 0.02f, -0.165f);
-                screen.transform.localRotation = Quaternion.Euler(0f, 180f, 0f);
-                screen.transform.localScale = new Vector3(1.10f, 0.70f, 1f);
+                screen.transform.localRotation = Quaternion.identity;
+                screen.transform.localScale = new Vector3(1.74f, 0.84f, 1f);
                 Destroy(screen.GetComponent<Collider>());
 
                 var mat = new Material(unlit);
@@ -720,65 +787,246 @@ namespace LetThemEat.Mall
 
         private void UpdateAllCctvMonitors(float t)
         {
-            for (int m = 0; m < CctvCount; m++)
+            int frameIdx = CctvFrameCount++;
+            int quadW = CctvW * 2;
+            bool recOn = ((int)(t * 2.2f) & 1) == 0;
+            int totalSecs = Mathf.FloorToInt(t) + 13 * 3600 + 42 * 60 + 18;
+            int hh = (totalSecs / 3600) % 24;
+            int mm = (totalSecs / 60) % 60;
+            int ss = totalSecs % 60;
+            string clockStr = $"{hh:00}:{mm:00}:{ss:00}";
+
+            for (int camIdx = 0; camIdx < CctvCamCount; camIdx++)
             {
-                var tex = _cctvTextures[m];
+                var tex = _cctvCamTextures[camIdx];
                 if (tex == null) continue;
 
-                // Dark green-teal CRT security camera background with scanlines & mall corridor perspective floor
+                RenderCctvCamFrame(camIdx, t, frameIdx, recOn, clockStr);
+                tex.SetPixels32(_cctvPixelBuf);
+                tex.Apply(false, false);
+
+                // Blit into unified 2x2 quad surveillance texture (CAM 01 TL, CAM 02 TR, CAM 03 BL, CAM 04 BR)
+                int qCol = camIdx % 2;
+                int qRowTop = camIdx / 2;
+                int dstX0 = qCol * CctvW;
+                int dstY0 = (1 - qRowTop) * CctvH; // Texture2D y=0 is bottom!
                 for (int y = 0; y < CctvH; y++)
                 {
-                    bool scan = (y & 1) == 0;
-                    bool isFloor = y < 18;
-                    byte r = (byte)(isFloor ? 14 : 10);
-                    byte g = (byte)((isFloor ? 48 : 34) + (scan ? 6 : 0));
-                    byte b = (byte)((isFloor ? 38 : 30) + (scan ? 4 : 0));
-                    var c = new Color32(r, g, b, 255);
-                    int rowOffset = y * CctvW;
+                    int srcRow = y * CctvW;
+                    int dstRow = (dstY0 + y) * quadW + dstX0;
                     for (int x = 0; x < CctvW; x++)
                     {
-                        _cctvPixelBuf[rowOffset + x] = c;
+                        _cctvQuadBuf[dstRow + x] = _cctvPixelBuf[srcRow + x];
+                    }
+                }
+            }
+
+            // Crisp dark ink crosshair divider between the 4 quad feeds
+            if (_cctvQuadTexture != null)
+            {
+                Color32 sep = new Color32(14, 18, 24, 255);
+                int quadH = CctvH * 2;
+                for (int y = 0; y < quadH; y++)
+                {
+                    int row = y * quadW;
+                    _cctvQuadBuf[row + CctvW - 1] = sep;
+                    _cctvQuadBuf[row + CctvW] = sep;
+                }
+                for (int x = 0; x < quadW; x++)
+                {
+                    _cctvQuadBuf[(CctvH - 1) * quadW + x] = sep;
+                    _cctvQuadBuf[CctvH * quadW + x] = sep;
+                }
+                _cctvQuadTexture.SetPixels32(_cctvQuadBuf);
+                _cctvQuadTexture.Apply(false, false);
+            }
+        }
+
+        private void RenderCctvCamFrame(int camIdx, float t, int frameIdx, bool recOn, string clockStr)
+        {
+            // 1. Base phosphor security camera background with scanlines & subtle VHS static grain
+            for (int y = 0; y < CctvH; y++)
+            {
+                bool scan = (y & 1) == 0;
+                int row = y * CctvW;
+                for (int x = 0; x < CctvW; x++)
+                {
+                    int hash = ((x * 73 + y * 151 + frameIdx * 37 + camIdx * 19) & 31);
+                    int grain = (hash < 3) ? 8 : ((hash == 15) ? -6 : 0);
+
+                    byte r, g, b;
+                    if (camIdx == 3 && y > 54)
+                    {
+                        // CAM 04 EXTERIOR DOORS: warm sunlit parking lot exterior beyond glass doors
+                        r = (byte)Mathf.Clamp(52 + (scan ? 6 : 0) + grain, 0, 255);
+                        g = (byte)Mathf.Clamp(78 + (scan ? 8 : 0) + grain, 0, 255);
+                        b = (byte)Mathf.Clamp(44 + (scan ? 4 : 0) + grain, 0, 255);
+                    }
+                    else
+                    {
+                        bool tileAlt = (((x / 10) + (y / 10)) & 1) == 0;
+                        int baseG = (tileAlt ? 44 : 36) + (scan ? 7 : 0) + grain;
+                        r = (byte)Mathf.Clamp(10 + grain / 2, 0, 255);
+                        g = (byte)Mathf.Clamp(baseG, 0, 255);
+                        b = (byte)Mathf.Clamp(26 + (scan ? 4 : 0) + grain / 2, 0, 255);
+                    }
+                    _cctvPixelBuf[row + x] = new Color32(r, g, b, 255);
+                }
+            }
+
+            Color32 lineCol = new Color32(42, 118, 78, 255);
+            Color32 brightWall = new Color32(58, 152, 98, 255);
+            Color32 zomBlip = new Color32(126, 255, 148, 255);
+            Color32 zomCore = new Color32(204, 255, 214, 255);
+
+            if (camIdx == 0)
+            {
+                // CAM 01 — GRAND COURT: Overhead circular marble fountain + rotating green radar sweep + shamblers
+                int cx = CctvW / 2;
+                int cy = CctvH / 2 - 2;
+                DrawPixelCircle(cx, cy, 18, new Color32(30, 92, 74, 255), filled: true);
+                DrawPixelCircle(cx, cy, 18, brightWall, filled: false);
+                DrawPixelCircle(cx, cy, 10, new Color32(64, 198, 178, 255), filled: true);
+                DrawPixelCircle(cx, cy, 4, zomCore, filled: true);
+
+                // Rotating sweep beam across Grand Court
+                float sweepAng = t * 1.15f;
+                float sCos = Mathf.Cos(sweepAng);
+                float sSin = Mathf.Sin(sweepAng);
+                for (int r = 10; r < 52; r++)
+                {
+                    int sx = cx + Mathf.RoundToInt(sCos * r);
+                    int sy = cy + Mathf.RoundToInt(sSin * r);
+                    if (sx >= 0 && sx < CctvW && sy >= 0 && sy < CctvH)
+                    {
+                        _cctvPixelBuf[sy * CctvW + sx] = new Color32(118, 255, 168, 255);
                     }
                 }
 
-                // Mall corridor pillars in background
-                Color32 pillarCol = new Color32(24, 72, 56, 255);
-                for (int p = 0; p < 2; p++)
+                // 5 slow shambling Romero zombie blips orbiting the marble fountain
+                for (int z = 0; z < 5; z++)
                 {
-                    int px = 12 + p * 36 + (m % 2) * 4;
-                    FillPixelRect(px, 16, 4, 24, pillarCol);
+                    float ang = t * (0.28f + z * 0.06f) * ((z & 1) == 0 ? 1f : -1f) + z * 1.35f;
+                    float rad = 25f + (z % 3) * 7f + Mathf.Sin(t * 2.1f + z) * 2.2f;
+                    int zx = cx + Mathf.RoundToInt(Mathf.Cos(ang) * rad);
+                    int zy = cy + Mathf.RoundToInt(Mathf.Sin(ang) * rad * 0.72f);
+                    FillPixelRect(zx - 2, zy - 2, 5, 5, zomBlip);
+                    FillPixelRect(zx - 1, zy - 1, 3, 3, zomCore);
                 }
-
-                // 3 animated shambling Romero zombie silhouettes per CCTV feed!
-                Color32 zomCol = new Color32(95, 225, 130, 255);
-                Color32 zomHi = new Color32(150, 255, 175, 255);
+            }
+            else if (camIdx == 1)
+            {
+                // CAM 02 — FOOD COURT: Overhead counters, tables/chairs, and chunky glowing-amber Fryer Brute!
+                FillPixelRect(8, 66, 112, 12, brightWall); // Food court counter strip
+                for (int bay = 0; bay < 4; bay++)
+                {
+                    FillPixelRect(14 + bay * 27, 68, 18, 7, new Color32(28, 76, 54, 255));
+                }
+                // Scattered dining tables & chairs
+                for (int tb = 0; tb < 6; tb++)
+                {
+                    int tx = 18 + (tb % 3) * 38;
+                    int ty = 18 + (tb / 3) * 24;
+                    FillPixelRect(tx, ty, 14, 10, lineCol);
+                    FillPixelRect(tx - 3, ty + 3, 2, 4, brightWall);
+                    FillPixelRect(tx + 15, ty + 3, 2, 4, brightWall);
+                }
+                // Chunky Fryer Brute shambling past with amber fryer glow
+                int fx = 14 + Mathf.RoundToInt(Mathf.PingPong(t * 9.5f, 92f));
+                int fy = 46 + Mathf.RoundToInt(Mathf.Sin(t * 3.8f) * 3f);
+                FillPixelRect(fx - 4, fy - 4, 9, 9, new Color32(255, 178, 42, 255));
+                FillPixelRect(fx - 2, fy - 2, 5, 5, new Color32(255, 240, 140, 255));
+                // 3 shamblers near tables
                 for (int z = 0; z < 3; z++)
                 {
-                    float speed = 3.6f + ((m + z) % 3) * 1.4f;
-                    float dir = ((m + z) % 2 == 0) ? 1f : -1f;
-                    float rawX = (t * speed * dir + m * 17f + z * 23f) % (CctvW + 14f);
-                    if (rawX < 0f) rawX += (CctvW + 14f);
-                    int zx = Mathf.RoundToInt(rawX) - 7;
-                    int sway = Mathf.RoundToInt(Mathf.Sin(t * 4.5f + z * 2.1f + m) * 1.5f);
-                    int zy = 8 + (z % 2) * 5;
-
-                    // Legs, hunched torso, head, outstretched Romero arms
-                    FillPixelRect(zx - 1, zy, 2, 5, zomCol);
-                    FillPixelRect(zx + 2, zy, 2, 5, zomCol);
-                    FillPixelRect(zx - 1 + sway, zy + 5, 5, 7, zomCol);
-                    FillPixelRect(zx + sway, zy + 12, 4, 4, zomHi);
-                    int armX = dir > 0f ? zx + 4 + sway : zx - 4 + sway;
-                    FillPixelRect(armX, zy + 9, 4, 2, zomHi);
+                    int zx = 16 + Mathf.RoundToInt(Mathf.Repeat(t * (5.2f + z * 1.4f) + z * 37f, 96f));
+                    int zy = 14 + z * 12;
+                    FillPixelRect(zx - 2, zy - 2, 4, 4, zomBlip);
                 }
-
-                // Blinking REC dot in top-right corner
-                if (((int)(t * 2.2f + m) & 1) == 0)
+            }
+            else if (camIdx == 2)
+            {
+                // CAM 03 — MAIN CONCOURSE: Long skylight corridor, bright floor light pools, Cart Pusher + shamblers
+                FillPixelRect(0, 68, CctvW, 12, lineCol);
+                FillPixelRect(0, 10, CctvW, 10, lineCol);
+                // Bright skylight pools down the concourse center
+                for (int p = 0; p < 3; p++)
                 {
-                    FillPixelRect(CctvW - 7, CctvH - 7, 4, 4, new Color32(255, 70, 75, 255));
+                    FillPixelRect(14 + p * 38, 30, 22, 28, new Color32(34, 96, 70, 255));
                 }
+                // Shopping Cart Pusher trundling along concourse with metallic cart rectangle ahead
+                int cxPos = Mathf.RoundToInt(Mathf.Repeat(t * 14.0f, CctvW + 24f)) - 12;
+                int cyPos = 42 + Mathf.RoundToInt(Mathf.Sin(t * 5.0f) * 2f);
+                FillPixelRect(cxPos, cyPos - 3, 6, 6, zomBlip);
+                FillPixelRect(cxPos + 7, cyPos - 4, 11, 8, new Color32(180, 242, 255, 255)); // Shopping cart!
+                FillPixelRect(cxPos + 9, cyPos - 2, 7, 4, new Color32(255, 194, 58, 255)); // Groceries inside
+                // 4 shamblers down concourse
+                for (int z = 0; z < 4; z++)
+                {
+                    int zx = Mathf.RoundToInt(Mathf.Repeat(CctvW - (t * (4.5f + z * 1.1f) + z * 28f), CctvW));
+                    int zy = 24 + (z % 2) * 30;
+                    FillPixelRect(zx - 2, zy - 2, 4, 4, zomBlip);
+                    FillPixelRect(zx - 1, zy - 1, 2, 2, zomCore);
+                }
+            }
+            else
+            {
+                // CAM 04 — EXTERIOR DOORS: Wide glass entrance doors with warm daylight + crowd banging outside
+                FillPixelRect(0, 50, CctvW, 5, new Color32(112, 236, 198, 255)); // Glass door mullions
+                for (int mull = 16; mull < CctvW; mull += 24)
+                {
+                    FillPixelRect(mull, 48, 3, 9, brightWall);
+                }
+                // Crowd of 7 zombies crowding & slamming against the exterior glass doors
+                for (int z = 0; z < 7; z++)
+                {
+                    int zx = 12 + z * 17 + Mathf.RoundToInt(Mathf.Sin(t * 3.1f + z * 1.7f) * 2.5f);
+                    float slam = Mathf.Pow(Mathf.Max(0f, Mathf.Sin(t * 4.4f + z * 0.9f)), 3f);
+                    int zy = 62 - Mathf.RoundToInt(slam * 7f) + (z & 1) * 5;
+                    FillPixelRect(zx - 3, zy - 2, 6, 6, zomBlip);
+                    FillPixelRect(zx - 1, zy, 3, 3, zomCore);
+                }
+            }
 
-                tex.SetPixels32(_cctvPixelBuf);
-                tex.Apply(false, false);
+            // Crisp corner surveillance brackets
+            FillPixelRect(3, CctvH - 5, 8, 2, brightWall);
+            FillPixelRect(3, CctvH - 11, 2, 8, brightWall);
+            FillPixelRect(CctvW - 11, 3, 8, 2, brightWall);
+            FillPixelRect(CctvW - 5, 3, 2, 8, brightWall);
+
+            // Top-left CAM 01..04 micro label + bottom-left timestamp
+            DrawPixelString(5, CctvH - 12, $"CAM 0{camIdx + 1}", zomCore, 1, _cctvPixelBuf, CctvW, CctvH);
+            DrawPixelString(5, 4, clockStr, new Color32(150, 240, 178, 255), 1, _cctvPixelBuf, CctvW, CctvH);
+
+            // Blinking red REC indicator in top-right corner
+            if (recOn)
+            {
+                FillPixelRect(CctvW - 28, CctvH - 11, 5, 5, new Color32(255, 58, 66, 255));
+                DrawPixelString(CctvW - 21, CctvH - 12, "REC", new Color32(255, 92, 98, 255), 1, _cctvPixelBuf, CctvW, CctvH);
+            }
+        }
+
+        private void DrawPixelCircle(int cx, int cy, int radius, Color32 col, bool filled)
+        {
+            int r2 = radius * radius;
+            int inner2 = (radius - 1) * (radius - 1);
+            int yMin = Mathf.Max(0, cy - radius);
+            int yMax = Mathf.Min(CctvH - 1, cy + radius);
+            int xMin = Mathf.Max(0, cx - radius);
+            int xMax = Mathf.Min(CctvW - 1, cx + radius);
+            for (int y = yMin; y <= yMax; y++)
+            {
+                int dy = y - cy;
+                int row = y * CctvW;
+                for (int x = xMin; x <= xMax; x++)
+                {
+                    int dx = x - cx;
+                    int d2 = dx * dx + dy * dy;
+                    if (filled ? (d2 <= r2) : (d2 <= r2 && d2 >= inner2))
+                    {
+                        _cctvPixelBuf[row + x] = col;
+                    }
+                }
             }
         }
 
@@ -796,6 +1044,236 @@ namespace LetThemEat.Mall
                     _cctvPixelBuf[row + x] = col;
                 }
             }
+        }
+
+        // =====================================================================
+        // 5 DIEGETIC BACKLIT OVERHEAD STATION SIGNPOSTS (Spec 032)
+        // =====================================================================
+        private void BuildOverheadStationSignposts(Shader toon)
+        {
+            Shader unlit = ResolveUnlitShader();
+            var signsRoot = new GameObject("OverheadStationSignposts").transform;
+            signsRoot.SetParent(_root.transform, false);
+            _signpostCount = 0;
+
+            Color inkBorder = new Color(0.08f, 0.07f, 0.12f);
+            Color creamText = new Color(1.00f, 0.97f, 0.88f);
+
+            // 1. SURVIVORS (East wall above Character Lockers Bank, facing -X into room)
+            BuildOverheadSignpost("Signpost_Survivors", "SURVIVORS",
+                new Vector3(RoomHalfW - 0.86f, 3.18f, 0.90f), Quaternion.Euler(0f, 90f, 0f),
+                2.50f, 0.50f, new Color(0.10f, 0.56f, 0.72f), inkBorder, creamText, toon, unlit, signsRoot, out _);
+
+            // 2. MALL UPGRADES (Overhead twin-post placard above Storefront Diorama table, facing -Z)
+            CreateBox("DioramaSignPostL", new Vector3(DioramaPos.x - 1.15f, 1.62f, DioramaPos.z + 0.96f),
+                new Vector3(0.07f, 1.44f, 0.07f), new Color(0.18f, 0.20f, 0.26f), toon, signsRoot);
+            CreateBox("DioramaSignPostR", new Vector3(DioramaPos.x + 1.15f, 1.62f, DioramaPos.z + 0.96f),
+                new Vector3(0.07f, 1.44f, 0.07f), new Color(0.18f, 0.20f, 0.26f), toon, signsRoot);
+            BuildOverheadSignpost("Signpost_MallUpgrades", "MALL UPGRADES",
+                new Vector3(DioramaPos.x, 2.38f, DioramaPos.z + 0.96f), Quaternion.identity,
+                2.65f, 0.50f, new Color(0.88f, 0.64f, 0.12f), inkBorder, inkBorder, toon, unlit, signsRoot, out _);
+
+            // 3. CODEX & LOG (West wall above Evidence Corkboard, facing +X into room)
+            BuildOverheadSignpost("Signpost_CodexLog", "CODEX & LOG",
+                new Vector3(-RoomHalfW + 0.26f, 3.30f, 0.05f), Quaternion.Euler(0f, -90f, 0f),
+                2.50f, 0.50f, new Color(0.86f, 0.32f, 0.18f), inkBorder, creamText, toon, unlit, signsRoot, out _);
+
+            // 4. CCTV MONITORS (North-West wall above 4-Cam CCTV Monitor Bank, facing -Z)
+            BuildOverheadSignpost("Signpost_CctvMonitors", "CCTV MONITORS",
+                new Vector3(-4.10f, 3.92f, RoomHalfD - 0.18f), Quaternion.identity,
+                2.80f, 0.50f, new Color(0.12f, 0.46f, 0.30f), inkBorder, new Color(0.72f, 1.00f, 0.78f), toon, unlit, signsRoot, out _);
+
+            // 5. ENTER MALL -> (Warm glowing pulsing green marquee bar above PATROL Double Doors, facing -Z)
+            BuildOverheadSignpost("Signpost_EnterMall", "ENTER MALL ->",
+                new Vector3(PatrolDoorPos.x, 3.56f, RoomHalfD - 0.24f), Quaternion.identity,
+                2.85f, 0.56f, new Color(0.16f, 0.78f, 0.32f), inkBorder, creamText, toon, unlit, signsRoot, out _enterMallMarqueeRenderer);
+        }
+
+        private void BuildOverheadSignpost(
+            string objName,
+            string label,
+            Vector3 localPos,
+            Quaternion localRot,
+            float width,
+            float height,
+            Color bgCol,
+            Color borderCol,
+            Color textCol,
+            Shader toon,
+            Shader unlit,
+            Transform parent,
+            out MeshRenderer faceRenderer)
+        {
+            var holder = new GameObject(objName).transform;
+            holder.SetParent(parent, false);
+            holder.localPosition = localPos;
+            holder.localRotation = localRot;
+
+            // Chunky dark-ink enamel frame box
+            CreateBox("Frame", Vector3.zero, new Vector3(width + 0.12f, height + 0.12f, 0.14f), borderCol, toon, holder);
+
+            // Backlit procedural enamel face texture
+            Texture2D tex = BuildSignpostTexture(label, bgCol, borderCol, textCol);
+            _signpostTextures.Add(tex);
+
+            var quad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            quad.name = "Face";
+            quad.transform.SetParent(holder, false);
+            quad.transform.localPosition = new Vector3(0f, 0f, -0.082f);
+            quad.transform.localRotation = Quaternion.identity;
+            quad.transform.localScale = new Vector3(width, height, 1f);
+            Destroy(quad.GetComponent<Collider>());
+
+            var mat = new Material(unlit);
+            if (mat.HasProperty("_BaseMap")) mat.SetTexture("_BaseMap", tex);
+            if (mat.HasProperty("_MainTex")) mat.SetTexture("_MainTex", tex);
+            mat.color = Color.white;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", Color.white);
+            faceRenderer = quad.GetComponent<MeshRenderer>();
+            faceRenderer.sharedMaterial = mat;
+            _signpostCount++;
+        }
+
+        private static Texture2D BuildSignpostTexture(string label, Color bgCol, Color borderCol, Color textCol)
+        {
+            const int tw = 256;
+            const int th = 48;
+            var buf = new Color32[tw * th];
+            Color32 bg = bgCol;
+            Color32 bgTop = Color.Lerp(bgCol, Color.white, 0.18f);
+            Color32 border = borderCol;
+            Color32 txt = textCol;
+            Color32 shadow = new Color32(18, 16, 26, 255);
+
+            for (int y = 0; y < th; y++)
+            {
+                bool isBorder = y < 4 || y >= th - 4;
+                Color32 rowFill = y > th / 2 ? bgTop : bg;
+                int row = y * tw;
+                for (int x = 0; x < tw; x++)
+                {
+                    buf[row + x] = (isBorder || x < 4 || x >= tw - 4) ? border : rowFill;
+                }
+            }
+
+            string upper = (label ?? "").ToUpperInvariant();
+            int scale = 3;
+            int charAdvance = 6 * scale;
+            int totalW = Mathf.Max(1, upper.Length * charAdvance - scale);
+            if (totalW > tw - 16)
+            {
+                scale = 2;
+                charAdvance = 6 * scale;
+                totalW = Mathf.Max(1, upper.Length * charAdvance - scale);
+            }
+            int startX = (tw - totalW) / 2;
+            int startY = (th - 7 * scale) / 2;
+
+            DrawPixelString(startX + 2, startY - 2, upper, shadow, scale, buf, tw, th);
+            DrawPixelString(startX, startY, upper, txt, scale, buf, tw, th);
+
+            var tex = new Texture2D(tw, th, TextureFormat.RGBA32, false)
+            {
+                filterMode = FilterMode.Point,
+                wrapMode = TextureWrapMode.Clamp
+            };
+            tex.SetPixels32(buf);
+            tex.Apply(false, false);
+            return tex;
+        }
+
+        private static void DrawPixelString(string text, int x, int y, Color32 col, int scale, Color32[] buf, int bufW, int bufH)
+        {
+            DrawPixelString(x, y, text, col, scale, buf, bufW, bufH);
+        }
+
+        private static void DrawPixelString(int startX, int startY, string text, Color32 col, int scale, Color32[] buf, int bufW, int bufH)
+        {
+            if (string.IsNullOrEmpty(text)) return;
+            int cx = startX;
+            for (int i = 0; i < text.Length; i++)
+            {
+                byte[] rows = GetPixelGlyphRows(text[i]);
+                if (rows != null)
+                {
+                    for (int r = 0; r < 7; r++)
+                    {
+                        byte bits = rows[r];
+                        int pyBase = startY + (6 - r) * scale; // Flip row 0 to top of Texture2D!
+                        for (int c = 0; c < 5; c++)
+                        {
+                            if ((bits & (1 << (4 - c))) == 0) continue;
+                            int pxBase = cx + c * scale;
+                            for (int sy = 0; sy < scale; sy++)
+                            {
+                                int py = pyBase + sy;
+                                if (py < 0 || py >= bufH) continue;
+                                int rowOff = py * bufW;
+                                for (int sx = 0; sx < scale; sx++)
+                                {
+                                    int px = pxBase + sx;
+                                    if (px >= 0 && px < bufW) buf[rowOff + px] = col;
+                                }
+                            }
+                        }
+                    }
+                }
+                cx += 6 * scale;
+            }
+        }
+
+        private static byte[] GetPixelGlyphRows(char ch)
+        {
+            switch (char.ToUpperInvariant(ch))
+            {
+                case 'A': return new byte[] { 14, 17, 17, 31, 17, 17, 17 };
+                case 'B': return new byte[] { 30, 17, 17, 30, 17, 17, 30 };
+                case 'C': return new byte[] { 14, 17, 16, 16, 16, 17, 14 };
+                case 'D': return new byte[] { 28, 18, 17, 17, 17, 18, 28 };
+                case 'E': return new byte[] { 31, 16, 16, 30, 16, 16, 31 };
+                case 'F': return new byte[] { 31, 16, 16, 30, 16, 16, 16 };
+                case 'G': return new byte[] { 14, 17, 16, 23, 17, 17, 15 };
+                case 'H': return new byte[] { 17, 17, 17, 31, 17, 17, 17 };
+                case 'I': return new byte[] { 14,  4,  4,  4,  4,  4, 14 };
+                case 'J': return new byte[] {  7,  2,  2,  2, 18, 18, 12 };
+                case 'K': return new byte[] { 17, 18, 20, 24, 20, 18, 17 };
+                case 'L': return new byte[] { 16, 16, 16, 16, 16, 16, 31 };
+                case 'M': return new byte[] { 17, 27, 21, 21, 17, 17, 17 };
+                case 'N': return new byte[] { 17, 25, 21, 19, 17, 17, 17 };
+                case 'O': return new byte[] { 14, 17, 17, 17, 17, 17, 14 };
+                case 'P': return new byte[] { 30, 17, 17, 30, 16, 16, 16 };
+                case 'Q': return new byte[] { 14, 17, 17, 17, 21, 18, 13 };
+                case 'R': return new byte[] { 30, 17, 17, 30, 20, 18, 17 };
+                case 'S': return new byte[] { 15, 16, 16, 14,  1,  1, 30 };
+                case 'T': return new byte[] { 31,  4,  4,  4,  4,  4,  4 };
+                case 'U': return new byte[] { 17, 17, 17, 17, 17, 17, 14 };
+                case 'V': return new byte[] { 17, 17, 17, 17, 17, 10,  4 };
+                case 'W': return new byte[] { 17, 17, 17, 21, 21, 27, 17 };
+                case 'X': return new byte[] { 17, 17, 10,  4, 10, 17, 17 };
+                case 'Y': return new byte[] { 17, 17, 10,  4,  4,  4,  4 };
+                case 'Z': return new byte[] { 31,  1,  2,  4,  8, 16, 31 };
+                case '0': return new byte[] { 14, 17, 19, 21, 25, 17, 14 };
+                case '1': return new byte[] {  4, 12,  4,  4,  4,  4, 14 };
+                case '2': return new byte[] { 14, 17,  1,  6,  8, 16, 31 };
+                case '3': return new byte[] { 30,  1,  1, 14,  1,  1, 30 };
+                case '4': return new byte[] {  2,  6, 10, 18, 31,  2,  2 };
+                case '5': return new byte[] { 31, 16, 30,  1,  1, 17, 14 };
+                case '6': return new byte[] { 14, 16, 30, 17, 17, 17, 14 };
+                case '7': return new byte[] { 31,  1,  2,  4,  8,  8,  8 };
+                case '8': return new byte[] { 14, 17, 17, 14, 17, 17, 14 };
+                case '9': return new byte[] { 14, 17, 17, 15,  1,  2, 12 };
+                case '&': return new byte[] { 12, 18, 18, 12, 21, 18, 13 };
+                case '-': return new byte[] {  0,  0,  0, 31,  0,  0,  0 };
+                case '>': return new byte[] { 16,  8,  4,  2,  4,  8, 16 };
+                case ':': return new byte[] {  0,  4,  4,  0,  4,  4,  0 };
+                case '.': return new byte[] {  0,  0,  0,  0,  0,  6,  6 };
+                default:  return null;
+            }
+        }
+
+        private static Shader ResolveUnlitShader()
+        {
+            return Shader.Find("Universal Render Pipeline/Unlit") ?? Shader.Find("Unlit/Texture") ?? Shader.Find("Standard");
         }
 
         private void BuildSecurityDesk(Shader toon)
@@ -832,9 +1310,24 @@ namespace LetThemEat.Mall
                 CreatePrim(PrimitiveType.Cylinder, $"Donut_{d}", new Vector3(dx, 1.19f, dz), new Vector3(0.20f, 0.05f, 0.20f), frosting[d], toon, desk);
             }
 
-            // Chunky CRT Codex Terminal on left side of desk
+            // Chunky CRT CCTV Console Terminal on left side of desk (bound to live 2x2 quad feed!)
             CreateBox("CrtTerminalBody", new Vector3(-1.25f, 1.34f, 0.10f), new Vector3(0.86f, 0.64f, 0.72f), new Color(0.76f, 0.74f, 0.66f), toon, desk);
-            CreateBox("CrtTerminalScreen", new Vector3(-1.25f, 1.38f, -0.27f), new Vector3(0.66f, 0.44f, 0.04f), new Color(0.18f, 0.92f, 0.48f), toon, desk, 1.35f);
+            var deskScreen = GameObject.CreatePrimitive(PrimitiveType.Quad);
+            deskScreen.name = "CrtTerminalScreen";
+            deskScreen.transform.SetParent(desk, false);
+            deskScreen.transform.localPosition = new Vector3(-1.25f, 1.38f, -0.275f);
+            deskScreen.transform.localRotation = Quaternion.identity;
+            deskScreen.transform.localScale = new Vector3(0.68f, 0.48f, 1f);
+            Destroy(deskScreen.GetComponent<Collider>());
+            var deskScreenMat = new Material(ResolveUnlitShader());
+            if (_cctvQuadTexture != null)
+            {
+                if (deskScreenMat.HasProperty("_BaseMap")) deskScreenMat.SetTexture("_BaseMap", _cctvQuadTexture);
+                if (deskScreenMat.HasProperty("_MainTex")) deskScreenMat.SetTexture("_MainTex", _cctvQuadTexture);
+            }
+            deskScreenMat.color = Color.white;
+            if (deskScreenMat.HasProperty("_BaseColor")) deskScreenMat.SetColor("_BaseColor", Color.white);
+            deskScreen.GetComponent<MeshRenderer>().sharedMaterial = deskScreenMat;
             CreateBox("CrtKeyboard", new Vector3(-1.25f, 1.06f, -0.45f), new Vector3(0.82f, 0.08f, 0.30f), new Color(0.82f, 0.80f, 0.72f), toon, desk);
         }
 
@@ -1215,14 +1708,27 @@ namespace LetThemEat.Mall
                 Destroy(_p2PreviewCharData);
                 _p2PreviewCharData = null;
             }
-            for (int i = 0; i < CctvCount; i++)
+            for (int i = 0; i < CctvCamCount; i++)
             {
-                if (_cctvTextures[i] != null)
+                if (_cctvCamTextures[i] != null)
                 {
-                    Destroy(_cctvTextures[i]);
-                    _cctvTextures[i] = null;
+                    Destroy(_cctvCamTextures[i]);
+                    _cctvCamTextures[i] = null;
                 }
             }
+            if (_cctvQuadTexture != null)
+            {
+                Destroy(_cctvQuadTexture);
+                _cctvQuadTexture = null;
+            }
+            for (int i = 0; i < _signpostTextures.Count; i++)
+            {
+                if (_signpostTextures[i] != null)
+                {
+                    Destroy(_signpostTextures[i]);
+                }
+            }
+            _signpostTextures.Clear();
         }
     }
 }

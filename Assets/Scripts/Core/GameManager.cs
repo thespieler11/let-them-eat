@@ -153,9 +153,14 @@ namespace LetThemEat.Core
         private readonly Dictionary<WeaponId, Rarity> _weaponDisplayRarities = new Dictionary<WeaponId, Rarity>();
         private readonly Dictionary<ItemId, Rarity> _itemDisplayRarities = new Dictionary<ItemId, Rarity>();
 
+        // Spec 032: Live CCTV Monitor Modal & Run History Recording State
+        public int CctvSelectedCam { get; private set; } = 0; // 0 = 2x2 quad, 1..4 = single cam zoom
+        public bool IsCctvModalOpen => State == GameState.CharacterSelect && ActiveLobbyModal == LobbyStationKind.CctvMonitors;
+
         private Camera _mainCam;
         private bool _wasMountedOnSegway;
         private bool _liveMallReady;
+        private bool _recordedRunHistoryThisRun;
         private float _hitstopTimer;
         private float _lastDraftLuckBonus;
         private bool _lastDraftIsCrate;
@@ -461,6 +466,7 @@ namespace LetThemEat.Core
                 }
                 AdvanceShiftChallenge("beat_stage_4", 1);
                 RecordDailyShiftIfActive();
+                RecordCurrentRunToHistory(victory: true);
                 State = GameState.Victory;
                 AudioSynth.Instance?.PlayVictoryFanfare();
                 AudioSynth.Instance?.StopSegwayHum();
@@ -474,7 +480,7 @@ namespace LetThemEat.Core
             ExitDoorState = StageExitState.Unlocked;
             Mall?.SetStageExitDoorState(StageExitState.Unlocked);
             AudioSynth.Instance?.PlayStageExitUnlock();
-            ShowBanner($"STAGE {CurrentStageIndex} BOSS DEFEATED! STAGE EXIT UNLOCKED — [F] ENTER STAGE {CurrentStageIndex + 1}!", 5.0f);
+            ShowBanner($"STAGE {CurrentStageIndex} BOSS DEFEATED! STAGE EXIT UNLOCKED — {GetActionGlyph("interact")} ENTER STAGE {CurrentStageIndex + 1}!", 5.0f);
         }
 
         private void PrepareLiveMallForLobby()
@@ -694,8 +700,10 @@ namespace LetThemEat.Core
             SelectedCharacter = characterId;
             var ch = Database.GetCharacter(characterId);
             ActiveLobbyModal = LobbyStationKind.None;
+            CctvSelectedCam = 0;
             SettingsModalOpen = false;
             BanishModeActive = false;
+            _recordedRunHistoryThisRun = false;
             _hitstopTimer = 0f;
             LastRunWasDailyRecord = false;
             LastDailyScore = 0;
@@ -1018,16 +1026,27 @@ namespace LetThemEat.Core
                 : "STANDARD RANDOM MALL SEED");
         }
 
-        // --- Persisted Settings Controls (Spec 025) ---
+        // --- Persisted Settings Controls (Spec 025 + Spec 032 Accessibility & Steam Deck UX) ---
         public void ApplyPersistedSettingsToSystems()
         {
             if (Meta == null) return;
+            ControlInput.CurrentGlyphMode = Meta.InputGlyphMode;
             AudioSynth.Instance?.SetMusicEnabled(Meta.MusicEnabled);
             AudioSynth.Instance?.SetSfxEnabled(Meta.SfxEnabled);
             if (Player != null)
             {
                 Player.MouseSensitivityMult = Meta.MouseSensitivity;
                 Player.CameraDistanceMult = MetaProgression.GetCameraDistanceMultiplier(Meta.CameraDistance);
+                Player.ShakeScale = Meta.ShakeScale;
+                Player.HighContrastTelegraphs = Meta.HighContrastTelegraphs;
+            }
+            if (CoopPartner != null)
+            {
+                CoopPartner.HighContrastTelegraphs = Meta.HighContrastTelegraphs;
+            }
+            if (Horde != null)
+            {
+                Horde.HighContrastTelegraphs = Meta.HighContrastTelegraphs;
             }
         }
 
@@ -1077,6 +1096,63 @@ namespace LetThemEat.Core
             ApplyPersistedSettingsToSystems();
         }
 
+        public void SetShakeScale(float scale)
+        {
+            Meta?.SetShakeScale(scale, persist: true);
+            ApplyPersistedSettingsToSystems();
+        }
+
+        public void SetShowDamageNumbers(bool enabled)
+        {
+            Meta?.SetShowDamageNumbers(enabled, persist: true);
+            ApplyPersistedSettingsToSystems();
+        }
+
+        public void SetHighContrastTelegraphs(bool enabled)
+        {
+            Meta?.SetHighContrastTelegraphs(enabled, persist: true);
+            ApplyPersistedSettingsToSystems();
+        }
+
+        public void SetInputGlyphMode(string mode)
+        {
+            Meta?.SetInputGlyphMode(mode, persist: true);
+            ApplyPersistedSettingsToSystems();
+        }
+
+        public string GetActiveGlyphMode()
+        {
+            string setting = Meta != null ? Meta.InputGlyphMode : MetaProgression.GlyphModeAuto;
+            return ControlInput.ResolveActiveGlyphMode(setting);
+        }
+
+        public string GetActionGlyph(string action)
+        {
+            string setting = Meta != null ? Meta.InputGlyphMode : MetaProgression.GlyphModeAuto;
+            return ControlInput.GetActionGlyph(action, setting);
+        }
+
+        public void OpenCctvModal(int camIdx = 0)
+        {
+            SettingsModalOpen = false;
+            CctvSelectedCam = Mathf.Clamp(camIdx, 0, SecurityRoomLobby.CctvCamCount);
+            ActiveLobbyModal = LobbyStationKind.CctvMonitors;
+        }
+
+        public void CloseCctvModal()
+        {
+            if (ActiveLobbyModal == LobbyStationKind.CctvMonitors)
+            {
+                ActiveLobbyModal = LobbyStationKind.None;
+            }
+            CctvSelectedCam = 0;
+        }
+
+        public void SelectCctvCam(int camIdx)
+        {
+            CctvSelectedCam = Mathf.Clamp(camIdx, 0, SecurityRoomLobby.CctvCamCount);
+        }
+
         public void ResetAllSaveData()
         {
             Meta?.ResetSave(keepSettings: true);
@@ -1100,12 +1176,81 @@ namespace LetThemEat.Core
                 return;
             }
             SettingsModalOpen = false;
+            if (station == LobbyStationKind.CctvMonitors && ActiveLobbyModal != LobbyStationKind.CctvMonitors)
+            {
+                CctvSelectedCam = 0;
+            }
             ActiveLobbyModal = station;
         }
 
         public void CloseLobbyModal()
         {
             ActiveLobbyModal = LobbyStationKind.None;
+            CctvSelectedCam = 0;
+        }
+
+        private void RecordCurrentRunToHistory(bool victory)
+        {
+            if (_recordedRunHistoryThisRun || Meta == null || Stats == null) return;
+            _recordedRunHistoryThisRun = true;
+
+            string mode = Stats.IsDailyShift ? "DAILY" : (CoopEnabled ? "2P CO-OP" : "SOLO");
+            var ch = Stats.Character ?? (Database != null ? Database.GetCharacter(SelectedCharacter) : null);
+            var entry = new RunHistoryEntry
+            {
+                Id = $"run_{System.DateTime.UtcNow.Ticks}",
+                Timestamp = System.DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm"),
+                SurvivorId = ch != null ? ch.id : SelectedCharacter,
+                SurvivorName = ch != null ? ch.displayName : SelectedCharacter.ToString(),
+                Victory = victory,
+                StageReached = Mathf.Clamp(Stats.CurrentStageIndex, 1, 4),
+                TimeSec = Mathf.Max(Stats.TotalRunElapsedTime, Stats.ElapsedTime),
+                Kills = Stats.Kills,
+                MallBucksEarned = Mathf.Max(Stats.MallBucksEarned, _runBucks.TotalBucks),
+                Mode = mode,
+                ShiftTier = Mathf.Max(1, Stats.ShiftTier),
+                HackJobsCount = Stats.HackJobsForged,
+                Weapons = new List<RunHistoryLoadoutSlot>(RunStats.MaxWeaponSlots),
+                Items = new List<RunHistoryLoadoutSlot>(RunStats.MaxItemSlots)
+            };
+
+            if (Stats.Weapons != null)
+            {
+                for (int i = 0; i < Stats.Weapons.Count && i < RunStats.MaxWeaponSlots; i++)
+                {
+                    var w = Stats.Weapons[i];
+                    if (w == null || w.Data == null) continue;
+                    entry.Weapons.Add(new RunHistoryLoadoutSlot
+                    {
+                        Id = w.Data.id.ToString(),
+                        Name = w.ActiveName,
+                        Level = w.Level,
+                        Rarity = GetWeaponDisplayRarity(w.Data.id),
+                        IsHackJob = w.IsHackJob,
+                        IsWeapon = true
+                    });
+                }
+            }
+
+            if (Stats.EquippedItems != null)
+            {
+                for (int i = 0; i < Stats.EquippedItems.Count && i < RunStats.MaxItemSlots; i++)
+                {
+                    var it = Stats.EquippedItems[i];
+                    if (it == null || it.Data == null) continue;
+                    entry.Items.Add(new RunHistoryLoadoutSlot
+                    {
+                        Id = it.Data.id.ToString(),
+                        Name = it.Data.displayName,
+                        Level = it.Level,
+                        Rarity = GetItemDisplayRarity(it.Data.id, it.Data.rarity),
+                        IsHackJob = it.IsHackJob,
+                        IsWeapon = false
+                    });
+                }
+            }
+
+            Meta.RecordRunHistory(entry, persist: true);
         }
 
         public bool BuyStorefrontUpgrade(StorefrontId id)
@@ -1796,6 +1941,7 @@ namespace LetThemEat.Core
         private void WireCoopPartnerToSystems()
         {
             CoopPartnerController activePartner = (CoopEnabled && CoopPartner != null && CoopPartner.IsActive) ? CoopPartner : null;
+            if (activePartner != null && Meta != null) activePartner.HighContrastTelegraphs = Meta.HighContrastTelegraphs;
             if (Player != null) Player.CoopPartner = activePartner;
             Weapons?.SetCoopPartner(activePartner);
             Horde?.SetCoopPartner(activePartner);
@@ -1960,6 +2106,7 @@ namespace LetThemEat.Core
         private void TriggerGameOver()
         {
             RecordDailyShiftIfActive();
+            RecordCurrentRunToHistory(victory: false);
             State = GameState.GameOver;
             CoopDraftTimeRemaining = 0f;
             Meta?.Save();
@@ -2110,6 +2257,129 @@ namespace LetThemEat.Core
         public bool DebugOpenActiveFlashSale()
         {
             return MallEvents != null && MallEvents.OpenActiveFlashSale();
+        }
+
+        // --- Spec 032 Live 4-Cam CCTV, Corkboard Run History & Steam Deck Accessibility Debug Parity Helpers ---
+        public SteamPolishDebugState DebugGetSteamPolishState()
+        {
+            return new SteamPolishDebugState
+            {
+                CctvActiveCams = SecurityRoomLobby.CctvCamCount,
+                CctvFrameCount = Lobby != null ? Lobby.CctvFrameCount : 0,
+                CctvModalOpen = IsCctvModalOpen,
+                CctvSelectedCam = CctvSelectedCam,
+                RunHistoryCount = Meta != null ? Meta.RunHistory.Count : 0,
+                BestRun = Meta != null ? Meta.BestRun : default,
+                Settings = new SteamPolishSettingsState
+                {
+                    ShakeScale = Meta != null ? Meta.ShakeScale : 1.0f,
+                    ShowDamageNumbers = Meta == null || Meta.ShowDamageNumbers,
+                    HighContrastTelegraphs = Meta != null && Meta.HighContrastTelegraphs,
+                    InputGlyphMode = Meta != null ? Meta.InputGlyphMode : MetaProgression.GlyphModeAuto
+                },
+                ActiveGlyphMode = GetActiveGlyphMode(),
+                ControlRoomSignposts = Lobby != null ? Lobby.ControlRoomSignpostCount : 0
+            };
+        }
+
+        public SteamPolishDebugState DebugSetSteamSettings(float shakeScale, bool showDamageNumbers, bool highContrastTelegraphs, string inputGlyphMode)
+        {
+            if (Meta != null)
+            {
+                Meta.SetShakeScale(shakeScale, persist: false);
+                Meta.SetShowDamageNumbers(showDamageNumbers, persist: false);
+                Meta.SetHighContrastTelegraphs(highContrastTelegraphs, persist: false);
+                Meta.SetInputGlyphMode(inputGlyphMode, persist: true);
+            }
+            ApplyPersistedSettingsToSystems();
+            return DebugGetSteamPolishState();
+        }
+
+        public RunHistoryEntry DebugSeedSampleRunHistory()
+        {
+            var entry = new RunHistoryEntry
+            {
+                Id = $"sample_{System.DateTime.UtcNow.Ticks}",
+                Timestamp = System.DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm"),
+                SurvivorId = CharacterId.ChefBuck,
+                SurvivorName = "Chef Buck",
+                Victory = true,
+                StageReached = 4,
+                TimeSec = 1485f,
+                Kills = 642,
+                MallBucksEarned = 485,
+                Mode = DailyShiftActive ? "DAILY" : (CoopEnabled ? "2P CO-OP" : "SOLO"),
+                ShiftTier = Meta != null ? Meta.SelectedShiftTier : 1,
+                HackJobsCount = 2,
+                Weapons = new List<RunHistoryLoadoutSlot>
+                {
+                    new RunHistoryLoadoutSlot
+                    {
+                        Id = WeaponId.Shotgun.ToString(),
+                        Name = "Dragon's Breath Shotgun",
+                        Level = 7,
+                        Rarity = Rarity.OhWow,
+                        IsHackJob = true,
+                        IsWeapon = true
+                    },
+                    new RunHistoryLoadoutSlot
+                    {
+                        Id = WeaponId.Sniper.ToString(),
+                        Name = "Double Barrel Barrette",
+                        Level = 6,
+                        Rarity = Rarity.Nice,
+                        IsHackJob = true,
+                        IsWeapon = true
+                    }
+                },
+                Items = new List<RunHistoryLoadoutSlot>
+                {
+                    new RunHistoryLoadoutSlot
+                    {
+                        Id = ItemId.HunkySuit.ToString(),
+                        Name = "HUNKY SUIT",
+                        Level = 4,
+                        Rarity = Rarity.OhWow,
+                        IsHackJob = true,
+                        IsWeapon = false
+                    },
+                    new RunHistoryLoadoutSlot
+                    {
+                        Id = ItemId.EnergySlushie.ToString(),
+                        Name = "Energy Slushie",
+                        Level = 3,
+                        Rarity = Rarity.Good,
+                        IsHackJob = false,
+                        IsWeapon = false
+                    },
+                    new RunHistoryLoadoutSlot
+                    {
+                        Id = ItemId.VipMallPass.ToString(),
+                        Name = "VIP Mall Pass",
+                        Level = 2,
+                        Rarity = Rarity.Decent,
+                        IsHackJob = false,
+                        IsWeapon = false
+                    }
+                }
+            };
+            Meta?.RecordRunHistory(entry, persist: true);
+            return entry;
+        }
+
+        public void DebugOpenCctvModal(int camIdx = 0)
+        {
+            OpenCctvModal(camIdx);
+        }
+
+        public void DebugCloseCctvModal()
+        {
+            CloseCctvModal();
+        }
+
+        public void DebugSelectCctvCam(int camIdx)
+        {
+            SelectCctvCam(camIdx);
         }
 
         public SegwayDynamicsDebugState DebugGetSegwayDynamics()
@@ -2667,7 +2937,7 @@ namespace LetThemEat.Core
                     Player.SetDowned(true);
                     if (!CoopPartner.IsDowned)
                     {
-                        ShowBanner($"P1 DOWN! WALK OVER & PRESS [F]/[H] TO REVIVE — ${CurrentReviveCost}!", 4.2f);
+                        ShowBanner($"P1 DOWN! WALK OVER & PRESS {GetActionGlyph("interact")}/[H] TO REVIVE — ${CurrentReviveCost}!", 4.2f);
                     }
                 }
                 if (CoopPartner.CurrentHp <= 0f && !CoopPartner.IsDowned)
@@ -2675,7 +2945,7 @@ namespace LetThemEat.Core
                     CoopPartner.ForceDown();
                     if (!Player.IsDowned)
                     {
-                        ShowBanner($"P2 DOWN! WALK OVER & PRESS [F] TO REVIVE — ${CurrentReviveCost}!", 4.2f);
+                        ShowBanner($"P2 DOWN! WALK OVER & PRESS {GetActionGlyph("interact")} TO REVIVE — ${CurrentReviveCost}!", 4.2f);
                     }
                 }
                 if (Player.IsDowned && CoopPartner.IsDowned)

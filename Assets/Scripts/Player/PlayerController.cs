@@ -46,10 +46,15 @@ namespace LetThemEat.Player
         public string[] OccludedStoreIds { get; private set; } = System.Array.Empty<string>();
         public float InvulnTimer { get; private set; }
         public float ScreenShake { get; set; }
+        public float ShakeScale = 1.0f;
+        public bool HighContrastTelegraphs = false;
         public float MouseSensitivityMult = 1.0f;
         public float CameraDistanceMult = 1.0f;
         public CoopPartnerController CoopPartner { get; set; }
         public bool IsDowned { get; private set; }
+        private GameObject _p1DownedRingRoot;
+        private MeshRenderer _p1DownedRingOuter;
+        private MeshRenderer _p1DownedRingInner;
         public event System.Action<Vector3, Vector3> OnSlideStarted;
         public string LastFallDamageText { get; private set; } = "";
         public float LastFallDamageTimer { get; private set; }
@@ -207,6 +212,7 @@ namespace LetThemEat.Player
             _occludedStoreIdsBuf.Clear();
             InvulnTimer = 0f;
             IsDowned = false;
+            UpdateP1DownedRingVisual();
             IsGrounded = true;
             IsSliding = false;
             IsMountedOnSegway = false;
@@ -392,6 +398,7 @@ namespace LetThemEat.Player
             {
                 if (Stats != null) Stats.P1Downed = false;
             }
+            UpdateP1DownedRingVisual();
         }
 
         public void Revive(float hpFraction = 0.5f, float invulnSec = 2.5f)
@@ -404,6 +411,77 @@ namespace LetThemEat.Player
             IsDowned = false;
             InvulnTimer = Mathf.Max(InvulnTimer, invulnSec);
             Velocity = Vector3.zero;
+            UpdateP1DownedRingVisual();
+        }
+
+        private void EnsureP1DownedRing()
+        {
+            if (_p1DownedRingRoot != null) return;
+            Shader toon = ResolveToonShader();
+            _p1DownedRingRoot = new GameObject("P1DownedCoopRing");
+            _p1DownedRingRoot.transform.SetParent(transform, false);
+            _p1DownedRingRoot.transform.localPosition = Vector3.zero;
+
+            var outer = ProceduralOrganicMesh.CreatePart(
+                "OuterRing",
+                OrganicMeshKind.Cylinder,
+                _p1DownedRingRoot.transform,
+                new Vector3(0f, 0.032f, 0f),
+                new Vector3(2.25f, 0.025f, 2.25f),
+                CreateStyledMaterial(toon, new Color(1.00f, 0.24f, 0.28f), 1.6f),
+                Quaternion.identity,
+                castShadows: false);
+            _p1DownedRingOuter = outer.GetComponent<MeshRenderer>();
+
+            var inner = ProceduralOrganicMesh.CreatePart(
+                "InnerRing",
+                OrganicMeshKind.Cylinder,
+                _p1DownedRingRoot.transform,
+                new Vector3(0f, 0.044f, 0f),
+                new Vector3(1.55f, 0.020f, 1.55f),
+                CreateStyledMaterial(toon, new Color(1.00f, 0.84f, 0.20f), 1.4f),
+                Quaternion.identity,
+                castShadows: false);
+            _p1DownedRingInner = inner.GetComponent<MeshRenderer>();
+        }
+
+        private void UpdateP1DownedRingVisual()
+        {
+            if (!IsDowned)
+            {
+                if (_p1DownedRingRoot != null && _p1DownedRingRoot.activeSelf)
+                    _p1DownedRingRoot.SetActive(false);
+                return;
+            }
+
+            EnsureP1DownedRing();
+            if (!_p1DownedRingRoot.activeSelf) _p1DownedRingRoot.SetActive(true);
+
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 9.0f);
+            float scale = 1.0f + 0.14f * pulse;
+            _p1DownedRingRoot.transform.localScale = new Vector3(scale, 1f, scale);
+
+            Color outerCol = HighContrastTelegraphs
+                ? Color.Lerp(HighContrastTelegraphPalette.ElectricCyan, HighContrastTelegraphPalette.CanaryYellow, 0.35f * pulse)
+                : Color.Lerp(new Color(1.00f, 0.24f, 0.28f), new Color(1.00f, 0.82f, 0.20f), 0.35f * pulse);
+            Color innerCol = HighContrastTelegraphs
+                ? Color.Lerp(HighContrastTelegraphPalette.CanaryYellow, HighContrastTelegraphPalette.ElectricCyan, 0.35f * pulse)
+                : Color.Lerp(new Color(1.00f, 0.84f, 0.20f), Color.white, 0.25f * pulse);
+
+            if (_p1DownedRingOuter != null && _p1DownedRingOuter.sharedMaterial != null)
+            {
+                var mat = _p1DownedRingOuter.sharedMaterial;
+                mat.color = outerCol;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", outerCol);
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", outerCol * 1.9f);
+            }
+            if (_p1DownedRingInner != null && _p1DownedRingInner.sharedMaterial != null)
+            {
+                var mat = _p1DownedRingInner.sharedMaterial;
+                mat.color = innerCol;
+                if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", innerCol);
+                if (mat.HasProperty("_EmissionColor")) mat.SetColor("_EmissionColor", innerCol * 1.8f);
+            }
         }
 
         public static Shader ResolveToonShaderPublic() => ResolveToonShader();
@@ -1515,6 +1593,7 @@ namespace LetThemEat.Player
                         MuzzleFlashLight.enabled = false;
                     }
                 }
+                UpdateP1DownedRingVisual();
                 UpdateArticulatedSurvivorAnimation(dt, 0f);
                 UpdateDynamicCamera(dt, 0f);
                 return;
@@ -2333,10 +2412,13 @@ namespace LetThemEat.Player
                 }
             }
 
-            // Comfortable capped screen shake (<= 1.1 hard ceiling, gentle visual amplitude so rapid combat stays smooth!)
+            // Comfortable capped screen shake scaled by Steam Accessibility ShakeScale (0% = completely rock-steady!)
             if (ScreenShake > 1.1f) ScreenShake = 1.1f;
             if (ScreenShake > 0f) ScreenShake = Mathf.Max(0f, ScreenShake - safeDt * 3.4f);
-            Vector3 shakeOffset = UnityEngine.Random.insideUnitSphere * (ScreenShake * 0.22f);
+            float shakeMult = Mathf.Clamp01(ShakeScale);
+            Vector3 shakeOffset = shakeMult > 0.001f
+                ? UnityEngine.Random.insideUnitSphere * (ScreenShake * 0.22f * shakeMult)
+                : Vector3.zero;
             Vector3 finalCamPos = _camBasePos + shakeOffset;
             if (!onFloor2 && pos.y < 2.2f)
             {

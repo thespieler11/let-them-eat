@@ -70,6 +70,7 @@ namespace LetThemEat.Core
 
         public static bool HasFakeGamepad => _fakeGamepad.HasValue;
         public static bool HasFakeP2Gamepad => _fakeP2Gamepad.HasValue;
+        public static bool LastInputWasGamepad { get; private set; }
 
         private static FakeGamepadState? _fakeGamepad;
         private static FakeGamepadState _prevFakeGamepad;
@@ -78,6 +79,69 @@ namespace LetThemEat.Core
         private static Vector2 _prevMousePos;
         private static bool _hasPrevMousePos;
         private static int _lastPollFrame = -1;
+
+        public static string CurrentGlyphMode { get; set; } = MetaProgression.GlyphModeAuto;
+
+        public static string ResolveActiveGlyphMode(string settingMode = null)
+        {
+            string effective = string.IsNullOrEmpty(settingMode) ? CurrentGlyphMode : settingMode;
+            string norm = MetaProgression.NormalizeInputGlyphMode(effective);
+            if (norm == MetaProgression.GlyphModeGamepad) return MetaProgression.GlyphModeGamepad;
+            if (norm == MetaProgression.GlyphModeKbm) return MetaProgression.GlyphModeKbm;
+            return LastInputWasGamepad ? MetaProgression.GlyphModeGamepad : MetaProgression.GlyphModeKbm;
+        }
+
+        public static string GetActionGlyph(string action, string settingMode = null)
+        {
+            bool useGamepad = ResolveActiveGlyphMode(settingMode) == MetaProgression.GlyphModeGamepad;
+            string key = string.IsNullOrEmpty(action) ? "" : action.Trim().ToLowerInvariant();
+            switch (key)
+            {
+                case "interact":
+                case "f":
+                    return useGamepad ? "[X]" : "[F]";
+                case "hop":
+                case "jump":
+                case "space":
+                    return useGamepad ? "[A]" : "[SPACE]";
+                case "slide":
+                case "shift":
+                    return useGamepad ? "[B]" : "[SHIFT]";
+                case "reroll":
+                case "r":
+                    return useGamepad ? "[Y]" : "[R]";
+                case "banish":
+                case "b":
+                    return useGamepad ? "[RB]" : "[B]";
+                case "e":
+                case "cam_left":
+                case "q":
+                    return useGamepad ? "[LB]" : (key == "q" ? "[Q]" : "[E]");
+                case "cam_right":
+                    return useGamepad ? "[RB]" : "[E]";
+                case "pause":
+                case "esc":
+                case "back":
+                    return useGamepad ? "[MENU]" : "[ESC]";
+                case "aim":
+                case "t":
+                    return useGamepad ? "[VIEW]" : "[T]";
+                case "autofire":
+                case "y":
+                    return useGamepad ? "[Y]" : "[Y]";
+                case "music":
+                case "m":
+                    return useGamepad ? "[M]" : "[M]";
+                case "coop":
+                case "f2":
+                    return useGamepad ? "[P2 A]" : "[F2]";
+                case "move":
+                case "wasd":
+                    return useGamepad ? "LS" : "WASD";
+                default:
+                    return useGamepad ? "[X]" : "[F]";
+            }
+        }
 
 #if !(ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER)
         // Cached axis probes so missing legacy InputManager axes are only caught once (zero per-frame exception cost)
@@ -259,10 +323,16 @@ namespace LetThemEat.Core
             MouseDeltaY = mouseDeltaY;
             MouseMoved = mouseMoved;
 
+            bool anyKbmThisFrame = anyWasd || ArrowAiming || mouseFire || mouseRight || mouseMoved ||
+                                   hopDown || slideHeld || interactDown || toggleModeDown || toggleAutoFireDown ||
+                                   pauseDown || draft1 || draft2 || draft3 || draftReroll || draftBanish ||
+                                   toggleMusic || toggleCoop || Mathf.Abs(camRot) > 0.01f;
+
             // --- P1 Gamepad (Fake override -> New Input System -> Legacy Input Manager fallback) ---
             Vector2 gpLeft = Vector2.zero;
             Vector2 gpRight = Vector2.zero;
             float gpRT = 0f;
+            bool gpBtnThisFrame = false;
 
             // --- P2 Gamepad (Gamepad #2, or single Gamepad when RouteSingleGamepadToP2 is true in 2P Co-op) ---
             Vector2 p2GpLeft = Vector2.zero;
@@ -276,14 +346,19 @@ namespace LetThemEat.Core
                 gpRight = fg.RightStick;
                 gpRT = Mathf.Clamp01(fg.RightTrigger);
 
-                if (fg.ButtonA && !_prevFakeGamepad.ButtonA) hopDown = true;
-                if (fg.ButtonB) slideHeld = true;
-                if (fg.ButtonX && !_prevFakeGamepad.ButtonX) interactDown = true;
-                if (fg.ButtonY && !_prevFakeGamepad.ButtonY) toggleAutoFireDown = true;
-                if (fg.ButtonBack && !_prevFakeGamepad.ButtonBack) toggleModeDown = true;
-                if (fg.ButtonStart && !_prevFakeGamepad.ButtonStart) pauseDown = true;
-                if (fg.LeftBumper) camRot -= 1f;
-                if (fg.RightBumper) camRot += 1f;
+                if (fg.ButtonA && !_prevFakeGamepad.ButtonA) { hopDown = true; gpBtnThisFrame = true; }
+                if (fg.ButtonB) { slideHeld = true; gpBtnThisFrame = true; }
+                if (fg.ButtonX && !_prevFakeGamepad.ButtonX) { interactDown = true; gpBtnThisFrame = true; }
+                if (fg.ButtonY && !_prevFakeGamepad.ButtonY) { toggleAutoFireDown = true; draftReroll = true; gpBtnThisFrame = true; }
+                if (fg.ButtonBack && !_prevFakeGamepad.ButtonBack) { toggleModeDown = true; gpBtnThisFrame = true; }
+                if (fg.ButtonStart && !_prevFakeGamepad.ButtonStart) { pauseDown = true; gpBtnThisFrame = true; }
+                if (fg.LeftBumper) { camRot -= 1f; gpBtnThisFrame = true; }
+                if (fg.RightBumper)
+                {
+                    camRot += 1f;
+                    gpBtnThisFrame = true;
+                    if (!_prevFakeGamepad.RightBumper) draftBanish = true;
+                }
 
                 _prevFakeGamepad = fg;
             }
@@ -311,16 +386,19 @@ namespace LetThemEat.Core
                     gpRight = p1Pad.rightStick.ReadValue();
                     gpRT = p1Pad.rightTrigger.ReadValue();
 
-                    if (p1Pad.buttonSouth.wasPressedThisFrame) hopDown = true;
-                    if (p1Pad.buttonEast.isPressed) slideHeld = true;
-                    if (p1Pad.buttonWest.wasPressedThisFrame) interactDown = true;
-                    if (p1Pad.buttonNorth.wasPressedThisFrame) toggleAutoFireDown = true;
-                    if (p1Pad.selectButton.wasPressedThisFrame) toggleModeDown = true;
-                    if (p1Pad.startButton.wasPressedThisFrame) pauseDown = true;
-                    if (p1Pad.leftShoulder.isPressed) camRot -= 1f;
-                    if (p1Pad.rightShoulder.isPressed) camRot += 1f;
+                    if (p1Pad.buttonSouth.wasPressedThisFrame) { hopDown = true; gpBtnThisFrame = true; }
+                    if (p1Pad.buttonEast.isPressed) { slideHeld = true; gpBtnThisFrame = true; }
+                    if (p1Pad.buttonWest.wasPressedThisFrame) { interactDown = true; gpBtnThisFrame = true; }
+                    if (p1Pad.buttonNorth.wasPressedThisFrame) { toggleAutoFireDown = true; draftReroll = true; gpBtnThisFrame = true; }
+                    if (p1Pad.selectButton.wasPressedThisFrame) { toggleModeDown = true; gpBtnThisFrame = true; }
+                    if (p1Pad.startButton.wasPressedThisFrame) { pauseDown = true; gpBtnThisFrame = true; }
+                    if (p1Pad.leftShoulder.isPressed) { camRot -= 1f; gpBtnThisFrame = true; }
+                    if (p1Pad.rightShoulder.isPressed) { camRot += 1f; gpBtnThisFrame = true; }
+                    if (p1Pad.rightShoulder.wasPressedThisFrame) { draftBanish = true; gpBtnThisFrame = true; }
                 }
 #else
+                bool preHop = hopDown, preSlide = slideHeld, preInt = interactDown, preMode = toggleModeDown, preAuto = toggleAutoFireDown, prePause = pauseDown;
+                float preCam = camRot;
                 PollLegacyGamepad(
                     anyWasd,
                     ArrowAiming,
@@ -333,7 +411,15 @@ namespace LetThemEat.Core
                     ref interactDown,
                     ref toggleModeDown,
                     ref toggleAutoFireDown,
-                    ref pauseDown);
+                    ref pauseDown,
+                    ref draftReroll,
+                    ref draftBanish);
+                if (hopDown != preHop || slideHeld != preSlide || interactDown != preInt ||
+                    toggleModeDown != preMode || toggleAutoFireDown != preAuto || pauseDown != prePause ||
+                    Mathf.Abs(camRot - preCam) > 0.01f)
+                {
+                    gpBtnThisFrame = true;
+                }
 #endif
             }
 
@@ -398,6 +484,16 @@ namespace LetThemEat.Core
             bool rsDeflected = gpRight.magnitude >= deadzone;
             if (!rsDeflected) gpRight = Vector2.zero;
 
+            bool anyGamepadThisFrame = gpBtnThisFrame || gpLeft.sqrMagnitude > 0.01f || rsDeflected || gpRT > trigThresh;
+            if (anyGamepadThisFrame)
+            {
+                LastInputWasGamepad = true;
+            }
+            else if (anyKbmThisFrame)
+            {
+                LastInputWasGamepad = false;
+            }
+
             Vector2 combinedMove = new Vector2(kbMoveX, kbMoveY) + gpLeft;
             if (combinedMove.sqrMagnitude > 1f) combinedMove.Normalize();
 
@@ -454,15 +550,18 @@ namespace LetThemEat.Core
             ref bool interactDown,
             ref bool toggleModeDown,
             ref bool toggleAutoFireDown,
-            ref bool pauseDown)
+            ref bool pauseDown,
+            ref bool draftReroll,
+            ref bool draftBanish)
         {
             // Buttons (standard Xbox mapping in Unity legacy Input Manager — never throws)
             if (Input.GetKeyDown(KeyCode.Joystick1Button0)) hopDown = true;            // A
             if (Input.GetKey(KeyCode.Joystick1Button1)) slideHeld = true;              // B
             if (Input.GetKeyDown(KeyCode.Joystick1Button2)) interactDown = true;       // X
-            if (Input.GetKeyDown(KeyCode.Joystick1Button3)) toggleAutoFireDown = true; // Y
+            if (Input.GetKeyDown(KeyCode.Joystick1Button3)) { toggleAutoFireDown = true; draftReroll = true; } // Y
             if (Input.GetKey(KeyCode.Joystick1Button4)) camRot -= 1f;                  // LB
             if (Input.GetKey(KeyCode.Joystick1Button5)) camRot += 1f;                  // RB
+            if (Input.GetKeyDown(KeyCode.Joystick1Button5)) draftBanish = true;        // RB tap
             if (Input.GetKeyDown(KeyCode.Joystick1Button6)) toggleModeDown = true;     // Back/View
             if (Input.GetKeyDown(KeyCode.Joystick1Button7)) pauseDown = true;          // Start
 

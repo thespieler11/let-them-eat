@@ -349,11 +349,11 @@ namespace LetThemEat.Vehicles
             RefreshNearestMountable();
             if (MountedSegway != null)
             {
-                InteractPrompt = "[F] Park Segway";
+                InteractPrompt = $"{ControlInput.GetActionGlyph("interact")} Park Segway";
             }
             else if (NearestMountableSegway != null)
             {
-                InteractPrompt = $"[F] Ride Segway ({Mathf.RoundToInt(NearestMountableSegway.BatteryPercent)}%)";
+                InteractPrompt = $"{ControlInput.GetActionGlyph("interact")} Ride Segway ({Mathf.RoundToInt(NearestMountableSegway.BatteryPercent)}%)";
             }
             else
             {

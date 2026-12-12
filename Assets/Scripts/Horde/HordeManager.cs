@@ -278,6 +278,7 @@ namespace LetThemEat.Horde
         public int ActiveBossTelegraphsCount { get; private set; }
         public int ActiveGreasePoolsCount { get; private set; }
         public int ActiveRollingCartsCount { get; private set; }
+        public bool HighContrastTelegraphs { get; set; }
         public int DoorsBreached { get; private set; }
         public int NearestClosedDoorIndex { get; private set; } = -1;
         public bool IsUsingCC0ZombieModels { get; private set; }
@@ -1232,7 +1233,7 @@ namespace LetThemEat.Horde
                 {
                     _doorHintCooldown = 8.0f;
                     var nearDoor = _mall.GlassDoors[NearestClosedDoorIndex];
-                    OnAnnouncement?.Invoke($"[F] OPEN {nearDoor.DoorName} — UNLEASH HORDE (+25% XP, +15% LUCK, CRATE!)");
+                    OnAnnouncement?.Invoke($"{ControlInput.GetActionGlyph("interact")} OPEN {nearDoor.DoorName} — UNLEASH HORDE (+25% XP, +15% LUCK, CRATE!)");
                 }
 
                 if (!interactConsumed && ControlInput.InteractDown)
@@ -4601,7 +4602,8 @@ namespace LetThemEat.Horde
                         telegraphActive,
                         pulse,
                         PushOrganicPart,
-                        PushBevelPart);
+                        PushBevelPart,
+                        HighContrastTelegraphs);
                 }
             }
             else if (archetype == ZombieArchetype.FryerBrute)
@@ -4618,7 +4620,8 @@ namespace LetThemEat.Horde
                     telegraphActive,
                     pulse,
                     PushOrganicPart,
-                    PushBevelPart);
+                    PushBevelPart,
+                    HighContrastTelegraphs);
             }
             else if (archetype == ZombieArchetype.RiotCop)
             {
@@ -4730,15 +4733,24 @@ namespace LetThemEat.Horde
                     z.ShieldIntact,
                     z.TelegraphTimer > 0f);
 
-                // Render readable comic ground telegraphs for CartPusher (amber lane arrow) & FryerBrute (3.0u amber ring)!
+                // Render readable comic ground telegraphs for CartPusher (lunge lane) & FryerBrute (3.0u grease windup ring)!
                 if (z.TelegraphTimer > 0f)
                 {
                     float u = 1f - Mathf.Clamp01(z.TelegraphTimer / Mathf.Max(0.05f, z.TelegraphMax));
                     float warnFlash = 0.5f + 0.5f * Mathf.Sin(Time.time * 22f);
-                    Color warnCol = Color.Lerp(new Color(1.00f, 0.58f, 0.06f, 0.92f), new Color(1.00f, 0.92f, 0.22f, 0.98f), warnFlash);
+                    Color warnCol = ZombieController.ResolveTelegraphOuterColor(
+                        HighContrastTelegraphs,
+                        new Color(1.00f, 0.58f, 0.06f, 0.92f),
+                        new Color(1.00f, 0.92f, 0.22f, 0.98f),
+                        warnFlash);
+                    Color innerWarnCol = ZombieController.ResolveTelegraphInnerColor(
+                        HighContrastTelegraphs,
+                        new Color(1.00f, 0.42f, 0.04f, 0.85f),
+                        new Color(1.00f, 0.72f, 0.14f, 0.92f),
+                        u);
                     if (z.Archetype == ZombieArchetype.CartPusher)
                     {
-                        // Pulsing amber-gold lane arrow segments ahead of the shopping cart!
+                        // Pulsing lane arrow segments ahead of the shopping cart (double-stroked Cyan/Yellow in High-Contrast mode!)
                         Vector3 lDir = z.TelegraphDir.sqrMagnitude > 0.01f ? z.TelegraphDir.normalized : z.FacingDir;
                         Quaternion lRot = Quaternion.Euler(0f, Mathf.Atan2(lDir.x, lDir.z) * Mathf.Rad2Deg, 0f);
                         for (int seg = 0; seg < 4; seg++)
@@ -4747,7 +4759,15 @@ namespace LetThemEat.Horde
                             Vector3 segPos = z.Position + lDir * dAlong + Vector3.up * 0.08f;
                             float segW = seg == 3 ? 1.55f : 0.95f;
                             float segL = seg == 3 ? 1.45f : 1.75f;
-                            PushBevelPart(BevelStyle.Tight, Matrix4x4.TRS(segPos, lRot, new Vector3(segW, 0.05f, segL)), warnCol);
+                            if (HighContrastTelegraphs)
+                            {
+                                PushBevelPart(BevelStyle.Tight, Matrix4x4.TRS(segPos, lRot, new Vector3(segW + 0.34f, 0.045f, segL + 0.26f)), HighContrastTelegraphPalette.ElectricCyan);
+                                PushBevelPart(BevelStyle.Tight, Matrix4x4.TRS(segPos + Vector3.up * 0.025f, lRot, new Vector3(segW * 0.78f, 0.055f, segL * 0.80f)), HighContrastTelegraphPalette.CanaryYellow);
+                            }
+                            else
+                            {
+                                PushBevelPart(BevelStyle.Tight, Matrix4x4.TRS(segPos, lRot, new Vector3(segW, 0.05f, segL)), warnCol);
+                            }
                         }
                     }
                     else if (z.Archetype == ZombieArchetype.FryerBrute && _auraRingMesh != null && _mastermindAuraMat != null && _telegraphOuterMpb != null && _telegraphInnerMpb != null)
@@ -4755,12 +4775,12 @@ namespace LetThemEat.Horde
                         float rMax = ZombieController.GreasePoolRadius;
                         _telegraphOuterMpb.SetColor("_BaseColor", warnCol);
                         _telegraphOuterMpb.SetColor("_Color", warnCol);
-                        Graphics.DrawMesh(_auraRingMesh, Matrix4x4.TRS(new Vector3(z.Position.x, z.Position.y + 0.07f, z.Position.z), Quaternion.identity, new Vector3(rMax, 1.2f, rMax)), _mastermindAuraMat, 0, null, 0, _telegraphOuterMpb);
+                        Graphics.DrawMesh(_auraRingMesh, Matrix4x4.TRS(new Vector3(z.Position.x, z.Position.y + 0.07f, z.Position.z), Quaternion.identity, new Vector3(rMax, 1.25f, rMax)), _mastermindAuraMat, 0, null, 0, _telegraphOuterMpb);
 
                         float rInner = Mathf.Lerp(0.6f, rMax, u);
-                        _telegraphInnerMpb.SetColor("_BaseColor", new Color(1.00f, 0.42f, 0.04f, 0.85f));
-                        _telegraphInnerMpb.SetColor("_Color", new Color(1.00f, 0.42f, 0.04f, 0.85f));
-                        Graphics.DrawMesh(_auraRingMesh, Matrix4x4.TRS(new Vector3(z.Position.x, z.Position.y + 0.09f, z.Position.z), Quaternion.identity, new Vector3(rInner, 1.0f, rInner)), _mastermindAuraMat, 0, null, 0, _telegraphInnerMpb);
+                        _telegraphInnerMpb.SetColor("_BaseColor", innerWarnCol);
+                        _telegraphInnerMpb.SetColor("_Color", innerWarnCol);
+                        Graphics.DrawMesh(_auraRingMesh, Matrix4x4.TRS(new Vector3(z.Position.x, z.Position.y + 0.09f, z.Position.z), Quaternion.identity, new Vector3(rInner, 1.05f, rInner)), _mastermindAuraMat, 0, null, 0, _telegraphInnerMpb);
                     }
                 }
             }
@@ -4784,7 +4804,8 @@ namespace LetThemEat.Horde
                     !rc.IsDecoupledTumble,
                     pulse,
                     PushOrganicPart,
-                    PushBevelPart);
+                    PushBevelPart,
+                    HighContrastTelegraphs);
             }
 
             // Render packed banging hordes visibly pressing & slamming across all 4 full-width Glass Doors
@@ -5036,16 +5057,27 @@ namespace LetThemEat.Horde
                     // Telegraph blast radius ring on floor
                     if (_auraRingMesh != null && _mastermindAuraMat != null)
                     {
-                        _mastermindAuraMat.color = new Color(1.00f, 0.24f, 0.16f, 0.85f);
-                        if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", new Color(1.00f, 0.24f, 0.16f, 0.85f));
+                        Color bombCol = HighContrastTelegraphs
+                            ? HighContrastTelegraphPalette.ElectricCyan
+                            : new Color(1.00f, 0.24f, 0.16f, 0.85f);
+                        _mastermindAuraMat.color = bombCol;
+                        if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", bombCol);
                         Matrix4x4 rMtx = Matrix4x4.TRS(new Vector3(h.Position.x, h.Position.y + 0.06f, h.Position.z), Quaternion.identity, new Vector3(h.MaxRadius, 1f, h.MaxRadius));
                         Graphics.DrawMesh(_auraRingMesh, rMtx, _mastermindAuraMat, 0);
+                        if (HighContrastTelegraphs)
+                        {
+                            _mastermindAuraMat.color = HighContrastTelegraphPalette.CanaryYellow;
+                            if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", HighContrastTelegraphPalette.CanaryYellow);
+                            Matrix4x4 rInnerMtx = Matrix4x4.TRS(new Vector3(h.Position.x, h.Position.y + 0.08f, h.Position.z), Quaternion.identity, new Vector3(h.MaxRadius * 0.92f, 1f, h.MaxRadius * 0.92f));
+                            Graphics.DrawMesh(_auraRingMesh, rInnerMtx, _mastermindAuraMat, 0);
+                        }
                     }
                 }
                 else if (_auraRingMesh != null && _mastermindAuraMat != null)
                 {
-                    _mastermindAuraMat.color = h.Color;
-                    if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", h.Color);
+                    Color waveCol = HighContrastTelegraphs ? HighContrastTelegraphPalette.ElectricCyan : h.Color;
+                    _mastermindAuraMat.color = waveCol;
+                    if (_mastermindAuraMat.HasProperty("_BaseColor")) _mastermindAuraMat.SetColor("_BaseColor", waveCol);
                     Matrix4x4 rMtx = Matrix4x4.TRS(new Vector3(h.Position.x, h.Position.y + 0.08f, h.Position.z), Quaternion.identity, new Vector3(h.Radius, 1f, h.Radius));
                     Graphics.DrawMesh(_auraRingMesh, rMtx, _mastermindAuraMat, 0);
                 }
@@ -5057,7 +5089,7 @@ namespace LetThemEat.Horde
                 Graphics.RenderMeshInstanced(rpHaz, _cubeMesh, 0, _hazardCubeMatrices, giftBatch);
             }
 
-            // Render pulsing crimson-gold Stage Boss Attack Telegraph Danger Rings (~0.85s windup warning — Spec 029!)
+            // Render pulsing Stage Boss Attack Telegraph Danger Rings (~0.85s windup warning — Spec 029 + Spec 032 High-Contrast!)
             if (_auraRingMesh != null && _mastermindAuraMat != null && _telegraphOuterMpb != null && _telegraphInnerMpb != null)
             {
                 for (int i = 0; i < MaxBossTelegraphs; i++)
@@ -5066,8 +5098,16 @@ namespace LetThemEat.Horde
                     ref var tg = ref _bossTelegraphs[i];
                     float u = Mathf.Clamp01(tg.Age / Mathf.Max(0.05f, tg.Duration));
                     float flash = 0.5f + 0.5f * Mathf.Sin(Time.time * (14f + u * 26f));
-                    Color outerCol = Color.Lerp(new Color(1.00f, 0.10f, 0.10f, 0.94f), new Color(1.00f, 0.84f, 0.16f, 0.98f), flash);
-                    Color innerCol = Color.Lerp(new Color(1.00f, 0.78f, 0.12f, 0.82f), new Color(1.00f, 0.22f, 0.10f, 0.94f), u);
+                    Color outerCol = ZombieController.ResolveTelegraphOuterColor(
+                        HighContrastTelegraphs,
+                        new Color(1.00f, 0.10f, 0.10f, 0.94f),
+                        new Color(1.00f, 0.84f, 0.16f, 0.98f),
+                        flash);
+                    Color innerCol = ZombieController.ResolveTelegraphInnerColor(
+                        HighContrastTelegraphs,
+                        new Color(1.00f, 0.78f, 0.12f, 0.82f),
+                        new Color(1.00f, 0.22f, 0.10f, 0.94f),
+                        u);
 
                     _telegraphOuterMpb.SetColor("_BaseColor", outerCol);
                     _telegraphOuterMpb.SetColor("_Color", outerCol);
@@ -5076,6 +5116,18 @@ namespace LetThemEat.Horde
                         Quaternion.Euler(0f, Time.time * 45f, 0f),
                         new Vector3(tg.MaxRadius, 1.35f, tg.MaxRadius));
                     Graphics.DrawMesh(_auraRingMesh, outerMtx, _mastermindAuraMat, 0, null, 0, _telegraphOuterMpb);
+
+                    if (HighContrastTelegraphs)
+                    {
+                        // Double-stroked Canary Yellow inner accent ring paired with Electric Cyan outer ring!
+                        _telegraphInnerMpb.SetColor("_BaseColor", HighContrastTelegraphPalette.CanaryYellow);
+                        _telegraphInnerMpb.SetColor("_Color", HighContrastTelegraphPalette.CanaryYellow);
+                        Matrix4x4 rimMtx = Matrix4x4.TRS(
+                            new Vector3(tg.Position.x, tg.Position.y + 0.08f, tg.Position.z),
+                            Quaternion.Euler(0f, -Time.time * 45f, 0f),
+                            new Vector3(tg.MaxRadius * 0.93f, 1.25f, tg.MaxRadius * 0.93f));
+                        Graphics.DrawMesh(_auraRingMesh, rimMtx, _mastermindAuraMat, 0, null, 0, _telegraphInnerMpb);
+                    }
 
                     float chargeR = Mathf.Lerp(Mathf.Max(0.9f, tg.MaxRadius * 0.16f), tg.MaxRadius, u);
                     _telegraphInnerMpb.SetColor("_BaseColor", innerCol);
@@ -5149,7 +5201,7 @@ namespace LetThemEat.Horde
                 Graphics.RenderMeshInstanced(rpAcc, _bevelTightMesh, 0, _accMatrices, accBatch);
             }
 
-            // Spec 031: Render temporary glossy bubbling Sizzling Fryer Grease Pools (3.0u radius, 5.5s lifetime, max 8 active)
+            // Spec 031 + Spec 032: Render temporary glossy bubbling Sizzling Fryer Grease Pools (w/ Electric Cyan + Canary Yellow outline when HighContrastTelegraphs!)
             int greaseBatch = 0;
             for (int i = 0; i < MaxGreasePools && greaseBatch + 4 <= _greaseMatrices.Length; i++)
             {
@@ -5183,6 +5235,19 @@ namespace LetThemEat.Horde
                     Vector3 bPos = gp.Position + new Vector3(Mathf.Cos(bAng) * bDist, 0.03f + bPhase * 0.04f, Mathf.Sin(bAng) * bDist);
                     _greaseMatrices[greaseBatch] = Matrix4x4.TRS(bPos, Quaternion.identity, new Vector3(bDia, 0.06f * fadeScale, bDia));
                     _greaseColors[greaseBatch++] = new Color(1.00f, 0.92f, 0.46f, 0.95f);
+                }
+
+                // High-contrast colorblind double-stroked outline around active sizzling grease hazard!
+                if (HighContrastTelegraphs && _auraRingMesh != null && _mastermindAuraMat != null && _telegraphOuterMpb != null && _telegraphInnerMpb != null)
+                {
+                    float gRad = gp.Radius * spawnScale * fadeScale;
+                    _telegraphOuterMpb.SetColor("_BaseColor", HighContrastTelegraphPalette.ElectricCyan);
+                    _telegraphOuterMpb.SetColor("_Color", HighContrastTelegraphPalette.ElectricCyan);
+                    Graphics.DrawMesh(_auraRingMesh, Matrix4x4.TRS(gp.Position + Vector3.up * 0.06f, Quaternion.identity, new Vector3(gRad, 1.15f, gRad)), _mastermindAuraMat, 0, null, 0, _telegraphOuterMpb);
+
+                    _telegraphInnerMpb.SetColor("_BaseColor", HighContrastTelegraphPalette.CanaryYellow);
+                    _telegraphInnerMpb.SetColor("_Color", HighContrastTelegraphPalette.CanaryYellow);
+                    Graphics.DrawMesh(_auraRingMesh, Matrix4x4.TRS(gp.Position + Vector3.up * 0.08f, Quaternion.identity, new Vector3(gRad * 0.92f, 1.0f, gRad * 0.92f)), _mastermindAuraMat, 0, null, 0, _telegraphInnerMpb);
                 }
             }
             if (greaseBatch > 0 && _splatMesh != null && _greaseMpb != null)
