@@ -685,6 +685,32 @@ Makes the procedurally generated mall the undeniable visual centerpiece across a
 
 ---
 
+## Wave I — 4 Iconic Sculpted Stage Bosses, Signature HackJob VFX Polish, Unity 6 Sanity Test Suite & Steam Release Kit (`HANDOFFS/034`, Shipped in `T-037` + `T-004`)
+Elevates Stage Boss silhouettes, earned HackJob visual payoffs, automated Unity 6 release verification, and Steam launch documentation across both **Unity 6 (`Assets/Editor/BalanceSanityTests.cs`, `Horde/ZombieController.cs`, `UI/GameHUD.cs`, `Core/AudioSynth.cs`, `Core/GameManager.cs`, `Data/GameData.cs`)** and **WebGL2 (`WebPrototype/index.html`)**:
+
+- **1. Four Iconic Sculpted Stage Boss Silhouettes & `1.6s` Non-Blocking Comic Boss Intro Splash:**
+  - Every Stage Exit Boss uses a bespoke sculpted organic non-blocky silhouette (clean `Ry * Rz * Rx` Euler orientation, real-time soft shadows, reactive hit-flash & blood), paired with a deep brass boss-horn synth cue (`AudioSynth.PlayBossHorn()` / `SFX.bossHorn`) and a tilted thick-ink **`1.6s` non-blocking Comic Boss Intro Strip** (z-index safely below modals, strictly zero banned slogans!):
+    1. **Stage 1 — `THE MALL MANAGER` (*`"NO REFUNDS!"`*):** Broad-shouldered chunky maroon blazer + white dress shirt, oversized golden tie & gleaming `"MANAGER"` name badge, spiky sculpted toupee, and a chunky chrome-and-red bullhorn megaphone gripped in right hand.
+    2. **Stage 2 — `BLACK FRIDAY MEGA-SANTA` (*`"DOORBUSTER!"`*):** Plush crimson velvet Santa coat with fluffy white fur trim & wide black-and-gold buckled belt, pointed red-and-white Santa hat with pom-pom, big sculpted white beard, and a bulging burlap bargain-bin gift sack slung over one shoulder.
+    3. **Stage 3 — `MAINTENANCE COLOSSUS` (*`"CLEANUP ON ALL AISLES!"`*):** Towering bright-yellow chunky industrial hazmat jumpsuit with dark hazard stripes, round respirator mask & dome hard-hat with amber headlamp, rusted cylindrical boiler tank strapped to its back, and a massive red-handled pipe wrench held aloft.
+    4. **Stage 4 — `THE SHIFT WARDEN` (*`"OVERTIME FOREVER!"`*):** Imposing dark-charcoal armored executive security trenchcoat with gold epaulettes, rounded riot helmet with glowing amber tactical visor, crimson lanyard keycard on chest, and twin crackling electric-blue stun batons in both hands.
+- **2. Seven Signature HackJob Projectile & Companion VFX Upgrades:**
+  - **Dragon's Breath Shotgun:** Bright golden-orange flame pellet cone with glowing trailing cinder sparks & brief floor scorch shimmer.
+  - **Pistol +PP:** Oversized pulsing magma-orange plasma-fireballs trailing tiny rising dark-smoke rings.
+  - **Double Barrel Barrette:** Crisp twin-alternating heavy brass-gold piercing rail tracer streaks with bright twin muzzle flashes.
+  - **Metal of Honor:** Chunky olive-green grenade arcs bursting into **spinning metallic silver shuriken stars** fanning outward with metallic glints.
+  - **Horde Hoover:** Translucent swirling blue-and-orange **vortex suction ribbons** spiraling inward toward the nozzle while roasting pulled zombies.
+  - **NanoTech:** Orbiting glowing cyan-teal **hexagonal energy shield segments** rotating around the player and flaring bright electric-cyan on contact shock.
+  - **GOD'S GIFT:** Extra-cute chunky sculpted **crawling pistol baby** wearing a vivid red cap (`Red Hat`), chubby animated crawling arms/legs, tiny oversized silver pistol, and tiny white comic muzzle puffs.
+- **3. Unity 6 Automated Balance, Rule & Shader Sanity Suite (`Assets/Editor/BalanceSanityTests.cs`, Completes `T-004`):**
+  - Wrapped cleanly in `#if UNITY_EDITOR` for zero-dependency execution via **`[MenuItem("Let Them Eat/Run Balance & Rule Sanity Suite")]`** AND conditionally under `#if UNITY_INCLUDE_TESTS` (`NUnit.Framework` `[Test]`) for Unity Test Runner EditMode tests, programmatically verifying: (1) strict `9` base weapons + `9` HackJobs, `MaxWeaponSlots == 2`, `MaxItemSlots == 4`, `AR + Red Hat → GOD'S GIFT`, `HUNKY SUIT` sole passive HP regen item; (2) exact 5 cheeky rarities (`Common`, `Decent`, `Good`, `Nice`, `Oh wow.`) & Stage-4 HackJob level gates (`Lv. 5+` / `Lv. 3+`, `Guns Goro` `Lv. 5+` / `Lv. 4+`); (3) Co-op revive cost (`120 + 60*revives + 40*(stage-1)`), `CoopChoiceTimerSec == 30f`, scaling shutter HP (`360/560/820/1150`), and Food Court zero-loot / non-respawning meal invariants; (4) clean UI copy scan across `Assets/Scripts/`; and (5) 100% `ForwardLit` ↔ `ShadowCaster` `UnityPerMaterial` CBUFFER parity in both `RealisticMallFloorURP.shader` and `ToonMallURP.shader`.
+- **4. Steam Launch Kit Docs & Debug Parity:**
+  - Polished root [`README.md`](README.md) (full Waves A–I Steam indie showcase, Solo & 2P Co-op controls, instant offline `WebPrototype/index.html` launch, Unity 6 URP Editor & Sanity Suite setup, repo map — zero banned copy) and [`AGENT_COMMS/PLAYTEST_CHECKLIST.md`](AGENT_COMMS/PLAYTEST_CHECKLIST.md) (crisp 15-minute human playtest verification checklist).
+  - **WebGL2 (`window.__LTE_DEBUG__`):** `getBossAndVfxState()` (`{bossVariants: 4, activeBossName, activeBossTagline, bossIntroVisible, hackjobVfxCatalog: 7}`), `spawnStageBossForInspection(stageIdx)` (`1..4`).
+  - **Unity 6 (`Core/GameManager.cs`):** `DebugGetBossAndVfxState()`, `DebugSpawnStageBossForInspection(int stageIdx)`.
+
+---
+
 ## 7. Pinned Ideas — Secret Backrooms Area
 > **STATUS: PINNED / TEASER HOOK LIVE — DESIGN OPEN FOR `@human`, `@grok`, AND `@antigravity`**
 

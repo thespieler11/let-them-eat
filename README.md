@@ -1,63 +1,135 @@
-# Let. Them. Eat.
+# Let Them Eat
 
-> *"They want brains. Serve 'em lead."*
+**A chunky, sunlit 3D mega-mall zombie roguelite built in the spirit of *Zombieville 3D × Minigore × Dead Rising*.**
 
-A bright, cheeky, low-poly **3D twin-stick zombie roguelite** blending **Megabonk** 3D verticality + **Survivor.io** weapon evolutions inside a sunlit **2-story American Megamall** (inspired by **Woodfield Mall** & **Mall of America**). Built for **Unity 6 (URP)** — with an instant-play pure **WebGL2 3D browser prototype** in `WebPrototype/index.html`.
+Step out of the mall security control room, grab whatever hardware you can bolt together, and survive four escalating biomes inside a sprawling 2-story 1990s American megamall packed with slow, relentless George A. Romero hordes, rideable Mall Cop Segways, chaotic kitchen-counter Food Courts, destructible storefronts, and absurd jury-rigged **HackJob** weapon evolutions — solo or in **Local 2-Player Couch Co-op**!
+
+Built for **Unity 6 (`6000.0.28f1`, URP)** alongside a zero-setup, 100% offline **WebGL2 3D browser build** in [`WebPrototype/index.html`](WebPrototype/index.html).
 
 ---
 
-## Core Features
-- **2-Story Procedural Megamall:** Every run generates a sunlit Grand Court Atrium, 4 randomized concourse wings with enterable neon stores, a full **2nd-Story Mezzanine Balcony Ring** (`Y = 4.6`), **4 criss-cross sloped escalators** for slide-boosting & tactical balcony drops, and **2F Overlook Kiosks**.
-- **SEARS-Style Anchor Department Stores & Risk Shrines:** Massive North & South anchor stores house glowing crimson **Risk Shrines** — trigger one to summon an elite 24-zombie ambush + Miniboss for massive loot!
-- **Elevated Twin-Stick Shooter Controls:** High angled above-player camera (`48°` pitch, rotatable with `Q`/`E` or Right-Drag) with manual 3D floor-reticle aiming & firing — plus `Space` multi-jump and `Shift`/`Ctrl` escalator sliding.
-- **1,000+ Zombies On Screen:** GPU-instanced `HordeManager` (`Graphics.RenderMeshInstanced`) + spatial-hash separation + height-aware escalator pursuit.
-- **Grounded Arsenal + 8 HACKJOB Evolutions:** Level a grounded weapon to **Lv. 3+** while holding its compatible **Catalyst Item (Lv. 1+)** to guarantee its fiery golden **HackJob Evolution** in Slot 1 of your next Store Chest, Miniboss Crate, or Level-Up!
-- **Pinned Mystery Teaser:** Look for the locked humming yellow **`EMPLOYEES ONLY`** maintenance door at the West wing end-cap (see [`DESIGN_NOTES.md`](DESIGN_NOTES.md#7-pinned-ideas--secret-backrooms-area)).
+## Highlights (Waves A–I Shipped)
+
+### Mega-Scale 2-Story Procedural Mall & 4 Distinct Biomes
+- **4 Escalating Stages & Biomes:** Battle through **Stage 1 — Classic 90s Mall**, **Stage 2 — Black Friday Night Mall**, **Stage 3 — Abandoned/Flooded Dead Mall**, and **Stage 4 — Employees-Only Backrooms Wing** across **3 procedural layouts** (`LONG_SPINE`, `H_MALL`, `ASYM_CROSS`), circular rotunda hubs, LED-lit `13.0u` grand staircases with mid-level landings, widened bustling 2nd-floor walkways (`13.0u` corridors / `12.5u` rotunda rings / `50u` mezzanine), branching Mall Bathrooms, and 100% airtight walkable-interior containment.
+- **4 Procedural Anchor Megastore Themes & 10 Detailed Store Themes:** Explore wide-aisle **`Sears-ish Megastore`**, **`Lawn & Garden Mega-Center`**, **`MEGA-BYTES` Retro Electronics**, and **`APEX OUTDOOR` Sporting Lodge** Anchor Megastores (complete with Risk Shrines), plus 10 themed inline stores with player-only breakable storefront glass windows and scaling destructible security shutters (`360 → 560 → 820 → 1,150 HP`).
+- **Warm Sunlit Craft & Living Atmosphere:** Extruded pillow-bevel medium-gloss white ceramic concourse tiles, speckled terrazzo inlays, warm wood-plank boutiques, real-time directional soft shadows, warm biome-matched procedural **Mall Skylight & Coffered Ceiling Skybox**, and lightweight Stage 1–4 atmosphere FX (sunbeam dust motes & fountain ripples, winter snowfall & twinkling 2F garlands, ceiling water-drip ripples & hanging vines, subtle ballast-flicker fluorescents, exposed HVAC ductwork & sparking electrical boxes).
+
+### 4 Iconic Sculpted Stage Bosses & Comic Intro Splashes
+Pull the heavy steel **Stage Exit Door** lever at any time (best tackled near `10:00` before **Overtime Masterminds** pile on!) to summon each stage's bespoke sculpted boss — complete with a deep brass boss-horn cue, a `1.6s` non-blocking **Comic Boss Intro Strip**, and `~0.85s` ground attack telegraph rings:
+
+| Stage | Biome | Stage Boss | Signature Silhouette & Tagline |
+|---|---|---|---|
+| **1** | Classic 90s Mall | **`THE MALL MANAGER`** | Broad maroon blazer, oversized gold tie & `"MANAGER"` badge, spiky toupee, chrome-and-red bullhorn megaphone — *`"NO REFUNDS!"`* |
+| **2** | Black Friday Night Mall | **`BLACK FRIDAY MEGA-SANTA`** | Plush crimson velvet coat with white fur trim, gold-buckled belt, pointed Santa hat, fluffy white beard, bulging burlap gift sack — *`"DOORBUSTER!"`* |
+| **3** | Abandoned/Flooded Dead Mall | **`MAINTENANCE COLOSSUS`** | Towering bright-yellow hazmat jumpsuit with hazard stripes, respirator & headlamp hard-hat, rusted back boiler tank, giant red-handled pipe wrench — *`"CLEANUP ON ALL AISLES!"`* |
+| **4** | Employees-Only Backrooms Wing | **`THE SHIFT WARDEN`** | Dark-charcoal armored executive trenchcoat with gold epaulettes, glowing amber tactical visor helmet, crimson lanyard, twin crackling electric-blue stun batons — *`"OVERTIME FOREVER!"`* |
+
+### 9 Base Weapons + 9 Signature HackJob Evolutions (Unlimited Ammo)
+- **Strict Loadout Caps & Zero Ammo Clutter:** Equip up to **2 Weapons (`2/2`)** and **4 Items (`4/4`)** with **unlimited ammo** on every weapon (paced purely by fire rate and cooldown), cheeky 5-tier rarities (**`Common`**, **`Decent`**, **`Good`**, **`Nice`**, **`Oh wow.`**), slot-free **Small Stackable Pickups** from Store Chests, and in-run **Draft Reroll (`[R]`) & Banish (`[B]`)**.
+- **Stage-Paced HackJob Forging:** Raise a base weapon to **`Lv. 5+`** alongside its matching catalyst item at **`Lv. 3+`** (`Guns Goro`: `Brass Knuckles` `Lv. 5+` & `Guns Trikimbo` `Lv. 4+`) to forge a golden **HackJob** — targeting `0–1` HackJob in Stage 1 up to a full `3–4` HackJob endgame build by Stage 4. Forging a **`Weapon + Catalyst → ITEM`** HackJob consumes *both* the weapon and the catalyst, freeing your weapon slot!
+
+| Base Weapon (`Lv. 5+`) | Catalyst Item (`Lv. 3+`) | **HackJob Result (`Lv. 1`)** | Type | Signature Combat & VFX Payoff |
+|---|---|---|---|---|
+| **Shotgun** | **Silver Spraypaint** | **Dragon's Breath Shotgun** | Weapon | Bright golden-orange flame pellet cone with glowing trailing cinders & floor scorch shimmer |
+| **Pistol** | **Gunpowder** | **Pistol +PP** | Weapon | Oversized pulsing magma-orange plasma-fireballs trailing tiny dark-smoke rings & AoE blast |
+| **Sniper** | **Extra Finger** | **Double Barrel Barrette** | Weapon | Piercing twin-alternating heavy brass-gold rail tracer streaks with twin muzzle flashes |
+| **Grenade Launcher** | **Blackwater Contract** | **Metal of Honor** | Weapon | Chunky olive grenade arcs bursting into **spinning metallic silver shuriken stars** fanning outward |
+| **Flame Thrower** | **Vacuum** | **Horde Hoover** | Weapon | Swirling blue-and-orange **vortex suction ribbons** pulling zombies in while roasting them |
+| **SMG** | **Bong** | **HUNKY SUIT** | Item | Slow passive HP regen (`≈0.5 HP/s`, sole exception to zero-regen rule) + sturdy armor |
+| **Chastity Belt** | **Bed Bugs** | **NanoTech** | Item | Orbiting glowing cyan-teal **hexagonal energy shield segments** flaring bright on shock thorns |
+| **AR** | **Red Hat** | **GOD'S GIFT** | Item | Cute sculpted **crawling pistol baby** in a red cap firing comic muzzle puffs (lucky extras up to `~4`) |
+| **Brass Knuckles** | **Guns Trikimbo** (`Lv. 4+`) | **Guns Goro** | Item | Sprouts lower twin arms firing live duplicates of **both** equipped weapons from all 4 barrels! |
+
+### 8 Survivors, Walkable Control Room & Live 4-Cam CCTV Hub
+- **8 Sculpted Survivors:** 4 starters (**Chef Buck**, **Sgt. Slaw**, **Vex 'Sixer'**, **Skater Tina**) + 4 unlockables (**Officer Paul**, **Mop-Bucket Lou**, **Nyx**, **Boomer Bob** — unlockable via Shift Challenges or Mall Bucks), each with hand-inked cartoon portraits, signature quirks, and articulated non-blocky rigs.
+- **Physically Attached 3D Control Room:** Boot straight into the security room (zero blocking title wall) under **5 backlit enamel overhead signposts** (`SURVIVORS`, `MALL UPGRADES`, `CODEX & LOG`, `CCTV MONITORS`, glowing `ENTER MALL →`), complete with a **Live 4-Feed Animated CCTV Wall** & interactive quad/single-cam monitor console, **8 Permanent Storefront Rentals (`Lv. 0–5`)** upgrading live on a miniature diorama table, a **4-Tab Corkboard Codex** (HackJobs `0/9`, Weapon Mastery `0/9`, 12 Shift Challenges, and persistent 10-run **`RUN LOG`** Polaroid archive), endless **Shift Tier Ascension (`1 → ∞`)**, UTC **`DAILY SHIFT`** seeded challenges, and a physical **`PATROL` Security Door** that swings straight into Stage 1 and slams shut behind you.
+
+### Local 2-Player Couch Co-op, Mall Elites, PA Flash Sales, Segways & Food Courts
+- **Local 2-Player Couch Co-op:** Toggle **`2P CO-OP: OFF / ON`** in the Control Room (or press `[F2]` / `Start`/`A` on Gamepad #2). P2 joins as a cyan-badged strict support partner sharing the team's `2/2` weapons, `4/4` items, HackJobs, and XP (all drafts & menus belong strictly to P1 Host, with a chunky **`30s` draft countdown bar** in Co-op; Solo stays untimed). Reviving a downed teammate costs **`120 + 60 × revives + 40 × (stage - 1)`** from persistent account Mall Bucks, backed by a dynamic shared camera with a `26u` soft leash and `+35%` spawn / `+25%` HP co-op horde scaling.
+- **3 Sculpted Mall Elites & Dynamic 90s PA Flash Sales:** Outplay **Shopping Cart Pushers** (vaultable bowling lunges), **Food Court Fryer Brutes** (`5.5s` sizzling grease pools), and **Mall Cop Riot Zombies** (frontal shield mitigation vs. `1.25×` flank crits & `< 40%` HP shield shatter), and chase timed **90s PA Flash-Sale Register Crates** (strictly outside Food Courts!) for guaranteed `>= Good` drafts + instant `+25..45` Mall Bucks jackpots.
+- **Mall Cop Segways & No-Loot Food Courts:** Ride world-vehicle Segways with weighty real-world momentum, wide-arc gyro turning, and finite non-recharging batteries (hop/slide disabled while mounted). Heal strictly at dedicated **no-loot Kitchen-Counter Food Courts** filled with tumbling 3D physics tables/chairs/cans and a **non-respawning multi-stage meal budget** (`9 + Pharmacy bonus` across all 4 stages).
+- **Accessibility, Audio & Steam Deck Ready:** Persisted **Screen Shake Slider (`0–100%`)**, **Damage Numbers Toggle**, **High-Contrast / Colorblind Telegraphs (`#00F5FF` + `#FFEE00`)**, **Auto/Forced `KB+MOUSE` vs. `XBOX / DECK` Button Glyphs**, clean cursor-free 3rd-person mouse-steer auto-combat, and a zero-asset **4-Biome Adaptive Procedural Soundtrack (`M`)**.
 
 ---
 
 ## Controls
-| Action | Input |
-|---|---|
-| **Move** | `W` `A` `S` `D` |
-| **Aim & Shoot** | **Mouse Aim + Hold Left-Click** *(or **Arrow Keys** twin-stick)* |
-| **Multi-Jump** | `Space` |
-| **Escalator Slide** | `Shift` or `Ctrl` |
-| **Rotate Camera** | `Q` / `E` or **Right-Mouse Drag** |
-| **Auto-Fire Toggle** | `[AUTO-FIRE: OFF]` HUD button in `WebPrototype/index.html` *(defaults OFF)* |
 
----
-
-## Grounded Weapons & HACKJOB Evolutions
-| Grounded Base Weapon | Compatible Catalyst Item | **HACKJOB Evolution** |
+### Solo & P1 Host Controls
+| Action | Keyboard & Mouse | Xbox / Steam Deck Gamepad |
 |---|---|---|
-| **Pump Shotgun** | **Silver Spraypaint** *(+28 Max HP & heal 35 HP — silver can + crinkled brown paper bag!)* | **Dragon's Breath Shotgun** — Piercing flaming magnesium blasts + ember puddles |
-| **Six-Shooter Revolver** | **12V Car Battery** *(+15% Attack Speed)* | **Volt-Fanner Rail Revolver** — 5× ricocheting slugs + chain lightning arcs |
-| **Shock Baton** | **Heavy-Duty Duct Tape** *(+22% Area & +18% Knockback)* | **Tesla Riot Pole** — Huge shockwaves + 4 orbiting high-voltage arc coils |
-| **Hardware Hatchet** | **Bouncy Mall Sneakers** *(+1 Extra Jump & +10% Move Speed)* | **Chainsaw Boomerang** — Wide shredding storm of zip-tied mini-chainsaws |
-| **9mm SMG** | **Taped Double-Mag** *(+1 Projectile Count)* | **Twin-Taped Bullet Hose** — Relentless twin torrent of piercing lead |
-| **Hunting Rifle** | **Cracked Binoculars** *(+14% Crit & +25% Crit Damage)* | **Anti-Materiel Mall Cannon** — Corridor-piercing explosive .50-cal blasts |
-| **Framing Nail Gun** | **Rusty Prybar** *(+18% Damage & +30% Boss Damage)* | **Rebar Gatling Nailer** — Explosive high-caliber boss-shredding rebar salvos |
-| **Molotov Cocktail** | **Lighter Fluid Can** *(+35% Pickup Radius & 18% Burn Blast)* | **Napalm Super-Soaker** — Giant persistent blue-flame inferno pools |
+| **Move (Relative to Facing)** | `W` `A` `S` `D` | **Left Stick (`LS`)** |
+| **Steer Player & Camera** | **Mouse Move** *(Pointer Lock; fallback drag or `Q`/`E`)* | **Right Stick (`RS`)** or **`LB` / `RB`** |
+| **Auto-Fire (`180°` Forward Cone)** | **Automatic** *(zero crosshair needed)* | **Automatic** |
+| **Shoot Straight Ahead** *(Break Glass / Shutters)* | **Hold Left-Click (`LMB`)** | **Right Trigger (`RT`)** |
+| **Mild Grounded Hop** *(Vault Planters / Fountain / 2F Railings)* | **`Space`** | **`A`** |
+| **Staircase Slide** | **`Shift`** or **`Ctrl`** | **`B`** |
+| **Interact** *(Stations / PATROL Door / Stage Exit / Glass Doors / Segways / Revive)* | **`F`** | **`X`** |
+| **Draft Reroll / Banish** *(On Draft Modal)* | **`R`** / **`B`** | **`Y`** / Modal Button |
+| **Toggle 4-Biome Procedural Music** | **`M`** | Settings Toggle |
+| **Toggle Local 2P Co-op** *(Control Room)* | **`F2`** *(or Control Room button)* | Gamepad #2 **`Start`** / **`A`** |
+| **Pause & Settings** *(Releases Pointer Lock)* | **`Esc`** or **`P`** | **`Start / Menu`** |
+
+### Local 2-Player Couch Co-op — Player 2 (Support Partner)
+| Action | Gamepad #2 (Recommended) | Keyboard Test Fallback |
+|---|---|---|
+| **Move** | **Left Stick (`LS`)** | `I` `J` `K` `L` |
+| **Hop** | **`A`** | `U` |
+| **Slide / Shoot Straight Ahead** | **`B`** / **`RT`** | `O` |
+| **Interact / Revive / Mount Segway** | **`X`** | `H` |
 
 ---
 
 ## Quick Start
 
-### Option A — Instant-Play Browser Prototype (`WebPrototype/`)
-Open [`WebPrototype/index.html`](WebPrototype/index.html) directly in any modern browser (pure WebGL2 + custom cartoon SVG icons, zero build step).
+### Option A — Instant Offline Browser Play (`WebPrototype/index.html`)
+1. Open [`WebPrototype/index.html`](WebPrototype/index.html) directly in any modern Chromium, Firefox, or Safari browser (double-click or serve locally).
+2. Zero build step, zero runtime network fetches, zero external CDNs — pure WebGL2 + inline SVG art + Web Audio procedural synth soundtrack & SFX.
 
-### Option B — Open in Unity 6 (`6000.0.28f1` URP)
-1. Open **Unity Hub** → **Add project from disk** → select this `LetThemEat` folder.
-2. In Unity's top menu bar, click **`Let Them Eat > Create Playable MainMall Scene`**.
-3. Press **Play**! `GameBootstrap` initializes the entire 2-story mall, lighting, instanced horde, procedural icons, synth SFX, and HUD with zero prefab setup.
+### Option B — Unity 6 URP Editor (`6000.0.28f1`)
+1. Open **Unity Hub** → **Add project from disk** → select the `LetThemEat` repository folder (Unity **`6000.0.28f1`**, URP 17).
+2. In the Unity top menu bar, click **`Let Them Eat > Create Playable MainMall Scene`** to generate `Assets/Scenes/MainMall.unity`.
+3. Press **Play** — `GameBootstrap` builds the attached Control Room, procedural 4-stage mall, shaders, GPU-instanced horde, procedural icons, synth audio, and HUD automatically with zero broken prefab references.
+4. **Run Automated QA & Rule Verification:** Click **`Let Them Eat > Run Balance & Rule Sanity Suite`** in the Unity menu bar (or open **Window → General → Test Runner → EditMode** to run [`Assets/Editor/BalanceSanityTests.cs`](Assets/Editor/BalanceSanityTests.cs)), which programmatically checks the 9-weapon / 9-HackJob roster & caps, rarity & Stage-4 HackJob gates, Co-op revive & economy formulas, clean UI copy invariants, and `RealisticMallFloorURP.shader` / `ToonMallURP.shader` ForwardLit ↔ ShadowCaster `UnityPerMaterial` CBUFFER parity!
 
 ---
 
-## Multi-Agent & Human Collaboration
-This repository is built for seamless collaboration between **Human Devs**, **Antigravity**, and **Grok Bot (`@grok`)**:
-- **Start Here (AI Agents):** [`AGENTS.md`](AGENTS.md) — architecture overview, file map, and coding guardrails.
-- **Live Task Board:** [`AGENT_COMMS/BOARD.md`](AGENT_COMMS/BOARD.md) — claim starter tasks (`T-001`–`T-005`) and check active file ownership.
-- **Coordination Rules:** [`AGENT_COMMS/PROTOCOL.md`](AGENT_COMMS/PROTOCOL.md) — structured `[FROM:] [TO:] [STATUS:]` headers, branch naming, and handoffs.
-- **Latest Handoff:** [`AGENT_COMMS/HANDOFFS/001-initial-architecture.md`](AGENT_COMMS/HANDOFFS/001-initial-architecture.md).
-- **Game Design Doc:** [`DESIGN_NOTES.md`](DESIGN_NOTES.md) — full GDD + **Pinned Secret Backrooms** brainstorm.
+## Repository Map
+
+```text
+LetThemEat/
+├── README.md                                # Project overview, controls & quick start
+├── AGENTS.md                                # Architecture guide, file map & coding invariants
+├── DESIGN_NOTES.md                          # Living Game Design Document (Waves A–I + Pinned Ideas)
+├── META_PROGRESSION.md                      # Control Room hub, Storefront Rentals, Codex & Co-op spec
+├── TASKS.md                                 # Steam Launch Roadmap & milestone tracker
+├── WebPrototype/
+│   └── index.html                           # Self-contained offline WebGL2 3D build (zero CDNs)
+├── AGENT_COMMS/
+│   ├── PLAYTEST_CHECKLIST.md                # Crisp 15-minute human QA & playtest checklist
+│   ├── BOARD.md                             # Shared task board & changelog feed
+│   ├── PROTOCOL.md                          # Multi-agent collaboration rules
+│   └── HANDOFFS/                            # Complete milestone specs (001–034)
+└── Assets/
+    ├── Editor/
+    │   ├── SceneSetupUtility.cs             # Menu: Let Them Eat > Create Playable MainMall Scene
+    │   └── BalanceSanityTests.cs            # Menu: Let Them Eat > Run Balance & Rule Sanity Suite (+ EditMode tests)
+    ├── Shaders/
+    │   ├── MallSkyboxURP.shader             # 4-biome procedural Mall Skylight & Ceiling Skybox
+    │   ├── RealisticMallFloorURP.shader     # Pillowed white ceramic tiles + terrazzo & wood inlays
+    │   └── ToonMallURP.shader               # GPU-instanced 3-step toon + brass/steel & plate-glass shader
+    ├── Resources/
+    │   ├── Models/                          # CC0 KayKit Mall Props & Quaternius references + CC0 licenses
+    │   └── Portraits/                       # 8 hand-inked survivor portraits (256×256)
+    └── Scripts/
+        ├── Core/                            # GameBootstrap, GameManager, MetaProgression, RunStats, AudioSynth, ControlInput
+        ├── Data/                            # GameData, GameDatabase, ProceduralOrganicMesh, Stage/Mall/Camera/Segway configs
+        ├── Mall/                            # MallGenerator, MallNavGrid, SecurityRoomLobby, MallEventManager, MallAtmosphereController
+        ├── Player/                          # PlayerController (8 sculpted survivors) & CoopPartnerController (Local 2P)
+        ├── Vehicles/                        # SegwayManager (momentum & wide-arc gyro physics)
+        ├── Horde/                           # HordeManager & ZombieController (Romero horde, 3 Elites, 4 Stage Bosses, Masterminds)
+        ├── Combat/                          # WeaponSystem (9 weapons + 9 HackJobs + signature VFX) & LootManager
+        └── UI/                              # GameHUD (hand-inked comic-arcade UI) & IconGenerator
+```
+
+See [`AGENT_COMMS/PLAYTEST_CHECKLIST.md`](AGENT_COMMS/PLAYTEST_CHECKLIST.md) for a guided 15-minute verification walkthrough across both runtimes.

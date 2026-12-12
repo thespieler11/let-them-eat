@@ -544,6 +544,23 @@
       100% { transform: translateX(0%) scaleY(1.0) rotate(-1.2deg); opacity: 1; }
     }
 
+    /* Wave I: Non-Blocking Comic Stage Boss Intro Strip (upper-middle, z-30 safely below z-50 modals) */
+    .boss-intro-strip-band {
+      border: 5px solid #14121d;
+      box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.50), 0 10px 0 #14121d;
+      animation: bossIntroSlamIn 0.24s cubic-bezier(.16, 1.32, .3, 1) forwards;
+    }
+    .boss-intro-title {
+      -webkit-text-stroke: 2px #14121d;
+      paint-order: stroke fill;
+      text-shadow: 0 2.5px 0 #14121d;
+    }
+    @keyframes bossIntroSlamIn {
+      0%   { transform: translateY(-20px) scale(0.76) rotate(-3.4deg); opacity: 0; }
+      60%  { transform: translateY(3px) scale(1.04) rotate(-1.1deg); opacity: 1; }
+      100% { transform: translateY(0px) scale(1.0) rotate(-1.6deg); opacity: 1; }
+    }
+
     /* Wallet Sticker Clink Glow */
     .wallet-sticker {
       transform: rotate(-1.8deg);
@@ -975,6 +992,19 @@
           <div id="stageTitleHeadline" class="text-2xl sm:text-4xl font-black text-white comic-title uppercase tracking-tight leading-none">STAGE 2 — BLACK FRIDAY NIGHT MALL</div>
           <div id="stageTitleSub" class="text-xs sm:text-sm font-black text-[#14121d] uppercase tracking-wider mt-1">DOORBUSTER MIDNIGHT · SHUTTERS 560 HP</div>
         </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- WAVE I: NON-BLOCKING COMIC STAGE BOSS INTRO STRIP (1.6s, upper-middle cleanly below Boss HP bar, z-30 safely below z-50 modals) -->
+  <div id="bossIntroStrip" class="hidden fixed inset-x-0 z-30 pointer-events-none flex items-center justify-center px-4" style="top:76px;">
+    <div id="bossIntroBand" class="boss-intro-strip-band comic-halftone rounded-2xl px-4 py-1.5 max-w-[90vw] text-center relative overflow-hidden" style="background-color:#991b2e;min-width:280px;">
+      <div class="comic-halftone-stripe absolute inset-x-0 top-0 h-1 border-b-[2px] border-[#14121d]"></div>
+      <div class="comic-halftone-stripe absolute inset-x-0 bottom-0 h-1 border-t-[2px] border-[#14121d]"></div>
+      <div class="relative z-10 flex flex-wrap items-center justify-center gap-x-2.5 gap-y-0.5">
+        <span id="bossIntroKicker" class="inline-block px-2 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] border-[2px] border-[#14121d] text-[10px] font-black tracking-widest uppercase">⚠️ STAGE 1 BOSS</span>
+        <span id="bossIntroName" class="text-lg sm:text-xl font-black text-[#fff6dc] boss-intro-title uppercase tracking-tight leading-none">THE MALL MANAGER</span>
+        <span id="bossIntroTagline" class="inline-block px-2 py-0.5 rounded-xl bg-[#ffcf33] text-[#14121d] border-[2px] border-[#14121d] text-[10px] sm:text-xs font-black italic tracking-wide uppercase">"NO REFUNDS!"</span>
       </div>
     </div>
   </div>
@@ -1867,9 +1897,11 @@
       boss: {
         id: 'mall_manager',
         name: 'THE MALL MANAGER',
+        tagline: 'NO REFUNDS!',
         subtitle: 'Megaphone Shockwave Roar',
+        ribbonBg: '#991b2e',
         hp: 3100, spd: 2.25, rad: 1.55, dmg: 26, scale: 2.65,
-        col: [0.18, 0.24, 0.36], accentCol: [0.96, 0.22, 0.24],
+        col: [0.46, 0.11, 0.16], accentCol: [1.0, 0.82, 0.18],
         abilityKind: 'megaphone_roar', rewardBucks: 90
       }
     },
@@ -1900,9 +1932,11 @@
       boss: {
         id: 'mega_santa',
         name: 'BLACK FRIDAY MEGA-SANTA',
+        tagline: 'DOORBUSTER!',
         subtitle: 'Explosive Gift-Box Blasts',
+        ribbonBg: '#dc2626',
         hp: 6800, spd: 2.35, rad: 1.65, dmg: 32, scale: 2.85,
-        col: [0.88, 0.12, 0.16], accentCol: [1.0, 0.84, 0.18],
+        col: [0.82, 0.08, 0.14], accentCol: [1.0, 0.84, 0.18],
         abilityKind: 'gift_blast', rewardBucks: 140
       }
     },
@@ -1933,9 +1967,11 @@
       boss: {
         id: 'maintenance_colossus',
         name: 'MAINTENANCE COLOSSUS',
+        tagline: 'CLEANUP ON ALL AISLES!',
         subtitle: 'Heavy Slam Shockwave',
+        ribbonBg: '#eab308',
         hp: 11800, spd: 2.20, rad: 1.75, dmg: 40, scale: 3.05,
-        col: [0.78, 0.66, 0.14], accentCol: [0.16, 0.84, 0.76],
+        col: [0.95, 0.78, 0.10], accentCol: [0.92, 0.22, 0.18],
         abilityKind: 'slam_shockwave', rewardBucks: 200
       }
     },
@@ -1966,9 +2002,11 @@
       boss: {
         id: 'shift_warden',
         name: 'THE SHIFT WARDEN',
+        tagline: 'OVERTIME FOREVER!',
         subtitle: 'Armored Security Overlord',
+        ribbonBg: '#1e293b',
         hp: 17500, spd: 2.45, rad: 1.80, dmg: 48, scale: 3.15,
-        col: [0.16, 0.20, 0.28], accentCol: [1.0, 0.78, 0.14],
+        col: [0.16, 0.18, 0.24], accentCol: [0.22, 0.88, 1.0],
         abilityKind: 'warden_barrage', rewardBucks: 350
       }
     }
@@ -3114,17 +3152,24 @@
         this.tone(110, 62, 0.75, 'square', 0.11);
       }, 480);
     },
+    bossHorn() {
+      // Wave I: Deep brassy Stage Boss warhorn synth cue (layered low brass fifths + sub-octave swell)!
+      if (this.muted) return;
+      this.tone(130.8, 98.0, 0.56, 'sawtooth', 0.16);
+      this.tone(196.0, 146.8, 0.50, 'triangle', 0.11);
+      this.tone(65.4, 55.0, 0.62, 'sine', 0.14);
+      setTimeout(() => {
+        this.tone(98.0, 73.4, 0.78, 'sawtooth', 0.17);
+        this.tone(146.8, 110.0, 0.72, 'triangle', 0.13);
+        this.tone(220.0, 165.0, 0.36, 'square', 0.06);
+      }, 220);
+      setTimeout(() => {
+        this.tone(73.4, 55.0, 0.92, 'sawtooth', 0.18);
+        this.tone(110.0, 82.4, 0.85, 'triangle', 0.12);
+      }, 480);
+    },
     stageBossHorn() {
-      // Dramatic brassy mall PA alarm + deep Stage Boss warhorn!
-      this.tone(146, 110, 0.52, 'sawtooth', 0.15);
-      this.tone(220, 165, 0.48, 'square', 0.08);
-      setTimeout(() => {
-        this.tone(110, 74, 0.72, 'sawtooth', 0.16);
-        this.tone(165, 110, 0.64, 'triangle', 0.12);
-      }, 240);
-      setTimeout(() => {
-        this.tone(82, 55, 0.85, 'sawtooth', 0.17);
-      }, 520);
+      this.bossHorn();
     },
     exitUnlocked() {
       [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, f * 1.04, 0.18, 'triangle', 0.11), i * 85));
@@ -12547,6 +12592,7 @@
   let zombies = [];
   let projectiles = [];
   let firePools = [];
+  let scorchMarks = [];
   let lightningArcs = [];
   let meleeArcs = [];
   let BABIES = [];
@@ -13134,6 +13180,10 @@
     hackjobLastName: '',
     stageCardTimer: 0,
     stageCardLastIdx: 0,
+    bossIntroTimer: 0,
+    bossIntroStage: 0,
+    bossIntroName: '',
+    bossIntroTagline: '',
     bucksRollRaf: 0
   };
   const STAGE_TITLE_CARDS = {
@@ -13146,10 +13196,13 @@
   function dismissActiveCeremonies({ hideToasts = true } = {}) {
     uiCeremonies.hackjobTimer = 0;
     uiCeremonies.stageCardTimer = 0;
+    uiCeremonies.bossIntroTimer = 0;
     const hc = document.getElementById('hackjobCeremony');
     if (hc) hc.classList.add('hidden');
     const sc = document.getElementById('stageTitleCard');
     if (sc) sc.classList.add('hidden');
+    const bi = document.getElementById('bossIntroStrip');
+    if (bi) bi.classList.add('hidden');
     if (hideToasts) {
       unlockToastTimer = 0;
       const ut = document.getElementById('unlockToast');
@@ -13161,6 +13214,51 @@
       mallEvents.paBannerTimer = 0;
       if (typeof run !== 'undefined' && run) run.bannerTimer = 0;
     }
+  }
+
+  function showBossIntroStrip(stageIdx = 1, spec = null, dur = 1.6) {
+    const idx = Math.max(1, Math.min(STAGE_BIOMES.length, (Number(stageIdx) | 0) || 1));
+    const biome = getStageBiome(idx);
+    const bossSpec = spec || (biome && biome.boss) || STAGE_BIOMES[0].boss;
+    const bossName = String(bossSpec.name || 'STAGE BOSS').toUpperCase();
+    const tagline = String(bossSpec.tagline || bossSpec.subtitle || 'SHOWDOWN!').toUpperCase();
+    const ribbonBg = bossSpec.ribbonBg || '#ff4757';
+
+    const wrap = document.getElementById('bossIntroStrip');
+    const band = document.getElementById('bossIntroBand');
+    const kickerEl = document.getElementById('bossIntroKicker');
+    const nameEl = document.getElementById('bossIntroName');
+    const tagEl = document.getElementById('bossIntroTagline');
+    const bb = document.getElementById('bannerBox');
+    if (bb) bb.classList.add('hidden');
+    if (typeof run !== 'undefined' && run) run.bannerTimer = 0;
+    if (band) band.style.backgroundColor = idx === 3 ? '#ca8a04' : ribbonBg;
+    if (kickerEl) kickerEl.textContent = `⚠️ STAGE ${idx} BOSS`;
+    if (nameEl) {
+      nameEl.textContent = bossName;
+      nameEl.style.color = '#fff6dc';
+    }
+    if (tagEl) {
+      tagEl.textContent = `"${tagline}"`;
+      tagEl.style.backgroundColor = idx === 3 ? '#14121d' : '#ffcf33';
+      tagEl.style.color = idx === 3 ? '#ffcf33' : '#14121d';
+    }
+    if (wrap) {
+      wrap.classList.add('hidden');
+      void wrap.offsetWidth;
+      wrap.classList.remove('hidden');
+    }
+    uiCeremonies.bossIntroTimer = Math.max(0.4, Number(dur) || 1.6);
+    uiCeremonies.bossIntroStage = idx;
+    uiCeremonies.bossIntroName = bossName;
+    uiCeremonies.bossIntroTagline = tagline;
+    return {
+      active: true,
+      stageIndex: idx,
+      name: bossName,
+      tagline,
+      duration: uiCeremonies.bossIntroTimer
+    };
   }
 
   function triggerHackJobCeremony(nameOrRec = null, dur = 2.2) {
@@ -13871,6 +13969,8 @@
       dmg: Math.round(spec.dmg * (1 + Math.max(0, activeTier - 1) * 0.10)),
       scale: spec.scale,
       col: spec.col,
+      bossNameOnly: spec.name,
+      bossTagline: spec.tagline || spec.subtitle || '',
       name: `${spec.name} — ${spec.subtitle}`,
       flash: 0, phase: 0, ability: 2.6,
       flankBase: 0, flankDriftFreq: 0.16, flankPhase: 0,
@@ -13883,10 +13983,10 @@
     run.stageBossAlive = true;
     run.stageBossRef = boss;
     run.exitDoorState = 'boss_active';
-    SFX.stageBossHorn();
+    SFX.bossHorn();
     run.shake = Math.min(CAMERA_CONFIG.maxBannerShake, Math.max(run.shake, 0.72));
     spawnParticles(sx, 2.2, sz, spec.accentCol, 28, 14);
-    showBanner(`STAGE ${biome.stageIndex} BOSS: ${spec.name}!`, 2.2);
+    showBossIntroStrip(biome.stageIndex, spec, 1.6);
     return boss;
   }
 
@@ -13929,7 +14029,7 @@
     SFX.shiftVictory();
     mouseLeftDown = false;
     setPlayingCursorLocked(false);
-    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'bossBarWrap', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
+    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'bossBarWrap', 'bossIntroStrip', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -14011,6 +14111,7 @@
     zombies = [];
     projectiles = [];
     firePools = [];
+    scorchMarks = [];
     lightningArcs = [];
     meleeArcs = [];
     mouseTraps = [];
@@ -14063,7 +14164,7 @@
     document.getElementById('gameOverOverlay').classList.add('hidden');
     document.getElementById('draftOverlay').classList.add('hidden');
     document.getElementById('hudLayer').classList.remove('hidden');
-    ['bossBarWrap', 'allDoorsBanner', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'revivePromptWrap', 'hudSegwayWrap', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
+    ['bossBarWrap', 'bossIntroStrip', 'allDoorsBanner', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'revivePromptWrap', 'hudSegwayWrap', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -14237,6 +14338,7 @@
     zombies = [];
     projectiles = [];
     firePools = [];
+    scorchMarks = [];
     lightningArcs = [];
     meleeArcs = [];
     BABIES = [];
@@ -16621,6 +16723,36 @@
     }
   }
 
+  function spawnSmokeRing(x, y, z, size = 0.26) {
+    if (particles.length >= 560) return;
+    particles.push({
+      x: x + (Math.random() - 0.5) * 0.12,
+      y: y + 0.04,
+      z: z + (Math.random() - 0.5) * 0.12,
+      vx: (Math.random() - 0.5) * 0.45,
+      vy: 1.65 + Math.random() * 0.75,
+      vz: (Math.random() - 0.5) * 0.45,
+      life: 0.48 + Math.random() * 0.22,
+      maxLife: 0.70,
+      size,
+      col: [0.16, 0.14, 0.18],
+      isSmokeRing: true,
+      rot: Math.random() * Math.PI * 2
+    });
+  }
+
+  function spawnScorchMark(x, y, z, rad = 1.65) {
+    if (scorchMarks.length >= 24) scorchMarks.shift();
+    const fy = mall.sampleFloor(x, z, y)[0];
+    scorchMarks.push({
+      x, y: fy, z,
+      rad,
+      life: 1.45,
+      maxLife: 1.45,
+      rot: Math.random() * Math.PI * 2
+    });
+  }
+
   function spawnShellCasing(x, y, z, aimYaw, casingKind = 'pistol') {
     if (shellCasings.length >= 140) shellCasings.shift();
     const kind = casingKind === true ? 'shotgun' : (casingKind === false ? 'pistol' : (casingKind || 'pistol'));
@@ -17401,22 +17533,29 @@
     if (!run.muzzleColor) run.muzzleColor = [1.0, 0.58, 0.18];
     if (w.baseId === 'sniper' && !w.evolved) {
       run.muzzleColor[0] = 0.42; run.muzzleColor[1] = 0.92; run.muzzleColor[2] = 1.0; // Crisp cyan-white rail flash
+    } else if (w.baseId === 'sniper' && w.evolved) {
+      run.muzzleColor[0] = 1.0; run.muzzleColor[1] = 0.80; run.muzzleColor[2] = 0.22; // Double Barrel Barrette brass-gold flash
     } else if (d.isHoover) {
-      run.muzzleColor[0] = 0.84; run.muzzleColor[1] = 0.36; run.muzzleColor[2] = 1.0; // Violet-orange Hoover glow
+      run.muzzleColor[0] = 0.24; run.muzzleColor[1] = 0.78; run.muzzleColor[2] = 1.0; // Swirling blue-and-orange Hoover vortex glow
     } else if (d.isFireball || (w.baseId === 'shotgun' && w.evolved) || d.isFlamer) {
-      run.muzzleColor[0] = 1.0; run.muzzleColor[1] = 0.44; run.muzzleColor[2] = 0.08; // Blazing fiery orange-gold
+      run.muzzleColor[0] = 1.0; run.muzzleColor[1] = 0.48; run.muzzleColor[2] = 0.08; // Blazing golden-orange magma glow
     } else {
       run.muzzleColor[0] = 1.0; run.muzzleColor[1] = 0.60; run.muzzleColor[2] = 0.18; // Warm arcade orange-gold
     }
 
     if (d.isGun || d.isGrenade) {
-      const flashBoost = (w.baseId === 'shotgun' && w.evolved) ? 1.38
-        : (d.isFireball || d.isGrenade) ? 1.28
-        : (isHeavy ? 1.15 : 0.92);
+      const flashBoost = (w.baseId === 'shotgun' && w.evolved) ? 1.42
+        : (d.isFireball || d.isGrenade) ? 1.32
+        : (isHeavy ? 1.20 : 0.92);
       run.muzzleFlash = Math.max(run.muzzleFlash, flashBoost);
       run.muzzleBurst = 1.0;
-      run.muzzleScale = isHeavy ? 1.32 : 0.94;
-      if (af) { af.burst = 1.0; af.scale = isHeavy ? 1.26 : 0.95; }
+      run.muzzleScale = isHeavy ? 1.35 : 0.94;
+      if (af) {
+        af.burst = 1.0;
+        af.scale = isHeavy ? 1.28 : 0.95;
+        af.twinFlash = (w.baseId === 'sniper' && w.evolved) ? 1.0 : 0;
+        af.barrelSide = (w.baseId === 'sniper' && w.evolved) ? (w.barrelSide || 1) : 0;
+      }
       // Eject distinct per-weapon shell casings (chunky red shotgun hull, long sniper brass, rifle brass, compact pistol brass!)
       if (d.isGun && !d.isFireball) {
         const ejX = bx - Math.sin(baseAng) * 0.42;
@@ -17433,14 +17572,23 @@
       if (w.baseId === 'shotgun' || w.baseId === 'sniper' || d.isGrenade) {
         spawnGunsmoke(bx, by + 0.05, bz, baseAng, w.baseId === 'shotgun' ? 5 : 4, w.evolved ? 1.25 : 1.0);
       }
-      // Sparkling ember burst on Dragon's Breath shotgun & Pistol +PP fireball!
-      if ((w.baseId === 'shotgun' && w.evolved) || d.isFireball) {
-        spawnEmberTrail(bx, by, bz, [1.0, 0.62, 0.12], 5);
+      // Sparkling golden-orange cinder burst & floor scorch shimmer on Dragon's Breath Shotgun & Pistol +PP magma fireball!
+      if (w.baseId === 'shotgun' && w.evolved) {
+        spawnEmberTrail(bx, by, bz, [1.0, 0.72, 0.14], 8);
+        spawnScorchMark(bx + Math.sin(baseAng) * 3.4, shooter.y, bz + Math.cos(baseAng) * 3.4, 2.1 * size);
+      } else if (d.isFireball) {
+        spawnEmberTrail(bx, by, bz, [1.0, 0.56, 0.10], 6);
+        spawnSmokeRing(bx, by + 0.08, bz, 0.30);
       }
     } else if (d.isFlamer) {
-      run.muzzleFlash = Math.max(run.muzzleFlash, d.isHoover ? 0.98 : 0.86);
-      if (af) { af.burst = 0.72; af.scale = d.isHoover ? 1.15 : 0.85; }
-      spawnEmberTrail(bx, by, bz, d.isHoover ? [0.84, 0.46, 1.0] : [1.0, 0.72, 0.16], 3);
+      run.muzzleFlash = Math.max(run.muzzleFlash, d.isHoover ? 1.05 : 0.86);
+      if (af) { af.burst = 0.78; af.scale = d.isHoover ? 1.18 : 0.85; af.twinFlash = 0; }
+      spawnEmberTrail(bx, by, bz, d.isHoover ? [0.22, 0.82, 1.0] : [1.0, 0.72, 0.16], 4);
+      if (d.isHoover) {
+        shooter.hooverVortexTimer = 0.30;
+        shooter.hooverYaw = baseAng;
+        shooter.hooverNozzle = [bx, by, bz];
+      }
     }
 
     // Choose distinct glowing cartoon bullet tracer color & stretch length per weapon/HackJob!
@@ -17448,13 +17596,13 @@
     let tracerLen = 1.35;
     let tracerThick = 0.14;
     if (w.baseId === 'sniper') {
-      tracerCol = w.evolved ? [1.0, 0.42, 0.24] : [0.45, 0.96, 1.0]; // Cyan-white sniper rail / hot Barrette
-      tracerLen = w.evolved ? 2.9 : 3.2;
-      tracerThick = w.evolved ? 0.20 : 0.18;
+      tracerCol = w.evolved ? [1.0, 0.80, 0.22] : [0.45, 0.96, 1.0]; // Crisp brass-gold Double Barrel Barrette vs cyan sniper rail
+      tracerLen = w.evolved ? 3.8 : 3.2;
+      tracerThick = w.evolved ? 0.24 : 0.18;
     } else if (w.baseId === 'shotgun') {
-      tracerCol = w.evolved ? [1.0, 0.44, 0.08] : [1.0, 0.82, 0.24]; // Dragon's Breath fiery orange vs gold buckshot
-      tracerLen = w.evolved ? 1.55 : 1.15;
-      tracerThick = w.evolved ? 0.18 : 0.13;
+      tracerCol = w.evolved ? [1.0, 0.56, 0.08] : [1.0, 0.82, 0.24]; // Dragon's Breath golden-orange flame cone vs gold buckshot
+      tracerLen = w.evolved ? 1.85 : 1.15;
+      tracerThick = w.evolved ? 0.24 : 0.13;
     } else if (w.baseId === 'ar') {
       tracerCol = [1.0, 0.88, 0.34];
       tracerLen = 1.75;
@@ -17485,6 +17633,8 @@
         starDmg: (d.starDmg || 0) * w.dmgBonus * extraDmgMult,
         starSpeed: d.starSpeed || 38, starLife: d.starLife || 0.65, starPierce: d.starPierce || 1,
         isFlamePuff: !!d.isFlamer, isHoover: !!d.isHoover,
+        isDragonsBreath: w.baseId === 'shotgun' && !!w.evolved,
+        isBarretteRail: w.baseId === 'sniper' && !!w.evolved,
         isTracer: !!d.isGun && !d.isFireball && !d.isGrenade && !d.isFlamer,
         tracerLen, tracerThick,
         tracerCol: extra.col || tracerCol,
@@ -17505,7 +17655,7 @@
       for (let i = 0; i < count; i++) {
         const a = baseAng + (Math.random() - 0.5) * coneHalf * 2;
         const puffCol = d.isHoover
-          ? (Math.random() < 0.5 ? [0.76, 0.34, 1.0] : [1.0, 0.46, 0.14])
+          ? (i % 2 === 0 ? [0.18, 0.78, 1.0] : [1.0, 0.48, 0.12])
           : (Math.random() < 0.5 ? [1.0, 0.44, 0.08] : [1.0, 0.78, 0.18]);
         spawnP(a, (d.life || 0.44) * (0.85 + Math.random() * 0.30), {
           rad: d.rad, pierce: d.pierce, col: puffCol
@@ -17579,8 +17729,9 @@
     if (d.alternatingBarrels) {
       SFX.shot(true);
       w.barrelSide = (w.barrelSide || 1) * -1;
+      if (af) af.barrelSide = w.barrelSide;
       const rx = Math.cos(baseAng), rz = -Math.sin(baseAng);
-      const sideOff = w.barrelSide * (d.barrelOffset || 0.18);
+      const sideOff = w.barrelSide * (d.barrelOffset || 0.22);
       for (let i = 0; i < count; i++) {
         spawnP(baseAng + (i - (count - 1) * 0.5) * 0.06, d.life || 0.66, {
           rad: d.rad, pierce: d.pierce, offsetX: rx * sideOff, offsetZ: rz * sideOff
@@ -19006,6 +19157,19 @@
     if (run.invuln > 0) run.invuln -= dt;
     if (run.shake > 0) run.shake = Math.max(0, run.shake - dt * 2.8);
     if (run.auraFlash > 0) run.auraFlash = Math.max(0, run.auraFlash - dt * 3.2);
+    if (uiCeremonies.bossIntroTimer > 0) {
+      uiCeremonies.bossIntroTimer = Math.max(0, uiCeremonies.bossIntroTimer - dt);
+      if (uiCeremonies.bossIntroTimer <= 0) {
+        const bi = document.getElementById('bossIntroStrip');
+        if (bi) bi.classList.add('hidden');
+      }
+    }
+    if (run.shieldFlare > 0) run.shieldFlare = Math.max(0, run.shieldFlare - dt * 2.4);
+    if (run.hooverVortexTimer > 0) run.hooverVortexTimer = Math.max(0, run.hooverVortexTimer - dt);
+    if (run.p2) {
+      if (run.p2.shieldFlare > 0) run.p2.shieldFlare = Math.max(0, run.p2.shieldFlare - dt * 2.4);
+      if (run.p2.hooverVortexTimer > 0) run.p2.hooverVortexTimer = Math.max(0, run.p2.hooverVortexTimer - dt);
+    }
     if (run.muzzleFlash > 0) run.muzzleFlash = Math.max(0, run.muzzleFlash - dt * 9.5);
     if (explosionFlash.intensity > 0) explosionFlash.intensity = Math.max(0, explosionFlash.intensity - dt * 4.6);
     if (run.muzzleBurst > 0) run.muzzleBurst = Math.max(0, run.muzzleBurst - dt * 15.0);
@@ -19970,7 +20134,8 @@
             const absorbed = Math.min(run.shield, incoming);
             run.shield -= absorbed;
             incoming -= absorbed;
-            spawnParticles(run.x, run.y + 1.1, run.z, [0.22, 0.88, 1.0], 8, 9);
+            run.shieldFlare = 1.0;
+            spawnParticles(run.x, run.y + 1.1, run.z, [0.32, 0.96, 1.0], 11, 10.5);
             if (absorbed >= 1) addFloatText(run.x, run.y + 2.0, run.z, `-${Math.round(absorbed)} SHD`, '#38bdf8', false);
           }
         }
@@ -19985,7 +20150,8 @@
         if (run.thorns > 0) {
           damageZombie(z, run.thorns, -(dx1 / pd) * 9, -(dz1 / pd) * 9, false);
           if (getItemLevel('nanotech') >= 1) {
-            spawnParticles(z.x, z.y + 1.0, z.z, [0.35, 0.94, 1.0], 7, 10);
+            run.shieldFlare = 1.0;
+            spawnParticles(z.x, z.y + 1.0, z.z, [0.42, 0.98, 1.0], 10, 11.5);
           }
         }
         if (run.char.id === 'slaw') {
@@ -20006,7 +20172,8 @@
               const absorbed = Math.min(p2.shield, incoming);
               p2.shield -= absorbed;
               incoming -= absorbed;
-              spawnParticles(p2.x, p2.y + 1.1, p2.z, [0.22, 0.88, 1.0], 8, 9);
+              p2.shieldFlare = 1.0;
+              spawnParticles(p2.x, p2.y + 1.1, p2.z, [0.32, 0.96, 1.0], 10, 10);
               if (absorbed >= 1) addFloatText(p2.x, p2.y + 2.0, p2.z, `-${Math.round(absorbed)} SHD`, '#38bdf8', false);
             }
           }
@@ -20018,6 +20185,7 @@
           SFX.hurt();
           if (run.thorns > 0) {
             damageZombie(z, run.thorns, -(dx2 / pd2) * 9, -(dz2 / pd2) * 9, false);
+            if (getItemLevel('nanotech') >= 1) p2.shieldFlare = 1.0;
           }
         }
       }
@@ -20135,14 +20303,33 @@
             b.flash = 1.0;
             SFX.shot(false);
             const ang = b.yaw + (Math.random() - 0.5) * 0.06;
+            const bMuzX = b.x + Math.sin(b.yaw) * 0.72 - Math.cos(b.yaw) * 0.22;
+            const bMuzZ = b.z + Math.cos(b.yaw) * 0.72 + Math.sin(b.yaw) * 0.22;
+            // Tiny comic white muzzle smoke puffs from the baby's chunky silver pistol!
+            for (let mp = 0; mp < 3 && particles.length < 560; mp++) {
+              particles.push({
+                x: bMuzX + (Math.random() - 0.5) * 0.10,
+                y: b.y + 0.48 + (Math.random() - 0.5) * 0.08,
+                z: bMuzZ + (Math.random() - 0.5) * 0.10,
+                vx: Math.sin(b.yaw) * (1.2 + mp * 0.45) + (Math.random() - 0.5) * 0.6,
+                vy: 0.9 + Math.random() * 0.7,
+                vz: Math.cos(b.yaw) * (1.2 + mp * 0.45) + (Math.random() - 0.5) * 0.6,
+                life: 0.32 + Math.random() * 0.18,
+                maxLife: 0.50,
+                size: 0.16 + mp * 0.04,
+                col: [0.98, 0.99, 1.0],
+                isSmoke: true
+              });
+            }
             projectiles.push({
-              x: b.x + Math.sin(b.yaw) * 0.45, y: b.y + 0.58, baseY: b.y + 0.58, z: b.z + Math.cos(b.yaw) * 0.45,
+              x: bMuzX, y: b.y + 0.48, baseY: b.y + 0.48, z: bMuzZ,
               vx: Math.sin(ang) * GODS_GIFT_CONFIG.projSpeed,
               vz: Math.cos(ang) * GODS_GIFT_CONFIG.projSpeed,
               dmg: gg.dmg || GODS_GIFT_CONFIG.baseDmg,
               kb: 3.5, rad: 0.24 * run.sizeMult,
               life: GODS_GIFT_CONFIG.projLife, maxLife: GODS_GIFT_CONFIG.projLife,
-              bounces: 0, pierce: 0, col: [1.0, 0.92, 0.34], lastHit: null
+              bounces: 0, pierce: 0, isTracer: true, tracerLen: 0.95, tracerThick: 0.11,
+              tracerCol: [1.0, 0.94, 0.48], col: [1.0, 0.92, 0.34], lastHit: null
             });
           }
         } else if (dist > 0.65) {
@@ -20302,9 +20489,18 @@
         }
       }
 
-      // Sparkling ember trails on Flame Thrower, Dragon's Breath & Horde Hoover projectiles!
-      if ((p.isFlamePuff || p.leavesEmbers || p.isHoover) && Math.random() < 0.34) {
-        spawnEmberTrail(p.x, p.y, p.z, p.isHoover ? [0.84, 0.44, 1.0] : [1.0, 0.68, 0.14], 1);
+      // Wave I: Signature HackJob In-Flight VFX Trails!
+      if (p.isDragonsBreath && Math.random() < 0.62) {
+        spawnEmberTrail(p.x, p.y, p.z, [1.0, 0.72, 0.14], 1);
+      } else if (p.isFireball && Math.random() < 0.48) {
+        spawnSmokeRing(p.x, p.y + 0.08, p.z, 0.24 + Math.random() * 0.10);
+        if (Math.random() < 0.50) spawnEmberTrail(p.x, p.y, p.z, [1.0, 0.46, 0.08], 1);
+      } else if (p.isStar && Math.random() < 0.44) {
+        spawnEmberTrail(p.x, p.y, p.z, [0.92, 0.98, 1.0], 1);
+      } else if (p.isGrenade && p.burstStars > 0 && Math.random() < 0.42) {
+        spawnEmberTrail(p.x, p.y + 0.2, p.z, [1.0, 0.80, 0.20], 1);
+      } else if ((p.isFlamePuff || p.leavesEmbers || p.isHoover) && Math.random() < 0.36) {
+        spawnEmberTrail(p.x, p.y, p.z, p.isHoover ? (Math.random() < 0.5 ? [0.22, 0.82, 1.0] : [1.0, 0.52, 0.12]) : [1.0, 0.68, 0.14], 1);
       }
 
       // Check projectiles against Breakable Glass Display Cases (concourse kiosks, armory, toy stores!)
@@ -20385,6 +20581,7 @@
           if (p.burnDmg > 0 && hit.hp > 0) applyBurn(hit, p.burnDmg, p.burnDur || 2.8);
           if (p.leavesEmbers && Math.random() < 0.45) {
             firePools.push({ x: hit.x, y: hit.y, z: hit.z, rad: 2.3 * run.sizeMult, dmg: p.dmg * 0.38, life: 2.4, tick: 0.10, blue: false });
+            spawnScorchMark(hit.x, hit.y, hit.z, 1.9 * run.sizeMult);
           }
           if (p.bounces > 0) {
             p.bounces--;
@@ -20402,7 +20599,7 @@
       }
     }
 
-    // Fire / Ember Pools Tick
+    // Fire / Ember Pools Tick & Dragon's Breath Brief Floor Scorch Shimmer Tick
     for (let i = firePools.length - 1; i >= 0; i--) {
       const fp = firePools[i];
       fp.life -= dt;
@@ -20412,6 +20609,10 @@
         fp.tick = 0.28;
         damageInRadius(fp.x, fp.y, fp.z, fp.rad, fp.dmg, 1.5, true, null, { dps: fp.dmg * 0.65, dur: 2.0 }, { isFlame: true, isShieldBreaker: true });
       }
+    }
+    for (let i = scorchMarks.length - 1; i >= 0; i--) {
+      scorchMarks[i].life -= dt;
+      if (scorchMarks[i].life <= 0) scorchMarks.splice(i, 1);
     }
 
     // Melee Punch Arcs & Lightning Arcs Tick
@@ -21424,17 +21625,21 @@
       ? ((opts.outfitIdx | 0) % 6)
       : (Math.abs(colSeed * 5 + kindSeed) % 6);
 
-    // Asymmetric George Romero limping/dragging stride & hunched sway!
+    // Asymmetric George Romero limping/dragging stride & hunched sway (Stage Bosses stand taller & prouder for iconic readability!)
+    const isBoss1 = isStageBoss && stageBossId === 'mall_manager';
+    const isBoss2 = isStageBoss && stageBossId === 'mega_santa';
+    const isBoss3 = isStageBoss && stageBossId === 'maintenance_colossus';
+    const isBoss4 = isStageBoss && stageBossId === 'shift_warden';
     const limp = Math.sin(phase) + 0.36 * Math.sin(phase * 2.0 + 0.65);
     const dragBob = Math.max(0, Math.sin(phase) * 0.65 + Math.sin(phase * 2.0) * 0.35);
-    const hop = isFalling ? 0 : (stumbleTimer > 0 ? Math.abs(Math.sin(phase * 1.4)) * 0.18 : dragBob * 0.09) * s;
-    const staggerBack = flash > 0.05 ? -flash * 0.36 : 0; // Bullet-impact stagger kickback!
+    const hop = isFalling ? 0 : (stumbleTimer > 0 ? Math.abs(Math.sin(phase * 1.4)) * 0.18 : dragBob * (isStageBoss ? 0.06 : 0.09)) * s;
+    const staggerBack = flash > 0.05 ? -flash * (isStageBoss ? 0.18 : 0.36) : 0; // Bullet-impact stagger kickback!
     const bodyRoll = isFalling
       ? Math.sin(tumbleAngle * 1.3) * 0.65
-      : (stumbleTimer > 0 ? Math.sin(phase * 1.5) * 0.44 : limp * (isRiotCop ? 0.08 : 0.14));
+      : (stumbleTimer > 0 ? Math.sin(phase * 1.5) * 0.44 : limp * (isStageBoss ? 0.055 : (isRiotCop ? 0.08 : 0.14)));
     const bodyPitch = isFalling
       ? tumbleAngle
-      : (stumbleTimer > 0 ? (0.48 + Math.sin(phase * 1.3) * 0.20) : ((isCartPusher && hasCart ? 0.24 : (isLurcher ? 0.26 : (isRiotCop ? 0.10 : 0.18))) + Math.sin(phase) * 0.05 + staggerBack + lungeBoost * 0.18));
+      : (stumbleTimer > 0 ? (0.48 + Math.sin(phase * 1.3) * 0.20) : ((isStageBoss ? 0.06 : (isCartPusher && hasCart ? 0.24 : (isLurcher ? 0.26 : (isRiotCop ? 0.10 : 0.18)))) + Math.sin(phase) * (isStageBoss ? 0.03 : 0.05) + staggerBack + lungeBoost * (isStageBoss ? 0.10 : 0.18)));
 
     // Zombie skin & tattered mall outfit colors with hit-flash, burn-orange & Mastermind psychic violet tints!
     const tint = (c) => {
@@ -21454,7 +21659,7 @@
       }
       return [r, g, b];
     };
-    const skinCol  = tint(isMastermind ? [0.68, 0.22, 0.82] : (isStageBoss && stageBossId === 'mega_santa' ? [0.62, 0.72, 0.52] : [0.54, 0.70, 0.42]));
+    const skinCol  = tint(isMastermind ? [0.68, 0.22, 0.82] : (isBoss2 ? [0.64, 0.72, 0.54] : (isBoss1 ? [0.58, 0.72, 0.46] : [0.54, 0.70, 0.42])));
     const darkSkin = tint([0.36, 0.48, 0.28]);
     const bloodCol = tint([0.56, 0.07, 0.10]);
     const outfitShirts = [
@@ -21465,17 +21670,28 @@
       [0.72, 0.26, 0.22], // 4: Food court server shirt (under apron)
       [0.24, 0.34, 0.66]  // 5: 90s retro tracksuit
     ];
-    const baseOutfitCol = isRiotCop ? [0.11, 0.17, 0.32]
+    const baseOutfitCol = isBoss1 ? [0.46, 0.11, 0.16]
+      : (isBoss2 ? [0.82, 0.08, 0.14]
+      : (isBoss3 ? [0.95, 0.78, 0.10]
+      : (isBoss4 ? [0.16, 0.18, 0.24]
+      : (isRiotCop ? [0.11, 0.17, 0.32]
       : (isFryerBrute ? [0.22, 0.20, 0.24]
       : (isCartPusher ? [0.20, 0.58, 0.44]
       : ((isBoss || isStageBoss) ? (col || [0.46, 0.22, 0.28])
-      : (col ? [col[0] * 0.45 + outfitShirts[outfitVariant][0] * 0.55, col[1] * 0.45 + outfitShirts[outfitVariant][1] * 0.55, col[2] * 0.45 + outfitShirts[outfitVariant][2] * 0.55] : outfitShirts[outfitVariant]))));
+      : (col ? [col[0] * 0.45 + outfitShirts[outfitVariant][0] * 0.55, col[1] * 0.45 + outfitShirts[outfitVariant][1] * 0.55, col[2] * 0.45 + outfitShirts[outfitVariant][2] * 0.55] : outfitShirts[outfitVariant]))))))));
     const shirtCol = tint(baseOutfitCol);
-    const pantsCol = tint(isRiotCop ? [0.09, 0.13, 0.24]
+    const pantsCol = tint(isBoss1 ? [0.16, 0.16, 0.20]
+      : (isBoss2 ? [0.76, 0.08, 0.13]
+      : (isBoss3 ? [0.90, 0.72, 0.10]
+      : (isBoss4 ? [0.13, 0.15, 0.20]
+      : (isRiotCop ? [0.09, 0.13, 0.24]
       : (isFryerBrute ? [0.16, 0.16, 0.20]
       : (isCartPusher ? [0.22, 0.34, 0.54]
-      : (outfitVariant === 5 ? [0.16, 0.22, 0.42] : (outfitVariant === 3 ? [0.66, 0.56, 0.38] : [0.18, 0.20, 0.26])))));
-    const shoeCol  = tint(isCartPusher ? [0.92, 0.90, 0.86] : (outfitVariant === 5 ? [0.88, 0.88, 0.86] : [0.15, 0.13, 0.16]));
+      : (outfitVariant === 5 ? [0.16, 0.22, 0.42] : (outfitVariant === 3 ? [0.66, 0.56, 0.38] : [0.18, 0.20, 0.26])))))))));
+    const shoeCol  = tint(isBoss2 ? [0.10, 0.10, 0.12]
+      : (isBoss3 ? [0.14, 0.15, 0.18]
+      : (isBoss4 ? [0.09, 0.10, 0.13]
+      : (isCartPusher ? [0.92, 0.90, 0.86] : (outfitVariant === 5 ? [0.88, 0.88, 0.86] : [0.15, 0.13, 0.16])))));
 
     const pivY = 0.92 * s;
     const zPart = (lr, lu, lf, sx, sy2, sz, c, mat = MAT_TOON, shape = 'capsule', rxOff = 0, rzOff = 0) => {
@@ -21504,10 +21720,10 @@
     };
 
     // 1) TWO-SEGMENT ARTICULATED ROMERO LIMPING/DRAGGING ORGANIC CAPSULE LEGS & BOOTS!
-    const stepR = Math.sin(phase) * 0.58;
-    const dragL = -0.22 + Math.sin(phase - 0.9) * 0.26;
+    const stepR = Math.sin(phase) * (isStageBoss ? 0.42 : 0.58);
+    const dragL = (isStageBoss ? -0.10 : -0.22) + Math.sin(phase - 0.9) * (isStageBoss ? 0.34 : 0.26);
     const kneeBendR = Math.max(0, -stepR) * 0.45 + 0.12;
-    const kneeBendL = 0.28 + Math.max(0, Math.sin(phase - 0.9)) * 0.18;
+    const kneeBendL = (isStageBoss ? 0.14 : 0.28) + Math.max(0, Math.sin(phase - 0.9)) * 0.18;
     const legOff = 0.19 * widthM;
     if (highDetail) {
       // Right leg (limping stride): upper thigh + bent shin + chunky curved bootGeo shoe
@@ -21519,27 +21735,150 @@
       // Left leg (stiff dragging leg): upper thigh + angled dragging shin + bootGeo shoe
       const lThighZ = -Math.sin(dragL) * 0.10;
       const lShinZ  = -Math.sin(dragL) * 0.20 - 0.06;
-      zPart( legOff, 0.48, lThighZ, 0.24 * widthM, 0.34, 0.25, pantsCol, MAT_TOON, 'capsule', dragL, 0.08);
-      zPart( legOff, 0.23, lShinZ,  0.21 * widthM, 0.30, 0.22, pantsCol, MAT_TOON, 'capsule', dragL * 0.5 + kneeBendL, 0.10);
-      zPart( legOff, 0.095, lShinZ + 0.05, 0.28 * widthM, 0.20, 0.39, shoeCol, MAT_TOON, 'boot', dragL * 0.2, 0.08);
+      zPart( legOff, 0.48, lThighZ, 0.24 * widthM, 0.34, 0.25, pantsCol, MAT_TOON, 'capsule', dragL, isStageBoss ? 0.03 : 0.08);
+      zPart( legOff, 0.23, lShinZ,  0.21 * widthM, 0.30, 0.22, pantsCol, MAT_TOON, 'capsule', dragL * 0.5 + kneeBendL, isStageBoss ? 0.04 : 0.10);
+      zPart( legOff, 0.095, lShinZ + 0.05, 0.28 * widthM, 0.20, 0.39, shoeCol, MAT_TOON, 'boot', dragL * 0.2, isStageBoss ? 0.03 : 0.08);
+      if (isBoss2) {
+        // Fluffy white fur snow-boot cuffs on Black Friday Mega-Santa!
+        const furW = tint([0.97, 0.97, 0.99]);
+        zPart(-legOff, 0.19, rShinZ + 0.01, 0.27 * widthM, 0.11, 0.27 * widthM, furW, MAT_TOON, 'sphere', 0, 0);
+        zPart( legOff, 0.19, lShinZ + 0.01, 0.27 * widthM, 0.11, 0.27 * widthM, furW, MAT_TOON, 'sphere', 0, 0);
+      }
     } else {
       // Distant LOD: smooth organic capsuleGeo legs (ZERO flat boxes even at far distance!)
       zPart(-legOff, 0.36, -Math.sin(stepR) * 0.16, 0.24 * widthM, 0.62, 0.25, pantsCol, MAT_TOON, 'capsule', stepR, 0);
       zPart( legOff, 0.34, -Math.sin(dragL) * 0.13, 0.24 * widthM, 0.60, 0.25, pantsCol, MAT_TOON, 'capsule', dragL, 0.08);
     }
 
-    // 2) HUNCHED SCULPTED ORGANIC TORSO (taperTorsoGeo!) & DISTINCT ARCHETYPE / SHOPPER OUTFITS
-    const tW = 0.72 * widthM;
-    const tD = 0.52 * widthM;
-    zPart(0, 0.98, 0.04, tW, 0.70, tD, shirtCol, MAT_TOON, 'torso', 0.12, 0);
-    // Rounded hunched upper-back/shoulder hump & pelvis joint
+    // 2) HUNCHED SCULPTED ORGANIC TORSO (taperTorsoGeo!) & DISTINCT ARCHETYPE / BOSS / SHOPPER OUTFITS
+    const tW = 0.72 * widthM * (isBoss2 ? 1.12 : (isBoss1 ? 1.08 : (isBoss3 ? 1.10 : (isBoss4 ? 1.06 : 1.0))));
+    const tD = 0.52 * widthM * (isBoss2 ? 1.16 : 1.02);
+    zPart(0, 0.98, 0.04, tW, 0.72, tD, shirtCol, MAT_TOON, 'torso', isStageBoss ? 0.05 : 0.12, 0);
+    // Rounded pelvis joint
     zPart(0, 0.68, 0.01, tW * 0.78, 0.22, tD * 0.78, pantsCol, MAT_TOON, 'sphere');
     if (highDetail) {
-      zPart(0, 1.22, -0.08, tW * 0.76, 0.28, tD * 0.66, shirtCol, MAT_TOON, 'sphere', 0.18, 0); // Hunched back!
-      if (isStageBoss && stageBossId === 'mega_santa') {
-        zPart(0, 0.74, 0.05, tW * 0.96, 0.15, tD * 0.96, [0.10, 0.10, 0.12], MAT_TOON, 'cylinder');
-        zPart(0, 0.74, tD * 0.48, 0.22, 0.18, 0.08, [1.0, 0.84, 0.16], MAT_METAL, 'bevel');
-        zPart(0, 1.00, tD * 0.44, 0.20, 0.56, 0.12, [0.96, 0.96, 0.98], MAT_TOON, 'capsule');
+      if (!isStageBoss) {
+        zPart(0, 1.22, -0.08, tW * 0.76, 0.28, tD * 0.66, shirtCol, MAT_TOON, 'sphere', 0.18, 0); // Hunched back!
+      }
+      if (isBoss1) {
+        // STAGE 1 BOSS: THE MALL MANAGER ("NO REFUNDS!")
+        // Broad chunky maroon blazer shoulders + crisp white dress shirt V-front + oversized gleaming golden tie + MANAGER badge!
+        const whiteShirt = tint([0.96, 0.96, 0.98]);
+        const maroonDark = tint([0.34, 0.07, 0.11]);
+        const goldCol    = tint([1.0, 0.82, 0.16]);
+        // Broad blazer shoulder pads + tailored maroon coat skirt flare
+        zPart(-tW * 0.48, 1.24, 0.05, 0.36, 0.26, 0.36, shirtCol, MAT_TOON, 'sphere');
+        zPart( tW * 0.48, 1.24, 0.05, 0.36, 0.26, 0.36, shirtCol, MAT_TOON, 'sphere');
+        zPart(0, 0.67, 0.03, tW * 0.94, 0.26, tD * 0.90, shirtCol, MAT_TOON, 'torso');
+        // Crisp white dress shirt front panel & collar
+        zPart(0, 1.04, tD * 0.40, tW * 0.38, 0.54, 0.16, whiteShirt, MAT_TOON, 'torso');
+        zPart(0, 1.30, 0.10, tW * 0.44, 0.11, tD * 0.48, whiteShirt, MAT_TOON, 'cylinder');
+        // Sculpted maroon blazer lapels framing the white shirt
+        zPart(-0.18, 1.06, tD * 0.45, 0.13, 0.46, 0.09, maroonDark, MAT_TOON, 'capsule', 0, -0.20);
+        zPart( 0.18, 1.06, tD * 0.45, 0.13, 0.46, 0.09, maroonDark, MAT_TOON, 'capsule', 0,  0.20);
+        // Oversized gleaming golden power-tie (knot + bold wide blade + pointed diamond tip!)
+        zPart(0, 1.24, tD * 0.50, 0.15, 0.13, 0.10, goldCol, MAT_METAL, 'sphere');
+        zPart(0, 0.98, tD * 0.51, 0.19, 0.44, 0.08, goldCol, MAT_METAL, 'torso');
+        zPart(0, 0.74, tD * 0.51, 0.16, 0.14, 0.08, goldCol, MAT_METAL, 'sphere');
+        // Gleaming "MANAGER" gold name badge on left lapel + dark executive belt!
+        zPart(0.24, 1.12, tD * 0.49, 0.24, 0.13, 0.06, goldCol, MAT_METAL, 'bevel');
+        zPart(0.24, 1.12, tD * 0.53, 0.17, 0.045, 0.03, tint([0.12, 0.10, 0.14]), MAT_TOON, 'bevel');
+        zPart(0, 0.72, 0.04, tW * 0.94, 0.11, tD * 0.94, tint([0.11, 0.10, 0.12]), MAT_TOON, 'cylinder');
+        zPart(0, 0.72, tD * 0.48, 0.15, 0.12, 0.07, goldCol, MAT_METAL, 'bevel');
+        // Reactive crimson mall-horror splatter on shirt hem
+        zPart(-0.10, 0.86, tD * 0.49, 0.14, 0.12, 0.05, bloodCol, MAT_TOON, 'sphere');
+      } else if (isBoss2) {
+        // STAGE 2 BOSS: BLACK FRIDAY MEGA-SANTA ("DOORBUSTER!")
+        // Jolly-terrifying crimson velvet Santa coat, plump belly, fluffy white fur trim, wide black-and-gold buckled belt & bulging burlap bargain-bin gift sack!
+        const furW   = tint([0.97, 0.97, 0.99]);
+        const velvet = tint([0.84, 0.07, 0.13]);
+        const goldCol = tint([1.0, 0.84, 0.16]);
+        // Huge plump crimson velvet Santa belly & flared coat hem
+        zPart(0, 0.88, 0.14, tW * 0.94, 0.56, tD * 1.02, velvet, MAT_TOON, 'sphere');
+        zPart(0, 0.62, 0.05, tW * 1.04, 0.24, tD * 1.02, velvet, MAT_TOON, 'torso');
+        // Wide glossy black leather Santa belt + oversized gleaming gold buckle!
+        zPart(0, 0.77, 0.09, tW * 1.00, 0.16, tD * 1.04, tint([0.09, 0.09, 0.11]), MAT_TOON, 'cylinder');
+        zPart(0, 0.77, tD * 0.59, 0.26, 0.21, 0.09, goldCol, MAT_METAL, 'bevel');
+        zPart(0, 0.77, tD * 0.62, 0.13, 0.10, 0.05, tint([0.10, 0.10, 0.12]), MAT_TOON, 'bevel');
+        // Fluffy white fur center front strip + neck collar puffs + lower coat fur hem puffs!
+        zPart(0, 1.04, tD * 0.52, 0.20, 0.54, 0.14, furW, MAT_TOON, 'capsule');
+        for (let fi = 0; fi < 8; fi++) {
+          const fa = (fi / 8) * Math.PI * 2;
+          zPart(Math.sin(fa) * tW * 0.46, 0.55, 0.06 + Math.cos(fa) * tD * 0.48, 0.26, 0.18, 0.26, furW, MAT_TOON, 'sphere');
+        }
+        for (let ci = 0; ci < 6; ci++) {
+          const ca = (ci / 6) * Math.PI * 2;
+          zPart(Math.sin(ca) * 0.28, 1.32, 0.08 + Math.cos(ca) * 0.25, 0.24, 0.17, 0.24, furW, MAT_TOON, 'sphere');
+        }
+        // Bulging burlap bargain-bin gift sack slung over left shoulder (+lr) with wrapped gifts peeking out!
+        const burlap = tint([0.66, 0.50, 0.30]);
+        const burlapDark = tint([0.52, 0.38, 0.22]);
+        zPart(0.50, 1.18, -0.34, 0.78, 0.88, 0.72, burlap, MAT_TOON, 'sphere', -0.18, -0.16);
+        zPart(0.56, 0.90, -0.42, 0.66, 0.58, 0.62, burlapDark, MAT_TOON, 'sphere', -0.12, -0.12);
+        // Sack rope cinch + shoulder strap crossing chest
+        zPart(0.42, 1.54, -0.16, 0.30, 0.14, 0.30, tint([0.88, 0.18, 0.18]), MAT_TOON, 'cylinder', 0.24, 0.16);
+        zPart(0.24, 1.12, tD * 0.48, 0.11, 0.58, 0.08, burlapDark, MAT_TOON, 'capsule', 0, -0.45);
+        // Bargain-bin wrapped gift boxes peeking out of the open cinched burlap sack top!
+        zPart(0.36, 1.70, -0.22, 0.26, 0.26, 0.26, tint([0.18, 0.76, 0.96]), MAT_TOON, 'bevel', 0.22, -0.25);
+        zPart(0.54, 1.66, -0.14, 0.24, 0.24, 0.24, goldCol, MAT_METAL, 'bevel', -0.15, 0.30);
+        zPart(0.44, 1.74, -0.08, 0.20, 0.20, 0.20, tint([0.96, 0.22, 0.48]), MAT_TOON, 'bevel', 0.10, 0.15);
+      } else if (isBoss3) {
+        // STAGE 3 BOSS: MAINTENANCE COLOSSUS ("CLEANUP ON ALL AISLES!")
+        // Bright-yellow industrial hazmat jumpsuit w/ bold dark hazard stripes + rusted cylindrical boiler tank strapped on back!
+        const hazYellow = tint([0.96, 0.78, 0.10]);
+        const hazDark   = tint([0.13, 0.14, 0.17]);
+        const rustMain  = tint([0.62, 0.28, 0.14]);
+        const rustDark  = tint([0.40, 0.17, 0.10]);
+        const brassCol  = tint([0.94, 0.74, 0.22]);
+        // Bulky hazmat shoulder pads & reinforced collar
+        zPart(-tW * 0.49, 1.24, 0.05, 0.38, 0.28, 0.38, hazYellow, MAT_TOON, 'sphere');
+        zPart( tW * 0.49, 1.24, 0.05, 0.38, 0.28, 0.38, hazYellow, MAT_TOON, 'sphere');
+        zPart(0, 1.32, 0.06, tW * 0.56, 0.14, tD * 0.58, hazDark, MAT_TOON, 'cylinder');
+        // Dark industrial hazard stripes across torso waist & chest + harness suspenders
+        zPart(0, 0.76, 0.05, tW * 0.98, 0.15, tD * 0.98, hazDark, MAT_TOON, 'cylinder');
+        zPart(0, 0.94, 0.05, tW * 1.00, 0.09, tD * 1.00, hazDark, MAT_TOON, 'cylinder');
+        for (const sx of [-0.24, 0.0, 0.24]) {
+          zPart(sx, 0.76, tD * 0.51, 0.11, 0.15, 0.06, hazYellow, MAT_TOON, 'bevel', 0, 0.38);
+        }
+        zPart(-0.24, 1.08, tD * 0.45, 0.11, 0.48, 0.08, hazDark, MAT_TOON, 'capsule');
+        zPart( 0.24, 1.08, tD * 0.45, 0.11, 0.48, 0.08, hazDark, MAT_TOON, 'capsule');
+        // Rusted cylindrical industrial boiler tank strapped on back!
+        const bkZ = -tD * 0.78;
+        zPart(0, 1.12, bkZ, 0.62, 0.92, 0.62, rustMain, MAT_METAL, 'cylinder', 0, 0);
+        zPart(0, 1.58, bkZ, 0.60, 0.34, 0.60, rustMain, MAT_METAL, 'sphere');
+        zPart(0, 0.66, bkZ, 0.60, 0.30, 0.60, rustDark, MAT_METAL, 'sphere');
+        // Twin dark-iron mounting bands wrapping the boiler tank
+        zPart(0, 1.32, bkZ, 0.66, 0.08, 0.66, hazDark, MAT_METAL, 'cylinder');
+        zPart(0, 0.88, bkZ, 0.66, 0.08, 0.66, hazDark, MAT_METAL, 'cylinder');
+        // Top brass pressure pipe, valve wheel & glowing pressure dial!
+        zPart( 0.14, 1.80, bkZ, 0.12, 0.22, 0.12, brassCol, MAT_METAL, 'cylinder');
+        zPart( 0.14, 1.92, bkZ, 0.28, 0.06, 0.28, tint([0.88, 0.16, 0.14]), MAT_TOON, 'cylinder');
+        zPart(-0.16, 1.76, bkZ + 0.04, 0.18, 0.18, 0.10, tint([0.96, 0.94, 0.84]), MAT_UNLIT, 'sphere');
+      } else if (isBoss4) {
+        // STAGE 4 BOSS: THE SHIFT WARDEN ("OVERTIME FOREVER!")
+        // Dark-charcoal armored executive trenchcoat w/ gleaming gold epaulettes, flared coat skirt & glowing crimson lanyard keycard on chest!
+        const coatDark  = tint([0.14, 0.16, 0.22]);
+        const armorPlat = tint([0.22, 0.25, 0.33]);
+        const goldCol   = tint([1.0, 0.82, 0.18]);
+        // Armored chest breastplate + flared trenchcoat skirt + high upturned executive collar!
+        zPart(0, 1.04, tD * 0.22, tW * 0.96, 0.56, tD * 0.72, armorPlat, MAT_METAL, 'torso');
+        zPart(0, 0.58, 0.00, tW * 1.08, 0.44, tD * 0.98, coatDark, MAT_TOON, 'torso');
+        zPart(0, 1.34, 0.00, tW * 0.62, 0.20, tD * 0.64, coatDark, MAT_TOON, 'cylinder');
+        // Heavy utility belt + gold tactical buckle
+        zPart(0, 0.75, 0.04, tW * 1.00, 0.13, tD * 0.98, tint([0.08, 0.09, 0.12]), MAT_METAL, 'cylinder');
+        zPart(0, 0.75, tD * 0.52, 0.20, 0.15, 0.08, goldCol, MAT_METAL, 'bevel');
+        // Broad dark armor pauldrons topped with gleaming GOLD EPAULETTES!
+        for (const side of [-1, 1]) {
+          zPart(side * (tW * 0.50), 1.24, 0.05, 0.40, 0.26, 0.40, coatDark, MAT_METAL, 'sphere');
+          zPart(side * (tW * 0.52), 1.36, 0.05, 0.34, 0.09, 0.22, goldCol, MAT_METAL, 'bevel', 0, side * -0.14);
+          zPart(side * (tW * 0.62), 1.33, 0.05, 0.12, 0.12, 0.22, goldCol, MAT_METAL, 'sphere');
+        }
+        // Dark V-lanyard strap + GLOWING CRIMSON RFID KEYCARD on chest!
+        const cardPulse = 0.82 + 0.18 * Math.sin(nowSec * 7.5);
+        zPart(-0.11, 1.21, tD * 0.52, 0.045, 0.26, 0.045, tint([0.09, 0.10, 0.14]), MAT_TOON, 'capsule', 0, -0.34);
+        zPart( 0.11, 1.21, tD * 0.52, 0.045, 0.26, 0.045, tint([0.09, 0.10, 0.14]), MAT_TOON, 'capsule', 0,  0.34);
+        zPart(0, 1.02, tD * 0.56, 0.22, 0.28, 0.06, [1.0 * cardPulse, 0.12, 0.22], MAT_UNLIT, 'bevel');
+        zPart(0, 1.08, tD * 0.60, 0.14, 0.05, 0.03, [1.0, 0.94, 0.94], MAT_UNLIT, 'bevel');
       } else if (isFryerBrute) {
         // Wave F: Food Court Fryer Brute — chunky stained cream kitchen apron + grease splatters + red neckerchief!
         zPart(0, 0.90, tD * 0.36, tW * 0.88, 0.62, 0.24, tint([0.95, 0.92, 0.84]), MAT_TOON, 'torso');
@@ -21595,32 +21934,104 @@
       }
     }
 
-    // 3) TWO-SEGMENT ARTICULATED REACHING/CLAWING ORGANIC ARMS + BLOODSTAINED CUFFS!
+    // 3) TWO-SEGMENT ARTICULATED REACHING/CLAWING ORGANIC ARMS + BOSS SIGNATURE HANDHELD PROPS!
     const flail = (stumbleTimer > 0 || isFalling) ? 1.0 : 0.0;
-    const reachR = (isCartPusher && hasCart) ? 0.10 : (Math.sin(phase * 1.15) * 0.18 + lungeBoost * 0.22);
-    const reachL = (isCartPusher && hasCart) ? 0.10 : (Math.sin(phase * 1.15 + 1.95) * 0.18 + lungeBoost * 0.22);
+    const reachR = (isCartPusher && hasCart) ? 0.10 : (Math.sin(phase * 1.15) * (isStageBoss ? 0.10 : 0.18) + lungeBoost * 0.16);
+    const reachL = (isCartPusher && hasCart) ? 0.10 : (Math.sin(phase * 1.15 + 1.95) * (isStageBoss ? 0.10 : 0.18) + lungeBoost * 0.16);
     const armYBase = (isCartPusher && hasCart) ? 1.02 : 1.12;
     const shX = tW * 0.47 + 0.08;
     for (let ai = 0; ai < 2; ai++) {
-      const side = ai === 0 ? -1 : 1;
+      const side = ai === 0 ? -1 : 1; // -1 = Right hand, +1 = Left hand
       const reach = ai === 0 ? reachR : reachL;
-      const armPitch = flail > 0.5 ? (-1.2 + Math.sin(phase * 3.2 + ai * 2.5) * 0.65) : (Math.PI * 0.5 - 0.16 + reach * 0.52 - flash * 0.38);
-      const armRoll  = flail > 0.5 ? (side * 0.65) : (side * (0.08 + flash * 0.28));
-      const armY = armYBase + (flail > 0.5 ? 0.26 : reach * 0.09);
+      // Maintenance Colossus holds right arm raised aloft gripping massive pipe wrench!
+      const isColossusAloft = isBoss3 && side === -1 && flail < 0.5;
+      const armPitch = flail > 0.5
+        ? (-1.2 + Math.sin(phase * 3.2 + ai * 2.5) * 0.65)
+        : (isColossusAloft ? (Math.PI * 0.25 + reach * 0.28) : (Math.PI * 0.5 - 0.16 + reach * 0.46 - flash * 0.28));
+      const armRoll  = flail > 0.5 ? (side * 0.65) : (side * (isStageBoss ? 0.04 : (0.08 + flash * 0.28)));
+      const armY = armYBase + (flail > 0.5 ? 0.26 : (isColossusAloft ? 0.24 : reach * 0.08));
       if (highDetail) {
         const driedBlood = tint([0.42, 0.08, 0.09]);
-        // Rounded shoulder + upper arm capsule + snug dried-crimson tattered cuff + bent rotting forearm capsule + grasping claw hand!
-        zPart(side * shX, 1.15, 0.08, 0.25 * widthM, 0.25 * widthM, 0.25 * widthM, shirtCol, MAT_TOON, 'sphere');
-        zPart(side * (shX + 0.04), armY + 0.02, 0.28 + reach * 0.12, 0.20 * widthM, 0.38, 0.20 * widthM, shirtCol, MAT_TOON, 'capsule', armPitch - 0.14, armRoll);
-        // Snug darker dried-crimson tattered sleeve cuff hugging sleeve break
-        zPart(side * (shX + 0.04), armY + 0.00, 0.46 + reach * 0.17, 0.185 * widthM, 0.065, 0.185 * widthM, driedBlood, MAT_TOON, 'cylinder', armPitch, armRoll);
-        // Bent reaching forearm capsule
-        zPart(side * (shX + 0.02), armY - 0.03 + reach * 0.08, 0.68 + reach * 0.24, 0.17 * widthM, 0.36, 0.17 * widthM, skinCol, MAT_TOON, 'capsule', armPitch + 0.16, armRoll * 0.8);
-        // Grasping rounded hand + 3 slim grasping claw fingers in darkSkin w/ subtle dried-blood tips
-        zPart(side * (shX + 0.01), armY - 0.06 + reach * 0.10, 0.88 + reach * 0.28, 0.18 * widthM, 0.16 * widthM, 0.18 * widthM, darkSkin, MAT_TOON, 'sphere', armPitch, armRoll);
-        for (const fOff of [-0.055, 0.00, 0.055]) {
-          zPart(side * (shX + 0.01) + fOff * widthM, armY - 0.085 + reach * 0.10, 0.96 + reach * 0.30, 0.052 * widthM, 0.12, 0.052 * widthM, darkSkin, MAT_TOON, 'capsule', armPitch + 0.58, armRoll);
-          zPart(side * (shX + 0.01) + fOff * widthM, armY - 0.105 + reach * 0.10, 1.00 + reach * 0.31, 0.042 * widthM, 0.042 * widthM, 0.042 * widthM, driedBlood, MAT_TOON, 'sphere', armPitch, armRoll);
+        const bossCuffCol = isBoss2 ? tint([0.97, 0.97, 0.99])
+          : (isBoss3 ? tint([0.13, 0.14, 0.17])
+          : (isBoss4 ? tint([1.0, 0.82, 0.18])
+          : (isBoss1 ? tint([0.96, 0.96, 0.98]) : driedBlood)));
+        const bossForearmCol = (isBoss1 || isBoss2 || isBoss3 || isBoss4) ? shirtCol : skinCol;
+        const bossHandCol = isBoss2 ? tint([0.12, 0.12, 0.15])
+          : (isBoss3 ? tint([0.16, 0.18, 0.22])
+          : (isBoss4 ? tint([0.10, 0.12, 0.16]) : darkSkin));
+        const handX = side * (shX + 0.02);
+        const handY = isColossusAloft ? (armY + 0.26) : (armY - 0.05 + reach * 0.08);
+        const handZ = isColossusAloft ? (0.58 + reach * 0.14) : (0.84 + reach * 0.22);
+
+        zPart(side * shX, 1.16, 0.08, 0.25 * widthM, 0.25 * widthM, 0.25 * widthM, shirtCol, MAT_TOON, 'sphere');
+        zPart(side * (shX + 0.04), armY + (isColossusAloft ? 0.08 : 0.02), 0.28 + reach * 0.10, 0.20 * widthM, 0.38, 0.20 * widthM, shirtCol, MAT_TOON, 'capsule', armPitch - 0.14, armRoll);
+        zPart(side * (shX + 0.03), armY + (isColossusAloft ? 0.18 : -0.02) + reach * 0.06, (isColossusAloft ? 0.44 : 0.64) + reach * 0.18, 0.18 * widthM, 0.36, 0.18 * widthM, bossForearmCol, MAT_TOON, 'capsule', armPitch + 0.10, armRoll * 0.7);
+        // Snug cuff (fur cuff on Santa, hazard cuff on Colossus, gold cuff on Warden, white shirt cuff on Manager, blood cuff on regular zombies!)
+        zPart(side * (shX + 0.03), isColossusAloft ? (armY + 0.22) : (armY - 0.03), isColossusAloft ? (0.52 + reach * 0.12) : (isStageBoss ? 0.74 : 0.46) + reach * 0.18, (isBoss2 ? 0.25 : 0.195) * widthM, isBoss2 ? 0.13 : 0.07, (isBoss2 ? 0.25 : 0.195) * widthM, bossCuffCol, isBoss4 ? MAT_METAL : MAT_TOON, isBoss2 ? 'sphere' : 'cylinder', isBoss2 ? 0 : armPitch, isBoss2 ? 0 : armRoll);
+        // Grasping rounded hand
+        zPart(handX, handY, handZ, 0.18 * widthM, 0.16 * widthM, 0.18 * widthM, bossHandCol, MAT_TOON, 'sphere', 0, 0);
+        if (!isStageBoss) {
+          for (const fOff of [-0.055, 0.00, 0.055]) {
+            zPart(side * (shX + 0.01) + fOff * widthM, armY - 0.085 + reach * 0.10, 0.96 + reach * 0.30, 0.052 * widthM, 0.12, 0.052 * widthM, darkSkin, MAT_TOON, 'capsule', armPitch + 0.58, armRoll);
+            zPart(side * (shX + 0.01) + fOff * widthM, armY - 0.105 + reach * 0.10, 1.00 + reach * 0.31, 0.042 * widthM, 0.042 * widthM, 0.042 * widthM, driedBlood, MAT_TOON, 'sphere', armPitch, armRoll);
+          }
+        }
+
+        // SIGNATURE SCULPTED STAGE BOSS HANDHELD WEAPONS (Clean Ry*Rz*Rx — zero jutting/floating!)
+        if (isBoss1 && side === -1 && flail < 0.5) {
+          // STAGE 1: Chunky Chrome-and-Red Bullhorn Megaphone gripped in right hand!
+          const chrome = tint([0.86, 0.90, 0.95]);
+          const megaRed = tint([0.94, 0.14, 0.18]);
+          const gripCol = tint([0.13, 0.14, 0.17]);
+          const mX = handX, mY = handY + 0.12, mZ = handZ + 0.10;
+          // Ergonomic handle gripped in fist (vertical)
+          zPart(mX, handY - 0.02, handZ + 0.04, 0.09, 0.24, 0.10, gripCol, MAT_TOON, 'capsule', -bodyPitch + 0.12, -bodyRoll);
+          // Rear chrome battery/mic body + trigger collar (horizontal forward along +Z, net rz=0!)
+          zPart(mX, mY, mZ - 0.04, 0.22, 0.26, 0.22, chrome, MAT_METAL, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          zPart(mX, mY, mZ - 0.18, 0.18, 0.12, 0.18, gripCol, MAT_TOON, 'sphere');
+          // Stepped vibrant crimson-red flared megaphone bell cone!
+          zPart(mX, mY, mZ + 0.14, 0.30, 0.16, 0.30, megaRed, MAT_TOON, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          zPart(mX, mY, mZ + 0.28, 0.42, 0.18, 0.42, megaRed, MAT_TOON, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          zPart(mX, mY, mZ + 0.42, 0.54, 0.16, 0.54, megaRed, MAT_TOON, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          // Gleaming chrome megaphone outer rim + dark acoustic center cone
+          zPart(mX, mY, mZ + 0.50, 0.58, 0.06, 0.58, chrome, MAT_METAL, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          zPart(mX, mY, mZ + 0.44, 0.22, 0.14, 0.22, tint([0.16, 0.17, 0.20]), MAT_METAL, 'sphere');
+        } else if (isBoss3 && side === -1 && flail < 0.5) {
+          // STAGE 3: Massive Chunky Red-Handled Pipe Wrench held aloft in right hand!
+          const redSteel = tint([0.90, 0.14, 0.14]);
+          const gunmetal = tint([0.52, 0.56, 0.64]);
+          const steelLite = tint([0.78, 0.82, 0.88]);
+          const wX = handX, wY = handY + 0.26, wZ = handZ + 0.04;
+          // Long chunky red forged handle rising vertically aloft
+          zPart(wX, wY, wZ, 0.14, 0.92, 0.16, redSteel, MAT_TOON, 'capsule', -bodyPitch + 0.14, -bodyRoll);
+          zPart(wX, handY - 0.14, handZ - 0.02, 0.16, 0.18, 0.18, tint([0.16, 0.17, 0.20]), MAT_TOON, 'capsule', -bodyPitch + 0.14, -bodyRoll);
+          // Heavy gunmetal collar housing & knurled adjustment nut
+          zPart(wX, wY + 0.46, wZ + 0.06, 0.24, 0.26, 0.26, gunmetal, MAT_METAL, 'bevel', -bodyPitch + 0.14, -bodyRoll);
+          zPart(wX, wY + 0.36, wZ + 0.14, 0.16, 0.12, 0.16, tint([0.88, 0.72, 0.22]), MAT_METAL, 'cylinder', -bodyPitch + 0.14, -bodyRoll);
+          // Massive hooked C-jaw steel pipe-wrench head (upper hook jaw + lower fixed jaw!)
+          zPart(wX, wY + 0.68, wZ + 0.18, 0.20, 0.16, 0.44, steelLite, MAT_METAL, 'bevel', -bodyPitch + 0.14, -bodyRoll);
+          zPart(wX, wY + 0.50, wZ + 0.26, 0.18, 0.12, 0.30, gunmetal, MAT_METAL, 'bevel', -bodyPitch + 0.14, -bodyRoll);
+          zPart(wX, wY + 0.60, wZ + 0.36, 0.16, 0.18, 0.12, steelLite, MAT_METAL, 'bevel', -bodyPitch + 0.14, -bodyRoll);
+        } else if (isBoss4 && flail < 0.5) {
+          // STAGE 4: Twin Crackling Electric-Blue Stun Batons gripped in BOTH hands!
+          const batonDark = tint([0.12, 0.14, 0.18]);
+          const batonSteel = tint([0.46, 0.52, 0.60]);
+          const sparkPulse = 0.75 + 0.25 * Math.sin(nowSec * 28 + side * 2.1);
+          const elecBlue = [0.22, 0.88 * sparkPulse + 0.10, 1.0];
+          const bX = handX, bY = handY + 0.02, bZ = handZ;
+          // Rubber grip + handguard + steel shaft pointing straight forward (+Z, net rz=0!)
+          zPart(bX, bY, bZ + 0.02, 0.11, 0.24, 0.11, batonDark, MAT_TOON, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          zPart(bX, bY, bZ + 0.15, 0.18, 0.05, 0.18, batonSteel, MAT_METAL, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          zPart(bX, bY, bZ + 0.44, 0.10, 0.54, 0.10, batonSteel, MAT_METAL, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          // Glowing electric-blue stun emitter core + twin prongs + crackling plasma sparks!
+          zPart(bX, bY, bZ + 0.68, 0.14, 0.14, 0.14, elecBlue, MAT_UNLIT, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          zPart(bX - 0.05, bY, bZ + 0.78, 0.045, 0.12, 0.045, [0.70, 0.96, 1.0], MAT_UNLIT, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          zPart(bX + 0.05, bY, bZ + 0.78, 0.045, 0.12, 0.045, [0.70, 0.96, 1.0], MAT_UNLIT, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+          const jx = Math.sin(nowSec * 39 + side * 3.1) * 0.07;
+          const jy = Math.cos(nowSec * 43 + side * 1.7) * 0.07;
+          zPart(bX + jx, bY + jy, bZ + 0.74, 0.18 * sparkPulse, 0.18 * sparkPulse, 0.22, elecBlue, -0.78, 'sphere');
+          zPart(bX - jx * 0.8, bY - jy * 0.8, bZ + 0.56, 0.13 * sparkPulse, 0.13 * sparkPulse, 0.16, [0.65, 0.96, 1.0], -0.72, 'sphere');
         }
       } else {
         // Compact 1-piece smooth organic capsule reaching arm for distant LOD
@@ -21628,30 +22039,105 @@
       }
     }
 
-    // 4) SCULPTED ORGANIC LOLLING ZOMBIE HEAD (sculptHeadGeo!) WITH BROW RIDGE, SUNKEN EYES & CROOKED JAW!
-    const headScale = isBiter ? 1.24 : (isBrute || isFryerBrute || isRiotCop ? 1.10 : 1.08);
-    const headTilt = (isRiotCop ? 0.06 : 0.22 * (isLurcher ? -1.1 : 1.0)) + Math.sin(phase * 0.55) * 0.12;
+    // 4) SCULPTED ORGANIC LOLLING ZOMBIE HEAD (sculptHeadGeo!) + BESPOKE BOSS HEADGEAR!
+    const headScale = isBiter ? 1.24 : (isStageBoss ? 1.14 : (isBrute || isFryerBrute || isRiotCop ? 1.10 : 1.08));
+    const headTilt = (isStageBoss ? 0.04 : (isRiotCop ? 0.06 : 0.22 * (isLurcher ? -1.1 : 1.0))) + Math.sin(phase * 0.55) * (isStageBoss ? 0.05 : 0.12);
     const headY = 1.62;
-    const headZ = 0.18 + staggerBack * 0.28;
-    zPart(0, headY - 0.26, headZ - 0.04, 0.28 * headScale, 0.24, 0.28 * headScale, darkSkin, MAT_TOON, 'capsule', 0.18, headTilt * 0.4);
-    zPart(0, headY, headZ, 0.68 * headScale, 0.68 * headScale, 0.64 * headScale, skinCol, MAT_TOON, 'head', 0.14 + staggerBack, headTilt);
+    const headZ = (isStageBoss ? 0.12 : 0.18) + staggerBack * 0.28;
+    zPart(0, headY - 0.26, headZ - 0.04, 0.28 * headScale, 0.24, 0.28 * headScale, darkSkin, MAT_TOON, 'capsule', 0.14, headTilt * 0.4);
+    zPart(0, headY, headZ, 0.68 * headScale, 0.68 * headScale, 0.64 * headScale, skinCol, MAT_TOON, 'head', (isStageBoss ? 0.06 : 0.14) + staggerBack, headTilt);
     if (highDetail) {
       // Sculpted horizontal drooping brow ridge (cancel bodyPitch so net rx = 0 — never juts forward!)
-      zPart(0, headY + 0.14 * headScale, headZ + 0.22 * headScale, 0.095 * headScale, 0.44 * headScale, 0.105 * headScale, darkSkin, MAT_TOON, 'capsule', -bodyPitch, Math.PI * 0.5 + headTilt * 0.75);
-      // Sunken dark eye sockets + eerie glowing/pale pupils
-      const eyeGlow = (isMastermind || isBoss) ? [1.0, 0.24, 0.28] : (isFryerBrute ? [1.0, 0.76, 0.18] : (isRiotCop ? [0.46, 0.92, 1.0] : [0.96, 0.92, 0.42]));
-      zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.16 * headScale, 0.16 * headScale, 0.09 * headScale, [0.09, 0.11, 0.09], MAT_TOON, 'sphere', 0, headTilt);
-      zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.16 * headScale, 0.16 * headScale, 0.09 * headScale, [0.09, 0.11, 0.09], MAT_TOON, 'sphere', 0, headTilt);
-      zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.325 * headScale, 0.075 * headScale, 0.075 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, 'sphere', 0, headTilt);
-      zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.325 * headScale, 0.075 * headScale, 0.075 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, 'sphere', 0, headTilt);
-      // Crooked slack gaping jaw + uneven cartoon teeth!
-      zPart(0.03 * headScale, headY - 0.18 * headScale, headZ + 0.27 * headScale, 0.30 * headScale, 0.17 * headScale, 0.14 * headScale, [0.16, 0.04, 0.07], MAT_TOON, 'sphere', 0.18, headTilt + 0.14);
-      zPart(0.04 * headScale, headY - 0.27 * headScale, headZ + 0.22 * headScale, 0.34 * headScale, 0.12 * headScale, 0.20 * headScale, darkSkin, MAT_TOON, 'sphere', 0.18, headTilt + 0.16);
-      zPart(-0.07 * headScale, headY - 0.13 * headScale, headZ + 0.325 * headScale, 0.07 * headScale, 0.07 * headScale, 0.05 * headScale, [0.92, 0.90, 0.78], MAT_TOON, 'capsule', 0, headTilt);
-      zPart( 0.08 * headScale, headY - 0.20 * headScale, headZ + 0.325 * headScale, 0.07 * headScale, 0.07 * headScale, 0.05 * headScale, [0.92, 0.90, 0.78], MAT_TOON, 'capsule', 0, headTilt);
-      if (isStageBoss && stageBossId === 'mega_santa') {
-        zPart(0, headY - 0.24 * headScale, headZ + 0.26 * headScale, 0.56 * headScale, 0.32 * headScale, 0.24 * headScale, [0.96, 0.96, 0.98], MAT_TOON, 'sphere', 0, headTilt);
+      if (!isBoss4) {
+        zPart(0, headY + 0.14 * headScale, headZ + 0.22 * headScale, 0.095 * headScale, 0.44 * headScale, 0.105 * headScale, darkSkin, MAT_TOON, 'capsule', -bodyPitch, Math.PI * 0.5 + headTilt * 0.75);
+        // Sunken dark eye sockets + eerie glowing/pale pupils
+        const eyeGlow = (isMastermind || isBoss) ? [1.0, 0.24, 0.28] : (isFryerBrute ? [1.0, 0.76, 0.18] : (isRiotCop ? [0.46, 0.92, 1.0] : [0.96, 0.92, 0.42]));
+        zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.16 * headScale, 0.16 * headScale, 0.09 * headScale, [0.09, 0.11, 0.09], MAT_TOON, 'sphere', 0, headTilt);
+        zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.16 * headScale, 0.16 * headScale, 0.09 * headScale, [0.09, 0.11, 0.09], MAT_TOON, 'sphere', 0, headTilt);
+        zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.325 * headScale, 0.075 * headScale, 0.075 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, 'sphere', 0, headTilt);
+        zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.325 * headScale, 0.075 * headScale, 0.075 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, 'sphere', 0, headTilt);
       }
+      if (!isBoss3 && !isBoss4) {
+        // Crooked slack gaping jaw + uneven cartoon teeth!
+        zPart(0.03 * headScale, headY - 0.18 * headScale, headZ + 0.27 * headScale, 0.30 * headScale, 0.17 * headScale, 0.14 * headScale, [0.16, 0.04, 0.07], MAT_TOON, 'sphere', 0.18, headTilt + 0.14);
+        zPart(0.04 * headScale, headY - 0.27 * headScale, headZ + 0.22 * headScale, 0.34 * headScale, 0.12 * headScale, 0.20 * headScale, darkSkin, MAT_TOON, 'sphere', 0.18, headTilt + 0.16);
+        zPart(-0.07 * headScale, headY - 0.13 * headScale, headZ + 0.325 * headScale, 0.07 * headScale, 0.07 * headScale, 0.05 * headScale, [0.92, 0.90, 0.78], MAT_TOON, 'capsule', 0, headTilt);
+        zPart( 0.08 * headScale, headY - 0.20 * headScale, headZ + 0.325 * headScale, 0.07 * headScale, 0.07 * headScale, 0.05 * headScale, [0.92, 0.90, 0.78], MAT_TOON, 'capsule', 0, headTilt);
+      }
+
+      // STAGE 1 BOSS HEADGEAR: Sculpted comb-over / spiky executive toupee hair!
+      if (isBoss1) {
+        const hairCol = tint([0.32, 0.20, 0.12]);
+        const hairHi  = tint([0.44, 0.29, 0.18]);
+        zPart(0, headY + 0.24 * headScale, headZ - 0.03, 0.66 * headScale, 0.26 * headScale, 0.64 * headScale, hairCol, MAT_TOON, 'sphere', 0, headTilt * 0.4);
+        // Swept horizontal comb-over wave (cancel bodyPitch so net rx = 0 — never juts forward!)
+        zPart(-0.05 * headScale, headY + 0.35 * headScale, headZ + 0.06, 0.17 * headScale, 0.62 * headScale, 0.32 * headScale, hairHi, MAT_TOON, 'capsule', -bodyPitch, Math.PI * 0.5 - 0.14);
+        zPart( 0.24 * headScale, headY + 0.37 * headScale, headZ + 0.14, 0.14 * headScale, 0.22 * headScale, 0.20 * headScale, hairHi, MAT_TOON, 'sphere', 0, 0);
+        // Side hair temples
+        zPart(-0.33 * headScale, headY + 0.08 * headScale, headZ - 0.02, 0.12 * headScale, 0.26 * headScale, 0.30 * headScale, hairCol, MAT_TOON, 'sphere');
+        zPart( 0.33 * headScale, headY + 0.08 * headScale, headZ - 0.02, 0.12 * headScale, 0.26 * headScale, 0.30 * headScale, hairCol, MAT_TOON, 'sphere');
+      }
+
+      // STAGE 2 BOSS HEADGEAR: Fluffy Sculpted White Beard + Plush Pointed Santa Hat w/ Pom-Pom!
+      if (isBoss2) {
+        const furW = tint([0.97, 0.97, 0.99]);
+        const hatRed = tint([0.86, 0.08, 0.14]);
+        // Big fluffy sculpted multi-lobe white Santa beard & mustache!
+        zPart(0, headY - 0.26 * headScale, headZ + 0.26 * headScale, 0.58 * headScale, 0.38 * headScale, 0.28 * headScale, furW, MAT_TOON, 'sphere', 0, headTilt * 0.4);
+        zPart(0, headY - 0.44 * headScale, headZ + 0.24 * headScale, 0.40 * headScale, 0.28 * headScale, 0.22 * headScale, furW, MAT_TOON, 'sphere', 0, headTilt * 0.4);
+        zPart(-0.22 * headScale, headY - 0.18 * headScale, headZ + 0.24 * headScale, 0.30 * headScale, 0.26 * headScale, 0.22 * headScale, furW, MAT_TOON, 'sphere');
+        zPart( 0.22 * headScale, headY - 0.18 * headScale, headZ + 0.24 * headScale, 0.30 * headScale, 0.26 * headScale, 0.22 * headScale, furW, MAT_TOON, 'sphere');
+        zPart(-0.14 * headScale, headY - 0.11 * headScale, headZ + 0.34 * headScale, 0.24 * headScale, 0.13 * headScale, 0.14 * headScale, furW, MAT_TOON, 'sphere');
+        zPart( 0.14 * headScale, headY - 0.11 * headScale, headZ + 0.34 * headScale, 0.24 * headScale, 0.13 * headScale, 0.14 * headScale, furW, MAT_TOON, 'sphere');
+        // Plush white fur hat brim (7 overlapping puffs ringing forehead!)
+        for (let bi = 0; bi < 7; bi++) {
+          const ba = (bi / 7) * Math.PI * 2;
+          zPart(Math.sin(ba) * 0.32 * headScale, headY + 0.27 * headScale, headZ + Math.cos(ba) * 0.30 * headScale, 0.28 * headScale, 0.20 * headScale, 0.28 * headScale, furW, MAT_TOON, 'sphere');
+        }
+        // Plush pointed crimson Santa hat curving organically upward & drooping to the side + big fluffy white pom-pom!
+        zPart(0.02 * headScale, headY + 0.44 * headScale, headZ - 0.02, 0.56 * headScale, 0.34 * headScale, 0.54 * headScale, hatRed, MAT_TOON, 'sphere', 0, -0.14);
+        zPart(0.14 * headScale, headY + 0.64 * headScale, headZ - 0.04, 0.40 * headScale, 0.32 * headScale, 0.40 * headScale, hatRed, MAT_TOON, 'sphere', 0, -0.32);
+        zPart(0.32 * headScale, headY + 0.76 * headScale, headZ - 0.06, 0.26 * headScale, 0.24 * headScale, 0.26 * headScale, hatRed, MAT_TOON, 'sphere', 0, -0.52);
+        zPart(0.46 * headScale, headY + 0.74 * headScale + Math.sin(nowSec * 5.2) * 0.03, headZ - 0.05, 0.28 * headScale, 0.28 * headScale, 0.28 * headScale, furW, MAT_TOON, 'sphere');
+      }
+
+      // STAGE 3 BOSS HEADGEAR: Round Breathing Respirator Mask + Yellow Dome Hard-Hat w/ Glowing Amber Headlamp!
+      if (isBoss3) {
+        const hatYellow = tint([0.98, 0.80, 0.10]);
+        const maskDark  = tint([0.14, 0.16, 0.20]);
+        const filterRim = tint([0.62, 0.72, 0.76]);
+        // Round dual-filter breathing respirator mask over lower face
+        zPart(0, headY - 0.14 * headScale, headZ + 0.30 * headScale, 0.34 * headScale, 0.28 * headScale, 0.26 * headScale, maskDark, MAT_TOON, 'sphere');
+        zPart(-0.22 * headScale, headY - 0.16 * headScale, headZ + 0.28 * headScale, 0.20 * headScale, 0.16 * headScale, 0.20 * headScale, filterRim, MAT_METAL, 'cylinder', -bodyPitch, Math.PI * 0.5 - bodyRoll);
+        zPart( 0.22 * headScale, headY - 0.16 * headScale, headZ + 0.28 * headScale, 0.20 * headScale, 0.16 * headScale, 0.20 * headScale, filterRim, MAT_METAL, 'cylinder', -bodyPitch, Math.PI * 0.5 - bodyRoll);
+        // Chunky bright-yellow dome hard-hat + brim + top reinforcement ridge!
+        zPart(0, headY + 0.24 * headScale, headZ - 0.02, 0.82 * headScale, 0.58 * headScale, 0.80 * headScale, hatYellow, MAT_TOON, 'sphere');
+        zPart(0, headY + 0.18 * headScale, headZ + 0.06, 0.90 * headScale, 0.09 * headScale, 0.94 * headScale, hatYellow, MAT_TOON, 'cylinder');
+        zPart(0, headY + 0.46 * headScale, headZ - 0.02, 0.16 * headScale, 0.54 * headScale, 0.18 * headScale, tint([0.86, 0.68, 0.08]), MAT_TOON, 'capsule', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+        // Glowing Amber Headlamp mounted on front of hard-hat!
+        const lampPulse = 0.88 + 0.12 * Math.sin(nowSec * 9.0);
+        zPart(0, headY + 0.29 * headScale, headZ + 0.38 * headScale, 0.24 * headScale, 0.22 * headScale, 0.18 * headScale, maskDark, MAT_METAL, 'cylinder', Math.PI * 0.5 - bodyPitch, -bodyRoll);
+        zPart(0, headY + 0.29 * headScale, headZ + 0.46 * headScale, 0.19 * headScale, 0.19 * headScale, 0.09 * headScale, [1.0, 0.80 * lampPulse, 0.14], MAT_UNLIT, 'sphere');
+        zPart(0, headY + 0.28 * headScale, headZ + 0.72 * headScale, 0.46 * headScale, 0.38 * headScale, 0.48 * headScale, [1.0, 0.78, 0.18], -0.26, 'sphere');
+      }
+
+      // STAGE 4 BOSS HEADGEAR: Rounded Armored Riot Helmet w/ Glowing Amber Tactical Visor!
+      if (isBoss4) {
+        const helmDark = tint([0.13, 0.15, 0.21]);
+        const helmTrim = tint([0.28, 0.32, 0.40]);
+        const visorPulse = 0.86 + 0.14 * Math.sin(nowSec * 6.5);
+        // Rounded full-coverage dark-charcoal armored riot helmet + side tactical comms ear pods
+        zPart(0, headY + 0.08 * headScale, headZ - 0.02, 0.84 * headScale, 0.76 * headScale, 0.82 * headScale, helmDark, MAT_METAL, 'sphere');
+        zPart(0, headY + 0.24 * headScale, headZ + 0.04, 0.80 * headScale, 0.12 * headScale, 0.80 * headScale, helmTrim, MAT_METAL, 'cylinder');
+        zPart(-0.41 * headScale, headY + 0.02 * headScale, headZ, 0.18 * headScale, 0.16 * headScale, 0.22 * headScale, helmTrim, MAT_METAL, 'cylinder', -bodyPitch, Math.PI * 0.5 - bodyRoll);
+        zPart( 0.41 * headScale, headY + 0.02 * headScale, headZ, 0.18 * headScale, 0.16 * headScale, 0.22 * headScale, helmTrim, MAT_METAL, 'cylinder', -bodyPitch, Math.PI * 0.5 - bodyRoll);
+        // Wide glowing AMBER tactical visor wrapping cleanly across front brow!
+        zPart(0, headY + 0.04 * headScale, headZ + 0.34 * headScale, 0.66 * headScale, 0.26 * headScale, 0.20 * headScale, [1.0, 0.74 * visorPulse, 0.10], MAT_UNLIT, 'bevel');
+        zPart(0, headY + 0.04 * headScale, headZ + 0.38 * headScale, 0.56 * headScale, 0.09 * headScale, 0.16 * headScale, [1.0, 0.94, 0.52], MAT_UNLIT, 'bevel');
+        // Armored lower chin-guard
+        zPart(0, headY - 0.20 * headScale, headZ + 0.26 * headScale, 0.52 * headScale, 0.20 * headScale, 0.26 * headScale, helmDark, MAT_METAL, 'sphere');
+      }
+
       // Wave F: Tall White Pleated Chef Toque Hat on Food Court Fryer Brute!
       if (isFryerBrute) {
         const hatCol = tint([0.98, 0.98, 0.96]);
@@ -22237,9 +22723,38 @@
           pushCylinder(headX, py + (survRig.headY + 0.54) * sy, headZ, 0.56, 0.28 * sy, 0.56, fy, 0, 0.94, 0.20, 0.22, MAT_TOON);
         }
         if (!isDowned && (actor.shield || 0) > 0.5) {
-          const shPulse = 1.0 + Math.sin(nowSec * 6.5) * 0.05;
-          pushBox(actor.x, py + 1.05 * sy, actor.z, 1.92 * shPulse, 0.10, 1.92 * shPulse, nowSec * 1.6, 0, 0.22, 0.88, 1.0, -0.45);
-          pushBox(actor.x, py + 1.05 * sy, actor.z, 1.92 * shPulse, 0.10, 1.92 * shPulse, nowSec * 1.6 + 0.785, 0, 0.48, 0.96, 1.0, -0.35);
+          // Wave I: NanoTech — 6 orbiting glowing cyan-teal hexagonal energy shield segments flaring electric-cyan on contact shock!
+          const flare = Math.min(1, actor.shieldFlare || 0);
+          const shPulse = 1.0 + Math.sin(nowSec * 5.2) * 0.04 + flare * 0.14;
+          const orbR = 1.28 * shPulse;
+          const baseY = py + 1.04 * sy;
+          const segCount = 6;
+          for (let hi = 0; hi < segCount; hi++) {
+            const ang = nowSec * (1.25 + flare * 1.4) + (hi / segCount) * Math.PI * 2;
+            const bob = Math.sin(nowSec * 3.8 + hi * 1.05) * 0.08;
+            const sxPos = actor.x + Math.cos(ang) * orbR;
+            const szPos = actor.z + Math.sin(ang) * orbR;
+            const syPos = baseY + bob;
+            // Face tangentially outward around player (yaw = -ang + PI/2 -> local +Z faces outward!)
+            const faceYaw = -ang + Math.PI * 0.5;
+            const coreR = 0.12 + flare * 0.62;
+            const coreG = 0.88 + flare * 0.12;
+            const coreB = 0.96 + flare * 0.04;
+            const fillA = -(0.34 + flare * 0.44);
+            const rimA  = -(0.72 + flare * 0.26);
+            // Hexagonal panel silhouette: central wider plate + upper/lower tapered bevel caps (zero Euler distortion, rx=0!)
+            pushBox(sxPos, syPos, szPos, 0.58, 0.34, 0.055, faceYaw, 0, coreR, coreG, coreB, fillA);
+            pushBox(sxPos, syPos + 0.22, szPos, 0.36, 0.14, 0.055, faceYaw, 0, coreR, coreG, coreB, fillA);
+            pushBox(sxPos, syPos - 0.22, szPos, 0.36, 0.14, 0.055, faceYaw, 0, coreR, coreG, coreB, fillA);
+            // Crisp glowing cyan-teal hex rim highlight bars (top, bottom & center energy node)
+            pushBox(sxPos, syPos + 0.29, szPos, 0.38, 0.045, 0.075, faceYaw, 0, 0.48 + flare * 0.52, 0.98, 1.0, rimA);
+            pushBox(sxPos, syPos - 0.29, szPos, 0.38, 0.045, 0.075, faceYaw, 0, 0.48 + flare * 0.52, 0.98, 1.0, rimA);
+            pushSphere(sxPos, syPos, szPos, 0.12 + flare * 0.10, 0.12 + flare * 0.10, 0.09, faceYaw, 0, 0.72 + flare * 0.28, 1.0, 1.0, rimA);
+          }
+          // Subtle glowing cyan orbital tether ring connecting hex shield segments (flares electric-cyan on contact!)
+          if (flare > 0.05) {
+            pushCylinder(actor.x, baseY, actor.z, orbR * 2.12, 0.12 + flare * 0.26, orbR * 2.12, nowSec * 4.0, 0, 0.58, 1.0, 1.0, -(0.45 * flare));
+          }
         }
 
         if (isDowned) return;
@@ -22570,11 +23085,61 @@
             const spikeLen = (0.78 + 0.58 * mb) * ms;
             const spikeW = (0.18 + 0.10 * mb) * ms;
             const coreSz = (0.28 + 0.22 * mb) * ms;
-            pushBox(tipX + sinFy * 0.18 * ms, tipY, tipZ + cosFy * 0.18 * ms, spikeW, spikeW, spikeLen, fy, 0, 1.0, 0.56, 0.10, -0.94);
-            pushBox(tipX, tipY, tipZ, spikeLen * 0.85, spikeW * 0.9, spikeW * 0.9, fy + 0.35, 0.785, 1.0, 0.72, 0.14, -0.92);
-            pushBox(tipX, tipY, tipZ, spikeW * 0.9, spikeLen * 0.85, spikeW * 0.9, fy - 0.35, 0.785, 1.0, 0.64, 0.12, -0.92);
-            pushBox(tipX, tipY, tipZ, coreSz, coreSz, coreSz, fy + nowSec * 28, 0.5, 1.0, 0.98, 0.82, -1.0);
+            if (aw.baseId === 'sniper' && aw.evolved) {
+              // Double Barrel Barrette: Crisp bright twin brass-gold muzzle flashes flanking both heavy barrels!
+              const rx = Math.cos(fy), rz = -Math.sin(fy);
+              for (const bSide of [-1, 1]) {
+                const isPrimary = (af.barrelSide || 1) === bSide;
+                const scB = isPrimary ? 1.15 : 0.72;
+                const fx = tipX + rx * (bSide * 0.20);
+                const fz = tipZ + rz * (bSide * 0.20);
+                pushBox(fx + sinFy * 0.24 * ms * scB, tipY, fz + cosFy * 0.24 * ms * scB, spikeW * scB, spikeW * scB, spikeLen * 1.25 * scB, fy, 0, 1.0, 0.80, 0.20, -0.96);
+                pushBox(fx, tipY, fz, spikeLen * 0.85 * scB, spikeW * 0.85 * scB, spikeW * 0.85 * scB, fy + 0.35, 0.785, 1.0, 0.86, 0.28, -0.94);
+                pushSphere(fx, tipY, fz, coreSz * 1.15 * scB, coreSz * 1.15 * scB, coreSz * 1.15 * scB, fy, 0, 1.0, 0.98, 0.84, -1.0);
+              }
+            } else {
+              pushBox(tipX + sinFy * 0.18 * ms, tipY, tipZ + cosFy * 0.18 * ms, spikeW, spikeW, spikeLen, fy, 0, 1.0, 0.56, 0.10, -0.94);
+              pushBox(tipX, tipY, tipZ, spikeLen * 0.85, spikeW * 0.9, spikeW * 0.9, fy + 0.35, 0.785, 1.0, 0.72, 0.14, -0.92);
+              pushBox(tipX, tipY, tipZ, spikeW * 0.9, spikeLen * 0.85, spikeW * 0.9, fy - 0.35, 0.785, 1.0, 0.64, 0.12, -0.92);
+              pushBox(tipX, tipY, tipZ, coreSz, coreSz, coreSz, fy + nowSec * 28, 0.5, 1.0, 0.98, 0.82, -1.0);
+            }
           }
+        }
+
+        // Wave I: Horde Hoover — Translucent Swirling Blue-and-Orange Vortex Suction Ribbons spiraling INWARD toward nozzle!
+        if ((actor.hooverVortexTimer || 0) > 0.01) {
+          const vFade = Math.min(1.0, actor.hooverVortexTimer / 0.22);
+          const vYaw = Number.isFinite(actor.hooverYaw) ? actor.hooverYaw : fy;
+          const vSin = Math.sin(vYaw), vCos = Math.cos(vYaw);
+          const vRightX = vCos, vRightZ = -vSin;
+          const noz = actor.hooverNozzle || [actor.x + vSin * 1.25, py + 1.08 * sy, actor.z + vCos * 1.25];
+          const nx0 = noz[0], ny0 = noz[1], nz0 = noz[2];
+          const ribbonCount = 4;
+          const stepsPerRibbon = 9;
+          const maxLen = 8.8;
+          for (let ri = 0; ri < ribbonCount; ri++) {
+            const isBlue = (ri % 2 === 0);
+            const rCol = isBlue ? [0.18, 0.78, 1.0] : [1.0, 0.50, 0.12];
+            const basePhase = (ri / ribbonCount) * Math.PI * 2;
+            for (let si = 0; si < stepsPerRibbon; si++) {
+              // Phase moves INWARD (decreasing dist with increasing nowSec!) to read as suction!
+              const tRaw = ((si / stepsPerRibbon) - ((nowSec * 2.6) % 1.0) + 1.0) % 1.0;
+              const dist = 0.65 + tRaw * maxLen;
+              const coneR = 0.26 + tRaw * 2.35;
+              const swirlAng = basePhase + tRaw * 5.2 - nowSec * 11.5;
+              const lat = Math.cos(swirlAng) * coneR;
+              const vert = Math.sin(swirlAng) * (coneR * 0.48);
+              const px = nx0 + vSin * dist + vRightX * lat;
+              const pyR = Math.max(actor.y + 0.30, ny0 + vert);
+              const pz = nz0 + vCos * dist + vRightZ * lat;
+              const segA = -(0.54 * vFade * (1.0 - tRaw * 0.45));
+              const segW = 0.18 + tRaw * 0.22;
+              const segL = 0.85 + tRaw * 0.75;
+              pushBox(px, pyR, pz, segW, segW * 0.55, segL, vYaw + Math.sin(swirlAng) * 0.45, 0, rCol[0], rCol[1], rCol[2], segA);
+            }
+          }
+          // Glowing cyan-orange vortex mouth swirl core at nozzle entrance
+          pushSphere(nx0 + vSin * 0.4, ny0, nz0 + vCos * 0.4, 0.72, 0.72, 0.36, vYaw, 0, 0.28, 0.86, 1.0, -(0.48 * vFade));
         }
       };
 
@@ -22729,24 +23294,15 @@
           pushSphere(bx, by, bz, 0.72 * s, 0.48 * s, 0.72 * s, nowSec * 1.4, 0, 1.0, 0.24, 0.88, -1.0);
           pushBevelBox(bx, by + 0.34 * s, bz, 0.82 * s, 0.18 * s, 0.82 * s, -nowSec * 2.6, 0, 1.0, 0.80, 0.18, -1.0);
         } else if (z.isStageBoss && !isFalling) {
-          const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-          const bx = z.x + sinY * 0.16 * s, bz = z.z + cosY * 0.16 * s;
-          const by = z.y + 2.08 * s + hop + Math.sin(nowSec * 5) * 0.06;
-          if (z.stageBossId === 'mall_manager') {
-            pushBevelBox(z.x + sinY * 0.40 * s, z.y + 1.12 * s + hop, z.z + cosY * 0.40 * s, 0.18 * s, 0.66 * s, 0.12 * s, yaw, 0, 0.96, 0.16, 0.20, MAT_UNLIT);
-            pushBevelBox(z.x + sinY * 0.68 * s + cosY * 0.48 * s, z.y + 1.40 * s + hop, z.z + cosY * 0.68 * s - sinY * 0.48 * s, 0.34 * s, 0.34 * s, 0.56 * s, yaw, 0, 1.0, 0.84, 0.16, MAT_METAL);
-            pushBevelBox(bx, by, bz, 0.74 * s, 0.24 * s, 0.74 * s, nowSec * 2.2, 0, 1.0, 0.82, 0.16, -1.0);
-          } else if (z.stageBossId === 'mega_santa') {
-            pushBevelBox(bx, by - 0.04 * s, bz, 0.88 * s, 0.22 * s, 0.88 * s, yaw, 0, 0.98, 0.98, 1.0, MAT_TOON);
-            pushBevelBox(bx, by + 0.26 * s, bz, 0.62 * s, 0.50 * s, 0.62 * s, yaw, 0.22, 0.92, 0.12, 0.16, MAT_TOON);
-            pushSphere(bx + cosY * 0.18 * s, by + 0.54 * s, bz - sinY * 0.18 * s, 0.30 * s, 0.30 * s, 0.30 * s, nowSec * 3.0, 0, 1.0, 0.98, 0.92, -1.0);
-          } else if (z.stageBossId === 'maintenance_colossus') {
-            pushSphere(bx, by + 0.04 * s, bz, 0.78 * s, 0.46 * s, 0.78 * s, nowSec * 1.4, 0, 0.16, 0.90, 0.84, -1.0);
-            pushBevelBox(bx, by + 0.34 * s, bz, 0.44 * s, 0.22 * s, 0.44 * s, -nowSec * 3.0, 0, 1.0, 0.76, 0.14, -1.0);
-          } else {
-            pushBevelBox(bx, by + 0.04 * s, bz, 0.82 * s, 0.42 * s, 0.82 * s, yaw, 0, 0.16, 0.20, 0.28, MAT_METAL);
-            pushBevelBox(z.x + sinY * 0.46 * s, by + 0.02 * s, z.z + cosY * 0.46 * s, 0.66 * s, 0.18 * s, 0.22 * s, yaw, 0, 1.0, 0.82, 0.14, -1.0);
-            pushBevelBox(bx, by + 0.30 * s, bz, 0.88 * s, 0.16 * s, 0.88 * s, nowSec * 2.4, 0, 1.0, 0.84, 0.16, -1.0);
+          // Wave I: Grounded pulsing Stage Boss presence ring (sculpted headgear & handheld props now integrated cleanly in drawChunkyZombie!)
+          const bPulse = 0.90 + 0.10 * Math.sin(nowSec * 5.2);
+          const ringR = Math.max(1.85, (z.rad || 1.6) * 1.28) * bPulse;
+          const bCol = z.accentCol || [1.0, 0.82, 0.18];
+          const ringSegs = 14;
+          const chord = (2 * Math.PI * ringR) / ringSegs;
+          for (let rs = 0; rs < ringSegs; rs++) {
+            const ra = (rs / ringSegs) * Math.PI * 2 + nowSec * 0.55;
+            pushBox(z.x + Math.cos(ra) * ringR, z.y + 0.065, z.z + Math.sin(ra) * ringR, 0.22, 0.045, chord * 0.78, -ra, 0, bCol[0], bCol[1], bCol[2], -0.58);
           }
         } else if (z.isBoss && !isFalling) {
           const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
@@ -22892,30 +23448,62 @@
         pushBox(g.x, cy + d * 0.10, g.z, thick + 0.032, d * 0.44, d * 0.16, spin, 0, 1.00, 0.98, 0.80, MAT_UNLIT, 0);
       }
 
-      // 6) Stretched Glowing Bullet Tracer Streaks, Cartoon Grenades, Stars, Fireballs, Babies, Melee Arcs, Blood & Splat Decals, Explosions, Shell Casings
+      // 6) Signature HackJob & Ballistic Projectiles: Spinning Silver Shurikens, Magma Plasma-Fireballs, Olive Grenades, Dragon's Breath Flame Cone, Brass-Gold Barrette Rails & Hoover Puffs!
       for (let i = 0; i < projectiles.length; i++) {
         const p = projectiles[i];
         const sz = p.rad * 1.75;
         if (p.isStar) {
-          // Spinning silver Chinese throwing star (Metal of Honor HackJob!)
-          const spin = nowSec * 24 + i;
-          pushBox(p.x, p.y, p.z, sz * 1.50, sz * 0.16, sz * 0.36, spin, 0, 0.96, 0.99, 1.0, -1);
-          pushBox(p.x, p.y, p.z, sz * 0.36, sz * 0.16, sz * 1.50, spin, 0, 0.96, 0.99, 1.0, -1);
-          pushBox(p.x, p.y, p.z, sz * 0.42, sz * 0.22, sz * 0.42, spin + 0.785, 0, 0.48, 0.94, 1.0, -0.9);
+          // Metal of Honor: Spinning metallic silver 4-pointed shuriken star with crisp metallic glint!
+          const spin = nowSec * 28 + i * 1.3;
+          const glint = 0.72 + 0.28 * Math.sin(nowSec * 34 + i * 2.1);
+          pushBevelBox(p.x, p.y, p.z, sz * 1.72, sz * 0.14, sz * 0.34, spin, 0, 0.90, 0.95, 1.0, MAT_METAL);
+          pushBevelBox(p.x, p.y, p.z, sz * 0.34, sz * 0.14, sz * 1.72, spin, 0, 0.90, 0.95, 1.0, MAT_METAL);
+          pushBevelBox(p.x, p.y, p.z, sz * 1.30, sz * 0.10, sz * 0.22, spin + 0.785, 0, 0.74, 0.80, 0.88, MAT_METAL);
+          pushBevelBox(p.x, p.y, p.z, sz * 0.22, sz * 0.10, sz * 1.30, spin + 0.785, 0, 0.74, 0.80, 0.88, MAT_METAL);
+          // Dark-steel center hub ring + flashing crisp white-silver metallic glint spark!
+          pushCylinder(p.x, p.y, p.z, sz * 0.42, sz * 0.18, sz * 0.42, spin, 0, 0.18, 0.22, 0.28, MAT_METAL);
+          pushSphere(p.x, p.y + 0.04, p.z, sz * 0.56 * glint, sz * 0.22, sz * 0.56 * glint, -spin, 0, 0.94, 0.98, 1.0, -(0.62 * glint));
         } else if (p.isFireball) {
-          // Blazing Pistol +PP fireball core + outer flame halo + trailing comet tail!
+          // Pistol +PP: Oversized pulsing magma-orange plasma-fireball (layered organic plasma spheres + fiery comet wake!)
           const pYaw = Math.atan2(p.vx, p.vz);
           const sp = Math.hypot(p.vx, p.vz) || 1;
-          pushBox(p.x - (p.vx / sp) * 0.55, p.y, p.z - (p.vz / sp) * 0.55, sz * 0.85, sz * 0.85, sz * 2.1, pYaw, 0, 1.0, 0.42, 0.06, -0.68);
-          pushBox(p.x, p.y, p.z, sz * 1.35, sz * 1.35, sz * 1.35, nowSec * 12 + i, 0.5, 1.0, 0.36, 0.06, -0.86);
-          pushBox(p.x, p.y, p.z, sz * 0.82, sz * 0.82, sz * 0.82, -nowSec * 15, 0.3, 1.0, 0.95, 0.34, -1);
+          const pulse = 1.0 + 0.18 * Math.sin(nowSec * 22 + i * 1.9);
+          const bx1 = p.x - (p.vx / sp) * 0.58, bz1 = p.z - (p.vz / sp) * 0.58;
+          const bx2 = p.x - (p.vx / sp) * 1.12, bz2 = p.z - (p.vz / sp) * 1.12;
+          // Blazing translucent comet wake + pulsing outer magma corona + bright molten-orange orb + white-gold plasma core!
+          pushSphere(bx2, p.y, bz2, sz * 0.92 * pulse, sz * 0.86, sz * 1.35, pYaw, 0, 0.98, 0.28, 0.04, -0.46);
+          pushSphere(bx1, p.y, bz1, sz * 1.18 * pulse, sz * 1.12, sz * 1.65, pYaw, 0, 1.0, 0.44, 0.06, -0.68);
+          pushSphere(p.x, p.y, p.z, sz * 1.65 * pulse, sz * 1.65 * pulse, sz * 1.65 * pulse, nowSec * 9 + i, 0, 1.0, 0.36, 0.05, -0.62);
+          pushSphere(p.x, p.y, p.z, sz * 1.24 * pulse, sz * 1.24 * pulse, sz * 1.24 * pulse, -nowSec * 12, 0, 1.0, 0.62, 0.10, MAT_UNLIT);
+          pushSphere(p.x, p.y, p.z, sz * 0.72, sz * 0.72, sz * 0.72, nowSec * 15, 0, 1.0, 0.96, 0.56, MAT_UNLIT);
         } else if (p.isGrenade) {
-          // Chunky tumbling cartoon grenade with olive/chrome body, gold band & glowing fuse spark!
-          const spin = nowSec * 14 + i;
+          // Grenade Launcher & Metal of Honor: Chunky sculpted olive-green arcing grenade canister + gold hazard band + sizzling fuse spark!
+          const spin = nowSec * 12 + i;
           const isChinaLake = p.burstStars > 0;
-          pushBox(p.x, p.y, p.z, sz * 0.95, sz * 1.15, sz * 0.95, spin, spin * 0.7, isChinaLake ? 0.58 : 0.28, isChinaLake ? 0.64 : 0.50, isChinaLake ? 0.72 : 0.18, MAT_TOON);
-          pushBox(p.x, p.y, p.z, sz * 1.04, sz * 0.28, sz * 1.04, spin, spin * 0.7, 1.0, 0.84, 0.16, MAT_UNLIT);
-          pushBox(p.x, p.y + sz * 0.62, p.z, sz * 0.44, sz * 0.44, sz * 0.44, -spin * 1.6, 0.4, 1.0, 0.46, 0.10, -0.95);
+          pushCapsule(p.x, p.y, p.z, sz * 0.92, sz * 1.18, sz * 0.92, spin, 0, 0.28, 0.48, 0.18, MAT_TOON, spin * 0.65);
+          pushCylinder(p.x, p.y, p.z, sz * 0.98, sz * 0.28, sz * 0.98, spin, 0, isChinaLake ? 0.94 : 1.0, isChinaLake ? 0.96 : 0.84, isChinaLake ? 1.0 : 0.16, isChinaLake ? MAT_METAL : MAT_UNLIT, spin * 0.65);
+          pushSphere(p.x, p.y + sz * 0.58, p.z, sz * 0.44, sz * 0.44, sz * 0.44, -spin * 1.6, 0, 1.0, 0.62, 0.12, -0.94);
+        } else if (p.isDragonsBreath) {
+          // Dragon's Breath Shotgun: Bright golden-orange flame pellet cone with glowing teardrop tail!
+          const pYaw = Math.atan2(p.vx, p.vz);
+          const sp = Math.hypot(p.vx, p.vz) || 1;
+          const flick = 0.88 + 0.24 * Math.sin(nowSec * 32 + i * 2.3);
+          const tailX = p.x - (p.vx / sp) * 0.72, tailZ = p.z - (p.vz / sp) * 0.72;
+          pushSphere(tailX, p.y, tailZ, sz * 0.85 * flick, sz * 0.72 * flick, sz * 2.25, pYaw, 0, 1.0, 0.36, 0.05, -0.62);
+          pushSphere(p.x, p.y, p.z, sz * 0.95 * flick, sz * 0.90 * flick, sz * 1.40, pYaw, 0, 1.0, 0.64, 0.10, -0.88);
+          pushSphere(p.x, p.y, p.z, sz * 0.52, sz * 0.52, sz * 0.78, pYaw, 0, 1.0, 0.95, 0.58, MAT_UNLIT);
+        } else if (p.isBarretteRail) {
+          // Double Barrel Barrette: Crisp twin-alternating heavy brass-gold piercing rail tracer streak!
+          const pYaw = Math.atan2(p.vx, p.vz);
+          const sp = Math.hypot(p.vx, p.vz) || 1;
+          const tLen = (p.tracerLen || 3.8) * Math.max(0.85, Math.min(1.5, run.sizeMult));
+          const tThick = (p.tracerThick || 0.24) * Math.max(0.90, Math.min(1.45, run.sizeMult));
+          const tx = p.x - (p.vx / sp) * (tLen * 0.44);
+          const tz = p.z - (p.vz / sp) * (tLen * 0.44);
+          // Outer shimmering golden rail halo + heavy brass-gold piercing beam + blazing white-gold core!
+          pushBox(tx, p.y, tz, tThick * 1.95, tThick * 1.55, tLen * 1.12, pYaw, 0, 1.0, 0.74, 0.14, -0.48);
+          pushBox(tx, p.y, tz, tThick * 1.18, tThick * 1.18, tLen, pYaw, 0, 1.0, 0.84, 0.24, -0.92);
+          pushBox(p.x - (p.vx / sp) * (tLen * 0.18), p.y, p.z - (p.vz / sp) * (tLen * 0.18), tThick * 0.62, tThick * 0.62, tLen * 0.68, pYaw, 0, 1.0, 0.99, 0.88, -1.0);
         } else if (p.isTracer) {
           // Stretched glowing cartoon bullet tracer streak aligned with flight direction!
           const pYaw = Math.atan2(p.vx, p.vz);
@@ -22929,8 +23517,12 @@
           pushBox(tx, p.y, tz, tThick * 1.35, tThick * 1.35, tLen, pYaw, 0, tc[0], tc[1], tc[2], -0.82);
           // Bright white-hot core streak & leading bullet tip
           pushBox(p.x - (p.vx / sp) * (tLen * 0.18), p.y, p.z - (p.vz / sp) * (tLen * 0.18), tThick * 0.72, tThick * 0.72, tLen * 0.56, pYaw, 0, 1.0, 0.98, 0.84, -1.0);
+        } else if (p.isHoover) {
+          // Horde Hoover: Swirling translucent electric-blue & fiery-orange vacuum roast spheres!
+          const sw = 0.85 + 0.25 * Math.sin(nowSec * 24 + i);
+          pushSphere(p.x, p.y, p.z, sz * 1.15 * sw, sz * 0.95 * sw, sz * 1.15 * sw, nowSec * 12 + i, 0, p.col[0], p.col[1], p.col[2], -0.68);
         } else {
-          pushBox(p.x, p.y, p.z, sz, p.isFlamePuff ? sz * 0.78 : sz, sz, nowSec * 10, 0, p.col[0], p.col[1], p.col[2], p.isFlamePuff ? -0.82 : -1);
+          pushSphere(p.x, p.y, p.z, sz, p.isFlamePuff ? sz * 0.82 : sz, sz, nowSec * 10, 0, p.col[0], p.col[1], p.col[2], p.isFlamePuff ? -0.78 : -1);
         }
       }
 
@@ -22988,21 +23580,82 @@
         }
       }
 
-      // GOD'S GIFT Diaper Baby Companions (crawling cartoon baby with glowing golden halo & tiny pistol!)
+      // Wave I: GOD'S GIFT — Extra-Cute Chunky Sculpted Organic Crawling Pistol Baby wearing a vivid Red Cap (Red Hat)!
       for (const b of BABIES) {
         const sb = Math.sin(b.yaw), cb = Math.cos(b.yaw);
         const waddle = Math.sin(b.phase) * 0.14;
+        const crawlA = Math.sin(b.phase * 1.4);
+        const crawlB = Math.sin(b.phase * 1.4 + Math.PI);
         const bounce = Math.abs(Math.sin(b.phase)) * 0.05;
-        pushBox(b.x, b.y + 0.04, b.z, 0.72, 0.02, 0.72, 0.785, 0, 0.05, 0.07, 0.12, -0.40);
-        pushBox(b.x - sb * 0.06, b.y + 0.24 + bounce, b.z - cb * 0.06, 0.44, 0.30, 0.50, b.yaw, waddle, 0.96, 0.98, 1.0, 1);
-        pushBox(b.x + sb * 0.22, b.y + 0.48 + bounce, b.z + cb * 0.22, 0.42, 0.40, 0.42, b.yaw, waddle * 0.5, 0.98, 0.82, 0.68, 1);
-        pushBox(b.x + sb * 0.43 + cb * 0.09, b.y + 0.51 + bounce, b.z + cb * 0.43 - sb * 0.09, 0.07, 0.07, 0.04, b.yaw, 0, 0.07, 0.09, 0.13, -1);
-        pushBox(b.x + sb * 0.43 - cb * 0.09, b.y + 0.51 + bounce, b.z + cb * 0.43 + sb * 0.09, 0.07, 0.07, 0.04, b.yaw, 0, 0.07, 0.09, 0.13, -1);
-        pushBox(b.x + sb * 0.45, b.y + 0.40 + bounce, b.z + cb * 0.45, 0.12, 0.10, 0.08, b.yaw, 0, 0.22, 0.76, 0.98, 1);
-        pushBox(b.x + sb * 0.20, b.y + 0.84 + Math.sin(nowSec * 5 + b.slotIdx) * 0.04, b.z + cb * 0.20, 0.44, 0.06, 0.44, nowSec * 2.5, 0, 1.0, 0.88, 0.22, MAT_UNLIT);
-        pushBox(b.x + sb * 0.48 + cb * 0.18, b.y + 0.42 + bounce, b.z + cb * 0.48 - sb * 0.18, 0.10, 0.11, 0.34, b.yaw, 0, 0.45, 0.50, 0.58, MAT_METAL);
-        if (b.flash > 0.1) {
-          pushBox(b.x + sb * 0.72 + cb * 0.18, b.y + 0.43 + bounce, b.z + cb * 0.72 - sb * 0.18, 0.24, 0.24, 0.24, nowSec * 24, 0, 1.0, 0.86, 0.26, -1);
+        const bPart = (lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, shape = 'sphere', rxOff = 0, rzOff = 0) => {
+          const wx = b.x + sb * lf + cb * lr;
+          const wy = b.y + lu + bounce;
+          const wz = b.z + cb * lf - sb * lr;
+          const fn = shape === 'capsule' ? pushCapsule
+            : (shape === 'cylinder' ? pushCylinder
+            : (shape === 'bevel' ? pushBevelBox : pushSphere));
+          fn(wx, wy, wz, sx, sy2, sz, b.yaw, rzOff, col[0], col[1], col[2], mat, rxOff);
+        };
+        const babySkin = [0.99, 0.83, 0.70];
+        const babyCheek = [0.98, 0.62, 0.66];
+        const diaperW = [0.98, 0.98, 1.0];
+        const redCap = [0.92, 0.14, 0.18];
+        const redCapDark = [0.76, 0.09, 0.13];
+
+        // Ground contact shadow
+        pushSphere(b.x, b.y + 0.04, b.z, 0.88, 0.025, 0.92, b.yaw, 0, 0.05, 0.07, 0.12, -0.40);
+
+        // Plump crawling diaper bottom & chubby peach baby tummy (organic spheres!)
+        bPart(0, 0.25, -0.18, 0.44, 0.34, 0.42, diaperW, MAT_TOON, 'sphere', 0, waddle);
+        bPart(0, 0.27,  0.08, 0.38, 0.30, 0.36, babySkin, MAT_TOON, 'sphere', 0, waddle * 0.7);
+        // Cute gold diaper safety-pin side accent
+        bPart( 0.22, 0.26, -0.14, 0.06, 0.06, 0.12, [1.0, 0.84, 0.18], MAT_METAL, 'capsule', Math.PI * 0.5, 0);
+        bPart(-0.22, 0.26, -0.14, 0.06, 0.06, 0.12, [1.0, 0.84, 0.18], MAT_METAL, 'capsule', Math.PI * 0.5, 0);
+
+        // Animated crawling chubby legs & kicking feet (left & right alternating!)
+        bPart( 0.22, 0.15, -0.32 + crawlA * 0.12, 0.16, 0.24, 0.16, babySkin, MAT_TOON, 'capsule', Math.PI * 0.42, 0);
+        bPart( 0.23, 0.11, -0.46 + crawlA * 0.14, 0.14, 0.11, 0.16, babySkin, MAT_TOON, 'sphere');
+        bPart(-0.22, 0.15, -0.32 + crawlB * 0.12, 0.16, 0.24, 0.16, babySkin, MAT_TOON, 'capsule', Math.PI * 0.42, 0);
+        bPart(-0.23, 0.11, -0.46 + crawlB * 0.14, 0.14, 0.11, 0.16, babySkin, MAT_TOON, 'sphere');
+
+        // Animated crawling left arm (pumping forward) + right arm aiming chunky silver pistol!
+        bPart( 0.24, 0.20,  0.22 + crawlB * 0.12, 0.14, 0.24, 0.14, babySkin, MAT_TOON, 'capsule', Math.PI * 0.35, 0);
+        bPart( 0.25, 0.10,  0.34 + crawlB * 0.14, 0.13, 0.11, 0.13, babySkin, MAT_TOON, 'sphere');
+        bPart(-0.22, 0.34,  0.26, 0.14, 0.24, 0.14, babySkin, MAT_TOON, 'capsule', Math.PI * 0.5, 0);
+        bPart(-0.22, 0.34,  0.40, 0.13, 0.12, 0.13, babySkin, MAT_TOON, 'sphere');
+
+        // Big adorable oversized round baby head + rosy cheeks + shiny eyes w/ catchlights + blue pacifier!
+        bPart(0, 0.56, 0.22, 0.52, 0.48, 0.48, babySkin, MAT_TOON, 'sphere', 0, waddle * 0.45);
+        bPart(-0.17, 0.51, 0.41, 0.12, 0.09, 0.08, babyCheek, MAT_TOON, 'sphere');
+        bPart( 0.17, 0.51, 0.41, 0.12, 0.09, 0.08, babyCheek, MAT_TOON, 'sphere');
+        // Huge shiny cartoon eyes + crisp white sparkle catchlights
+        bPart(-0.11, 0.58, 0.44, 0.095, 0.105, 0.06, [0.08, 0.09, 0.13], MAT_TOON, 'sphere');
+        bPart( 0.11, 0.58, 0.44, 0.095, 0.105, 0.06, [0.08, 0.09, 0.13], MAT_TOON, 'sphere');
+        bPart(-0.09, 0.60, 0.47, 0.036, 0.036, 0.03, [1.0, 1.0, 1.0], MAT_UNLIT, 'sphere');
+        bPart( 0.13, 0.60, 0.47, 0.036, 0.036, 0.03, [1.0, 1.0, 1.0], MAT_UNLIT, 'sphere');
+        // Cute cyan pacifier shield & knob
+        bPart(0, 0.46, 0.46, 0.15, 0.11, 0.08, [0.22, 0.78, 1.0], MAT_TOON, 'sphere');
+        bPart(0, 0.46, 0.51, 0.08, 0.08, 0.07, [0.96, 0.98, 1.0], MAT_TOON, 'sphere');
+
+        // VIVID RED CAP (Red Hat catalyst signature!) perched jauntily on baby's head + subtle golden halo!
+        bPart(0, 0.74, 0.20, 0.54, 0.30, 0.50, redCap, MAT_TOON, 'sphere', -0.08, waddle * 0.35);
+        bPart(0, 0.71, 0.44, 0.46, 0.06, 0.28, redCapDark, MAT_TOON, 'cylinder', 0.08, waddle * 0.35);
+        bPart(0, 0.90, 0.20, 0.09, 0.06, 0.09, [0.98, 0.98, 1.0], MAT_TOON, 'sphere');
+        // Floating mini golden angel halo above the Red Cap
+        const haloY = 1.02 + Math.sin(nowSec * 5.2 + (b.slotIdx || 0)) * 0.04;
+        pushCylinder(b.x + sb * 0.20, b.y + haloY, b.z + cb * 0.20, 0.44, 0.045, 0.44, nowSec * 2.2, 0, 1.0, 0.88, 0.22, MAT_UNLIT);
+
+        // Oversized Chunky Silver Pistol gripped in baby's right hand + tiny white comic muzzle puffs on fire!
+        const pRecoil = (b.flash || 0) * 0.10;
+        bPart(-0.22, 0.32, 0.44 - pRecoil, 0.09, 0.18, 0.11, [0.16, 0.18, 0.22], MAT_TOON, 'capsule', 0.22, 0);
+        bPart(-0.22, 0.42, 0.54 - pRecoil, 0.13, 0.14, 0.38, [0.88, 0.92, 0.97], MAT_METAL, 'bevel', 0, 0);
+        bPart(-0.22, 0.42, 0.74 - pRecoil, 0.08, 0.12, 0.08, [0.32, 0.36, 0.42], MAT_METAL, 'cylinder', Math.PI * 0.5, 0);
+        if (b.flash > 0.08) {
+          // Tiny comic white muzzle puffs + crisp little golden spark!
+          const mf = b.flash;
+          bPart(-0.22, 0.44, 0.84, 0.26 * mf, 0.24 * mf, 0.26 * mf, [0.98, 0.99, 1.0], -(0.88 * mf), 'sphere');
+          bPart(-0.18, 0.54, 0.94, 0.18 * mf, 0.18 * mf, 0.18 * mf, [0.96, 0.98, 1.0], -(0.74 * mf), 'sphere');
+          bPart(-0.22, 0.43, 0.80, 0.16 * mf, 0.16 * mf, 0.20 * mf, [1.0, 0.90, 0.34], MAT_UNLIT, 'sphere');
         }
       }
       // Brass Knuckles Melee Punch Arcs
@@ -23035,8 +23688,18 @@
         pushBox(tr.x, tr.y + 0.16, tr.z, 0.22, 0.10, 0.22, 0.7, 0, 1.0, 0.88, 0.24, -1);
       }
       for (const fp of firePools) {
-        const col = [1.0, 0.40, 0.08];
-        pushBox(fp.x, fp.y + 0.12, fp.z, fp.rad * 1.75, 0.14, fp.rad * 1.75, nowSec * 2.2, 0, col[0], col[1], col[2], -0.78);
+        const col = [1.0, 0.44, 0.08];
+        const fl = 0.88 + 0.16 * Math.sin(nowSec * 14 + fp.x);
+        pushSphere(fp.x, fp.y + 0.08, fp.z, fp.rad * 1.85 * fl, 0.08, fp.rad * 1.85 * fl, nowSec * 2.2, 0, col[0], col[1], col[2], -0.68);
+        pushSphere(fp.x, fp.y + 0.11, fp.z, fp.rad * 1.15 * fl, 0.07, fp.rad * 1.15 * fl, -nowSec * 3.1, 0, 1.0, 0.80, 0.16, -0.78);
+      }
+      // Wave I: Dragon's Breath Shotgun brief floor scorch shimmer decals!
+      for (let i = 0; i < scorchMarks.length; i++) {
+        const sm = scorchMarks[i];
+        const fade = Math.max(0, Math.min(1, sm.life / sm.maxLife));
+        const shimmer = 0.72 + 0.28 * Math.sin(nowSec * 18 + i * 2.1);
+        pushSphere(sm.x, sm.y + 0.048, sm.z, sm.rad * 1.65, 0.024, sm.rad * 1.65, sm.rot, 0, 0.12, 0.09, 0.08, -(0.46 * fade));
+        pushSphere(sm.x, sm.y + 0.056, sm.z, sm.rad * 1.12 * (0.94 + 0.08 * shimmer), 0.022, sm.rad * 1.12, sm.rot + 0.6, 0, 1.0, 0.48 * shimmer, 0.08, -(0.42 * fade * shimmer));
       }
       // 6b) Dynamic Organic Persistent Blood Puddles (rounded multi-lobe spreading crimson pools + glossy wet core — NEVER fade during a run!)
       for (let i = 0; i < bloodDecals.length; i++) {
@@ -23089,11 +23752,20 @@
         pushBox(run.x, run.y + 0.22, run.z, rad * 1.9, 0.14, rad * 1.9, nowSec * 4, 0, 0.90, 0.86, 0.42, -run.auraFlash * 0.65);
       }
 
-      // 7) Particles (directional crimson droplets/streaks, wispy lingering gunsmoke puffs, sparkling ember trails!)
+      // 7) Particles (directional crimson droplets/streaks, wispy lingering gunsmoke puffs, rising dark smoke rings, sparkling ember trails!)
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
         const lifeNorm = Math.max(0, Math.min(1, p.life / p.maxLife));
-        if (p.isSmoke) {
+        if (p.isSmokeRing) {
+          // Pistol +PP: Tiny rising dark-smoke ring expanding gently upward!
+          const ringR = p.size * (0.65 + (1.0 - lifeNorm) * 1.35);
+          const beadSz = p.size * (0.42 + (1.0 - lifeNorm) * 0.22);
+          const alphaR = Math.min(0.54, lifeNorm * 0.58);
+          for (let ri = 0; ri < 6; ri++) {
+            const ra = (p.rot || 0) + (ri / 6) * Math.PI * 2 + nowSec * 1.2;
+            pushSphere(p.x + Math.cos(ra) * ringR, p.y, p.z + Math.sin(ra) * ringR, beadSz, beadSz * 0.75, beadSz, ra, 0, p.col[0], p.col[1], p.col[2], -alphaR);
+          }
+        } else if (p.isSmoke) {
           const sSmoke = p.size * (0.75 + (1.0 - lifeNorm) * 1.65);
           const alphaS = Math.min(0.46, lifeNorm * 0.48);
           pushSphere(p.x, p.y, p.z, sSmoke, sSmoke * 0.88, sSmoke, nowSec * 1.4 + i, 0, p.col[0], p.col[1], p.col[2], -alphaS);
@@ -26312,6 +26984,13 @@
         if (sc) sc.classList.add('hidden');
       }
     }
+    if (uiCeremonies.bossIntroTimer > 0 && (gameState !== 'playing' || hitstopTimer > 0)) {
+      uiCeremonies.bossIntroTimer = Math.max(0, uiCeremonies.bossIntroTimer - dt);
+      if (uiCeremonies.bossIntroTimer <= 0) {
+        const bi = document.getElementById('bossIntroStrip');
+        if (bi) bi.classList.add('hidden');
+      }
+    }
     if (screenFlash && screenFlash.timer > 0) {
       screenFlash.timer = Math.max(0, screenFlash.timer - dt);
     }
@@ -27398,11 +28077,133 @@
     return debugGetMallArchitectureState();
   }
 
+  const HACKJOB_VFX_CATALOG = [
+    'dragons_breath',
+    'pistol_pp',
+    'double_barrel_barrette',
+    'metal_of_honor',
+    'horde_hoover',
+    'nanotech',
+    'gods_gift'
+  ];
+
+  function debugGetBossAndVfxState() {
+    const bossEl = document.getElementById('bossIntroStrip');
+    const bossIntroVisible = !!(bossEl && !bossEl.classList.contains('hidden'));
+    const liveBoss = (run && run.stageBossRef && run.stageBossRef.hp > 0)
+      ? run.stageBossRef
+      : (zombies.find(z => z.isStageBoss && z.hp > 0) || null);
+    const activeBossName = liveBoss
+      ? (liveBoss.bossNameOnly || (liveBoss.name || '').split(' — ')[0])
+      : (uiCeremonies.bossIntroName || '');
+    const activeBossTagline = liveBoss
+      ? (liveBoss.bossTagline || '')
+      : (uiCeremonies.bossIntroTagline || '');
+    return {
+      bossVariants: STAGE_BIOMES.length,
+      activeBossId: liveBoss ? (liveBoss.stageBossId || '') : '',
+      activeBossName,
+      activeBossTagline,
+      bossIntroVisible,
+      bossIntroTimer: +(uiCeremonies.bossIntroTimer || 0).toFixed(2),
+      bossIntroZIndex: bossEl ? Number(getComputedStyle(bossEl).zIndex || 30) : 30,
+      hackjobVfxCatalog: HACKJOB_VFX_CATALOG.length,
+      hackjobVfxIds: HACKJOB_VFX_CATALOG.slice(),
+      bossCatalog: STAGE_BIOMES.map(b => ({
+        stage: b.stageIndex,
+        id: b.boss.id,
+        name: b.boss.name,
+        tagline: b.boss.tagline
+      })),
+      scorchMarkCount: scorchMarks.length,
+      stageIndex: run ? (run.stageIndex || 1) : 1
+    };
+  }
+
+  function debugSpawnStageBossForInspection(stageIdx = 1) {
+    const idx = Math.max(1, Math.min(STAGE_BIOMES.length, (Number(stageIdx) | 0) || 1));
+    if (!run || gameState !== 'playing') {
+      openPatrolDoorAndStartRun();
+    }
+    if ((run.stageIndex || 1) !== idx) {
+      advanceToStage(idx);
+    }
+    if (typeof dismissActiveCeremonies === 'function') dismissActiveCeremonies();
+
+    // Place P1 cleanly in open South Grand Court promenade (x=4.5, well clear of esc_west x<=-1.5 & esc_north x>=10.4!)
+    run.x = 4.5;
+    run.y = 0.1;
+    run.z = 16.5;
+    run.vx = 0; run.vy = 0; run.vz = 0;
+    run.lastValidX = 4.5; run.lastValidZ = 16.5;
+    run.facingYaw = Math.PI; // Facing -Z straight toward the sculpted Stage Boss (9u ahead at z=7.5)!
+    run.camYaw = Math.PI;
+    run.aimYaw = Math.PI;
+    run.invuln = 3.0;
+    run.grounded = true;
+
+    // Clear nearby distractions & any prior stage boss so the sculpted Stage Boss reads unobstructed
+    for (let zi = zombies.length - 1; zi >= 0; zi--) {
+      if (zombies[zi].isStageBoss || Math.hypot(zombies[zi].x - run.x, zombies[zi].z - run.z) < 22.0) {
+        zombies.splice(zi, 1);
+      }
+    }
+    run.stageBossAlive = false;
+    run.stageBossRef = null;
+    activeBoss = null;
+    bossHazards = [];
+    bossTelegraphs = [];
+
+    const biome = getStageBiome(idx);
+    const spec = biome.boss;
+    const boss = spawnStageBoss();
+    if (boss) {
+      const distAhead = 9.0;
+      const bx = run.x + Math.sin(run.facingYaw) * distAhead;
+      const bz = run.z + Math.cos(run.facingYaw) * distAhead;
+      boss.x = bx;
+      boss.y = 0;
+      boss.z = bz;
+      boss.kx = 0; boss.kz = 0;
+      boss.phase = 0.25;
+      boss.ability = 6.0;
+    }
+
+    // Update Boss HP bar immediately + keep Comic Boss Intro Strip visible for inspection
+    if (typeof renderHud === 'function') {
+      try { renderHud(); } catch (_) {}
+    } else {
+      const bw = document.getElementById('bossBarWrap');
+      if (bw && boss) {
+        bw.classList.remove('hidden');
+        const bn = document.getElementById('bossName');
+        const bh = document.getElementById('bossHpText');
+        if (bn) bn.textContent = boss.name;
+        if (bh) bh.textContent = `${Math.ceil(boss.hp)} HP`;
+      }
+    }
+    camState.initialized = false;
+    camState.aimLookX = 0; camState.aimLookZ = 0;
+    camState.leadX = 0; camState.leadZ = 0;
+    updateDynamicCamera(0.016, true);
+    renderScene(performance.now() * 0.001);
+    const st = debugGetBossAndVfxState();
+    st.bossPos = boss ? [+boss.x.toFixed(2), +boss.z.toFixed(2)] : null;
+    st.playerPos = [+run.x.toFixed(2), +run.z.toFixed(2)];
+    st.distance = boss ? +Math.hypot(boss.x - run.x, boss.z - run.z).toFixed(2) : 0;
+    return st;
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
     mall,
     getRun: () => run,
+    getBossAndVfxState: debugGetBossAndVfxState,
+    spawnStageBossForInspection: debugSpawnStageBossForInspection,
+    showBossIntroStrip,
+    getScorchMarks: () => scorchMarks,
+    HACKJOB_VFX_CATALOG,
     getMallArchitectureState: debugGetMallArchitectureState,
     teleportToAnchor: debugTeleportToAnchor,
     setStageForInspection: debugSetStageForInspection,

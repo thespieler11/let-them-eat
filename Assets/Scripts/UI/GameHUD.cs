@@ -33,7 +33,10 @@ namespace LetThemEat.UI
         private static readonly Color ColGhostGold  = new Color(1.000f, 0.945f, 0.620f, 1f); // Trailing damage-drain ghost bar
         private static readonly Color ColCorkWood   = new Color(0.420f, 0.255f, 0.130f, 1f); // Evidence Board cork frame
 
+        public static GameHUD Instance { get; private set; }
+
         private const float AllDoorsBannerDuration = 3.6f;
+        public const float BossIntroStripDuration = 1.6f;
 
         // Spec 022: Larger, Closer-Proximity, Signal-Only Minimap constants
         public const float MinimapSizePx = 172f;
@@ -48,6 +51,17 @@ namespace LetThemEat.UI
         private Vector2 _runLogScroll;
         private bool _confirmResetSave = false;
         private readonly Dictionary<CharacterId, Texture2D> _portraitCache = new Dictionary<CharacterId, Texture2D>();
+
+        // Spec 034: 1.6s Non-Blocking Tilted Comic Stage Boss Intro Strip
+        private float _bossIntroTimer;
+        private int _bossIntroStageIndex = 1;
+        private string _bossIntroName = "";
+        private string _bossIntroTagline = "";
+
+        public bool IsBossIntroVisible => _bossIntroTimer > 0f;
+        public int BossIntroStageIndex => _bossIntroStageIndex;
+        public string BossIntroName => _bossIntroName;
+        public string BossIntroTagline => _bossIntroTagline;
 
         // Wave C Animated Vitals, Ghost Bars & Run Summary State (Spec 028)
         private float _hpGhostPct = 1f;
@@ -108,16 +122,51 @@ namespace LetThemEat.UI
             return _gm != null ? _gm.GetActionGlyph(action) : ControlInput.GetActionGlyph(action);
         }
 
-        public void Initialize(GameManager gm)
+        private void Awake()
         {
+            Instance = this;
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this) Instance = null;
             if (_subscribedHorde != null)
             {
                 _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                _subscribedHorde.OnStageBossSpawned -= ShowBossIntroStrip;
+                _subscribedHorde = null;
+            }
+        }
+
+        /// <summary>
+        /// Displays a punchy 1.6s non-blocking tilted comic title strip for a Stage Boss arrival (Spec 034).
+        /// Strictly rendered below modals and never uses banned copy.
+        /// </summary>
+        public void ShowBossIntroStrip(int stageIndex, string bossName, string tagline)
+        {
+            _bossIntroStageIndex = Mathf.Clamp(stageIndex, 1, 4);
+            ZombieController.GetStageBossIdentity(_bossIntroStageIndex, out string fallbackName, out string fallbackTag);
+            _bossIntroName = string.IsNullOrWhiteSpace(bossName) ? fallbackName : bossName.Trim().ToUpperInvariant();
+            _bossIntroTagline = string.IsNullOrWhiteSpace(tagline) ? fallbackTag : tagline.Trim().ToUpperInvariant();
+            _bossIntroTimer = BossIntroStripDuration;
+        }
+
+        public void Initialize(GameManager gm)
+        {
+            Instance = this;
+            if (_subscribedHorde != null)
+            {
+                _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                _subscribedHorde.OnStageBossSpawned -= ShowBossIntroStrip;
                 _subscribedHorde = null;
             }
             _gm = gm;
             _allDoorsBannerTriggered = false;
             _allDoorsBannerTimer = 0f;
+            _bossIntroTimer = 0f;
+            _bossIntroStageIndex = 1;
+            _bossIntroName = "";
+            _bossIntroTagline = "";
             _codexTab = 0;
             _runLogScroll = Vector2.zero;
             _confirmResetSave = false;
@@ -144,6 +193,7 @@ namespace LetThemEat.UI
             {
                 _subscribedHorde = _gm.Horde;
                 _subscribedHorde.OnDamageDealt += HandleDamageDealt;
+                _subscribedHorde.OnStageBossSpawned += ShowBossIntroStrip;
             }
             EnsureWhiteTex();
             PreloadCharacterPortraits();
@@ -207,13 +257,23 @@ namespace LetThemEat.UI
 
             if (_gm.Horde != null && _subscribedHorde != _gm.Horde)
             {
-                if (_subscribedHorde != null) _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                if (_subscribedHorde != null)
+                {
+                    _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                    _subscribedHorde.OnStageBossSpawned -= ShowBossIntroStrip;
+                }
                 _subscribedHorde = _gm.Horde;
                 _subscribedHorde.OnDamageDealt += HandleDamageDealt;
+                _subscribedHorde.OnStageBossSpawned += ShowBossIntroStrip;
             }
 
             float dt = Time.deltaTime;
             float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+            if (_bossIntroTimer > 0f)
+            {
+                _bossIntroTimer = Mathf.Max(0f, _bossIntroTimer - udt);
+            }
 
             // Detect state transitions for End-of-Run roll-up & vital resets
             if (_gm.State != _lastObservedState)
@@ -1841,9 +1901,10 @@ namespace LetThemEat.UI
             DrawWorldSegwayTags();
             DrawInteractSticker(w, h);
 
-            // --- WAVE C JUICY CEREMONIES: HACKJOB FORGE STARBURST BANNER & STAGE TRANSITION TITLE CARD ---
+            // --- WAVE C & WAVE I JUICY CEREMONIES: HACKJOB FORGE, STAGE TITLE CARD & COMIC BOSS INTRO STRIP ---
             DrawHackJobForgeBanner(w, h);
             DrawStageTitleCard(w, h);
+            DrawBossIntroStrip(w, h);
 
             // --- MAX-DIFFICULTY 4-DOOR BREACH IMPACT BANNER ---
             DrawAllDoorsMegaBanner(w, h);
@@ -2226,6 +2287,74 @@ namespace LetThemEat.UI
 
             DrawOutlinedLabel(new Rect(textX, bandY + 58f, textW, 24f),
                 $"\u2605  {_gm.StageTitleCardSubtitle}  \u2605", _badgeStyle, ColCream, ColInk, 2, alpha);
+        }
+
+        private void DrawBossIntroStrip(float w, float h)
+        {
+            if (_bossIntroTimer <= 0f || string.IsNullOrEmpty(_bossIntroName)) return;
+
+            float dur = BossIntroStripDuration;
+            float elapsed = dur - _bossIntroTimer;
+            float inT = Mathf.Clamp01(elapsed / 0.18f);
+            float outT = Mathf.Clamp01(_bossIntroTimer / 0.28f);
+            float alpha = inT * outT;
+            float slideX = (1f - inT) * 110f - (1f - outT) * 90f;
+            float popScale = 1f + Mathf.Sin(inT * Mathf.PI) * 0.08f;
+
+            Color accent;
+            switch (_bossIntroStageIndex)
+            {
+                case 2:  accent = new Color(0.92f, 0.14f, 0.20f); break; // Crimson Mega-Santa
+                case 3:  accent = new Color(0.97f, 0.80f, 0.12f); break; // Hazard Yellow Colossus
+                case 4:  accent = new Color(0.18f, 0.80f, 1.00f); break; // Electric-Blue Shift Warden
+                default: accent = new Color(0.66f, 0.14f, 0.26f); break; // Maroon Mall Manager
+            }
+
+            float stripW = Mathf.Clamp(560f, 340f, w - 56f);
+            const float stripH = 88f;
+            float sx = (w - stripW) * 0.5f + slideX;
+            float sy = h * 0.16f;
+            Rect r = new Rect(sx, sy, stripW, stripH);
+
+            Matrix4x4 prevMat = GUI.matrix;
+            Vector2 pivot = r.center;
+            GUIUtility.RotateAroundPivot(-1.8f, pivot);
+            GUIUtility.ScaleAroundPivot(new Vector2(popScale, popScale), pivot);
+
+            // Hard comic drop shadow + thick ink ribbon + deep slate core + halftone accent bars
+            DrawRect(new Rect(r.x + 6f, r.y + 8f, r.width, r.height), WithAlpha(ColInk, alpha * 0.94f));
+            DrawRect(r, WithAlpha(ColInk, alpha));
+            Rect inner = new Rect(r.x + 5f, r.y + 5f, r.width - 10f, r.height - 10f);
+            DrawRect(inner, WithAlpha(ColSocket, alpha * 0.97f));
+            DrawRect(new Rect(inner.x, inner.y, inner.width, 8f), WithAlpha(accent, alpha));
+            DrawRect(new Rect(inner.x, inner.yMax - 8f, inner.width, 8f), WithAlpha(ColGold, alpha));
+            DrawHalftoneOverlay(inner, WithAlpha(accent, 0.22f * alpha), 24f);
+
+            // Skull/Crown boss medallion on left
+            Rect badgeR = new Rect(inner.x + 12f, inner.y + 12f, 54f, 54f);
+            DrawChunkyFramedBox(badgeR, ColInk, ColGold, 3f, 2f, 3f, alpha);
+            Texture2D skullTex = IconGenerator.GetBossSkullCrownTexture();
+            if (skullTex != null)
+            {
+                Color prevGui = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                GUI.DrawTexture(new Rect(badgeR.x + 4f, badgeR.y + 4f, badgeR.width - 8f, badgeR.height - 8f), skullTex);
+                GUI.color = prevGui;
+            }
+
+            // Stage Boss stamp kicker + Giant Boss Name + Punchy Tagline
+            float textX = badgeR.xMax + 14f;
+            float textW = inner.xMax - textX - 14f;
+            Rect kickerR = new Rect(textX, inner.y + 10f, Mathf.Min(156f, textW), 18f);
+            DrawChunkyBox(kickerR, ColRed, 2f, 2f, alpha, false);
+            DrawInkLabel(kickerR, $"STAGE {_bossIntroStageIndex} BOSS", _microBadgeStyle, WithAlpha(ColGold, alpha));
+
+            DrawOutlinedLabel(new Rect(textX, inner.y + 28f, textW, 28f),
+                _bossIntroName, _cardTitleStyle, ColGold, ColInk, 2, alpha);
+            DrawOutlinedLabel(new Rect(textX, inner.y + 54f, textW, 20f),
+                $"\"{_bossIntroTagline}\"", _badgeStyle, ColCream, ColInk, 2, alpha);
+
+            GUI.matrix = prevMat;
         }
 
         private void DrawAllDoorsMegaBanner(float w, float h)

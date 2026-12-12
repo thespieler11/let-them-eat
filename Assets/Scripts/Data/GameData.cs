@@ -931,10 +931,11 @@ namespace LetThemEat.Data
         // Stage Boss identity & combat tunables
         public string stageBossName = "THE MALL MANAGER";
         public string stageBossTitle = "Megaphone Enforcer";
+        public string stageBossTagline = "NO REFUNDS!";
         public float stageBossBaseHp = 1850f;
         public float stageBossDamage = 28f;
         public float stageBossScale = 2.95f;
-        public Color stageBossColor = new Color(0.18f, 0.24f, 0.44f);
+        public Color stageBossColor = new Color(0.50f, 0.10f, 0.18f);
 
         // Biome visual & lighting identity
         public Color floorTint = new Color(0.941f, 0.949f, 0.961f);
@@ -1303,6 +1304,20 @@ namespace LetThemEat.Data
         public float Stage4BossTtkSec;
         public bool AllTargetsMet;
         public string Summary;
+    }
+
+    /// <summary>
+    /// Spec 034 / T-037 debug parity struct for the 4 sculpted Stage Boss silhouettes,
+    /// non-blocking Comic Boss Intro Strip, and 7 signature HackJob VFX polish systems.
+    /// </summary>
+    public struct BossAndVfxDebugState
+    {
+        public int BossVariants;
+        public string ActiveBossName;
+        public string ActiveBossTagline;
+        public int ActiveBossStageIndex;
+        public bool BossIntroVisible;
+        public int HackJobVfxCatalog;
     }
 
     /// <summary>

@@ -483,11 +483,19 @@ namespace LetThemEat.Core
             _source.PlayOneShot(_doorSlamClip, 0.82f);
         }
 
-        public void PlayStageBossHorn()
+        /// <summary>
+        /// Spec 034: Deep brass synth boss-arrival horn cue (layered sub-octave horn + fifth + PA klaxon).
+        /// </summary>
+        public void PlayBossHorn()
         {
             if (_stageBossHornClip == null || _source == null) return;
-            _source.pitch = 1.0f;
-            _source.PlayOneShot(_stageBossHornClip, 0.92f);
+            _source.pitch = 0.96f;
+            _source.PlayOneShot(_stageBossHornClip, 0.96f);
+        }
+
+        public void PlayStageBossHorn()
+        {
+            PlayBossHorn();
         }
 
         public void PlayStageExitUnlock()
@@ -1114,24 +1122,31 @@ namespace LetThemEat.Core
             int sr = 22050;
             int n = Mathf.CeilToInt(sr * dur);
             float[] data = new float[n];
-            float p1 = 0f, p2 = 0f, p3 = 0f;
+            float pSub = 0f, p1 = 0f, p2 = 0f, p3 = 0f;
             for (int i = 0; i < n; i++)
             {
                 float t = i / (float)n;
-                float attack = Mathf.Clamp01(t / 0.045f);
-                float release = t > 0.72f ? Mathf.Pow(1f - (t - 0.72f) / 0.28f, 1.3f) : 1f;
+                float attack = Mathf.Clamp01(t / 0.055f);
+                float release = t > 0.70f ? Mathf.Pow(1f - (t - 0.70f) / 0.30f, 1.35f) : 1f;
                 float env = attack * release;
 
-                // Two-stage brass mall PA klaxon + deep sub-horn for Stage Boss arrival
-                float fBase = t < 0.38f ? Mathf.Lerp(110f, 98f, t / 0.38f) : Mathf.Lerp(130f, 82f, (t - 0.38f) / 0.62f);
+                // Deep cinematic mall-boss brass horn (sub-octave + fundamental saw brass + resonant fifth + PA klaxon)
+                float fBase = t < 0.36f ? Mathf.Lerp(104f, 92f, t / 0.36f) : Mathf.Lerp(123.5f, 77.8f, (t - 0.36f) / 0.64f);
+                float fSub = fBase * 0.5f;
                 float fFifth = fBase * 1.498f;
-                float fKlaxon = 420f + Mathf.Sin(t * 28f * Mathf.PI) * 55f;
+                float fKlaxon = 390f + Mathf.Sin(t * 24f * Mathf.PI) * 44f;
+
+                pSub += 2f * Mathf.PI * fSub / sr;
                 p1 += 2f * Mathf.PI * fBase / sr;
                 p2 += 2f * Mathf.PI * fFifth / sr;
                 p3 += 2f * Mathf.PI * fKlaxon / sr;
 
-                float sig = Mathf.Sin(p1) * 0.48f + Mathf.Sign(Mathf.Sin(p1)) * 0.16f
-                    + Mathf.Sin(p2) * 0.24f + Mathf.Sin(p3) * 0.14f;
+                float brassSaw = (Mathf.Sin(p1) + 0.45f * Mathf.Sin(p1 * 2f) + 0.25f * Mathf.Sin(p1 * 3f)) * 0.42f;
+                float subHorn = Mathf.Sin(pSub) * 0.36f + Mathf.Sign(Mathf.Sin(pSub)) * 0.08f;
+                float fifthBrass = (Mathf.Sin(p2) * 0.22f + Mathf.Sin(p2 * 2f) * 0.08f);
+                float klaxon = Mathf.Sin(p3) * 0.11f;
+
+                float sig = subHorn + brassSaw + fifthBrass + klaxon;
                 data[i] = Mathf.Clamp(sig * env * amp, -1f, 1f);
             }
             var clip = AudioClip.Create("stage_boss_horn", n, 1, sr, false);

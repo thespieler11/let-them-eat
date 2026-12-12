@@ -272,6 +272,19 @@ namespace LetThemEat.Horde
         public int ActiveStageBossIndex { get; private set; } = -1;
         public bool IsStageBossAlive => ActiveStageBossIndex >= 0 && ActiveStageBossIndex < MaxZombies && Zombies[ActiveStageBossIndex].Alive;
         public string ActiveStageBossName => IsStageBossAlive ? Zombies[ActiveStageBossIndex].DisplayName : (ActiveBiome != null ? ActiveBiome.stageBossName : "THE MALL MANAGER");
+        public string ActiveStageBossTagline
+        {
+            get
+            {
+                int stageIdx = IsStageBossAlive
+                    ? Zombies[ActiveStageBossIndex].StageBossStageIndex
+                    : (ActiveBiome != null ? ActiveBiome.stageIndex : 1);
+                ZombieController.GetStageBossIdentity(stageIdx, out _, out string fallbackTagline);
+                if (!IsStageBossAlive && ActiveBiome != null && !string.IsNullOrEmpty(ActiveBiome.stageBossTagline))
+                    return ActiveBiome.stageBossTagline;
+                return fallbackTagline;
+            }
+        }
         public int ActiveMastermindCount { get; private set; }
         public int BuffedZombieCount { get; private set; }
         public int ActiveFlyingAccessoriesCount { get; private set; }
@@ -296,6 +309,7 @@ namespace LetThemEat.Horde
         public event Action<Vector3, ZombieArchetype, int> OnEliteKilled; // pos, archetype, extraXpCoinDrops
         public event Action<Vector3, float, bool> OnDamageDealt; // hitPos, damage, isCrit
         public event Action<Vector3, string> OnBossCrateDropped;
+        public event Action<int, string, string> OnStageBossSpawned; // stageIndex, bossName, tagline
         public event Action<Vector3, string, int> OnStageBossDefeated; // pos, bossName, stageIndex
         public event Action<Vector3> OnMastermindKilled;
         public event Action<Vector3, float> OnNyxCritPulse; // pos, radius
@@ -1716,9 +1730,17 @@ namespace LetThemEat.Horde
         /// Spawns the active biome's Stage Boss (Spec 021 §2 & §3) when the player pulls the Stage Exit Door lever:
         /// Stage 1: THE MALL MANAGER | Stage 2: BLACK FRIDAY MEGA-SANTA | Stage 3: MAINTENANCE COLOSSUS | Stage 4: THE SHIFT WARDEN
         /// </summary>
-        public int SpawnStageBoss(StageBiomeConfig biome = null, Vector3? overrideSpawnPos = null)
+        public int SpawnStageBoss(StageBiomeConfig biome = null, Vector3? overrideSpawnPos = null, bool forceReplace = false)
         {
-            if (IsStageBossAlive) return ActiveStageBossIndex;
+            if (IsStageBossAlive)
+            {
+                if (!forceReplace) return ActiveStageBossIndex;
+                Zombies[ActiveStageBossIndex].Alive = false;
+                Zombies[ActiveStageBossIndex].IsStageBoss = false;
+                AliveCount = Mathf.Max(0, AliveCount - 1);
+                if (ActiveBossIndex == ActiveStageBossIndex) ActiveBossIndex = -1;
+                ActiveStageBossIndex = -1;
+            }
 
             var cfg = biome ?? ActiveBiome ?? GameDatabase.EnsureLoaded().GetStageBiome(1);
             int slot = FindFreeSlot();
@@ -1766,6 +1788,10 @@ namespace LetThemEat.Horde
             float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
             float timeHpScale = PacingCfg != null ? (0.85f + 0.55f * PacingCfg.ComputeHpMult(elapsed)) : 1.0f;
 
+            ZombieController.GetStageBossIdentity(cfg.stageIndex, out string canonicalName, out string canonicalTagline);
+            string bossName = !string.IsNullOrEmpty(cfg.stageBossName) ? cfg.stageBossName : canonicalName;
+            string bossTagline = !string.IsNullOrEmpty(cfg.stageBossTagline) ? cfg.stageBossTagline : canonicalTagline;
+
             var z = new ZombieUnit
             {
                 Alive = true,
@@ -1777,7 +1803,7 @@ namespace LetThemEat.Horde
                 StageBossStageIndex = cfg.stageIndex,
                 IsMastermind = false,
                 IsMastermindBuffed = false,
-                DisplayName = $"{cfg.stageBossName} — {cfg.stageBossTitle}",
+                DisplayName = $"{bossName} — {cfg.stageBossTitle}",
                 Position = spawnPos,
                 MaxHp = cfg.stageBossBaseHp * timeHpScale * ShiftTierHpMult * (IsCoopActive ? 1.25f : 1.0f),
                 Radius = 1.72f,
@@ -1798,12 +1824,13 @@ namespace LetThemEat.Horde
             ActiveStageBossIndex = slot;
             ActiveBossIndex = slot;
 
-            AudioSynth.Instance?.PlayStageBossHorn();
+            AudioSynth.Instance?.PlayBossHorn();
             if (_player != null)
             {
                 _player.ScreenShake = Mathf.Min(1.1f, _player.ScreenShake + 0.55f);
             }
-            OnAnnouncement?.Invoke($"STAGE {cfg.stageIndex} BOSS: {cfg.stageBossName} HAS ARRIVED!");
+            OnStageBossSpawned?.Invoke(cfg.stageIndex, bossName, bossTagline);
+            OnAnnouncement?.Invoke($"STAGE {cfg.stageIndex} BOSS: {bossName} — \"{bossTagline}\"");
             return slot;
         }
 
@@ -4214,6 +4241,7 @@ namespace LetThemEat.Horde
                     if (_torsoCount >= 1023) FlushTorsoBatch();
                     break;
                 case OrganicMeshKind.Head:
+                case OrganicMeshKind.Sphere:
                     _orgHeadMatrices[_orgHeadCount] = mtx;
                     _orgHeadColors[_orgHeadCount] = col;
                     _orgHeadCount++;
@@ -4339,10 +4367,7 @@ namespace LetThemEat.Horde
             }
             else if (isStageBoss)
             {
-                if (stageBossIdx == 2) { shirtCol = new Color(0.86f, 0.12f, 0.16f); pantsCol = new Color(0.76f, 0.10f, 0.14f); }
-                else if (stageBossIdx == 3) { shirtCol = new Color(0.86f, 0.68f, 0.14f); pantsCol = new Color(0.58f, 0.46f, 0.12f); }
-                else if (stageBossIdx == 4) { shirtCol = new Color(0.18f, 0.22f, 0.30f); pantsCol = new Color(0.12f, 0.15f, 0.22f); }
-                else { shirtCol = new Color(0.18f, 0.24f, 0.44f); pantsCol = new Color(0.14f, 0.18f, 0.32f); }
+                ZombieController.GetStageBossGarmentColors(stageBossIdx, out shirtCol, out pantsCol, out _);
             }
             else if (archetype == ZombieArchetype.RiotCop)
             {
@@ -4557,34 +4582,31 @@ namespace LetThemEat.Horde
                 PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX - 0.22f, torsoH + 0.14f + sinW * 0.09f, 0f), Quaternion.identity, Vector3.one * 0.36f), psyGlow);
                 PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX + 0.22f, torsoH + 0.14f - sinW * 0.09f, 0f), Quaternion.identity, Vector3.one * 0.36f), psyGlow);
             }
-            else if (isStageBoss || isBoss)
+            else if (isStageBoss)
             {
-                Color armorCol = isStageBoss
-                    ? (stageBossIdx == 2 ? new Color(0.92f, 0.12f, 0.16f) : (stageBossIdx == 3 ? new Color(0.94f, 0.76f, 0.14f) : new Color(0.95f, 0.76f, 0.18f)))
-                    : new Color(0.16f, 0.22f, 0.38f);
-                // Smooth sculpted armored pauldrons
+                ZombieController.EmitStageBossParts(
+                    stageBossIdx,
+                    rootMtx,
+                    torsoPivot,
+                    headPivot,
+                    elbowLPivot,
+                    elbowRPivot,
+                    torsoW,
+                    torsoH,
+                    torsoD,
+                    headS,
+                    hitFlash,
+                    pulse,
+                    PushOrganicPart,
+                    PushBevelPart);
+            }
+            else if (isBoss)
+            {
+                Color armorCol = new Color(0.16f, 0.22f, 0.38f);
+                // Smooth sculpted armored pauldrons + miniboss helm
                 PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(-armX, torsoH - 0.04f, 0f), Quaternion.identity, new Vector3(0.46f, 0.40f, 0.46f)), armorCol);
                 PushOrganicPart(OrganicMeshKind.Head, torsoPivot * Matrix4x4.TRS(new Vector3(armX, torsoH - 0.04f, 0f), Quaternion.identity, new Vector3(0.46f, 0.40f, 0.46f)), armorCol);
-                if (isStageBoss && stageBossIdx == 2)
-                {
-                    // Black Friday Mega-Santa: fluffy white beard, white fur trim & red Santa hat w/ pom-pom!
-                    PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.12f, headS * 0.38f), Quaternion.identity, new Vector3(headS * 0.84f, headS * 0.44f, headS * 0.42f)), Color.white);
-                    PushOrganicPart(OrganicMeshKind.Cylinder, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.88f, 0f), Quaternion.identity, new Vector3(headS * 1.12f, headS * 0.22f, headS * 1.10f)), Color.white);
-                    PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 1.12f, -0.06f), Quaternion.Euler(-14f, 0f, 0f), new Vector3(headS * 0.84f, headS * 0.52f, headS * 0.84f)), armorCol);
-                    PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 1.38f, -0.18f), Quaternion.identity, Vector3.one * (headS * 0.30f)), Color.white);
-                }
-                else if (isStageBoss && stageBossIdx == 3)
-                {
-                    // Maintenance Colossus: twin pressurized cylindrical hazmat tanks on back + domed helmet!
-                    PushOrganicPart(OrganicMeshKind.Cylinder, torsoPivot * Matrix4x4.TRS(new Vector3(-0.22f, torsoH * 0.56f, -torsoD * 0.58f), Quaternion.identity, new Vector3(0.32f, 0.74f, 0.32f)), new Color(0.22f, 0.86f, 0.44f));
-                    PushOrganicPart(OrganicMeshKind.Cylinder, torsoPivot * Matrix4x4.TRS(new Vector3(0.22f, torsoH * 0.56f, -torsoD * 0.58f), Quaternion.identity, new Vector3(0.32f, 0.74f, 0.32f)), new Color(0.22f, 0.86f, 0.44f));
-                    PushOrganicPart(OrganicMeshKind.Head, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.92f, 0f), Quaternion.identity, new Vector3(headS * 1.12f, headS * 0.46f, headS * 1.12f)), armorCol);
-                }
-                else
-                {
-                    // Towering armored crown / riot helmet
-                    PushOrganicPart(OrganicMeshKind.Cylinder, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.96f, 0f), Quaternion.identity, new Vector3(headS * 0.98f, headS * 0.34f, headS * 0.98f)), armorCol);
-                }
+                PushOrganicPart(OrganicMeshKind.Cylinder, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.96f, 0f), Quaternion.identity, new Vector3(headS * 0.98f, headS * 0.34f, headS * 0.98f)), armorCol);
             }
             else if (archetype == ZombieArchetype.CartPusher)
             {

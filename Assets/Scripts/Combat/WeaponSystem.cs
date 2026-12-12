@@ -152,12 +152,18 @@ namespace LetThemEat.Combat
         private readonly Matrix4x4[] _ringMatrices = new Matrix4x4[MaxExplosions * 2];
         private readonly Vector4[] _ringColors = new Vector4[MaxExplosions * 2];
 
+        public const int HackJobVfxCatalogCount = 7;
+
         private float _orbitAngle;
         private float _auraFlash;
         private float _auraLastRadius = 3.9f;
         private float _trikimboTimer;
         private float _goroRightTimer;
         private float _goroLeftTimer;
+        private float _nanoShieldPrevValue;
+        private float _nanoShieldShockTimer;
+        private float _p2NanoShieldPrevValue;
+        private float _p2NanoShieldShockTimer;
 
         // Per-weapon-slot Auto-Aim / Manual targeting state (P1)
         private readonly int[] _slotAutoTargetIdx = new int[RunStats.MaxWeaponSlots];
@@ -219,6 +225,10 @@ namespace LetThemEat.Combat
             _partyPopperTimer = 2.5f;
             _mouseTrapTimer = 3.0f;
             _auraFlash = 0f;
+            _nanoShieldPrevValue = stats != null ? stats.CurrentShield : 0f;
+            _nanoShieldShockTimer = 0f;
+            _p2NanoShieldPrevValue = 0f;
+            _p2NanoShieldShockTimer = 0f;
             IsAnyWeaponFiring = false;
             for (int i = 0; i < RunStats.MaxWeaponSlots; i++)
             {
@@ -338,7 +348,51 @@ namespace LetThemEat.Combat
             UpdateVfxPuffs(dt);
             UpdateShellCasings(dt);
             UpdateExplosions(dt);
+            UpdateNanoTechShieldVfx(dt);
             RenderProjectiles();
+        }
+
+        private void UpdateNanoTechShieldVfx(float dt)
+        {
+            if (_nanoShieldShockTimer > 0f)
+                _nanoShieldShockTimer = Mathf.Max(0f, _nanoShieldShockTimer - dt);
+            if (_p2NanoShieldShockTimer > 0f)
+                _p2NanoShieldShockTimer = Mathf.Max(0f, _p2NanoShieldShockTimer - dt);
+
+            if (_stats == null || _stats.MaxShield <= 0f)
+            {
+                _nanoShieldPrevValue = 0f;
+                _p2NanoShieldPrevValue = 0f;
+                return;
+            }
+
+            if (_stats.CurrentShield < _nanoShieldPrevValue - 0.1f && _player != null)
+            {
+                _nanoShieldShockTimer = 0.36f;
+                SpawnNanoTechContactShock(_player.transform.position);
+            }
+            _nanoShieldPrevValue = _stats.CurrentShield;
+
+            if (_coopPartner != null && _coopPartner.IsActive)
+            {
+                if (_coopPartner.CurrentShield < _p2NanoShieldPrevValue - 0.1f)
+                {
+                    _p2NanoShieldShockTimer = 0.36f;
+                    SpawnNanoTechContactShock(_coopPartner.transform.position);
+                }
+                _p2NanoShieldPrevValue = _coopPartner.CurrentShield;
+            }
+        }
+
+        private void SpawnNanoTechContactShock(Vector3 pos)
+        {
+            SpawnRingEffect(pos + Vector3.up * 0.95f, 2.35f, 0.24f, new Color(0.84f, 0.99f, 1.00f), new Color(0.08f, 0.92f, 1.00f));
+            for (int i = 0; i < 6; i++)
+            {
+                float ang = i * (Mathf.PI * 2f / 6f) + _orbitAngle;
+                Vector3 dir = new Vector3(Mathf.Cos(ang), 0.35f, Mathf.Sin(ang));
+                SpawnVfxPuff(pos + Vector3.up * 1.05f + dir * 1.15f, dir * 5.2f, 0.18f, 0.24f, new Color(0.32f, 0.98f, 1.00f), isSmoke: false, isEmber: true);
+            }
         }
 
         private float GetWeaponEffectiveRange(EquippedWeapon w)
@@ -713,51 +767,62 @@ namespace LetThemEat.Combat
 
                 case WeaponBehaviorKind.Shotgun:
                 {
-                    // Base: 6-pellet buckshot cone | HackJob: Dragon's Breath Shotgun (burning cone + ember pools!)
-                    Color flashCol = hj ? new Color(1.00f, 0.46f, 0.10f) : new Color(1.00f, 0.72f, 0.18f);
+                    // Base: 6-pellet buckshot cone | HackJob: Dragon's Breath Shotgun (bright golden-orange flame cone + trailing cinder sparks + floor scorch shimmer!)
+                    Color flashCol = hj ? new Color(1.00f, 0.56f, 0.12f) : new Color(1.00f, 0.72f, 0.18f);
                     TriggerShooterArmFlash(useP2, armIndex, flashCol);
-                    _player.TriggerCombatFlashLight(origin, flashCol, hj ? 6.4f : 5.2f, hj ? 13.5f : 12.0f, hj ? 0.115f : 0.095f);
+                    _player.TriggerCombatFlashLight(origin, flashCol, hj ? 7.2f : 5.2f, hj ? 14.5f : 12.0f, hj ? 0.13f : 0.095f);
                     EjectShellCasing(origin - aimDir * 0.25f, aimRight, isShotgunHull: true, isRifle: false);
-                    SpawnVfxPuff(origin + aimDir * 0.28f, aimDir * 4.2f + Vector3.up * 0.8f, hj ? 0.56f : 0.38f, 0.14f, hj ? new Color(1.00f, 0.44f, 0.10f) : new Color(1.00f, 0.92f, 0.62f));
-                    // Lingering wispy gunsmoke puffs on Shotgun fire + sparkling Dragon's Breath embers!
+                    SpawnVfxPuff(origin + aimDir * 0.28f, aimDir * 4.2f + Vector3.up * 0.8f, hj ? 0.62f : 0.38f, 0.16f, hj ? new Color(1.00f, 0.62f, 0.14f) : new Color(1.00f, 0.92f, 0.62f));
+                    // Lingering wispy gunsmoke puffs on Shotgun fire + bright golden-orange Dragon's Breath ember cone!
                     SpawnGunsmokeBurst(origin + aimDir * 0.34f, aimDir, count: hj ? 4 : 3);
-                    if (hj) SpawnEmberBurst(origin + aimDir * 0.45f, aimDir, count: 6, cyanAccent: false);
+                    if (hj)
+                    {
+                        SpawnEmberBurst(origin + aimDir * 0.48f, aimDir, count: 10, cyanAccent: false);
+                        for (int f = -1; f <= 1; f++)
+                        {
+                            Vector3 fDir = Quaternion.Euler(0f, f * 18f, 0f) * aimDir;
+                            SpawnVfxPuff(origin + fDir * 0.65f, fDir * 11.5f + Vector3.up * 0.35f, 0.44f * size, 0.22f,
+                                f == 0 ? new Color(1.00f, 0.86f, 0.24f) : new Color(1.00f, 0.48f, 0.08f));
+                        }
+                    }
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
                     int pellets = hj ? count + 2 : count;
                     float spread = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
                     int pierce = hj ? w.Data.hackJobPierce : w.Data.basePierce;
-                    Color tracerCol = hj ? new Color(1.00f, 0.36f, 0.08f) : new Color(1.00f, 0.86f, 0.30f);
+                    Color tracerCol = hj ? new Color(1.00f, 0.54f, 0.10f) : new Color(1.00f, 0.86f, 0.30f);
 
                     for (int i = 0; i < pellets; i++)
                     {
                         float t = pellets > 1 ? (i / (float)(pellets - 1) - 0.5f) : 0f;
                         Vector3 dir = Quaternion.Euler(0f, t * spread + UnityEngine.Random.Range(-3.2f, 3.2f), 0f) * aimDir;
+                        Color pelletCol = hj && (i % 2 == 0) ? new Color(1.00f, 0.78f, 0.18f) : tracerCol;
                         SpawnProj(w.Data.id, hj, origin, dir * speed, dmg, w.Data.baseKnockback,
-                            (hj ? 0.38f : 0.25f) * size, life, 0, pierce,
+                            (hj ? 0.42f : 0.25f) * size, life, 0, pierce,
                             isLobbed: false, isExplosive: false, expRad: 0f,
                             spawnsFire: hj, appliesBurn: hj, burnDps: w.Data.hackJobBurnDps, burnDur: w.Data.hackJobBurnDuration,
-                            starBurst: false, starCount: 0, isStar: false, col: tracerCol);
+                            starBurst: false, starCount: 0, isStar: false, col: pelletCol);
                     }
                     break;
                 }
 
                 case WeaponBehaviorKind.Pistol:
                 {
-                    // Base: fast accurate single shot | HackJob: Pistol +PP (large, slower fireball w/ small blast!)
-                    Color flashCol = hj ? new Color(1.00f, 0.48f, 0.10f) : new Color(1.00f, 0.80f, 0.22f);
+                    // Base: fast accurate single shot | HackJob: Pistol +PP (oversized pulsing magma-orange fireball + rising dark smoke rings!)
+                    Color flashCol = hj ? new Color(1.00f, 0.44f, 0.08f) : new Color(1.00f, 0.80f, 0.22f);
                     TriggerShooterArmFlash(useP2, armIndex, flashCol);
                     if (hj)
                     {
-                        _player.TriggerCombatFlashLight(origin, flashCol, 5.8f, 13.0f, 0.11f);
-                        SpawnEmberBurst(origin + aimDir * 0.32f, aimDir, count: 4, cyanAccent: false);
+                        _player.TriggerCombatFlashLight(origin, flashCol, 6.4f, 13.5f, 0.12f);
+                        SpawnEmberBurst(origin + aimDir * 0.34f, aimDir, count: 6, cyanAccent: false);
+                        SpawnVfxPuff(origin + aimDir * 0.26f, aimDir * 2.2f + Vector3.up * 1.4f, 0.32f, 0.48f, new Color(0.24f, 0.22f, 0.26f, 0.85f), isSmoke: true, isEmber: false);
                     }
                     EjectShellCasing(origin - aimDir * 0.20f, aimRight, isShotgunHull: false, isRifle: false);
                     if (playSound) AudioSynth.Instance?.PlayShot(hj);
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
-                    Color tracerCol = hj ? new Color(1.00f, 0.44f, 0.08f) : new Color(1.00f, 0.90f, 0.36f);
+                    Color tracerCol = hj ? new Color(1.00f, 0.40f, 0.06f) : new Color(1.00f, 0.90f, 0.36f);
                     float bobExpMult = (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob) ? 1.25f : 1f;
 
                     for (int i = 0; i < count; i++)
@@ -766,7 +831,7 @@ namespace LetThemEat.Combat
                         float jitter = UnityEngine.Random.Range(-w.Data.spreadAngle, w.Data.spreadAngle);
                         Vector3 dir = Quaternion.Euler(0f, fan + jitter, 0f) * aimDir;
                         SpawnProj(w.Data.id, hj, origin, dir * speed, dmg, w.Data.baseKnockback * (hj ? 1.5f : 1f),
-                            (hj ? 0.64f : 0.22f) * size, life, 0, w.Data.basePierce,
+                            (hj ? 0.70f : 0.22f) * size, life, 0, w.Data.basePierce,
                             isLobbed: false, isExplosive: hj, expRad: hj ? w.Data.hackJobExplosionRadius * size * bobExpMult : 0f,
                             spawnsFire: hj, appliesBurn: hj, burnDps: w.Data.hackJobBurnDps, burnDur: w.Data.hackJobBurnDuration,
                             starBurst: false, starCount: 0, isStar: false, col: tracerCol);
@@ -824,35 +889,40 @@ namespace LetThemEat.Combat
 
                 case WeaponBehaviorKind.Sniper:
                 {
-                    // Base: slow huge dmg pierces 1 | HackJob: Double Barrel Barrette (more dmg, pierces 3, alternates two barrels!)
-                    Color flashCol = hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.76f, 0.96f, 1.00f);
+                    // Base: slow huge dmg pierces 1 | HackJob: Double Barrel Barrette (alternating heavy brass-gold rail tracers + bright twin muzzle flashes!)
+                    Vector3 barrelOrigin = origin;
+                    if (hj)
+                    {
+                        w.BarrelToggle = (w.BarrelToggle + 1) & 1;
+                        float side = w.BarrelToggle == 0 ? 0.24f : -0.24f;
+                        barrelOrigin += aimRight * side;
+                    }
+
+                    Color flashCol = hj ? new Color(1.00f, 0.86f, 0.24f) : new Color(0.76f, 0.96f, 1.00f);
                     TriggerShooterArmFlash(useP2, armIndex, flashCol);
-                    _player.TriggerCombatFlashLight(origin, flashCol, hj ? 6.0f : 5.4f, hj ? 13.5f : 12.0f, 0.10f);
-                    EjectShellCasing(origin - aimDir * 0.35f, aimRight, isShotgunHull: false, isRifle: true);
-                    SpawnVfxPuff(origin + aimDir * 0.36f, aimDir * 6.0f, hj ? 0.52f : 0.38f, 0.16f, hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.84f, 0.98f, 1.00f));
+                    _player.TriggerCombatFlashLight(barrelOrigin, flashCol, hj ? 6.8f : 5.4f, hj ? 14.5f : 12.0f, 0.11f);
+                    EjectShellCasing(barrelOrigin - aimDir * 0.35f, aimRight, isShotgunHull: false, isRifle: true);
+                    SpawnVfxPuff(barrelOrigin + aimDir * 0.38f, aimDir * 6.4f, hj ? 0.56f : 0.38f, 0.16f, hj ? new Color(1.00f, 0.90f, 0.36f) : new Color(0.84f, 0.98f, 1.00f));
+                    if (hj)
+                    {
+                        // Twin muzzle flash accent spark on the alternating barrel lip
+                        SpawnVfxPuff(barrelOrigin + aimDir * 0.72f, aimDir * 9.5f, 0.30f, 0.12f, new Color(1.00f, 0.98f, 0.80f));
+                    }
                     // Lingering wispy gunsmoke on high-caliber Sniper blast!
-                    SpawnGunsmokeBurst(origin + aimDir * 0.42f, aimDir, count: 3);
+                    SpawnGunsmokeBurst(barrelOrigin + aimDir * 0.42f, aimDir, count: 3);
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
 
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
                     int pierce = hj ? w.Data.hackJobPierce : w.Data.basePierce;
-                    Color railCol = hj ? new Color(0.42f, 0.98f, 1.00f) : new Color(0.82f, 0.98f, 1.00f);
-
-                    Vector3 barrelOrigin = origin;
-                    if (hj)
-                    {
-                        w.BarrelToggle = (w.BarrelToggle + 1) & 1;
-                        float side = w.BarrelToggle == 0 ? 0.22f : -0.22f;
-                        barrelOrigin += aimRight * side;
-                    }
+                    Color railCol = hj ? new Color(1.00f, 0.84f, 0.22f) : new Color(0.82f, 0.98f, 1.00f);
 
                     for (int i = 0; i < count; i++)
                     {
                         float fan = (i - (count - 1) * 0.5f) * 3.5f;
                         Vector3 dir = Quaternion.Euler(0f, fan, 0f) * aimDir;
                         SpawnProj(w.Data.id, hj, barrelOrigin, dir * speed, dmg, w.Data.baseKnockback * (hj ? 1.25f : 1f),
-                            (hj ? 0.38f : 0.28f) * size, life, 0, pierce,
+                            (hj ? 0.42f : 0.28f) * size, life, 0, pierce,
                             isLobbed: false, isExplosive: false, expRad: 0f,
                             spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
                             starBurst: false, starCount: 0, isStar: false, col: railCol);
@@ -910,8 +980,9 @@ namespace LetThemEat.Combat
 
                 case WeaponBehaviorKind.GrenadeLauncher:
                 {
-                    // Base: lobbed AoE grenade | HackJob: Metal of Honor (China Lake -> bursts into Chinese throwing stars!)
-                    Color flashCol = hj ? col : new Color(1.00f, 0.62f, 0.14f);
+                    // Base: lobbed AoE grenade | HackJob: Metal of Honor (olive-green China Lake grenades -> spinning silver shuriken bursts!)
+                    Color flashCol = hj ? new Color(1.00f, 0.82f, 0.24f) : new Color(1.00f, 0.62f, 0.14f);
+                    Color grenadeCol = hj ? new Color(0.36f, 0.56f, 0.22f) : col;
                     TriggerShooterArmFlash(useP2, armIndex, flashCol);
                     _player.TriggerCombatFlashLight(origin, flashCol, 5.8f, 12.5f, 0.105f);
                     // Lingering wispy propellant smoke cloud on Grenade Launcher thump!
@@ -927,20 +998,20 @@ namespace LetThemEat.Combat
                         Vector3 dir = Quaternion.Euler(0f, fan, 0f) * aimDir;
                         Vector3 vel = dir * speed + Vector3.up * 7.6f;
                         SpawnProj(w.Data.id, hj, origin, vel, dmg, w.Data.baseKnockback,
-                            (hj ? 0.44f : 0.36f) * size, 1.35f, 0, 0,
+                            (hj ? 0.46f : 0.36f) * size, 1.35f, 0, 0,
                             isLobbed: true, isExplosive: true, expRad: expRad,
                             spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
-                            starBurst: hj, starCount: hj ? w.Data.hackJobStarBurstCount : 0, isStar: false, col: col);
+                            starBurst: hj, starCount: hj ? w.Data.hackJobStarBurstCount : 0, isStar: false, col: grenadeCol);
                     }
                     break;
                 }
 
                 case WeaponBehaviorKind.FlameCone:
                 {
-                    // Base: short cone continuous burn DoT | HackJob: Horde Hoover (PULLS zombies toward player while burning!)
-                    Color flashCol = hj ? new Color(0.42f, 0.88f, 1.00f) : new Color(1.00f, 0.52f, 0.12f);
+                    // Base: short cone continuous burn DoT | HackJob: Horde Hoover (swirling blue-and-orange vortex suction ribbons!)
+                    Color flashCol = hj ? new Color(0.28f, 0.86f, 1.00f) : new Color(1.00f, 0.52f, 0.12f);
                     TriggerShooterArmFlash(useP2, armIndex, col);
-                    _player.TriggerCombatFlashLight(origin + aimDir * 0.7f, flashCol, 4.9f, 11.5f, 0.095f);
+                    _player.TriggerCombatFlashLight(origin + aimDir * 0.7f, flashCol, 5.4f, 12.2f, 0.10f);
                     float range = w.Data.baseRange * size * (hj ? w.Data.hackJobRangeMult : 1f);
                     float coneAngle = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
                     float halfConeCos = Mathf.Cos(coneAngle * 0.5f * Mathf.Deg2Rad);
@@ -981,17 +1052,23 @@ namespace LetThemEat.Combat
                     TryDamageShutter(pPos + aimDir * (range * 0.52f), range * 0.45f, dmg);
                     _mall?.ApplyPhysicsPropImpulse(pPos + aimDir * (range * 0.50f), (hj ? -aimDir * 4.5f : aimDir * 2.8f), range * 0.48f, verticalBoost: 1.2f, torqueScale: 0.7f, radial: false, playAudio: false);
 
-                    // Visual flame / vacuum-swirl puffs + sparkling ember trails in the cone!
-                    int puffs = hj ? 5 : 4;
+                    // Visual flame / swirling blue-and-orange vortex suction ribbons spiraling inward!
+                    int puffs = hj ? 7 : 4;
                     for (int p = 0; p < puffs; p++)
                     {
                         float spread = UnityEngine.Random.Range(-coneAngle * 0.48f, coneAngle * 0.48f);
                         Vector3 pDir = Quaternion.Euler(0f, spread, 0f) * aimDir;
-                        if (hj && (p % 2 == 0))
+                        if (hj)
                         {
-                            // Swirling vacuum streak pulling back into the nozzle!
-                            Vector3 startPos = origin + pDir * UnityEngine.Random.Range(range * 0.45f, range * 0.92f);
-                            SpawnVfxPuff(startPos, -pDir * 14f, 0.34f * size, 0.24f, new Color(0.32f, 0.90f, 1.00f));
+                            float ribbonDist = UnityEngine.Random.Range(range * 0.35f, range * 0.95f);
+                            Vector3 tangent = Vector3.Cross(Vector3.up, pDir);
+                            float swirlSign = (p % 2 == 0) ? 1f : -1f;
+                            Vector3 startPos = origin + pDir * ribbonDist + Vector3.up * UnityEngine.Random.Range(-0.22f, 0.45f);
+                            Vector3 swirlVel = -pDir * 15.5f + tangent * (swirlSign * 6.8f);
+                            Color ribbonCol = (p % 2 == 0)
+                                ? new Color(0.24f, 0.82f, 1.00f, 0.82f)
+                                : new Color(1.00f, 0.52f, 0.12f, 0.85f);
+                            SpawnVfxPuff(startPos, swirlVel, 0.36f * size, 0.26f, ribbonCol);
                         }
                         else
                         {
@@ -999,7 +1076,7 @@ namespace LetThemEat.Combat
                             SpawnVfxPuff(origin + pDir * 0.4f, pDir * (range * 2.2f), 0.44f * size, 0.26f, flameCol);
                         }
                     }
-                    SpawnEmberBurst(origin + aimDir * 0.65f, aimDir, count: hj ? 5 : 4, cyanAccent: hj);
+                    SpawnEmberBurst(origin + aimDir * 0.65f, aimDir, count: hj ? 6 : 4, cyanAccent: hj);
                     break;
                 }
             }
@@ -1129,6 +1206,7 @@ namespace LetThemEat.Combat
 
                             float life = _stats.GodsGiftRange / Mathf.Max(1f, _stats.GodsGiftProjSpeed);
                             Vector3 muzzle = b.Position + Vector3.up * 0.52f + toZ * 0.48f;
+                            SpawnVfxPuff(muzzle, toZ * 2.8f + Vector3.up * 1.1f, 0.24f, 0.20f, new Color(0.98f, 0.98f, 1.00f, 0.92f), isSmoke: true, isEmber: false);
                             SpawnProj(WeaponId.Pistol, true, muzzle, toZ * _stats.GodsGiftProjSpeed,
                                 _stats.GodsGiftDamage, 3.8f, 0.24f * _stats.SizeMult, life, 0, 0,
                                 isLobbed: false, isExplosive: false, expRad: 0f,
@@ -1429,15 +1507,40 @@ namespace LetThemEat.Combat
 
                 p.Position += p.Velocity * dt;
 
-                // Incendiary Dragon's Breath & Pistol +PP sparkling ember trail!
-                if (p.SpawnsFireOnHit && UnityEngine.Random.value < 0.30f)
+                // Incendiary Dragon's Breath cinder trails & Pistol +PP rising dark-smoke rings!
+                if (p.IsExplosive && p.Source == WeaponId.Pistol)
+                {
+                    if (UnityEngine.Random.value < 0.42f)
+                    {
+                        SpawnVfxPuff(
+                            p.Position - p.Velocity.normalized * 0.25f,
+                            -p.Velocity * 0.08f + Vector3.up * UnityEngine.Random.Range(1.8f, 3.4f),
+                            UnityEngine.Random.Range(0.20f, 0.34f),
+                            UnityEngine.Random.Range(0.36f, 0.58f),
+                            new Color(0.20f, 0.19f, 0.23f, 0.84f),
+                            isSmoke: true,
+                            isEmber: false);
+                    }
+                    if (UnityEngine.Random.value < 0.35f)
+                    {
+                        SpawnVfxPuff(
+                            p.Position,
+                            -p.Velocity * 0.12f + Vector3.up * UnityEngine.Random.Range(1.4f, 3.0f),
+                            UnityEngine.Random.Range(0.11f, 0.19f),
+                            UnityEngine.Random.Range(0.24f, 0.44f),
+                            UnityEngine.Random.value < 0.5f ? new Color(1.00f, 0.84f, 0.22f) : new Color(1.00f, 0.42f, 0.08f),
+                            isSmoke: false,
+                            isEmber: true);
+                    }
+                }
+                else if (p.SpawnsFireOnHit && UnityEngine.Random.value < 0.42f)
                 {
                     SpawnVfxPuff(
                         p.Position,
                         -p.Velocity * 0.10f + Vector3.up * UnityEngine.Random.Range(1.2f, 2.8f),
-                        UnityEngine.Random.Range(0.09f, 0.16f),
-                        UnityEngine.Random.Range(0.22f, 0.42f),
-                        UnityEngine.Random.value < 0.5f ? new Color(1.00f, 0.82f, 0.20f) : new Color(1.00f, 0.40f, 0.08f),
+                        UnityEngine.Random.Range(0.10f, 0.18f),
+                        UnityEngine.Random.Range(0.24f, 0.46f),
+                        UnityEngine.Random.value < 0.55f ? new Color(1.00f, 0.84f, 0.22f) : new Color(1.00f, 0.44f, 0.08f),
                         isSmoke: false,
                         isEmber: true);
                 }
@@ -1873,7 +1976,7 @@ namespace LetThemEat.Combat
             int headCount = 0;
 
             // 1. Projectiles — stretched smooth cylindrical tracer streaks, spinning stars, magma fireballs & lobbed 40mm grenades
-            for (int i = 0; i < MaxProjectiles && count + 2 <= RenderBatchLimit && cylCount + 2 <= RenderBatchLimit && headCount + 2 <= RenderBatchLimit; i++)
+            for (int i = 0; i < MaxProjectiles && count + 3 <= RenderBatchLimit && cylCount + 3 <= RenderBatchLimit && headCount + 2 <= RenderBatchLimit; i++)
             {
                 if (!_projs[i].Active) continue;
                 ref var p = ref _projs[i];
@@ -1881,32 +1984,38 @@ namespace LetThemEat.Combat
 
                 if (p.IsStar)
                 {
-                    // Spinning 4-point Metal of Honor Chinese throwing star (2 crossed silver blades!)
-                    float spin = Time.time * 1080f + i * 37f;
-                    _matrices[count] = Matrix4x4.TRS(p.Position, Quaternion.Euler(0f, spin, 0f), new Vector3(sz * 1.75f, sz * 0.22f, sz * 0.42f));
-                    _colors[count] = p.Color;
+                    // Spinning 4-point Metal of Honor metallic silver shuriken star + crisp metallic center glint!
+                    float spin = Time.time * 1260f + i * 37f;
+                    float glint = 0.5f + 0.5f * Mathf.Sin(Time.time * 28f + i * 2.3f);
+                    Color bladeSilver = Color.Lerp(new Color(0.80f, 0.86f, 0.94f), Color.white, glint * 0.55f);
+                    _matrices[count] = Matrix4x4.TRS(p.Position, Quaternion.Euler(0f, spin, 0f), new Vector3(sz * 1.95f, sz * 0.22f, sz * 0.44f));
+                    _colors[count] = bladeSilver;
                     count++;
-                    _matrices[count] = Matrix4x4.TRS(p.Position, Quaternion.Euler(0f, spin + 90f, 0f), new Vector3(sz * 1.75f, sz * 0.22f, sz * 0.42f));
-                    _colors[count] = new Color(1.00f, 0.98f, 0.85f);
+                    _matrices[count] = Matrix4x4.TRS(p.Position, Quaternion.Euler(0f, spin + 90f, 0f), new Vector3(sz * 1.95f, sz * 0.22f, sz * 0.44f));
+                    _colors[count] = Color.Lerp(new Color(0.92f, 0.96f, 1.00f), Color.white, glint * 0.7f);
                     count++;
+                    _cylMatrices[cylCount] = Matrix4x4.TRS(p.Position, Quaternion.identity, new Vector3(sz * 0.52f, sz * 0.26f, sz * 0.52f));
+                    _cylColors[cylCount] = Color.Lerp(new Color(0.96f, 0.98f, 1.00f), new Color(1.00f, 0.94f, 0.60f), glint);
+                    cylCount++;
                 }
                 else if (p.IsLobbed)
                 {
-                    // Tumbling chunky smooth cylindrical 40mm grenade
+                    // Tumbling chunky smooth cylindrical 40mm olive-green grenade
                     float spin = Time.time * 520f + i * 29f;
-                    _cylMatrices[cylCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(spin, spin * 0.6f, 0f), new Vector3(sz * 0.86f, sz * 1.28f, sz * 0.86f));
+                    _cylMatrices[cylCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(spin, spin * 0.6f, 0f), new Vector3(sz * 0.88f, sz * 1.30f, sz * 0.88f));
                     _cylColors[cylCount] = p.Color;
                     cylCount++;
                 }
                 else if (p.IsExplosive && p.Source == WeaponId.Pistol)
                 {
-                    // Pistol +PP glowing magma fireball with hot white-yellow core!
-                    float spin = Time.time * 480f + i * 19f;
-                    _headMatrices[headCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(spin, spin * 0.7f, 0f), new Vector3(sz * 1.15f, sz * 1.15f, sz * 1.15f));
-                    _headColors[headCount] = p.Color;
+                    // Pistol +PP oversized pulsing magma-orange plasma fireball with hot white-gold core!
+                    float spin = Time.time * 540f + i * 19f;
+                    float pulseScale = 1.0f + 0.16f * Mathf.Sin(Time.time * 24f + i * 1.7f);
+                    _headMatrices[headCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(spin, spin * 0.7f, 0f), Vector3.one * (sz * 1.24f * pulseScale));
+                    _headColors[headCount] = Color.Lerp(p.Color, new Color(1.00f, 0.58f, 0.10f), 0.35f * pulseScale);
                     headCount++;
-                    _headMatrices[headCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(-spin, spin, 0f), new Vector3(sz * 0.72f, sz * 0.72f, sz * 1.45f));
-                    _headColors[headCount] = new Color(1.00f, 0.92f, 0.32f);
+                    _headMatrices[headCount] = Matrix4x4.TRS(p.Position, Quaternion.Euler(-spin, spin, 0f), new Vector3(sz * 0.78f * pulseScale, sz * 0.78f * pulseScale, sz * 1.52f * pulseScale));
+                    _headColors[headCount] = new Color(1.00f, 0.96f, 0.44f);
                     headCount++;
                 }
                 else
@@ -1915,12 +2024,20 @@ namespace LetThemEat.Combat
                     Vector3 vel = p.Velocity;
                     Quaternion dirRot = vel.sqrMagnitude > 0.01f ? Quaternion.LookRotation(vel.normalized, Vector3.up) : Quaternion.identity;
                     float streakLen = p.Source == WeaponId.Sniper
-                        ? (p.IsHackJob ? 3.8f : 3.0f)
-                        : (p.Source == WeaponId.Shotgun ? (p.IsHackJob ? 1.85f : 1.35f) : 1.85f);
-                    float thickness = Mathf.Max(0.11f, sz * 0.34f);
+                        ? (p.IsHackJob ? 4.4f : 3.0f)
+                        : (p.Source == WeaponId.Shotgun ? (p.IsHackJob ? 2.15f : 1.35f) : 1.85f);
+                    float thickness = Mathf.Max(0.11f, sz * (p.Source == WeaponId.Sniper && p.IsHackJob ? 0.42f : 0.34f));
                     _cylMatrices[cylCount] = Matrix4x4.TRS(p.Position, dirRot * Quaternion.Euler(90f, 0f, 0f), new Vector3(thickness, streakLen, thickness));
                     _cylColors[cylCount] = p.Color;
                     cylCount++;
+
+                    // Double Barrel Barrette hot inner white-gold piercing rail core!
+                    if (p.Source == WeaponId.Sniper && p.IsHackJob)
+                    {
+                        _cylMatrices[cylCount] = Matrix4x4.TRS(p.Position, dirRot * Quaternion.Euler(90f, 0f, 0f), new Vector3(thickness * 0.48f, streakLen * 1.18f, thickness * 0.48f));
+                        _cylColors[cylCount] = new Color(1.00f, 0.98f, 0.80f);
+                        cylCount++;
+                    }
                 }
             }
 
@@ -1935,30 +2052,62 @@ namespace LetThemEat.Combat
                 cylCount++;
             }
 
-            // 3. GOD'S GIFT Sculpted Organic Cartoon Diaper Baby Companions (rounded diaper, peach torso/head, golden halo, cylindrical pistol!)
-            for (int i = 0; i < MaxBabies && headCount + 3 <= RenderBatchLimit && cylCount + 2 <= RenderBatchLimit; i++)
+            // 3. GOD'S GIFT Extra-Cute Chunky Sculpted Crawling Pistol Baby (Red Hat cap, animated chubby arms/legs, diaper, golden halo, silver pistol!)
+            for (int i = 0; i < MaxBabies && headCount + 9 <= RenderBatchLimit && cylCount + 3 <= RenderBatchLimit; i++)
             {
                 if (!_babies[i].Active) continue;
                 ref var b = ref _babies[i];
-                float wobble = Mathf.Sin(b.CrawlPhase) * 10f;
-                float hop = Mathf.Abs(Mathf.Sin(b.CrawlPhase)) * 0.06f;
+                float crawlSin = Mathf.Sin(b.CrawlPhase);
+                float crawlCos = Mathf.Cos(b.CrawlPhase);
+                float wobble = crawlSin * 11f;
+                float hop = Mathf.Abs(crawlSin) * 0.07f;
                 Quaternion rot = Quaternion.Euler(0f, b.AimYaw, wobble);
                 Vector3 fwd = rot * Vector3.forward;
+                Vector3 right = rot * Vector3.right;
+                Color skinPeach = new Color(1.00f, 0.85f, 0.72f);
+                Color redCap = new Color(0.94f, 0.12f, 0.16f);
+                Color silverGun = new Color(0.84f, 0.88f, 0.94f);
 
-                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.24f + hop) - fwd * 0.16f, rot, new Vector3(0.44f, 0.32f, 0.38f));
-                _headColors[headCount] = new Color(0.97f, 0.98f, 1.00f);
+                // Plump white diaper + chubby peach torso + big cute round head
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.24f + hop) - fwd * 0.16f, rot, new Vector3(0.46f, 0.34f, 0.40f));
+                _headColors[headCount] = new Color(0.98f, 0.98f, 1.00f);
                 headCount++;
-                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.28f + hop) + fwd * 0.12f, rot, new Vector3(0.40f, 0.32f, 0.32f));
-                _headColors[headCount] = new Color(1.00f, 0.84f, 0.72f);
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.29f + hop) + fwd * 0.12f, rot, new Vector3(0.42f, 0.34f, 0.34f));
+                _headColors[headCount] = skinPeach;
                 headCount++;
-                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.62f + hop) + fwd * 0.18f, rot, new Vector3(0.48f, 0.46f, 0.46f));
-                _headColors[headCount] = new Color(1.00f, 0.86f, 0.74f);
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.64f + hop) + fwd * 0.18f, rot, new Vector3(0.52f, 0.48f, 0.48f));
+                _headColors[headCount] = skinPeach;
                 headCount++;
-                _cylMatrices[cylCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.98f + hop * 0.5f) + fwd * 0.18f, Quaternion.Euler(0f, Time.time * 90f, 0f), new Vector3(0.44f, 0.065f, 0.44f));
+
+                // Vivid Red Hat cap dome + forward curved red cap brim!
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.82f + hop) + fwd * 0.16f, rot, new Vector3(0.55f, 0.28f, 0.54f));
+                _headColors[headCount] = redCap;
+                headCount++;
+                _cylMatrices[cylCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.76f + hop) + fwd * 0.42f, rot * Quaternion.Euler(10f, 0f, 0f), new Vector3(0.46f, 0.06f, 0.28f));
+                _cylColors[cylCount] = redCap;
+                cylCount++;
+
+                // Chubby animated crawling arms & legs oscillating with CrawlPhase!
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.18f + hop * 0.4f) - right * 0.24f + fwd * (0.20f + crawlSin * 0.10f), rot, new Vector3(0.18f, 0.20f, 0.22f));
+                _headColors[headCount] = skinPeach;
+                headCount++;
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.26f + hop * 0.4f) + right * 0.24f + fwd * (0.28f - crawlSin * 0.06f), rot, new Vector3(0.18f, 0.20f, 0.24f));
+                _headColors[headCount] = skinPeach;
+                headCount++;
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.14f + hop * 0.3f) - right * 0.22f - fwd * (0.28f - crawlCos * 0.10f), rot, new Vector3(0.20f, 0.18f, 0.26f));
+                _headColors[headCount] = skinPeach;
+                headCount++;
+                _headMatrices[headCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.14f + hop * 0.3f) + right * 0.22f - fwd * (0.28f + crawlCos * 0.10f), rot, new Vector3(0.20f, 0.18f, 0.26f));
+                _headColors[headCount] = skinPeach;
+                headCount++;
+
+                // Glowing golden halo hovering above Red Hat!
+                _cylMatrices[cylCount] = Matrix4x4.TRS(b.Position + Vector3.up * (1.06f + hop * 0.5f) + fwd * 0.16f, Quaternion.Euler(0f, Time.time * 95f, 0f), new Vector3(0.46f, 0.065f, 0.46f));
                 _cylColors[cylCount] = new Color(1.00f, 0.90f, 0.24f);
                 cylCount++;
-                _cylMatrices[cylCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.44f + hop) + fwd * 0.48f, rot * Quaternion.Euler(90f, 0f, 0f), new Vector3(0.11f, 0.34f, 0.14f));
-                _cylColors[cylCount] = new Color(0.20f, 0.23f, 0.29f);
+                // Tiny oversized chunky metallic silver pistol held forward!
+                _cylMatrices[cylCount] = Matrix4x4.TRS(b.Position + Vector3.up * (0.42f + hop) + right * 0.18f + fwd * 0.50f, rot * Quaternion.Euler(90f, 0f, 0f), new Vector3(0.13f, 0.38f, 0.16f));
+                _cylColors[cylCount] = silverGun;
                 cylCount++;
             }
 
@@ -1979,6 +2128,16 @@ namespace LetThemEat.Combat
                 }
             }
 
+            // 4B. NanoTech Orbiting Glowing Cyan-Teal Hexagonal Energy Shield Segments (rotates gently; flares bright electric-cyan on contact shock!)
+            if (_stats != null && _stats.MaxShield > 0f && _stats.CurrentShield > 0.01f && _player != null && count + 12 <= RenderBatchLimit)
+            {
+                EmitNanoTechHexShieldSegments(_player.transform.position, _nanoShieldShockTimer, ref count);
+                if (_coopPartner != null && _coopPartner.IsActive && !_coopPartner.IsDowned && _coopPartner.CurrentShield > 0.01f && count + 6 <= RenderBatchLimit)
+                {
+                    EmitNanoTechHexShieldSegments(_coopPartner.transform.position, _p2NanoShieldShockTimer, ref count);
+                }
+            }
+
             // 5. Mini Mouse-Traps on the floor
             for (int i = 0; i < MaxMouseTraps && count < RenderBatchLimit; i++)
             {
@@ -1988,12 +2147,17 @@ namespace LetThemEat.Combat
                 count++;
             }
 
-            // 6. Fire Pools (smooth circular glowing lava discs)
-            for (int i = 0; i < MaxFirePools && cylCount < RenderBatchLimit; i++)
+            // 6. Dragon's Breath & Fire Pools (outer floor scorch shimmer + pulsing golden-orange ember core!)
+            for (int i = 0; i < MaxFirePools && cylCount + 2 <= RenderBatchLimit; i++)
             {
                 if (!_pools[i].Active) continue;
-                _cylMatrices[cylCount] = Matrix4x4.TRS(_pools[i].Position, Quaternion.identity, new Vector3(_pools[i].Radius * 1.9f, 0.12f, _pools[i].Radius * 1.9f));
-                _cylColors[cylCount] = new Color(1f, 0.40f, 0.08f, 0.85f);
+                float shimmer = 0.88f + 0.16f * Mathf.Sin(Time.time * 16f + i * 2.1f);
+                float lifeFade = Mathf.Clamp01(_pools[i].Life / 0.8f);
+                _cylMatrices[cylCount] = Matrix4x4.TRS(_pools[i].Position, Quaternion.identity, new Vector3(_pools[i].Radius * 2.05f * shimmer, 0.07f, _pools[i].Radius * 2.05f * shimmer));
+                _cylColors[cylCount] = new Color(0.32f, 0.14f, 0.06f, 0.68f * lifeFade);
+                cylCount++;
+                _cylMatrices[cylCount] = Matrix4x4.TRS(_pools[i].Position + Vector3.up * 0.04f, Quaternion.identity, new Vector3(_pools[i].Radius * 1.48f * shimmer, 0.11f, _pools[i].Radius * 1.48f * shimmer));
+                _cylColors[cylCount] = Color.Lerp(new Color(1.00f, 0.44f, 0.08f, 0.88f * lifeFade), new Color(1.00f, 0.84f, 0.22f, 0.92f * lifeFade), 0.5f + 0.5f * Mathf.Sin(Time.time * 12f + i));
                 cylCount++;
             }
 
@@ -2089,6 +2253,34 @@ namespace LetThemEat.Combat
                 var rpRing = new RenderParams(_projMat) { matProps = _mpb };
                 _mpb.SetVectorArray("_BaseColor", _ringColors);
                 Graphics.RenderMeshInstanced(rpRing, _cylMesh, 0, _ringMatrices, ringCount);
+            }
+        }
+
+        private void EmitNanoTechHexShieldSegments(Vector3 centerPos, float shockTimer, ref int count)
+        {
+            const int hexSegments = 6;
+            float shock01 = Mathf.Clamp01(shockTimer / 0.36f);
+            float baseRadius = 1.28f + shock01 * 0.24f;
+            float orbitRot = Time.time * 1.15f;
+            Color idleTeal = new Color(0.14f, 0.86f, 0.94f, 0.72f);
+            Color shockCyan = new Color(0.68f, 0.99f, 1.00f, 0.96f);
+
+            for (int seg = 0; seg < hexSegments && count < RenderBatchLimit; seg++)
+            {
+                float ang = orbitRot + seg * (Mathf.PI * 2f / hexSegments);
+                float bobY = 0.98f + Mathf.Sin(Time.time * 3.4f + seg * 1.05f) * 0.14f;
+                Vector3 segPos = centerPos + new Vector3(Mathf.Cos(ang) * baseRadius, bobY, Mathf.Sin(ang) * baseRadius);
+                float yawDeg = -ang * Mathf.Rad2Deg + 90f;
+                float tiltDeg = 12f * Mathf.Sin(Time.time * 2.2f + seg);
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 6.5f + seg * 1.2f);
+                Color segCol = Color.Lerp(idleTeal, shockCyan, Mathf.Clamp01(shock01 * 0.85f + pulse * 0.25f));
+                float segScale = 1.0f + shock01 * 0.22f;
+                _matrices[count] = Matrix4x4.TRS(
+                    segPos,
+                    Quaternion.Euler(tiltDeg, yawDeg, 30f),
+                    new Vector3(0.56f * segScale, 0.48f * segScale, 0.08f));
+                _colors[count] = segCol;
+                count++;
             }
         }
     }

@@ -144,6 +144,13 @@ namespace LetThemEat.Core
         public Color StageTitleCardAccent { get; private set; } = new Color(0.145f, 0.800f, 0.969f);
         public float StageTitleCardTimer { get; private set; }
 
+        // Spec 034: 1.6s Non-Blocking Stage Boss Comic Intro Strip state
+        public const float BossIntroStripDuration = 1.6f;
+        public int BossIntroStageIndex { get; private set; } = 1;
+        public string BossIntroName { get; private set; } = "";
+        public string BossIntroTagline { get; private set; } = "";
+        public float BossIntroTimer { get; private set; }
+
         public float WalletFlashTimer { get; private set; }
         public bool WalletFlashWasSpend { get; private set; }
         public int WalletFlashDelta { get; private set; }
@@ -374,6 +381,7 @@ namespace LetThemEat.Core
                 Loot.SpawnCrate(pos, true, $"{bossName} Supply Crate", forceDraft: true);
                 ShowBanner("SUPPLY CRATE DROPPED! Grab it for Weapons, Items, or a HACKJOB!", 4.5f);
             };
+            Horde.OnStageBossSpawned += HandleStageBossSpawned;
             Horde.OnStageBossDefeated += HandleStageBossDefeated;
             Horde.OnAnnouncement += msg => ShowBanner(msg, 4.0f);
             Loot.OnLevelUp += OpenLevelUpDraft;
@@ -426,6 +434,16 @@ namespace LetThemEat.Core
         public void TriggerHitstop(float durationSec = 0.045f)
         {
             _hitstopTimer = Mathf.Max(_hitstopTimer, Mathf.Clamp(durationSec, 0.035f, 0.055f));
+        }
+
+        private void HandleStageBossSpawned(int stageIndex, string bossName, string tagline)
+        {
+            BossIntroStageIndex = Mathf.Clamp(stageIndex, 1, 4);
+            ZombieController.GetStageBossIdentity(BossIntroStageIndex, out string fallbackName, out string fallbackTag);
+            BossIntroName = string.IsNullOrWhiteSpace(bossName) ? fallbackName : bossName;
+            BossIntroTagline = string.IsNullOrWhiteSpace(tagline) ? fallbackTag : tagline;
+            BossIntroTimer = BossIntroStripDuration;
+            LetThemEat.UI.GameHUD.Instance?.ShowBossIntroStrip(BossIntroStageIndex, BossIntroName, BossIntroTagline);
         }
 
         private void HandleStageBossDefeated(Vector3 deathPos, string bossName, int stageIdx)
@@ -725,6 +743,7 @@ namespace LetThemEat.Core
             _itemDisplayRarities.Clear();
             HackJobBannerTimer = 0f;
             StageTitleCardTimer = 0f;
+            BossIntroTimer = 0f;
             ExitDoorState = StageExitState.Ready;
             IsNearStageExitDoor = false;
             UnlockedNewShiftTierThisRun = false;
@@ -2597,6 +2616,78 @@ namespace LetThemEat.Core
             return true;
         }
 
+        /// <summary>
+        /// Spec 034 / T-037 debug parity hook returning the 4 sculpted Stage Boss variants,
+        /// active Stage Boss identity & Comic Intro Strip state, and the 7 polished HackJob VFX systems.
+        /// </summary>
+        public BossAndVfxDebugState DebugGetBossAndVfxState()
+        {
+            int activeStage = (Horde != null && Horde.IsStageBossAlive && Horde.ActiveStageBossIndex >= 0)
+                ? Horde.Zombies[Horde.ActiveStageBossIndex].StageBossStageIndex
+                : CurrentStageIndex;
+            ZombieController.GetStageBossIdentity(activeStage, out string fallbackName, out string fallbackTag);
+
+            string activeName = (Horde != null && Horde.IsStageBossAlive)
+                ? Horde.ActiveStageBossName
+                : (!string.IsNullOrEmpty(BossIntroName) ? BossIntroName : (CurrentBiome != null && !string.IsNullOrEmpty(CurrentBiome.stageBossName) ? CurrentBiome.stageBossName : fallbackName));
+            string activeTag = (Horde != null && Horde.IsStageBossAlive)
+                ? Horde.ActiveStageBossTagline
+                : (!string.IsNullOrEmpty(BossIntroTagline) ? BossIntroTagline : (CurrentBiome != null && !string.IsNullOrEmpty(CurrentBiome.stageBossTagline) ? CurrentBiome.stageBossTagline : fallbackTag));
+            bool introVisible = BossIntroTimer > 0f || (LetThemEat.UI.GameHUD.Instance != null && LetThemEat.UI.GameHUD.Instance.IsBossIntroVisible);
+
+            return new BossAndVfxDebugState
+            {
+                BossVariants = ZombieController.StageBossVariantCount,
+                ActiveBossName = activeName,
+                ActiveBossTagline = activeTag,
+                ActiveBossStageIndex = Mathf.Clamp(activeStage, 1, 4),
+                BossIntroVisible = introVisible,
+                HackJobVfxCatalog = WeaponSystem.HackJobVfxCatalogCount
+            };
+        }
+
+        /// <summary>
+        /// Spec 034 / T-037 debug inspection hook: switches to Stage 1..4 biome, spawns that stage's bespoke
+        /// sculpted Stage Boss 9u ahead of P1, plays AudioSynth.PlayBossHorn(), and triggers the 1.6s Comic Boss Intro Strip.
+        /// </summary>
+        public BossAndVfxDebugState DebugSpawnStageBossForInspection(int stageIdx)
+        {
+            int clampedStage = Mathf.Clamp(stageIdx, 1, 4);
+            DebugSetStageForInspection(clampedStage);
+
+            var db = Database ?? GameDatabase.EnsureLoaded();
+            var biome = db.GetStageBiome(clampedStage);
+            Vector3 pPos = Player != null ? Player.transform.position : Vector3.zero;
+            Vector3 fwd = Player != null ? Player.FacingDirection : Vector3.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            fwd.Normalize();
+
+            Vector3 rawPos = pPos + fwd * 9.0f;
+            Vector3 spawnPos = rawPos;
+            if (Mall != null)
+            {
+                Vector2 safeXZ = Mall.ResolveWallsXZ(rawPos.x, rawPos.z, 1.8f, pPos.y);
+                float safeY = Mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, pPos.y);
+                spawnPos = new Vector3(safeXZ.x, safeY, safeXZ.y);
+            }
+
+            if (Horde != null)
+            {
+                ExitDoorState = StageExitState.BossActive;
+                Mall?.SetStageExitDoorState(StageExitState.BossActive);
+                Horde.SpawnStageBoss(biome, spawnPos, forceReplace: true);
+            }
+            else
+            {
+                ZombieController.GetStageBossIdentity(clampedStage, out string bossName, out string tagline);
+                AudioSynth.Instance?.PlayBossHorn();
+                HandleStageBossSpawned(clampedStage, bossName, tagline);
+            }
+
+            return DebugGetBossAndVfxState();
+        }
+
         public BalanceSimulationDebugState DebugRunBalanceSimulation()
         {
             var db = Database ?? GameDatabase.EnsureLoaded();
@@ -2760,6 +2851,7 @@ namespace LetThemEat.Core
             if (LobbyStatusToastTimer > 0f) LobbyStatusToastTimer = Mathf.Max(0f, LobbyStatusToastTimer - Time.unscaledDeltaTime);
             if (HackJobBannerTimer > 0f) HackJobBannerTimer = Mathf.Max(0f, HackJobBannerTimer - Time.unscaledDeltaTime);
             if (StageTitleCardTimer > 0f) StageTitleCardTimer = Mathf.Max(0f, StageTitleCardTimer - Time.unscaledDeltaTime);
+            if (BossIntroTimer > 0f) BossIntroTimer = Mathf.Max(0f, BossIntroTimer - Time.unscaledDeltaTime);
             if (WalletFlashTimer > 0f) WalletFlashTimer = Mathf.Max(0f, WalletFlashTimer - Time.unscaledDeltaTime);
 
             if (ControlInput.ToggleMusicDown) ToggleMusic(showToast: true);
