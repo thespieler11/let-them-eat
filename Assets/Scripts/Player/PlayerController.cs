@@ -48,6 +48,8 @@ namespace LetThemEat.Player
         public float ScreenShake { get; set; }
         public float MouseSensitivityMult = 1.0f;
         public float CameraDistanceMult = 1.0f;
+        public CoopPartnerController CoopPartner { get; set; }
+        public bool IsDowned { get; private set; }
         public event System.Action<Vector3, Vector3> OnSlideStarted;
         public string LastFallDamageText { get; private set; } = "";
         public float LastFallDamageTimer { get; private set; }
@@ -204,6 +206,7 @@ namespace LetThemEat.Player
             OccludedStoreIds = System.Array.Empty<string>();
             _occludedStoreIdsBuf.Clear();
             InvulnTimer = 0f;
+            IsDowned = false;
             IsGrounded = true;
             IsSliding = false;
             IsMountedOnSegway = false;
@@ -371,6 +374,41 @@ namespace LetThemEat.Player
                 SpeedMult = IsMountedOnSegway ? SegwaySpeedMult : 1f
             };
         }
+
+        public void SetDowned(bool downed)
+        {
+            IsDowned = downed;
+            if (downed)
+            {
+                Velocity = Vector3.zero;
+                IsSliding = false;
+                _slideTimer = 0f;
+                IsFiring = false;
+                IsManualTriggerHeld = false;
+                IsManualOverrideActive = false;
+                if (Stats != null) Stats.P1Downed = true;
+            }
+            else
+            {
+                if (Stats != null) Stats.P1Downed = false;
+            }
+        }
+
+        public void Revive(float hpFraction = 0.5f, float invulnSec = 2.5f)
+        {
+            if (Stats != null)
+            {
+                Stats.CurrentHp = Mathf.Max(1f, Stats.MaxHp * Mathf.Clamp(hpFraction, 0.1f, 1f));
+                Stats.P1Downed = false;
+            }
+            IsDowned = false;
+            InvulnTimer = Mathf.Max(InvulnTimer, invulnSec);
+            Velocity = Vector3.zero;
+        }
+
+        public static Shader ResolveToonShaderPublic() => ResolveToonShader();
+        public static Material CreateStyledMaterialPublic(Shader shader, Color color, float emissiveStrength = 0f)
+            => CreateStyledMaterial(shader, color, emissiveStrength);
 
         private static Shader ResolveToonShader()
         {
@@ -1009,12 +1047,21 @@ namespace LetThemEat.Player
 
         private float BuildWeaponModel(WeaponId id, bool isHackJob, Transform handMount, Shader shader, int armIndex = -1)
         {
-            string weaponPath = ResolveWeaponModelPath(id);
-            if (!string.IsNullOrEmpty(weaponPath) && Resources.Load<GameObject>(weaponPath) != null)
-            {
-                IsUsingCC0WeaponModels = true;
-            }
+            float barrelZ = BuildWeaponModelStatic(id, isHackJob, handMount, shader, out Transform liveAccent, out bool usedCC0);
+            if (usedCC0) IsUsingCC0WeaponModels = true;
             IsUsingHighDetailGuns = true;
+            if (armIndex >= 0 && armIndex < ArmCount && liveAccent != null)
+            {
+                _armLiveAccents[armIndex] = liveAccent;
+            }
+            return barrelZ;
+        }
+
+        public static float BuildWeaponModelStatic(WeaponId id, bool isHackJob, Transform handMount, Shader shader, out Transform liveAccent, out bool usedCC0)
+        {
+            liveAccent = null;
+            string weaponPath = ResolveWeaponModelPath(id);
+            usedCC0 = !string.IsNullOrEmpty(weaponPath) && Resources.Load<GameObject>(weaponPath) != null;
 
             Color gunSteel = new Color(0.24f, 0.27f, 0.34f);
             Color darkSteel = new Color(0.13f, 0.15f, 0.20f);
@@ -1071,7 +1118,7 @@ namespace LetThemEat.Player
                         emberCage.localPosition = new Vector3(0f, 0.095f, 0.94f);
                         CreateCylinderAlongZ("DragonIgniteShroud", Vector3.zero, 0.21f, 0.21f, 0.14f, moltenOrange, shader, emberCage, 1.65f, castShadows: false);
                         CreateOrganicPart("DragonEmberCore", OrganicMeshKind.Head, new Vector3(0f, 0.02f, 0.05f), new Vector3(0.16f, 0.16f, 0.18f), new Color(1.00f, 0.82f, 0.22f), shader, emberCage, null, 1.95f, castShadows: false);
-                        if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = emberCage;
+                        liveAccent = emberCage;
                         return 1.02f;
                     }
                     return 0.92f;
@@ -1093,7 +1140,7 @@ namespace LetThemEat.Player
                         CreateCylinderAlongZ("PistolPPVent1", new Vector3(0f, 0.075f, 0.54f), 0.275f, 0.275f, 0.045f, moltenOrange, shader, handMount, 1.75f, castShadows: false);
                         CreateCylinderAlongZ("PistolPPVent2", new Vector3(0f, 0.075f, 0.63f), 0.285f, 0.285f, 0.045f, moltenOrange, shader, handMount, 1.75f, castShadows: false);
                         var ppCrown = CreateCylinderAlongZ("PistolPPCrown", new Vector3(0f, 0.075f, 0.71f), 0.31f, 0.31f, 0.065f, gold, shader, handMount, 1.85f, castShadows: false);
-                        if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = ppCrown.transform;
+                        liveAccent = ppCrown.transform;
                         return 0.76f;
                     }
                     // Smooth cylindrical suppressor / extended muzzle tip
@@ -1243,7 +1290,7 @@ namespace LetThemEat.Player
                         bellRoot.localPosition = new Vector3(0f, 0.075f, 0.96f);
                         CreateCylinderAlongZ("HooverBellMid", new Vector3(0f, 0f, -0.04f), 0.34f, 0.30f, 0.12f, new Color(0.18f, 0.76f, 0.92f), shader, bellRoot, 0.45f);
                         CreateCylinderAlongZ("HooverBellMouth", new Vector3(0f, 0f, 0.06f), 0.44f, 0.36f, 0.10f, cyanLens, shader, bellRoot, 1.55f, castShadows: false);
-                        if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = bellRoot;
+                        liveAccent = bellRoot;
                         return 1.06f;
                     }
                     // Live flickering blue-orange pilot flame at burner nozzle!
@@ -1252,7 +1299,7 @@ namespace LetThemEat.Player
                     pilotRoot.localPosition = new Vector3(0f, 0.095f, 0.86f);
                     CreateOrganicPart("FlamePilotOuter", OrganicMeshKind.Head, Vector3.zero, new Vector3(0.16f, 0.20f, 0.18f), new Color(1.00f, 0.48f, 0.06f), shader, pilotRoot, null, 1.75f, castShadows: false);
                     CreateOrganicPart("FlamePilotBlueCore", OrganicMeshKind.Head, new Vector3(0f, -0.02f, -0.02f), new Vector3(0.09f, 0.12f, 0.11f), cyanLens, shader, pilotRoot, null, 2.00f, castShadows: false);
-                    if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = pilotRoot;
+                    liveAccent = pilotRoot;
                     return 0.90f;
 
                 case WeaponId.ChastityBelt:
@@ -1268,7 +1315,7 @@ namespace LetThemEat.Player
                     CreateOrganicPart("BeltShackleTop", OrganicMeshKind.Capsule, new Vector3(0f, 0.255f, 0.24f), new Vector3(0.055f, 0.20f, 0.055f), chrome, shader, handMount, new Vector3(0f, 0f, 90f));
                     CreateOrganicPart("BeltKeyhole", OrganicMeshKind.Capsule, new Vector3(0f, -0.01f, 0.31f), new Vector3(0.055f, 0.11f, 0.03f), darkSteel, shader, handMount);
                     var auraRing = CreateOrganicPart("BeltEnergyRing", OrganicMeshKind.Cylinder, new Vector3(0f, 0.02f, 0.20f), new Vector3(0.48f, 0.045f, 0.48f), cyanLens, shader, handMount, null, 1.45f, castShadows: false);
-                    if (armIndex >= 0 && armIndex < ArmCount) _armLiveAccents[armIndex] = auraRing.transform;
+                    liveAccent = auraRing.transform;
                     return 0.38f;
 
                 default:
@@ -1445,6 +1492,33 @@ namespace LetThemEat.Player
             }
 
             SyncArmRigIfNeeded();
+
+            // When downed in 2P Co-op: P1 kneels in place (cannot move or shoot) while shared camera stays active!
+            if (IsDowned)
+            {
+                Velocity = Vector3.zero;
+                IsFiring = false;
+                IsManualTriggerHeld = false;
+                IsManualOverrideActive = false;
+                IsSliding = false;
+                for (int a = 0; a < ArmCount; a++)
+                {
+                    if (_muzzleFlashes[a] != null && _muzzleFlashes[a].gameObject.activeSelf)
+                        _muzzleFlashes[a].gameObject.SetActive(false);
+                }
+                if (MuzzleFlashLight != null && _muzzleLightTimer > 0f)
+                {
+                    _muzzleLightTimer = Mathf.Max(0f, _muzzleLightTimer - dt);
+                    if (_muzzleLightTimer <= 0f)
+                    {
+                        MuzzleFlashLight.intensity = 0f;
+                        MuzzleFlashLight.enabled = false;
+                    }
+                }
+                UpdateArticulatedSurvivorAnimation(dt, 0f);
+                UpdateDynamicCamera(dt, 0f);
+                return;
+            }
 
             // Clean 3rd-Person Mouse-Steer Camera & Facing (Spec 023):
             // Mouse X turns BOTH player facing AND camera yaw locked directly behind the player (CameraYaw == FacingYaw,
@@ -1993,7 +2067,21 @@ namespace LetThemEat.Player
             Quaternion bootLRot = Quaternion.identity;
             Quaternion bootRRot = Quaternion.identity;
 
-            if (IsMountedOnSegway)
+            if (IsDowned)
+            {
+                // Kneeling downed pose awaiting revive!
+                pelvisPos = new Vector3(0f, 0.30f + breath * 0.012f, 0f);
+                pelvisRot = Quaternion.Euler(14f, 0f, 0f);
+                torsoRot = Quaternion.Euler(30f + breath * 2.5f, 0f, 0f);
+                headRot = Quaternion.Euler(22f, Mathf.Sin(_animIdlePhase * 0.5f) * 8f, 0f);
+                legLRot = Quaternion.Euler(-54f, -10f, -6f);
+                legRRot = Quaternion.Euler(-38f, 10f, 6f);
+                shinLRot = Quaternion.Euler(96f, 0f, 0f);
+                shinRRot = Quaternion.Euler(74f, 0f, 0f);
+                bootLRot = Quaternion.Euler(-16f, 0f, 0f);
+                bootRRot = Quaternion.Euler(-12f, 0f, 0f);
+            }
+            else if (IsMountedOnSegway)
             {
                 // Planted wide-foot gyro stance leaning into acceleration, braking, and sweeping arcs!
                 pelvisPos = new Vector3(0f, 0.58f + breath * 0.012f, 0f);
@@ -2108,7 +2196,21 @@ namespace LetThemEat.Player
         {
             if (_cam == null || Mall == null) return;
             var cfg = CameraCfg ?? new CameraConfig();
-            Vector3 pos = transform.position;
+            Vector3 p1Pos = transform.position;
+            bool coopActive = CoopPartner != null && CoopPartner.IsActive;
+            Vector3 pos = p1Pos;
+            float coopSepDist = 0f;
+            if (coopActive)
+            {
+                Vector3 p2Pos = CoopPartner.transform.position;
+                coopSepDist = Vector2.Distance(new Vector2(p1Pos.x, p1Pos.z), new Vector2(p2Pos.x, p2Pos.z));
+                // Frame midpoint between P1 & P2 (gentle 55/45 bias toward living ally if one is downed!)
+                float p2Weight = 0.5f;
+                if (IsDowned && !CoopPartner.IsDowned) p2Weight = 0.58f;
+                else if (!IsDowned && CoopPartner.IsDowned) p2Weight = 0.42f;
+                pos = Vector3.Lerp(p1Pos, p2Pos, p2Weight);
+            }
+
             float floor2Y = Mall.Floor2Y;
             float roofLimitY = (Mall.ScaleConfig != null ? Mall.ScaleConfig.roofHeight : 28.0f) - 1.5f;
 
@@ -2120,6 +2222,13 @@ namespace LetThemEat.Player
             float targetPitch = Mathf.Clamp(_userPitchDeg, minPitch, maxPitch);
             float distScale = Mathf.Clamp(CameraDistanceMult, 0.75f, 1.35f);
             float targetDist = cfg.atriumDist * distScale;
+
+            // Dynamic Shared Co-op Camera pullback (+0..+9f as P1 & P2 separate, strictly capped below Floor2Y on Floor 1!)
+            if (coopActive)
+            {
+                float coopPullback = Mathf.Clamp((coopSepDist - 4.0f) * 0.55f, 0f, 9.0f);
+                targetDist += coopPullback;
+            }
 
             // Compute gentle pitch-modulated height while keeping Floor 1 strictly rock-steady below Floor2Y = 14.5!
             float pitchOffsetY = Mathf.Sin(targetPitch * Mathf.Deg2Rad) * targetDist * 0.52f + 1.95f;
@@ -2133,7 +2242,7 @@ namespace LetThemEat.Player
             {
                 float climbSpan = Mathf.Max(0.5f, (floor2Y - cfg.floor2PlayerThresholdOffset) - 1.8f);
                 float climbT = Mathf.Clamp01((pos.y - 1.8f) / climbSpan);
-                targetDist = Mathf.Lerp(targetDist, cfg.floor2Dist, climbT);
+                targetDist = Mathf.Lerp(targetDist, cfg.floor2Dist + (coopActive ? Mathf.Clamp((coopSepDist - 4.0f) * 0.55f, 0f, 9.0f) : 0f), climbT);
                 targetCamY = Mathf.Lerp(steadyFloor1Y, Mathf.Min(floor2Y + cfg.floor2HeightAboveDeck, roofLimitY), climbT);
             }
 
@@ -2150,7 +2259,7 @@ namespace LetThemEat.Player
             if (lookFwd.sqrMagnitude < 0.001f) lookFwd = Vector3.forward;
             else lookFwd.Normalize();
             float aimMax = Mathf.Clamp(cfg.aimLookAheadMax, 0f, 4.0f);
-            Vector3 desiredAimLook = lookFwd * aimMax;
+            Vector3 desiredAimLook = lookFwd * (coopActive ? aimMax * 0.55f : aimMax);
 
             float safeDt = Mathf.Max(0.001f, dt);
             float aimAlpha = 1f - Mathf.Exp(-Mathf.Max(0.5f, cfg.aimLookDamp) * safeDt);
@@ -2254,7 +2363,7 @@ namespace LetThemEat.Player
         public bool TryTakeDamage(float rawDamage, Vector3 knockDir, out float thornsReflect)
         {
             thornsReflect = 0f;
-            if (InvulnTimer > 0f) return false;
+            if (IsDowned || InvulnTimer > 0f) return false;
 
             float reduced = rawDamage * (1f - Mathf.Clamp(Stats.Armor, 0f, 0.75f));
             if (Stats.MaxShield > 0f)

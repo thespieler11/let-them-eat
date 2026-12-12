@@ -57,11 +57,19 @@ namespace LetThemEat.Mall
         public float PlayerYaw => _playerYaw;
         public bool IsPatrolDoorOpen => _patrolDoorOpen;
         public bool IsPatrolDoorSlammed => _patrolDoorSlammed;
+        public bool CoopPreviewEnabled { get; private set; }
+        public Vector3 P2LocalPos => _p2LocalPos;
+        public Vector3 P2WorldPos => _roomOrigin + _p2LocalPos;
+        public float P2Yaw => _p2Yaw;
+        public Vector3 GetP2BadgeWorldPosition() => _roomOrigin + _p2LocalPos + Vector3.up * 2.25f;
 
         private Vector3 _roomOrigin = DefaultRoomOrigin;
         private GameObject _root;
         private Transform _avatarRoot;
         private Transform _avatarVisual;
+        private Transform _p2AvatarRoot;
+        private Transform _p2AvatarVisual;
+        private CharacterData _p2PreviewCharData;
         private Transform _dioramaShopsRoot;
         private Transform _codexCardsRoot;
         private Transform _checklistRoot;
@@ -88,6 +96,9 @@ namespace LetThemEat.Mall
         private Vector3 _playerLocalPos = new Vector3(0.4f, 0f, 0.25f);
         private float _playerYaw = 0f;
         private float _walkBobPhase;
+        private Vector3 _p2LocalPos = new Vector3(1.95f, 0f, 0.05f);
+        private float _p2Yaw = 0f;
+        private float _p2WalkBobPhase;
         private Vector3 _camSmoothPos;
         private Vector3 _camSmoothLook;
         private bool _camInit;
@@ -137,8 +148,13 @@ namespace LetThemEat.Mall
             _playerLocalPos = new Vector3(0.4f, 0f, 0.4f);
             _playerYaw = 0f;
             _walkBobPhase = 0f;
+            _p2LocalPos = ResolveRoomCollision(new Vector3(1.95f, 0f, 0.15f));
+            _p2Yaw = 0f;
+            _p2WalkBobPhase = 0f;
+            if (_p2AvatarRoot != null) _p2AvatarRoot.gameObject.SetActive(CoopPreviewEnabled);
             _camInit = false;
             SyncAvatarTransform(0f);
+            SyncP2AvatarTransform(0f);
             UpdateNearestStation();
 
             // Keep pure pitch-black void outside the mall at all times
@@ -150,6 +166,53 @@ namespace LetThemEat.Mall
             }
         }
 
+        public void SetCoopEnabled(bool enabled, CharacterData p1Char)
+        {
+            CoopPreviewEnabled = enabled;
+            if (!_built || _p2AvatarRoot == null) return;
+
+            if (enabled)
+            {
+                RebuildP2LobbyVisual(p1Char);
+                _p2LocalPos = ResolveRoomCollision(_playerLocalPos + new Vector3(1.55f, 0f, -0.25f));
+                _p2Yaw = _playerYaw;
+                SyncP2AvatarTransform(0f);
+                _p2AvatarRoot.gameObject.SetActive(IsActive);
+            }
+            else
+            {
+                _p2AvatarRoot.gameObject.SetActive(false);
+            }
+        }
+
+        private void RebuildP2LobbyVisual(CharacterData p1Char)
+        {
+            if (_p2AvatarRoot == null) return;
+            if (_p2AvatarVisual != null) Destroy(_p2AvatarVisual.gameObject);
+            if (_p2PreviewCharData != null) Destroy(_p2PreviewCharData);
+
+            _p2PreviewCharData = CoopPartnerController.CreatePartnerCharacterPreset(p1Char);
+            var holder = new GameObject("LobbyP2PartnerVisual");
+            holder.transform.SetParent(_p2AvatarRoot, false);
+            holder.transform.localPosition = Vector3.zero;
+            holder.transform.localRotation = Quaternion.identity;
+            _p2AvatarVisual = holder.transform;
+
+            PlayerController.BuildSurvivorBodyVisual(_p2PreviewCharData, _p2AvatarVisual, out _);
+
+            Shader toon = ResolveToonShader();
+            Color p2Cyan = new Color(0.145f, 0.840f, 0.985f);
+            ProceduralOrganicMesh.CreatePart(
+                "LobbyP2CyanRing",
+                OrganicMeshKind.Cylinder,
+                _p2AvatarVisual,
+                new Vector3(0f, 0.035f, 0f),
+                new Vector3(1.52f, 0.03f, 1.52f),
+                CreateMaterial(toon, p2Cyan, 1.45f),
+                Quaternion.identity,
+                castShadows: false);
+        }
+
         /// <summary>
         /// Seamless transition from Control Room lobby into the live run:
         /// hides the duplicate lobby avatar, swings the physical PATROL door wide open directly onto
@@ -159,6 +222,7 @@ namespace LetThemEat.Mall
         {
             IsActive = false;
             if (_avatarRoot != null) _avatarRoot.gameObject.SetActive(false);
+            if (_p2AvatarRoot != null) _p2AvatarRoot.gameObject.SetActive(false);
             if (_root != null) _root.SetActive(true);
             OpenPatrolDoor();
         }
@@ -167,6 +231,7 @@ namespace LetThemEat.Mall
         {
             IsActive = false;
             if (_avatarRoot != null) _avatarRoot.gameObject.SetActive(false);
+            if (_p2AvatarRoot != null) _p2AvatarRoot.gameObject.SetActive(false);
             if (_root != null) _root.SetActive(true);
         }
 
@@ -237,6 +302,10 @@ namespace LetThemEat.Mall
 
             PlayerController.BuildSurvivorBodyVisual(ch, _avatarVisual, out bool usedCC0);
             IsUsingCC0SurvivorModel = usedCC0;
+            if (CoopPreviewEnabled && _p2AvatarRoot != null)
+            {
+                RebuildP2LobbyVisual(ch);
+            }
         }
 
         public void RefreshMetaVisuals(MetaProgression meta, GameDatabase db)
@@ -276,19 +345,19 @@ namespace LetThemEat.Mall
 
             // Walkable Control Room movement (paused while inspecting a station overlay modal!)
             float moveSpeedNow = 0f;
+            float p2MoveSpeedNow = 0f;
             if (openStationModal == LobbyStationKind.None)
             {
+                Vector3 camFwd = cam != null ? cam.transform.forward : Vector3.forward;
+                camFwd.y = 0f;
+                if (camFwd.sqrMagnitude < 0.001f) camFwd = Vector3.forward;
+                camFwd.Normalize();
+                Vector3 camRight = new Vector3(camFwd.z, 0f, -camFwd.x);
+
                 Vector2 move = ControlInput.MoveAxes;
                 if (move.sqrMagnitude > 0.01f)
                 {
                     if (move.sqrMagnitude > 1f) move.Normalize();
-                    // Move relative to the lobby camera's XZ forward/right
-                    Vector3 camFwd = cam != null ? cam.transform.forward : Vector3.forward;
-                    camFwd.y = 0f;
-                    if (camFwd.sqrMagnitude < 0.001f) camFwd = Vector3.forward;
-                    camFwd.Normalize();
-                    Vector3 camRight = new Vector3(camFwd.z, 0f, -camFwd.x);
-
                     Vector3 dir = camFwd * move.y + camRight * move.x;
                     if (dir.sqrMagnitude > 0.001f)
                     {
@@ -301,9 +370,31 @@ namespace LetThemEat.Mall
                         _walkBobPhase += dt * 13f;
                     }
                 }
+
+                // P2 walks freely inside Control Room (strictly NO station choices!)
+                if (CoopPreviewEnabled)
+                {
+                    Vector2 p2Move = ControlInput.P2MoveAxes;
+                    if (p2Move.sqrMagnitude > 0.01f)
+                    {
+                        if (p2Move.sqrMagnitude > 1f) p2Move.Normalize();
+                        Vector3 dir2 = camFwd * p2Move.y + camRight * p2Move.x;
+                        if (dir2.sqrMagnitude > 0.001f)
+                        {
+                            dir2.Normalize();
+                            Vector3 next2 = _p2LocalPos + dir2 * (WalkSpeed * dt);
+                            _p2LocalPos = ResolveRoomCollision(next2);
+                            float targetYaw2 = Mathf.Atan2(dir2.x, dir2.z) * Mathf.Rad2Deg;
+                            _p2Yaw = Mathf.LerpAngle(_p2Yaw, targetYaw2, Mathf.Clamp01(14f * dt));
+                            p2MoveSpeedNow = WalkSpeed * p2Move.magnitude;
+                            _p2WalkBobPhase += dt * 13f;
+                        }
+                    }
+                }
             }
 
             SyncAvatarTransform(moveSpeedNow);
+            if (CoopPreviewEnabled) SyncP2AvatarTransform(p2MoveSpeedNow);
             UpdateNearestStation();
             UpdateStationRingHighlights();
 
@@ -361,6 +452,14 @@ namespace LetThemEat.Mall
             float bob = moveSpeed > 0.25f ? Mathf.Abs(Mathf.Sin(_walkBobPhase)) * 0.11f : Mathf.Sin(Time.unscaledTime * 2.2f) * 0.015f;
             _avatarRoot.localPosition = new Vector3(_playerLocalPos.x, bob, _playerLocalPos.z);
             _avatarRoot.localRotation = Quaternion.Euler(0f, _playerYaw, 0f);
+        }
+
+        private void SyncP2AvatarTransform(float moveSpeed)
+        {
+            if (_p2AvatarRoot == null) return;
+            float bob = moveSpeed > 0.25f ? Mathf.Abs(Mathf.Sin(_p2WalkBobPhase)) * 0.11f : Mathf.Sin(Time.unscaledTime * 2.2f + 1.1f) * 0.015f;
+            _p2AvatarRoot.localPosition = new Vector3(_p2LocalPos.x, bob, _p2LocalPos.z);
+            _p2AvatarRoot.localRotation = Quaternion.Euler(0f, _p2Yaw, 0f);
         }
 
         private void UpdateNearestStation()
@@ -555,10 +654,15 @@ namespace LetThemEat.Mall
             BuildStationFloorRing(LobbyStationKind.Codex, CodexPos, 1.30f, toon);
             BuildStationFloorRing(LobbyStationKind.PatrolDoor, PatrolDoorPos - new Vector3(0f, 0f, 0.45f), 1.45f, toon);
 
-            // 10. Walkable Player Survivor Avatar Root
+            // 10. Walkable Player Survivor Avatar Root + optional 2P Co-op Partner Avatar Root
             _avatarRoot = new GameObject("LobbyPlayerAvatar").transform;
             _avatarRoot.SetParent(_root.transform, false);
             _avatarRoot.localPosition = _playerLocalPos;
+
+            _p2AvatarRoot = new GameObject("LobbyP2PartnerAvatar").transform;
+            _p2AvatarRoot.SetParent(_root.transform, false);
+            _p2AvatarRoot.localPosition = _p2LocalPos;
+            _p2AvatarRoot.gameObject.SetActive(false);
         }
 
         private void BuildCctvMonitorWall(Shader toon)
@@ -1106,6 +1210,11 @@ namespace LetThemEat.Mall
 
         private void OnDestroy()
         {
+            if (_p2PreviewCharData != null)
+            {
+                Destroy(_p2PreviewCharData);
+                _p2PreviewCharData = null;
+            }
             for (int i = 0; i < CctvCount; i++)
             {
                 if (_cctvTextures[i] != null)

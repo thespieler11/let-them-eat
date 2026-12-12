@@ -52,6 +52,9 @@ namespace LetThemEat.UI
         private float _hpGhostPct = 1f;
         private float _hpGhostHoldTimer;
         private float _lastHpPct = 1f;
+        private float _p2HpGhostPct = 1f;
+        private float _p2HpGhostHoldTimer;
+        private float _lastP2HpPct = 1f;
         private float _bossGhostPct = 1f;
         private float _bossGhostHoldTimer;
         private int _trackedBossIndex = -1;
@@ -114,6 +117,9 @@ namespace LetThemEat.UI
             _hpGhostPct = 1f;
             _hpGhostHoldTimer = 0f;
             _lastHpPct = 1f;
+            _p2HpGhostPct = 1f;
+            _p2HpGhostHoldTimer = 0f;
+            _lastP2HpPct = 1f;
             _bossGhostPct = 1f;
             _bossGhostHoldTimer = 0f;
             _trackedBossIndex = -1;
@@ -266,6 +272,22 @@ namespace LetThemEat.UI
                 }
                 _lastTrackedLevel = _gm.Stats.Level;
                 _lastTrackedXp = _gm.Stats.CurrentXp;
+
+                if (_gm.CoopEnabled && _gm.CoopPartner != null && _gm.CoopPartner.IsActive)
+                {
+                    float p2Pct = Mathf.Clamp01(_gm.CoopPartner.CurrentHp / Mathf.Max(1f, _gm.CoopPartner.MaxHp));
+                    if (p2Pct < _lastP2HpPct - 0.005f) _p2HpGhostHoldTimer = 0.22f;
+                    if (p2Pct >= _p2HpGhostPct) _p2HpGhostPct = p2Pct;
+                    else if (_p2HpGhostHoldTimer > 0f) _p2HpGhostHoldTimer = Mathf.Max(0f, _p2HpGhostHoldTimer - udt);
+                    else _p2HpGhostPct = Mathf.MoveTowards(_p2HpGhostPct, p2Pct, udt * 0.58f);
+                    _lastP2HpPct = p2Pct;
+                }
+                else
+                {
+                    _p2HpGhostPct = 1f;
+                    _lastP2HpPct = 1f;
+                    _p2HpGhostHoldTimer = 0f;
+                }
             }
 
             // Boss HP trailing damage-drain ghost bar
@@ -585,16 +607,24 @@ namespace LetThemEat.UI
                     dStr, _badgeStyle, _gm.WalletFlashWasSpend ? ColOrange : ColGold, ColInk, 2, walletFlash01);
             }
 
-            float dailyW = 92f;
-            Rect dailyR = new Rect(bucksR.x - 8f - dailyW, topY + 2f, dailyW, barH - 4f);
+            float dailyW = 84f;
+            Rect dailyR = new Rect(bucksR.x - 6f - dailyW, topY + 2f, dailyW, barH - 4f);
             if (DrawChunkyButton(dailyR, _gm.DailyShiftActive ? "DAILY: ON" : "DAILY",
                 _gm.DailyShiftActive ? ColOrange : ColCream, ColInk, _microBadgeStyle, false, 3f, 4f))
             {
                 _gm.ToggleDailyShift(!_gm.DailyShiftActive);
             }
 
-            float seedW = 92f;
-            Rect seedR = new Rect(dailyR.x - 6f - seedW, topY + 2f, seedW, barH - 4f);
+            float coopW = 104f;
+            Rect coopR = new Rect(dailyR.x - 6f - coopW, topY + 2f, coopW, barH - 4f);
+            if (DrawChunkyButton(coopR, _gm.CoopEnabled ? "2P CO-OP: ON" : "2P CO-OP: OFF",
+                _gm.CoopEnabled ? ColCyan : ColCream, ColInk, _microBadgeStyle, false, 3f, 4f))
+            {
+                _gm.SetCoopEnabled(!_gm.CoopEnabled, showToast: true);
+            }
+
+            float seedW = 78f;
+            Rect seedR = new Rect(coopR.x - 6f - seedW, topY + 2f, seedW, barH - 4f);
             if (DrawChunkyButton(seedR, $"#{_gm.MallSeed}", ColCream, ColInk, _microBadgeStyle, false, 3f, 4f))
             {
                 _gm.RerollMallSeed();
@@ -602,9 +632,9 @@ namespace LetThemEat.UI
 
             // Center: Compact clickable station tabs (SURVIVORS | STOREFRONTS | CODEX | SETTINGS | PATROL!)
             float availCenter = seedR.x - leftEnd - 12f;
-            float tabW = Mathf.Clamp((availCenter - 118f) / 4f, 70f, 102f);
-            float patrolW = Mathf.Clamp(92f, 78f, 100f);
-            float gap = 6f;
+            float tabW = Mathf.Clamp((availCenter - 118f) / 4f, 64f, 96f);
+            float patrolW = Mathf.Clamp(88f, 74f, 96f);
+            float gap = 5f;
             float totalTabsW = tabW * 4f + patrolW + gap * 4f;
             float tabsX = leftEnd + Mathf.Max(4f, (availCenter - totalTabsW) * 0.5f);
             if (totalTabsW <= availCenter + 8f)
@@ -649,6 +679,19 @@ namespace LetThemEat.UI
             DrawSingleLobbyMarker(cam, LobbyStationKind.Upgrades, "SHOPS (8)", ColGold);
             DrawSingleLobbyMarker(cam, LobbyStationKind.Codex, "CODEX", ColOrange);
             DrawSingleLobbyMarker(cam, LobbyStationKind.PatrolDoor, "PATROL DOOR", ColGreen);
+
+            if (_gm.CoopEnabled && _gm.Lobby.CoopPreviewEnabled)
+            {
+                Vector3 sp = cam.WorldToScreenPoint(_gm.Lobby.GetP2BadgeWorldPosition());
+                if (sp.z > 0.1f)
+                {
+                    float gx = sp.x;
+                    float gy = Screen.height - sp.y;
+                    Rect p2R = new Rect(gx - 42f, gy - 11f, 84f, 22f);
+                    DrawChunkyBox(p2R, ColCyan, 3f, 3f, 0.98f, false);
+                    DrawInkLabel(p2R, "P2 READY!", _microBadgeStyle, ColInk);
+                }
+            }
         }
 
         private void DrawSingleLobbyMarker(Camera cam, LobbyStationKind kind, string label, Color accent)
@@ -691,10 +734,10 @@ namespace LetThemEat.UI
             }
             else
             {
-                float hintW = Mathf.Min(520f, w - 32f);
+                float hintW = Mathf.Min(610f, w - 32f);
                 Rect hr = new Rect((w - hintW) * 0.5f, h - 46f, hintW, 28f);
                 DrawChunkyBox(hr, ColSocket, 3f, 3f, 0.90f, false);
-                DrawInkLabel(hr, "WASD / STICK WALK  \u2022  [F] LOCKERS / SHOPS / CODEX / PATROL  \u2022  [M] MUSIC", _microBadgeStyle, ColCream);
+                DrawInkLabel(hr, "WASD WALK  \u2022  [F] LOCKERS / SHOPS / CODEX / PATROL  \u2022  [F2] 2P CO-OP  \u2022  [M] MUSIC", _microBadgeStyle, ColCream);
             }
         }
 
@@ -1217,7 +1260,9 @@ namespace LetThemEat.UI
             // 1. Chunky HP Bar with trailing white-gold damage-drain ghost bar + <25% heartbeat pulse + glossy sheen!
             float hpPct = Mathf.Clamp01(s.CurrentHp / Mathf.Max(1f, s.MaxHp));
             bool lowHp = hpPct < 0.25f && s.CurrentHp > 0f;
-            string hpTxt = $"{Mathf.CeilToInt(s.CurrentHp)}/{Mathf.CeilToInt(s.MaxHp)}";
+            string hpTxt = _gm.IsP1Downed
+                ? "P1 DOWNED!"
+                : $"{Mathf.CeilToInt(s.CurrentHp)}/{Mathf.CeilToInt(s.MaxHp)}";
             Rect hpRect = new Rect(leftX, curY, barW, 30f);
 
             Matrix4x4 prevHpMat = GUI.matrix;
@@ -1275,6 +1320,29 @@ namespace LetThemEat.UI
             DrawInkLabel(lvBadge, $"LV {s.Level}", _badgeStyle, ColInk);
             GUI.matrix = prevLvMat;
             curY += 36f;
+
+            // 3B. Compact Cyan P2 Support HP Bar (ONLY when Local 2P Couch Co-op is active — ZERO clutter in Solo!)
+            if (_gm.CoopEnabled && _gm.CoopPartner != null && _gm.CoopPartner.IsActive)
+            {
+                float p2Pct = Mathf.Clamp01(_gm.CoopPartner.CurrentHp / Mathf.Max(1f, _gm.CoopPartner.MaxHp));
+                bool p2Down = _gm.CoopPartner.IsDowned;
+                bool p2Low = !p2Down && p2Pct < 0.25f;
+                string p2Txt = p2Down
+                    ? "P2 DOWNED!"
+                    : $"{Mathf.CeilToInt(_gm.CoopPartner.CurrentHp)}/{Mathf.CeilToInt(_gm.CoopPartner.MaxHp)}";
+                Color p2Fill = p2Down
+                    ? Color.Lerp(ColRed, ColOrange, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f))
+                    : (p2Low ? Color.Lerp(ColCyan, ColRed, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f)) : ColCyan);
+
+                Rect p2BarR = new Rect(leftX + 34f, curY + 1f, barW - 34f, 22f);
+                DrawChunkyBar(p2BarR, p2Pct, p2Fill, p2Txt, _barSmallStyle, ColSocket, 3f, 4f,
+                    ghostPct: _p2HpGhostPct, halftoneFill: false, animatedSheen: true, flashAlpha: 0f);
+
+                Rect p2Tag = new Rect(leftX, curY - 1f, 40f, 26f);
+                DrawChunkyBox(p2Tag, p2Down ? ColRed : ColCyan, 3f, 4f, 1f, true);
+                DrawInkLabel(p2Tag, "P2", _badgeStyle, p2Down ? Color.white : ColInk);
+                curY += 32f;
+            }
 
             // 4. Contextual Segway Battery Pill (ONLY when mounted)
             if (_gm.Segways != null && _gm.Segways.IsMounted && _gm.Segways.MountedSegway != null)
@@ -1393,6 +1461,7 @@ namespace LetThemEat.UI
 
             // --- CONTEXTUAL WORLD TAGS, FLOATING DAMAGE/CRIT POPUPS & BOTTOM-CENTER [F] INTERACT STICKER ---
             DrawFloatingDamagePopups();
+            DrawCoopWorldBadges();
             DrawWorldSegwayTags();
             DrawInteractSticker(w, h);
 
@@ -1810,6 +1879,69 @@ namespace LetThemEat.UI
             }
         }
 
+        private void DrawCoopWorldBadges()
+        {
+            if (!_gm.CoopEnabled || _gm.CoopPartner == null || !_gm.CoopPartner.IsActive) return;
+            Camera cam = Camera.main;
+            if (cam == null) return;
+
+            int reviveCost = _gm.CurrentReviveCost;
+            bool canAfford = _gm.Meta != null && _gm.Meta.MallBucks >= reviveCost;
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8.5f);
+
+            // 1. Cyan P2 overhead badge (or pulsing downed revive prompt over P2!)
+            Vector3 p2Head = _gm.CoopPartner.transform.position + Vector3.up * (_gm.CoopPartner.IsDowned ? 1.85f : 2.28f);
+            Vector3 sp2 = cam.WorldToScreenPoint(p2Head);
+            if (sp2.z > 0.1f)
+            {
+                float gx = sp2.x;
+                float gy = Screen.height - sp2.y;
+                if (gx >= -80f && gx <= Screen.width + 80f && gy >= -30f && gy <= Screen.height + 30f)
+                {
+                    if (_gm.CoopPartner.IsDowned)
+                    {
+                        string lbl = canAfford
+                            ? $"P2 DOWN  \u2022  [F] REVIVE \u2014 \uD83D\uDCB5 {reviveCost}"
+                            : $"P2 DOWN  \u2022  NOT ENOUGH \uD83D\uDCB5 (NEED {reviveCost})";
+                        float bw = Mathf.Clamp(lbl.Length * 7.6f + 22f, 180f, 300f);
+                        Rect r = new Rect(gx - bw * 0.5f, gy - 14f, bw, 26f);
+                        Color fill = canAfford ? Color.Lerp(ColGold, ColCyan, pulse * 0.5f) : Color.Lerp(ColRed, ColOrange, pulse * 0.4f);
+                        DrawChunkyBox(r, fill, 3f, 3f, 0.98f, false);
+                        DrawInkLabel(r, lbl, _microBadgeStyle, canAfford ? ColInk : Color.white);
+                    }
+                    else
+                    {
+                        Rect r = new Rect(gx - 18f, gy - 10f, 36f, 18f);
+                        DrawChunkyBox(r, ColCyan, 2f, 2f, 0.94f, false);
+                        DrawInkLabel(r, "P2", _microBadgeStyle, ColInk);
+                    }
+                }
+            }
+
+            // 2. Pulsing downed revive prompt over P1 if P1 is downed!
+            if (_gm.Player != null && _gm.Player.IsDowned)
+            {
+                Vector3 p1Head = _gm.Player.transform.position + Vector3.up * 1.85f;
+                Vector3 sp1 = cam.WorldToScreenPoint(p1Head);
+                if (sp1.z > 0.1f)
+                {
+                    float gx = sp1.x;
+                    float gy = Screen.height - sp1.y;
+                    if (gx >= -80f && gx <= Screen.width + 80f && gy >= -30f && gy <= Screen.height + 30f)
+                    {
+                        string lbl = canAfford
+                            ? $"P1 DOWN  \u2022  [F]/[H] REVIVE \u2014 \uD83D\uDCB5 {reviveCost}"
+                            : $"P1 DOWN  \u2022  NOT ENOUGH \uD83D\uDCB5 (NEED {reviveCost})";
+                        float bw = Mathf.Clamp(lbl.Length * 7.6f + 22f, 180f, 310f);
+                        Rect r = new Rect(gx - bw * 0.5f, gy - 14f, bw, 26f);
+                        Color fill = canAfford ? Color.Lerp(ColGold, ColCyan, pulse * 0.5f) : Color.Lerp(ColRed, ColOrange, pulse * 0.4f);
+                        DrawChunkyBox(r, fill, 3f, 3f, 0.98f, false);
+                        DrawInkLabel(r, lbl, _microBadgeStyle, canAfford ? ColInk : Color.white);
+                    }
+                }
+            }
+        }
+
         private void DrawWorldSegwayTags()
         {
             if (_gm.Segways == null || _gm.Player == null) return;
@@ -1856,8 +1988,24 @@ namespace LetThemEat.UI
             string prompt = null;
             Color fill = ColGold;
 
+            // Priority 0 (2P Co-op): Revive downed ally within 3.5u!
+            if (_gm.CoopEnabled && _gm.CanReviveDownedAlly(out int downedNum, out int reviveCost, out bool canAffordRevive, out _))
+            {
+                if (canAffordRevive)
+                {
+                    prompt = downedNum == 2
+                        ? $"[F] REVIVE P2 \u2014 \uD83D\uDCB5 {reviveCost}"
+                        : $"[F]/[H] REVIVE P1 \u2014 \uD83D\uDCB5 {reviveCost}";
+                    fill = ColCyan;
+                }
+                else
+                {
+                    prompt = $"NOT ENOUGH \uD83D\uDCB5 (NEED {reviveCost})";
+                    fill = ColRed;
+                }
+            }
             // Priority 1: Segway ride / park
-            if (_gm.Segways != null && !string.IsNullOrEmpty(_gm.Segways.InteractPrompt))
+            else if (_gm.Segways != null && !string.IsNullOrEmpty(_gm.Segways.InteractPrompt))
             {
                 if (_gm.Segways.IsMounted)
                 {
@@ -2061,7 +2209,41 @@ namespace LetThemEat.UI
                 DrawMinimapPlayerArrow(halfW, halfH, angleDeg);
             }
 
+            // 6. SIGNAL ICON #5 (2P Co-op ONLY): Cyan P2 Support Partner directional arrow on minimap!
+            if (_gm.CoopEnabled && _gm.CoopPartner != null && _gm.CoopPartner.IsActive)
+            {
+                Vector3 p2Pos = _gm.CoopPartner.transform.position;
+                float p2X = Mathf.Clamp(ToX(p2Pos.x), 9f, iw - 9f);
+                float p2Y = Mathf.Clamp(ToY(p2Pos.z), 9f, ih - 9f);
+                Vector3 p2Dir = _gm.CoopPartner.FacingDirection;
+                p2Dir.y = 0f;
+                if (p2Dir.sqrMagnitude < 0.001f) p2Dir = Vector3.forward;
+                p2Dir.Normalize();
+                float p2Ang = Mathf.Atan2(p2Dir.x, p2Dir.z) * Mathf.Rad2Deg;
+                DrawMinimapPartnerArrow(p2X, p2Y, p2Ang, _gm.CoopPartner.IsDowned);
+            }
+
             GUI.EndGroup();
+        }
+
+        private void DrawMinimapPartnerArrow(float cx, float cy, float angleDeg, bool isDowned)
+        {
+            Matrix4x4 prev = GUI.matrix;
+            GUIUtility.RotateAroundPivot(angleDeg, new Vector2(cx, cy));
+
+            Color fill = isDowned
+                ? Color.Lerp(ColRed, ColGold, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8f))
+                : ColCyan;
+
+            DrawRect(new Rect(cx - 5.5f, cy - 1.5f, 11f, 6.5f), ColInk);
+            DrawRect(new Rect(cx - 4.0f, cy - 5.0f, 8f, 5.5f), ColInk);
+            DrawRect(new Rect(cx - 2.0f, cy - 7.5f, 4f, 4.0f), ColInk);
+
+            DrawRect(new Rect(cx - 3.8f, cy - 0.2f, 7.6f, 3.8f), fill);
+            DrawRect(new Rect(cx - 2.5f, cy - 3.4f, 5.0f, 4.0f), fill);
+            DrawRect(new Rect(cx - 1.2f, cy - 6.0f, 2.4f, 3.0f), Color.white);
+
+            GUI.matrix = prev;
         }
 
         private void DrawMinimapClampedBeacon(
@@ -2154,16 +2336,35 @@ namespace LetThemEat.UI
             // Short punchy comic header — NO subtitle essay!
             bool banishMode = _gm.BanishModeActive;
             string header = banishMode ? "BANISH A CARD!" : ResolveShortDraftHeader();
-            float headerY = Mathf.Max(20f, h * 0.08f);
+            float headerY = Mathf.Max(18f, h * 0.06f);
             DrawOutlinedLabel(new Rect(0, headerY, w, 46f), header, _headerStyle,
                 banishMode ? ColRed : (header == "HACKJOB!" ? ColOrange : ColGold), ColInk, 3);
+
+            float extraTopOffset = 0f;
+
+            // Spec 030: 30-second chunky comic countdown bar ONLY in 2P Co-op (Solo remains 100% untimed!)
+            if (_gm.IsCoopDraftTimerActive)
+            {
+                float rem = Mathf.Clamp(_gm.CoopDraftTimeRemaining, 0f, GameManager.CoopChoiceTimerSec);
+                float pct = rem / Mathf.Max(1f, GameManager.CoopChoiceTimerSec);
+                Color timerCol = rem < 5f
+                    ? Color.Lerp(ColRed, ColOrange, 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 12f))
+                    : (rem < 10f ? ColOrange : ColCyan);
+                float tw = Mathf.Min(440f, w - 80f);
+                Rect timerR = new Rect((w - tw) * 0.5f, headerY + 46f, tw, 24f);
+                DrawChunkyBar(timerR, pct, timerCol,
+                    $"P1 HOST DRAFT  \u2022  AUTO-PICK IN {Mathf.CeilToInt(rem)}s", _microBadgeStyle,
+                    ColSocket, 3f, 4f, ghostPct: -1f, halftoneFill: false, animatedSheen: true, flashAlpha: 0f);
+                extraTopOffset += 30f;
+            }
 
             if (banishMode)
             {
                 float bw = Mathf.Min(560f, w - 40f);
-                Rect br = new Rect((w - bw) * 0.5f, headerY + 46f, bw, 26f);
+                Rect br = new Rect((w - bw) * 0.5f, headerY + 46f + extraTopOffset, bw, 26f);
                 DrawChunkyBox(br, ColRed, 3f, 3f, 0.96f, false);
                 DrawInkLabel(br, "PICK AN UNOWNED CARD [1-3] TO BANISH FOR THIS RUN (ESC TO CANCEL)", _microBadgeStyle, Color.white);
+                extraTopOffset += 30f;
             }
 
             int n = _gm.ActiveChoices != null ? _gm.ActiveChoices.Count : 0;
@@ -2174,7 +2375,7 @@ namespace LetThemEat.UI
             float cardH = 268f;
             float totalW = n * cardW + (n - 1) * gap;
             float startX = (w - totalW) * 0.5f;
-            float startY = Mathf.Clamp(headerY + (banishMode ? 80f : 60f), 96f, (h - cardH) * 0.5f - 8f);
+            float startY = Mathf.Clamp(headerY + 56f + extraTopOffset, 96f, (h - cardH) * 0.5f - 4f);
 
             for (int i = 0; i < n; i++)
             {

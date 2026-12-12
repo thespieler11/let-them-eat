@@ -697,6 +697,13 @@
       from { transform: translateY(0px); }
       to   { transform: translateY(-3px); }
     }
+    .coop-timer-urgent {
+      animation: coopTimerUrgent 0.36s ease-in-out infinite alternate;
+    }
+    @keyframes coopTimerUrgent {
+      from { transform: scale(1.0); box-shadow: 0 0 0 2px #ff4757, 0 4px 0 #14121d; }
+      to   { transform: scale(1.03); box-shadow: 0 0 0 4px #ffcf33, 0 4px 0 #14121d; }
+    }
     .rc-slider {
       -webkit-appearance: none;
       appearance: none;
@@ -760,6 +767,21 @@
         <span id="hudLevel" class="sticker-tilt-badge comic-halftone absolute left-0 z-10 px-2.5 py-0.5 rounded-full bg-[#ffcf33] text-[#14121d] border-[4px] border-[#14121d] shadow-[0_4px_0_#14121d] text-xs font-black tracking-wide tabular-nums whitespace-nowrap">LV 1</span>
         <div id="hudXpBarWrap" class="comic-bar h-5 w-full rounded-full">
           <div id="hudXpFill" class="comic-bar-fill bg-[#4cd137]" style="width:0%"></div>
+        </div>
+      </div>
+
+      <!-- Contextual Compact Cyan P2 Support HP Bar (ONLY visible in 2P Co-op — strictly hidden in Solo!) -->
+      <div id="hudP2Wrap" class="hidden flex flex-col gap-1">
+        <div class="relative flex items-center pl-7">
+          <span id="hudP2Badge" class="sticker-tilt-badge absolute left-0 z-10 px-2.5 py-0.5 rounded-full bg-[#25ccf7] text-[#14121d] border-[4px] border-[#14121d] shadow-[0_3px_0_#14121d] text-xs font-black tracking-wide whitespace-nowrap">P2</span>
+          <div id="hudP2HpBarWrap" class="comic-bar h-7 w-full rounded-2xl" style="height:24px;">
+            <div id="hudP2HpGhost" class="comic-bar-ghost" style="width:100%;"></div>
+            <div id="hudP2HpFill" class="comic-bar-fill bg-[#25ccf7]" style="width:100%;background-color:#25ccf7;"></div>
+            <div id="hudP2HpText" class="absolute inset-0 z-10 flex items-center justify-center text-xs font-black tracking-wide text-white comic-stroke tabular-nums">130/130</div>
+          </div>
+        </div>
+        <div id="hudP2ShieldWrap" class="hidden -mt-1.5 rounded-full border-[2.5px] border-[#14121d] bg-[#162738] overflow-hidden" style="height:10px;margin-left:30px;margin-right:6px;">
+          <div id="hudP2ShieldFill" class="comic-bar-fill bg-[#25ccf7]" style="width:0%;background-color:#7dd3fc;"></div>
         </div>
       </div>
 
@@ -847,6 +869,11 @@
     <div id="exitPromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
       <button id="btnStageExit" class="comic-btn sticker-tilt-l cursor-pointer px-5 py-2 rounded-full bg-[#4cd137] text-[#14121d] font-black text-sm tracking-wide uppercase">
         [F] CALL STAGE BOSS
+      </button>
+    </div>
+    <div id="revivePromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btnRevivePartner" class="comic-btn comic-halftone sticker-tilt-l cursor-pointer px-6 py-2.5 rounded-full bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">
+        [F] REVIVE — 💵 120
       </button>
     </div>
 
@@ -953,6 +980,9 @@
         </button>
         <button id="btnLobbySettings" type="button" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase" title="Settings (Mouse Sensitivity, Music, SFX, Camera)">
           ⚙
+        </button>
+        <button id="btnCoopToggle" type="button" class="comic-btn cursor-pointer px-2.5 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase whitespace-nowrap" title="Toggle Local 2-Player Couch Co-op ([F2] or Gamepad #2 Start/A)">
+          2P CO-OP: OFF
         </button>
         <button id="btnStartRun" class="comic-btn comic-halftone sticker-tilt-r cursor-pointer px-3.5 py-1 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase">
           PATROL!
@@ -1065,6 +1095,16 @@
   <div id="draftOverlay" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/72">
     <div class="max-w-4xl w-full flex flex-col items-center">
       <h2 id="draftTitle" class="sticker-tilt-l text-4xl sm:text-6xl font-black text-[#ffcf33] comic-title text-center mb-3 uppercase tracking-tight">LEVEL UP!</h2>
+      <!-- 30s Timed Co-op Draft Countdown Bar (STRICTLY HIDDEN IN SOLO!) -->
+      <div id="draftCoopTimerWrap" class="hidden w-full max-w-xl mb-3 px-4 py-2 rounded-2xl comic-box bg-[#fff6dc] flex flex-col gap-1.5">
+        <div class="flex items-center justify-between gap-2">
+          <span class="text-[11px] font-black tracking-wider text-[#14121d] uppercase">⏱ P1 HOST PICKS · AUTO-PICK AT 0s</span>
+          <span id="draftCoopTimerBadge" class="sticker-tilt-r px-2.5 py-0.5 rounded-full bg-[#4cd137] text-[#14121d] border-[2.5px] border-[#14121d] shadow-[0_2px_0_#14121d] text-xs font-black tabular-nums">30s</span>
+        </div>
+        <div class="comic-bar h-4 w-full rounded-full">
+          <div id="draftCoopTimerFill" class="comic-bar-fill bg-[#4cd137]" style="width:100%"></div>
+        </div>
+      </div>
       <div id="draftBanishHint" class="hidden mb-4 px-4 py-1.5 comic-pill comic-halftone-light bg-[#ff4757] text-white font-black text-xs tracking-wide uppercase text-center">
         🚫 BANISH MODE — CLICK ANY CARD (OR PRESS 1/2/3) TO BANISH IT FOR THIS RUN · [B] CANCEL
       </div>
@@ -1614,6 +1654,22 @@
     backpedalDotThreshold: -0.55,
     manualOverrideHoldSec: 0.0,
     storeOcclusionGraceSec: 0.12
+  };
+
+  // WAVE E: LOCAL 2-PLAYER COUCH CO-OP CONFIG (Strict P2 Support, 30s Timed Host Drafts, Expensive Mall Bucks Revive, Shared Camera & Horde Scaling)
+  const COOP_CONFIG = {
+    choiceTimerSec: 30,         // 30s timed co-op drafts (auto-picks weighted card for P1 at 0s; Solo stays untimed!)
+    reviveBaseCost: 120,        // Expensive persistent Mall Bucks revive: 120 + 60*revives + 40*(stage-1)
+    revivePerReviveCost: 60,
+    revivePerStageCost: 40,
+    reviveRange: 3.5,           // Living teammate walks within 3.5u & presses [F]/[H]/GP X to revive
+    reviveHpFraction: 0.50,     // Revives at 50% Max HP
+    reviveInvulnSec: 2.5,       // 2.5s post-revive invulnerability
+    maxCoopDist: 26.0,          // Gentle soft leash ceiling pulling P2 back toward P1
+    leashStartDist: 19.0,       // Distance where gentle elastic tether starts pulling P2
+    cameraExtraDistMax: 9.0,    // Dynamic shared camera zooms out +0..+9u when players separate (clamped < FLOOR2_Y on 1F!)
+    hordeSpawnMult: 1.35,       // +35% zombie spawn rate in 2P Co-op
+    hordeHpMult: 1.25           // +25% zombie HP in 2P Co-op
   };
 
   // 10-MINUTE PACING, SWARMY FLANKING AI, NON-LINEAR XP TAPER & 10:00 OVERTIME MASTERMINDS CONFIG
@@ -2766,6 +2822,34 @@
     violetPulse() {
       this.tone(540, 190, 0.13, 'sawtooth', 0.065);
       this.tone(810, 320, 0.11, 'triangle', 0.050);
+    },
+    coopJoin() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => this.tone(f, f * 1.04, 0.10, 'triangle', 0.08), i * 50);
+      });
+    },
+    playerDowned() {
+      this.tone(360, 140, 0.24, 'sawtooth', 0.11);
+      setTimeout(() => this.tone(240, 96, 0.30, 'triangle', 0.11), 110);
+      setTimeout(() => this.tone(180, 72, 0.34, 'square', 0.075), 220);
+    },
+    reviveDefib() {
+      // Electric charge-up whine -> crisp defibrillator shock zap -> uplifting cyan recovery chord!
+      this.tone(320, 1480, 0.14, 'sawtooth', 0.085);
+      setTimeout(() => {
+        this.tone(1860, 220, 0.12, 'square', 0.115);
+        this.tone(920, 140, 0.16, 'sawtooth', 0.095);
+      }, 95);
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => this.tone(f, f * 1.02, 0.18, 'triangle', 0.08), 180 + i * 45);
+      });
+    },
+    draftTick(urgent = false) {
+      this.tone(urgent ? 980 : 680, urgent ? 760 : 540, 0.06, urgent ? 'square' : 'triangle', urgent ? 0.075 : 0.055);
+    },
+    errorBuzz() {
+      this.tone(160, 118, 0.12, 'sawtooth', 0.09);
+      setTimeout(() => this.tone(128, 92, 0.14, 'square', 0.085), 85);
     },
     // 4-Biome Adaptive Procedural Web Audio Soundtrack (100% Web Audio API, zero external audio files!)
     currentBiomeTrack: 'CLASSIC_MALL',
@@ -10225,6 +10309,7 @@
     aimLookX: 0, aimLookZ: 0,
     leadX: 0, leadZ: 0,
     segwayZoom: 0,
+    coopZoom: 0,
     underFloor2: true,
     zone: 'floor1',
     manualOverrideTimer: 0,
@@ -10510,20 +10595,31 @@
     run.camYaw = run.facingYaw;
     run.aimYaw = run.facingYaw;
 
+    const coopActive = !!(typeof coopEnabled !== 'undefined' && coopEnabled && run.p2 && run.p2.active);
+    const p2Ref = coopActive ? run.p2 : null;
+    const focusX = p2Ref ? (run.x + p2Ref.x) * 0.5 : run.x;
+    const focusY = p2Ref ? Math.max(run.y, p2Ref.y) : run.y;
+    const focusZ = p2Ref ? (run.z + p2Ref.z) * 0.5 : run.z;
+    const coopSep = p2Ref ? Math.hypot(run.x - p2Ref.x, run.z - p2Ref.z) : 0;
+    const targetCoopZoom = p2Ref ? Math.min(COOP_CONFIG.cameraExtraDistMax, Math.max(0, (coopSep - 3.0) * 0.48)) : 0;
+    const focusOn2F = focusY >= FLOOR2_THRESH;
+
     const fwdX = Math.sin(run.camYaw), fwdZ = Math.cos(run.camYaw);
     const pitchOff = run.camPitchOffset || 0;
-    const targetSegZoom = run.mountedSegway ? CAMERA_CONFIG.segwayDistBonus : 0;
+    const targetSegZoom = (run.mountedSegway || (p2Ref && p2Ref.mountedSegway)) ? CAMERA_CONFIG.segwayDistBonus : 0;
 
     // Clean ~2.0u forward look-ahead along player's facing direction down the mall corridor!
-    const rawAimX = fwdX * CAMERA_CONFIG.aimLookAheadMax;
-    const rawAimZ = fwdZ * CAMERA_CONFIG.aimLookAheadMax;
+    const rawAimX = fwdX * CAMERA_CONFIG.aimLookAheadMax * (p2Ref ? 0.65 : 1.0);
+    const rawAimZ = fwdZ * CAMERA_CONFIG.aimLookAheadMax * (p2Ref ? 0.65 : 1.0);
     const aAim = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.aimLookDamp * clampedDt));
     camState.aimLookX += (rawAimX - camState.aimLookX) * aAim;
     camState.aimLookZ += (rawAimZ - camState.aimLookZ) * aAim;
 
     // Subtle velocity cushion (zero juke whipping)
-    let rawLeadX = run.vx * CAMERA_CONFIG.leadAheadScale;
-    let rawLeadZ = run.vz * CAMERA_CONFIG.leadAheadScale;
+    const leadVx = p2Ref ? (run.vx + p2Ref.vx) * 0.5 : run.vx;
+    const leadVz = p2Ref ? (run.vz + p2Ref.vz) * 0.5 : run.vz;
+    let rawLeadX = leadVx * CAMERA_CONFIG.leadAheadScale;
+    let rawLeadZ = leadVz * CAMERA_CONFIG.leadAheadScale;
     const leadMag = Math.hypot(rawLeadX, rawLeadZ);
     if (leadMag > CAMERA_CONFIG.leadAheadMax) {
       rawLeadX = (rawLeadX / leadMag) * CAMERA_CONFIG.leadAheadMax;
@@ -10532,7 +10628,9 @@
     const aLead = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.leadDamp * clampedDt));
     camState.leadX += (rawLeadX - camState.leadX) * aLead;
     camState.leadZ += (rawLeadZ - camState.leadZ) * aLead;
-    camState.segwayZoom += (targetSegZoom - camState.segwayZoom) * (instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.distDamp * clampedDt)));
+    const aZoom = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.distDamp * clampedDt));
+    camState.segwayZoom += (targetSegZoom - camState.segwayZoom) * aZoom;
+    camState.coopZoom += (targetCoopZoom - (camState.coopZoom || 0)) * aZoom;
 
     // SINGLE ROCK-STEADY HEIGHT ON FLOOR 1 (~10.2u, comfortably below FLOOR2_Y=14.5 EVERYWHERE — zero height pumping!)
     // Pitch gently tilts inside 20°..42° (default 30°). Smoothly elevates by FLOOR2_Y ONLY on Floor 2!
@@ -10543,20 +10641,20 @@
     const camDistMode = (meta && meta.settings && meta.settings.camDistMode) || 'normal';
     const camDistScale = camDistMode === 'tight' ? 0.85 : (camDistMode === 'wide' ? 1.18 : 1.0);
     let targetPitch = Math.max(minP, Math.min(maxP, CAMERA_CONFIG.floor1PitchDeg * Math.PI / 180 + pitchOff));
-    let targetDist = (CAMERA_CONFIG.floor1Dist + camState.segwayZoom) * camDistScale;
-    let targetHeight = Math.min(CAMERA_CONFIG.under2FMaxY, run.y + CAMERA_CONFIG.floor1Height);
+    let targetDist = (CAMERA_CONFIG.floor1Dist + camState.segwayZoom + (camState.coopZoom || 0)) * camDistScale;
+    let targetHeight = Math.min(CAMERA_CONFIG.under2FMaxY, focusY + CAMERA_CONFIG.floor1Height + (p2Ref ? Math.min(2.2, (camState.coopZoom || 0) * 0.25) : 0));
 
-    if (playerOn2F) {
+    if (focusOn2F) {
       zone = 'floor2';
       underFloor2 = false;
       targetPitch = Math.max(minP, Math.min(maxP + 2 * Math.PI / 180, CAMERA_CONFIG.floor2PitchDeg * Math.PI / 180 + pitchOff));
-      targetDist = (CAMERA_CONFIG.floor2Dist + camState.segwayZoom) * camDistScale;
-      targetHeight = Math.min(FLOOR2_Y + 13.0, Math.max(FLOOR2_Y + 9.4, run.y + CAMERA_CONFIG.floor2HeightOffset));
-    } else if (run.y > 1.2) {
+      targetDist = (CAMERA_CONFIG.floor2Dist + camState.segwayZoom + (camState.coopZoom || 0)) * camDistScale;
+      targetHeight = Math.min(FLOOR2_Y + 13.0, Math.max(FLOOR2_Y + 9.4, focusY + CAMERA_CONFIG.floor2HeightOffset));
+    } else if (focusY > 1.2) {
       // Smooth continuous ramp glide while ascending/descending an escalator between 1F and 2F
       zone = 'escalator';
       underFloor2 = false;
-      targetHeight = run.y + CAMERA_CONFIG.floor1Height;
+      targetHeight = focusY + CAMERA_CONFIG.floor1Height;
     }
 
     const aPitch = instant ? 1 : (1 - Math.exp(-CAMERA_CONFIG.pitchDamp * clampedDt));
@@ -10575,23 +10673,24 @@
       camState.height = CAMERA_CONFIG.under2FMaxY;
     }
 
-    const lookX = run.x + camState.aimLookX + camState.leadX;
-    const lookY = run.y + 1.15;
-    const lookZ = run.z + camState.aimLookZ + camState.leadZ;
+    const lookX = focusX + camState.aimLookX + camState.leadX;
+    const lookY = (p2Ref ? (run.y + p2Ref.y) * 0.5 : run.y) + 1.15;
+    const lookZ = focusZ + camState.aimLookZ + camState.leadZ;
     camState.lookX = lookX;
     camState.lookY = lookY;
     camState.lookZ = lookZ;
 
-    // Camera sits cleanly BEHIND the player (-fwdX, -fwdZ) at horizDist!
+    // Camera sits cleanly BEHIND the player(s) (-fwdX, -fwdZ) at horizDist!
     const horizDist = Math.cos(camState.pitch) * camState.dist;
     const desiredX = lookX - fwdX * horizDist;
     let desiredY = camState.height;
     if (underFloor2) desiredY = Math.min(CAMERA_CONFIG.under2FMaxY, desiredY);
     const desiredZ = lookZ - fwdZ * horizDist;
 
-    checkStoreOcclusion([desiredX, desiredY, desiredZ], run.x, run.y, run.z, playerOn2F, instant ? 0 : clampedDt);
+    checkStoreOcclusion([desiredX, desiredY, desiredZ], run.x, run.y, run.z, focusOn2F, instant ? 0 : clampedDt);
+    if (p2Ref) checkStoreOcclusion([desiredX, desiredY, desiredZ], p2Ref.x, p2Ref.y, p2Ref.z, focusOn2F, 0);
 
-    const [pulledX, pulledY, pulledZ] = raycastCameraWallPullback(lookX, lookY, lookZ, desiredX, desiredY, desiredZ, playerOn2F);
+    const [pulledX, pulledY, pulledZ] = raycastCameraWallPullback(lookX, lookY, lookZ, desiredX, desiredY, desiredZ, focusOn2F);
     const finalY = underFloor2 ? Math.min(CAMERA_CONFIG.under2FMaxY, pulledY) : pulledY;
 
     if (instant || !camState.initialized) {
@@ -10606,7 +10705,7 @@
       }
     }
 
-    checkCameraSightlineOcclusion(camPos, run.x, run.y, run.z, playerOn2F, 0);
+    checkCameraSightlineOcclusion(camPos, focusX, focusY, focusZ, focusOn2F, 0);
   }
 
   function projectToScreen(wx, wy, wz) {
@@ -10646,6 +10745,9 @@
   // =========================================================================
   const mall = new MallWorld();
   let selectedCharId = 'buck';
+  let coopEnabled = false;
+  let draftTimerRemaining = 0;
+  let lastDraftTickSec = 0;
   let mallSeed = Math.floor(1000 + Math.random() * 8999);
   let mallLayoutOverride = null;
   let gameState = 'menu';
@@ -10848,7 +10950,8 @@
       pickups: {},
       pickupTimers: { orbitTick: 0.20, popper: 4.5, trap: 5.5 },
       spawnAccum: 0, flowTimer: 0, bossTimer: 34, swarmTimer: 48, bossCycle: 0,
-      bannerText: '', bannerTimer: 0, allDoorsBannerTimer: 0, allDoorsTriggered: false, hasFiredOnce: false
+      bannerText: '', bannerTimer: 0, allDoorsBannerTimer: 0, allDoorsTriggered: false, hasFiredOnce: false,
+      p1Downed: false, reviveCount: 0, coopEnabled: !!coopEnabled, p2: null
     };
   }
 
@@ -10865,12 +10968,354 @@
   // --- WAVE C: HAND-INKED COMIC-ARCADE VITALS & JUICY CEREMONIES STATE ---
   const hudVitals = {
     hpGhostPct: 100,
+    p2HpGhostPct: 100,
     bossGhostPct: 100,
     lastBossRef: null,
     lastXp: 0,
     lastLevel: 1,
     lastRunRef: null
   };
+
+  // --- WAVE E: LOCAL 2-PLAYER COUCH CO-OP HELPERS (Strict P2 Support, Shared Loadout, Expensive Mall Bucks Revive) ---
+  function getCoopPartnerCharId(p1Id) {
+    const pairMap = {
+      buck: 'slaw',
+      slaw: 'vex',
+      vex: 'tina',
+      tina: 'paul',
+      paul: 'lou',
+      lou: 'nyx',
+      nyx: 'bob',
+      bob: 'buck'
+    };
+    return pairMap[p1Id] || 'slaw';
+  }
+
+  function makeCoopPartner(runObj) {
+    const partnerId = getCoopPartnerCharId(runObj && runObj.char ? runObj.char.id : 'buck');
+    const partnerDef = CHARACTERS.find(c => c.id === partnerId) || CHARACTERS[1] || CHARACTERS[0];
+    const maxHp = runObj ? runObj.maxHp : 130;
+    const shieldMax = runObj ? (runObj.shieldMax || 0) : 0;
+    return {
+      isP2: true,
+      active: true,
+      char: partnerDef,
+      charId: partnerDef.id,
+      x: (runObj ? runObj.x : 0) + 1.65,
+      y: runObj ? runObj.y : 0,
+      z: (runObj ? runObj.z : 6.4) + 0.35,
+      vx: 0, vy: 0, vz: 0,
+      lastValidX: (runObj ? runObj.x : 0) + 1.65,
+      lastValidZ: (runObj ? runObj.z : 6.4) + 0.35,
+      facingYaw: runObj ? runObj.facingYaw : Math.PI,
+      aimYaw: runObj ? runObj.facingYaw : Math.PI,
+      grounded: true, jumpsUsed: 0, airPeakY: runObj ? runObj.y : 0,
+      sliding: false, slideTimer: 0,
+      mountedSegway: null, nearbySegway: null, segwayLowBeepTimer: 0, speedMult: 1.0,
+      hp: maxHp, maxHp,
+      shield: shieldMax, shieldMax, shieldRegenTimer: 0,
+      hunkyHealAccum: 0,
+      downed: false, invuln: 0, auraFlash: 0, dustTimer: 0,
+      bloodySteps: 0, bloodyStepDist: 0, bloodyFootSide: 1,
+      weaponTimers: [0.09, 0.13],
+      trikimboTimer: 0.16, goroRightTimer: 0.12, goroLeftTimer: 0.18,
+      armFlashes: {
+        right: { burst: 0, scale: 1 }, left: { burst: 0, scale: 1 },
+        gut: { burst: 0, scale: 1 }, lowerRight: { burst: 0, scale: 1 }, lowerLeft: { burst: 0, scale: 1 }
+      }
+    };
+  }
+
+  function snapP2BesideP1(inLobby = false) {
+    if (!run || !run.p2) return;
+    const p2 = run.p2;
+    const rightX = -Math.cos(run.facingYaw || Math.PI);
+    const rightZ =  Math.sin(run.facingYaw || Math.PI);
+    const candOffsets = [
+      [rightX * 1.75, rightZ * 1.75],
+      [-rightX * 1.75, -rightZ * 1.75],
+      [-Math.sin(run.facingYaw || Math.PI) * 1.75, -Math.cos(run.facingYaw || Math.PI) * 1.75],
+      [1.6, 0.4],
+      [-1.6, 0.4]
+    ];
+    let bestX = run.x + 1.6, bestZ = run.z + 0.35;
+    const cr = mall.controlRoom;
+    for (const [ox, oz] of candOffsets) {
+      let tx = run.x + ox, tz = run.z + oz;
+      if (inLobby && cr) {
+        tx = Math.max(cr.minX + 0.7, Math.min(cr.maxX - 0.7, tx));
+        tz = Math.max(cr.minZ + 0.9, Math.min(cr.maxZ - 0.7, tz));
+      }
+      const [rx, rz] = mall.resolveWalls(tx, tz, run.y, 0.55, null, false, 'player');
+      if (Math.hypot(rx - run.x, rz - run.z) >= 0.85) {
+        bestX = rx; bestZ = rz;
+        break;
+      }
+    }
+    if (inLobby && cr) {
+      bestX = Math.max(cr.minX + 0.7, Math.min(cr.maxX - 0.7, bestX));
+      bestZ = Math.max(cr.minZ + 0.9, Math.min(cr.maxZ - 0.7, bestZ));
+    }
+    p2.x = bestX;
+    p2.z = bestZ;
+    p2.y = mall.sampleFloor(bestX, bestZ, run.y)[0];
+    p2.vx = 0; p2.vy = 0; p2.vz = 0;
+    p2.lastValidX = bestX;
+    p2.lastValidZ = bestZ;
+    p2.facingYaw = run.facingYaw;
+    p2.aimYaw = run.facingYaw;
+    p2.grounded = true;
+    p2.jumpsUsed = 0;
+    p2.airPeakY = p2.y;
+    p2.sliding = false;
+    p2.slideTimer = 0;
+  }
+
+  function syncCoopPartnerToRun({ resetHp = false, snap = false } = {}) {
+    if (!run) return;
+    run.coopEnabled = !!coopEnabled;
+    if (!coopEnabled) {
+      if (run.p2 && run.p2.mountedSegway) {
+        dismountSegway(false, run.p2);
+      }
+      run.p2 = null;
+      run.p1Downed = false;
+      const p2Wrap = document.getElementById('hudP2Wrap');
+      if (p2Wrap) p2Wrap.classList.add('hidden');
+      const revWrap = document.getElementById('revivePromptWrap');
+      if (revWrap) revWrap.classList.add('hidden');
+      return;
+    }
+    if (!run.p2) {
+      run.p2 = makeCoopPartner(run);
+      hudVitals.p2HpGhostPct = 100;
+      snapP2BesideP1(gameState === 'menu');
+    } else {
+      const partnerId = getCoopPartnerCharId(run.char ? run.char.id : 'buck');
+      const partnerDef = CHARACTERS.find(c => c.id === partnerId) || CHARACTERS[1] || CHARACTERS[0];
+      run.p2.char = partnerDef;
+      run.p2.charId = partnerDef.id;
+      run.p2.active = true;
+      run.p2.maxHp = run.maxHp;
+      run.p2.shieldMax = run.shieldMax || 0;
+      if (resetHp) {
+        run.p2.hp = run.maxHp;
+        run.p2.shield = run.shieldMax || 0;
+        run.p2.downed = false;
+        hudVitals.p2HpGhostPct = 100;
+      } else {
+        run.p2.hp = Math.min(run.p2.maxHp, run.p2.hp);
+        run.p2.shield = Math.min(run.p2.shieldMax, run.p2.shield || 0);
+      }
+      if (snap) snapP2BesideP1(gameState === 'menu');
+    }
+  }
+
+  function syncCoopToggleUI() {
+    const btn = document.getElementById('btnCoopToggle');
+    if (btn) {
+      btn.textContent = coopEnabled ? '2P CO-OP: ON' : '2P CO-OP: OFF';
+      btn.style.backgroundColor = coopEnabled ? '#25ccf7' : '#fff6dc';
+      btn.style.color = '#14121d';
+      btn.classList.toggle('comic-halftone', !!coopEnabled);
+    }
+    const hint = document.getElementById('lobbyWalkHint');
+    if (hint) {
+      hint.innerHTML = coopEnabled
+        ? '<span class="text-[#ffcf33]">P1 WASD</span> · <span class="text-[#25ccf7]">P2 IJKL / GP#2</span> · <span class="text-[#25ccf7]">[F]</span> Stations & Patrol (P1 Host) · <span class="text-[#4cd137]">[F2]</span> 2P Co-op'
+        : '<span class="text-[#ffcf33]">WASD</span> Walk Control Room · <span class="text-[#25ccf7]">[F]</span> Lockers / Upgrades / Codex / Patrol · <span class="text-[#4cd137]">[M]</span> Music';
+    }
+  }
+
+  function setCoopEnabled(val, opts = {}) {
+    const next = !!val;
+    const changed = next !== coopEnabled;
+    coopEnabled = next;
+    syncCoopPartnerToRun({ resetHp: next && changed, snap: next && changed });
+    syncCoopToggleUI();
+    if (next && run && run.p2 && changed && !opts.silent) {
+      SFX.unlock();
+      SFX.coopJoin();
+      spawnParticles(run.p2.x, run.p2.y + 1.1, run.p2.z, [0.15, 0.85, 1.0], 14, 9.0);
+      addFloatText(run.p2.x, run.p2.y + 2.3, run.p2.z, 'P2 JOINED!', '#25ccf7', true, 1.1);
+      if (gameState === 'playing') showBanner('2P COUCH CO-OP ON! P2 SUPPORT JOINED!', 2.0);
+    } else if (!next && changed && !opts.silent) {
+      if (gameState === 'playing') showBanner('SOLO MODE — 2P CO-OP OFF', 1.6);
+    }
+    if (gameState === 'draft') {
+      if (coopEnabled) {
+        draftTimerRemaining = COOP_CONFIG.choiceTimerSec;
+        lastDraftTickSec = COOP_CONFIG.choiceTimerSec;
+      } else {
+        draftTimerRemaining = 0;
+      }
+      syncCoopDraftTimerUI();
+    }
+    if (run) updateDynamicCamera(0.016, false);
+    return debugGetCoopState();
+  }
+
+  function getReviveCost() {
+    const stageIdx = (run && run.stageIndex) ? Math.max(1, run.stageIndex | 0) : 1;
+    const revCnt = (run && run.reviveCount) ? Math.max(0, run.reviveCount | 0) : 0;
+    return COOP_CONFIG.reviveBaseCost
+      + COOP_CONFIG.revivePerReviveCost * revCnt
+      + COOP_CONFIG.revivePerStageCost * (stageIdx - 1);
+  }
+
+  function triggerRunOver() {
+    if (!run || gameState === 'gameover') return;
+    gameState = 'gameover';
+    meta.totalRuns = (meta.totalRuns || 0) + 1;
+    const totalRunSec = Math.floor((run.totalElapsed || 0) + (run.elapsed || 0));
+    if (totalRunSec > (meta.bestTimeSec || 0)) meta.bestTimeSec = totalRunSec;
+    const dailyRes = recordDailyShiftResult(run.stageIndex || 1, totalRunSec, run.kills, false);
+    checkShiftChallenges();
+    saveMeta();
+    SFX.updateSegwayHum(false, 0);
+    mouseLeftDown = false;
+    setPlayingCursorLocked(false);
+    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'revivePromptWrap', 'draftOverlay'].forEach(id => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    });
+    let subTxt = '';
+    if (dailyRes && dailyRes.record) {
+      subTxt = dailyRes.isNewBest
+        ? `NEW DAILY PB (#${dailyRes.record.dateKey}): SCORE ${dailyRes.record.score}`
+        : `DAILY #${dailyRes.record.dateKey} · BEST SCORE ${dailyRes.record.score}`;
+    } else if (coopEnabled) {
+      subTxt = `BOTH SURVIVORS DOWNED · REVIVES USED: ${run.reviveCount || 0}`;
+    }
+    renderRunSummaryModal({
+      isVictory: false,
+      titleText: dailyShiftActive ? 'DAILY SHIFT OVER!' : 'OVERRUN!',
+      subtitleText: subTxt,
+      totalRunSec,
+      activeTier: run.shiftTier || getActiveShiftTier()
+    });
+  }
+
+  function handlePlayerZeroHp(playerNum) {
+    if (!run || gameState === 'gameover') return;
+    const isCoop = !!(coopEnabled && run.p2 && run.p2.active);
+    if (!isCoop) {
+      run.hp = 0;
+      triggerRunOver();
+      return;
+    }
+    const cost = getReviveCost();
+    if (playerNum === 1) {
+      run.hp = 0;
+      if (run.mountedSegway) dismountSegway(false, run);
+      run.vx = 0; run.vz = 0; run.sliding = false;
+      if (!run.p1Downed) {
+        run.p1Downed = true;
+        SFX.playerDowned();
+        spawnParticles(run.x, run.y + 1.0, run.z, [1.0, 0.24, 0.30], 16, 10);
+        addFloatText(run.x, run.y + 3.05, run.z, 'P1 DOWNED!', '#ff4757', true, 1.3);
+        showBanner(`P1 DOWNED! P2 REVIVE FOR 💵 ${cost}!`, 2.2);
+      }
+      if (run.p2.downed) {
+        triggerRunOver();
+      }
+    } else if (playerNum === 2 && run.p2) {
+      const p2 = run.p2;
+      p2.hp = 0;
+      if (p2.mountedSegway) dismountSegway(false, p2);
+      p2.vx = 0; p2.vz = 0; p2.sliding = false;
+      if (!p2.downed) {
+        p2.downed = true;
+        SFX.playerDowned();
+        spawnParticles(p2.x, p2.y + 1.0, p2.z, [0.15, 0.85, 1.0], 16, 10);
+        addFloatText(p2.x, p2.y + 3.05, p2.z, 'P2 DOWNED!', '#25ccf7', true, 1.3);
+        showBanner(`P2 DOWNED! [F] REVIVE FOR 💵 ${cost}!`, 2.2);
+      }
+      if (run.p1Downed) {
+        triggerRunOver();
+      }
+    }
+  }
+
+  function getDownedAndLivingActors() {
+    if (!coopEnabled || !run || !run.p2 || !run.p2.active) return null;
+    if (run.p1Downed && !run.p2.downed) return { downed: run, living: run.p2, downedNum: 1 };
+    if (run.p2.downed && !run.p1Downed) return { downed: run.p2, living: run, downedNum: 2 };
+    return null;
+  }
+
+  function tryReviveDownedPlayer({ ignoreDist = false } = {}) {
+    if (!run || gameState !== 'playing') return { ok: false, reason: 'not_playing' };
+    const pair = getDownedAndLivingActors();
+    if (!pair) return { ok: false, reason: 'no_downed_player' };
+    const { downed, living, downedNum } = pair;
+    const dist = Math.hypot(living.x - downed.x, living.z - downed.z);
+    const dy = Math.abs(living.y - downed.y);
+    if (!ignoreDist && (dist > COOP_CONFIG.reviveRange || dy > 2.4)) {
+      return { ok: false, reason: 'too_far', dist: +dist.toFixed(2), maxRange: COOP_CONFIG.reviveRange };
+    }
+    const cost = getReviveCost();
+    const balance = Math.max(0, Math.floor(meta.mallBucks || 0));
+    if (balance < cost) {
+      SFX.errorBuzz();
+      addFloatText(downed.x, downed.y + 2.3, downed.z, `NOT ENOUGH 💵 (${balance}/${cost})`, '#ff4757', true, 1.15);
+      showBanner(`NOT ENOUGH MALL BUCKS TO REVIVE! NEED 💵 ${cost} (HAVE 💵 ${balance})`, 2.0);
+      return { ok: false, reason: 'insufficient_bucks', cost, balance };
+    }
+    // Deduct immediately from persistent account Mall Bucks (real progress detriment!)
+    meta.mallBucks = Math.max(0, balance - cost);
+    saveMeta();
+    const lobbyBucksEl = document.getElementById('lobbyMallBucks');
+    if (lobbyBucksEl) lobbyBucksEl.textContent = meta.mallBucks;
+    const modalBucksEl = document.getElementById('lobbyModalBucks');
+    if (modalBucksEl) modalBucksEl.textContent = meta.mallBucks;
+
+    run.reviveCount = (run.reviveCount || 0) + 1;
+    const reviveHp = Math.max(1, Math.round((downed.maxHp || run.maxHp) * COOP_CONFIG.reviveHpFraction));
+    downed.hp = reviveHp;
+    downed.invuln = COOP_CONFIG.reviveInvulnSec;
+    if (downedNum === 1) {
+      run.p1Downed = false;
+      hudVitals.hpGhostPct = Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100);
+    } else {
+      downed.downed = false;
+      hudVitals.p2HpGhostPct = Math.min(100, (downed.hp / Math.max(1, downed.maxHp)) * 100);
+    }
+
+    // Electric cyan defibrillator burst VFX + SFX + protective knockback pulse!
+    SFX.reviveDefib();
+    triggerScreenFlash('rgba(37, 204, 247, 0.30)', 0.20);
+    spawnExplosion(downed.x, downed.y + 0.65, downed.z, 4.2, {
+      coreCol: [0.86, 0.99, 1.0],
+      ringCol: [0.15, 0.84, 1.0],
+      puffCount: 6
+    });
+    spawnParticles(downed.x, downed.y + 1.1, downed.z, [0.16, 0.88, 1.0], 24, 12.5);
+    spawnParticles(downed.x, downed.y + 1.2, downed.z, [1.0, 0.96, 0.45], 12, 10.0);
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
+      if (z.hp <= 0 || Math.abs(z.y - downed.y) > 2.6) continue;
+      const dx = z.x - downed.x, dz = z.z - downed.z;
+      const d = Math.hypot(dx, dz);
+      if (d < 4.5) {
+        const inv = d > 0.01 ? (1 / d) : 1;
+        z.kx += dx * inv * 14.0;
+        z.kz += dz * inv * 14.0;
+      }
+    }
+    const nextCost = getReviveCost();
+    const who = downedNum === 1 ? 'P1' : 'P2';
+    addFloatText(downed.x, downed.y + 2.4, downed.z, `⚡ ${who} REVIVED! -💵${cost}`, '#25ccf7', true, 1.35);
+    showBanner(`⚡ ${who} REVIVED! (-💵 ${cost} · NEXT REVIVE 💵 ${nextCost})`, 2.2);
+    return {
+      ok: true,
+      revivedPlayer: downedNum,
+      cost,
+      nextReviveCost: nextCost,
+      reviveCount: run.reviveCount,
+      remainingMallBucks: meta.mallBucks
+    };
+  }
   const uiCeremonies = {
     hackjobTimer: 0,
     hackjobLastName: '',
@@ -11311,8 +11756,9 @@
     return best;
   }
 
-  function mountSegway(seg, opts = null) {
-    if (!run || !seg || run.mountedSegway) return false;
+  function mountSegway(seg, opts = null, actor = null) {
+    const rider = actor || run;
+    if (!run || !rider || !seg || rider.mountedSegway) return false;
     if (seg.dead || seg.charge <= 0 || seg.mounted) return false;
     seg.mounted = true;
     seg.speed = 0;
@@ -11320,22 +11766,22 @@
     seg.maxTurnRateCurrent = SEGWAY_CONFIG.turnRateLowSpeed;
     seg.leanPitch = 0;
     seg.leanRoll = 0;
-    seg.yaw = run.facingYaw;
-    run.mountedSegway = seg;
-    run.nearbySegway = null;
-    run.sliding = false;
-    run.slideTimer = 0;
-    run.vy = 0;
-    run.grounded = true;
-    run.jumpsUsed = 0;
-    run.x = seg.x;
-    run.y = seg.y;
-    run.z = seg.z;
-    run.vx = 0;
-    run.vz = 0;
-    run.airPeakY = seg.y;
-    run.speedMult = SEGWAY_CONFIG.speedMult;
-    run.segwayLowBeepTimer = 0.25;
+    seg.yaw = rider.facingYaw;
+    rider.mountedSegway = seg;
+    rider.nearbySegway = null;
+    rider.sliding = false;
+    rider.slideTimer = 0;
+    rider.vy = 0;
+    rider.grounded = true;
+    rider.jumpsUsed = 0;
+    rider.x = seg.x;
+    rider.y = seg.y;
+    rider.z = seg.z;
+    rider.vx = 0;
+    rider.vz = 0;
+    rider.airPeakY = seg.y;
+    rider.speedMult = SEGWAY_CONFIG.speedMult;
+    rider.segwayLowBeepTimer = 0.25;
     if (!(opts && opts.skipRideStat) && !seg._countedRide) {
       seg._countedRide = true;
       meta.segwaysRidden = (meta.segwaysRidden || 0) + 1;
@@ -11343,8 +11789,8 @@
       checkShiftChallenges();
     }
     SFX.segwayMount();
-    spawnParticles(seg.x, seg.y + 0.6, seg.z, [0.98, 0.84, 0.22], 8, 6.5);
-    addFloatText(seg.x, seg.y + 2.2, seg.z, `SEGWAY (${Math.ceil(seg.charge)}%)`, '#fde047', false, 0.85);
+    spawnParticles(seg.x, seg.y + 0.6, seg.z, rider.isP2 ? [0.15, 0.85, 1.0] : [0.98, 0.84, 0.22], 8, 6.5);
+    addFloatText(seg.x, seg.y + 2.2, seg.z, `${rider.isP2 ? 'P2 ' : ''}SEGWAY (${Math.ceil(seg.charge)}%)`, rider.isP2 ? '#25ccf7' : '#fde047', false, 0.85);
     return true;
   }
 
@@ -11380,24 +11826,26 @@
     return seg;
   }
 
-  function mountNearestSegway(maxRange = SEGWAY_CONFIG.mountRange) {
-    if (!run || run.mountedSegway) return false;
-    const seg = findNearestSegway(run.x, run.y, run.z, maxRange, true);
+  function mountNearestSegway(maxRange = SEGWAY_CONFIG.mountRange, actor = null) {
+    const rider = actor || run;
+    if (!run || !rider || rider.mountedSegway) return false;
+    const seg = findNearestSegway(rider.x, rider.y, rider.z, maxRange, true);
     if (!seg) return false;
-    return mountSegway(seg);
+    return mountSegway(seg, null, rider);
   }
 
-  function dismountSegway(dueToDead = false) {
-    if (!run || !run.mountedSegway) return false;
-    const seg = run.mountedSegway;
-    const [px, py, pz] = findSafeParkSpot(run.x, run.y, run.z);
+  function dismountSegway(dueToDead = false, actor = null) {
+    const rider = actor || run;
+    if (!run || !rider || !rider.mountedSegway) return false;
+    const seg = rider.mountedSegway;
+    const [px, py, pz] = findSafeParkSpot(rider.x, rider.y, rider.z);
     seg.x = px;
     seg.y = py;
     seg.z = pz;
-    if (Math.hypot(run.vx, run.vz) > 0.45) {
-      seg.yaw = Math.atan2(run.vx, run.vz);
+    if (Math.hypot(rider.vx, rider.vz) > 0.45) {
+      seg.yaw = Math.atan2(rider.vx, rider.vz);
     } else {
-      seg.yaw = run.facingYaw;
+      seg.yaw = rider.facingYaw;
     }
     seg.speed = 0;
     seg.turnRateCurrent = 0;
@@ -11409,26 +11857,28 @@
       seg.charge = 0;
       seg.dead = true;
     }
-    run.mountedSegway = null;
-    run.speedMult = 1.0;
-    run.sliding = false;
+    rider.mountedSegway = null;
+    rider.speedMult = 1.0;
+    rider.sliding = false;
     const sideAng = seg.yaw + Math.PI * 0.5;
     const [rx, rz] = mall.resolveWalls(px + Math.sin(sideAng) * 0.72, pz + Math.cos(sideAng) * 0.72, py, 0.55, null, false, 'player');
     if (py >= 2.2 || !isInsideLockedGatedStore(rx, rz)) {
-      run.x = rx;
-      run.z = rz;
+      rider.x = rx;
+      rider.z = rz;
     } else {
-      run.x = px;
-      run.z = pz;
+      rider.x = px;
+      rider.z = pz;
     }
-    const [pFloor] = mall.sampleFloor(run.x, run.z, py);
-    run.y = pFloor;
-    run.vy = 0;
-    run.grounded = true;
-    run.airPeakY = pFloor;
-    run.vx *= 0.35;
-    run.vz *= 0.35;
-    SFX.updateSegwayHum(false, 0);
+    const [pFloor] = mall.sampleFloor(rider.x, rider.z, py);
+    rider.y = pFloor;
+    rider.vy = 0;
+    rider.grounded = true;
+    rider.airPeakY = pFloor;
+    rider.vx *= 0.35;
+    rider.vz *= 0.35;
+    if (!run.mountedSegway && !(run.p2 && run.p2.mountedSegway)) {
+      SFX.updateSegwayHum(false, 0);
+    }
 
     if (dueToDead || seg.dead) {
       SFX.segwayDead();
@@ -11585,7 +12035,8 @@
     const timerBonus = 1 + Math.min(0.45, (run.elapsed / PACING_CONFIG.targetRunSec) * 0.35);
     const activeTier = getActiveShiftTier();
     const shiftTierBonus = 1 + Math.max(0, activeTier - 1) * 0.18;
-    const hp = Math.round(spec.hp * timerBonus * shiftTierBonus);
+    const coopHpMult = coopEnabled ? COOP_CONFIG.hordeHpMult : 1.0;
+    const hp = Math.round(spec.hp * timerBonus * shiftTierBonus * coopHpMult);
     const boss = {
       x: sx, y: 0, z: sz, vy: 0, kx: 0, kz: 0,
       kind: 'stage_boss',
@@ -11771,6 +12222,15 @@
     if (run.char && run.char.id === 'paul') {
       spawnAndMountOfficerPaulSegway(false);
     }
+    if (coopEnabled) {
+      syncCoopPartnerToRun({ resetHp: false, snap: true });
+      if (run.p2) {
+        run.p2.mountedSegway = null;
+        run.p2.nearbySegway = null;
+        run.p2.speedMult = 1.0;
+        run.p2.invuln = 1.2;
+      }
+    }
     syncBabyCount();
 
     mall.rebuildFlow(run.x, run.y, run.z);
@@ -11783,14 +12243,14 @@
     document.getElementById('gameOverOverlay').classList.add('hidden');
     document.getElementById('draftOverlay').classList.add('hidden');
     document.getElementById('hudLayer').classList.remove('hidden');
-    ['bossBarWrap', 'allDoorsBanner', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'hudSegwayWrap'].forEach(id => {
+    ['bossBarWrap', 'allDoorsBanner', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'revivePromptWrap', 'hudSegwayWrap'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
 
     camState.initialized = false;
     camState.aimLookX = 0; camState.aimLookZ = 0;
-    camState.leadX = 0; camState.leadZ = 0; camState.segwayZoom = 0;
+    camState.leadX = 0; camState.leadZ = 0; camState.segwayZoom = 0; camState.coopZoom = 0;
     updateDynamicCamera(0.016, true);
     refreshHudInventory();
     SFX.exitUnlocked();
@@ -11800,8 +12260,17 @@
 
   function handleInteractF() {
     if (!run || gameState !== 'playing') return false;
+    if (run.p1Downed) return false;
+    // Co-op Revive priority: living P1 within 3.5u of downed P2 pays Mall Bucks to revive!
+    if (coopEnabled && run.p2 && run.p2.active && run.p2.downed) {
+      const dRev = Math.hypot(run.x - run.p2.x, run.z - run.p2.z);
+      if (dRev <= COOP_CONFIG.reviveRange && Math.abs(run.y - run.p2.y) <= 2.4) {
+        const res = tryReviveDownedPlayer({ ignoreDist: false });
+        return !!(res && res.ok);
+      }
+    }
     if (run.mountedSegway) {
-      return dismountSegway(false);
+      return dismountSegway(false, run);
     }
     // Check Stage Exit Door interaction first when standing at the NE Grand Court bulkhead!
     if (run.nearbyExitDoor && mall.stageExitDoor) {
@@ -11821,7 +12290,7 @@
         ? distToDoorSegment(run.x, run.z, run.nearbyDoor)
         : Infinity;
       if (segDist <= doorDist) {
-        return mountSegway(nearSeg);
+        return mountSegway(nearSeg, null, run);
       }
     }
     if (run.nearbyDoor && !run.nearbyDoor.breached) {
@@ -11831,17 +12300,52 @@
     return false;
   }
 
+  function handleP2InteractH() {
+    // STRICT P2 SUPPORT ROLE: can revive downed P1, ride/park own Segway, or breach mall door — NEVER lobby stations or draft choices!
+    if (!coopEnabled || !run || !run.p2 || !run.p2.active || gameState !== 'playing') return false;
+    const p2 = run.p2;
+    if (p2.downed) return false;
+    if (run.p1Downed) {
+      const dRev = Math.hypot(p2.x - run.x, p2.z - run.z);
+      if (dRev <= COOP_CONFIG.reviveRange && Math.abs(p2.y - run.y) <= 2.4) {
+        const res = tryReviveDownedPlayer({ ignoreDist: false });
+        return !!(res && res.ok);
+      }
+    }
+    if (p2.mountedSegway) {
+      return dismountSegway(false, p2);
+    }
+    const nearSeg = findNearestSegway(p2.x, p2.y, p2.z, SEGWAY_CONFIG.mountRange, true);
+    if (nearSeg) {
+      return mountSegway(nearSeg, null, p2);
+    }
+    // Check if P2 is next to an unbreached exterior glass door
+    for (const d of mall.glassDoors) {
+      if (!d.breached && p2.y < 2.2 && distToDoorSegment(p2.x, p2.z, d) < 7.6) {
+        breachGlassDoor(d);
+        return true;
+      }
+    }
+    return false;
+  }
+
   function syncRunCharacterToSelected() {
     if (!run || gameState !== 'menu') return;
     const charObj = CHARACTERS.find(c => c.id === selectedCharId) || CHARACTERS[0];
     const prevX = run.x, prevY = run.y, prevZ = run.z;
     const prevYaw = run.facingYaw, prevCamYaw = run.camYaw;
+    const prevP2 = run.p2 ? { x: run.p2.x, y: run.p2.y, z: run.p2.z, facingYaw: run.p2.facingYaw } : null;
     run = makeNewRun(charObj);
     run.x = prevX; run.y = prevY; run.z = prevZ;
     run.lastValidX = prevX; run.lastValidZ = prevZ;
     run.facingYaw = prevYaw; run.aimYaw = prevYaw;
     run.camYaw = prevCamYaw;
     applyFoodMealBudget(run.foodMealsRemaining);
+    syncCoopPartnerToRun({ resetHp: true, snap: !prevP2 });
+    if (prevP2 && run.p2) {
+      run.p2.x = prevP2.x; run.p2.y = prevP2.y; run.p2.z = prevP2.z;
+      run.p2.facingYaw = prevP2.facingYaw; run.p2.aimYaw = prevP2.facingYaw;
+    }
     refreshHudInventory();
   }
 
@@ -11940,9 +12444,11 @@
     seedFloor2Zombies(28);
 
     gameState = inControlRoom ? 'menu' : 'playing';
+    syncCoopPartnerToRun({ resetHp: true, snap: true });
+    syncCoopToggleUI();
     camState.initialized = false;
     camState.aimLookX = 0; camState.aimLookZ = 0;
-    camState.leadX = 0; camState.leadZ = 0; camState.segwayZoom = 0;
+    camState.leadX = 0; camState.leadZ = 0; camState.segwayZoom = 0; camState.coopZoom = 0;
     updateDynamicCamera(0.016, true);
 
     document.getElementById('gameOverOverlay').classList.add('hidden');
@@ -11963,8 +12469,12 @@
     if (sp) sp.classList.add('hidden');
     const ep = document.getElementById('exitPromptWrap');
     if (ep) ep.classList.add('hidden');
+    const rp = document.getElementById('revivePromptWrap');
+    if (rp) rp.classList.add('hidden');
     const sw = document.getElementById('hudSegwayWrap');
     if (sw) sw.classList.add('hidden');
+    const p2w = document.getElementById('hudP2Wrap');
+    if (p2w && !coopEnabled) p2w.classList.add('hidden');
 
     if (inControlRoom) {
       setPlayingCursorLocked(false);
@@ -12010,12 +12520,14 @@
     if (bb) bb.classList.add('hidden');
     if (run.char && run.char.id === 'paul') {
       spawnAndMountOfficerPaulSegway(true);
+      if (coopEnabled) syncCoopPartnerToRun({ resetHp: true, snap: true });
       updateDynamicCamera(0.016, true);
       refreshHudInventory();
       showBanner('OFFICER PAUL ON PATROL — FRESH 100% SEGWAY!', 2.2);
     } else {
+      if (coopEnabled) syncCoopPartnerToRun({ resetHp: true, snap: true });
       refreshHudInventory();
-      showBanner('PATROL DOOR OPEN — HEAD OUT INTO THE MALL!', 2.0);
+      showBanner(coopEnabled ? 'PATROL DOOR OPEN — 2P CO-OP TEAM OUT INTO THE MALL!' : 'PATROL DOOR OPEN — HEAD OUT INTO THE MALL!', 2.0);
     }
   }
 
@@ -12182,7 +12694,7 @@
       else if (r < biterOdds) kind = 'biter';
     }
     const pacing = getPacingMetrics(run ? run.elapsed : (mins * 60));
-    const hpScale = pacing.hpMult;
+    const hpScale = pacing.hpMult * (coopEnabled ? COOP_CONFIG.hordeHpMult : 1.0);
     const dmgScale = pacing.dmgMult;
     const zObj = {
       x, y: spawnY, z, vy: 0, kx: 0, kz: 0, kind, isBoss: false, isShrineBoss: false, isMastermind: false,
@@ -12290,7 +12802,7 @@
     if (activeBoss && !isShrineBoss) return;
     const [x, z] = pickSpawnPos(nearPos);
     const pacing = getPacingMetrics(run.elapsed);
-    const hpScale = pacing.hpMult * (isShrineBoss ? 1.18 : 1.0);
+    const hpScale = pacing.hpMult * (isShrineBoss ? 1.18 : 1.0) * (coopEnabled ? COOP_CONFIG.hordeHpMult : 1.0);
     const dmgScale = pacing.dmgMult;
     const pick = run.bossCycle % 3;
     run.bossCycle++;
@@ -12324,7 +12836,7 @@
     if (!run) return null;
     const [x, z] = pickSpawnPos(nearPos);
     const pacing = getPacingMetrics(Math.max(run.elapsed, PACING_CONFIG.targetRunSec));
-    const hp = Math.round(920 * pacing.hpMult);
+    const hp = Math.round(920 * pacing.hpMult * (coopEnabled ? COOP_CONFIG.hordeHpMult : 1.0));
     const mm = {
       x, y: 0, z, vy: 0, kx: 0, kz: 0,
       kind: 'mastermind', isBoss: true, isShrineBoss: false, isMastermind: true,
@@ -14051,30 +14563,32 @@
     ar: 0.90, smg: 0.72, grenade_launcher: 0.78, flame_thrower: 0.82, chastity_belt: 0.34
   };
 
-  function getArmBarrelPos(armKey, baseId, evolved = false, baseY = null, yawOverride = null) {
+  function getArmBarrelPos(armKey, baseId, evolved = false, baseY = null, yawOverride = null, actor = null) {
+    const a = actor || run;
     const m = ARM_MOUNTS[armKey] || ARM_MOUNTS.right;
-    const sy = run.sliding ? 0.62 : 1.0;
-    const fy = (yawOverride !== null && yawOverride !== undefined) ? yawOverride : run.facingYaw;
+    const sy = a.sliding ? 0.62 : 1.0;
+    const fy = (yawOverride !== null && yawOverride !== undefined) ? yawOverride : a.facingYaw;
     const sinA = Math.sin(fy), cosA = Math.cos(fy);
     const bLen = (WEAPON_BARREL_LEN[baseId] || 0.70) + (evolved ? 0.14 : 0);
     const lf = m.lf + bLen;
-    const y0 = baseY !== null ? baseY : (run.y + (run.mountedSegway ? 0.30 : 0));
+    const y0 = baseY !== null ? baseY : (a.y + (a.mountedSegway ? 0.30 : 0));
     return [
-      run.x + sinA * lf + cosA * m.lr,
+      a.x + sinA * lf + cosA * m.lr,
       y0 + m.lu * sy,
-      run.z + cosA * lf - sinA * m.lr
+      a.z + cosA * lf - sinA * m.lr
     ];
   }
 
   // Clean 180° Forward Auto-Fire Cone Targeting: picks closest living zombie in front of player's facing direction!
-  function findAutoFireTarget(range) {
-    if (!run) return null;
-    const fwdX = Math.sin(run.facingYaw), fwdZ = Math.cos(run.facingYaw);
+  function findAutoFireTarget(range, actor = null) {
+    const a = actor || run;
+    if (!a) return null;
+    const fwdX = Math.sin(a.facingYaw), fwdZ = Math.cos(a.facingYaw);
     let best = null, bestDSq = Infinity, bestDist = 0;
     for (let i = 0; i < zombies.length; i++) {
       const z = zombies[i];
-      if (z.hp <= 0 || Math.abs(z.y - run.y) > 3.8) continue;
-      const dx = z.x - run.x, dz = z.z - run.z;
+      if (z.hp <= 0 || Math.abs(z.y - a.y) > 3.8) continue;
+      const dx = z.x - a.x, dz = z.z - a.z;
       const maxR = range + (z.rad || 0.5);
       const dSq = dx * dx + dz * dz;
       if (dSq > maxR * maxR) continue;
@@ -14089,7 +14603,7 @@
     if (!best) return null;
     return {
       zombie: best,
-      yaw: Math.atan2(best.x - run.x, best.z - run.z),
+      yaw: Math.atan2(best.x - a.x, best.z - a.z),
       dist: bestDist
     };
   }
@@ -14150,21 +14664,22 @@
     }
   }
 
-  function fireWeapon(w, armKey = 'right', extraDmgMult = 1.0, overrideYaw = null, targetDist = null) {
+  function fireWeapon(w, armKey = 'right', extraDmgMult = 1.0, overrideYaw = null, targetDist = null, actor = null) {
     if (!w || !run) return;
+    const shooter = actor || run;
     const d = w.data;
     const dmg = d.dmg * w.dmgBonus * extraDmgMult;
     const size = (d.size || 1.0) * w.sizeBonus * run.sizeMult;
     const count = Math.max(1, (d.count || 1) + (w.bonusProj || 0) + (run.bonusProjs || 0));
-    const baseAng = (overrideYaw !== null && overrideYaw !== undefined) ? overrideYaw : run.facingYaw;
-    const [bx, by, bz] = getArmBarrelPos(armKey, w.baseId, w.evolved, null, run.facingYaw);
-    const af = run.armFlashes && run.armFlashes[armKey];
+    const baseAng = (overrideYaw !== null && overrideYaw !== undefined) ? overrideYaw : shooter.facingYaw;
+    const [bx, by, bz] = getArmBarrelPos(armKey, w.baseId, w.evolved, null, shooter.facingYaw, shooter);
+    const af = shooter.armFlashes && shooter.armFlashes[armKey];
 
     // 1) Chastity Belt (Defensive Aura Weapon: close damaging ring + knockback of touchers!)
     if (d.isAura) {
       SFX.zap();
-      damageInRadius(run.x, run.y, run.z, d.range * size, dmg, d.kb);
-      run.auraFlash = 1.0;
+      damageInRadius(shooter.x, shooter.y, shooter.z, d.range * size, dmg, d.kb);
+      shooter.auraFlash = 1.0;
       run.muzzlePos[0] = bx; run.muzzlePos[1] = by; run.muzzlePos[2] = bz;
       run.muzzleFlash = Math.max(run.muzzleFlash, 0.65);
       if (af) { af.burst = 0.78; af.scale = 0.85; }
@@ -14184,8 +14699,8 @@
 
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
-        if (z.hp <= 0 || Math.abs(z.y - run.y) > 2.8) continue;
-        const dx = z.x - run.x, dz = z.z - run.z;
+        if (z.hp <= 0 || Math.abs(z.y - shooter.y) > 2.8) continue;
+        const dx = z.x - shooter.x, dz = z.z - shooter.z;
         const dSq = dx * dx + dz * dz;
         if (dSq > (reach + z.rad) * (reach + z.rad)) continue;
         const angToZ = Math.atan2(dx, dz);
@@ -14200,8 +14715,8 @@
       // Brass Knuckles punches send Food Court tables, chairs & garbage cans flying & flipping!
       for (let i = 0; i < physicsProps.length; i++) {
         const pr = physicsProps[i];
-        if (Math.abs(pr.y - pr.halfH - run.y) > 2.4) continue;
-        const dx = pr.x - run.x, dz = pr.z - run.z;
+        if (Math.abs(pr.y - pr.halfH - shooter.y) > 2.4) continue;
+        const dx = pr.x - shooter.x, dz = pr.z - shooter.z;
         const dSq = dx * dx + dz * dz;
         if (dSq > (reach + pr.rad + 0.5) * (reach + pr.rad + 0.5)) continue;
         const angToP = Math.atan2(dx, dz);
@@ -14214,20 +14729,20 @@
           impulsePhysicsProp(pr, (dx / dist) * pForce, isFinisher ? 8.2 : 5.2, (dz / dist) * pForce, isFinisher ? 1.8 : 1.3);
         }
       }
-      if (run.y <= 4.4) {
+      if (shooter.y <= 4.4) {
         for (let i = 0; i < mall.shutters.length; i++) {
           const sh = mall.shutters[i];
           if (sh.broken) continue;
-          const nx = Math.max(sh.minX, Math.min(run.x, sh.maxX));
-          const nz = Math.max(sh.minZ, Math.min(run.z, sh.maxZ));
-          const dx = nx - run.x, dz = nz - run.z;
+          const nx = Math.max(sh.minX, Math.min(shooter.x, sh.maxX));
+          const nz = Math.max(sh.minZ, Math.min(shooter.z, sh.maxZ));
+          const dx = nx - shooter.x, dz = nz - shooter.z;
           if (dx * dx + dz * dz <= reachSq) {
             const angToS = Math.atan2(dx, dz);
             let diff = angToS - baseAng;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             if (Math.abs(diff) <= arcHalf + 0.35) {
-              damageShutter(sh, strikeDmg, nx, Math.max(1.1, run.y + 1.0), nz);
+              damageShutter(sh, strikeDmg, nx, Math.max(1.1, shooter.y + 1.0), nz);
             }
           }
         }
@@ -14235,16 +14750,16 @@
         for (let i = 0; i < wins.length; i++) {
           const win = wins[i];
           if (win.broken) continue;
-          const nx = Math.max(win.minX, Math.min(run.x, win.maxX));
-          const nz = Math.max(win.minZ, Math.min(run.z, win.maxZ));
-          const dx = nx - run.x, dz = nz - run.z;
+          const nx = Math.max(win.minX, Math.min(shooter.x, win.maxX));
+          const nz = Math.max(win.minZ, Math.min(shooter.z, win.maxZ));
+          const dx = nx - shooter.x, dz = nz - shooter.z;
           if (dx * dx + dz * dz <= reachSq) {
             const angToW = Math.atan2(dx, dz);
             let diff = angToW - baseAng;
             while (diff > Math.PI) diff -= Math.PI * 2;
             while (diff < -Math.PI) diff += Math.PI * 2;
             if (Math.abs(diff) <= arcHalf + 0.35) {
-              damageStorefrontWindow(win, strikeDmg, nx, Math.max(1.1, run.y + 1.0), nz, 'player');
+              damageStorefrontWindow(win, strikeDmg, nx, Math.max(1.1, shooter.y + 1.0), nz, 'player');
             }
           }
         }
@@ -14252,9 +14767,9 @@
         const vmsM = mall.vendingMachines || [];
         for (let i = 0; i < vmsM.length; i++) {
           const vm = vmsM[i];
-          const nx = Math.max(vm.minX, Math.min(run.x, vm.maxX));
-          const nz = Math.max(vm.minZ, Math.min(run.z, vm.maxZ));
-          const dx = nx - run.x, dz = nz - run.z;
+          const nx = Math.max(vm.minX, Math.min(shooter.x, vm.maxX));
+          const nz = Math.max(vm.minZ, Math.min(shooter.z, vm.maxZ));
+          const dx = nx - shooter.x, dz = nz - shooter.z;
           if (dx * dx + dz * dz <= (reach + 0.8) * (reach + 0.8)) {
             hitVendingMachine(vm, isFinisher ? 1.8 : 1.2, false);
           }
@@ -14263,16 +14778,16 @@
       const dcsM = mall.glassDisplayCases || [];
       for (let i = 0; i < dcsM.length; i++) {
         const dc = dcsM[i];
-        if (dc.broken || Math.abs(dc.y - (run.y + 1.1)) > 2.4) continue;
-        const nx = Math.max(dc.minX, Math.min(run.x, dc.maxX));
-        const nz = Math.max(dc.minZ, Math.min(run.z, dc.maxZ));
-        const dx = nx - run.x, dz = nz - run.z;
+        if (dc.broken || Math.abs(dc.y - (shooter.y + 1.1)) > 2.4) continue;
+        const nx = Math.max(dc.minX, Math.min(shooter.x, dc.maxX));
+        const nz = Math.max(dc.minZ, Math.min(shooter.z, dc.maxZ));
+        const dx = nx - shooter.x, dz = nz - shooter.z;
         if (dx * dx + dz * dz <= (reach + 0.6) * (reach + 0.6)) {
           damageGlassDisplayCase(dc, strikeDmg * 1.4, nx, dc.y, nz);
         }
       }
       meleeArcs.push({
-        x: run.x, y: run.y + 1.0, z: run.z,
+        x: shooter.x, y: shooter.y + 1.0, z: shooter.z,
         yaw: baseAng + (w.comboStep === 1 ? -0.18 : (w.comboStep === 2 ? 0.18 : 0)),
         reach, arcHalf, finisher: isFinisher,
         life: 0.16, maxLife: 0.16,
@@ -14358,7 +14873,7 @@
 
     const spawnP = (ang, life, extra = {}) => {
       const ox = extra.offsetX || 0, oz = extra.offsetZ || 0;
-      const startY = Math.max(run.y + 0.65, by);
+      const startY = Math.max(shooter.y + 0.65, by);
       projectiles.push({
         x: bx + ox, y: startY, baseY: startY, z: bz + oz,
         vx: Math.sin(ang) * (extra.speed || d.speed),
@@ -14402,8 +14917,8 @@
         const reachSq = reach * reach;
         for (let i = 0; i < zombies.length; i++) {
           const z = zombies[i];
-          if (z.hp <= 0 || Math.abs(z.y - run.y) > 2.8) continue;
-          const dx = z.x - run.x, dz = z.z - run.z;
+          if (z.hp <= 0 || Math.abs(z.y - shooter.y) > 2.8) continue;
+          const dx = z.x - shooter.x, dz = z.z - shooter.z;
           const dSq = dx * dx + dz * dz;
           if (dSq > reachSq || dSq < 1.6 * 1.6) continue;
           const angToZ = Math.atan2(dx, dz);
@@ -14421,8 +14936,8 @@
         // Horde Hoover vacuums & whirls Food Court tables, chairs & trash cans right through the air!
         for (let i = 0; i < physicsProps.length; i++) {
           const pr = physicsProps[i];
-          if (Math.abs(pr.y - pr.halfH - run.y) > 2.8) continue;
-          const dx = pr.x - run.x, dz = pr.z - run.z;
+          if (Math.abs(pr.y - pr.halfH - shooter.y) > 2.8) continue;
+          const dx = pr.x - shooter.x, dz = pr.z - shooter.z;
           const dSq = dx * dx + dz * dz;
           if (dSq > reachSq || dSq < 1.4 * 1.4) continue;
           const angToP = Math.atan2(dx, dz);
@@ -14715,6 +15230,18 @@
       case 'guns_goro':
         if (!isFirstEquip) run.goroExtraMult += (m - 1) * 0.06;
         break;
+    }
+    if (run && run.p2 && run.p2.active) {
+      const prevMax = run.p2.maxHp || run.maxHp;
+      run.p2.maxHp = run.maxHp;
+      if (!run.p2.downed && run.maxHp > prevMax) {
+        run.p2.hp = Math.min(run.p2.maxHp, run.p2.hp + (run.maxHp - prevMax));
+      }
+      const prevShMax = run.p2.shieldMax || 0;
+      run.p2.shieldMax = run.shieldMax || 0;
+      if (run.p2.shieldMax > prevShMax) {
+        run.p2.shield = Math.min(run.p2.shieldMax, (run.p2.shield || 0) + (run.p2.shieldMax - prevShMax));
+      }
     }
   }
 
@@ -15188,13 +15715,107 @@
       container.appendChild(btn);
     });
     syncDraftActionButtons();
+    const rp = document.getElementById('revivePromptWrap');
+    if (rp) rp.classList.add('hidden');
+    if (coopEnabled) {
+      draftTimerRemaining = COOP_CONFIG.choiceTimerSec;
+      lastDraftTickSec = COOP_CONFIG.choiceTimerSec;
+    } else {
+      draftTimerRemaining = 0;
+      lastDraftTickSec = 0;
+    }
+    syncCoopDraftTimerUI();
     document.getElementById('draftOverlay').classList.remove('hidden');
+  }
+
+  function syncCoopDraftTimerUI() {
+    const wrap = document.getElementById('draftCoopTimerWrap');
+    const badge = document.getElementById('draftCoopTimerBadge');
+    const fill = document.getElementById('draftCoopTimerFill');
+    if (!wrap) return;
+    if (!coopEnabled || gameState !== 'draft') {
+      wrap.classList.add('hidden');
+      wrap.classList.remove('coop-timer-urgent');
+      return;
+    }
+    wrap.classList.remove('hidden');
+    const rem = Math.max(0, draftTimerRemaining);
+    const pct = Math.max(0, Math.min(100, (rem / Math.max(1, COOP_CONFIG.choiceTimerSec)) * 100));
+    const secsDisp = Math.ceil(rem);
+    const isCrimson = rem < 5.0;
+    const isAmber = !isCrimson && rem < 10.0;
+    const barCol = isCrimson ? '#ff4757' : (isAmber ? '#ffcf33' : '#4cd137');
+    if (badge) {
+      badge.textContent = `${secsDisp}s`;
+      badge.style.backgroundColor = barCol;
+      badge.style.color = isCrimson ? '#ffffff' : '#14121d';
+    }
+    if (fill) {
+      fill.style.width = `${pct.toFixed(1)}%`;
+      fill.style.backgroundColor = barCol;
+    }
+    wrap.classList.toggle('coop-timer-urgent', isCrimson);
+  }
+
+  function autoPickCoopDraft() {
+    if (gameState !== 'draft' || !activeChoices || !activeChoices.length) return -1;
+    let bestIdx = 0;
+    let bestScore = -1e9;
+    for (let i = 0; i < activeChoices.length; i++) {
+      const c = activeChoices[i];
+      const rarMult = (RARITY[c.rarity] && RARITY[c.rarity].mult) ? RARITY[c.rarity].mult : 1.0;
+      let score = rarMult * 10;
+      if (c.kind === 'hackjob') {
+        score += 120; // Highest weight: HackJob evolutions!
+      } else if (c.kind === 'upgWeapon') {
+        score += 65;  // Strong preference for upgrading existing equipped weapons!
+      } else if (c.kind === 'upgItem') {
+        score += 52;  // Strong preference for upgrading existing equipped items!
+      } else if (c.kind === 'newWeapon') {
+        score += 36;
+      } else if (c.kind === 'newItem') {
+        score += 30;
+        // Bonus if this item is a needed HackJob catalyst for an equipped weapon
+        if (run && run.weapons.some(w => {
+          const rec = !w.evolved ? getHackjobForWeapon(w.baseId) : null;
+          return rec && rec.catalyst === c.itemId;
+        })) {
+          score += 18;
+        }
+      }
+      if (score > bestScore) {
+        bestScore = score;
+        bestIdx = i;
+      }
+    }
+    const chosen = activeChoices[bestIdx];
+    const label = chosen ? chosen.title.replace(/\s*\(Slot \d+\/\d+\)/, '') : 'UPGRADE';
+    selectDraft(bestIdx);
+    SFX.crate();
+    showBanner(`⏱ TIME UP! AUTO-PICKED: ${label.toUpperCase()}`, 2.2);
+    return bestIdx;
+  }
+
+  function tickCoopDraftTimer(dt) {
+    if (gameState !== 'draft' || !coopEnabled || !activeChoices || !activeChoices.length) return;
+    draftTimerRemaining = Math.max(0, draftTimerRemaining - dt);
+    const wholeSec = Math.ceil(draftTimerRemaining);
+    if (wholeSec < lastDraftTickSec && wholeSec > 0 && wholeSec <= 5) {
+      SFX.draftTick(wholeSec <= 3);
+    }
+    lastDraftTickSec = wholeSec;
+    syncCoopDraftTimerUI();
+    if (draftTimerRemaining <= 0) {
+      autoPickCoopDraft();
+    }
   }
 
   function selectDraft(idx) {
     const c = activeChoices[idx];
     if (!c) return;
     draftBanishMode = false;
+    draftTimerRemaining = 0;
+    lastDraftTickSec = 0;
     const m = RARITY[c.rarity].mult;
     if (c.kind === 'hackjob') {
       const rec = HACKJOBS.find(r => r.id === c.recipeId);
@@ -15229,10 +15850,11 @@
         applyItemStats(eq.id, m, false);
       }
     }
+    gameState = 'playing';
     document.getElementById('draftOverlay').classList.add('hidden');
+    syncCoopDraftTimerUI();
     refreshHudInventory();
     setPlayingCursorLocked(true);
-    gameState = 'playing';
   }
 
   function refreshHudInventory() {
@@ -15354,6 +15976,412 @@
     };
   }
 
+  const gp2PrevButtons = {};
+  function readGamepad2Snapshot() {
+    if (typeof navigator === 'undefined' || !navigator.getGamepads) return null;
+    const gps = navigator.getGamepads();
+    let gp = null;
+    let connectedFound = 0;
+    if (gps) {
+      for (let i = 0; i < gps.length; i++) {
+        if (gps[i] && gps[i].connected) {
+          connectedFound++;
+          if (connectedFound === 2) { gp = gps[i]; break; }
+        }
+      }
+      if (!gp && gps[1] && gps[1].connected) gp = gps[1];
+    }
+    if (!gp) return null;
+    const ax = gp.axes || [];
+    const btns = gp.buttons || [];
+    const dz = (v) => (Math.abs(v || 0) > 0.16 ? v : 0);
+    const held = (idx) => !!(btns[idx] && (btns[idx].pressed || btns[idx].value > 0.45));
+    const edge = (key, isDown) => {
+      const was = !!gp2PrevButtons[key];
+      gp2PrevButtons[key] = isDown;
+      return isDown && !was;
+    };
+    const a = held(0), b = held(1), x = held(2), y = held(3);
+    const lb = held(4), rb = held(5), rt = held(7), start = held(9);
+    return {
+      lsX: dz(ax[0]), lsY: dz(ax[1]),
+      rsX: dz(ax[2]), rsY: dz(ax[3]),
+      a, b, x, y, lb, rb, rt, start,
+      aPressed: edge('a', a),
+      bPressed: edge('b', b),
+      xPressed: edge('x', x),
+      yPressed: edge('y', y),
+      startPressed: edge('start', start)
+    };
+  }
+
+  function triggerP2Hop() {
+    if (!coopEnabled || !run || !run.p2 || !run.p2.active || gameState !== 'playing') return false;
+    const p2 = run.p2;
+    if (p2.downed || p2.mountedSegway) return false;
+    if (p2.grounded || p2.jumpsUsed < (run.extraJumps || 0)) {
+      const baseHop = 8.8 * (1 + (run.jumpBoost || 0));
+      p2.vy = p2.grounded ? baseHop : baseHop * 0.85;
+      if (!p2.grounded) p2.jumpsUsed++;
+      p2.grounded = false;
+      p2.airPeakY = Math.max(p2.airPeakY, p2.y);
+      SFX.jump();
+      return true;
+    }
+    return false;
+  }
+
+  function tickCoopPartner(dt, sfWins, gp2Now) {
+    if (!coopEnabled || !run || !run.p2 || !run.p2.active) return;
+    const p2 = run.p2;
+    if (p2.invuln > 0) p2.invuln = Math.max(0, p2.invuln - dt);
+    if (p2.auraFlash > 0) p2.auraFlash = Math.max(0, p2.auraFlash - dt * 3.2);
+    if (p2.armFlashes) {
+      for (const k of ['right', 'left', 'gut', 'lowerRight', 'lowerLeft']) {
+        if (p2.armFlashes[k].burst > 0) p2.armFlashes[k].burst = Math.max(0, p2.armFlashes[k].burst - dt * 15.0);
+      }
+    }
+
+    // Sync shared team maxHp/shieldMax
+    p2.maxHp = run.maxHp;
+    p2.shieldMax = run.shieldMax || 0;
+
+    if (!p2.downed) {
+      // HUNKY SUIT regen for P2
+      if (run.hunkyRegen > 0 && p2.hp > 0 && p2.hp < p2.maxHp) {
+        const gained = Math.min(p2.maxHp - p2.hp, run.hunkyRegen * dt);
+        p2.hp += gained;
+        p2.hunkyHealAccum = (p2.hunkyHealAccum || 0) + gained;
+        if (p2.hunkyHealAccum >= 2.0) {
+          p2.hunkyHealAccum -= 2.0;
+          addFloatText(p2.x, p2.y + 2.0, p2.z, '+2 HP', '#f472b6', false, 0.7);
+        }
+      }
+      // NanoTech shield regen for P2
+      if (p2.shieldMax > 0) {
+        if (p2.shieldRegenTimer > 0) {
+          p2.shieldRegenTimer = Math.max(0, p2.shieldRegenTimer - dt);
+        } else if ((p2.shield || 0) < p2.shieldMax) {
+          p2.shield = Math.min(p2.shieldMax, (p2.shield || 0) + (run.shieldRegenRate || NANOTECH_CONFIG.regenRate) * dt);
+        }
+      }
+    }
+
+    // P2 Inputs: Gamepad #2 + Keyboard Fallback (IJKL move, U/O turn, N/Space hop, H interact/revive, P slide, Y shoot-ahead)
+    let p2InX = 0, p2InZ = 0, p2Turn = 0, p2FireAhead = false, p2SlideHeld = false;
+    if (!p2.downed) {
+      if (gp2Now) {
+        p2InX += gp2Now.lsX;
+        p2InZ += gp2Now.lsY;
+        if (gp2Now.rsX !== 0) p2Turn -= gp2Now.rsX;
+        if (gp2Now.lb) p2Turn += 1.05;
+        if (gp2Now.rb) p2Turn -= 1.05;
+        if (gp2Now.rt) p2FireAhead = true;
+        if (gp2Now.b) p2SlideHeld = true;
+        if (gp2Now.aPressed) triggerP2Hop();
+        if (gp2Now.xPressed) handleP2InteractH();
+      }
+      if (keys['KeyI']) p2InZ -= 1;
+      if (keys['KeyK']) p2InZ += 1;
+      if (keys['KeyJ']) p2InX -= 1;
+      if (keys['KeyL']) p2InX += 1;
+      if (keys['KeyU']) p2Turn += 1;
+      if (keys['KeyO']) p2Turn -= 1;
+      if (keys['KeyP']) p2SlideHeld = true;
+      if (keys['KeyY']) p2FireAhead = true;
+    }
+
+    const p2Len = Math.hypot(p2InX, p2InZ);
+    if (p2Len > 1.0) { p2InX /= p2Len; p2InZ /= p2Len; }
+
+    // Move P2 relative to shared camera yaw so couch co-op controls feel 100% intuitive!
+    const sYaw = Math.sin(run.camYaw), cYaw = Math.cos(run.camYaw);
+    const fwdX = sYaw, fwdZ = cYaw;
+    const rightX = -cYaw, rightZ = sYaw;
+    const moveX = rightX * p2InX - fwdX * p2InZ;
+    const moveZ = rightZ * p2InX - fwdZ * p2InZ;
+
+    if (!p2.downed) {
+      if (p2Turn !== 0) {
+        p2.facingYaw = wrapAngle(p2.facingYaw + p2Turn * 2.8 * dt);
+      } else if (p2Len > 0.12 && !p2.mountedSegway) {
+        // Smoothly face movement direction when moving without explicit RS/U/O turn input
+        const desiredYaw = Math.atan2(moveX, moveZ);
+        const diff = wrapAngle(desiredYaw - p2.facingYaw);
+        p2.facingYaw = wrapAngle(p2.facingYaw + diff * Math.min(1, 10.5 * dt));
+      }
+    }
+    p2.aimYaw = p2.facingYaw;
+
+    const onSegway = !!p2.mountedSegway && !p2.downed;
+    p2.speedMult = onSegway ? SEGWAY_CONFIG.speedMult : 1.0;
+
+    if (p2.downed) {
+      p2.vx *= Math.max(0, 1 - 12 * dt);
+      p2.vz *= Math.max(0, 1 - 12 * dt);
+      p2.sliding = false;
+    } else if (onSegway) {
+      p2.sliding = false;
+      const seg = p2.mountedSegway;
+      const maxSpd = (run.speed + run.skaterBonus) * SEGWAY_CONFIG.speedMult;
+      const prevSpd = seg.speed || 0;
+      const speedRatio = Math.min(1, Math.abs(prevSpd) / Math.max(1, maxSpd));
+      const maxTurnRate = SEGWAY_CONFIG.turnRateLowSpeed +
+        (SEGWAY_CONFIG.turnRateHighSpeed - SEGWAY_CONFIG.turnRateLowSpeed) * Math.pow(speedRatio, 0.65);
+      seg.maxTurnRateCurrent = maxTurnRate;
+      let curFwdX = Math.sin(seg.yaw), curFwdZ = Math.cos(seg.yaw);
+      const fwdDot = p2Len > 0.05 ? (moveX * curFwdX + moveZ * curFwdZ) : 0;
+      let appliedTurnRate = 0;
+      if (p2Len > 0.05) {
+        const isRev = (prevSpd < -0.35 && fwdDot < -0.45);
+        const desiredYaw = isRev ? Math.atan2(-moveX, -moveZ) : Math.atan2(moveX, moveZ);
+        const yawErr = wrapAngle(desiredYaw - seg.yaw);
+        if (!(prevSpd > 0.5 && fwdDot < -0.82)) {
+          const maxStep = maxTurnRate * dt;
+          const dYaw = Math.max(-maxStep, Math.min(maxStep, yawErr));
+          seg.yaw = wrapAngle(seg.yaw + dYaw);
+          appliedTurnRate = dYaw / Math.max(0.0005, dt);
+        }
+      }
+      seg.turnRateCurrent = appliedTurnRate;
+      curFwdX = Math.sin(seg.yaw); curFwdZ = Math.cos(seg.yaw);
+      let nextSpd = prevSpd;
+      if (p2Len > 0.05) {
+        if (prevSpd > 0.35 && fwdDot < -0.45) nextSpd = Math.max(0, prevSpd - SEGWAY_CONFIG.brakeDecel * dt);
+        else if (prevSpd < -0.35 && fwdDot > 0.45) nextSpd = Math.min(0, prevSpd + SEGWAY_CONFIG.brakeDecel * dt);
+        else if (fwdDot >= -0.45) {
+          const targetSpd = maxSpd * Math.min(1, p2Len) * Math.max(0.75, Math.min(1.0, (fwdDot + 1.0) * 0.58));
+          nextSpd = nextSpd < targetSpd ? Math.min(targetSpd, nextSpd + SEGWAY_CONFIG.accel * dt) : Math.max(targetSpd, nextSpd - SEGWAY_CONFIG.coastDecel * dt);
+        } else {
+          nextSpd = Math.max(-maxSpd * SEGWAY_CONFIG.reverseMaxMult * Math.min(1, p2Len), nextSpd - SEGWAY_CONFIG.accel * 0.72 * dt);
+        }
+      } else {
+        const coastStep = SEGWAY_CONFIG.coastDecel * dt;
+        if (nextSpd > 0) nextSpd = Math.max(0, nextSpd - coastStep);
+        else if (nextSpd < 0) nextSpd = Math.min(0, nextSpd + coastStep);
+      }
+      seg.speed = nextSpd;
+      const curLat = p2.vx * curFwdZ - p2.vz * curFwdX;
+      const newLat = curLat * Math.max(0, 1.0 - SEGWAY_CONFIG.lateralGrip * dt);
+      p2.vx = curFwdX * nextSpd + curFwdZ * newLat;
+      p2.vz = curFwdZ * nextSpd - curFwdX * newLat;
+      if (p2Turn === 0) p2.facingYaw = seg.yaw;
+      const accelLong = (nextSpd - prevSpd) / Math.max(0.001, dt);
+      seg.leanPitch += (Math.max(-SEGWAY_CONFIG.leanMax, Math.min(SEGWAY_CONFIG.leanMax, accelLong * 0.02 + (nextSpd / Math.max(1, maxSpd)) * 0.14)) - seg.leanPitch) * Math.min(1, 9.5 * dt);
+      seg.leanRoll += (Math.max(-SEGWAY_CONFIG.leanMax, Math.min(SEGWAY_CONFIG.leanMax, -appliedTurnRate * (0.11 + 0.24 * speedRatio))) - seg.leanRoll) * Math.min(1, 10.0 * dt);
+      if (Math.abs(nextSpd) >= SEGWAY_CONFIG.ramMinSpeed && typeof blastPhysicsProps === 'function') {
+        blastPhysicsProps(p2.x + curFwdX * 0.9, p2.z + curFwdZ * 0.9, 2.2, Math.min(26, Math.abs(nextSpd) * 1.35), p2.y);
+      }
+    } else if (p2SlideHeld && !p2.sliding && p2Len > 0.1 && p2.slideTimer <= 0) {
+      p2.sliding = true;
+      p2.slideTimer = 0.52;
+      const burst = (run.speed + run.skaterBonus) * 1.68 * run.slideBoost;
+      p2.vx = moveX * burst;
+      p2.vz = moveZ * burst;
+    }
+
+    if (!p2.downed && !onSegway) {
+      if (p2.sliding) {
+        p2.slideTimer -= dt;
+        if (!p2SlideHeld || p2.slideTimer <= 0) p2.sliding = false;
+      } else {
+        if (p2.slideTimer > -0.3) p2.slideTimer -= dt;
+        const spd = run.speed + run.skaterBonus;
+        const acc = p2.grounded ? 16 : 7.5;
+        p2.vx += (moveX * spd - p2.vx) * Math.min(1, acc * dt);
+        p2.vz += (moveZ * spd - p2.vz) * Math.min(1, acc * dt);
+      }
+    }
+
+    const prevX = p2.x, prevZ = p2.z;
+    const wasGrounded = p2.grounded;
+    const prevVy = p2.vy;
+    p2.vy -= 28 * dt;
+    const nextY = p2.y + 0.5 * (prevVy + p2.vy) * dt;
+    p2.x += p2.vx * dt;
+    p2.z += p2.vz * dt;
+    const checkY = Math.max(p2.y, nextY);
+
+    // P2 Sliding OR Segway Ramming shatters intact storefront plate-glass windows!
+    const p2Spd = Math.hypot(p2.vx, p2.vz);
+    if (!p2.downed && checkY < 3.6 && sfWins.length > 0 && (p2.sliding || (onSegway && p2Spd >= SEGWAY_CONFIG.ramMinSpeed * 0.72))) {
+      const smashRad = onSegway ? 0.96 : 0.86;
+      const smashRadSq = smashRad * smashRad;
+      for (let wi = 0; wi < sfWins.length; wi++) {
+        const win = sfWins[wi];
+        if (win.broken) continue;
+        const nx = Math.max(win.minX, Math.min(p2.x, win.maxX));
+        const nz = Math.max(win.minZ, Math.min(p2.z, win.maxZ));
+        const dx = p2.x - nx, dz = p2.z - nz;
+        if (dx * dx + dz * dz <= smashRadSq) {
+          damageStorefrontWindow(win, win.hp + 10, nx, Math.max(1.1, checkY + 1.0), nz, 'player');
+        }
+      }
+    }
+
+    [p2.x, p2.z] = mall.resolveWalls(p2.x, p2.z, checkY, 0.55);
+
+    // Gentle Soft Leash (maxCoopDist = 26u): pulls P2 gently toward P1 if drifting too far apart!
+    if (!p2.downed && !run.p1Downed) {
+      const ldx = run.x - p2.x, ldz = run.z - p2.z;
+      const lDist = Math.hypot(ldx, ldz);
+      if (lDist > COOP_CONFIG.leashStartDist) {
+        const pullFrac = Math.min(1.0, (lDist - COOP_CONFIG.leashStartDist) / Math.max(1, COOP_CONFIG.maxCoopDist - COOP_CONFIG.leashStartDist));
+        const pullSpd = (3.5 + pullFrac * 16.0) * dt;
+        const inv = 1 / lDist;
+        let tx = p2.x + ldx * inv * pullSpd;
+        let tz = p2.z + ldz * inv * pullSpd;
+        if (lDist > COOP_CONFIG.maxCoopDist) {
+          tx = run.x - ldx * inv * COOP_CONFIG.maxCoopDist;
+          tz = run.z - ldz * inv * COOP_CONFIG.maxCoopDist;
+        }
+        [p2.x, p2.z] = mall.resolveWalls(tx, tz, checkY, 0.55);
+      }
+      if (Math.abs(p2.y - run.y) > FLOOR2_Y - 2.0 && lDist > 24.0) {
+        snapP2BesideP1(false);
+      }
+    }
+
+    if (onSegway && dt > 0.0005) {
+      const seg = p2.mountedSegway;
+      const actualVx = (p2.x - prevX) / dt;
+      const actualVz = (p2.z - prevZ) / dt;
+      const projSpd = actualVx * Math.sin(seg.yaw) + actualVz * Math.cos(seg.yaw);
+      if (Math.abs(projSpd) < Math.abs(seg.speed) * 0.72) {
+        seg.speed = projSpd; p2.vx = actualVx; p2.vz = actualVz;
+      }
+    } else if (!p2.downed && !onSegway && p2.grounded && p2Spd > 3.2) {
+      p2.dustTimer = (p2.dustTimer || 0) - dt;
+      if (p2.dustTimer <= 0) {
+        p2.dustTimer = p2.sliding ? 0.06 : 0.22;
+        spawnParticles(p2.x, p2.y + 0.08, p2.z, [0.76, 0.94, 1.0], p2.sliding ? 3 : 2, 2.6);
+      }
+    }
+    if (mall.isInsidePlayableMall(p2.x, p2.z, checkY, 0.05)) {
+      p2.lastValidX = p2.x;
+      p2.lastValidZ = p2.z;
+    }
+
+    if (!onSegway && p2.grounded && !p2.downed) {
+      const stepYaw = Math.hypot(p2.vx, p2.vz) > 0.25 ? Math.atan2(p2.vx, p2.vz) : p2.facingYaw;
+      checkEntityBloodySteps(p2, prevX, prevZ, stepYaw, true);
+    }
+
+    const [floorY, slopeX, slopeZ] = mall.sampleFloor(p2.x, p2.z, checkY);
+    p2.y = nextY;
+    const stickTol = onSegway ? 1.15 : 0.48;
+    const stickEsc = wasGrounded && prevVy <= 0 && (slopeX !== 0 || slopeZ !== 0) && p2.y > floorY && (p2.y - floorY) <= stickTol;
+    if (p2.y <= floorY || stickEsc) {
+      if (!wasGrounded && !stickEsc && !onSegway && !p2.downed) {
+        const drop = p2.airPeakY - floorY;
+        if (drop >= 3.8) {
+          const rawFall = Math.min(30, Math.round(12 + (drop - 3.8) * 1.9));
+          const red = Math.min(0.80, run.fallDmgRed || 0);
+          const fallDmg = Math.max(6, Math.min(30, Math.round(rawFall * (1 - red))));
+          p2.hp = Math.max(0, p2.hp - fallDmg);
+          SFX.thud();
+          spawnParticles(p2.x, floorY + 0.18, p2.z, [0.88, 0.84, 0.76], 10, 8.5);
+          addFloatText(p2.x, floorY + 1.85, p2.z, `-${fallDmg} FALL!`, '#ff5a26', true);
+        }
+      }
+      p2.y = floorY;
+      p2.vy = 0;
+      p2.grounded = true;
+      p2.jumpsUsed = 0;
+      p2.airPeakY = floorY;
+      if (!onSegway && p2.sliding && (slopeX !== 0 || slopeZ !== 0)) {
+        p2.vx += slopeX * 32 * dt;
+        p2.vz += slopeZ * 32 * dt;
+      }
+    } else {
+      p2.grounded = false;
+      p2.airPeakY = Math.max(wasGrounded ? checkY : p2.airPeakY, p2.y);
+    }
+
+    // P2 Mounted Segway sync & battery drain
+    if (p2.mountedSegway && !p2.downed) {
+      const seg = p2.mountedSegway;
+      seg.x = p2.x; seg.y = p2.y; seg.z = p2.z;
+      const sp = Math.hypot(p2.vx, p2.vz);
+      seg.wheelSpin += sp * dt * 2.8;
+      const isMoving = p2Len > 0.05 || sp > SEGWAY_CONFIG.moveSpeedThreshold;
+      const drainRate = isMoving ? SEGWAY_CONFIG.drainPerSecMoving : SEGWAY_CONFIG.drainPerSecIdle;
+      if (drainRate > 0) seg.charge = Math.max(0, seg.charge - drainRate * (run.segwayDrainMult || 1.0) * dt);
+      if (seg.charge <= 0) dismountSegway(true, p2);
+    } else {
+      p2.nearbySegway = findNearestSegway(p2.x, p2.y, p2.z, SEGWAY_CONFIG.mountRange, true);
+    }
+
+    // P2 Shared-Loadout 180° Auto-Fire (wields identical live copies of team's 2W/4I incl. HackJobs, Trikimbo & Guns Goro!)
+    if (!p2.downed) {
+      const resolveP2Shot = (w) => {
+        if (!w) return null;
+        if (p2FireAhead) return { yaw: p2.facingYaw, dist: null };
+        if (w.data.isAura) {
+          const ringRad = w.data.range * (w.data.size || 1.0) * w.sizeBonus * run.sizeMult;
+          return findNearestZombie(p2.x, p2.y, p2.z, ringRad) ? { yaw: p2.facingYaw, dist: null } : null;
+        }
+        if (!autoFire) return null;
+        const effRange = (w.data.range || 18) * (w.data.isMeleeArc ? ((w.data.size || 1) * w.sizeBonus * run.sizeMult) : 1.0);
+        const tgt = findAutoFireTarget(effRange, p2);
+        return tgt ? { yaw: tgt.yaw, dist: tgt.dist } : null;
+      };
+      if (!p2.weaponTimers) p2.weaponTimers = [0.08, 0.12];
+      for (let wi = 0; wi < run.weapons.length; wi++) {
+        const w = run.weapons[wi];
+        const armKey = wi === 0 ? 'right' : 'left';
+        p2.weaponTimers[wi] = (p2.weaponTimers[wi] !== undefined ? p2.weaponTimers[wi] : 0.08) - dt;
+        if (p2.weaponTimers[wi] <= 0) {
+          const shot = resolveP2Shot(w);
+          if (shot) {
+            run.hasFiredOnce = true;
+            p2.weaponTimers[wi] = Math.max(0.08, (w.data.cd * w.cdMult) / Math.max(0.25, run.atkSpd));
+            fireWeapon(w, armKey, 1.0, shot.yaw, shot.dist, p2);
+          }
+        }
+      }
+      const goroLv = getItemLevel('guns_goro');
+      const triLv = getItemLevel('guns_trikimbo');
+      if (goroLv >= 1) {
+        const [gRightW, gLeftW] = getGoroTargets();
+        const gMult = 1 + goroLv * 0.10 + (run.goroExtraMult || 0);
+        if (gRightW) {
+          p2.goroRightTimer = (p2.goroRightTimer || 0.1) - dt;
+          if (p2.goroRightTimer <= 0) {
+            const shot = resolveP2Shot(gRightW);
+            if (shot) {
+              p2.goroRightTimer = Math.max(0.08, (gRightW.data.cd * gRightW.cdMult) / Math.max(0.25, run.atkSpd));
+              fireWeapon(gRightW, 'lowerRight', gMult, shot.yaw, shot.dist, p2);
+            }
+          }
+        }
+        if (gLeftW) {
+          p2.goroLeftTimer = (p2.goroLeftTimer || 0.14) - dt;
+          if (p2.goroLeftTimer <= 0) {
+            const shot = resolveP2Shot(gLeftW);
+            if (shot) {
+              p2.goroLeftTimer = Math.max(0.08, (gLeftW.data.cd * gLeftW.cdMult) / Math.max(0.25, run.atkSpd));
+              fireWeapon(gLeftW, 'lowerLeft', gMult, shot.yaw, shot.dist, p2);
+            }
+          }
+        }
+      } else if (triLv >= 1) {
+        const triW = getTrikimboTarget();
+        if (triW) {
+          const tMult = 1 + triLv * 0.08 + (run.trikimboExtraMult || 0);
+          p2.trikimboTimer = (p2.trikimboTimer || 0.14) - dt;
+          if (p2.trikimboTimer <= 0) {
+            const shot = resolveP2Shot(triW);
+            if (shot) {
+              p2.trikimboTimer = Math.max(0.08, (triW.data.cd * triW.cdMult) / Math.max(0.25, run.atkSpd));
+              fireWeapon(triW, 'gut', tMult, shot.yaw, shot.dist, p2);
+            }
+          }
+        }
+      }
+    }
+  }
+
   function tickGame(dt) {
     run.elapsed += dt;
     if (run.invuln > 0) run.invuln -= dt;
@@ -15424,14 +16452,20 @@
     }
 
     // Q/E, ArrowLeft/ArrowRight & Full Web Gamepad API Polling (LS move, RS steer, RT shoot, A hop, B slide, X interact, LB/RB turn, Start pause!)
+    const gp2Now = readGamepad2Snapshot();
+    if (!coopEnabled && gp2Now && (gp2Now.startPressed || gp2Now.aPressed)) {
+      setCoopEnabled(true);
+    }
     let turnInput = 0;
     if (keys['KeyQ'] || keys['ArrowLeft']) turnInput += 1;
     if (keys['KeyE'] || keys['ArrowRight']) turnInput -= 1;
     let gpMoveX = 0, gpMoveZ = 0, gpFireHeld = false, gpSlideHeld = false;
     const gpNow = readGamepadSnapshot();
     if (gpNow) {
-      gpMoveX = gpNow.lsX;
-      gpMoveZ = gpNow.lsY;
+      if (gpNow.startPressed) {
+        pauseGame();
+        return;
+      }
       const gpSens = (meta && meta.settings && meta.settings.mouseSens) ? meta.settings.mouseSens : 1.0;
       if (gpNow.rsX !== 0) turnInput -= gpNow.rsX * gpSens;
       if (gpNow.lb) turnInput += 1.05;
@@ -15442,13 +16476,13 @@
           Math.min(CAMERA_CONFIG.pitchOffsetMax, (run.camPitchOffset || 0) + gpNow.rsY * 1.4 * gpSens * dt)
         );
       }
-      if (gpNow.rt) gpFireHeld = true;
-      if (gpNow.b) gpSlideHeld = true;
-      if (gpNow.aPressed) triggerHop();
-      if (gpNow.xPressed) handleInteractF();
-      if (gpNow.startPressed) {
-        pauseGame();
-        return;
+      if (!run.p1Downed) {
+        gpMoveX = gpNow.lsX;
+        gpMoveZ = gpNow.lsY;
+        if (gpNow.rt) gpFireHeld = true;
+        if (gpNow.b) gpSlideHeld = true;
+        if (gpNow.aPressed) triggerHop();
+        if (gpNow.xPressed) handleInteractF();
       }
     }
     if (turnInput !== 0) {
@@ -15457,12 +16491,14 @@
     run.camYaw = run.facingYaw;
     run.aimYaw = run.facingYaw;
 
-    // Movement Input (WASD / Left Stick moves relative to camera facing direction!)
-    let inX = gpMoveX, inZ = gpMoveZ;
-    if (keys['KeyW']) inZ -= 1;
-    if (keys['KeyS']) inZ += 1;
-    if (keys['KeyA']) inX -= 1;
-    if (keys['KeyD']) inX += 1;
+    // Movement Input (WASD / Left Stick moves relative to camera facing direction — zeroed while P1 is downed in Co-op!)
+    let inX = run.p1Downed ? 0 : gpMoveX, inZ = run.p1Downed ? 0 : gpMoveZ;
+    if (!run.p1Downed) {
+      if (keys['KeyW']) inZ -= 1;
+      if (keys['KeyS']) inZ += 1;
+      if (keys['KeyA']) inX -= 1;
+      if (keys['KeyD']) inX += 1;
+    }
     const inLen = Math.hypot(inX, inZ);
     if (inLen > 1.0) { inX /= inLen; inZ /= inLen; }
 
@@ -15474,15 +16510,15 @@
 
     // Skater Tina momentum passive
     if (run.char.id === 'tina') {
-      if (inLen > 0.1 || run.sliding) run.skaterBonus = Math.min(9.5, run.skaterBonus + dt * 1.6);
+      if (!run.p1Downed && (inLen > 0.1 || run.sliding)) run.skaterBonus = Math.min(9.5, run.skaterBonus + dt * 1.6);
       else run.skaterBonus = Math.max(0, run.skaterBonus - dt * 3.2);
     }
 
-    const onSegway = !!run.mountedSegway;
+    const onSegway = !!run.mountedSegway && !run.p1Downed;
     run.speedMult = onSegway ? SEGWAY_CONFIG.speedMult : 1.0;
 
-    // Escalator Slide (Shift / Ctrl / Gamepad B — disabled while mounted on a Mall Cop Segway!)
-    const wantSlide = !onSegway && (keys['ShiftLeft'] || keys['ShiftRight'] || keys['ControlLeft'] || keys['ControlRight'] || gpSlideHeld);
+    // Escalator Slide (Shift / Ctrl / Gamepad B — disabled while mounted on a Mall Cop Segway or Downed!)
+    const wantSlide = !run.p1Downed && !onSegway && (keys['ShiftLeft'] || keys['ShiftRight'] || keys['ControlLeft'] || keys['ControlRight'] || gpSlideHeld);
     if (onSegway) {
       run.sliding = false;
       const seg = run.mountedSegway;
@@ -15660,6 +16696,9 @@
           cr.slammedShut = true;
           cr.doorOpen = false;
           if (cr.doorWallRef) cr.doorWallRef.disabled = false;
+          if (coopEnabled && run.p2 && run.p2.active && run.p2.z >= cr.exitThresholdZ - 0.5) {
+            snapP2BesideP1(false);
+          }
           SFX.patrolDoorSlam();
           run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.24));
           showBanner('PATROL DOOR LOCKED — SURVIVE THE SHIFT!', 2.0);
@@ -15670,7 +16709,7 @@
     }
 
     // Player bloody footprints (4-6 fading crimson steps after walking on foot through a wet blood puddle!)
-    if (!onSegway && run.grounded) {
+    if (!onSegway && run.grounded && !run.p1Downed) {
       const stepYaw = Math.hypot(run.vx, run.vz) > 0.25 ? Math.atan2(run.vx, run.vz) : run.facingYaw;
       checkEntityBloodySteps(run, prevPlayerX, prevPlayerZ, stepYaw, true);
     }
@@ -15680,7 +16719,7 @@
     const stickTol = onSegway ? 1.15 : 0.48;
     const stickEscalator = wasGrounded && prevVy <= 0 && (slopeX !== 0 || slopeZ !== 0) && run.y > floorY && (run.y - floorY) <= stickTol;
     if (run.y <= floorY || stickEscalator) {
-      if (!wasGrounded && !stickEscalator && !onSegway) {
+      if (!wasGrounded && !stickEscalator && !onSegway && !run.p1Downed) {
         const drop = run.airPeakY - floorY;
         if (drop >= 3.8) {
           // 14.5u 2F->1F drop: strictly capped at 30 HP (never instant-kill!)
@@ -15712,7 +16751,7 @@
 
     // Mounted Mall Cop Segway sync, battery drain (ONLY while mounted & moving), rolling hum & 0% auto-dismount!
     const riderHorizSpd = Math.hypot(run.vx, run.vz);
-    if (run.mountedSegway) {
+    if (run.mountedSegway && !run.p1Downed) {
       const seg = run.mountedSegway;
       seg.x = run.x;
       seg.y = run.y;
@@ -15726,7 +16765,7 @@
       const maxSpd = Math.max(1, (run.speed + run.skaterBonus) * SEGWAY_CONFIG.speedMult);
       SFX.updateSegwayHum(true, isMoving ? (riderHorizSpd / maxSpd) : 0);
       if (seg.charge <= 0) {
-        dismountSegway(true);
+        dismountSegway(true, run);
       } else if (seg.charge <= SEGWAY_CONFIG.lowBatteryPct) {
         run.segwayLowBeepTimer -= dt;
         if (run.segwayLowBeepTimer <= 0) {
@@ -15735,7 +16774,7 @@
         }
       }
     } else {
-      SFX.updateSegwayHum(false, 0);
+      if (!(run.p2 && run.p2.mountedSegway)) SFX.updateSegwayHum(false, 0);
       run.nearbySegway = findNearestSegway(run.x, run.y, run.z, SEGWAY_CONFIG.mountRange, true);
     }
 
@@ -15747,12 +16786,20 @@
     run.aimZ = run.z + Math.cos(run.facingYaw) * 10.5;
     lastArrowAiming = false;
 
-    // Smoothly update locked 3rd-person camera, rock-steady below-2F boom, Segway zoom-out & store/escalator sightline cutaway!
+    // Local 2P Couch Co-op Partner Tick (strict support role, shared 2W/4I auto-fire, soft leash!)
+    if (coopEnabled && run.p2 && run.p2.active) {
+      tickCoopPartner(dt, sfWins, gp2Now);
+    }
+
+    // Smoothly update locked 3rd-person camera (or dynamic midpoint Co-op camera), rock-steady below-2F boom, Segway zoom-out & store/escalator sightline cutaway!
     updateDynamicCamera(dt, false);
 
-    // Check Anchor Risk Shrines!
+    // Check Anchor Risk Shrines (either living player!)
     for (const sh of mall.shrines) {
-      if (!sh.triggered && run.y < 2.0 && Math.hypot(run.x - sh.x, run.z - sh.z) < 3.4) {
+      if (sh.triggered) continue;
+      const p1Hit = !run.p1Downed && run.y < 2.0 && Math.hypot(run.x - sh.x, run.z - sh.z) < 3.4;
+      const p2Hit = coopEnabled && run.p2 && run.p2.active && !run.p2.downed && run.p2.y < 2.0 && Math.hypot(run.p2.x - sh.x, run.p2.z - sh.z) < 3.4;
+      if (p1Hit || p2Hit) {
         triggerRiskShrine(sh);
       }
     }
@@ -15800,20 +16847,22 @@
       }
     }
 
-    // Refresh Flow Field ~4.5 Hz
+    // Refresh Flow Field ~4.5 Hz (anchored on living host, or living P2 if P1 is downed!)
     run.flowTimer -= dt;
     if (run.flowTimer <= 0) {
       run.flowTimer = 0.22;
-      mall.rebuildFlow(run.x, run.y, run.z);
+      const flowAnchor = (run.p1Downed && coopEnabled && run.p2 && run.p2.active && !run.p2.downed) ? run.p2 : run;
+      mall.rebuildFlow(flowAnchor.x, flowAnchor.y, flowAnchor.z);
     }
 
-    // Escalating Romero Horde Spawner (open doors flood zombies straight in from the sunlit daytime parking lots; 25%->55% spawn on Floor 2!)
+    // Escalating Romero Horde Spawner (+35% spawn rate in 2P Co-op!)
     const mins = run.elapsed / 60;
     const breachCnt = run.doorsBreached;
     const pacingSpawn = getPacingMetrics(run.elapsed);
     const tierHordeMult = pacingSpawn.tierHordeMult || 1.0;
-    const cap = Math.min(1040, Math.round((58 + mins * 115 + breachCnt * 95) * ROMERO_ZOMBIE_CONFIG.hordeCapMult * tierHordeMult));
-    const rate = (6.5 + mins * 11) * (1 + breachCnt * 0.45) * ROMERO_ZOMBIE_CONFIG.spawnRateMult * tierHordeMult;
+    const coopSpawnMult = coopEnabled ? COOP_CONFIG.hordeSpawnMult : 1.0;
+    const cap = Math.min(1150, Math.round((58 + mins * 115 + breachCnt * 95) * ROMERO_ZOMBIE_CONFIG.hordeCapMult * tierHordeMult * (coopEnabled ? 1.25 : 1.0)));
+    const rate = (6.5 + mins * 11) * (1 + breachCnt * 0.45) * ROMERO_ZOMBIE_CONFIG.spawnRateMult * tierHordeMult * coopSpawnMult;
     const f2WaveShare = (run.y >= FLOOR2_THRESH) ? 0.55 : 0.25;
     if (zombies.length < cap) {
       run.spawnAccum += rate * dt;
@@ -15954,13 +17003,26 @@
       }
 
       const prevZX = z.x, prevZZ = z.z;
-      const dx = run.x - z.x, dz = run.z - z.z;
+      let targetActor = run;
+      if (coopEnabled && run.p2 && run.p2.active) {
+        const p1Alive = !run.p1Downed;
+        const p2Alive = !run.p2.downed;
+        if (!p1Alive && p2Alive) {
+          targetActor = run.p2;
+        } else if (p1Alive && p2Alive) {
+          const d1Sq = (run.x - z.x) * (run.x - z.x) + (run.z - z.z) * (run.z - z.z);
+          const d2Sq = (run.p2.x - z.x) * (run.p2.x - z.x) + (run.p2.z - z.z) * (run.p2.z - z.z);
+          if (d2Sq < d1Sq) targetActor = run.p2;
+        }
+      }
+      const dx = targetActor.x - z.x, dz = targetActor.z - z.z;
       const dist = Math.hypot(dx, dz);
+      const targetOn2F = targetActor.y >= FLOOR2_THRESH;
       const zOn2F = z.y >= FLOOR2_THRESH;
       const zOnEscalator = z.stumbleTimer <= 0 && z.y > 0.95 && z.y < FLOOR2_Y - 0.35;
       let mx = 0, mz = 0;
 
-      if (playerOn2F && !zOn2F) {
+      if (targetOn2F && !zOn2F) {
         let bestE = mall.escalatorBases[0], bestD = 1e9;
         for (const eb of mall.escalatorBases) {
           const d = Math.hypot(eb.x - z.x, eb.z - z.z);
@@ -15974,10 +17036,10 @@
           if (fx || fz) { mx = fx; mz = fz; }
           else { const tx = bestE.x - z.x, tz = bestE.z - z.z, tl = Math.hypot(tx, tz) || 1; mx = tx / tl; mz = tz / tl; }
         }
-      } else if (!playerOn2F && zOn2F) {
+      } else if (!targetOn2F && zOn2F) {
         const playerAtriumSide = dist < 28.0 && (dx * (-z.x) + dz * (-z.z)) > 0;
         const nearOverlook = dist < 24.0 || playerAtriumSide;
-        if (!z.isBoss && z.railingDiver && run.y < 2.2 && z.y >= FLOOR2_Y - 0.8 && nearOverlook) {
+        if (!z.isBoss && z.railingDiver && targetActor.y < 2.2 && z.y >= FLOOR2_Y - 0.8 && nearOverlook) {
           mx = dist > 0.01 ? dx / dist : 0;
           mz = dist > 0.01 ? dz / dist : 0;
         } else {
@@ -15991,24 +17053,24 @@
           const tl = Math.hypot(tx, tz) || 1;
           mx = tx / tl; mz = tz / tl;
         }
-      } else if (playerOn2F && zOn2F) {
+      } else if (targetOn2F && zOn2F) {
         const wellEdge = mall.wellHalf + 0.5;
         const mezMid = (mall.wellHalf + mall.mezOuter) * 0.5;
-        const bothInAtrium = Math.abs(z.x) <= mall.mezOuter + 2 && Math.abs(z.z) <= mall.mezOuter + 2 && Math.abs(run.x) <= mall.mezOuter + 2 && Math.abs(run.z) <= mall.mezOuter + 2;
-        if (bothInAtrium && Math.sign(z.x) !== Math.sign(run.x) && Math.abs(z.z) < wellEdge && Math.abs(run.z) < wellEdge) {
+        const bothInAtrium = Math.abs(z.x) <= mall.mezOuter + 2 && Math.abs(z.z) <= mall.mezOuter + 2 && Math.abs(targetActor.x) <= mall.mezOuter + 2 && Math.abs(targetActor.z) <= mall.mezOuter + 2;
+        if (bothInAtrium && Math.sign(z.x) !== Math.sign(targetActor.x) && Math.abs(z.z) < wellEdge && Math.abs(targetActor.z) < wellEdge) {
           const sideZ = z.z >= 0 ? mezMid : -mezMid;
-          const tx = run.x - z.x, tz = sideZ - z.z, tl = Math.hypot(tx, tz) || 1;
+          const tx = targetActor.x - z.x, tz = sideZ - z.z, tl = Math.hypot(tx, tz) || 1;
           mx = tx / tl; mz = tz / tl;
-        } else if (bothInAtrium && Math.sign(z.z) !== Math.sign(run.z) && Math.abs(z.x) < wellEdge && Math.abs(run.x) < wellEdge) {
+        } else if (bothInAtrium && Math.sign(z.z) !== Math.sign(targetActor.z) && Math.abs(z.x) < wellEdge && Math.abs(targetActor.x) < wellEdge) {
           const sideX = z.x >= 0 ? mezMid : -mezMid;
-          const tx = sideX - z.x, tz = run.z - z.z, tl = Math.hypot(tx, tz) || 1;
+          const tx = sideX - z.x, tz = targetActor.z - z.z, tl = Math.hypot(tx, tz) || 1;
           mx = tx / tl; mz = tz / tl;
         } else {
           mx = dist > 0.01 ? dx / dist : 0;
           mz = dist > 0.01 ? dz / dist : 0;
         }
       } else {
-        if (dist < 7.2) {
+        if (dist < 7.2 || targetActor !== run) {
           mx = dist > 0.01 ? dx / dist : 0;
           mz = dist > 0.01 ? dz / dist : 0;
         } else {
@@ -16148,18 +17210,28 @@
       if (z.segwayRamCd > 0) z.segwayRamCd = Math.max(0, z.segwayRamCd - dt);
       if (z.segwayRamGrace > 0) z.segwayRamGrace = Math.max(0, z.segwayRamGrace - dt);
 
-      // Mall Cop Segway Ramming: riding at speed into a zombie knocks it back + small damage (0.6s per-zombie cd; never kills bosses outright; no ram self-damage)
+      // Mall Cop Segway Ramming (P1 OR P2 riding at speed knocks zombie back + small damage!)
       let rammedThisTick = false;
-      if (run.mountedSegway && riderHorizSpd >= SEGWAY_CONFIG.ramMinSpeed && (!z.segwayRamCd || z.segwayRamCd <= 0)) {
-        const ramDx = z.x - run.x, ramDz = z.z - run.z;
+      const ramRiders = [];
+      if (run.mountedSegway && !run.p1Downed && riderHorizSpd >= SEGWAY_CONFIG.ramMinSpeed) {
+        ramRiders.push({ actor: run, spd: riderHorizSpd });
+      }
+      if (coopEnabled && run.p2 && run.p2.active && !run.p2.downed && run.p2.mountedSegway) {
+        const p2SpdRam = Math.hypot(run.p2.vx, run.p2.vz);
+        if (p2SpdRam >= SEGWAY_CONFIG.ramMinSpeed) ramRiders.push({ actor: run.p2, spd: p2SpdRam });
+      }
+      for (let ri = 0; ri < ramRiders.length && !rammedThisTick && (!z.segwayRamCd || z.segwayRamCd <= 0); ri++) {
+        const rider = ramRiders[ri].actor;
+        const rSpd = ramRiders[ri].spd;
+        const ramDx = z.x - rider.x, ramDz = z.z - rider.z;
         const ramDist = Math.hypot(ramDx, ramDz);
-        if (ramDist < z.rad + 0.56 + SEGWAY_CONFIG.ramRangeBonus && Math.abs(run.y - z.y) < z.scale * 1.45) {
-          const dotFwd = ramDist > 0.01 ? ((ramDx * run.vx + ramDz * run.vz) / (ramDist * riderHorizSpd)) : 1.0;
+        if (ramDist < z.rad + 0.56 + SEGWAY_CONFIG.ramRangeBonus && Math.abs(rider.y - z.y) < z.scale * 1.45) {
+          const dotFwd = ramDist > 0.01 ? ((ramDx * rider.vx + ramDz * rider.vz) / (ramDist * rSpd)) : 1.0;
           if (dotFwd > -0.15) {
             rammedThisTick = true;
             z.segwayRamCd = SEGWAY_CONFIG.ramCooldownPerZombie;
             z.segwayRamGrace = 0.30;
-            const vxN = run.vx / riderHorizSpd, vzN = run.vz / riderHorizSpd;
+            const vxN = rider.vx / rSpd, vzN = rider.vz / rSpd;
             const axN = ramDist > 0.01 ? ramDx / ramDist : vxN;
             const azN = ramDist > 0.01 ? ramDz / ramDist : vzN;
             const kxDir = vxN * 0.55 + axN * 0.45;
@@ -16188,13 +17260,14 @@
             spawnParticles(z.x, z.y + 0.85, z.z, [1.0, 0.86, 0.28], 6, 8.5);
             addFloatText(z.x, z.y + z.scale * 1.9, z.z, 'RAM!', '#fbbf24', false, 0.55);
             run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.14));
-            if (z.hp <= 0) { zombies.splice(i, 1); continue; }
           }
         }
       }
+      if (z.hp <= 0) { zombies.splice(i, 1); continue; }
 
-      // Contact damage (vertical check allows jumping over heads & standing safely on Floor 2; player still takes zombie damage normally while mounted!)
-      if (!rammedThisTick && !(z.segwayRamGrace > 0) && dist < z.rad + 0.56 && Math.abs(run.y - z.y) < z.scale * 1.45 && (run.y - z.y) < z.scale * 1.35 && run.invuln <= 0) {
+      // Contact damage for living P1 (vertical check allows jumping over heads & standing safely on Floor 2)
+      const dx1 = run.x - z.x, dz1 = run.z - z.z, dist1 = Math.hypot(dx1, dz1);
+      if (!run.p1Downed && !rammedThisTick && !(z.segwayRamGrace > 0) && dist1 < z.rad + 0.56 && Math.abs(run.y - z.y) < z.scale * 1.45 && (run.y - z.y) < z.scale * 1.35 && run.invuln <= 0) {
         let incoming = z.dmg * (1 - Math.min(0.75, run.armor));
         // NanoTech regenerating energy shield absorbs damage first!
         if (run.shieldMax > 0) {
@@ -16210,13 +17283,13 @@
         if (incoming > 0) run.hp = Math.max(0, run.hp - incoming);
         run.invuln = 0.44;
         run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, run.shake + 0.34);
-        const pd = dist || 1;
-        run.vx += (dx / pd) * 7.5;
-        run.vz += (dz / pd) * 7.5;
+        const pd = dist1 || 1;
+        run.vx += (dx1 / pd) * 7.5;
+        run.vz += (dz1 / pd) * 7.5;
         SFX.hurt();
         if (run.char.id === 'tina') run.skaterBonus *= 0.5;
         if (run.thorns > 0) {
-          damageZombie(z, run.thorns, -(dx / pd) * 9, -(dz / pd) * 9, false);
+          damageZombie(z, run.thorns, -(dx1 / pd) * 9, -(dz1 / pd) * 9, false);
           if (getItemLevel('nanotech') >= 1) {
             spawnParticles(z.x, z.y + 1.0, z.z, [0.35, 0.94, 1.0], 7, 10);
           }
@@ -16226,12 +17299,40 @@
           run.auraFlash = 1.0;
         }
       }
+
+      // Contact damage for living P2 Support Partner in 2P Co-op!
+      if (coopEnabled && run.p2 && run.p2.active && !run.p2.downed && !rammedThisTick && !(z.segwayRamGrace > 0) && run.p2.invuln <= 0) {
+        const p2 = run.p2;
+        const dx2 = p2.x - z.x, dz2 = p2.z - z.z, dist2 = Math.hypot(dx2, dz2);
+        if (dist2 < z.rad + 0.56 && Math.abs(p2.y - z.y) < z.scale * 1.45 && (p2.y - z.y) < z.scale * 1.35) {
+          let incoming = z.dmg * (1 - Math.min(0.75, run.armor));
+          if (p2.shieldMax > 0) {
+            p2.shieldRegenTimer = run.shieldRegenDelay || NANOTECH_CONFIG.regenDelay;
+            if ((p2.shield || 0) > 0) {
+              const absorbed = Math.min(p2.shield, incoming);
+              p2.shield -= absorbed;
+              incoming -= absorbed;
+              spawnParticles(p2.x, p2.y + 1.1, p2.z, [0.22, 0.88, 1.0], 8, 9);
+              if (absorbed >= 1) addFloatText(p2.x, p2.y + 2.0, p2.z, `-${Math.round(absorbed)} SHD`, '#38bdf8', false);
+            }
+          }
+          if (incoming > 0) p2.hp = Math.max(0, p2.hp - incoming);
+          p2.invuln = 0.44;
+          const pd2 = dist2 || 1;
+          p2.vx += (dx2 / pd2) * 7.5;
+          p2.vz += (dz2 / pd2) * 7.5;
+          SFX.hurt();
+          if (run.thorns > 0) {
+            damageZombie(z, run.thorns, -(dx2 / pd2) * 9, -(dz2 / pd2) * 9, false);
+          }
+        }
+      }
     }
 
-    // Weapons Tick (CLEAN EFFORTLESS AUTO-FIRE in 180° forward cone + LMB / RT fires straight ahead to smash glass & shutters!)
-    const shootAheadHeld = mouseLeftDown || gpFireHeld;
+    // Weapons Tick (CLEAN EFFORTLESS AUTO-FIRE in 180° forward cone + LMB / RT fires straight ahead to smash glass & shutters — disabled while P1 downed!)
+    const shootAheadHeld = !run.p1Downed && (mouseLeftDown || gpFireHeld);
     const resolveFireForWeapon = (w) => {
-      if (!w) return null;
+      if (!w || run.p1Downed) return null;
       if (shootAheadHeld) {
         return { yaw: run.facingYaw, dist: null };
       }
@@ -16241,7 +17342,7 @@
       }
       if (!autoFire) return null;
       const effRange = (w.data.range || 18) * (w.data.isMeleeArc ? ((w.data.size || 1) * w.sizeBonus * run.sizeMult) : 1.0);
-      const tgt = findAutoFireTarget(effRange);
+      const tgt = findAutoFireTarget(effRange, run);
       return tgt ? { yaw: tgt.yaw, dist: tgt.dist } : null;
     };
 
@@ -16621,15 +17722,25 @@
       if (lightningArcs[i].life <= 0) lightningArcs.splice(i, 1);
     }
 
-    // Spinning Gold XP Coins Tick (pop-out arc + bounce on mall floor + magnet-zip + coin-clink SFX!)
+    // Spinning Gold XP Coins Tick (pop-out arc + bounce + magnet-zip to nearest living player; feeds shared team XP!)
     const magSq = run.pickupRad * run.pickupRad;
+    const p2AliveCoin = !!(coopEnabled && run.p2 && run.p2.active && !run.p2.downed);
     for (let i = xpCoins.length - 1; i >= 0; i--) {
       const g = xpCoins[i];
       g.spin = (g.spin || 0) + dt * 5.2;
-      const dx = run.x - g.x, dy = (run.y + 0.9) - g.y, dz = run.z - g.z;
-      const dSq = dx * dx + dy * dy + dz * dz;
+      let collector = run;
+      let dx = run.x - g.x, dy = (run.y + 0.9) - g.y, dz = run.z - g.z;
+      let dSq = run.p1Downed ? Infinity : (dx * dx + dy * dy + dz * dz);
+      if (p2AliveCoin) {
+        const dx2 = run.p2.x - g.x, dy2 = (run.p2.y + 0.9) - g.y, dz2 = run.p2.z - g.z;
+        const dSq2 = dx2 * dx2 + dy2 * dy2 + dz2 * dz2;
+        if (dSq2 < dSq) {
+          collector = run.p2;
+          dx = dx2; dy = dy2; dz = dz2; dSq = dSq2;
+        }
+      }
       if (dSq < magSq) g.mag = true;
-      if (g.mag) {
+      if (g.mag && Number.isFinite(dSq)) {
         const d = Math.sqrt(dSq) || 1;
         g.x += (dx / d) * 30 * dt;
         g.y += (dy / d) * 30 * dt;
@@ -16672,10 +17783,12 @@
       }
     }
 
-    // Store Chests (mostly instant slot-free Small Stackable Pickups, rare draft!), 2F Kiosk Chests & Miniboss/Breach 3-Choice Crates!
+    // Store Chests, 2F Kiosk Chests & Miniboss/Breach 3-Choice Crates (P2 can open; 3-choice draft ALWAYS opens strictly for P1 Host!)
     for (const c of crates) {
       if (c.opened) continue;
-      if (Math.abs(run.y - c.y) < 2.2 && Math.hypot(run.x - c.x, run.z - c.z) < 2.3) {
+      const p1Opens = !run.p1Downed && Math.abs(run.y - c.y) < 2.2 && Math.hypot(run.x - c.x, run.z - c.z) < 2.3;
+      const p2Opens = p2AliveCoin && Math.abs(run.p2.y - c.y) < 2.2 && Math.hypot(run.p2.x - c.x, run.p2.z - c.z) < 2.3;
+      if (p1Opens || p2Opens) {
         c.opened = true;
         run.cratesOpened++;
         SFX.crate();
@@ -16706,49 +17819,59 @@
       }
     }
 
-    // Finite Food Court Healing Pickups sitting neatly on vendor counters (ONLY consumed when HP < MaxHP; permanently gone ACROSS ALL STAGES once eaten!)
+    // Finite Food Court Healing Pickups (P1 and P2 heal SEPARATELY, decrementing shared foodMealsRemaining!)
+    const tryEatFoodMeal = (actor, f, tag) => {
+      if (actor.hp < actor.maxHp) {
+        f.eaten = true;
+        const prevHp = actor.hp;
+        const louHealMult = (run.char && run.char.id === 'lou') ? 1.40 : 1.0;
+        actor.hp = Math.min(actor.maxHp, actor.hp + Math.round(f.heal * louHealMult));
+        const gained = Math.max(1, Math.round(actor.hp - prevHp));
+        run.foodEaten = (run.foodEaten || 0) + 1;
+        if ((run.stageIndex || 1) === 1) run.stage1FoodEaten = (run.stage1FoodEaten || 0) + 1;
+        run.foodMealsRemaining = Math.max(0, (run.foodMealsRemaining || 0) - 1);
+        SFX.chomp();
+        addFloatText(f.x, f.y + f.trayY + 0.85, f.z, `${tag}+${gained} HP`, tag ? '#25ccf7' : '#a3e635', true);
+        spawnParticles(f.x, f.y + f.trayY + 0.35, f.z, [0.92, 0.72, 0.32], 10, 7.5);
+        spawnParticles(f.x, f.y + f.trayY + 0.45, f.z, [0.48, 0.98, 0.42], 8, 8.5);
+        return true;
+      } else if (f.fullHpHintCd <= 0) {
+        f.fullHpHintCd = 1.4;
+        addFloatText(f.x, f.y + f.trayY + 0.85, f.z, 'FULL HP', '#cbd5e1', false);
+      }
+      return false;
+    };
     for (const f of mall.foodPickups) {
       if (f.eaten) continue;
       if (f.fullHpHintCd > 0) f.fullHpHintCd -= dt;
-      if (Math.abs(run.y - f.y) < 1.8 && Math.hypot(run.x - f.x, run.z - f.z) < 2.25) {
-        if (run.hp < run.maxHp) {
-          f.eaten = true;
-          const prevHp = run.hp;
-          const louHealMult = (run.char && run.char.id === 'lou') ? 1.40 : 1.0; // Mop-Bucket Lou: +40% Food Court healing!
-          run.hp = Math.min(run.maxHp, run.hp + Math.round(f.heal * louHealMult));
-          const gained = Math.max(1, Math.round(run.hp - prevHp));
-          run.foodEaten = (run.foodEaten || 0) + 1;
-          if ((run.stageIndex || 1) === 1) run.stage1FoodEaten = (run.stage1FoodEaten || 0) + 1;
-          run.foodMealsRemaining = Math.max(0, (run.foodMealsRemaining || 0) - 1);
-          SFX.chomp();
-          addFloatText(f.x, f.y + f.trayY + 0.85, f.z, `+${gained} HP`, '#a3e635', true);
-          spawnParticles(f.x, f.y + f.trayY + 0.35, f.z, [0.92, 0.72, 0.32], 10, 7.5);
-          spawnParticles(f.x, f.y + f.trayY + 0.45, f.z, [0.48, 0.98, 0.42], 8, 8.5);
-        } else if (f.fullHpHintCd <= 0) {
-          f.fullHpHintCd = 1.4;
-          addFloatText(f.x, f.y + f.trayY + 0.85, f.z, 'FULL HP', '#cbd5e1', false);
-        }
+      if (!run.p1Downed && Math.abs(run.y - f.y) < 1.8 && Math.hypot(run.x - f.x, run.z - f.z) < 2.25) {
+        if (tryEatFoodMeal(run, f, '')) continue;
+      }
+      if (!f.eaten && p2AliveCoin && Math.abs(run.p2.y - f.y) < 1.8 && Math.hypot(run.p2.x - f.x, run.p2.z - f.z) < 2.25) {
+        tryEatFoodMeal(run.p2, f, 'P2 ');
       }
     }
 
-    // Stage Boss Hazards (Jumpable Shockwave Rings & Black Friday Mega-Santa Explosive Gift-Boxes!)
-    const applyHazardPlayerHit = (dmgAmt, pushX, pushZ) => {
-      if (run.invuln > 0) return;
+    // Stage Boss Hazards (Jumpable Shockwave Rings & Black Friday Mega-Santa Explosive Gift-Boxes — hits living P1 & P2!)
+    const applyHazardActorHit = (actor, dmgAmt, pushX, pushZ) => {
+      if (!actor || actor.invuln > 0) return;
+      if (actor === run && run.p1Downed) return;
+      if (actor.isP2 && actor.downed) return;
       let incoming = dmgAmt * (1 - Math.min(0.75, run.armor));
-      if (run.shieldMax > 0) {
-        run.shieldRegenTimer = run.shieldRegenDelay || NANOTECH_CONFIG.regenDelay;
-        if (run.shield > 0) {
-          const absorbed = Math.min(run.shield, incoming);
-          run.shield -= absorbed;
+      if ((actor.shieldMax || 0) > 0) {
+        actor.shieldRegenTimer = run.shieldRegenDelay || NANOTECH_CONFIG.regenDelay;
+        if ((actor.shield || 0) > 0) {
+          const absorbed = Math.min(actor.shield, incoming);
+          actor.shield -= absorbed;
           incoming -= absorbed;
-          if (absorbed >= 1) addFloatText(run.x, run.y + 2.0, run.z, `-${Math.round(absorbed)} SHD`, '#38bdf8', false);
+          if (absorbed >= 1) addFloatText(actor.x, actor.y + 2.0, actor.z, `-${Math.round(absorbed)} SHD`, '#38bdf8', false);
         }
       }
-      if (incoming > 0) run.hp = Math.max(0, run.hp - incoming);
-      run.invuln = 0.50;
-      run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, run.shake + 0.38);
-      run.vx += pushX;
-      run.vz += pushZ;
+      if (incoming > 0) actor.hp = Math.max(0, actor.hp - incoming);
+      actor.invuln = 0.50;
+      if (actor === run) run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, run.shake + 0.38);
+      actor.vx += pushX;
+      actor.vz += pushZ;
       SFX.hurt();
     };
     for (let hi = bossHazards.length - 1; hi >= 0; hi--) {
@@ -16756,10 +17879,18 @@
       if (h.kind === 'shockwave') {
         h.rad += h.speed * dt;
         const pd = Math.hypot(run.x - h.x, run.z - h.z);
-        if (!h.hitPlayer && Math.abs(pd - h.rad) < 1.35 && (run.y - h.y) < 1.35 && run.y >= h.y - 1.5) {
+        if (!h.hitPlayer && !run.p1Downed && Math.abs(pd - h.rad) < 1.35 && (run.y - h.y) < 1.35 && run.y >= h.y - 1.5) {
           h.hitPlayer = true;
           const inv = pd > 0.01 ? (1 / pd) : 1;
-          applyHazardPlayerHit(h.dmg, (run.x - h.x) * inv * 11.5, (run.z - h.z) * inv * 11.5);
+          applyHazardActorHit(run, h.dmg, (run.x - h.x) * inv * 11.5, (run.z - h.z) * inv * 11.5);
+        }
+        if (p2AliveCoin && !h.hitP2) {
+          const pd2 = Math.hypot(run.p2.x - h.x, run.p2.z - h.z);
+          if (Math.abs(pd2 - h.rad) < 1.35 && (run.p2.y - h.y) < 1.35 && run.p2.y >= h.y - 1.5) {
+            h.hitP2 = true;
+            const inv2 = pd2 > 0.01 ? (1 / pd2) : 1;
+            applyHazardActorHit(run.p2, h.dmg, (run.p2.x - h.x) * inv2 * 11.5, (run.p2.z - h.z) * inv2 * 11.5);
+          }
         }
         if (h.rad >= h.maxRad) bossHazards.splice(hi, 1);
       } else if (h.kind === 'gift_bomb') {
@@ -16772,9 +17903,16 @@
           spawnExplosion(h.tx, 0.6, h.tz, h.blastRad);
           SFX.boom();
           const pd = Math.hypot(run.x - h.tx, run.z - h.tz);
-          if (pd < h.blastRad && run.y < 3.0) {
+          if (!run.p1Downed && pd < h.blastRad && run.y < 3.0) {
             const inv = pd > 0.01 ? (1 / pd) : 1;
-            applyHazardPlayerHit(h.dmg, (run.x - h.tx) * inv * 10.5, (run.z - h.tz) * inv * 10.5);
+            applyHazardActorHit(run, h.dmg, (run.x - h.tx) * inv * 10.5, (run.z - h.tz) * inv * 10.5);
+          }
+          if (p2AliveCoin) {
+            const pd2 = Math.hypot(run.p2.x - h.tx, run.p2.z - h.tz);
+            if (pd2 < h.blastRad && run.p2.y < 3.0) {
+              const inv2 = pd2 > 0.01 ? (1 / pd2) : 1;
+              applyHazardActorHit(run.p2, h.dmg, (run.p2.x - h.tx) * inv2 * 10.5, (run.p2.z - h.tz) * inv2 * 10.5);
+            }
           }
           bossHazards.splice(hi, 1);
         }
@@ -16871,39 +18009,12 @@
       if (splatDecals[i].life <= 0) splatDecals.splice(i, 1);
     }
 
-    // Check Death
-    if (run.hp <= 0) {
-      gameState = 'gameover';
-      meta.totalRuns = (meta.totalRuns || 0) + 1;
-      const totalRunSec = Math.floor((run.totalElapsed || 0) + (run.elapsed || 0));
-      if (totalRunSec > (meta.bestTimeSec || 0)) meta.bestTimeSec = totalRunSec;
-      const dailyRes = recordDailyShiftResult(run.stageIndex || 1, totalRunSec, run.kills, false);
-      checkShiftChallenges();
-      saveMeta();
-      SFX.updateSegwayHum(false, 0);
-      mouseLeftDown = false;
-      setPlayingCursorLocked(false);
-      const po = document.getElementById('pauseOverlay');
-      if (po) po.classList.add('hidden');
-      const bp = document.getElementById('breachPromptWrap');
-      if (bp) bp.classList.add('hidden');
-      const sp = document.getElementById('segwayPromptWrap');
-      if (sp) sp.classList.add('hidden');
-      const ep = document.getElementById('exitPromptWrap');
-      if (ep) ep.classList.add('hidden');
-      let subTxt = '';
-      if (dailyRes && dailyRes.record) {
-        subTxt = dailyRes.isNewBest
-          ? `NEW DAILY PB (#${dailyRes.record.dateKey}): SCORE ${dailyRes.record.score}`
-          : `DAILY #${dailyRes.record.dateKey} · BEST SCORE ${dailyRes.record.score}`;
-      }
-      renderRunSummaryModal({
-        isVictory: false,
-        titleText: dailyShiftActive ? 'DAILY SHIFT OVER!' : 'OVERRUN!',
-        subtitleText: subTxt,
-        totalRunSec,
-        activeTier: run.shiftTier || getActiveShiftTier()
-      });
+    // Check Downed / Death (Solo: immediate Game Over; 2P Co-op: kneels DOWNED until ally revives or BOTH are downed!)
+    if (run.hp <= 0 && !run.p1Downed) {
+      handlePlayerZeroHp(1);
+    }
+    if (gameState === 'playing' && coopEnabled && run.p2 && run.p2.active && run.p2.hp <= 0 && !run.p2.downed) {
+      handlePlayerZeroHp(2);
     }
   }
 
@@ -16975,12 +18086,17 @@
     }
 
     const gpLob = readGamepadSnapshot();
+    const gp2Lob = readGamepad2Snapshot();
+    if (gp2Lob && (gp2Lob.startPressed || (!coopEnabled && gp2Lob.aPressed))) {
+      setCoopEnabled(!coopEnabled);
+    }
     if (lobbyPlayer.activeStation) {
       if (gpLob && gpLob.bPressed) {
         closeLobbyStation();
       }
       run.vx = 0; run.vz = 0;
       lobbyPlayer.vx = 0; lobbyPlayer.vz = 0;
+      if (run.p2) { run.p2.vx = 0; run.p2.vz = 0; }
       updateDynamicCamera(dt, false);
       syncLobbyPromptUI();
       return;
@@ -17021,6 +18137,31 @@
     lobbyPlayer.vx = run.vx;
     lobbyPlayer.vz = run.vz;
     lobbyPlayer.facingYaw = run.facingYaw;
+
+    // P2 walks freely around the Control Room beside P1 (IJKL / GP#2 LS — strictly CANNOT open Lockers/Storefronts/Codex/PATROL!)
+    if (coopEnabled && run.p2 && run.p2.active) {
+      const p2 = run.p2;
+      let p2x = gp2Lob ? gp2Lob.lsX : 0, p2z = gp2Lob ? gp2Lob.lsY : 0;
+      if (keys['KeyI']) p2z -= 1;
+      if (keys['KeyK']) p2z += 1;
+      if (keys['KeyJ']) p2x -= 1;
+      if (keys['KeyL']) p2x += 1;
+      const p2Len = Math.hypot(p2x, p2z);
+      if (p2Len > 0.01) {
+        p2x /= p2Len; p2z /= p2Len;
+        p2.vx = p2x * spd;
+        p2.vz = p2z * spd;
+        const [nx2, nz2] = mall.resolveWalls(p2.x + p2.vx * dt, p2.z + p2.vz * dt, 0, 0.55, null, false, 'player');
+        p2.x = Math.max(cr.minX + 0.6, Math.min(cr.maxX - 0.6, nx2));
+        p2.z = Math.max(cr.minZ + 0.9, Math.min(cr.maxZ - 0.6, nz2));
+        p2.lastValidX = p2.x; p2.lastValidZ = p2.z;
+        const tYaw2 = Math.atan2(p2x, p2z);
+        p2.facingYaw = wrapAngle(p2.facingYaw + wrapAngle(tYaw2 - p2.facingYaw) * Math.min(1, dt * 14));
+        p2.aimYaw = p2.facingYaw;
+      } else {
+        p2.vx *= 0.65; p2.vz *= 0.65;
+      }
+    }
 
     const stations = cr.stations || [];
     let bestId = null, bestScore = Infinity;
@@ -17153,24 +18294,24 @@
   function drawChunkySurvivor(opts) {
     const {
       x, y, z, yaw, nowSec, charId, pc, ac,
-      moveSpd = 0, grounded = true, sliding = false, isMounted = false,
+      moveSpd = 0, grounded = true, sliding = false, isMounted = false, downed = false,
       pitchLean = 0, bankLean = 0, flash = false,
       rightRecoil = 0, leftRecoil = 0, hasDual = false
     } = opts;
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
-    const sy = (!isMounted && sliding) ? 0.68 : 1.0;
-    const isRunning = !isMounted && grounded && !sliding && moveSpd > 0.85;
-    const isHopping = !isMounted && !grounded;
+    const sy = downed ? 0.78 : ((!isMounted && sliding) ? 0.68 : 1.0);
+    const isRunning = !downed && !isMounted && grounded && !sliding && moveSpd > 0.85;
+    const isHopping = !downed && !isMounted && !grounded;
     const runFreq = 13.5;
     const runPhase = nowSec * runFreq;
     const runFrac = isRunning ? Math.min(1.0, moveSpd / 10.5) : 0.0;
-    const idleBreath = Math.sin(nowSec * 3.1) * 0.024;
+    const idleBreath = Math.sin(nowSec * (downed ? 5.2 : 3.1)) * (downed ? 0.036 : 0.024);
     const strideBounce = isRunning ? Math.abs(Math.sin(runPhase)) * 0.13 * runFrac : 0;
-    const py = y + strideBounce + (isMounted ? 0.30 : 0);
+    const py = y + strideBounce + (downed ? -0.32 : (isMounted ? 0.30 : 0));
 
     // Local-to-world sculpted part placement with torso pitch/bank tilt around hip pivot (y=0.68)
-    const bodyPitch = isMounted ? pitchLean : (sliding ? -0.36 : (isRunning ? 0.13 * runFrac : (isHopping ? 0.10 : 0)));
-    const bodyRoll = isMounted ? bankLean : (isRunning ? Math.sin(runPhase) * 0.065 * runFrac : 0);
+    const bodyPitch = downed ? (0.34 + Math.sin(nowSec * 4.2) * 0.04) : (isMounted ? pitchLean : (sliding ? -0.36 : (isRunning ? 0.13 * runFrac : (isHopping ? 0.10 : 0))));
+    const bodyRoll = downed ? (Math.sin(nowSec * 3.0) * 0.05) : (isMounted ? bankLean : (isRunning ? Math.sin(runPhase) * 0.065 * runFrac : 0));
     const part = (lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, shape = 'bevel', rxOff = 0, rzOff = 0, ryOff = 0, applyLean = true) => {
       let localX = lr, localY = lu * sy, localZ = lf;
       if (applyLean) {
@@ -17228,7 +18369,18 @@
       let thighY = 0.50, thighZ = 0.0, thighPitch = swing;
       let shinY = 0.25, shinZ = 0.0, shinPitch = swing * 0.58;
       let bootY = 0.105, bootZ = 0.06;
-      if (isMounted) {
+      if (downed) {
+        // Kneeling pose (one knee planted, one foot braced forward!)
+        if (li === 0) {
+          thighY = 0.56; thighZ = 0.12; thighPitch = -0.78;
+          shinY = 0.44; shinZ = 0.24; shinPitch = 0.12;
+          bootY = 0.40; bootZ = 0.28;
+        } else {
+          thighY = 0.54; thighZ = -0.10; thighPitch = 0.22;
+          shinY = 0.42; shinZ = -0.26; shinPitch = 1.38;
+          bootY = 0.42; bootZ = -0.44;
+        }
+      } else if (isMounted) {
         thighY = 0.50; shinY = 0.25; bootY = 0.105;
         thighPitch = 0.06; shinPitch = -0.06;
       } else if (sliding) {
@@ -18096,92 +19248,113 @@
         drawSegway(segways[i]);
       }
 
-      // 2) Player Survivor Character (Chunky Zombieville 3D x Minigore Sculpted Articulated Rig — ZERO slim stick limbs!)
-      const isMounted = !!run.mountedSegway;
-      const moveSpd = Math.hypot(run.vx, run.vz);
-      const fy = run.facingYaw;
-      const sinFy = Math.sin(fy), cosFy = Math.cos(fy);
-      const pc = run.char.primary, ac = run.char.accent;
-      const flash = run.invuln > 0 && Math.floor(nowSec * 20) % 2 === 0;
-      const r0 = flash ? 1 : pc[0], g0 = flash ? 0.4 : pc[1], b0 = flash ? 0.4 : pc[2];
-
-      const pLeanPitch = isMounted ? (run.mountedSegway.leanPitch || 0) : 0;
-      const pLeanRoll  = isMounted ? (run.mountedSegway.leanRoll  || 0) : 0;
-      const rBurst = (run.armFlashes && run.armFlashes.right) ? (run.armFlashes.right.burst || 0) : 0;
-      const lBurst = (run.armFlashes && run.armFlashes.left)  ? (run.armFlashes.left.burst  || 0) : 0;
-
-      const survRig = drawChunkySurvivor({
-        x: run.x, y: run.y, z: run.z, yaw: fy, nowSec,
-        charId: run.char.id, pc, ac,
-        moveSpd, grounded: run.grounded, sliding: run.sliding, isMounted,
-        pitchLean: pLeanPitch, bankLean: pLeanRoll, flash,
-        rightRecoil: rBurst, leftRecoil: lBurst, hasDual: !!run.weapons[1]
-      });
-      const py = survRig.py;
-      const sy = survRig.sy;
-      const headX = run.x, headZ = run.z;
-
-      // Visual flair on chunky player body for Chastity Belt, HUNKY SUIT, Red Hat & NanoTech!
+      // 2) Player Survivor Character(s) — P1 Host + P2 Support Partner in 2P Co-op (Sculpted Articulated Rig casting real-time PCF shadows!)
       const hasChastity = !!getEquippedWeapon('chastity_belt');
       const hasHunkySuit = getItemLevel('hunky_suit') >= 1;
       const hasRedHat = getItemLevel('red_hat') >= 1;
-      if (hasChastity) {
-        // Sculpted riveted iron waist belt + 8 metallic rivets + oversized gleaming brass padlock + shimmering defensive energy ring!
-        pushCylinder(run.x, py + 0.74 * sy, run.z, 0.80, 0.20 * sy, 0.60, fy, 0, 0.42, 0.46, 0.54, MAT_METAL);
-        pushCylinder(run.x, py + 0.83 * sy, run.z, 0.82, 0.045 * sy, 0.62, fy, 0, 0.72, 0.76, 0.84, MAT_METAL);
-        pushCylinder(run.x, py + 0.65 * sy, run.z, 0.82, 0.045 * sy, 0.62, fy, 0, 0.72, 0.76, 0.84, MAT_METAL);
-        for (let ri = 0; ri < 8; ri++) {
-          const ra = fy + (ri / 8) * Math.PI * 2;
-          pushSphere(run.x + Math.sin(ra) * 0.34, py + 0.74 * sy, run.z + Math.cos(ra) * 0.34, 0.075, 0.075 * sy, 0.075, fy, 0, 0.86, 0.90, 0.96, MAT_METAL);
-        }
-        // Oversized gleaming brass padlock at front center + arched steel shackle + dark keyhole
-        const plX = run.x + sinFy * 0.36, plZ = run.z + cosFy * 0.36;
-        pushBevelBox(plX, py + 0.69 * sy, plZ, 0.24, 0.25 * sy, 0.13, fy, 0, 1.00, 0.82, 0.16, MAT_METAL);
-        pushCapsule(plX - cosFy * 0.06, py + 0.85 * sy, plZ + sinFy * 0.06, 0.055, 0.15 * sy, 0.055, fy, 0, 0.84, 0.88, 0.94, MAT_METAL);
-        pushCapsule(plX + cosFy * 0.06, py + 0.85 * sy, plZ - sinFy * 0.06, 0.055, 0.15 * sy, 0.055, fy, 0, 0.84, 0.88, 0.94, MAT_METAL);
-        pushCapsule(plX, py + 0.91 * sy, plZ, 0.055, 0.15, 0.055, fy, Math.PI * 0.5, 0.84, 0.88, 0.94, MAT_METAL);
-        pushSphere(plX + sinFy * 0.07, py + 0.71 * sy, plZ + cosFy * 0.07, 0.065, 0.09 * sy, 0.04, fy, 0, 0.08, 0.09, 0.12, MAT_TOON);
-        // Shimmering defensive energy ring orbiting waist
-        const cbPulse = 1.0 + Math.sin(nowSec * 6.0) * 0.06;
-        const cbR = 1.05 * cbPulse;
-        for (let ci = 0; ci < 10; ci++) {
-          const ca = nowSec * 1.9 + (ci / 10) * Math.PI * 2;
-          pushBox(run.x + Math.cos(ca) * cbR, py + 0.76 * sy, run.z + Math.sin(ca) * cbR, 0.12, 0.07, 0.56, -ca, 0, 0.96, 0.86, 0.28, -0.46);
-        }
-      }
-      if (hasHunkySuit) {
-        pushSphere(run.x + cosFy * 0.48, py + 1.24 * sy, run.z - sinFy * 0.48, 0.36, 0.30 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, MAT_TOON);
-        pushSphere(run.x - cosFy * 0.48, py + 1.24 * sy, run.z + sinFy * 0.48, 0.36, 0.30 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, MAT_TOON);
-        pushBevelBox(run.x + sinFy * 0.28, py + 1.04 * sy, run.z + cosFy * 0.28, 0.44, 0.34 * sy, 0.12, fy, 0, 1.0, 0.82, 0.20, MAT_METAL);
-      }
-      if (hasRedHat) {
-        pushCylinder(headX, py + (survRig.headY + 0.38) * sy, headZ, 0.82, 0.08 * sy, 0.82, fy, 0, 0.86, 0.14, 0.16, MAT_TOON);
-        pushCylinder(headX, py + (survRig.headY + 0.54) * sy, headZ, 0.56, 0.28 * sy, 0.56, fy, 0, 0.94, 0.20, 0.22, MAT_TOON);
-      }
-      if (run.shield > 0.5) {
-        const shPulse = 1.0 + Math.sin(nowSec * 6.5) * 0.05;
-        pushBox(run.x, py + 1.05 * sy, run.z, 1.92 * shPulse, 0.10, 1.92 * shPulse, nowSec * 1.6, 0, 0.22, 0.88, 1.0, -0.45);
-        pushBox(run.x, py + 1.05 * sy, run.z, 1.92 * shPulse, 0.10, 1.92 * shPulse, nowSec * 1.6 + 0.785, 0, 0.48, 0.96, 1.0, -0.35);
-      }
-
-      // 2a) High-Detail Chunky Cartoon 3D Guns (All 9 Base Weapons + All 5 Weapon HackJobs — shadow-casting cylinderGeo + sculpted receivers!)
-      const skinCol = [0.96, 0.80, 0.66];
-      const sleeveCol = [r0 * 0.90 + ac[0] * 0.10, g0 * 0.90 + ac[1] * 0.10, b0 * 0.90 + ac[2] * 0.10];
       const hasGoro = getItemLevel('guns_goro') >= 1;
       const hasTrikimbo = !hasGoro && getItemLevel('guns_trikimbo') >= 1;
 
-      const draw3DWeaponAt = (w, armKey) => {
-        if (!w) return;
-        const m = ARM_MOUNTS[armKey] || ARM_MOUNTS.right;
-        const af = run.armFlashes && run.armFlashes[armKey];
-        const burst = (af && af.burst > 0) ? af.burst : 0;
-        const recoil = (burst > 0 && w.baseId !== 'brass_knuckles' && w.baseId !== 'chastity_belt') ? -burst * 0.22 : 0;
-        const rp = (burst > 0 && w.baseId !== 'brass_knuckles' && w.baseId !== 'chastity_belt') ? burst * 0.26 : 0; // positive = muzzle kicks UP
-        const punchThrust = (w.baseId === 'brass_knuckles' && burst > 0) ? burst * 0.56 : 0;
-        const hx = run.x + sinFy * (m.lf + punchThrust + recoil) + cosFy * (m.lr * 1.15);
-        const hy = py + m.lu * sy + (burst > 0 && w.baseId !== 'brass_knuckles' ? burst * 0.045 : 0);
-        const hz = run.z + cosFy * (m.lf + punchThrust + recoil) - sinFy * (m.lr * 1.15);
-        const cR = Math.cos(rp), sR = Math.sin(rp);
+      const renderSurvivorActor = (actor, isP2 = false) => {
+        if (!actor) return;
+        const isDowned = isP2 ? !!actor.downed : !!run.p1Downed;
+        const isMounted = !!actor.mountedSegway && !isDowned;
+        const moveSpd = isDowned ? 0 : Math.hypot(actor.vx, actor.vz);
+        const fy = actor.facingYaw;
+        const sinFy = Math.sin(fy), cosFy = Math.cos(fy);
+        const actorChar = actor.char || run.char;
+        const pc = actorChar.primary, ac = actorChar.accent;
+        const flash = actor.invuln > 0 && Math.floor(nowSec * 20) % 2 === 0;
+        const r0 = flash ? 1 : pc[0], g0 = flash ? 0.4 : pc[1], b0 = flash ? 0.4 : pc[2];
+
+        const pLeanPitch = isMounted ? (actor.mountedSegway.leanPitch || 0) : 0;
+        const pLeanRoll  = isMounted ? (actor.mountedSegway.leanRoll  || 0) : 0;
+        const rBurst = (!isDowned && actor.armFlashes && actor.armFlashes.right) ? (actor.armFlashes.right.burst || 0) : 0;
+        const lBurst = (!isDowned && actor.armFlashes && actor.armFlashes.left)  ? (actor.armFlashes.left.burst  || 0) : 0;
+
+        // Distinct subtle cyan ground ring under P2 (and pulsing crimson revive ring under any downed survivor!)
+        if (isDowned) {
+          const dPulse = 1.0 + Math.sin(nowSec * 7.5) * 0.10;
+          const dRad = 1.15 * dPulse;
+          for (let ri = 0; ri < 10; ri++) {
+            const ra = nowSec * 1.4 + (ri / 10) * Math.PI * 2;
+            pushBox(actor.x + Math.cos(ra) * dRad, actor.y + 0.045, actor.z + Math.sin(ra) * dRad, 0.14, 0.04, 0.56, -ra, 0, 1.0, 0.22, 0.30, -0.78);
+          }
+        } else if (isP2) {
+          const p2Pulse = 1.0 + Math.sin(nowSec * 4.2) * 0.05;
+          const p2Rad = 0.88 * p2Pulse;
+          for (let ri = 0; ri < 10; ri++) {
+            const ra = nowSec * 0.8 + (ri / 10) * Math.PI * 2;
+            pushBox(actor.x + Math.cos(ra) * p2Rad, actor.y + 0.04, actor.z + Math.sin(ra) * p2Rad, 0.11, 0.032, 0.44, -ra, 0, 0.15, 0.84, 1.0, -0.62);
+          }
+        }
+
+        const survRig = drawChunkySurvivor({
+          x: actor.x, y: actor.y, z: actor.z, yaw: fy, nowSec,
+          charId: actorChar.id, pc, ac,
+          moveSpd, grounded: actor.grounded, sliding: actor.sliding, isMounted, downed: isDowned,
+          pitchLean: pLeanPitch, bankLean: pLeanRoll, flash,
+          rightRecoil: rBurst, leftRecoil: lBurst, hasDual: !isDowned && !!run.weapons[1]
+        });
+        const py = survRig.py;
+        const sy = survRig.sy;
+        const headX = actor.x, headZ = actor.z;
+
+        // Visual flair on chunky player body for Chastity Belt, HUNKY SUIT, Red Hat & NanoTech!
+        if (hasChastity) {
+          pushCylinder(actor.x, py + 0.74 * sy, actor.z, 0.80, 0.20 * sy, 0.60, fy, 0, 0.42, 0.46, 0.54, MAT_METAL);
+          pushCylinder(actor.x, py + 0.83 * sy, actor.z, 0.82, 0.045 * sy, 0.62, fy, 0, 0.72, 0.76, 0.84, MAT_METAL);
+          pushCylinder(actor.x, py + 0.65 * sy, actor.z, 0.82, 0.045 * sy, 0.62, fy, 0, 0.72, 0.76, 0.84, MAT_METAL);
+          for (let ri = 0; ri < 8; ri++) {
+            const ra = fy + (ri / 8) * Math.PI * 2;
+            pushSphere(actor.x + Math.sin(ra) * 0.34, py + 0.74 * sy, actor.z + Math.cos(ra) * 0.34, 0.075, 0.075 * sy, 0.075, fy, 0, 0.86, 0.90, 0.96, MAT_METAL);
+          }
+          const plX = actor.x + sinFy * 0.36, plZ = actor.z + cosFy * 0.36;
+          pushBevelBox(plX, py + 0.69 * sy, plZ, 0.24, 0.25 * sy, 0.13, fy, 0, 1.00, 0.82, 0.16, MAT_METAL);
+          pushCapsule(plX - cosFy * 0.06, py + 0.85 * sy, plZ + sinFy * 0.06, 0.055, 0.15 * sy, 0.055, fy, 0, 0.84, 0.88, 0.94, MAT_METAL);
+          pushCapsule(plX + cosFy * 0.06, py + 0.85 * sy, plZ - sinFy * 0.06, 0.055, 0.15 * sy, 0.055, fy, 0, 0.84, 0.88, 0.94, MAT_METAL);
+          pushCapsule(plX, py + 0.91 * sy, plZ, 0.055, 0.15, 0.055, fy, Math.PI * 0.5, 0.84, 0.88, 0.94, MAT_METAL);
+          pushSphere(plX + sinFy * 0.07, py + 0.71 * sy, plZ + cosFy * 0.07, 0.065, 0.09 * sy, 0.04, fy, 0, 0.08, 0.09, 0.12, MAT_TOON);
+          const cbPulse = 1.0 + Math.sin(nowSec * 6.0) * 0.06;
+          const cbR = 1.05 * cbPulse;
+          for (let ci = 0; ci < 10; ci++) {
+            const ca = nowSec * 1.9 + (ci / 10) * Math.PI * 2;
+            pushBox(actor.x + Math.cos(ca) * cbR, py + 0.76 * sy, actor.z + Math.sin(ca) * cbR, 0.12, 0.07, 0.56, -ca, 0, 0.96, 0.86, 0.28, -0.46);
+          }
+        }
+        if (hasHunkySuit) {
+          pushSphere(actor.x + cosFy * 0.48, py + 1.24 * sy, actor.z - sinFy * 0.48, 0.36, 0.30 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, MAT_TOON);
+          pushSphere(actor.x - cosFy * 0.48, py + 1.24 * sy, actor.z + sinFy * 0.48, 0.36, 0.30 * sy, 0.44, fy, 0, 0.94, 0.32, 0.62, MAT_TOON);
+          pushBevelBox(actor.x + sinFy * 0.28, py + 1.04 * sy, actor.z + cosFy * 0.28, 0.44, 0.34 * sy, 0.12, fy, 0, 1.0, 0.82, 0.20, MAT_METAL);
+        }
+        if (hasRedHat) {
+          pushCylinder(headX, py + (survRig.headY + 0.38) * sy, headZ, 0.82, 0.08 * sy, 0.82, fy, 0, 0.86, 0.14, 0.16, MAT_TOON);
+          pushCylinder(headX, py + (survRig.headY + 0.54) * sy, headZ, 0.56, 0.28 * sy, 0.56, fy, 0, 0.94, 0.20, 0.22, MAT_TOON);
+        }
+        if (!isDowned && (actor.shield || 0) > 0.5) {
+          const shPulse = 1.0 + Math.sin(nowSec * 6.5) * 0.05;
+          pushBox(actor.x, py + 1.05 * sy, actor.z, 1.92 * shPulse, 0.10, 1.92 * shPulse, nowSec * 1.6, 0, 0.22, 0.88, 1.0, -0.45);
+          pushBox(actor.x, py + 1.05 * sy, actor.z, 1.92 * shPulse, 0.10, 1.92 * shPulse, nowSec * 1.6 + 0.785, 0, 0.48, 0.96, 1.0, -0.35);
+        }
+
+        if (isDowned) return;
+
+        // 2a) High-Detail Chunky Cartoon 3D Guns (All 9 Base Weapons + All 5 Weapon HackJobs — shadow-casting cylinderGeo + sculpted receivers!)
+        const skinCol = [0.96, 0.80, 0.66];
+        const sleeveCol = [r0 * 0.90 + ac[0] * 0.10, g0 * 0.90 + ac[1] * 0.10, b0 * 0.90 + ac[2] * 0.10];
+
+        const draw3DWeaponAt = (w, armKey) => {
+          if (!w) return;
+          const m = ARM_MOUNTS[armKey] || ARM_MOUNTS.right;
+          const af = actor.armFlashes && actor.armFlashes[armKey];
+          const burst = (af && af.burst > 0) ? af.burst : 0;
+          const recoil = (burst > 0 && w.baseId !== 'brass_knuckles' && w.baseId !== 'chastity_belt') ? -burst * 0.22 : 0;
+          const rp = (burst > 0 && w.baseId !== 'brass_knuckles' && w.baseId !== 'chastity_belt') ? burst * 0.26 : 0; // positive = muzzle kicks UP
+          const punchThrust = (w.baseId === 'brass_knuckles' && burst > 0) ? burst * 0.56 : 0;
+          const hx = actor.x + sinFy * (m.lf + punchThrust + recoil) + cosFy * (m.lr * 1.15);
+          const hy = py + m.lu * sy + (burst > 0 && w.baseId !== 'brass_knuckles' ? burst * 0.045 : 0);
+          const hz = actor.z + cosFy * (m.lf + punchThrust + recoil) - sinFy * (m.lr * 1.15);
+          const cR = Math.cos(rp), sR = Math.sin(rp);
 
         // Rigid-body weapon part emitters anchored at hand grip pivot (hx, hy, hz) with unified recoil pitch!
         const wPart = (shape, lr, lu, lf, sx, sy2, sz, col, mat = MAT_TOON, rxOff = 0, rzOff = 0, ryOff = 0) => {
@@ -18429,90 +19602,105 @@
         }
       };
 
-      const drawArmSegment = (armKey, shoulderLr, shoulderLu, shoulderLf, weaponObj, isMuscular = false) => {
-        const m = ARM_MOUNTS[armKey];
-        const af = run.armFlashes && run.armFlashes[armKey];
-        const punchThrust = (weaponObj && weaponObj.baseId === 'brass_knuckles' && af && af.burst > 0) ? af.burst * 0.52 : 0;
-        const handLf = m.lf + punchThrust;
-        const midLr = (shoulderLr + m.lr) * 0.5;
-        const midLu = (shoulderLu + m.lu) * 0.5;
-        const midLf = (shoulderLf + handLf) * 0.5;
-        const armThick = isMuscular ? 0.20 : 0.16;
-        const armLen = Math.max(0.36, Math.hypot(m.lr - shoulderLr, handLf - shoulderLf) + 0.12);
-        const col = isMuscular ? [0.88, 0.68, 0.52] : sleeveCol;
-        // Extra organic capsule arms for Trikimbo (3rd gut arm) & Guns Goro (4-arm rig)!
-        if (isMuscular || armKey === 'gut' || armKey === 'lowerRight' || armKey === 'lowerLeft') {
-          pushCapsule(
-            run.x + sinFy * midLf + cosFy * midLr,
-            py + midLu * sy,
-            run.z + cosFy * midLf - sinFy * midLr,
-            armThick, armLen, armThick, fy, 0, col[0], col[1], col[2], MAT_TOON, Math.PI * 0.5
-          );
-          pushSphere(
-            run.x + sinFy * handLf + cosFy * m.lr,
-            py + m.lu * sy,
-            run.z + cosFy * handLf - sinFy * m.lr,
-            0.18, 0.17 * sy, 0.18, fy, 0, skinCol[0], skinCol[1], skinCol[2], MAT_TOON
-          );
+        const drawArmSegment = (armKey, shoulderLr, shoulderLu, shoulderLf, weaponObj, isMuscular = false) => {
+          const m = ARM_MOUNTS[armKey];
+          const af = actor.armFlashes && actor.armFlashes[armKey];
+          const punchThrust = (weaponObj && weaponObj.baseId === 'brass_knuckles' && af && af.burst > 0) ? af.burst * 0.52 : 0;
+          const handLf = m.lf + punchThrust;
+          const midLr = (shoulderLr + m.lr) * 0.5;
+          const midLu = (shoulderLu + m.lu) * 0.5;
+          const midLf = (shoulderLf + handLf) * 0.5;
+          const armThick = isMuscular ? 0.20 : 0.16;
+          const armLen = Math.max(0.36, Math.hypot(m.lr - shoulderLr, handLf - shoulderLf) + 0.12);
+          const col = isMuscular ? [0.88, 0.68, 0.52] : sleeveCol;
+          // Extra organic capsule arms for Trikimbo (3rd gut arm) & Guns Goro (4-arm rig)!
+          if (isMuscular || armKey === 'gut' || armKey === 'lowerRight' || armKey === 'lowerLeft') {
+            pushCapsule(
+              actor.x + sinFy * midLf + cosFy * midLr,
+              py + midLu * sy,
+              actor.z + cosFy * midLf - sinFy * midLr,
+              armThick, armLen, armThick, fy, 0, col[0], col[1], col[2], MAT_TOON, Math.PI * 0.5
+            );
+            pushSphere(
+              actor.x + sinFy * handLf + cosFy * m.lr,
+              py + m.lu * sy,
+              actor.z + cosFy * handLf - sinFy * m.lr,
+              0.18, 0.17 * sy, 0.18, fy, 0, skinCol[0], skinCol[1], skinCol[2], MAT_TOON
+            );
+          }
+          draw3DWeaponAt(weaponObj, armKey);
+        };
+
+        drawArmSegment('right', -0.34, 1.06, 0.08, run.weapons[0] || null, false);
+
+        if (run.weapons[1]) {
+          drawArmSegment('left', 0.34, 1.06, 0.08, run.weapons[1], false);
         }
-        draw3DWeaponAt(weaponObj, armKey);
+
+        if (hasGoro) {
+          const [gRightW, gLeftW] = getGoroTargets();
+          drawArmSegment('lowerRight', -0.36, 0.68, 0.12, gRightW, true);
+          drawArmSegment('lowerLeft',   0.36, 0.68, 0.12, gLeftW, true);
+        } else if (hasTrikimbo) {
+          const triW = getTrikimboTarget();
+          drawArmSegment('gut', 0.00, 0.72, 0.22, triW, true);
+        }
+
+        // Layered Comic Muzzle Flash Starbursts at every active firing barrel tip!
+        const activeArmWeapon = {
+          right: run.weapons[0] || null,
+          left: run.weapons[1] || null,
+          gut: hasTrikimbo ? getTrikimboTarget() : null,
+          lowerRight: hasGoro ? getGoroTargets()[0] : null,
+          lowerLeft: hasGoro ? getGoroTargets()[1] : null
+        };
+        if (actor.armFlashes) {
+          for (const armKey of ['right', 'left', 'gut', 'lowerRight', 'lowerLeft']) {
+            const af = actor.armFlashes[armKey];
+            const aw = activeArmWeapon[armKey];
+            if (!af || af.burst <= 0.04 || !aw || aw.baseId === 'brass_knuckles') continue;
+            const [tipX, tipY, tipZ] = getArmBarrelPos(armKey, aw.baseId, aw.evolved, py, fy, actor);
+            const mb = af.burst;
+            const ms = af.scale;
+            const spikeLen = (0.78 + 0.58 * mb) * ms;
+            const spikeW = (0.18 + 0.10 * mb) * ms;
+            const coreSz = (0.28 + 0.22 * mb) * ms;
+            pushBox(tipX + sinFy * 0.18 * ms, tipY, tipZ + cosFy * 0.18 * ms, spikeW, spikeW, spikeLen, fy, 0, 1.0, 0.56, 0.10, -0.94);
+            pushBox(tipX, tipY, tipZ, spikeLen * 0.85, spikeW * 0.9, spikeW * 0.9, fy + 0.35, 0.785, 1.0, 0.72, 0.14, -0.92);
+            pushBox(tipX, tipY, tipZ, spikeW * 0.9, spikeLen * 0.85, spikeW * 0.9, fy - 0.35, 0.785, 1.0, 0.64, 0.12, -0.92);
+            pushBox(tipX, tipY, tipZ, coreSz, coreSz, coreSz, fy + nowSec * 28, 0.5, 1.0, 0.98, 0.82, -1.0);
+          }
+        }
       };
 
-      drawArmSegment('right', -0.34, 1.06, 0.08, run.weapons[0] || null, false);
-
-      if (run.weapons[1]) {
-        drawArmSegment('left', 0.34, 1.06, 0.08, run.weapons[1], false);
-      }
-
-      if (hasGoro) {
-        const [gRightW, gLeftW] = getGoroTargets();
-        drawArmSegment('lowerRight', -0.36, 0.68, 0.12, gRightW, true);
-        drawArmSegment('lowerLeft',   0.36, 0.68, 0.12, gLeftW, true);
-      } else if (hasTrikimbo) {
-        const triW = getTrikimboTarget();
-        drawArmSegment('gut', 0.00, 0.72, 0.22, triW, true);
-      }
-
-      // Layered Comic Muzzle Flash Starbursts at every active firing barrel tip!
-      const activeArmWeapon = {
-        right: run.weapons[0] || null,
-        left: run.weapons[1] || null,
-        gut: hasTrikimbo ? getTrikimboTarget() : null,
-        lowerRight: hasGoro ? getGoroTargets()[0] : null,
-        lowerLeft: hasGoro ? getGoroTargets()[1] : null
-      };
-      if (run.armFlashes) {
-        for (const armKey of ['right', 'left', 'gut', 'lowerRight', 'lowerLeft']) {
-          const af = run.armFlashes[armKey];
-          const aw = activeArmWeapon[armKey];
-          if (!af || af.burst <= 0.04 || !aw || aw.baseId === 'brass_knuckles') continue;
-          const [tipX, tipY, tipZ] = getArmBarrelPos(armKey, aw.baseId, aw.evolved, py);
-          const mb = af.burst;
-          const ms = af.scale;
-          const spikeLen = (0.78 + 0.58 * mb) * ms;
-          const spikeW = (0.18 + 0.10 * mb) * ms;
-          const coreSz = (0.28 + 0.22 * mb) * ms;
-          // 3 crossed comic starburst spikes (bright orange-gold outer star)
-          pushBox(tipX + sinFy * 0.18 * ms, tipY, tipZ + cosFy * 0.18 * ms, spikeW, spikeW, spikeLen, fy, 0, 1.0, 0.56, 0.10, -0.94);
-          pushBox(tipX, tipY, tipZ, spikeLen * 0.85, spikeW * 0.9, spikeW * 0.9, fy + 0.35, 0.785, 1.0, 0.72, 0.14, -0.92);
-          pushBox(tipX, tipY, tipZ, spikeW * 0.9, spikeLen * 0.85, spikeW * 0.9, fy - 0.35, 0.785, 1.0, 0.64, 0.12, -0.92);
-          // White-hot comic starburst core
-          pushBox(tipX, tipY, tipZ, coreSz, coreSz, coreSz, fy + nowSec * 28, 0.5, 1.0, 0.98, 0.82, -1.0);
-        }
+      renderSurvivorActor(run, false);
+      if (coopEnabled && run.p2 && run.p2.active) {
+        renderSurvivorActor(run.p2, true);
       }
 
       // 3) Chunky Articulated Zombieville 3D x Minigore Romero Zombies, Brutes, Stage Bosses & Masterminds!
+      const p2VisTarget = (coopEnabled && run.p2 && run.p2.active && !run.p2.downed) ? run.p2 : null;
       for (let i = 0; i < zombies.length; i++) {
         const z = zombies[i];
         const s = z.scale;
         const isFalling = !!z.fallingFrom2F;
+        let faceTarget = run;
+        if (p2VisTarget) {
+          if (run.p1Downed) {
+            faceTarget = p2VisTarget;
+          } else {
+            const d1Sq = (run.x - z.x) * (run.x - z.x) + (run.z - z.z) * (run.z - z.z);
+            const d2Sq = (p2VisTarget.x - z.x) * (p2VisTarget.x - z.x) + (p2VisTarget.z - z.z) * (p2VisTarget.z - z.z);
+            if (d2Sq < d1Sq) faceTarget = p2VisTarget;
+          }
+        }
         const yaw = (isFalling && (z.kx * z.kx + z.kz * z.kz) > 0.2)
           ? Math.atan2(z.kx, z.kz)
-          : Math.atan2(run.x - z.x, run.z - z.z);
+          : Math.atan2(faceTarget.x - z.x, faceTarget.z - z.z);
         const dxC = z.x - renderCamX, dzC = z.z - renderCamZ;
         const distSqC = dxC * dxC + dzC * dzC;
         if (distSqC > 142 * 142) continue;
-        const distPl = Math.hypot(run.x - z.x, run.z - z.z);
+        const distPl = Math.hypot(faceTarget.x - z.x, faceTarget.z - z.z);
         const lungeBoost = (!isFalling && distPl < 3.4) ? (1.0 - distPl / 3.4) : 0;
 
         const zRig = drawChunkyZombie({
@@ -19333,6 +20521,9 @@
       drawCtrlTag(cr.lockerX, 3.65, cr.lockerZ, lobbyPlayer.nearbyStation === 'lockers' ? '[F] LOCKERS' : 'LOCKERS', '#ffcf33');
       drawCtrlTag(cr.tableX, 2.35, cr.tableZ, lobbyPlayer.nearbyStation === 'upgrades' ? '[F] UPGRADES' : 'STOREFRONT RENTALS', '#25ccf7');
       drawCtrlTag(cr.doorX, 5.45, cr.doorZ + 0.4, lobbyPlayer.nearbyStation === 'patrol' ? '[F] START PATROL' : 'PATROL DOOR →', '#4cd137');
+      if (coopEnabled && run && run.p2 && run.p2.active) {
+        drawCtrlTag(run.p2.x, run.p2.y + 2.48, run.p2.z, 'P2 SUPPORT', '#25ccf7');
+      }
       return;
     }
     if (run && gameState === 'playing') {
@@ -19665,6 +20856,59 @@
         fxCtx.fillText(label, pt[0] + 6, by + th - 5);
       }
 
+      // Local 2P Couch Co-op World-Space Overhead Cyan P2 Badge & Floating Revive Prompt (STRICTLY HIDDEN IN SOLO!)
+      if (coopEnabled && run.p2 && run.p2.active) {
+        const drawComicWorldPill = (wx, wy, wz, text, bgCol, textCol = '#14121d', borderCol = '#14121d', fontPx = 12) => {
+          const pt = projectToScreen(wx, wy, wz);
+          if (!pt) return;
+          fxCtx.save();
+          fxCtx.font = `900 ${fontPx}px "Trebuchet MS", system-ui, sans-serif`;
+          const tw = fxCtx.measureText(text).width + 18;
+          const th = fontPx + 10;
+          const rx = pt[0] - tw * 0.5, ry = pt[1] - th * 0.5;
+          fxCtx.fillStyle = '#14121d';
+          fxCtx.fillRect(rx - 2, ry + 2, tw + 4, th + 3);
+          fxCtx.fillStyle = bgCol;
+          fxCtx.fillRect(rx, ry, tw, th);
+          fxCtx.strokeStyle = borderCol;
+          fxCtx.lineWidth = 2.6;
+          fxCtx.strokeRect(rx, ry, tw, th);
+          fxCtx.fillStyle = textCol;
+          fxCtx.textAlign = 'center';
+          fxCtx.textBaseline = 'middle';
+          fxCtx.fillText(text, pt[0], pt[1] + 0.5);
+          fxCtx.restore();
+        };
+        const p2 = run.p2;
+        if (!p2.downed) {
+          drawComicWorldPill(p2.x, p2.y + (p2.mountedSegway ? 2.75 : 2.45), p2.z, 'P2', '#25ccf7', '#14121d', '#14121d', 11);
+        }
+        const revPair = getDownedAndLivingActors();
+        if (revPair) {
+          const { downed, living, downedNum } = revPair;
+          const revCost = getReviveCost();
+          const bal = Math.max(0, Math.floor(meta.mallBucks || 0));
+          const canAfford = bal >= revCost;
+          const distR = Math.hypot(living.x - downed.x, living.z - downed.z);
+          const inRange = distR <= COOP_CONFIG.reviveRange && Math.abs(living.y - downed.y) <= 2.4;
+          const keyHint = downedNum === 2 ? '[F]' : '[H]';
+          const promptTxt = canAfford
+            ? `${keyHint} REVIVE — 💵 ${revCost}`
+            : `NOT ENOUGH 💵 (${bal}/${revCost})`;
+          const pulseBg = canAfford
+            ? (inRange ? (Math.floor(nowSec * 6) % 2 === 0 ? '#25ccf7' : '#ffcf33') : '#25ccf7')
+            : '#ff4757';
+          drawComicWorldPill(
+            downed.x, downed.y + 2.05, downed.z,
+            promptTxt,
+            pulseBg,
+            canAfford ? '#14121d' : '#ffffff',
+            '#14121d',
+            inRange ? 13 : 12
+          );
+        }
+      }
+
       // Floating Damage & Snappy Yellow CRIT Numbers (ZERO 2D crosshair/reticle clutter!)
       for (const ft of floatTexts) {
         const pt = projectToScreen(ft.x, ft.y, ft.z);
@@ -19699,6 +20943,7 @@
     if (hudVitals.lastRunRef !== run) {
       hudVitals.lastRunRef = run;
       hudVitals.hpGhostPct = hpPct;
+      hudVitals.p2HpGhostPct = (run.p2 && run.p2.active) ? Math.max(0, Math.min(100, (run.p2.hp / Math.max(1, run.p2.maxHp)) * 100)) : 100;
       hudVitals.lastXp = run.xp;
       hudVitals.lastLevel = run.level;
     } else {
@@ -19722,7 +20967,7 @@
 
     const hpBarWrap = document.getElementById('hudHpBarWrap');
     if (hpBarWrap) {
-      hpBarWrap.classList.toggle('hp-low-pulse', hpPct > 0 && hpPct < 25);
+      hpBarWrap.classList.toggle('hp-low-pulse', run.p1Downed || (hpPct > 0 && hpPct < 25));
     }
     const hpGhost = document.getElementById('hudHpGhost');
     if (hpGhost) hpGhost.style.width = `${hudVitals.hpGhostPct.toFixed(2)}%`;
@@ -19733,7 +20978,7 @@
     const shWrap = document.getElementById('hudShieldWrap');
     const shFill = document.getElementById('hudShieldFill');
     if (shWrap && shFill) {
-      if (run.shieldMax > 0 && run.shield > 0) {
+      if (!run.p1Downed && run.shieldMax > 0 && run.shield > 0) {
         shWrap.classList.remove('hidden');
         shFill.style.width = `${Math.min(100, (run.shield / run.shieldMax) * 100)}%`;
       } else {
@@ -19742,8 +20987,57 @@
     }
     const hpTxt = document.getElementById('hudHpText');
     if (hpTxt) {
-      const shTxt = (run.shieldMax > 0 && run.shield > 0) ? ` +${Math.ceil(run.shield)}` : '';
-      hpTxt.textContent = `${Math.ceil(run.hp)}/${Math.ceil(run.maxHp)}${shTxt}`;
+      if (run.p1Downed) {
+        hpTxt.textContent = `DOWNED! 💵${getReviveCost()}`;
+      } else {
+        const shTxt = (run.shieldMax > 0 && run.shield > 0) ? ` +${Math.ceil(run.shield)}` : '';
+        hpTxt.textContent = `${Math.ceil(run.hp)}/${Math.ceil(run.maxHp)}${shTxt}`;
+      }
+    }
+
+    // Compact Cyan P2 HP Bar (with trailing damage ghost bar — STRICTLY HIDDEN IN SOLO!)
+    const p2Wrap = document.getElementById('hudP2Wrap');
+    if (p2Wrap) {
+      if (coopEnabled && run.p2 && run.p2.active) {
+        p2Wrap.classList.remove('hidden');
+        const p2 = run.p2;
+        const p2Pct = Math.max(0, Math.min(100, (p2.hp / Math.max(1, p2.maxHp)) * 100));
+        if (p2Pct >= hudVitals.p2HpGhostPct) {
+          hudVitals.p2HpGhostPct = p2Pct;
+        } else {
+          hudVitals.p2HpGhostPct = Math.max(p2Pct, hudVitals.p2HpGhostPct - 0.52);
+        }
+        const p2BarWrap = document.getElementById('hudP2HpBarWrap');
+        if (p2BarWrap) p2BarWrap.classList.toggle('hp-low-pulse', p2.downed || (p2Pct > 0 && p2Pct < 25));
+        const p2Ghost = document.getElementById('hudP2HpGhost');
+        if (p2Ghost) p2Ghost.style.width = `${hudVitals.p2HpGhostPct.toFixed(2)}%`;
+        const p2Fill = document.getElementById('hudP2HpFill');
+        if (p2Fill) {
+          p2Fill.style.width = `${p2Pct.toFixed(2)}%`;
+          p2Fill.style.backgroundColor = p2.downed ? '#ff4757' : '#25ccf7';
+        }
+        const p2Txt = document.getElementById('hudP2HpText');
+        if (p2Txt) {
+          if (p2.downed) {
+            p2Txt.textContent = `DOWNED! 💵${getReviveCost()}`;
+          } else {
+            const sh2 = (p2.shieldMax > 0 && (p2.shield || 0) > 0) ? ` +${Math.ceil(p2.shield)}` : '';
+            p2Txt.textContent = `${Math.ceil(p2.hp)}/${Math.ceil(p2.maxHp)}${sh2}`;
+          }
+        }
+        const p2ShWrap = document.getElementById('hudP2ShieldWrap');
+        const p2ShFill = document.getElementById('hudP2ShieldFill');
+        if (p2ShWrap && p2ShFill) {
+          if (!p2.downed && p2.shieldMax > 0 && (p2.shield || 0) > 0) {
+            p2ShWrap.classList.remove('hidden');
+            p2ShFill.style.width = `${Math.min(100, (p2.shield / p2.shieldMax) * 100)}%`;
+          } else {
+            p2ShWrap.classList.add('hidden');
+          }
+        }
+      } else {
+        p2Wrap.classList.add('hidden');
+      }
     }
 
     const xpFill = document.getElementById('hudXpFill');
@@ -19810,9 +21104,37 @@
     if (timerEl) timerEl.textContent = `${mins}:${secs}`;
 
     // Contextual Bottom-Center [F] Interact Sticker Pills (only when in range!)
+    const revivePromptWrap = document.getElementById('revivePromptWrap');
+    const revivePromptBtn = document.getElementById('btnRevivePartner');
+    let showRevivePrompt = false;
+    if (gameState === 'playing' && coopEnabled && run.p2 && run.p2.active) {
+      const revPair = getDownedAndLivingActors();
+      if (revPair) {
+        const { downed, living, downedNum } = revPair;
+        const dRev = Math.hypot(living.x - downed.x, living.z - downed.z);
+        if (dRev <= COOP_CONFIG.reviveRange && Math.abs(living.y - downed.y) <= 2.4) {
+          showRevivePrompt = true;
+          const cost = getReviveCost();
+          const bal = Math.max(0, Math.floor(meta.mallBucks || 0));
+          const canAfford = bal >= cost;
+          if (revivePromptBtn) {
+            const keyHint = downedNum === 2 ? '[F]' : '[H]';
+            revivePromptBtn.textContent = canAfford
+              ? `${keyHint} REVIVE — 💵 ${cost}`
+              : `NOT ENOUGH 💵 (${bal}/${cost})`;
+            revivePromptBtn.style.backgroundColor = canAfford ? '#25ccf7' : '#ff4757';
+            revivePromptBtn.style.color = canAfford ? '#14121d' : '#ffffff';
+          }
+        }
+      }
+    }
+    if (revivePromptWrap) {
+      revivePromptWrap.classList.toggle('hidden', !showRevivePrompt);
+    }
+
     const exitPromptWrap = document.getElementById('exitPromptWrap');
     const exitPromptBtn = document.getElementById('btnStageExit');
-    const showExitPrompt = gameState === 'playing' && !run.mountedSegway && run.nearbyExitDoor && mall.stageExitDoor
+    const showExitPrompt = !showRevivePrompt && gameState === 'playing' && !run.p1Downed && !run.mountedSegway && run.nearbyExitDoor && mall.stageExitDoor
       && (run.exitDoorState === 'ready' || (run.exitDoorState === 'unlocked' && (run.stageIndex || 1) < STAGE_BIOMES.length));
     if (exitPromptWrap && exitPromptBtn) {
       if (showExitPrompt) {
@@ -19831,7 +21153,7 @@
 
     const segPromptWrap = document.getElementById('segwayPromptWrap');
     const segPromptBtn = document.getElementById('btnSegwayInteract');
-    const showRidePrompt = gameState === 'playing' && !showExitPrompt && !run.mountedSegway && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0;
+    const showRidePrompt = !showRevivePrompt && gameState === 'playing' && !run.p1Downed && !showExitPrompt && !run.mountedSegway && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0;
     if (segPromptWrap && segPromptBtn) {
       if (showRidePrompt) {
         segPromptWrap.classList.remove('hidden');
@@ -19844,7 +21166,7 @@
     const promptWrap = document.getElementById('breachPromptWrap');
     const promptBtn = document.getElementById('btnBreachDoor');
     if (promptWrap && promptBtn) {
-      if (gameState === 'playing' && run.nearbyDoor && !run.nearbyDoor.breached && !showRidePrompt && !showExitPrompt) {
+      if (!showRevivePrompt && gameState === 'playing' && !run.p1Downed && run.nearbyDoor && !run.nearbyDoor.breached && !showRidePrompt && !showExitPrompt) {
         promptWrap.classList.remove('hidden');
         promptBtn.textContent = '[F] BREACH';
       } else {
@@ -20109,27 +21431,78 @@
     }
     if (activeBoss && activeBoss.hp > 0) drawBossIcon(activeBoss);
 
+    // SIGNAL 3b: P2 CO-OP PARTNER ARROW ON 172PX MINIMAP (STRICTLY HIDDEN IN SOLO!)
+    if (coopEnabled && run.p2 && run.p2.active) {
+      const p2 = run.p2;
+      const p2Pos = clampToRim(p2.x, p2.z, 10);
+      const p2Ang = Math.atan2(Math.cos(p2.aimYaw), Math.sin(p2.aimYaw));
+      mapCtx.save();
+      mapCtx.translate(p2Pos.x, p2Pos.y);
+      if (p2.downed) {
+        const dp = 0.70 + 0.30 * Math.sin(radarNow * 8.5);
+        mapCtx.fillStyle = '#ff4757';
+        mapCtx.strokeStyle = '#ffffff';
+        mapCtx.lineWidth = 1.6;
+        mapCtx.beginPath();
+        mapCtx.arc(0, 0, 5.5 + dp * 1.6, 0, Math.PI * 2);
+        mapCtx.fill();
+        mapCtx.stroke();
+        mapCtx.fillStyle = '#ffffff';
+        mapCtx.fillRect(-3.2, -1.1, 6.4, 2.2);
+        mapCtx.fillRect(-1.1, -3.2, 2.2, 6.4);
+      } else {
+        mapCtx.rotate(p2Ang);
+        mapCtx.fillStyle = p2.mountedSegway ? '#67e8f9' : '#25ccf7';
+        mapCtx.strokeStyle = '#14121d';
+        mapCtx.lineWidth = 1.9;
+        mapCtx.beginPath();
+        mapCtx.moveTo(7.8, 0);
+        mapCtx.lineTo(-5.2, -4.8);
+        mapCtx.lineTo(-2.4, 0);
+        mapCtx.lineTo(-5.2, 4.8);
+        mapCtx.closePath();
+        mapCtx.fill();
+        mapCtx.stroke();
+      }
+      mapCtx.restore();
+      if (p2Pos.clamped) drawRimChevron(p2Pos.x, p2Pos.y, p2Pos.ang, p2.downed ? '#ff4757' : '#25ccf7');
+    }
+
     // SIGNAL 4: CENTERED PLAYER DIRECTIONAL ARROW (pointing along look/aim direction!)
     const aimAng = Math.atan2(Math.cos(run.aimYaw), Math.sin(run.aimYaw));
     mapCtx.save();
     mapCtx.translate(pxCenter, pyCenter);
-    mapCtx.rotate(aimAng);
-    mapCtx.fillStyle = run.mountedSegway ? '#fde047' : '#ffffff';
-    mapCtx.strokeStyle = '#14121d';
-    mapCtx.lineWidth = 2.0;
-    mapCtx.beginPath();
-    mapCtx.moveTo(8.5, 0);
-    mapCtx.lineTo(-5.8, -5.4);
-    mapCtx.lineTo(-2.8, 0);
-    mapCtx.lineTo(-5.8, 5.4);
-    mapCtx.closePath();
-    mapCtx.fill();
-    mapCtx.stroke();
-    // Bright cyan look-tip highlight
-    mapCtx.fillStyle = '#25ccf7';
-    mapCtx.beginPath();
-    mapCtx.arc(2.5, 0, 1.7, 0, Math.PI * 2);
-    mapCtx.fill();
+    if (run.p1Downed) {
+      const dp1 = 0.70 + 0.30 * Math.sin(radarNow * 8.5);
+      mapCtx.fillStyle = '#ff4757';
+      mapCtx.strokeStyle = '#ffffff';
+      mapCtx.lineWidth = 1.8;
+      mapCtx.beginPath();
+      mapCtx.arc(0, 0, 6.0 + dp1 * 1.6, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.stroke();
+      mapCtx.fillStyle = '#ffffff';
+      mapCtx.fillRect(-3.4, -1.2, 6.8, 2.4);
+      mapCtx.fillRect(-1.2, -3.4, 2.4, 6.8);
+    } else {
+      mapCtx.rotate(aimAng);
+      mapCtx.fillStyle = run.mountedSegway ? '#fde047' : '#ffffff';
+      mapCtx.strokeStyle = '#14121d';
+      mapCtx.lineWidth = 2.0;
+      mapCtx.beginPath();
+      mapCtx.moveTo(8.5, 0);
+      mapCtx.lineTo(-5.8, -5.4);
+      mapCtx.lineTo(-2.8, 0);
+      mapCtx.lineTo(-5.8, 5.4);
+      mapCtx.closePath();
+      mapCtx.fill();
+      mapCtx.stroke();
+      // Bright cyan look-tip highlight
+      mapCtx.fillStyle = '#25ccf7';
+      mapCtx.beginPath();
+      mapCtx.arc(2.5, 0, 1.7, 0, Math.PI * 2);
+      mapCtx.fill();
+    }
     mapCtx.restore();
 
     mapCtx.restore();
@@ -20944,10 +22317,23 @@
       if (gameState === 'playing') handleInteractF();
     };
   }
+  const btnCoopToggleEl = document.getElementById('btnCoopToggle');
+  if (btnCoopToggleEl) {
+    btnCoopToggleEl.onclick = () => {
+      SFX.unlock();
+      setCoopEnabled(!coopEnabled);
+    };
+  }
+  const btnRevivePartnerEl = document.getElementById('btnRevivePartner');
+  if (btnRevivePartnerEl) {
+    btnRevivePartnerEl.onclick = () => {
+      if (gameState === 'playing') tryReviveDownedPlayer({ ignoreDist: false });
+    };
+  }
 
   function triggerHop() {
     if (!run || gameState !== 'playing') return false;
-    if (run.mountedSegway) return false; // Hop disabled while mounted on Mall Cop Segway!
+    if (run.p1Downed || run.mountedSegway) return false; // Hop disabled while downed or mounted on Mall Cop Segway!
     if (run.grounded || run.jumpsUsed < run.extraJumps) {
       const baseHop = 8.8 * (1 + (run.jumpBoost || 0));
       run.vy = run.grounded ? baseHop : baseHop * 0.85;
@@ -20964,6 +22350,13 @@
     keys[e.code] = true;
     if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) {
       if (gameState === 'playing' || (gameState === 'menu' && !lobbyPlayer.activeStation)) e.preventDefault();
+    }
+    if (e.code === 'F2' && !e.repeat) {
+      e.preventDefault();
+      if (gameState === 'menu' || gameState === 'playing') {
+        setCoopEnabled(!coopEnabled);
+      }
+      return;
     }
     if (e.code === 'Escape' && !e.repeat) {
       if (isSettingsOpen()) { closeSettingsModal(); return; }
@@ -20982,9 +22375,20 @@
     }
     if (gameState === 'playing' && e.code === 'Space' && !e.repeat) {
       triggerHop();
+      if (coopEnabled && run && run.p2 && run.p2.active && !run.p2.downed) {
+        if (run.p1Downed || keys['KeyI'] || keys['KeyJ'] || keys['KeyK'] || keys['KeyL']) {
+          triggerP2Hop();
+        }
+      }
+    }
+    if (gameState === 'playing' && e.code === 'KeyN' && !e.repeat) {
+      triggerP2Hop();
     }
     if (gameState === 'playing' && e.code === 'KeyF' && !e.repeat) {
       handleInteractF();
+    }
+    if (gameState === 'playing' && e.code === 'KeyH' && !e.repeat) {
+      handleP2InteractH();
     }
     if (gameState === 'draft' && !e.repeat) {
       if (e.code === 'KeyR') { triggerDraftReroll(); return; }
@@ -21134,6 +22538,8 @@
       } else {
         tickGame(dt);
       }
+    } else if (gameState === 'draft') {
+      if (coopEnabled) tickCoopDraftTimer(dt);
     } else if (gameState === 'menu') {
       tickLobby(dt);
     } else if (gameState === 'paused') {
@@ -21967,11 +23373,57 @@
     return { broken, id: target.id, label: target.label, x: +target.x.toFixed(2), z: +target.z.toFixed(2) };
   }
 
+  function debugGetCoopState() {
+    const p2 = (run && run.p2) ? run.p2 : null;
+    return {
+      enabled: !!coopEnabled,
+      p2Active: !!(coopEnabled && p2 && p2.active),
+      p1Downed: !!(run && run.p1Downed),
+      p2Downed: !!(p2 && p2.downed),
+      reviveCost: getReviveCost(),
+      reviveCount: (run && run.reviveCount) ? run.reviveCount : 0,
+      coopChoiceTimerSec: COOP_CONFIG.choiceTimerSec,
+      draftTimerRemaining: (gameState === 'draft' && coopEnabled) ? +Math.max(0, draftTimerRemaining).toFixed(2) : 0,
+      sharedLoadout: true,
+      mallBucks: (meta && typeof meta.mallBucks === 'number') ? meta.mallBucks : 0,
+      p1Hp: run ? Math.ceil(run.hp) : 0,
+      p1MaxHp: run ? Math.ceil(run.maxHp) : 0,
+      p2Hp: p2 ? Math.ceil(p2.hp) : 0,
+      p2MaxHp: p2 ? Math.ceil(p2.maxHp) : 0,
+      p2CharId: p2 ? p2.charId : null,
+      p2Pos: p2 ? [+p2.x.toFixed(2), +p2.y.toFixed(2), +p2.z.toFixed(2)] : null
+    };
+  }
+
+  function debugDownPlayer(playerNum = 2) {
+    if (!run) return debugGetCoopState();
+    const num = Number(playerNum) === 1 ? 1 : 2;
+    if (num === 1) {
+      run.hp = 0;
+      handlePlayerZeroHp(1);
+    } else if (coopEnabled && run.p2 && run.p2.active) {
+      run.p2.hp = 0;
+      handlePlayerZeroHp(2);
+    }
+    return debugGetCoopState();
+  }
+
+  function debugReviveDownedPlayer() {
+    const res = tryReviveDownedPlayer({ ignoreDist: true });
+    return Object.assign({}, res, { coopState: debugGetCoopState() });
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
     mall,
     getRun: () => run,
+    getCoopState: debugGetCoopState,
+    setCoopEnabled,
+    downPlayer: debugDownPlayer,
+    reviveDownedPlayer: debugReviveDownedPlayer,
+    tickCoopDraftTimer,
+    COOP_CONFIG,
     getRCState: debugGetRCState,
     getUIStyleState: debugGetUIStyleState,
     getJuiceState: debugGetJuiceState,

@@ -244,7 +244,32 @@ namespace LetThemEat.Horde
         private MallGenerator _mall;
         private MallNavGrid _navGrid;
         private PlayerController _player;
+        private CoopPartnerController _coopPartner;
         private RunStats _stats;
+
+        public void SetCoopPartner(CoopPartnerController partner)
+        {
+            _coopPartner = partner;
+        }
+
+        private bool IsCoopActive => _coopPartner != null && _coopPartner.IsActive;
+
+        private Vector3 GetNearestLivingPlayerPos(Vector3 fromPos)
+        {
+            bool p1Alive = _player != null && !_player.IsDowned;
+            bool p2Alive = IsCoopActive && !_coopPartner.IsDowned;
+            if (p1Alive && !p2Alive) return _player.transform.position;
+            if (!p1Alive && p2Alive) return _coopPartner.transform.position;
+            if (!p1Alive && !p2Alive) return _player != null ? _player.transform.position : Vector3.zero;
+
+            Vector3 p1 = _player.transform.position;
+            Vector3 p2 = _coopPartner.transform.position;
+            float d1Sq = (p1.x - fromPos.x) * (p1.x - fromPos.x) + (p1.z - fromPos.z) * (p1.z - fromPos.z)
+                + Mathf.Abs(p1.y - fromPos.y) * Mathf.Abs(p1.y - fromPos.y) * 9f;
+            float d2Sq = (p2.x - fromPos.x) * (p2.x - fromPos.x) + (p2.z - fromPos.z) * (p2.z - fromPos.z)
+                + Mathf.Abs(p2.y - fromPos.y) * Mathf.Abs(p2.y - fromPos.y) * 9f;
+            return d2Sq < d1Sq ? p2 : p1;
+        }
 
         // GPU Instancing buffers (1023 max per draw batch in Unity; flushed automatically for 1200+ horde!)
         private Mesh _cubeMesh;
@@ -969,15 +994,21 @@ namespace LetThemEat.Horde
             if (_flowRefreshTimer <= 0f)
             {
                 _flowRefreshTimer = 0.22f;
-                _navGrid.RebuildFlowField(_player.transform.position);
+                Vector3 flowTarget = (_player.IsDowned && IsCoopActive && !_coopPartner.IsDowned)
+                    ? _coopPartner.transform.position
+                    : _player.transform.position;
+                _navGrid.RebuildFlowField(flowTarget);
             }
 
             // 10-MINUTE QUANTITY-FIRST PACING CURVE (steep horde cap & spawn rate ramp, moderate HP, steady speed ramp!)
+            // 2P Co-op scales +35% spawn rate & +25% horde cap cleanly (Solo = 1.0x untouched!)
             float elapsed = _stats.ElapsedTime;
             float mins = elapsed / 60f;
             float t10 = Mathf.Clamp01(elapsed / (PacingCfg != null ? PacingCfg.targetRunDurationSec : 600f));
-            float capMult = (RomeroCfg != null ? RomeroCfg.hordeCapMultiplier : 1.25f) * ShiftTierHordeMult;
-            float rateMult = (RomeroCfg != null ? RomeroCfg.spawnRateMultiplier : 1.25f) * ShiftTierHordeMult;
+            float coopCapMult = IsCoopActive ? 1.25f : 1.0f;
+            float coopRateMult = IsCoopActive ? 1.35f : 1.0f;
+            float capMult = (RomeroCfg != null ? RomeroCfg.hordeCapMultiplier : 1.25f) * ShiftTierHordeMult * coopCapMult;
+            float rateMult = (RomeroCfg != null ? RomeroCfg.spawnRateMultiplier : 1.25f) * ShiftTierHordeMult * coopRateMult;
             float breachRateMult = 1f + DoorsBreached * 0.45f;
             int breachCapBonus = Mathf.RoundToInt(DoorsBreached * 95f * capMult);
 
@@ -1160,7 +1191,8 @@ namespace LetThemEat.Horde
         {
             float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
             float baseHp = PacingCfg != null ? PacingCfg.ComputeHpMult(elapsed) : (1f + (elapsed / 60f) * 0.24f);
-            return (baseHp + DoorsBreached * 0.08f) * StageHpMult * ShiftTierHpMult;
+            float coopHpMult = IsCoopActive ? 1.25f : 1.0f;
+            return (baseHp + DoorsBreached * 0.08f) * StageHpMult * ShiftTierHpMult * coopHpMult;
         }
 
         private void SpawnBreachSurges(float mins)
@@ -1456,7 +1488,7 @@ namespace LetThemEat.Horde
                 IsMastermindBuffed = false,
                 DisplayName = $"{cfg.stageBossName} — {cfg.stageBossTitle}",
                 Position = spawnPos,
-                MaxHp = cfg.stageBossBaseHp * timeHpScale * ShiftTierHpMult,
+                MaxHp = cfg.stageBossBaseHp * timeHpScale * ShiftTierHpMult * (IsCoopActive ? 1.25f : 1.0f),
                 Radius = 1.72f,
                 Damage = cfg.stageBossDamage,
                 Scale = cfg.stageBossScale,
@@ -1849,6 +1881,8 @@ namespace LetThemEat.Horde
         {
             if (_player == null) return;
             Vector3 pPos = _player.transform.position;
+            bool p2Alive = IsCoopActive && !_coopPartner.IsDowned;
+            Vector3 p2Pos = p2Alive ? _coopPartner.transform.position : pPos;
 
             for (int i = 0; i < MaxBossHazards; i++)
             {
@@ -1867,10 +1901,19 @@ namespace LetThemEat.Horde
                         _player.TriggerCombatFlashLight(h.Position + Vector3.up * 0.6f, new Color(1.00f, 0.52f, 0.14f), intensity: 8.5f, range: 15.0f, duration: 0.18f);
                         float dx = pPos.x - h.Position.x;
                         float dz = pPos.z - h.Position.z;
-                        if (Mathf.Abs(pPos.y - h.Position.y) < 2.8f && dx * dx + dz * dz <= h.MaxRadius * h.MaxRadius)
+                        if (!_player.IsDowned && Mathf.Abs(pPos.y - h.Position.y) < 2.8f && dx * dx + dz * dz <= h.MaxRadius * h.MaxRadius)
                         {
                             Vector3 push = new Vector3(dx, 0f, dz);
                             _player.TryTakeDamage(h.Damage, push, out _);
+                        }
+                        if (p2Alive)
+                        {
+                            float dx2 = p2Pos.x - h.Position.x;
+                            float dz2 = p2Pos.z - h.Position.z;
+                            if (Mathf.Abs(p2Pos.y - h.Position.y) < 2.8f && dx2 * dx2 + dz2 * dz2 <= h.MaxRadius * h.MaxRadius)
+                            {
+                                _coopPartner.TryTakeDamage(h.Damage, new Vector3(dx2, 0f, dz2), out _);
+                            }
                         }
                         // Convert into brief expanding blast ring visual
                         h.IsGiftBomb = false;
@@ -1884,17 +1927,34 @@ namespace LetThemEat.Horde
                 else
                 {
                     h.Radius = Mathf.Lerp(1.2f, h.MaxRadius, u);
-                    if (!h.DealtDamage && h.Damage > 0.01f && (!h.RequiresGrounded || _player.IsGrounded) && Mathf.Abs(pPos.y - h.Position.y) < 2.4f)
+                    if (!h.DealtDamage && h.Damage > 0.01f)
                     {
-                        float dx = pPos.x - h.Position.x;
-                        float dz = pPos.z - h.Position.z;
-                        float dist = Mathf.Sqrt(dx * dx + dz * dz);
-                        if (Mathf.Abs(dist - h.Radius) < 1.35f)
+                        bool hitAny = false;
+                        if (!_player.IsDowned && (!h.RequiresGrounded || _player.IsGrounded) && Mathf.Abs(pPos.y - h.Position.y) < 2.4f)
                         {
-                            h.DealtDamage = true;
-                            Vector3 push = dist > 0.01f ? new Vector3(dx / dist, 0f, dz / dist) : Vector3.forward;
-                            _player.TryTakeDamage(h.Damage, push * h.Knockback, out _);
+                            float dx = pPos.x - h.Position.x;
+                            float dz = pPos.z - h.Position.z;
+                            float dist = Mathf.Sqrt(dx * dx + dz * dz);
+                            if (Mathf.Abs(dist - h.Radius) < 1.35f)
+                            {
+                                hitAny = true;
+                                Vector3 push = dist > 0.01f ? new Vector3(dx / dist, 0f, dz / dist) : Vector3.forward;
+                                _player.TryTakeDamage(h.Damage, push * h.Knockback, out _);
+                            }
                         }
+                        if (p2Alive && (!h.RequiresGrounded || _coopPartner.IsGrounded) && Mathf.Abs(p2Pos.y - h.Position.y) < 2.4f)
+                        {
+                            float dx2 = p2Pos.x - h.Position.x;
+                            float dz2 = p2Pos.z - h.Position.z;
+                            float dist2 = Mathf.Sqrt(dx2 * dx2 + dz2 * dz2);
+                            if (Mathf.Abs(dist2 - h.Radius) < 1.35f)
+                            {
+                                hitAny = true;
+                                Vector3 push2 = dist2 > 0.01f ? new Vector3(dx2 / dist2, 0f, dz2 / dist2) : Vector3.forward;
+                                _coopPartner.TryTakeDamage(h.Damage, push2 * h.Knockback, out _);
+                            }
+                        }
+                        if (hitAny) h.DealtDamage = true;
                     }
 
                     if (h.Age >= h.Duration)
@@ -2367,9 +2427,12 @@ namespace LetThemEat.Horde
         private void UpdateZombies(float dt)
         {
             const float zombieGravity = 26f;
-            Vector3 pPos = _player.transform.position;
+            Vector3 p1Pos = _player.transform.position;
+            bool p1Alive = !_player.IsDowned;
+            bool p2Alive = IsCoopActive && !_coopPartner.IsDowned;
+            Vector3 p2Pos = p2Alive ? _coopPartner.transform.position : p1Pos;
             float floor2Y = _mall != null ? _mall.Floor2Y : 14.5f;
-            bool playerOnFloor1 = pPos.y < (floor2Y - 2.0f);
+            bool anyPlayerOnFloor1 = (p1Alive && p1Pos.y < (floor2Y - 2.0f)) || (p2Alive && p2Pos.y < (floor2Y - 2.0f));
             float shambleFreq = RomeroCfg != null ? RomeroCfg.shamblingFreqScale : 1.65f;
 
             float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
@@ -2390,10 +2453,11 @@ namespace LetThemEat.Horde
                 z.WobblePhase += dt * (z.Speed * paceSpeedMult * (z.FallingFrom2F ? 4.8f : shambleFreq));
                 z.FlankPhase += dt * (flankDrift + (i % 7) * 0.045f);
 
-                // 2-Floor Flow-field steering around mall walls, 2F walkways, rotundas & store doors
-                Vector3 toPlayer = pPos - z.Position;
+                // 2-Floor Flow-field steering targeting the nearest living player (P1 or P2)!
+                Vector3 targetPos = GetNearestLivingPlayerPos(z.Position);
+                Vector3 toPlayer = targetPos - z.Position;
                 float distToPlayer = new Vector2(toPlayer.x, toPlayer.z).magnitude;
-                bool sameFloor = Mathf.Abs(pPos.y - z.Position.y) < 3.0f;
+                bool sameFloor = Mathf.Abs(targetPos.y - z.Position.y) < 3.0f;
 
                 Vector2 moveDir;
                 if (distToPlayer < 7.5f && sameFloor)
@@ -2521,7 +2585,7 @@ namespace LetThemEat.Horde
                 }
 
                 // ~1/3 RailingDiver regular zombies dumbly tumble straight over 2F railings & splat on Floor 1 impact!
-                if (hitRailing && !z.IsBoss && z.RailingDiver && !z.FallingFrom2F && z.Position.y >= (floor2Y - 1.0f) && playerOnFloor1)
+                if (hitRailing && !z.IsBoss && z.RailingDiver && !z.FallingFrom2F && z.Position.y >= (floor2Y - 1.0f) && anyPlayerOnFloor1)
                 {
                     z.FallingFrom2F = true;
                     z.StumbleTimer = 0.9f;
@@ -2600,19 +2664,47 @@ namespace LetThemEat.Horde
                     }
                 }
 
-                // Player contact damage (skip if tumbling in mid-air, just rammed by Segway, or on another floor!)
+                // Player contact damage (checks both living P1 and living P2; skips downed/airborne/rammed!)
                 float contactDist = z.Radius + 0.58f;
-                float dy = pPos.y - z.Position.y;
+                float contactDistSq = contactDist * contactDist;
                 bool recentlyRammed = (Time.time - _lastRamTimes[i]) < 0.35f;
-                if (!z.FallingFrom2F && !recentlyRammed && distToPlayer < contactDist && dy > -1.8f && dy < z.Scale * 1.45f)
+                if (!z.FallingFrom2F && !recentlyRammed)
                 {
-                    Vector3 pushDir = new Vector3(pPos.x - z.Position.x, 0f, pPos.z - z.Position.z);
-                    if (_player.TryTakeDamage(z.Damage, pushDir, out float thorns))
+                    if (p1Alive)
                     {
-                        if (thorns > 0f) DamageZombie(i, thorns, -pushDir.normalized * 8f, false);
-                        if (_stats.Character.id == CharacterId.SargeantSlaw)
+                        float d1x = p1Pos.x - z.Position.x;
+                        float d1z = p1Pos.z - z.Position.z;
+                        float dy1 = p1Pos.y - z.Position.y;
+                        if ((d1x * d1x + d1z * d1z) < contactDistSq && dy1 > -1.8f && dy1 < z.Scale * 1.45f)
                         {
-                            DamageInRadius(pPos, 5.5f, 18f + thorns, 11f, false);
+                            Vector3 pushDir = new Vector3(d1x, 0f, d1z);
+                            if (_player.TryTakeDamage(z.Damage, pushDir, out float thorns))
+                            {
+                                if (thorns > 0f) DamageZombie(i, thorns, -pushDir.normalized * 8f, false);
+                                if (_stats.Character.id == CharacterId.SargeantSlaw)
+                                {
+                                    DamageInRadius(p1Pos, 5.5f, 18f + thorns, 11f, false);
+                                }
+                            }
+                        }
+                    }
+
+                    if (p2Alive)
+                    {
+                        float d2x = p2Pos.x - z.Position.x;
+                        float d2z = p2Pos.z - z.Position.z;
+                        float dy2 = p2Pos.y - z.Position.y;
+                        if ((d2x * d2x + d2z * d2z) < contactDistSq && dy2 > -1.8f && dy2 < z.Scale * 1.45f)
+                        {
+                            Vector3 pushDir2 = new Vector3(d2x, 0f, d2z);
+                            if (_coopPartner.TryTakeDamage(z.Damage, pushDir2, out float thorns2))
+                            {
+                                if (thorns2 > 0f) DamageZombie(i, thorns2, -pushDir2.normalized * 8f, false);
+                                if (_stats.Character.id == CharacterId.SargeantSlaw)
+                                {
+                                    DamageInRadius(p2Pos, 5.5f, 18f + thorns2, 11f, false);
+                                }
+                            }
                         }
                     }
                 }

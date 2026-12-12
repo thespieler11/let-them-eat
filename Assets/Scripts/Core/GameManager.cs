@@ -63,11 +63,23 @@ namespace LetThemEat.Core
 
         public MallGenerator Mall { get; private set; }
         public PlayerController Player { get; private set; }
+        public CoopPartnerController CoopPartner { get; private set; }
         public HordeManager Horde { get; private set; }
         public WeaponSystem Weapons { get; private set; }
         public LootManager Loot { get; private set; }
         public SegwayManager Segways { get; private set; }
         public SecurityRoomLobby Lobby { get; private set; }
+
+        // Local 2-Player Couch Co-op State (Spec 030 — Solo mode 100% untouched when CoopEnabled == false!)
+        public const float CoopChoiceTimerSec = 30f;
+        public const float CoopReviveProximity = 3.5f;
+        public bool CoopEnabled { get; private set; }
+        public float CoopDraftTimeRemaining { get; private set; }
+        public bool IsCoopDraftTimerActive => CoopEnabled && State == GameState.Drafting;
+        public int CurrentReviveCost => Stats != null ? Stats.ComputeReviveCost() : 120;
+        public int ReviveCount => Stats != null ? Stats.ReviveCount : 0;
+        public bool IsP1Downed => CoopEnabled && Player != null && Player.IsDowned;
+        public bool IsP2Downed => CoopEnabled && CoopPartner != null && CoopPartner.IsActive && CoopPartner.IsDowned;
 
         public CharacterId SelectedCharacter = CharacterId.ChefBuck;
         public int MallSeed = 1998;
@@ -719,7 +731,12 @@ namespace LetThemEat.Core
                     preserveCurrentCameraPos: true);
                 Player.SetVisualActive(true);
                 Player.SetControlSettings(AimMode, ManualAutoFire, Database.Controls);
+                SetupCoopPartnerForRun(
+                    spawnPos: Lobby != null ? Lobby.P2WorldPos : (handoffPos + Vector3.right * 1.6f),
+                    yaw: Lobby != null ? Lobby.P2Yaw : handoffYaw,
+                    preserveHp: false);
                 Weapons.Initialize(Player, Stats, Horde, Mall, Database);
+                WireCoopPartnerToSystems();
                 Horde.SyncToElapsedTime(0f);
                 ApplyCharacterRunModifiers();
                 MountOfficerPaulStartingSegway(outsidePatrolDoor: true);
@@ -730,9 +747,10 @@ namespace LetThemEat.Core
                 LockGameplayCursor();
                 string dailyTag = DailyShiftActive ? $" [DAILY {Stats.DailyShiftDate}]" : "";
                 string tierTag = Stats.ShiftTier > 1 ? $" [TIER {Stats.ShiftTier}]" : "";
+                string coopTag = CoopEnabled ? " [2P CO-OP]" : "";
                 ShowBanner(ch.id == CharacterId.OfficerPaul
-                    ? $"OFFICER PAUL ON SEGWAY PATROL!{tierTag}{dailyTag}"
-                    : $"STAGE 1: WILLAMETTE PLAZA{tierTag}{dailyTag} — STEP OUT INTO THE MALL!", 3.2f);
+                    ? $"OFFICER PAUL ON SEGWAY PATROL!{tierTag}{dailyTag}{coopTag}"
+                    : $"STAGE 1: WILLAMETTE PLAZA{tierTag}{dailyTag}{coopTag} — STEP OUT INTO THE MALL!", 3.2f);
                 return;
             }
 
@@ -754,6 +772,11 @@ namespace LetThemEat.Core
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
             Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
+            SetupCoopPartnerForRun(
+                spawnPos: Player.transform.position + Vector3.right * 1.65f,
+                yaw: Player.FacingYaw,
+                preserveHp: false);
+            WireCoopPartnerToSystems();
             ApplyCharacterRunModifiers();
             MountOfficerPaulStartingSegway(outsidePatrolDoor: false);
             _lastBrokenWindowCount = Mall.BuildStorefrontWindowsDebugState().Broken;
@@ -844,6 +867,11 @@ namespace LetThemEat.Core
             // CRITICAL Spec 021 §4: spawn ONLY remaining un-eaten meals (NEVER respawn consumed meals across stages!)
             Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
+            SetupCoopPartnerForRun(
+                spawnPos: Player.transform.position + Vector3.right * 1.65f,
+                yaw: Player.FacingYaw,
+                preserveHp: true);
+            WireCoopPartnerToSystems();
             ApplyCharacterRunModifiers();
             _lastBrokenWindowCount = Mall.BuildStorefrontWindowsDebugState().Broken;
             _liveMallReady = true;
@@ -891,8 +919,10 @@ namespace LetThemEat.Core
             BanishModeActive = false;
             HackJobBannerTimer = 0f;
             StageTitleCardTimer = 0f;
+            CoopDraftTimeRemaining = 0f;
             Mall?.SetControlRoomDoorOpen(false);
             Player?.SetVisualActive(false);
+            CoopPartner?.SetActive(false);
             AudioSynth.Instance?.StopSegwayHum();
             Cursor.lockState = CursorLockMode.None;
             Cursor.visible = true;
@@ -903,7 +933,9 @@ namespace LetThemEat.Core
             }
             if (Lobby != null && Database != null)
             {
-                Lobby.EnterLobby(_mainCam, Meta, Database, Database.GetCharacter(SelectedCharacter), Mall);
+                var ch = Database.GetCharacter(SelectedCharacter);
+                Lobby.EnterLobby(_mainCam, Meta, Database, ch, Mall);
+                Lobby.SetCoopEnabled(CoopEnabled, ch);
             }
             if (Database != null)
             {
@@ -1173,6 +1205,7 @@ namespace LetThemEat.Core
             RecordWeaponDisplayRarity(id, rarity);
             RecordWeaponRarityMastery(id, rarity);
             Player?.SyncArmRigIfNeeded();
+            CoopPartner?.SyncArmRigIfNeeded();
         }
 
         public void DebugGrantItem(ItemId id, Rarity rarity = Rarity.Common)
@@ -1181,6 +1214,8 @@ namespace LetThemEat.Core
             Stats.AddOrUpgradeItem(Database.GetItem(id), rarity, Database);
             RecordItemDisplayRarity(id, rarity);
             Player?.SyncArmRigIfNeeded();
+            CoopPartner?.SyncArmRigIfNeeded();
+            CoopPartner?.SyncMaxHpWithTeam();
         }
 
         public bool DebugForceHackJob(WeaponId weaponId)
@@ -1206,6 +1241,8 @@ namespace LetThemEat.Core
                 RecordHackJobForgedMeta(recipe);
                 TriggerHackJobForgeBanner(recipe);
                 Player?.SyncArmRigIfNeeded();
+                CoopPartner?.SyncArmRigIfNeeded();
+                CoopPartner?.SyncMaxHpWithTeam();
             }
             return ok;
         }
@@ -1215,6 +1252,7 @@ namespace LetThemEat.Core
             if (Database == null) return "";
             var p = Database.GetPickup(id);
             string toast = Stats.AddPickup(p, rarity);
+            CoopPartner?.SyncMaxHpWithTeam();
             LastPickupToast = toast;
             LastPickupToastTimer = 3.2f;
             LastPickupToastColor = RarityColors.GetColor(rarity);
@@ -1347,6 +1385,11 @@ namespace LetThemEat.Core
                 Weapons?.Initialize(Player, Stats, Horde, Mall, Database);
                 Loot?.Initialize(Mall, Player, Stats, Stats != null ? Stats.FoodMealsRemaining : -1);
                 Segways?.Initialize(Mall, Player, Horde, Database);
+                if (Player != null)
+                {
+                    SetupCoopPartnerForRun(Player.transform.position + Vector3.right * 1.65f, Player.FacingYaw, preserveHp: true);
+                }
+                WireCoopPartnerToSystems();
             }
 
             return DebugGetMallDimensions();
@@ -1723,6 +1766,300 @@ namespace LetThemEat.Core
             return Horde.DebugTriggerBossTelegraph();
         }
 
+        // --- Spec 030 Local 2-Player Couch Co-op Lifecycle, Revive & Debug Parity Helpers ---
+        private CoopPartnerController EnsureCoopPartner()
+        {
+            if (CoopPartner == null)
+            {
+                var go = new GameObject("CoopPartnerSurvivor");
+                CoopPartner = go.AddComponent<CoopPartnerController>();
+            }
+            return CoopPartner;
+        }
+
+        private void WireCoopPartnerToSystems()
+        {
+            CoopPartnerController activePartner = (CoopEnabled && CoopPartner != null && CoopPartner.IsActive) ? CoopPartner : null;
+            if (Player != null) Player.CoopPartner = activePartner;
+            Weapons?.SetCoopPartner(activePartner);
+            Horde?.SetCoopPartner(activePartner);
+            Loot?.SetCoopPartner(activePartner);
+        }
+
+        private void SetupCoopPartnerForRun(Vector3 spawnPos, float yaw, bool preserveHp)
+        {
+            if (Stats != null) Stats.CoopEnabled = CoopEnabled;
+            if (!CoopEnabled)
+            {
+                CoopPartner?.SetActive(false);
+                return;
+            }
+            var partner = EnsureCoopPartner();
+            partner.Initialize(Stats, Mall, Player, spawnPos, yaw, preserveHp);
+        }
+
+        public void SetCoopEnabled(bool enabled, bool showToast = true)
+        {
+            CoopEnabled = enabled;
+            ControlInput.RouteSingleGamepadToP2 = enabled;
+            if (Stats != null) Stats.CoopEnabled = enabled;
+
+            if (State == GameState.CharacterSelect)
+            {
+                CoopPartner?.SetActive(false);
+                var ch = Database != null ? Database.GetCharacter(SelectedCharacter) : null;
+                Lobby?.SetCoopEnabled(enabled, ch);
+                WireCoopPartnerToSystems();
+                if (showToast)
+                {
+                    ShowLobbyStatusToast(enabled
+                        ? "2P CO-OP: ON — P2 SUPPORT PARTNER READY! (GAMEPAD #2 / IJKL)"
+                        : "2P CO-OP: OFF — SOLO PATROL");
+                }
+                return;
+            }
+
+            if (State == GameState.Playing || State == GameState.Paused || State == GameState.Drafting)
+            {
+                if (enabled)
+                {
+                    Vector3 spawnPos = Player != null
+                        ? Player.transform.position + Quaternion.Euler(0f, Player.FacingYaw, 0f) * Vector3.right * 1.65f
+                        : new Vector3(1.65f, 0f, 7.5f);
+                    float yaw = Player != null ? Player.FacingYaw : 0f;
+                    SetupCoopPartnerForRun(spawnPos, yaw, preserveHp: false);
+                    WireCoopPartnerToSystems();
+                    if (State == GameState.Drafting && CoopDraftTimeRemaining <= 0f)
+                    {
+                        CoopDraftTimeRemaining = CoopChoiceTimerSec;
+                    }
+                    if (showToast)
+                    {
+                        ShowControlToast("2P CO-OP: ON — P2 JOINED AS SUPPORT!", new Color(0.145f, 0.840f, 0.985f));
+                    }
+                }
+                else
+                {
+                    if (Player != null && Player.IsDowned)
+                    {
+                        Player.Revive(0.5f, 1.5f);
+                    }
+                    CoopPartner?.SetActive(false);
+                    CoopDraftTimeRemaining = 0f;
+                    WireCoopPartnerToSystems();
+                    if (showToast)
+                    {
+                        ShowControlToast("2P CO-OP: OFF — SOLO MODE", new Color(1.00f, 0.78f, 0.22f));
+                    }
+                }
+            }
+        }
+
+        public bool CanReviveDownedAlly(out int downedPlayerNum, out int cost, out bool canAfford, out Vector3 downedWorldPos)
+        {
+            downedPlayerNum = 0;
+            cost = CurrentReviveCost;
+            canAfford = Meta != null && Meta.MallBucks >= cost;
+            downedWorldPos = Vector3.zero;
+
+            if (!CoopEnabled || Player == null || CoopPartner == null || !CoopPartner.IsActive) return false;
+            bool p1Down = Player.IsDowned;
+            bool p2Down = CoopPartner.IsDowned;
+            if (p1Down == p2Down) return false; // Either nobody downed or both downed
+
+            Vector3 p1Pos = Player.transform.position;
+            Vector3 p2Pos = CoopPartner.transform.position;
+            float dx = p1Pos.x - p2Pos.x;
+            float dz = p1Pos.z - p2Pos.z;
+            if (Mathf.Abs(p1Pos.y - p2Pos.y) > 2.6f || (dx * dx + dz * dz) > CoopReviveProximity * CoopReviveProximity)
+            {
+                return false;
+            }
+
+            downedPlayerNum = p1Down ? 1 : 2;
+            downedWorldPos = p1Down ? p1Pos : p2Pos;
+            return true;
+        }
+
+        public bool TryReviveDownedPlayer(bool requireProximity = true)
+        {
+            if (!CoopEnabled || Player == null || CoopPartner == null || !CoopPartner.IsActive) return false;
+
+            int downedPlayerNum;
+            Vector3 downedPos;
+            if (requireProximity)
+            {
+                if (!CanReviveDownedAlly(out downedPlayerNum, out _, out _, out downedPos))
+                    return false;
+            }
+            else
+            {
+                if (Player.IsDowned && !CoopPartner.IsDowned)
+                {
+                    downedPlayerNum = 1;
+                    downedPos = Player.transform.position;
+                }
+                else if (CoopPartner.IsDowned && !Player.IsDowned)
+                {
+                    downedPlayerNum = 2;
+                    downedPos = CoopPartner.transform.position;
+                }
+                else
+                {
+                    return false;
+                }
+            }
+
+            int cost = CurrentReviveCost;
+            if (Meta == null || !Meta.TrySpendMallBucks(cost, persist: true))
+            {
+                AudioSynth.Instance?.PlayClang();
+                ShowControlToast($"NOT ENOUGH MALL BUCKS! NEED ${cost}", new Color(1.00f, 0.28f, 0.34f), 2.2f);
+                return false;
+            }
+
+            if (Stats != null)
+            {
+                Stats.ReviveCount++;
+                Stats.ReviveBucksSpent += cost;
+            }
+
+            if (downedPlayerNum == 1)
+            {
+                Player.Revive(0.5f, 2.5f);
+            }
+            else
+            {
+                CoopPartner.Revive(0.5f, 2.5f);
+            }
+
+            AudioSynth.Instance?.PlayReviveDefib();
+            Weapons?.SpawnReviveDefibVfx(downedPos);
+            Player.ScreenShake = Mathf.Min(0.6f, Player.ScreenShake + 0.22f);
+            ShowControlToast($"P{downedPlayerNum} REVIVED AT 50% HP! (-${cost} MALL BUCKS)", new Color(0.145f, 0.840f, 0.985f), 2.6f);
+            return true;
+        }
+
+        private void TriggerGameOver()
+        {
+            RecordDailyShiftIfActive();
+            State = GameState.GameOver;
+            CoopDraftTimeRemaining = 0f;
+            Meta?.Save();
+            Player?.HideAimVisuals();
+            AudioSynth.Instance?.StopSegwayHum();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
+
+        private void AutoPickCoopDraftCard()
+        {
+            if (ActiveChoices.Count == 0)
+            {
+                State = GameState.Playing;
+                LockGameplayCursor();
+                return;
+            }
+
+            int bestIdx = 0;
+            int bestScore = int.MinValue;
+            for (int i = 0; i < ActiveChoices.Count; i++)
+            {
+                var c = ActiveChoices[i];
+                int score = (int)c.Rarity * 35;
+                switch (c.Kind)
+                {
+                    case DraftCardKind.HackJobEvolution: score += 1000; break;
+                    case DraftCardKind.UpgradeWeapon:    score += 320; break;
+                    case DraftCardKind.UpgradeItem:      score += 250; break;
+                    case DraftCardKind.NewWeapon:        score += 210; break;
+                    case DraftCardKind.PassiveItem:      score += 180; break;
+                    default:                             score += 120; break;
+                }
+                if (score > bestScore)
+                {
+                    bestScore = score;
+                    bestIdx = i;
+                }
+            }
+
+            string pickedTitle = ActiveChoices[bestIdx].Title.ToUpperInvariant();
+            SelectDraftChoice(bestIdx);
+            ShowControlToast($"30s TIME UP! AUTO-PICKED: {pickedTitle}", new Color(1.00f, 0.64f, 0.16f), 2.6f);
+        }
+
+        public CoopDebugState DebugGetCoopState()
+        {
+            bool p2Live = CoopPartner != null && CoopPartner.IsActive;
+            bool p2Lobby = State == GameState.CharacterSelect && Lobby != null && Lobby.CoopPreviewEnabled;
+            bool p2Active = CoopEnabled && (p2Live || p2Lobby);
+            Vector3 p2Pos = p2Live
+                ? CoopPartner.transform.position
+                : (p2Lobby ? Lobby.P2WorldPos : Vector3.zero);
+            float sep = (p2Live && Player != null)
+                ? Vector2.Distance(new Vector2(Player.transform.position.x, Player.transform.position.z), new Vector2(p2Pos.x, p2Pos.z))
+                : 0f;
+
+            return new CoopDebugState
+            {
+                Enabled = CoopEnabled,
+                P2Active = p2Active,
+                P1Downed = IsP1Downed,
+                P2Downed = IsP2Downed,
+                ReviveCost = CurrentReviveCost,
+                ReviveCount = ReviveCount,
+                CoopChoiceTimerSec = IsCoopDraftTimerActive ? CoopDraftTimeRemaining : (CoopEnabled ? CoopChoiceTimerSec : 0f),
+                SharedLoadout = true,
+                P2Hp = p2Live ? CoopPartner.CurrentHp : (Stats != null ? Stats.MaxHp : 120f),
+                P2MaxHp = p2Live ? CoopPartner.MaxHp : (Stats != null ? Stats.MaxHp : 120f),
+                P2Pos = p2Pos,
+                PlayerSeparation = sep
+            };
+        }
+
+        public void DebugSetCoopEnabled(bool enabled)
+        {
+            SetCoopEnabled(enabled, showToast: false);
+        }
+
+        public bool DebugDownPlayer(int playerNum)
+        {
+            if (Player == null) return false;
+            if (playerNum == 1)
+            {
+                if (Stats != null) Stats.CurrentHp = 0f;
+                if (CoopEnabled && CoopPartner != null && CoopPartner.IsActive)
+                {
+                    if (Segways != null && Segways.IsMounted) Segways.DebugDismountSegway();
+                    Player.SetDowned(true);
+                    if (CoopPartner.IsDowned)
+                    {
+                        TriggerGameOver();
+                    }
+                }
+                else
+                {
+                    TriggerGameOver();
+                }
+                return true;
+            }
+            if (playerNum == 2 && CoopEnabled && CoopPartner != null && CoopPartner.IsActive)
+            {
+                CoopPartner.ForceDown();
+                if (Player.IsDowned)
+                {
+                    TriggerGameOver();
+                }
+                return true;
+            }
+            return false;
+        }
+
+        public bool DebugReviveDownedPlayer()
+        {
+            return TryReviveDownedPlayer(requireProximity: false);
+        }
+
         public SegwayDynamicsDebugState DebugGetSegwayDynamics()
         {
             if (Player != null)
@@ -2035,6 +2372,8 @@ namespace LetThemEat.Core
             {
                 if (ControlInput.ToggleAimModeDown) ToggleAimMode();
                 if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
+                if (ControlInput.ToggleCoopDown) SetCoopEnabled(!CoopEnabled, showToast: true);
+                else if (!CoopEnabled && ControlInput.P2JoinPressed) SetCoopEnabled(true, showToast: true);
 
                 float udt = rawUdt;
                 // Keep zombies visibly roaming the live mall outside the closed PATROL door while player prepares!
@@ -2083,12 +2422,24 @@ namespace LetThemEat.Core
                 }
                 if (ControlInput.ToggleAimModeDown) ToggleAimMode();
                 if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
+                if (ControlInput.ToggleCoopDown) SetCoopEnabled(!CoopEnabled, showToast: true);
                 return;
             }
 
             if (State == GameState.Drafting)
             {
                 AudioSynth.Instance?.StopSegwayHum();
+                // Spec 030: 30s timed Co-op drafts (Solo remains completely untimed!)
+                // Only P1 host inputs can pick/reroll/banish — P2 has zero choice controls!
+                if (CoopEnabled)
+                {
+                    CoopDraftTimeRemaining = Mathf.Max(0f, CoopDraftTimeRemaining - Time.unscaledDeltaTime);
+                    if (CoopDraftTimeRemaining <= 0f)
+                    {
+                        AutoPickCoopDraftCard();
+                        return;
+                    }
+                }
                 if (ControlInput.DraftRerollDown)
                 {
                     TryRerollDraft();
@@ -2133,6 +2484,7 @@ namespace LetThemEat.Core
             }
             if (ControlInput.ToggleAimModeDown) ToggleAimMode();
             if (ControlInput.ToggleAutoFireDown) ToggleManualAutoFire();
+            if (ControlInput.ToggleCoopDown) SetCoopEnabled(!CoopEnabled, showToast: true);
 
             // Spec 025: Subtle 35-55ms micro hitstop ONLY on Stage Boss kills, HackJob forges & 4-door breaches!
             if (_hitstopTimer > 0f)
@@ -2154,13 +2506,40 @@ namespace LetThemEat.Core
                 {
                     Lobby.SlamPatrolDoorShut();
                     Mall.SetControlRoomDoorOpen(false);
+                    // Ensure P2 never gets trapped behind the slammed Control Room PATROL door!
+                    if (CoopEnabled && CoopPartner != null && CoopPartner.IsActive &&
+                        CoopPartner.transform.position.z <= Mall.ControlRoomThresholdZ + 0.55f)
+                    {
+                        CoopPartner.SnapNearPlayer(Player.transform.position, Player.FacingYaw);
+                    }
                     Player.ScreenShake = Mathf.Min(1.0f, Player.ScreenShake + 0.25f);
                     ShowBanner("PATROL DOOR SEALED — HOLD THE MALL!", 2.8f);
                 }
             }
 
-            Segways?.HandleInteractInput();
+            // Priority 0 in 2P Co-op: Revive downed ally within 3.5u via [F] / [H] / Gamepad X!
+            bool interactConsumed = false;
+            if (CoopEnabled && CanReviveDownedAlly(out int downedAllyNum, out _, out _, out _))
+            {
+                bool reviveInput = downedAllyNum == 2
+                    ? ControlInput.InteractDown
+                    : (ControlInput.P2InteractDown || ControlInput.InteractDown);
+                if (reviveInput)
+                {
+                    TryReviveDownedPlayer(requireProximity: true);
+                    interactConsumed = true;
+                }
+            }
+
+            if (!interactConsumed && !Player.IsDowned)
+            {
+                Segways?.HandleInteractInput();
+            }
             Player.Tick(dt);
+            if (CoopEnabled && CoopPartner != null && CoopPartner.IsActive)
+            {
+                CoopPartner.Tick(dt);
+            }
             Segways?.TickPostPlayer(dt);
 
             bool mountedNow = Segways != null && Segways.IsMounted;
@@ -2171,11 +2550,14 @@ namespace LetThemEat.Core
             }
             _wasMountedOnSegway = mountedNow;
 
-            bool interactConsumed = Segways != null && Segways.ConsumedInteractThisFrame;
+            if (!interactConsumed && Segways != null && Segways.ConsumedInteractThisFrame)
+            {
+                interactConsumed = true;
+            }
 
-            // Stage Exit Door proximity & on-demand [F] Boss Call / Stage Transition (Spec 021 §3)
+            // Stage Exit Door proximity & on-demand [F] Boss Call / Stage Transition (Spec 021 §3 — strictly P1!)
             IsNearStageExitDoor = false;
-            if (Mall != null && Player != null)
+            if (Mall != null && Player != null && !Player.IsDowned)
             {
                 Vector3 pPos = Player.transform.position;
                 Vector3 exitPos = Mall.StageExitDoorPos;
@@ -2221,15 +2603,36 @@ namespace LetThemEat.Core
                 }
             }
 
-            if (Stats.CurrentHp <= 0f)
+            // Downed & Game Over evaluation (Spec 030: in 2P Co-op, downed player kneels until revived;
+            // Game Over ONLY if BOTH players are downed simultaneously! Solo stays 100% untouched.)
+            if (CoopEnabled && CoopPartner != null && CoopPartner.IsActive)
             {
-                RecordDailyShiftIfActive();
-                State = GameState.GameOver;
-                Meta?.Save();
-                Player?.HideAimVisuals();
-                AudioSynth.Instance?.StopSegwayHum();
-                Cursor.lockState = CursorLockMode.None;
-                Cursor.visible = true;
+                if (Stats.CurrentHp <= 0f && !Player.IsDowned)
+                {
+                    Stats.CurrentHp = 0f;
+                    if (Segways != null && Segways.IsMounted) Segways.DebugDismountSegway();
+                    Player.SetDowned(true);
+                    if (!CoopPartner.IsDowned)
+                    {
+                        ShowBanner($"P1 DOWN! WALK OVER & PRESS [F]/[H] TO REVIVE — ${CurrentReviveCost}!", 4.2f);
+                    }
+                }
+                if (CoopPartner.CurrentHp <= 0f && !CoopPartner.IsDowned)
+                {
+                    CoopPartner.ForceDown();
+                    if (!Player.IsDowned)
+                    {
+                        ShowBanner($"P2 DOWN! WALK OVER & PRESS [F] TO REVIVE — ${CurrentReviveCost}!", 4.2f);
+                    }
+                }
+                if (Player.IsDowned && CoopPartner.IsDowned)
+                {
+                    TriggerGameOver();
+                }
+            }
+            else if (Stats.CurrentHp <= 0f)
+            {
+                TriggerGameOver();
             }
         }
 
@@ -2356,6 +2759,7 @@ namespace LetThemEat.Core
         {
             State = GameState.Drafting;
             BanishModeActive = false;
+            CoopDraftTimeRemaining = CoopEnabled ? CoopChoiceTimerSec : 0f;
             UnlockCursor();
             DraftHeader = $"LEVEL {Stats.Level}! — PICK YOUR UPGRADE";
             _lastDraftLuckBonus = Stats.Luck;
@@ -2376,6 +2780,7 @@ namespace LetThemEat.Core
                 {
                     Rarity rar = Database.RollRarity(Stats.Luck + 0.15f);
                     string summary = Stats.AddPickup(pickup, rar);
+                    CoopPartner?.SyncMaxHpWithTeam();
                     LastPickupToast = $"CHEST SNACK: {summary}";
                     LastPickupToastTimer = 3.2f;
                     LastPickupToastColor = RarityColors.GetColor(rar);
@@ -2390,6 +2795,7 @@ namespace LetThemEat.Core
         {
             State = GameState.Drafting;
             BanishModeActive = false;
+            CoopDraftTimeRemaining = CoopEnabled ? CoopChoiceTimerSec : 0f;
             UnlockCursor();
             DraftHeader = crate.IsBossCrate
                 ? "MINIBOSS SUPPLY CRATE — PICK YOUR GEAR!"
@@ -2770,7 +3176,10 @@ namespace LetThemEat.Core
                     break;
             }
             BanishModeActive = false;
+            CoopDraftTimeRemaining = 0f;
             ActiveChoices.Clear();
+            CoopPartner?.SyncArmRigIfNeeded();
+            CoopPartner?.SyncMaxHpWithTeam();
             State = GameState.Playing;
             LockGameplayCursor();
         }

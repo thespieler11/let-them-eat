@@ -70,7 +70,13 @@ namespace LetThemEat.Combat
 
         private MallGenerator _mall;
         private PlayerController _player;
+        private CoopPartnerController _coopPartner;
         private RunStats _stats;
+
+        public void SetCoopPartner(CoopPartnerController partner)
+        {
+            _coopPartner = partner;
+        }
         private Transform _crateRoot;
         private Mesh _coinMesh;
         private Material _coinMat;
@@ -486,7 +492,10 @@ namespace LetThemEat.Combat
             if (_player == null || _stats == null) return;
             if (LastFoodEatenTimer > 0f) LastFoodEatenTimer = Mathf.Max(0f, LastFoodEatenTimer - dt);
 
+            bool p1Alive = !_player.IsDowned;
+            bool p2Alive = _coopPartner != null && _coopPartner.IsActive && !_coopPartner.IsDowned;
             Vector3 pPos = _player.transform.position;
+            Vector3 p2Pos = p2Alive ? _coopPartner.transform.position : pPos;
             float magSq = _stats.PickupRadius * _stats.PickupRadius;
 
             int renderCount = 0;
@@ -520,10 +529,26 @@ namespace LetThemEat.Combat
                     }
                 }
 
-                Vector3 toP = (pPos + Vector3.up * 0.9f) - c.Position;
-                float dSq = toP.sqrMagnitude;
+                // Magnetize toward whichever living player (P1 or P2) is closer; XP & Gold are 100% shared!
+                Vector3 toP1 = (pPos + Vector3.up * 0.9f) - c.Position;
+                float d1Sq = p1Alive ? toP1.sqrMagnitude : float.MaxValue;
+                Vector3 toTarget = toP1;
+                float dSq = d1Sq;
+                if (p2Alive)
+                {
+                    Vector3 toP2 = (p2Pos + Vector3.up * 0.9f) - c.Position;
+                    float d2Sq = toP2.sqrMagnitude;
+                    if (d2Sq < dSq)
+                    {
+                        dSq = d2Sq;
+                        toTarget = toP2;
+                    }
+                }
                 if (dSq < magSq) c.Magnetized = true;
-                if (c.Magnetized) c.Position += toP.normalized * (26f * dt);
+                if (c.Magnetized && dSq < float.MaxValue * 0.5f && toTarget.sqrMagnitude > 0.0001f)
+                {
+                    c.Position += toTarget.normalized * (26f * dt);
+                }
 
                 if (dSq < 1.18f * 1.18f)
                 {
@@ -573,14 +598,17 @@ namespace LetThemEat.Combat
                 Graphics.RenderMeshInstanced(rp, _coinMesh, 0, _glintMatrices, renderCount);
             }
 
-            // Crate & Store Chest pickup (height-aware for 2-story mall!)
+            // Crate & Store Chest pickup (height-aware for 2-story mall; P2 chests open drafts strictly for P1!)
             for (int i = 0; i < Crates.Count; i++)
             {
                 var c = Crates[i];
                 if (c.Opened) continue;
                 if (c.Visual != null) c.Visual.transform.Rotate(0f, 48f * dt, 0f);
-                if (Mathf.Abs(pPos.y - c.Position.y) < 2.2f &&
-                    (pPos.x - c.Position.x) * (pPos.x - c.Position.x) + (pPos.z - c.Position.z) * (pPos.z - c.Position.z) < 2.2f * 2.2f)
+                bool p1Hit = p1Alive && Mathf.Abs(pPos.y - c.Position.y) < 2.2f &&
+                    (pPos.x - c.Position.x) * (pPos.x - c.Position.x) + (pPos.z - c.Position.z) * (pPos.z - c.Position.z) < 2.2f * 2.2f;
+                bool p2Hit = p2Alive && Mathf.Abs(p2Pos.y - c.Position.y) < 2.2f &&
+                    (p2Pos.x - c.Position.x) * (p2Pos.x - c.Position.x) + (p2Pos.z - c.Position.z) * (p2Pos.z - c.Position.z) < 2.2f * 2.2f;
+                if (p1Hit || p2Hit)
                 {
                     c.Opened = true;
                     _stats.ChestsOpened++;
@@ -609,8 +637,11 @@ namespace LetThemEat.Combat
                 var s = Shrines[i];
                 if (s.Triggered) continue;
                 if (s.Visual != null) s.Visual.transform.Rotate(0f, -60f * dt, 0f);
-                if (Mathf.Abs(pPos.y - s.Position.y) < 2.2f &&
-                    (pPos.x - s.Position.x) * (pPos.x - s.Position.x) + (pPos.z - s.Position.z) * (pPos.z - s.Position.z) < 2.6f * 2.6f)
+                bool p1Hit = p1Alive && Mathf.Abs(pPos.y - s.Position.y) < 2.2f &&
+                    (pPos.x - s.Position.x) * (pPos.x - s.Position.x) + (pPos.z - s.Position.z) * (pPos.z - s.Position.z) < 2.6f * 2.6f;
+                bool p2Hit = p2Alive && Mathf.Abs(p2Pos.y - s.Position.y) < 2.2f &&
+                    (p2Pos.x - s.Position.x) * (p2Pos.x - s.Position.x) + (p2Pos.z - s.Position.z) * (p2Pos.z - s.Position.z) < 2.6f * 2.6f;
+                if (p1Hit || p2Hit)
                 {
                     s.Triggered = true;
                     if (s.Visual != null) Destroy(s.Visual);
@@ -620,7 +651,8 @@ namespace LetThemEat.Combat
                 }
             }
 
-            // Finite Food Court Healing Pickups — ONLY consumed if hurt (_stats.CurrentHp < _stats.MaxHp) and NEVER respawn!
+            // Finite Food Court Healing Pickups — ONLY consumed if hurt and NEVER respawn!
+            // P1 and P2 heal independently from the shared finite Food Court meal pool.
             for (int i = 0; i < FoodPickups.Count; i++)
             {
                 var f = FoodPickups[i];
@@ -633,9 +665,11 @@ namespace LetThemEat.Combat
                     f.Visual.transform.position = new Vector3(f.Position.x, f.Position.y + bob, f.Position.z);
                 }
 
-                if (_stats.CurrentHp < _stats.MaxHp &&
+                bool p1CanEat = p1Alive && _stats.CurrentHp < _stats.MaxHp &&
                     Mathf.Abs(pPos.y - f.Position.y) < 1.8f &&
-                    (pPos.x - f.Position.x) * (pPos.x - f.Position.x) + (pPos.z - f.Position.z) * (pPos.z - f.Position.z) < 2.1f * 2.1f)
+                    (pPos.x - f.Position.x) * (pPos.x - f.Position.x) + (pPos.z - f.Position.z) * (pPos.z - f.Position.z) < 2.1f * 2.1f;
+
+                if (p1CanEat)
                 {
                     f.Eaten = true;
                     if (f.Visual != null)
@@ -647,6 +681,27 @@ namespace LetThemEat.Combat
                     _stats.ConsumeFoodMeal();
                     AudioSynth.Instance?.PlayChomp();
                     LastFoodEatenMessage = $"+{Mathf.RoundToInt(f.HealAmount)} HP — {f.Label.ToUpper()}! ({_stats.FoodMealsRemaining} LEFT)";
+                    LastFoodEatenTimer = 2.5f;
+                    OnFoodEaten?.Invoke(f);
+                    continue;
+                }
+
+                bool p2CanEat = p2Alive && _coopPartner.CurrentHp < _coopPartner.MaxHp &&
+                    Mathf.Abs(p2Pos.y - f.Position.y) < 1.8f &&
+                    (p2Pos.x - f.Position.x) * (p2Pos.x - f.Position.x) + (p2Pos.z - f.Position.z) * (p2Pos.z - f.Position.z) < 2.1f * 2.1f;
+
+                if (p2CanEat)
+                {
+                    f.Eaten = true;
+                    if (f.Visual != null)
+                    {
+                        Destroy(f.Visual);
+                        f.Visual = null;
+                    }
+                    _coopPartner.Heal(f.HealAmount);
+                    _stats.ConsumeFoodMeal();
+                    AudioSynth.Instance?.PlayChomp();
+                    LastFoodEatenMessage = $"P2 +{Mathf.RoundToInt(f.HealAmount)} HP — {f.Label.ToUpper()}! ({_stats.FoodMealsRemaining} LEFT)";
                     LastFoodEatenTimer = 2.5f;
                     OnFoodEaten?.Invoke(f);
                 }

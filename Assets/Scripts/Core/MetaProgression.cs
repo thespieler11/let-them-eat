@@ -663,6 +663,20 @@ namespace LetThemEat.Core
             return MallBucks;
         }
 
+        /// <summary>
+        /// Immediately deducts account Mall Bucks (e.g. expensive 2P Co-op revive cost) and persists to save data.
+        /// Returns false without mutating balance if funds are insufficient.
+        /// </summary>
+        public bool TrySpendMallBucks(int cost, bool persist = true)
+        {
+            if (cost <= 0) return true;
+            if (MallBucks < cost) return false;
+            MallBucks -= cost;
+            if (persist) Save();
+            OnChanged?.Invoke();
+            return true;
+        }
+
         public void RecordRunStarted()
         {
             TotalRuns++;

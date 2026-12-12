@@ -87,6 +87,18 @@ namespace LetThemEat.Core
         public readonly HashSet<WeaponId> BanishedWeapons = new HashSet<WeaponId>();
         public readonly HashSet<ItemId> BanishedItems = new HashSet<ItemId>();
 
+        // Local 2-Player Couch Co-op run state (Spec 030 — zero impact on Solo)
+        public bool CoopEnabled = false;
+        public int ReviveCount = 0;
+        public int ReviveBucksSpent = 0;
+        public bool P1Downed = false;
+        public bool P2Downed = false;
+
+        public int ComputeReviveCost()
+        {
+            return 120 + 60 * Mathf.Max(0, ReviveCount) + 40 * Mathf.Max(0, CurrentStageIndex - 1);
+        }
+
         public float MaxHp;
         public float CurrentHp;
         public float MoveSpeed;
@@ -193,6 +205,11 @@ namespace LetThemEat.Core
             BanishesLeft = 1 + (meta != null ? meta.MallOfficeBonusBanishes : 0);
             BanishedWeapons.Clear();
             BanishedItems.Clear();
+
+            ReviveCount = 0;
+            ReviveBucksSpent = 0;
+            P1Downed = false;
+            P2Downed = false;
 
             float metaHpBonus = meta != null ? meta.MaxHpBonus : 0f;
             float metaSpeedMult = meta != null ? (1f + meta.MoveSpeedBonusMult) : 1f;

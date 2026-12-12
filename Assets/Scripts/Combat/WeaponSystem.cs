@@ -130,6 +130,7 @@ namespace LetThemEat.Combat
         private float _burnTickAccum;
 
         private PlayerController _player;
+        private CoopPartnerController _coopPartner;
         private RunStats _stats;
         private HordeManager _horde;
         private MallGenerator _mall;
@@ -158,16 +159,30 @@ namespace LetThemEat.Combat
         private float _goroRightTimer;
         private float _goroLeftTimer;
 
-        // Per-weapon-slot Auto-Aim / Manual targeting state
+        // Per-weapon-slot Auto-Aim / Manual targeting state (P1)
         private readonly int[] _slotAutoTargetIdx = new int[RunStats.MaxWeaponSlots];
         private readonly Vector3[] _slotAimDirs = new Vector3[RunStats.MaxWeaponSlots];
         private readonly bool[] _slotShouldFire = new bool[RunStats.MaxWeaponSlots];
         public bool IsAnyWeaponFiring { get; private set; }
 
+        // Independent P2 Support Partner timers & 180-deg auto-fire targeting (live copies of shared 2W/4I loadout!)
+        private readonly float[] _p2WeaponTimers = new float[RunStats.MaxWeaponSlots];
+        private readonly int[] _p2SlotAutoTargetIdx = new int[RunStats.MaxWeaponSlots];
+        private readonly Vector3[] _p2SlotAimDirs = new Vector3[RunStats.MaxWeaponSlots];
+        private readonly bool[] _p2SlotShouldFire = new bool[RunStats.MaxWeaponSlots];
+        private float _p2TrikimboTimer;
+        private float _p2GoroRightTimer;
+        private float _p2GoroLeftTimer;
+
         // Small Stackable Pickup passive timers
         private float _forkTickTimer;
         private float _partyPopperTimer;
         private float _mouseTrapTimer;
+
+        public void SetCoopPartner(CoopPartnerController partner)
+        {
+            _coopPartner = partner;
+        }
 
         public int[] GetCurrentAutoTargetIds()
         {
@@ -196,6 +211,9 @@ namespace LetThemEat.Combat
             _trikimboTimer = 0f;
             _goroRightTimer = 0f;
             _goroLeftTimer = 0f;
+            _p2TrikimboTimer = 0f;
+            _p2GoroRightTimer = 0f;
+            _p2GoroLeftTimer = 0f;
             _burnTickAccum = 0f;
             _forkTickTimer = 0f;
             _partyPopperTimer = 2.5f;
@@ -207,6 +225,10 @@ namespace LetThemEat.Combat
                 _slotAutoTargetIdx[i] = -1;
                 _slotAimDirs[i] = Vector3.forward;
                 _slotShouldFire[i] = false;
+                _p2WeaponTimers[i] = 0f;
+                _p2SlotAutoTargetIdx[i] = -1;
+                _p2SlotAimDirs[i] = Vector3.forward;
+                _p2SlotShouldFire[i] = false;
             }
 
             for (int i = 0; i < MaxProjectiles; i++) _projs[i].Active = false;
@@ -241,33 +263,70 @@ namespace LetThemEat.Combat
             _orbitAngle += dt * 4.4f;
             if (_auraFlash > 0f) _auraFlash = Mathf.Max(0f, _auraFlash - dt * 3f);
 
-            ResolveWeaponTargeting();
-
-            // Main Dual-Wielding Arms: Slot 0 = Right Hand, Slot 1 = Left Hand
             int weaponCount = Mathf.Min(_stats.Weapons.Count, RunStats.MaxWeaponSlots);
-            for (int i = 0; i < weaponCount; i++)
+
+            // --- P1 (Host) Firing (skipped while P1 is downed in 2P Co-op) ---
+            if (!_player.IsDowned)
             {
-                var w = _stats.Weapons[i];
-                w.Timer -= dt;
-                if (w.Timer <= 0f && _slotShouldFire[i])
+                ResolveWeaponTargeting();
+
+                // Main Dual-Wielding Arms: Slot 0 = Right Hand, Slot 1 = Left Hand
+                for (int i = 0; i < weaponCount; i++)
                 {
-                    float cd = (w.Data.baseCooldown * w.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
-                    w.Timer = Mathf.Max(0.06f, cd);
-                    int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
-                    FireWeapon(w, armIdx, _slotAimDirs[i], 1f, playSound: true);
+                    var w = _stats.Weapons[i];
+                    w.Timer -= dt;
+                    if (w.Timer <= 0f && _slotShouldFire[i])
+                    {
+                        float cd = (w.Data.baseCooldown * w.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
+                        w.Timer = Mathf.Max(0.06f, cd);
+                        int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
+                        FireWeapon(w, armIdx, _slotAimDirs[i], 1f, playSound: true, isPartner: false);
+                    }
+                }
+
+                // Extra-Arm Firing: Guns Goro (4 Arms!) OR Guns Trikimbo (3rd Gut Arm!)
+                if (_stats.HasGunsGoro)
+                {
+                    TickExtraArm(ref _goroRightTimer, _stats.GetGoroLowerRightTarget(), PlayerController.ArmGoroRight, _stats.ExtraArmDamageMult, dt);
+                    TickExtraArm(ref _goroLeftTimer, _stats.GetGoroLowerLeftTarget(), PlayerController.ArmGoroLeft, _stats.ExtraArmDamageMult, dt);
+                }
+                else if (_stats.HasGunsTrikimbo)
+                {
+                    TickExtraArm(ref _trikimboTimer, _stats.GetTrikimboTarget(), PlayerController.ArmGutTrikimbo, _stats.ExtraArmDamageMult, dt);
                 }
             }
-
-            // Extra-Arm Firing: Guns Goro (4 Arms!) OR Guns Trikimbo (3rd Gut Arm!)
-            // Extra arms copy their source weapon's Auto/Manual targeting!
-            if (_stats.HasGunsGoro)
+            else
             {
-                TickExtraArm(ref _goroRightTimer, _stats.GetGoroLowerRightTarget(), PlayerController.ArmGoroRight, _stats.ExtraArmDamageMult, dt);
-                TickExtraArm(ref _goroLeftTimer, _stats.GetGoroLowerLeftTarget(), PlayerController.ArmGoroLeft, _stats.ExtraArmDamageMult, dt);
+                IsAnyWeaponFiring = false;
             }
-            else if (_stats.HasGunsTrikimbo)
+
+            // --- P2 Support Partner Firing (live duplicates of shared 2W/4I weapons + Trikimbo/Goro arms!) ---
+            if (_coopPartner != null && _coopPartner.IsActive && !_coopPartner.IsDowned)
             {
-                TickExtraArm(ref _trikimboTimer, _stats.GetTrikimboTarget(), PlayerController.ArmGutTrikimbo, _stats.ExtraArmDamageMult, dt);
+                ResolveP2WeaponTargeting();
+
+                for (int i = 0; i < weaponCount; i++)
+                {
+                    var w = _stats.Weapons[i];
+                    _p2WeaponTimers[i] -= dt;
+                    if (_p2WeaponTimers[i] <= 0f && _p2SlotShouldFire[i])
+                    {
+                        float cd = (w.Data.baseCooldown * w.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
+                        _p2WeaponTimers[i] = Mathf.Max(0.06f, cd);
+                        int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
+                        FireWeapon(w, armIdx, _p2SlotAimDirs[i], 1f, playSound: !IsAnyWeaponFiring, isPartner: true);
+                    }
+                }
+
+                if (_stats.HasGunsGoro)
+                {
+                    TickP2ExtraArm(ref _p2GoroRightTimer, _stats.GetGoroLowerRightTarget(), PlayerController.ArmGoroRight, _stats.ExtraArmDamageMult, dt);
+                    TickP2ExtraArm(ref _p2GoroLeftTimer, _stats.GetGoroLowerLeftTarget(), PlayerController.ArmGoroLeft, _stats.ExtraArmDamageMult, dt);
+                }
+                else if (_stats.HasGunsTrikimbo)
+                {
+                    TickP2ExtraArm(ref _p2TrikimboTimer, _stats.GetTrikimboTarget(), PlayerController.ArmGutTrikimbo, _stats.ExtraArmDamageMult, dt);
+                }
             }
 
             UpdateBabyCompanions(dt);
@@ -485,6 +544,119 @@ namespace LetThemEat.Combat
             }
         }
 
+        private void ResolveP2WeaponTargeting()
+        {
+            if (_coopPartner == null) return;
+            ControlConfig cfg = _player != null && _player.ControlCfg != null ? _player.ControlCfg : (_db != null ? _db.Controls : null);
+
+            Vector3 facingXZ = _coopPartner.FacingDirection;
+            facingXZ.y = 0f;
+            if (facingXZ.sqrMagnitude < 0.001f) facingXZ = Vector3.forward;
+            facingXZ.Normalize();
+
+            _coopPartner.ClearArmAimDirections();
+            for (int i = 0; i < RunStats.MaxWeaponSlots; i++)
+            {
+                _p2SlotAutoTargetIdx[i] = -1;
+                _p2SlotAimDirs[i] = facingXZ;
+                _p2SlotShouldFire[i] = false;
+            }
+
+            int weaponCount = Mathf.Min(_stats.Weapons.Count, RunStats.MaxWeaponSlots);
+            if (_coopPartner.IsManualTriggerHeld)
+            {
+                for (int i = 0; i < weaponCount; i++)
+                {
+                    _p2SlotAimDirs[i] = facingXZ;
+                    _p2SlotShouldFire[i] = true;
+                }
+                _coopPartner.VisualFacingDirection = facingXZ;
+                return;
+            }
+
+            float halfAngleDeg = cfg != null ? cfg.autoConeHalfAngleDeg : 90f;
+            float cosHalf = Mathf.Cos(Mathf.Clamp(halfAngleDeg, 1f, 180f) * Mathf.Deg2Rad);
+            bool spreadTargets = cfg == null || cfg.autoSpreadTargets;
+            Vector3 p2Pos = _coopPartner.transform.position;
+
+            for (int i = 0; i < weaponCount; i++)
+            {
+                var w = _stats.Weapons[i];
+                float wRange = GetWeaponEffectiveRange(w);
+                if (w.Data.isAura)
+                {
+                    _p2SlotAutoTargetIdx[i] = -1;
+                    _p2SlotAimDirs[i] = facingXZ;
+                    _p2SlotShouldFire[i] = true;
+                    continue;
+                }
+
+                FindClosestTwoInCone(p2Pos, facingXZ, wRange, cosHalf, out int c1, out int c2);
+                int chosen = c1;
+                if (i == 1 && spreadTargets && IsSingleTargetAutoSpreadEligible(w) &&
+                    _p2SlotAutoTargetIdx[0] >= 0 && chosen == _p2SlotAutoTargetIdx[0] && c2 >= 0)
+                {
+                    chosen = c2;
+                }
+
+                if (chosen >= 0)
+                {
+                    _p2SlotAutoTargetIdx[i] = chosen;
+                    Vector3 toZ = _horde.Zombies[chosen].Position - p2Pos;
+                    toZ.y = 0f;
+                    Vector3 dir = toZ.sqrMagnitude > 0.0001f ? toZ.normalized : facingXZ;
+                    _p2SlotAimDirs[i] = dir;
+                    _p2SlotShouldFire[i] = true;
+                    int armIdx = i == 0 ? PlayerController.ArmRightMain : PlayerController.ArmLeftMain;
+                    _coopPartner.SetArmAimDirection(armIdx, dir);
+                }
+                else
+                {
+                    _p2SlotAutoTargetIdx[i] = -1;
+                    _p2SlotAimDirs[i] = facingXZ;
+                    _p2SlotShouldFire[i] = false;
+                }
+            }
+
+            if (_stats.HasGunsGoro)
+            {
+                SyncP2ExtraArmVisualAim(_stats.GetGoroLowerRightTarget(), PlayerController.ArmGoroRight);
+                SyncP2ExtraArmVisualAim(_stats.GetGoroLowerLeftTarget(), PlayerController.ArmGoroLeft);
+            }
+            else if (_stats.HasGunsTrikimbo)
+            {
+                SyncP2ExtraArmVisualAim(_stats.GetTrikimboTarget(), PlayerController.ArmGutTrikimbo);
+            }
+
+            _coopPartner.VisualFacingDirection = facingXZ;
+        }
+
+        private void SyncP2ExtraArmVisualAim(EquippedWeapon copiedWeapon, int armIndex)
+        {
+            if (_coopPartner == null) return;
+            int srcSlot = ResolveSlotIndexForWeapon(copiedWeapon);
+            if (srcSlot >= 0 && _p2SlotAutoTargetIdx[srcSlot] >= 0)
+            {
+                _coopPartner.SetArmAimDirection(armIndex, _p2SlotAimDirs[srcSlot]);
+            }
+        }
+
+        private void TickP2ExtraArm(ref float timer, EquippedWeapon copiedWeapon, int armIndex, float damageScale, float dt)
+        {
+            if (copiedWeapon == null || _coopPartner == null) return;
+            timer -= dt;
+            int srcSlot = ResolveSlotIndexForWeapon(copiedWeapon);
+            bool shouldFire = srcSlot >= 0 ? _p2SlotShouldFire[srcSlot] : (_coopPartner.IsFiring || copiedWeapon.Data.isAura);
+            Vector3 fireDir = srcSlot >= 0 ? _p2SlotAimDirs[srcSlot] : _coopPartner.AimDirection;
+
+            if (timer <= 0f && shouldFire)
+            {
+                float cd = (copiedWeapon.Data.baseCooldown * copiedWeapon.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
+                timer = Mathf.Max(0.06f, cd);
+                FireWeapon(copiedWeapon, armIndex, fireDir, damageScale, playSound: false, isPartner: true);
+            }
+        }
+
         private void TickExtraArm(ref float timer, EquippedWeapon copiedWeapon, int armIndex, float damageScale, float dt)
         {
             if (copiedWeapon == null) return;
@@ -497,13 +669,21 @@ namespace LetThemEat.Combat
             {
                 float cd = (copiedWeapon.Data.baseCooldown * copiedWeapon.CooldownMult) / Mathf.Max(0.25f, _stats.AttackSpeedMult);
                 timer = Mathf.Max(0.06f, cd);
-                FireWeapon(copiedWeapon, armIndex, fireDir, damageScale, playSound: false);
+                FireWeapon(copiedWeapon, armIndex, fireDir, damageScale, playSound: false, isPartner: false);
             }
         }
 
-        private void FireWeapon(EquippedWeapon w, int armIndex, Vector3 fireDir, float damageScale = 1f, bool playSound = true)
+        private void TriggerShooterArmFlash(bool isPartner, int armIndex, Color flashCol)
         {
-            Vector3 origin = _player.GetArmBarrelWorldPosition(armIndex);
+            if (isPartner && _coopPartner != null) _coopPartner.TriggerArmMuzzleFlash(armIndex, flashCol);
+            else _player?.TriggerArmMuzzleFlash(armIndex, flashCol);
+        }
+
+        private void FireWeapon(EquippedWeapon w, int armIndex, Vector3 fireDir, float damageScale = 1f, bool playSound = true, bool isPartner = false)
+        {
+            bool useP2 = isPartner && _coopPartner != null;
+            Vector3 origin = useP2 ? _coopPartner.GetArmBarrelWorldPosition(armIndex) : _player.GetArmBarrelWorldPosition(armIndex);
+            Vector3 shooterPos = useP2 ? _coopPartner.transform.position : _player.transform.position;
             float dmg = w.Data.baseDamage * w.DamageBonus * damageScale;
             float size = w.Data.baseSize * w.SizeBonus * _stats.SizeMult;
             int count = Mathf.Max(1, w.Data.baseProjectiles + w.BonusProjectiles + _stats.BonusProjectiles);
@@ -523,11 +703,11 @@ namespace LetThemEat.Combat
                     // Chastity Belt: close-range damaging iron ring + heavy knockback of touchers
                     float radius = w.Data.baseRange * size;
                     _auraLastRadius = radius;
-                    _horde.DamageInRadius(_player.transform.position, radius, dmg, w.Data.baseKnockback);
-                    TryDamageShutter(_player.transform.position, radius, dmg);
-                    _mall?.ApplyPhysicsPropImpulse(_player.transform.position, Vector3.forward * 10.5f, radius, verticalBoost: 4.5f, torqueScale: 1.35f, radial: true);
-                    _player.TriggerArmMuzzleFlash(armIndex, col);
-                    _auraFlash = 1f;
+                    _horde.DamageInRadius(shooterPos, radius, dmg, w.Data.baseKnockback);
+                    TryDamageShutter(shooterPos, radius, dmg);
+                    _mall?.ApplyPhysicsPropImpulse(shooterPos, Vector3.forward * 10.5f, radius, verticalBoost: 4.5f, torqueScale: 1.35f, radial: true);
+                    TriggerShooterArmFlash(useP2, armIndex, col);
+                    if (!useP2) _auraFlash = 1f;
                     break;
                 }
 
@@ -535,7 +715,7 @@ namespace LetThemEat.Combat
                 {
                     // Base: 6-pellet buckshot cone | HackJob: Dragon's Breath Shotgun (burning cone + ember pools!)
                     Color flashCol = hj ? new Color(1.00f, 0.46f, 0.10f) : new Color(1.00f, 0.72f, 0.18f);
-                    _player.TriggerArmMuzzleFlash(armIndex, flashCol);
+                    TriggerShooterArmFlash(useP2, armIndex, flashCol);
                     _player.TriggerCombatFlashLight(origin, flashCol, hj ? 6.4f : 5.2f, hj ? 13.5f : 12.0f, hj ? 0.115f : 0.095f);
                     EjectShellCasing(origin - aimDir * 0.25f, aimRight, isShotgunHull: true, isRifle: false);
                     SpawnVfxPuff(origin + aimDir * 0.28f, aimDir * 4.2f + Vector3.up * 0.8f, hj ? 0.56f : 0.38f, 0.14f, hj ? new Color(1.00f, 0.44f, 0.10f) : new Color(1.00f, 0.92f, 0.62f));
@@ -567,7 +747,7 @@ namespace LetThemEat.Combat
                 {
                     // Base: fast accurate single shot | HackJob: Pistol +PP (large, slower fireball w/ small blast!)
                     Color flashCol = hj ? new Color(1.00f, 0.48f, 0.10f) : new Color(1.00f, 0.80f, 0.22f);
-                    _player.TriggerArmMuzzleFlash(armIndex, flashCol);
+                    TriggerShooterArmFlash(useP2, armIndex, flashCol);
                     if (hj)
                     {
                         _player.TriggerCombatFlashLight(origin, flashCol, 5.8f, 13.0f, 0.11f);
@@ -604,10 +784,10 @@ namespace LetThemEat.Combat
                     float reach = w.Data.baseRange * size * (isFinisher ? 1.15f : 1.0f);
                     float halfConeCos = Mathf.Cos(w.Data.spreadAngle * 0.5f * Mathf.Deg2Rad);
 
-                    _player.TriggerArmMuzzleFlash(armIndex, col);
+                    TriggerShooterArmFlash(useP2, armIndex, col);
                     if (playSound) AudioSynth.Instance?.PlayShot(isFinisher);
 
-                    Vector3 pPos = _player.transform.position;
+                    Vector3 pPos = shooterPos;
                     for (int zIdx = 0; zIdx < HordeManager.MaxZombies; zIdx++)
                     {
                         if (!_horde.Zombies[zIdx].Alive) continue;
@@ -646,8 +826,8 @@ namespace LetThemEat.Combat
                 {
                     // Base: slow huge dmg pierces 1 | HackJob: Double Barrel Barrette (more dmg, pierces 3, alternates two barrels!)
                     Color flashCol = hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.76f, 0.96f, 1.00f);
-                    _player.TriggerArmMuzzleFlash(armIndex, flashCol);
-                    _player.TriggerCombatFlashLight(origin, flashCol, hj ? 6.0f : 5.4f, 13.5f, 0.10f);
+                    TriggerShooterArmFlash(useP2, armIndex, flashCol);
+                    _player.TriggerCombatFlashLight(origin, flashCol, hj ? 6.0f : 5.4f, hj ? 13.5f : 12.0f, 0.10f);
                     EjectShellCasing(origin - aimDir * 0.35f, aimRight, isShotgunHull: false, isRifle: true);
                     SpawnVfxPuff(origin + aimDir * 0.36f, aimDir * 6.0f, hj ? 0.52f : 0.38f, 0.16f, hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.84f, 0.98f, 1.00f));
                     // Lingering wispy gunsmoke on high-caliber Sniper blast!
@@ -683,7 +863,7 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.AutoRifle:
                 {
                     // AR: medium-rate steady full-auto
-                    _player.TriggerArmMuzzleFlash(armIndex, new Color(1.00f, 0.80f, 0.22f));
+                    TriggerShooterArmFlash(useP2, armIndex, new Color(1.00f, 0.80f, 0.22f));
                     EjectShellCasing(origin - aimDir * 0.26f, aimRight, isShotgunHull: false, isRifle: true);
                     if (playSound) AudioSynth.Instance?.PlayShot(false);
                     float speed = w.Data.baseProjectileSpeed;
@@ -707,7 +887,7 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.Smg:
                 {
                     // SMG: very fast, low dmg, wild spread
-                    _player.TriggerArmMuzzleFlash(armIndex, new Color(1.00f, 0.86f, 0.28f));
+                    TriggerShooterArmFlash(useP2, armIndex, new Color(1.00f, 0.86f, 0.28f));
                     EjectShellCasing(origin - aimDir * 0.20f, aimRight, isShotgunHull: false, isRifle: false);
                     if (playSound) AudioSynth.Instance?.PlayShot(false);
                     float speed = w.Data.baseProjectileSpeed;
@@ -732,7 +912,7 @@ namespace LetThemEat.Combat
                 {
                     // Base: lobbed AoE grenade | HackJob: Metal of Honor (China Lake -> bursts into Chinese throwing stars!)
                     Color flashCol = hj ? col : new Color(1.00f, 0.62f, 0.14f);
-                    _player.TriggerArmMuzzleFlash(armIndex, flashCol);
+                    TriggerShooterArmFlash(useP2, armIndex, flashCol);
                     _player.TriggerCombatFlashLight(origin, flashCol, 5.8f, 12.5f, 0.105f);
                     // Lingering wispy propellant smoke cloud on Grenade Launcher thump!
                     SpawnGunsmokeBurst(origin + aimDir * 0.35f, aimDir, count: 4);
@@ -759,7 +939,7 @@ namespace LetThemEat.Combat
                 {
                     // Base: short cone continuous burn DoT | HackJob: Horde Hoover (PULLS zombies toward player while burning!)
                     Color flashCol = hj ? new Color(0.42f, 0.88f, 1.00f) : new Color(1.00f, 0.52f, 0.12f);
-                    _player.TriggerArmMuzzleFlash(armIndex, col);
+                    TriggerShooterArmFlash(useP2, armIndex, col);
                     _player.TriggerCombatFlashLight(origin + aimDir * 0.7f, flashCol, 4.9f, 11.5f, 0.095f);
                     float range = w.Data.baseRange * size * (hj ? w.Data.hackJobRangeMult : 1f);
                     float coneAngle = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
@@ -767,7 +947,7 @@ namespace LetThemEat.Combat
                     float burnDps = (hj ? w.Data.hackJobBurnDps : w.Data.burnDps) * w.DamageBonus * damageScale;
                     float burnDur = hj ? w.Data.hackJobBurnDuration : w.Data.burnDuration;
 
-                    Vector3 pPos = _player.transform.position;
+                    Vector3 pPos = shooterPos;
                     for (int zIdx = 0; zIdx < HordeManager.MaxZombies; zIdx++)
                     {
                         if (!_horde.Zombies[zIdx].Alive) continue;
@@ -1565,6 +1745,19 @@ namespace LetThemEat.Combat
                 Vector3 vel = new Vector3(Mathf.Cos(ang) * radius * 1.8f, UnityEngine.Random.Range(1.2f, 3.2f), Mathf.Sin(ang) * radius * 1.8f);
                 Color col = (i % 2 == 0) ? new Color(0.68f, 0.16f, 0.98f) : new Color(0.24f, 0.08f, 0.36f);
                 SpawnVfxPuff(pos + Vector3.up * 0.55f, vel, UnityEngine.Random.Range(0.24f, 0.40f), 0.28f, col);
+            }
+        }
+
+        public void SpawnReviveDefibVfx(Vector3 pos)
+        {
+            SpawnRingEffect(pos + Vector3.up * 0.35f, 4.8f, 0.42f, new Color(1.00f, 0.96f, 0.65f), new Color(0.16f, 0.90f, 1.00f));
+            _player?.TriggerCombatFlashLight(pos + Vector3.up * 0.8f, new Color(0.24f, 0.92f, 1.00f), intensity: 8.5f, range: 15.0f, duration: 0.22f);
+            for (int i = 0; i < 14; i++)
+            {
+                float ang = (i / 14f) * Mathf.PI * 2f;
+                Vector3 vel = new Vector3(Mathf.Cos(ang) * UnityEngine.Random.Range(4.0f, 8.5f), UnityEngine.Random.Range(2.4f, 6.2f), Mathf.Sin(ang) * UnityEngine.Random.Range(4.0f, 8.5f));
+                Color col = (i % 2 == 0) ? new Color(0.22f, 0.94f, 1.00f) : new Color(1.00f, 0.88f, 0.24f);
+                SpawnVfxPuff(pos + Vector3.up * 0.75f, vel, UnityEngine.Random.Range(0.16f, 0.28f), UnityEngine.Random.Range(0.32f, 0.52f), col, isSmoke: false, isEmber: true);
             }
         }
 

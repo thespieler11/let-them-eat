@@ -48,18 +48,40 @@ namespace LetThemEat.Core
         public static bool DraftRerollDown { get; private set; }
         public static bool DraftBanishDown { get; private set; }
         public static bool ToggleMusicDown { get; private set; }
+        public static bool ToggleCoopDown { get; private set; }
+
+        // Local 2-Player Couch Co-op P2 inputs (Gamepad #2 or IJKL/U/O/H keyboard fallback; strictly NO draft/menu choices!)
+        public static Vector2 P2MoveAxes { get; private set; }
+        public static Vector2 P2RightStick { get; private set; }
+        public static bool P2RightStickDeflected { get; private set; }
+        public static float P2RightTrigger { get; private set; }
+        public static bool P2RightTriggerHeld { get; private set; }
+        public static bool P2HopDown { get; private set; }
+        public static bool P2SlideHeld { get; private set; }
+        public static bool P2InteractDown { get; private set; }
+        public static bool P2JoinPressed { get; private set; }
+
+        /// <summary>
+        /// When 2P Co-op is enabled and only 1 physical gamepad is attached, routes that gamepad to P2
+        /// so P1 plays on Keyboard+Mouse while P2 plays on Gamepad #1 seamlessly!
+        /// Always false in Solo mode.
+        /// </summary>
+        public static bool RouteSingleGamepadToP2 { get; set; }
 
         public static bool HasFakeGamepad => _fakeGamepad.HasValue;
+        public static bool HasFakeP2Gamepad => _fakeP2Gamepad.HasValue;
 
         private static FakeGamepadState? _fakeGamepad;
         private static FakeGamepadState _prevFakeGamepad;
+        private static FakeGamepadState? _fakeP2Gamepad;
+        private static FakeGamepadState _prevFakeP2Gamepad;
         private static Vector2 _prevMousePos;
         private static bool _hasPrevMousePos;
         private static int _lastPollFrame = -1;
 
 #if !(ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER)
         // Cached axis probes so missing legacy InputManager axes are only caught once (zero per-frame exception cost)
-        private static readonly Dictionary<string, bool> _axisAvailable = new Dictionary<string, bool>(16);
+        private static readonly Dictionary<string, bool> _axisAvailable = new Dictionary<string, bool>(24);
 #endif
 
 #if !ENABLE_INPUT_SYSTEM
@@ -68,6 +90,12 @@ namespace LetThemEat.Core
         private static readonly string[] RightTriggerAxes = { "RightTrigger", "RT", "FireRT", "Axis 10", "JoystickAxis10" };
         private static readonly string[] LeftStickXAxes = { "LeftStickX", "JoyLeftX" };
         private static readonly string[] LeftStickYAxes = { "LeftStickY", "JoyLeftY" };
+
+        private static readonly string[] P2LeftStickXAxes = { "P2Horizontal", "Joy2LeftX", "P2LeftStickX" };
+        private static readonly string[] P2LeftStickYAxes = { "P2Vertical", "Joy2LeftY", "P2LeftStickY" };
+        private static readonly string[] P2RightStickXAxes = { "P2RightStickX", "Joy2RightX" };
+        private static readonly string[] P2RightStickYAxes = { "P2RightStickY", "Joy2RightY" };
+        private static readonly string[] P2RightTriggerAxes = { "P2RightTrigger", "Joy2RT", "P2RT" };
 #endif
 
         public static void SetFakeGamepad(FakeGamepadState? state)
@@ -83,6 +111,19 @@ namespace LetThemEat.Core
             }
         }
 
+        public static void SetFakeP2Gamepad(FakeGamepadState? state)
+        {
+            if (!state.HasValue)
+            {
+                _fakeP2Gamepad = null;
+                _prevFakeP2Gamepad = default;
+            }
+            else
+            {
+                _fakeP2Gamepad = state;
+            }
+        }
+
         public static void Poll(ControlConfig cfg)
         {
             if (_lastPollFrame == Time.frameCount) return;
@@ -91,7 +132,7 @@ namespace LetThemEat.Core
             float deadzone = cfg != null ? Mathf.Clamp(cfg.aimDeadzone, 0.05f, 0.9f) : 0.25f;
             float trigThresh = cfg != null ? Mathf.Clamp(cfg.triggerThreshold, 0.05f, 0.95f) : 0.3f;
 
-            // --- Keyboard & Mouse ---
+            // --- Keyboard & Mouse (P1 + P2 IJKL/U/O/H test fallback + [F2] Co-op toggle) ---
             float kbMoveX = 0f;
             float kbMoveY = 0f;
             float arrowX = 0f;
@@ -114,6 +155,15 @@ namespace LetThemEat.Core
             bool draftReroll = false;
             bool draftBanish = false;
             bool toggleMusic = false;
+            bool toggleCoop = false;
+
+            float p2KbX = 0f;
+            float p2KbY = 0f;
+            bool p2HopDown = false;
+            bool p2SlideHeld = false;
+            bool p2InteractDown = false;
+            bool p2ManualFireKb = false;
+            bool p2JoinPressed = false;
 
 #if ENABLE_INPUT_SYSTEM && !ENABLE_LEGACY_INPUT_MANAGER
             var kb = Keyboard.current;
@@ -137,6 +187,15 @@ namespace LetThemEat.Core
                 draftReroll = kb.rKey.wasPressedThisFrame;
                 draftBanish = kb.bKey.wasPressedThisFrame;
                 toggleMusic = kb.mKey.wasPressedThisFrame;
+                toggleCoop = kb.f2Key.wasPressedThisFrame;
+
+                // P2 keyboard testing fallback: IJKL move, U hop, O slide, H interact/revive, P/N fire ahead
+                p2KbX = (kb.lKey.isPressed ? 1f : 0f) - (kb.jKey.isPressed ? 1f : 0f);
+                p2KbY = (kb.iKey.isPressed ? 1f : 0f) - (kb.kKey.isPressed ? 1f : 0f);
+                p2HopDown = kb.uKey.wasPressedThisFrame;
+                p2SlideHeld = kb.oKey.isPressed;
+                p2InteractDown = kb.hKey.wasPressedThisFrame;
+                p2ManualFireKb = kb.pKey.isPressed || kb.nKey.isPressed;
             }
             var mouse = Mouse.current;
             if (mouse != null)
@@ -174,6 +233,15 @@ namespace LetThemEat.Core
             draftReroll = Input.GetKeyDown(KeyCode.R);
             draftBanish = Input.GetKeyDown(KeyCode.B);
             toggleMusic = Input.GetKeyDown(KeyCode.M);
+            toggleCoop = Input.GetKeyDown(KeyCode.F2);
+
+            // P2 keyboard testing fallback: IJKL move, U hop, O slide, H interact/revive, P/N fire ahead
+            p2KbX = (Input.GetKey(KeyCode.L) ? 1f : 0f) - (Input.GetKey(KeyCode.J) ? 1f : 0f);
+            p2KbY = (Input.GetKey(KeyCode.I) ? 1f : 0f) - (Input.GetKey(KeyCode.K) ? 1f : 0f);
+            p2HopDown = Input.GetKeyDown(KeyCode.U);
+            p2SlideHeld = Input.GetKey(KeyCode.O);
+            p2InteractDown = Input.GetKeyDown(KeyCode.H);
+            p2ManualFireKb = Input.GetKey(KeyCode.P) || Input.GetKey(KeyCode.N);
 #endif
 
             bool anyWasd = Mathf.Abs(kbMoveX) > 0.01f || Mathf.Abs(kbMoveY) > 0.01f;
@@ -191,10 +259,15 @@ namespace LetThemEat.Core
             MouseDeltaY = mouseDeltaY;
             MouseMoved = mouseMoved;
 
-            // --- Gamepad (Fake override -> New Input System -> Legacy Input Manager fallback) ---
+            // --- P1 Gamepad (Fake override -> New Input System -> Legacy Input Manager fallback) ---
             Vector2 gpLeft = Vector2.zero;
             Vector2 gpRight = Vector2.zero;
             float gpRT = 0f;
+
+            // --- P2 Gamepad (Gamepad #2, or single Gamepad when RouteSingleGamepadToP2 is true in 2P Co-op) ---
+            Vector2 p2GpLeft = Vector2.zero;
+            Vector2 p2GpRight = Vector2.zero;
+            float p2GpRT = 0f;
 
             if (_fakeGamepad.HasValue)
             {
@@ -217,21 +290,35 @@ namespace LetThemEat.Core
             else
             {
 #if ENABLE_INPUT_SYSTEM
-                var gp = Gamepad.current;
-                if (gp != null)
+                var pads = Gamepad.all;
+                Gamepad p1Pad = null;
+                if (pads.Count >= 2)
                 {
-                    gpLeft = gp.leftStick.ReadValue();
-                    gpRight = gp.rightStick.ReadValue();
-                    gpRT = gp.rightTrigger.ReadValue();
+                    p1Pad = pads[0];
+                }
+                else if (pads.Count == 1 && !RouteSingleGamepadToP2)
+                {
+                    p1Pad = pads[0];
+                }
+                else if (pads.Count == 0 && !RouteSingleGamepadToP2)
+                {
+                    p1Pad = Gamepad.current;
+                }
 
-                    if (gp.buttonSouth.wasPressedThisFrame) hopDown = true;
-                    if (gp.buttonEast.isPressed) slideHeld = true;
-                    if (gp.buttonWest.wasPressedThisFrame) interactDown = true;
-                    if (gp.buttonNorth.wasPressedThisFrame) toggleAutoFireDown = true;
-                    if (gp.selectButton.wasPressedThisFrame) toggleModeDown = true;
-                    if (gp.startButton.wasPressedThisFrame) pauseDown = true;
-                    if (gp.leftShoulder.isPressed) camRot -= 1f;
-                    if (gp.rightShoulder.isPressed) camRot += 1f;
+                if (p1Pad != null)
+                {
+                    gpLeft = p1Pad.leftStick.ReadValue();
+                    gpRight = p1Pad.rightStick.ReadValue();
+                    gpRT = p1Pad.rightTrigger.ReadValue();
+
+                    if (p1Pad.buttonSouth.wasPressedThisFrame) hopDown = true;
+                    if (p1Pad.buttonEast.isPressed) slideHeld = true;
+                    if (p1Pad.buttonWest.wasPressedThisFrame) interactDown = true;
+                    if (p1Pad.buttonNorth.wasPressedThisFrame) toggleAutoFireDown = true;
+                    if (p1Pad.selectButton.wasPressedThisFrame) toggleModeDown = true;
+                    if (p1Pad.startButton.wasPressedThisFrame) pauseDown = true;
+                    if (p1Pad.leftShoulder.isPressed) camRot -= 1f;
+                    if (p1Pad.rightShoulder.isPressed) camRot += 1f;
                 }
 #else
                 PollLegacyGamepad(
@@ -250,7 +337,63 @@ namespace LetThemEat.Core
 #endif
             }
 
-            // Apply deadzones
+            if (_fakeP2Gamepad.HasValue)
+            {
+                var fg2 = _fakeP2Gamepad.Value;
+                p2GpLeft = fg2.LeftStick;
+                p2GpRight = fg2.RightStick;
+                p2GpRT = Mathf.Clamp01(fg2.RightTrigger);
+                if (fg2.ButtonA && !_prevFakeP2Gamepad.ButtonA)
+                {
+                    p2HopDown = true;
+                    p2JoinPressed = true;
+                }
+                if (fg2.ButtonB) p2SlideHeld = true;
+                if (fg2.ButtonX && !_prevFakeP2Gamepad.ButtonX) p2InteractDown = true;
+                if (fg2.ButtonStart && !_prevFakeP2Gamepad.ButtonStart) p2JoinPressed = true;
+                _prevFakeP2Gamepad = fg2;
+            }
+            else
+            {
+#if ENABLE_INPUT_SYSTEM
+                var pads = Gamepad.all;
+                Gamepad p2Pad = null;
+                if (pads.Count >= 2)
+                {
+                    p2Pad = pads[1];
+                }
+                else if (pads.Count == 1 && RouteSingleGamepadToP2)
+                {
+                    p2Pad = pads[0];
+                }
+
+                if (p2Pad != null)
+                {
+                    p2GpLeft = p2Pad.leftStick.ReadValue();
+                    p2GpRight = p2Pad.rightStick.ReadValue();
+                    p2GpRT = p2Pad.rightTrigger.ReadValue();
+                    if (p2Pad.buttonSouth.wasPressedThisFrame)
+                    {
+                        p2HopDown = true;
+                        p2JoinPressed = true;
+                    }
+                    if (p2Pad.buttonEast.isPressed) p2SlideHeld = true;
+                    if (p2Pad.buttonWest.wasPressedThisFrame) p2InteractDown = true;
+                    if (p2Pad.startButton.wasPressedThisFrame) p2JoinPressed = true;
+                }
+#else
+                PollLegacyP2Gamepad(
+                    ref p2GpLeft,
+                    ref p2GpRight,
+                    ref p2GpRT,
+                    ref p2HopDown,
+                    ref p2SlideHeld,
+                    ref p2InteractDown,
+                    ref p2JoinPressed);
+#endif
+            }
+
+            // Apply deadzones (P1)
             if (gpLeft.magnitude < deadzone * 0.8f) gpLeft = Vector2.zero;
             bool rsDeflected = gpRight.magnitude >= deadzone;
             if (!rsDeflected) gpRight = Vector2.zero;
@@ -277,6 +420,25 @@ namespace LetThemEat.Core
             DraftRerollDown = draftReroll;
             DraftBanishDown = draftBanish;
             ToggleMusicDown = toggleMusic;
+            ToggleCoopDown = toggleCoop;
+
+            // Apply deadzones (P2)
+            if (p2GpLeft.magnitude < deadzone * 0.8f) p2GpLeft = Vector2.zero;
+            bool p2RsDeflected = p2GpRight.magnitude >= deadzone;
+            if (!p2RsDeflected) p2GpRight = Vector2.zero;
+
+            Vector2 p2CombinedMove = new Vector2(p2KbX, p2KbY) + p2GpLeft;
+            if (p2CombinedMove.sqrMagnitude > 1f) p2CombinedMove.Normalize();
+
+            P2MoveAxes = p2CombinedMove;
+            P2RightStick = p2GpRight;
+            P2RightStickDeflected = p2RsDeflected;
+            P2RightTrigger = Mathf.Clamp01(p2ManualFireKb ? 1f : p2GpRT);
+            P2RightTriggerHeld = p2ManualFireKb || (P2RightTrigger > trigThresh);
+            P2HopDown = p2HopDown;
+            P2SlideHeld = p2SlideHeld;
+            P2InteractDown = p2InteractDown;
+            P2JoinPressed = p2JoinPressed;
         }
 
 #if !ENABLE_INPUT_SYSTEM
@@ -295,14 +457,14 @@ namespace LetThemEat.Core
             ref bool pauseDown)
         {
             // Buttons (standard Xbox mapping in Unity legacy Input Manager — never throws)
-            if (Input.GetKeyDown(KeyCode.JoystickButton0)) hopDown = true;            // A
-            if (Input.GetKey(KeyCode.JoystickButton1)) slideHeld = true;              // B
-            if (Input.GetKeyDown(KeyCode.JoystickButton2)) interactDown = true;       // X
-            if (Input.GetKeyDown(KeyCode.JoystickButton3)) toggleAutoFireDown = true; // Y
-            if (Input.GetKey(KeyCode.JoystickButton4)) camRot -= 1f;                  // LB
-            if (Input.GetKey(KeyCode.JoystickButton5)) camRot += 1f;                  // RB
-            if (Input.GetKeyDown(KeyCode.JoystickButton6)) toggleModeDown = true;     // Back/View
-            if (Input.GetKeyDown(KeyCode.JoystickButton7)) pauseDown = true;          // Start
+            if (Input.GetKeyDown(KeyCode.Joystick1Button0)) hopDown = true;            // A
+            if (Input.GetKey(KeyCode.Joystick1Button1)) slideHeld = true;              // B
+            if (Input.GetKeyDown(KeyCode.Joystick1Button2)) interactDown = true;       // X
+            if (Input.GetKeyDown(KeyCode.Joystick1Button3)) toggleAutoFireDown = true; // Y
+            if (Input.GetKey(KeyCode.Joystick1Button4)) camRot -= 1f;                  // LB
+            if (Input.GetKey(KeyCode.Joystick1Button5)) camRot += 1f;                  // RB
+            if (Input.GetKeyDown(KeyCode.Joystick1Button6)) toggleModeDown = true;     // Back/View
+            if (Input.GetKeyDown(KeyCode.Joystick1Button7)) pauseDown = true;          // Start
 
             // Left stick: prefer dedicated axes if configured, else default Horizontal/Vertical ONLY when no WASD/Arrows are held
             if (TryReadFirstAvailableAxis(LeftStickXAxes, out float lx) &&
@@ -328,6 +490,42 @@ namespace LetThemEat.Core
 
             // Right trigger (guarded; safely returns 0 if custom axis isn't configured)
             if (TryReadFirstAvailableAxis(RightTriggerAxes, out float rt))
+            {
+                gpRT = Mathf.Clamp01(rt);
+            }
+        }
+
+        private static void PollLegacyP2Gamepad(
+            ref Vector2 gpLeft,
+            ref Vector2 gpRight,
+            ref float gpRT,
+            ref bool hopDown,
+            ref bool slideHeld,
+            ref bool interactDown,
+            ref bool joinPressed)
+        {
+            // Joystick #2 buttons (never throws in Legacy Input Manager)
+            if (Input.GetKeyDown(KeyCode.Joystick2Button0))
+            {
+                hopDown = true;
+                joinPressed = true;
+            }
+            if (Input.GetKey(KeyCode.Joystick2Button1)) slideHeld = true;
+            if (Input.GetKeyDown(KeyCode.Joystick2Button2)) interactDown = true;
+            if (Input.GetKeyDown(KeyCode.Joystick2Button7)) joinPressed = true;
+
+            // Optional custom P2 axes (safely guarded via cached TryReadAxis — zero exception cost)
+            if (TryReadFirstAvailableAxis(P2LeftStickXAxes, out float lx) &&
+                TryReadFirstAvailableAxis(P2LeftStickYAxes, out float ly))
+            {
+                gpLeft = new Vector2(lx, ly);
+            }
+            if (TryReadFirstAvailableAxis(P2RightStickXAxes, out float rx) &&
+                TryReadFirstAvailableAxis(P2RightStickYAxes, out float ry))
+            {
+                gpRight = new Vector2(rx, -ry);
+            }
+            if (TryReadFirstAvailableAxis(P2RightTriggerAxes, out float rt))
             {
                 gpRT = Mathf.Clamp01(rt);
             }

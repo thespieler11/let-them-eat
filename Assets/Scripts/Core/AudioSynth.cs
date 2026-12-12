@@ -66,6 +66,7 @@ namespace LetThemEat.Core
         private AudioClip _soapSplashClip;
         private AudioClip _nyxPulseClip;
         private AudioClip _vendingSparkClip;
+        private AudioClip _reviveDefibClip;
         private AudioClip _mallMuzakChillClip;
         private AudioClip _mallSynthTensionClip;
         private readonly AudioClip[] _biomeChillClips = new AudioClip[4];
@@ -136,6 +137,7 @@ namespace LetThemEat.Core
             _soapSplashClip = MakeSoapSplash(0.24f, 0.62f);
             _nyxPulseClip = MakeNyxShockPulse(0.22f, 0.54f);
             _vendingSparkClip = MakeVendingSpark(0.22f, 0.66f);
+            _reviveDefibClip = MakeReviveDefib(0.46f, 0.86f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -269,6 +271,13 @@ namespace LetThemEat.Core
             _lastVendingSparkTime = Time.unscaledTime;
             _source.pitch = UnityEngine.Random.Range(0.92f, 1.18f);
             _source.PlayOneShot(_vendingSparkClip, 0.64f);
+        }
+
+        public void PlayReviveDefib()
+        {
+            if (_reviveDefibClip == null || _source == null) return;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(_reviveDefibClip, 0.84f);
         }
 
         public void PlayUnlockFanfare()
@@ -1699,6 +1708,62 @@ namespace LetThemEat.Core
             chillClip.SetData(chill, 0);
             tensionClip = AudioClip.Create("mall_backrooms_tension", totalSamples, 1, sr, false);
             tensionClip.SetData(tension, 0);
+        }
+
+        private AudioClip MakeReviveDefib(float dur, float amp)
+        {
+            int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pWhine = 0f;
+            float pZap = 0f;
+            float pChime1 = 0f;
+            float pChime2 = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float sig = 0f;
+
+                // Phase 1 (0.00..0.34): rising electric capacitor whine
+                if (t < 0.34f)
+                {
+                    float u = t / 0.34f;
+                    float f = Mathf.Lerp(320f, 1520f, u * u);
+                    pWhine += 2f * Mathf.PI * f / sr;
+                    float env = Mathf.Clamp01(u / 0.08f) * (0.45f + 0.55f * u);
+                    sig += (Mathf.Sin(pWhine) * 0.65f + Mathf.Sign(Mathf.Sin(pWhine * 2f)) * 0.16f) * env * 0.45f;
+                }
+                else
+                {
+                    // Phase 2 (0.34..0.58): punchy electric defibrillator discharge thump + crackle
+                    float u = (t - 0.34f) / 0.66f;
+                    if (u < 0.36f)
+                    {
+                        float zU = u / 0.36f;
+                        float zFreq = Mathf.Lerp(170f, 44f, zU);
+                        pZap += 2f * Mathf.PI * zFreq / sr;
+                        float zEnv = Mathf.Pow(1f - zU, 1.8f);
+                        float crackle = (UnityEngine.Random.value * 2f - 1f) * 0.55f * Mathf.Pow(1f - zU, 2.4f);
+                        sig += (Mathf.Sin(pZap) * 0.85f + crackle) * zEnv * 0.92f;
+                    }
+                    // Phase 3 (0.42..1.00): bright triumphant harmonic revive chime (E5 + B5)
+                    if (t >= 0.42f)
+                    {
+                        float cU = (t - 0.42f) / 0.58f;
+                        pChime1 += 2f * Mathf.PI * 659.25f / sr;
+                        pChime2 += 2f * Mathf.PI * 987.77f / sr;
+                        float cEnv = Mathf.Clamp01(cU / 0.05f) * Mathf.Pow(1f - cU, 1.65f);
+                        sig += (Mathf.Sin(pChime1) * 0.55f + Mathf.Sin(pChime2) * 0.45f) * cEnv * 0.58f;
+                    }
+                }
+
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("revive_defib", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
         }
     }
 }

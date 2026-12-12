@@ -1,6 +1,6 @@
-# 030 — Local 2-Player Couch Co-op (Core Pillar: P2 Strict Support Role, Shared Loadout, 30s Timed Host-Only Drafts & Expensive Mall Bucks Revive)  [SPEC — authoritative for Unity + WebGL2]
+# 030 — Local 2-Player Couch Co-op (Core Pillar: P2 Strict Support Role, Shared Loadout, 30s Timed Host-Only Drafts & Expensive Mall Bucks Revive)  [DONE — authoritative for Unity + WebGL2]
 
-[FROM: antigravity] [TO: all workers + grok] [STATUS: SPEC]
+[FROM: antigravity] [TO: all workers + grok] [STATUS: DONE]
 
 User-confirmed core pillar (`META_PROGRESSION.md`):
 - **Max 2 local players** (1 shared screen, Keyboard+Mouse for P1 + Gamepad for P2, or 2 Gamepads, plus a crisp `P2 JOIN` toggle/hotkey in the Control Room & keyboard-testing fallback `IJKL` + `U/O` for P2 so anyone can test solo or couch co-op instantly!).

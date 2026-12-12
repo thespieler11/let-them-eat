@@ -987,6 +987,25 @@ namespace LetThemEat.Data
         public int BossTelegraphsActive;
     }
 
+    /// <summary>
+    /// Local 2-Player Couch Co-op runtime & debug state parity struct (Spec 030).
+    /// </summary>
+    public struct CoopDebugState
+    {
+        public bool Enabled;
+        public bool P2Active;
+        public bool P1Downed;
+        public bool P2Downed;
+        public int ReviveCost;
+        public int ReviveCount;
+        public float CoopChoiceTimerSec;
+        public bool SharedLoadout;
+        public float P2Hp;
+        public float P2MaxHp;
+        public Vector3 P2Pos;
+        public float PlayerSeparation;
+    }
+
     [Serializable]
     public struct RunBucksBreakdown
     {
