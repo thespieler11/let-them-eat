@@ -56,6 +56,18 @@ namespace LetThemEat.Horde
         public bool RailingDiver;
         public Color BodyColor;
         public string DisplayName;
+
+        // Spec 031 Mall Elite Zombie Archetypes state
+        public ZombieArchetype Archetype;
+        public Vector3 FacingDir;
+        public bool CartIntact;
+        public float CartRecoverTimer;
+        public bool ShieldIntact;
+        public float TelegraphTimer;
+        public float TelegraphMax;
+        public Vector3 TelegraphDir;
+
+        public bool IsElite => ZombieController.IsMallElite(Archetype);
     }
 
     /// <summary>
@@ -193,6 +205,49 @@ namespace LetThemEat.Horde
             public Color Color;
         }
 
+        private struct GreasePoolHazard
+        {
+            public bool Active;
+            public Vector3 Position;
+            public float Radius;
+            public float Age;
+            public float Lifetime;
+            public float TickTimer;
+            public float SteamTimer;
+            public float Yaw;
+        }
+
+        private struct RollingCartHazard
+        {
+            public bool Active;
+            public bool IsDecoupledTumble;
+            public Vector3 Position;
+            public Vector3 Velocity;
+            public float Yaw;
+            public float RollAngle;
+            public float PitchAngle;
+            public float SpinSpeed;
+            public float Traveled;
+            public float MaxTravel;
+            public float Age;
+            public float Lifetime;
+            public float WheelSpin;
+            public bool HitP1;
+            public bool HitP2;
+        }
+
+        private struct EliteSparkParticle
+        {
+            public bool Active;
+            public bool IsSteam;
+            public Vector3 Position;
+            public Vector3 Velocity;
+            public float Scale;
+            public float Life;
+            public float MaxLife;
+            public Color Color;
+        }
+
         public const int MaxZombies = 1200;
         public const int MaxSplats = 48;
         public const int MaxBloodParticles = 280;
@@ -201,6 +256,9 @@ namespace LetThemEat.Horde
         public const int MaxBossHazards = 24;
         public const int MaxBossTelegraphs = 12;
         public const int MaxFlyingAccessories = 64;
+        public const int MaxGreasePools = ZombieController.MaxActiveGreasePools;
+        public const int MaxRollingCarts = 12;
+        public const int MaxEliteSparks = 96;
         public const float BossTelegraphDuration = 0.85f;
         private const float BloodMergeRadius = 2.4f;
         private const float BloodMaxPuddleRadius = 3.65f;
@@ -218,6 +276,8 @@ namespace LetThemEat.Horde
         public int BuffedZombieCount { get; private set; }
         public int ActiveFlyingAccessoriesCount { get; private set; }
         public int ActiveBossTelegraphsCount { get; private set; }
+        public int ActiveGreasePoolsCount { get; private set; }
+        public int ActiveRollingCartsCount { get; private set; }
         public int DoorsBreached { get; private set; }
         public int NearestClosedDoorIndex { get; private set; } = -1;
         public bool IsUsingCC0ZombieModels { get; private set; }
@@ -232,6 +292,7 @@ namespace LetThemEat.Horde
         public float ShiftTierMastermindIntervalMult => MetaProgression.GetShiftTierMastermindIntervalMult(_stats != null ? _stats.ShiftTier : 1);
 
         public event Action<Vector3, int, bool> OnZombieKilled; // pos, xpValue, isBoss
+        public event Action<Vector3, ZombieArchetype, int> OnEliteKilled; // pos, archetype, extraXpCoinDrops
         public event Action<Vector3, float, bool> OnDamageDealt; // hitPos, damage, isCrit
         public event Action<Vector3, string> OnBossCrateDropped;
         public event Action<Vector3, string, int> OnStageBossDefeated; // pos, bossName, stageIndex
@@ -370,6 +431,20 @@ namespace LetThemEat.Horde
         private MaterialPropertyBlock _accMpb;
         private int _accessoryWriteCursor;
 
+        // Spec 031 pooled Sizzling Fryer Grease Pools (max 8), Rolling/Decoupled Shopping Carts & Ricochet/Shatter/Steam VFX
+        private readonly GreasePoolHazard[] _greasePools = new GreasePoolHazard[MaxGreasePools];
+        private readonly RollingCartHazard[] _rollingCarts = new RollingCartHazard[MaxRollingCarts];
+        private readonly EliteSparkParticle[] _eliteSparks = new EliteSparkParticle[MaxEliteSparks];
+        private readonly Matrix4x4[] _greaseMatrices = new Matrix4x4[MaxGreasePools * 4];
+        private readonly Vector4[] _greaseColors = new Vector4[MaxGreasePools * 4];
+        private readonly Matrix4x4[] _sparkMatrices = new Matrix4x4[MaxEliteSparks];
+        private readonly Vector4[] _sparkColors = new Vector4[MaxEliteSparks];
+        private MaterialPropertyBlock _greaseMpb;
+        private MaterialPropertyBlock _sparkMpb;
+        private int _greaseWriteCursor;
+        private int _cartWriteCursor;
+        private int _sparkWriteCursor;
+
         // Player bloody boot tracking
         private int _playerBloodySteps;
         private Vector3 _playerLastFootPos;
@@ -415,6 +490,10 @@ namespace LetThemEat.Horde
             {
                 Zombies[i].Alive = false;
                 Zombies[i].IsStageBoss = false;
+                Zombies[i].Archetype = ZombieArchetype.Normal;
+                Zombies[i].CartIntact = false;
+                Zombies[i].ShieldIntact = false;
+                Zombies[i].TelegraphTimer = 0f;
                 _lastRamTimes[i] = -10f;
             }
             for (int i = 0; i < MaxSplats; i++) _splats[i].Active = false;
@@ -424,10 +503,16 @@ namespace LetThemEat.Horde
             for (int i = 0; i < MaxBossHazards; i++) _bossHazards[i].Active = false;
             for (int i = 0; i < MaxBossTelegraphs; i++) _bossTelegraphs[i].Active = false;
             for (int i = 0; i < MaxFlyingAccessories; i++) _flyingAccessories[i].Active = false;
+            for (int i = 0; i < MaxGreasePools; i++) _greasePools[i].Active = false;
+            for (int i = 0; i < MaxRollingCarts; i++) _rollingCarts[i].Active = false;
+            for (int i = 0; i < MaxEliteSparks; i++) _eliteSparks[i].Active = false;
             _splatWriteCursor = 0;
             _bloodDecalCursor = 0;
             _footprintCursor = 0;
             _accessoryWriteCursor = 0;
+            _greaseWriteCursor = 0;
+            _cartWriteCursor = 0;
+            _sparkWriteCursor = 0;
             _totalBloodDecalsSpawned = 0;
             _playerBloodySteps = 0;
             _playerStepAccum = 0f;
@@ -439,6 +524,8 @@ namespace LetThemEat.Horde
             BuffedZombieCount = 0;
             ActiveFlyingAccessoriesCount = 0;
             ActiveBossTelegraphsCount = 0;
+            ActiveGreasePoolsCount = 0;
+            ActiveRollingCartsCount = 0;
             DoorsBreached = 0;
             NearestClosedDoorIndex = -1;
             _spawnAccum = 0f;
@@ -953,6 +1040,8 @@ namespace LetThemEat.Horde
             _telegraphOuterMpb = new MaterialPropertyBlock();
             _telegraphInnerMpb = new MaterialPropertyBlock();
             _accMpb = new MaterialPropertyBlock();
+            _greaseMpb = new MaterialPropertyBlock();
+            _sparkMpb = new MaterialPropertyBlock();
         }
 
         /// <summary>
@@ -1080,6 +1169,9 @@ namespace LetThemEat.Horde
             RebuildSpatialHash();
             UpdateMastermindAuras();
             UpdateZombies(dt);
+            UpdateGreasePools(dt);
+            UpdateRollingCarts(dt);
+            UpdateEliteSparks(dt);
             UpdateBossTelegraphs(dt);
             UpdateBossHazards(dt);
             UpdatePlayerBloodyFootprints(dt);
@@ -1214,6 +1306,11 @@ namespace LetThemEat.Horde
                     float lat = UnityEngine.Random.Range(-door.DoorWidth * 0.44f, door.DoorWidth * 0.44f);
                     float outDist = UnityEngine.Random.Range(4.5f, 14.0f);
                     Vector3 pos = door.DoorCenter + outward * outDist + tangent * lat;
+                    if (TryRollOrganicEliteArchetype(pos, fromBreachDoor: true, out ZombieArchetype breachElite))
+                    {
+                        SpawnEliteAt(breachElite, new Vector3(pos.x, 0f, pos.z), door.InwardNormal * 5.2f);
+                        continue;
+                    }
                     float r = UnityEngine.Random.value;
                     ZombieKind kind = r < (0.20f + DoorsBreached * 0.06f)
                         ? ZombieKind.MallCop
@@ -1235,10 +1332,12 @@ namespace LetThemEat.Horde
             {
                 Alive = true,
                 Kind = kind,
+                Archetype = ZombieArchetype.Normal,
                 IsBoss = false,
                 IsStageBoss = false,
                 IsMastermind = false,
                 Position = new Vector3(pos.x, 0f, pos.z),
+                FacingDir = Vector3.forward,
                 KnockVel = burstVel,
                 WobblePhase = UnityEngine.Random.value * 6.28f,
                 FlankAngle = RollFlankAngle(),
@@ -1289,6 +1388,185 @@ namespace LetThemEat.Horde
             return RetroMallClothes[UnityEngine.Random.Range(0, RetroMallClothes.Length)];
         }
 
+        public ActiveElitesDebugCounts GetActiveElitesCounts()
+        {
+            int cart = 0, fryer = 0, riot = 0;
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (!Zombies[i].Alive) continue;
+                switch (Zombies[i].Archetype)
+                {
+                    case ZombieArchetype.CartPusher: cart++; break;
+                    case ZombieArchetype.FryerBrute: fryer++; break;
+                    case ZombieArchetype.RiotCop:    riot++; break;
+                }
+            }
+            return new ActiveElitesDebugCounts
+            {
+                CartPusher = cart,
+                FryerBrute = fryer,
+                RiotCop = riot,
+                Total = cart + fryer + riot
+            };
+        }
+
+        private int GetMaxActiveElitesCap()
+        {
+            int stage = _stats != null ? Mathf.Max(1, _stats.CurrentStageIndex) : 1;
+            float elapsed = _stats != null ? _stats.ElapsedTime : 0f;
+            int scaled = 6 + (stage - 1) + Mathf.FloorToInt(elapsed / 240f);
+            return Mathf.Clamp(scaled, 6, 10);
+        }
+
+        private bool IsNearFoodCourtOrRotunda(Vector3 pos)
+        {
+            if (_mall == null) return false;
+            if (_mall.IsPointInFoodCourt(pos, 10.0f, 3.0f)) return true;
+            if (_mall.Rotundas != null)
+            {
+                for (int i = 0; i < _mall.Rotundas.Count; i++)
+                {
+                    var rot = _mall.Rotundas[i];
+                    float dx = pos.x - rot.Center.x;
+                    float dz = pos.z - rot.Center.z;
+                    float r = rot.Radius + 8.0f;
+                    if (dx * dx + dz * dz <= r * r) return true;
+                }
+            }
+            return false;
+        }
+
+        private bool TryRollOrganicEliteArchetype(Vector3 spawnPos, bool fromBreachDoor, out ZombieArchetype archetype)
+        {
+            archetype = ZombieArchetype.Normal;
+            if (_stats == null || AliveCount < 10) return false;
+
+            var counts = GetActiveElitesCounts();
+            int hardCap = GetMaxActiveElitesCap();
+            int pctCap = Mathf.FloorToInt(AliveCount * 0.12f);
+            if (counts.Total >= hardCap || counts.Total >= pctCap) return false;
+
+            float elapsed = _stats.ElapsedTime;
+            int stage = Mathf.Max(1, _stats.CurrentStageIndex);
+
+            bool allowCart  = stage >= 2 ? elapsed >= 35f : elapsed >= 90f;
+            bool allowFryer = stage >= 2 ? elapsed >= 60f : elapsed >= 165f;
+            bool allowRiot  = stage >= 2 ? elapsed >= 90f : elapsed >= 240f;
+            if (!allowCart && !allowFryer && !allowRiot) return false;
+
+            float spawnChance = fromBreachDoor ? 0.14f : 0.085f;
+            if (UnityEngine.Random.value > spawnChance) return false;
+
+            float wCart  = allowCart  ? 1.0f : 0f;
+            float wFryer = allowFryer ? (IsNearFoodCourtOrRotunda(spawnPos) ? 1.85f : 1.0f) : 0f;
+            float wRiot  = allowRiot  ? (fromBreachDoor ? 2.10f : 1.0f) : 0f;
+            float sum = wCart + wFryer + wRiot;
+            if (sum <= 0.001f) return false;
+
+            float roll = UnityEngine.Random.value * sum;
+            if (roll < wCart) archetype = ZombieArchetype.CartPusher;
+            else if (roll < wCart + wFryer) archetype = ZombieArchetype.FryerBrute;
+            else archetype = ZombieArchetype.RiotCop;
+            return true;
+        }
+
+        public int SpawnEliteAt(ZombieArchetype archetype, Vector3 spawnPos, Vector3 initialKnockVel = default)
+        {
+            if (!ZombieController.IsMallElite(archetype)) return -1;
+            int slot = FindFreeSlot();
+            if (slot < 0)
+            {
+                // Recycle a normal regular zombie if horde is full so Flash-Sale/Debug elites always spawn cleanly
+                for (int i = 0; i < MaxZombies; i++)
+                {
+                    if (Zombies[i].Alive && !Zombies[i].IsBoss && !Zombies[i].IsElite)
+                    {
+                        Zombies[i].Alive = false;
+                        AliveCount = Mathf.Max(0, AliveCount - 1);
+                        slot = i;
+                        break;
+                    }
+                }
+            }
+            if (slot < 0) return -1;
+
+            float hpScale = ComputeCurrentHpScale();
+            float dmgMult = StageDamageMult;
+            float baseSpeed = RollRomeroSpeed(ZombieKind.Shambler);
+
+            var z = new ZombieUnit
+            {
+                Alive = true,
+                Position = spawnPos,
+                KnockVel = initialKnockVel,
+                WobblePhase = UnityEngine.Random.value * 6.28f,
+                FlankAngle = RollFlankAngle() * 0.55f,
+                FlankPhase = UnityEngine.Random.value * 6.28f,
+                NextFootSide = (sbyte)(UnityEngine.Random.value < 0.5f ? -1 : 1)
+            };
+            ZombieController.ConfigureEliteUnit(ref z, archetype, baseShamblerHp: 32f, baseShamblerSpeed: baseSpeed, hpScale: hpScale, dmgMult: dmgMult);
+
+            Vector3 target = GetNearestLivingPlayerPos(spawnPos);
+            Vector3 toP = new Vector3(target.x - spawnPos.x, 0f, target.z - spawnPos.z);
+            z.FacingDir = toP.sqrMagnitude > 0.01f ? toP.normalized : Vector3.forward;
+
+            Zombies[slot] = z;
+            AliveCount++;
+            return slot;
+        }
+
+        /// <summary>
+        /// Spec 031 Debug hook: spawns 'cart_pusher' | 'fryer_brute' | 'riot_cop' 7u ahead of P1 for deterministic testing.
+        /// </summary>
+        public int DebugSpawnElite(string type)
+        {
+            if (!ZombieController.TryParseEliteArchetype(type, out ZombieArchetype archetype))
+            {
+                archetype = ZombieArchetype.CartPusher;
+            }
+            Vector3 origin = _player != null ? _player.transform.position : Vector3.zero;
+            Vector3 fwd = _player != null ? _player.FacingDirection : Vector3.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            fwd.Normalize();
+
+            Vector3 raw = origin + fwd * 7.0f;
+            if (_mall != null)
+            {
+                Vector2 safeXZ = _mall.ResolveWallsXZ(raw.x, raw.z, 0.85f, origin.y);
+                float safeY = _mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, origin.y);
+                raw = new Vector3(safeXZ.x, safeY, safeXZ.y);
+            }
+            return SpawnEliteAt(archetype, raw);
+        }
+
+        /// <summary>
+        /// Spec 031 Flash-Sale ambush pack: 6-9 mall-shopper zombies (+2 in 2P Co-op) + 1 random Mall Elite guarding the store entrance.
+        /// </summary>
+        public void SpawnFlashSaleAmbush(Vector3 center, bool coopActive)
+        {
+            if (_mall == null || _stats == null) return;
+            float mins = _stats.ElapsedTime / 60f;
+            int shopperCount = UnityEngine.Random.Range(6, 10) + (coopActive ? 2 : 0);
+
+            for (int i = 0; i < shopperCount && AliveCount < MaxZombies - 3; i++)
+            {
+                float ang = (i / (float)shopperCount) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.22f, 0.22f);
+                float dist = UnityEngine.Random.Range(2.8f, 6.2f);
+                Vector2 res = _mall.ResolveWallsXZ(center.x + Mathf.Cos(ang) * dist, center.z + Mathf.Sin(ang) * dist, 0.7f, center.y);
+                float fy = _mall.SampleFloorHeight(res.x, res.y, out _, center.y);
+                SpawnSingleRegularAt(mins, new Vector3(res.x, fy, res.y), fastBias: false, allowEliteRoll: false);
+            }
+
+            // Guarantee 1 random Mall Elite guardian!
+            ZombieArchetype[] elitePool = { ZombieArchetype.CartPusher, ZombieArchetype.FryerBrute, ZombieArchetype.RiotCop };
+            ZombieArchetype chosen = elitePool[UnityEngine.Random.Range(0, elitePool.Length)];
+            float eAng = UnityEngine.Random.value * Mathf.PI * 2f;
+            Vector2 eXZ = _mall.ResolveWallsXZ(center.x + Mathf.Cos(eAng) * 3.6f, center.z + Mathf.Sin(eAng) * 3.6f, 0.85f, center.y);
+            float eY = _mall.SampleFloorHeight(eXZ.x, eXZ.y, out _, center.y);
+            SpawnEliteAt(chosen, new Vector3(eXZ.x, eY, eXZ.y));
+        }
+
         private void SeedFloor2StarterPack(int count)
         {
             if (_mall == null || count <= 0) return;
@@ -1297,7 +1575,7 @@ namespace LetThemEat.Horde
             {
                 if (TryPickFloor2SpawnPosition(allowAnywhereOnMall: true, out Vector3 f2Pos))
                 {
-                    SpawnSingleRegularAt(mins, f2Pos, fastBias: false);
+                    SpawnSingleRegularAt(mins, f2Pos, fastBias: false, allowEliteRoll: false);
                 }
             }
         }
@@ -1305,11 +1583,17 @@ namespace LetThemEat.Horde
         private void SpawnSingleRegular(float mins, bool fastBias = false)
         {
             Vector3 spawnPos = PickSpawnPosition();
-            SpawnSingleRegularAt(mins, spawnPos, fastBias);
+            SpawnSingleRegularAt(mins, spawnPos, fastBias, allowEliteRoll: true);
         }
 
-        private void SpawnSingleRegularAt(float mins, Vector3 spawnPos, bool fastBias = false)
+        private void SpawnSingleRegularAt(float mins, Vector3 spawnPos, bool fastBias = false, bool allowEliteRoll = true)
         {
+            if (allowEliteRoll && TryRollOrganicEliteArchetype(spawnPos, fromBreachDoor: false, out ZombieArchetype eliteArchetype))
+            {
+                SpawnEliteAt(eliteArchetype, spawnPos);
+                return;
+            }
+
             int slot = FindFreeSlot();
             if (slot < 0) return;
 
@@ -1329,10 +1613,12 @@ namespace LetThemEat.Horde
             {
                 Alive = true,
                 Kind = kind,
+                Archetype = ZombieArchetype.Normal,
                 IsBoss = false,
                 IsStageBoss = false,
                 IsMastermind = false,
                 Position = spawnPos,
+                FacingDir = Vector3.forward,
                 WobblePhase = UnityEngine.Random.value * 6.28f,
                 FlankAngle = RollFlankAngle(),
                 FlankPhase = UnityEngine.Random.value * 6.28f,
@@ -1378,6 +1664,8 @@ namespace LetThemEat.Horde
             var z = new ZombieUnit
             {
                 Alive = true,
+                Archetype = ZombieArchetype.Boss,
+                FacingDir = Vector3.forward,
                 IsBoss = true,
                 IsStageBoss = false,
                 IsMastermind = false,
@@ -1481,6 +1769,8 @@ namespace LetThemEat.Horde
             {
                 Alive = true,
                 Kind = bossKind,
+                Archetype = ZombieArchetype.Boss,
+                FacingDir = Vector3.forward,
                 IsBoss = true,
                 IsStageBoss = true,
                 StageBossStageIndex = cfg.stageIndex,
@@ -1965,6 +2255,390 @@ namespace LetThemEat.Horde
             }
         }
 
+        // =====================================================================
+        // SPEC 031: SIZZLING FRYER GREASE POOLS, ROLLING CARTS & SHIELD VFX
+        // =====================================================================
+        private void SpawnGreasePool(Vector3 pos)
+        {
+            float floorY = _mall != null ? _mall.SampleFloorHeight(pos.x, pos.z, out _, pos.y) : pos.y;
+            int slot = -1;
+            int oldestIdx = 0;
+            float oldestAge = -1f;
+            for (int i = 0; i < MaxGreasePools; i++)
+            {
+                if (!_greasePools[i].Active) { slot = i; break; }
+                if (_greasePools[i].Age > oldestAge) { oldestAge = _greasePools[i].Age; oldestIdx = i; }
+            }
+            if (slot < 0) slot = oldestIdx;
+            _greaseWriteCursor = (slot + 1) % MaxGreasePools;
+
+            _greasePools[slot] = new GreasePoolHazard
+            {
+                Active = true,
+                Position = new Vector3(pos.x, floorY + 0.032f, pos.z),
+                Radius = ZombieController.GreasePoolRadius,
+                Age = 0f,
+                Lifetime = ZombieController.GreasePoolLifetime,
+                TickTimer = 0.20f,
+                SteamTimer = 0.08f,
+                Yaw = UnityEngine.Random.Range(0f, 360f)
+            };
+
+            // Splash burst of hot golden grease droplets!
+            SpawnEliteSparkBurst(
+                new Vector3(pos.x, floorY + 0.35f, pos.z),
+                Vector3.up,
+                10,
+                new Color(1.00f, 0.72f, 0.12f));
+        }
+
+        private bool IsStandingInGreasePool(Vector3 pos)
+        {
+            for (int i = 0; i < MaxGreasePools; i++)
+            {
+                if (!_greasePools[i].Active) continue;
+                ref var g = ref _greasePools[i];
+                if (Mathf.Abs(pos.y - g.Position.y) > 1.4f) continue;
+                float dx = pos.x - g.Position.x;
+                float dz = pos.z - g.Position.z;
+                if (dx * dx + dz * dz <= g.Radius * g.Radius) return true;
+            }
+            return false;
+        }
+
+        private void UpdateGreasePools(float dt)
+        {
+            int active = 0;
+            bool p1Eligible = _player != null && !_player.IsDowned && _player.IsGrounded && !_player.IsMountedOnSegway;
+            bool p2Eligible = IsCoopActive && !_coopPartner.IsDowned && _coopPartner.IsGrounded;
+            Vector3 p1Pos = _player != null ? _player.transform.position : Vector3.zero;
+            Vector3 p2Pos = p2Eligible ? _coopPartner.transform.position : Vector3.zero;
+
+            for (int i = 0; i < MaxGreasePools; i++)
+            {
+                if (!_greasePools[i].Active) continue;
+                ref var g = ref _greasePools[i];
+                g.Age += dt;
+                if (g.Age >= g.Lifetime)
+                {
+                    g.Active = false;
+                    continue;
+                }
+                active++;
+
+                // Rising steam puffs above sizzling golden grease!
+                g.SteamTimer -= dt;
+                if (g.SteamTimer <= 0f)
+                {
+                    g.SteamTimer = UnityEngine.Random.Range(0.24f, 0.42f);
+                    float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                    float dist = UnityEngine.Random.Range(0f, g.Radius * 0.78f);
+                    Vector3 puffPos = g.Position + new Vector3(Mathf.Cos(ang) * dist, 0.14f, Mathf.Sin(ang) * dist);
+                    SpawnGreaseSteamPuff(puffPos);
+                }
+
+                // 6 dmg/s (3.0 dmg every 0.50s) to grounded non-Segway players standing inside sizzling grease!
+                g.TickTimer -= dt;
+                if (g.TickTimer <= 0f)
+                {
+                    g.TickTimer = 0.50f;
+                    float tickDmg = ZombieController.GreasePoolDamagePerSec * 0.50f;
+                    float rSq = g.Radius * g.Radius;
+                    if (p1Eligible && Mathf.Abs(p1Pos.y - g.Position.y) < 1.4f)
+                    {
+                        float dx = p1Pos.x - g.Position.x;
+                        float dz = p1Pos.z - g.Position.z;
+                        if (dx * dx + dz * dz <= rSq)
+                        {
+                            _player.ApplyHazardDamage(tickDmg);
+                        }
+                    }
+                    if (p2Eligible && Mathf.Abs(p2Pos.y - g.Position.y) < 1.4f)
+                    {
+                        float dx2 = p2Pos.x - g.Position.x;
+                        float dz2 = p2Pos.z - g.Position.z;
+                        if (dx2 * dx2 + dz2 * dz2 <= rSq)
+                        {
+                            _coopPartner.ApplyHazardDamage(tickDmg);
+                        }
+                    }
+                }
+            }
+            ActiveGreasePoolsCount = active;
+        }
+
+        private bool HasOpenCartLane(Vector3 startPos, Vector3 dirXZ)
+        {
+            if (_mall == null) return true;
+            for (int s = 1; s <= 4; s++)
+            {
+                Vector3 probe = startPos + dirXZ * (s * 1.9f);
+                Vector2 res = _mall.ResolveWallsXZ(probe.x, probe.z, 0.65f, startPos.y);
+                if (Mathf.Abs(res.x - probe.x) > 0.35f || Mathf.Abs(res.y - probe.z) > 0.35f)
+                    return false;
+            }
+            return true;
+        }
+
+        private void SpawnRollingCartLunge(Vector3 startPos, Vector3 dirXZ)
+        {
+            int slot = -1;
+            for (int i = 0; i < MaxRollingCarts; i++)
+            {
+                int cand = (_cartWriteCursor + i) % MaxRollingCarts;
+                if (!_rollingCarts[cand].Active) { slot = cand; break; }
+            }
+            if (slot < 0) slot = _cartWriteCursor % MaxRollingCarts;
+            _cartWriteCursor = (slot + 1) % MaxRollingCarts;
+
+            Vector3 flat = new Vector3(dirXZ.x, 0f, dirXZ.z);
+            if (flat.sqrMagnitude < 0.001f) flat = Vector3.forward;
+            flat.Normalize();
+
+            float floorY = _mall != null ? _mall.SampleFloorHeight(startPos.x, startPos.z, out _, startPos.y) : startPos.y;
+            _rollingCarts[slot] = new RollingCartHazard
+            {
+                Active = true,
+                IsDecoupledTumble = false,
+                Position = new Vector3(startPos.x + flat.x * 1.05f, floorY, startPos.z + flat.z * 1.05f),
+                Velocity = flat * ZombieController.CartLungeSpeed,
+                Yaw = Mathf.Atan2(flat.x, flat.z) * Mathf.Rad2Deg,
+                RollAngle = 0f,
+                PitchAngle = 0f,
+                SpinSpeed = 0f,
+                Traveled = 0f,
+                MaxTravel = ZombieController.CartLungeMaxTravel,
+                Age = 0f,
+                Lifetime = ZombieController.CartLungeDuration,
+                WheelSpin = 0f,
+                HitP1 = false,
+                HitP2 = false
+            };
+        }
+
+        private void SpawnDecoupledCart(Vector3 deathPos, Vector3 facingDir, Vector3 impactDir)
+        {
+            int slot = -1;
+            for (int i = 0; i < MaxRollingCarts; i++)
+            {
+                int cand = (_cartWriteCursor + i) % MaxRollingCarts;
+                if (!_rollingCarts[cand].Active) { slot = cand; break; }
+            }
+            if (slot < 0) slot = _cartWriteCursor % MaxRollingCarts;
+            _cartWriteCursor = (slot + 1) % MaxRollingCarts;
+
+            Vector3 fwd = new Vector3(facingDir.x, 0f, facingDir.z);
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            fwd.Normalize();
+            Vector3 push = new Vector3(impactDir.x, 0f, impactDir.z);
+            if (push.sqrMagnitude < 0.001f) push = fwd;
+            else push.Normalize();
+
+            Vector3 launchDir = (fwd * 0.55f + push * 0.45f).normalized;
+            float floorY = _mall != null ? _mall.SampleFloorHeight(deathPos.x, deathPos.z, out _, deathPos.y) : deathPos.y;
+            _rollingCarts[slot] = new RollingCartHazard
+            {
+                Active = true,
+                IsDecoupledTumble = true,
+                Position = new Vector3(deathPos.x + fwd.x * 0.95f, floorY, deathPos.z + fwd.z * 0.95f),
+                Velocity = launchDir * UnityEngine.Random.Range(5.8f, 8.6f),
+                Yaw = Mathf.Atan2(fwd.x, fwd.z) * Mathf.Rad2Deg,
+                RollAngle = 0f,
+                PitchAngle = 0f,
+                SpinSpeed = UnityEngine.Random.Range(-155f, 155f),
+                Traveled = 0f,
+                MaxTravel = 99f,
+                Age = 0f,
+                Lifetime = ZombieController.CartDecoupleLifetime,
+                WheelSpin = 0f,
+                HitP1 = true,
+                HitP2 = true
+            };
+            AudioSynth.Instance?.PlayPropClatter(0.75f);
+        }
+
+        private void UpdateRollingCarts(float dt)
+        {
+            int active = 0;
+            bool p1Alive = _player != null && !_player.IsDowned;
+            bool p2Alive = IsCoopActive && !_coopPartner.IsDowned;
+            Vector3 p1Pos = p1Alive ? _player.transform.position : Vector3.zero;
+            Vector3 p2Pos = p2Alive ? _coopPartner.transform.position : Vector3.zero;
+
+            for (int i = 0; i < MaxRollingCarts; i++)
+            {
+                if (!_rollingCarts[i].Active) continue;
+                ref var c = ref _rollingCarts[i];
+                c.Age += dt;
+                if (c.Age >= c.Lifetime)
+                {
+                    c.Active = false;
+                    continue;
+                }
+
+                float speed = new Vector2(c.Velocity.x, c.Velocity.z).magnitude;
+                c.WheelSpin += speed * 260f * dt;
+
+                if (c.IsDecoupledTumble)
+                {
+                    // Decoupled cart on CartPusher death: tumbles, tips onto its side & rattles to a halt over 3.5s
+                    float drag = Mathf.Exp(-2.8f * dt);
+                    c.Velocity *= drag;
+                    c.Position.x += c.Velocity.x * dt;
+                    c.Position.z += c.Velocity.z * dt;
+                    c.Yaw += c.SpinSpeed * dt;
+                    c.SpinSpeed *= Mathf.Exp(-2.2f * dt);
+                    float tipTarget = c.SpinSpeed >= 0f ? 68f : -68f;
+                    c.RollAngle = Mathf.Lerp(c.RollAngle, tipTarget, Mathf.Clamp01(dt * 4.2f));
+                    if (_mall != null)
+                    {
+                        Vector2 res = _mall.ResolveWallsXZ(c.Position.x, c.Position.z, 0.65f, c.Position.y);
+                        if (Mathf.Abs(res.x - c.Position.x) > 0.05f || Mathf.Abs(res.y - c.Position.z) > 0.05f)
+                        {
+                            c.Velocity *= -0.35f;
+                        }
+                        c.Position.x = res.x;
+                        c.Position.z = res.y;
+                        c.Position.y = _mall.SampleFloorHeight(c.Position.x, c.Position.z, out _, c.Position.y);
+                    }
+                    active++;
+                    continue;
+                }
+
+                // Active straight rolling cart bowling lunge (~13.5u/s, ~11u travel, 0.9s duration)!
+                Vector3 stepVec = c.Velocity * dt;
+                float stepDist = new Vector2(stepVec.x, stepVec.z).magnitude;
+                c.Position.x += stepVec.x;
+                c.Position.z += stepVec.z;
+                c.Traveled += stepDist;
+
+                if (_mall != null)
+                {
+                    // Knock nearby physics props & tables aside!
+                    _mall.ApplyPhysicsPropImpulse(c.Position, c.Velocity * 1.15f, 1.45f, verticalBoost: 3.4f, torqueScale: 1.4f, radial: false, playAudio: true);
+
+                    Vector2 res = _mall.ResolveWallsXZ(c.Position.x, c.Position.z, 0.68f, c.Position.y);
+                    bool hitWall = Mathf.Abs(res.x - c.Position.x) > 0.12f || Mathf.Abs(res.y - c.Position.z) > 0.12f;
+                    c.Position.x = res.x;
+                    c.Position.z = res.y;
+                    c.Position.y = _mall.SampleFloorHeight(c.Position.x, c.Position.z, out _, c.Position.y);
+                    if (hitWall || c.Traveled >= c.MaxTravel)
+                    {
+                        // Convert into brief tumbling settle on wall crash or end of travel
+                        c.IsDecoupledTumble = true;
+                        c.Age = 0f;
+                        c.Lifetime = 1.6f;
+                        c.Velocity *= hitWall ? -0.30f : 0.35f;
+                        c.SpinSpeed = UnityEngine.Random.Range(-140f, 140f);
+                        if (hitWall) AudioSynth.Instance?.PlayPropClatter(0.85f);
+                        active++;
+                        continue;
+                    }
+                }
+                else if (c.Traveled >= c.MaxTravel)
+                {
+                    c.Active = false;
+                    continue;
+                }
+
+                // Grounded players take 14 dmg + shove; hopping with [SPACE]/[U] cleanly vaults over the rolling cart!
+                float cartHitR = 1.15f;
+                float cartHitRSq = cartHitR * cartHitR;
+                Vector3 shoveDir = speed > 0.1f ? (c.Velocity / speed) : Vector3.forward;
+                if (p1Alive && !c.HitP1 && _player.IsGrounded && Mathf.Abs(p1Pos.y - c.Position.y) < 1.35f)
+                {
+                    float dx = p1Pos.x - c.Position.x;
+                    float dz = p1Pos.z - c.Position.z;
+                    if (dx * dx + dz * dz <= cartHitRSq)
+                    {
+                        c.HitP1 = true;
+                        _player.TryTakeDamage(ZombieController.CartLungeDamage * StageDamageMult, shoveDir * 12f, out _);
+                        AudioSynth.Instance?.PlayPropClatter(0.95f);
+                    }
+                }
+                if (p2Alive && !c.HitP2 && _coopPartner.IsGrounded && Mathf.Abs(p2Pos.y - c.Position.y) < 1.35f)
+                {
+                    float dx2 = p2Pos.x - c.Position.x;
+                    float dz2 = p2Pos.z - c.Position.z;
+                    if (dx2 * dx2 + dz2 * dz2 <= cartHitRSq)
+                    {
+                        c.HitP2 = true;
+                        _coopPartner.TryTakeDamage(ZombieController.CartLungeDamage * StageDamageMult, shoveDir * 12f, out _);
+                        AudioSynth.Instance?.PlayPropClatter(0.95f);
+                    }
+                }
+                active++;
+            }
+            ActiveRollingCartsCount = active;
+        }
+
+        private void SpawnEliteSparkBurst(Vector3 origin, Vector3 biasDir, int count, Color color)
+        {
+            Vector3 flatBias = new Vector3(biasDir.x, 0f, biasDir.z);
+            if (flatBias.sqrMagnitude > 0.001f) flatBias.Normalize();
+
+            for (int k = 0; k < count; k++)
+            {
+                int slot = _sparkWriteCursor % MaxEliteSparks;
+                _sparkWriteCursor = (_sparkWriteCursor + 1) % MaxEliteSparks;
+                float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                Vector3 spread = new Vector3(Mathf.Cos(ang), 0f, Mathf.Sin(ang)) * UnityEngine.Random.Range(1.8f, 6.2f);
+                Vector3 vel = flatBias * UnityEngine.Random.Range(3.0f, 7.2f) + spread + Vector3.up * UnityEngine.Random.Range(2.4f, 6.4f);
+                float life = UnityEngine.Random.Range(0.22f, 0.52f);
+                _eliteSparks[slot] = new EliteSparkParticle
+                {
+                    Active = true,
+                    IsSteam = false,
+                    Position = origin,
+                    Velocity = vel,
+                    Scale = UnityEngine.Random.Range(0.11f, 0.24f),
+                    Life = life,
+                    MaxLife = life,
+                    Color = color
+                };
+            }
+        }
+
+        private void SpawnGreaseSteamPuff(Vector3 origin)
+        {
+            int slot = _sparkWriteCursor % MaxEliteSparks;
+            _sparkWriteCursor = (_sparkWriteCursor + 1) % MaxEliteSparks;
+            float life = UnityEngine.Random.Range(0.45f, 0.85f);
+            _eliteSparks[slot] = new EliteSparkParticle
+            {
+                Active = true,
+                IsSteam = true,
+                Position = origin,
+                Velocity = new Vector3(UnityEngine.Random.Range(-0.45f, 0.45f), UnityEngine.Random.Range(1.4f, 2.6f), UnityEngine.Random.Range(-0.45f, 0.45f)),
+                Scale = UnityEngine.Random.Range(0.16f, 0.30f),
+                Life = life,
+                MaxLife = life,
+                Color = new Color(1.00f, 0.94f, 0.72f, 0.75f)
+            };
+        }
+
+        private void UpdateEliteSparks(float dt)
+        {
+            for (int i = 0; i < MaxEliteSparks; i++)
+            {
+                if (!_eliteSparks[i].Active) continue;
+                ref var sp = ref _eliteSparks[i];
+                sp.Life -= dt;
+                if (sp.Life <= 0f) { sp.Active = false; continue; }
+                if (sp.IsSteam)
+                {
+                    sp.Position += sp.Velocity * dt;
+                    sp.Velocity.x *= Mathf.Clamp01(1f - 1.5f * dt);
+                    sp.Velocity.z *= Mathf.Clamp01(1f - 1.5f * dt);
+                }
+                else
+                {
+                    sp.Velocity.y -= 19.5f * dt;
+                    sp.Position += sp.Velocity * dt;
+                }
+            }
+        }
+
         /// <summary>
         /// Spawns a towering 10:00 Overtime MASTERMIND ZOMBIE emitting an 18u psychic crimson-violet aura
         /// that grants nearby zombies +45% speed, 35% damage reduction, and a pulsing violet-crimson glow!
@@ -1995,6 +2669,8 @@ namespace LetThemEat.Horde
             {
                 Alive = true,
                 Kind = ZombieKind.Mastermind,
+                Archetype = ZombieArchetype.Mastermind,
+                FacingDir = Vector3.forward,
                 IsBoss = true,
                 IsStageBoss = false,
                 IsMastermind = true,
@@ -2487,7 +3163,27 @@ namespace LetThemEat.Horde
                         moveDir.x * sRot + moveDir.y * cRot);
                 }
 
-                // Speed multipliers: 10-min pacing * Stage multiplier + Mastermind aura (+45%) + bosses/stumble
+                // Update normalized XZ FacingDir for directional shield/cart mitigation & visual orientation
+                if (z.TelegraphTimer > 0f && z.Archetype == ZombieArchetype.CartPusher && z.TelegraphDir.sqrMagnitude > 0.01f)
+                {
+                    z.FacingDir = z.TelegraphDir;
+                }
+                else if (distToPlayer > 0.05f && sameFloor)
+                {
+                    Vector3 desiredFace = new Vector3(toPlayer.x / distToPlayer, 0f, toPlayer.z / distToPlayer);
+                    z.FacingDir = Vector3.Slerp(z.FacingDir.sqrMagnitude > 0.01f ? z.FacingDir : desiredFace, desiredFace, Mathf.Clamp01(dt * 7.5f));
+                    z.FacingDir.y = 0f;
+                    if (z.FacingDir.sqrMagnitude > 0.001f) z.FacingDir.Normalize();
+                }
+                else if (moveDir.sqrMagnitude > 0.01f)
+                {
+                    Vector3 desiredFace = new Vector3(moveDir.x, 0f, moveDir.y).normalized;
+                    z.FacingDir = Vector3.Slerp(z.FacingDir.sqrMagnitude > 0.01f ? z.FacingDir : desiredFace, desiredFace, Mathf.Clamp01(dt * 6.5f));
+                    z.FacingDir.y = 0f;
+                    if (z.FacingDir.sqrMagnitude > 0.001f) z.FacingDir.Normalize();
+                }
+
+                // Speed multipliers: 10-min pacing * Stage multiplier + Mastermind aura (+45%) + bosses/elites/stumble
                 float speedMult = paceSpeedMult;
                 if (z.IsMastermindBuffed)
                 {
@@ -2536,6 +3232,72 @@ namespace LetThemEat.Horde
                         }
                     }
                 }
+                else if (z.Archetype == ZombieArchetype.CartPusher)
+                {
+                    if (z.CartRecoverTimer > 0f)
+                    {
+                        z.CartRecoverTimer = Mathf.Max(0f, z.CartRecoverTimer - dt);
+                    }
+                    if (z.TelegraphTimer > 0f)
+                    {
+                        // 0.7s wheel-squeak windup telegraph before straight rolling cart lunge!
+                        speedMult *= 0.18f;
+                        z.TelegraphTimer -= dt;
+                        if (z.TelegraphTimer <= 0f)
+                        {
+                            z.TelegraphTimer = 0f;
+                            SpawnRollingCartLunge(z.Position, z.TelegraphDir);
+                            z.CartRecoverTimer = 2.4f;
+                            z.AbilityTimer = ZombieController.CartPusherCooldownSec;
+                            AudioSynth.Instance?.PlayPropClatter(0.80f);
+                        }
+                    }
+                    else if (z.CartIntact && z.CartRecoverTimer <= 0f && !z.FallingFrom2F && sameFloor)
+                    {
+                        z.AbilityTimer -= dt;
+                        if (z.AbilityTimer <= 0f && distToPlayer >= 6.0f && distToPlayer <= 15.0f)
+                        {
+                            Vector3 lungeDir = new Vector3(toPlayer.x / distToPlayer, 0f, toPlayer.z / distToPlayer);
+                            if (HasOpenCartLane(z.Position, lungeDir))
+                            {
+                                z.TelegraphTimer = ZombieController.CartPusherTelegraphSec;
+                                z.TelegraphMax = ZombieController.CartPusherTelegraphSec;
+                                z.TelegraphDir = lungeDir;
+                                z.FacingDir = lungeDir;
+                                AudioSynth.Instance?.PlayCartSqueak();
+                            }
+                            else
+                            {
+                                z.AbilityTimer = 1.2f;
+                            }
+                        }
+                    }
+                }
+                else if (z.Archetype == ZombieArchetype.FryerBrute)
+                {
+                    if (z.TelegraphTimer > 0f)
+                    {
+                        // 0.8s sizzling amber telegraph before splashing a 3.0u Sizzling Fryer Grease Pool!
+                        speedMult *= 0.22f;
+                        z.TelegraphTimer -= dt;
+                        if (z.TelegraphTimer <= 0f)
+                        {
+                            z.TelegraphTimer = 0f;
+                            SpawnGreasePool(z.Position);
+                            z.AbilityTimer = ZombieController.FryerBruteCooldownSec;
+                            AudioSynth.Instance?.PlaySoapSplash();
+                        }
+                    }
+                    else if (!z.FallingFrom2F && sameFloor)
+                    {
+                        z.AbilityTimer -= dt;
+                        if (z.AbilityTimer <= 0f && distToPlayer <= 9.0f)
+                        {
+                            z.TelegraphTimer = ZombieController.FryerBruteTelegraphSec;
+                            z.TelegraphMax = ZombieController.FryerBruteTelegraphSec;
+                        }
+                    }
+                }
                 else if (z.FallingFrom2F)
                 {
                     speedMult = 0.25f;
@@ -2552,7 +3314,8 @@ namespace LetThemEat.Horde
                 float prevZ = z.Position.z;
                 z.Position.x += (moveDir.x * z.Speed * speedMult + sep.x + z.KnockVel.x) * dt;
                 z.Position.z += (moveDir.y * z.Speed * speedMult + sep.y + z.KnockVel.z) * dt;
-                float knockDrag = z.FallingFrom2F ? 1.6f : 9f;
+                bool slidingInGrease = !z.FallingFrom2F && ActiveGreasePoolsCount > 0 && z.KnockVel.sqrMagnitude > 1.2f && IsStandingInGreasePool(z.Position);
+                float knockDrag = z.FallingFrom2F ? 1.6f : (slidingInGrease ? 3.2f : 9f);
                 z.KnockVel = Vector3.Lerp(z.KnockVel, Vector3.zero, Mathf.Clamp01(knockDrag * dt));
 
                 // Shambling Romero zombies gently bump & tip Food Court chairs/tables/trash cans without getting stuck!
@@ -2768,7 +3531,13 @@ namespace LetThemEat.Horde
             return best;
         }
 
-        public void DamageInRadius(Vector3 center, float radius, float baseDmg, float knockback, bool canProcItems = true)
+        public void DamageInRadius(
+            Vector3 center,
+            float radius,
+            float baseDmg,
+            float knockback,
+            bool canProcItems = true,
+            ZombieDamageFlags damageFlags = ZombieDamageFlags.None)
         {
             float rSq = radius * radius;
             for (int i = 0; i < MaxZombies; i++)
@@ -2779,19 +3548,53 @@ namespace LetThemEat.Horde
                 if (dx * dx + dz * dz <= rSq)
                 {
                     Vector3 kb = new Vector3(dx, 0f, dz).normalized * knockback;
-                    DamageZombie(i, baseDmg, kb, canProcItems);
+                    DamageZombie(i, baseDmg, kb, canProcItems, damageFlags, center);
                 }
             }
         }
 
-        public bool DamageZombie(int idx, float baseDmg, Vector3 knockImpulse, bool canProcItems = true)
+        public bool DamageZombie(
+            int idx,
+            float baseDmg,
+            Vector3 knockImpulse,
+            bool canProcItems = true,
+            ZombieDamageFlags damageFlags = ZombieDamageFlags.Bullet,
+            Vector3? impactOrigin = null)
         {
             if (idx < 0 || idx >= MaxZombies || !Zombies[idx].Alive) return false;
             ref var z = ref Zombies[idx];
 
-            bool isCrit = UnityEngine.Random.value < _stats.CritChance;
-            float mult = _stats.ComputeDamageMultiplier(!_player.IsGrounded, z.IsBoss || z.Kind == ZombieKind.MallCop);
-            float dmg = baseDmg * mult * (isCrit ? _stats.CritDamage : 1f);
+            // Compute directional impact vector (travel direction of attack -> zombie)
+            Vector3 impactDir = Vector3.zero;
+            if (impactOrigin.HasValue)
+            {
+                impactDir = new Vector3(z.Position.x - impactOrigin.Value.x, 0f, z.Position.z - impactOrigin.Value.z);
+            }
+            if (impactDir.sqrMagnitude < 0.001f)
+            {
+                impactDir = new Vector3(knockImpulse.x, 0f, knockImpulse.z);
+            }
+            if (impactDir.sqrMagnitude < 0.001f && _player != null)
+            {
+                impactDir = new Vector3(z.Position.x - _player.transform.position.x, 0f, z.Position.z - _player.transform.position.z);
+            }
+            if (impactDir.sqrMagnitude > 0.001f) impactDir.Normalize();
+            else impactDir = Vector3.forward;
+
+            // Spec 031 directional shield/cart bumper mitigation, 1.25x flank backstab crit & shield-breaker counterplay!
+            ZombieController.EvaluateDirectionalHit(
+                in z,
+                impactDir,
+                damageFlags,
+                out float eliteDirMult,
+                out float kbResist,
+                out bool isFlankCrit,
+                out bool ricocheted,
+                out bool shieldBreakerHit);
+
+            bool isCrit = isFlankCrit || (UnityEngine.Random.value < _stats.CritChance);
+            float mult = _stats.ComputeDamageMultiplier(!_player.IsGrounded, z.IsBoss || z.IsElite || z.Kind == ZombieKind.MallCop);
+            float dmg = baseDmg * mult * (isCrit ? _stats.CritDamage : 1f) * eliteDirMult;
 
             // Mastermind psychic aura grants nearby zombies 35% damage reduction!
             if (z.IsMastermindBuffed)
@@ -2802,20 +3605,34 @@ namespace LetThemEat.Horde
 
             z.Hp -= dmg;
             z.HitFlash = 1f;
-            float kbResist = z.IsBoss ? 0.15f : (z.Kind == ZombieKind.MallCop ? 0.45f : 1f);
             z.KnockVel += knockImpulse * kbResist * _stats.KnockbackMult;
 
-            // Compute directional impact vector (along bullet/melee/explosion velocity, fallback player -> zombie)
-            Vector3 impactDir = new Vector3(knockImpulse.x, 0f, knockImpulse.z);
-            if (impactDir.sqrMagnitude < 0.01f && _player != null)
+            Vector3 hitOrigin = z.Position + Vector3.up * (0.95f * z.Scale);
+
+            // Metallic/polycarbonate ricochet sparks & clink SFX on frontal Cart/Riot Shield block!
+            if (ricocheted)
             {
-                impactDir = new Vector3(z.Position.x - _player.transform.position.x, 0f, z.Position.z - _player.transform.position.z);
+                Vector3 sparkPos = hitOrigin + z.FacingDir * (0.55f * z.Scale);
+                Color sparkCol = z.Archetype == ZombieArchetype.RiotCop
+                    ? new Color(0.72f, 0.94f, 1.00f)
+                    : new Color(1.00f, 0.90f, 0.42f);
+                SpawnEliteSparkBurst(sparkPos, -impactDir, 7, sparkCol);
+                AudioSynth.Instance?.PlayShieldClink();
             }
-            if (impactDir.sqrMagnitude > 0.001f) impactDir.Normalize();
-            else impactDir = Vector3.forward;
+
+            // Shield Breaker permanent shatter when Riot Cop drops below 40% HP!
+            if (z.Archetype == ZombieArchetype.RiotCop && z.ShieldIntact && shieldBreakerHit &&
+                (z.Hp / Mathf.Max(1f, z.MaxHp)) < ZombieController.RiotCopShatterHpRatio)
+            {
+                z.ShieldIntact = false;
+                Vector3 shardPos = hitOrigin + z.FacingDir * 0.65f;
+                SpawnEliteSparkBurst(shardPos, impactDir, 14, new Color(0.42f, 0.84f, 1.00f));
+                SpawnEliteSparkBurst(shardPos, -impactDir, 6, new Color(1.00f, 0.82f, 0.18f));
+                AudioSynth.Instance?.PlayShieldShatter();
+                if (_player != null) _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.16f);
+            }
 
             // Directional juicy crimson blood droplet burst & directional floor splatter streak behind the zombie!
-            Vector3 hitOrigin = z.Position + Vector3.up * (0.95f * z.Scale);
             OnDamageDealt?.Invoke(hitOrigin + Vector3.up * 0.55f, dmg, isCrit);
             SpawnBloodBurst(hitOrigin, impactDir * Mathf.Max(5.5f, knockImpulse.magnitude), isCrit ? 9 : 5);
             if (UnityEngine.Random.value < 0.46f)
@@ -2827,7 +3644,7 @@ namespace LetThemEat.Horde
             // Deep Fryer Oil item proc: explosive AoE splash!
             if (canProcItems && _stats.DeepFryerProcChance > 0f && UnityEngine.Random.value < _stats.DeepFryerProcChance)
             {
-                DamageInRadius(z.Position, 3.8f, dmg * 0.65f, 4f, false);
+                DamageInRadius(z.Position, 3.8f, dmg * 0.65f, 4f, false, ZombieDamageFlags.Explosive);
             }
 
             // Nyx (EDGE LORD): Crits unleash a dark violet shock-pulse damaging nearby zombies!
@@ -2835,7 +3652,7 @@ namespace LetThemEat.Horde
             {
                 const float pulseRad = 4.2f;
                 Vector3 pulsePos = z.Position;
-                DamageInRadius(pulsePos, pulseRad, dmg * 0.45f, 6.5f, false);
+                DamageInRadius(pulsePos, pulseRad, dmg * 0.45f, 6.5f, false, ZombieDamageFlags.Explosive);
                 OnNyxCritPulse?.Invoke(pulsePos, pulseRad);
                 AudioSynth.Instance?.PlayNyxPulse();
             }
@@ -2848,24 +3665,43 @@ namespace LetThemEat.Horde
                 bool wasStageBoss = z.IsStageBoss;
                 int stageBossStageIdx = z.StageBossStageIndex;
                 bool wasMastermind = z.IsMastermind;
+                ZombieArchetype deadArchetype = z.Archetype;
+                bool wasElite = ZombieController.IsMallElite(deadArchetype);
+                bool hadAttachedCart = deadArchetype == ZombieArchetype.CartPusher && z.CartIntact && z.CartRecoverTimer <= 0f;
+                Vector3 deadFacing = z.FacingDir;
                 string bossName = z.DisplayName;
-                int xp = wasStageBoss ? 95 : (wasMastermind ? 65 : (wasBoss ? 45 : (z.Kind == ZombieKind.MallCop ? 10 : 4)));
+                int xp = wasStageBoss ? 95 : (wasMastermind ? 65 : (wasBoss ? 45 : (wasElite ? 12 : (z.Kind == ZombieKind.MallCop ? 10 : 4))));
 
                 z.Alive = false;
                 z.IsStageBoss = false;
                 z.IsMastermind = false;
                 z.IsMastermindBuffed = false;
+                z.Archetype = ZombieArchetype.Normal;
+                z.CartIntact = false;
+                z.ShieldIntact = false;
+                z.TelegraphTimer = 0f;
                 AliveCount--;
                 _stats.Kills++;
                 AudioSynth.Instance?.PlaySplat();
-                AudioSynth.Instance?.PlayKillCombo(isCrit, wasBoss || wasStageBoss || wasMastermind);
+                AudioSynth.Instance?.PlayKillCombo(isCrit, wasBoss || wasStageBoss || wasMastermind || wasElite);
+
+                // Spec 031 Elite death reactions!
+                if (hadAttachedCart)
+                {
+                    SpawnDecoupledCart(deathPos, deadFacing, impactDir);
+                }
+                else if (deadArchetype == ZombieArchetype.FryerBrute)
+                {
+                    // Fryer Brute ALWAYS splashes a temporary 3.0u Sizzling Fryer Grease Pool on death!
+                    SpawnGreasePool(deathPos);
+                }
 
                 // Big directional crimson blood fountain + organic multi-lobe oozing puddle + directional impact streaks!
-                SpawnBloodBurst(deathPos + Vector3.up * (0.95f * deathScale), impactDir * Mathf.Max(7.5f, knockImpulse.magnitude * 1.2f), wasBoss ? 22 : 13);
+                SpawnBloodBurst(deathPos + Vector3.up * (0.95f * deathScale), impactDir * Mathf.Max(7.5f, knockImpulse.magnitude * 1.2f), wasBoss ? 22 : (wasElite ? 17 : 13));
                 SpawnBloodDecal(deathPos + impactDir * (0.38f * deathScale), deathScale * (wasBoss ? 1.95f : 1.24f), impactDir);
                 // Pop off a tumbling 3D mall zombie accessory (baseball cap, crooked tie, sunglasses, or shopping bag — Spec 029!)
                 SpawnFlyingAccessory(deathPos, impactDir, z.Kind, deathScale);
-                if (wasBoss) SpawnFlyingAccessory(deathPos, -impactDir, z.Kind, deathScale * 1.15f);
+                if (wasBoss || wasElite) SpawnFlyingAccessory(deathPos, -impactDir, z.Kind, deathScale * 1.15f);
                 // Directional impact streak drops sprayed behind the zombie along the weapon vector
                 int satellites = wasBoss ? 4 : 2;
                 for (int s = 0; s < satellites; s++)
@@ -2879,7 +3715,7 @@ namespace LetThemEat.Horde
                 // Overclocked Microwave chain-lightning proc on kill!
                 if (canProcItems && _stats.MicrowaveChainChance > 0f && UnityEngine.Random.value < _stats.MicrowaveChainChance)
                 {
-                    DamageInRadius(deathPos, 6.5f, dmg * 1.1f, 5f, false);
+                    DamageInRadius(deathPos, 6.5f, dmg * 1.1f, 5f, false, ZombieDamageFlags.Explosive);
                 }
 
                 if (wasStageBoss)
@@ -2918,7 +3754,13 @@ namespace LetThemEat.Horde
                     UpdateMastermindAuras();
                     OnMastermindKilled?.Invoke(deathPos);
                 }
-                OnZombieKilled?.Invoke(deathPos, xp, wasBoss || wasMastermind || wasStageBoss);
+                if (wasElite)
+                {
+                    // Drop 2-4 XP coins total (1 guaranteed via OnZombieKilled + 1-3 extra via OnEliteKilled!)
+                    int totalCoins = UnityEngine.Random.Range(2, 5);
+                    OnEliteKilled?.Invoke(deathPos, deadArchetype, totalCoins - 1);
+                }
+                OnZombieKilled?.Invoke(deathPos, xp, wasBoss || wasMastermind || wasStageBoss || wasElite);
                 return true;
             }
             return false;
@@ -3414,7 +4256,11 @@ namespace LetThemEat.Horde
             bool isMastermindBuffed,
             Color clothColor,
             float pulse,
-            bool detailed)
+            bool detailed,
+            ZombieArchetype archetype = ZombieArchetype.Normal,
+            bool cartAttached = false,
+            bool shieldIntact = false,
+            bool telegraphActive = false)
         {
             float swayAmp = RomeroCfg != null ? RomeroCfg.shamblingSwayDeg : 16f;
             float leanAmp = RomeroCfg != null ? RomeroCfg.shamblingForwardLeanDeg : 14f;
@@ -3456,13 +4302,18 @@ namespace LetThemEat.Horde
                 rootPos = pos + new Vector3(0f, dragBob + hoverY, 0f);
             }
 
-            // Spec 026 Archetype Sculpted Silhouettes:
-            // Wide pear-bellied hulking Brutes (1.28x), squat wide-headed Ankle-Biters, towering armored Stage Bosses, pulsing Masterminds!
-            bool isBrute = (kind == ZombieKind.MallCop) || isBoss;
-            bool isBiter = (kind == ZombieKind.AnkleBiter);
-            float torsoW = isMastermind ? 0.92f : (isBoss ? 1.18f : (isBrute ? 1.06f : (isBiter ? 0.86f : 0.82f)));
-            float torsoH = isBiter ? 0.56f : (isBoss ? 0.80f : 0.72f);
-            float torsoD = isBrute ? 0.72f : 0.58f;
+            // Spec 026 + Spec 031 Archetype Sculpted Silhouettes:
+            // FryerBrute (1.22x stocky kitchen girth), RiotCop (chunky armored navy), CartPusher, Brutes, Ankle-Biters, Bosses!
+            bool isMallElite = ZombieController.IsMallElite(archetype);
+            bool isBrute = (kind == ZombieKind.MallCop) || isBoss || archetype == ZombieArchetype.FryerBrute || archetype == ZombieArchetype.RiotCop;
+            bool isBiter = (kind == ZombieKind.AnkleBiter) && !isMallElite;
+            float torsoW = isMastermind ? 0.92f
+                : (isBoss ? 1.18f
+                : (archetype == ZombieArchetype.FryerBrute ? 1.24f
+                : (archetype == ZombieArchetype.RiotCop ? 1.12f
+                : (isBrute ? 1.06f : (isBiter ? 0.86f : 0.82f)))));
+            float torsoH = isBiter ? 0.56f : (isBoss ? 0.80f : (archetype == ZombieArchetype.FryerBrute ? 0.76f : 0.72f));
+            float torsoD = archetype == ZombieArchetype.FryerBrute ? 0.82f : (isBrute ? 0.72f : 0.58f);
             float legH = isBiter ? 0.34f : 0.48f;
             float headS = isMastermind ? 0.86f : (isBiter ? 0.84f : (isBoss ? 0.78f : 0.74f));
             float hipY = legH + 0.14f;
@@ -3491,6 +4342,23 @@ namespace LetThemEat.Horde
                 else if (stageBossIdx == 3) { shirtCol = new Color(0.86f, 0.68f, 0.14f); pantsCol = new Color(0.58f, 0.46f, 0.12f); }
                 else if (stageBossIdx == 4) { shirtCol = new Color(0.18f, 0.22f, 0.30f); pantsCol = new Color(0.12f, 0.15f, 0.22f); }
                 else { shirtCol = new Color(0.18f, 0.24f, 0.44f); pantsCol = new Color(0.14f, 0.18f, 0.32f); }
+            }
+            else if (archetype == ZombieArchetype.RiotCop)
+            {
+                shirtCol = new Color(0.11f, 0.17f, 0.34f);
+                pantsCol = new Color(0.08f, 0.11f, 0.22f);
+                shoeCol = new Color(0.07f, 0.08f, 0.12f);
+            }
+            else if (archetype == ZombieArchetype.FryerBrute)
+            {
+                shirtCol = new Color(0.92f, 0.89f, 0.82f);
+                pantsCol = new Color(0.18f, 0.19f, 0.22f);
+            }
+            else if (archetype == ZombieArchetype.CartPusher)
+            {
+                shirtCol = clothColor;
+                pantsCol = new Color(0.22f, 0.30f, 0.46f);
+                shoeCol = new Color(0.86f, 0.88f, 0.92f);
             }
             else if (!isBoss)
             {
@@ -3717,6 +4585,57 @@ namespace LetThemEat.Horde
                     PushOrganicPart(OrganicMeshKind.Cylinder, headPivot * Matrix4x4.TRS(new Vector3(0f, headS * 0.96f, 0f), Quaternion.identity, new Vector3(headS * 0.98f, headS * 0.34f, headS * 0.98f)), armorCol);
                 }
             }
+            else if (archetype == ZombieArchetype.CartPusher)
+            {
+                if (cartAttached)
+                {
+                    // Chunky tubular-chrome 3D shopping cart pushed ahead of the zombie!
+                    Matrix4x4 cartMtx = Matrix4x4.TRS(
+                        pos + Quaternion.Euler(0f, yawDeg, 0f) * new Vector3(0f, 0f, 1.18f * scale),
+                        Quaternion.Euler(0f, yawDeg, 0f),
+                        Vector3.one * Mathf.Clamp(scale, 0.95f, 1.18f));
+                    ZombieController.EmitShoppingCartParts(
+                        cartMtx,
+                        wobblePhase * 120f,
+                        hitFlash,
+                        telegraphActive,
+                        pulse,
+                        PushOrganicPart,
+                        PushBevelPart);
+                }
+            }
+            else if (archetype == ZombieArchetype.FryerBrute)
+            {
+                ZombieController.EmitFryerBruteProps(
+                    torsoPivot,
+                    headPivot,
+                    elbowRPivot,
+                    torsoW,
+                    torsoH,
+                    torsoD,
+                    headS,
+                    hitFlash,
+                    telegraphActive,
+                    pulse,
+                    PushOrganicPart,
+                    PushBevelPart);
+            }
+            else if (archetype == ZombieArchetype.RiotCop)
+            {
+                ZombieController.EmitRiotCopProps(
+                    rootMtx,
+                    torsoPivot,
+                    headPivot,
+                    torsoW,
+                    torsoH,
+                    torsoD,
+                    headS,
+                    shieldIntact,
+                    hitFlash,
+                    pulse,
+                    PushOrganicPart,
+                    PushBevelPart);
+            }
             else if (detailed && (kind == ZombieKind.MallCop || outfit == 2))
             {
                 // Chunky mall security shoulder pads & smooth rounded security cap + brim
@@ -3772,11 +4691,21 @@ namespace LetThemEat.Horde
                 float dx = z.Position.x - pPos.x;
                 float dz = z.Position.z - pPos.z;
                 float distSq = dx * dx + dz * dz;
-                if (!z.IsBoss && !z.IsMastermind && distSq > maxDrawDistSq) continue;
+                bool isElite = z.IsElite;
+                if (!z.IsBoss && !z.IsMastermind && !isElite && distSq > maxDrawDistSq) continue;
 
-                Vector3 look = pPos - z.Position;
-                float yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
-                bool detailed = z.IsBoss || z.IsMastermind || distSq < detailDistSq;
+                float yaw;
+                if (isElite && z.FacingDir.sqrMagnitude > 0.001f)
+                {
+                    yaw = Mathf.Atan2(z.FacingDir.x, z.FacingDir.z) * Mathf.Rad2Deg;
+                }
+                else
+                {
+                    Vector3 look = pPos - z.Position;
+                    yaw = Mathf.Atan2(look.x, look.z) * Mathf.Rad2Deg;
+                }
+                bool detailed = z.IsBoss || z.IsMastermind || isElite || distSq < detailDistSq;
+                bool cartAttached = z.Archetype == ZombieArchetype.CartPusher && z.CartIntact && z.CartRecoverTimer <= 0f;
 
                 EmitArticulatedRomeroZombie(
                     i,
@@ -3795,7 +4724,67 @@ namespace LetThemEat.Horde
                     z.IsMastermindBuffed,
                     z.BodyColor,
                     pulse,
-                    detailed);
+                    detailed,
+                    z.Archetype,
+                    cartAttached,
+                    z.ShieldIntact,
+                    z.TelegraphTimer > 0f);
+
+                // Render readable comic ground telegraphs for CartPusher (amber lane arrow) & FryerBrute (3.0u amber ring)!
+                if (z.TelegraphTimer > 0f)
+                {
+                    float u = 1f - Mathf.Clamp01(z.TelegraphTimer / Mathf.Max(0.05f, z.TelegraphMax));
+                    float warnFlash = 0.5f + 0.5f * Mathf.Sin(Time.time * 22f);
+                    Color warnCol = Color.Lerp(new Color(1.00f, 0.58f, 0.06f, 0.92f), new Color(1.00f, 0.92f, 0.22f, 0.98f), warnFlash);
+                    if (z.Archetype == ZombieArchetype.CartPusher)
+                    {
+                        // Pulsing amber-gold lane arrow segments ahead of the shopping cart!
+                        Vector3 lDir = z.TelegraphDir.sqrMagnitude > 0.01f ? z.TelegraphDir.normalized : z.FacingDir;
+                        Quaternion lRot = Quaternion.Euler(0f, Mathf.Atan2(lDir.x, lDir.z) * Mathf.Rad2Deg, 0f);
+                        for (int seg = 0; seg < 4; seg++)
+                        {
+                            float dAlong = 2.0f + seg * 2.4f;
+                            Vector3 segPos = z.Position + lDir * dAlong + Vector3.up * 0.08f;
+                            float segW = seg == 3 ? 1.55f : 0.95f;
+                            float segL = seg == 3 ? 1.45f : 1.75f;
+                            PushBevelPart(BevelStyle.Tight, Matrix4x4.TRS(segPos, lRot, new Vector3(segW, 0.05f, segL)), warnCol);
+                        }
+                    }
+                    else if (z.Archetype == ZombieArchetype.FryerBrute && _auraRingMesh != null && _mastermindAuraMat != null && _telegraphOuterMpb != null && _telegraphInnerMpb != null)
+                    {
+                        float rMax = ZombieController.GreasePoolRadius;
+                        _telegraphOuterMpb.SetColor("_BaseColor", warnCol);
+                        _telegraphOuterMpb.SetColor("_Color", warnCol);
+                        Graphics.DrawMesh(_auraRingMesh, Matrix4x4.TRS(new Vector3(z.Position.x, z.Position.y + 0.07f, z.Position.z), Quaternion.identity, new Vector3(rMax, 1.2f, rMax)), _mastermindAuraMat, 0, null, 0, _telegraphOuterMpb);
+
+                        float rInner = Mathf.Lerp(0.6f, rMax, u);
+                        _telegraphInnerMpb.SetColor("_BaseColor", new Color(1.00f, 0.42f, 0.04f, 0.85f));
+                        _telegraphInnerMpb.SetColor("_Color", new Color(1.00f, 0.42f, 0.04f, 0.85f));
+                        Graphics.DrawMesh(_auraRingMesh, Matrix4x4.TRS(new Vector3(z.Position.x, z.Position.y + 0.09f, z.Position.z), Quaternion.identity, new Vector3(rInner, 1.0f, rInner)), _mastermindAuraMat, 0, null, 0, _telegraphInnerMpb);
+                    }
+                }
+            }
+
+            // Render active Spec 031 Rolling Cart lunges & Decoupled tumbling shopping carts!
+            for (int i = 0; i < MaxRollingCarts; i++)
+            {
+                if (!_rollingCarts[i].Active) continue;
+                ref var rc = ref _rollingCarts[i];
+                float fadeScale = rc.IsDecoupledTumble && (rc.Lifetime - rc.Age) < 0.7f
+                    ? Mathf.Clamp01((rc.Lifetime - rc.Age) / 0.7f)
+                    : 1.0f;
+                if (fadeScale <= 0.02f) continue;
+
+                Quaternion cartRot = Quaternion.Euler(rc.PitchAngle, rc.Yaw, rc.RollAngle);
+                Matrix4x4 cartMtx = Matrix4x4.TRS(rc.Position, cartRot, Vector3.one * (1.06f * fadeScale));
+                ZombieController.EmitShoppingCartParts(
+                    cartMtx,
+                    rc.WheelSpin,
+                    0f,
+                    !rc.IsDecoupledTumble,
+                    pulse,
+                    PushOrganicPart,
+                    PushBevelPart);
             }
 
             // Render packed banging hordes visibly pressing & slamming across all 4 full-width Glass Doors
@@ -4158,6 +5147,83 @@ namespace LetThemEat.Horde
                 };
                 _accMpb.SetVectorArray("_BaseColor", _accColors);
                 Graphics.RenderMeshInstanced(rpAcc, _bevelTightMesh, 0, _accMatrices, accBatch);
+            }
+
+            // Spec 031: Render temporary glossy bubbling Sizzling Fryer Grease Pools (3.0u radius, 5.5s lifetime, max 8 active)
+            int greaseBatch = 0;
+            for (int i = 0; i < MaxGreasePools && greaseBatch + 4 <= _greaseMatrices.Length; i++)
+            {
+                if (!_greasePools[i].Active) continue;
+                ref var gp = ref _greasePools[i];
+                float remain = gp.Lifetime - gp.Age;
+                float spawnScale = Mathf.Clamp01(gp.Age / 0.18f);
+                float fadeScale = remain < 0.85f ? Mathf.Clamp01(remain / 0.85f) : 1.0f;
+                float rScale = gp.Radius * 2.0f * spawnScale * fadeScale;
+                if (rScale <= 0.05f) continue;
+
+                float sizzle = 0.5f + 0.5f * Mathf.Sin(Time.time * 11.5f + i * 2.1f);
+                Quaternion gRot = Quaternion.Euler(0f, gp.Yaw, 0f);
+
+                // Main glossy amber-gold sizzling puddle
+                _greaseMatrices[greaseBatch] = Matrix4x4.TRS(gp.Position, gRot, new Vector3(rScale, 0.024f, rScale * 0.94f));
+                _greaseColors[greaseBatch++] = Color.Lerp(new Color(0.92f, 0.54f, 0.06f, 0.96f), new Color(1.00f, 0.72f, 0.14f, 0.98f), sizzle * 0.45f);
+
+                // Hot bright-gold inner bubbling shimmer core
+                float coreScale = rScale * (0.62f + 0.08f * sizzle);
+                _greaseMatrices[greaseBatch] = Matrix4x4.TRS(gp.Position + new Vector3(0f, 0.008f, 0f), gRot, new Vector3(coreScale, 0.022f, coreScale * 0.92f));
+                _greaseColors[greaseBatch++] = new Color(1.00f, 0.82f, 0.22f, 0.98f);
+
+                // Two animated popping oil bubbles on the puddle surface
+                for (int b = 0; b < 2; b++)
+                {
+                    float bPhase = (Time.time * 2.6f + i * 1.3f + b * 0.5f) % 1.0f;
+                    float bAng = gp.Yaw * Mathf.Deg2Rad + b * 2.7f + i;
+                    float bDist = gp.Radius * 0.48f * fadeScale;
+                    float bDia = (0.28f + 0.42f * Mathf.Sin(bPhase * Mathf.PI)) * fadeScale;
+                    Vector3 bPos = gp.Position + new Vector3(Mathf.Cos(bAng) * bDist, 0.03f + bPhase * 0.04f, Mathf.Sin(bAng) * bDist);
+                    _greaseMatrices[greaseBatch] = Matrix4x4.TRS(bPos, Quaternion.identity, new Vector3(bDia, 0.06f * fadeScale, bDia));
+                    _greaseColors[greaseBatch++] = new Color(1.00f, 0.92f, 0.46f, 0.95f);
+                }
+            }
+            if (greaseBatch > 0 && _splatMesh != null && _greaseMpb != null)
+            {
+                var rpGrease = new RenderParams(_bloodDecalMat != null ? _bloodDecalMat : _instancedMat)
+                {
+                    matProps = _greaseMpb,
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off,
+                    receiveShadows = true
+                };
+                _greaseMpb.SetVectorArray("_BaseColor", _greaseColors);
+                Graphics.RenderMeshInstanced(rpGrease, _splatMesh, 0, _greaseMatrices, greaseBatch);
+            }
+
+            // Spec 031: Render ricochet sparks, polycarbonate riot-shield shards & rising grease steam puffs
+            int sparkBatch = 0;
+            for (int i = 0; i < MaxEliteSparks; i++)
+            {
+                if (!_eliteSparks[i].Active) continue;
+                ref var sp = ref _eliteSparks[i];
+                float frac = Mathf.Clamp01(sp.Life / Mathf.Max(0.01f, sp.MaxLife));
+                float s = sp.IsSteam
+                    ? sp.Scale * Mathf.Lerp(1.65f, 0.55f, frac)
+                    : sp.Scale * Mathf.Lerp(0.35f, 1.0f, frac);
+                Quaternion rot = sp.IsSteam
+                    ? Quaternion.identity
+                    : Quaternion.Euler(Time.time * 540f + i * 29f, Time.time * 420f + i * 17f, 0f);
+                _sparkMatrices[sparkBatch] = Matrix4x4.TRS(sp.Position, rot, new Vector3(s, s, s * (sp.IsSteam ? 1.0f : 1.65f)));
+                _sparkColors[sparkBatch] = sp.Color;
+                sparkBatch++;
+            }
+            if (sparkBatch > 0 && _bevelHeadMesh != null && _sparkMpb != null)
+            {
+                var rpSpark = new RenderParams(_instancedMat)
+                {
+                    matProps = _sparkMpb,
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off,
+                    receiveShadows = false
+                };
+                _sparkMpb.SetVectorArray("_BaseColor", _sparkColors);
+                Graphics.RenderMeshInstanced(rpSpark, _bevelHeadMesh, 0, _sparkMatrices, sparkBatch);
             }
         }
     }

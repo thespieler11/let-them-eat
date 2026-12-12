@@ -291,6 +291,35 @@ namespace LetThemEat.Player
             return true;
         }
 
+        /// <summary>
+        /// Continuous/tick floor hazard damage for P2 (Spec 031 Sizzling Fryer Grease Pool: 6 dmg/s).
+        /// </summary>
+        public bool ApplyHazardDamage(float rawDamage)
+        {
+            if (!IsActive || IsDowned || Stats == null || rawDamage <= 0f) return false;
+
+            float reduced = rawDamage * (1f - Mathf.Clamp(Stats.Armor, 0f, 0.75f));
+            if (Stats.MaxShield > 0f)
+            {
+                ShieldDelayTimer = Stats.ShieldRechargeDelay;
+                if (CurrentShield > 0f)
+                {
+                    float absorbed = Mathf.Min(CurrentShield, reduced);
+                    CurrentShield -= absorbed;
+                    reduced -= absorbed;
+                }
+            }
+            if (reduced > 0f)
+            {
+                CurrentHp = Mathf.Max(0f, CurrentHp - reduced);
+            }
+            if (CurrentHp <= 0f)
+            {
+                ForceDown();
+            }
+            return true;
+        }
+
         public void SetArmAimDirection(int armIndex, Vector3? worldDir)
         {
             if (armIndex >= 0 && armIndex < ArmCount)

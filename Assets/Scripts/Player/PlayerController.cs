@@ -2391,5 +2391,31 @@ namespace LetThemEat.Player
             thornsReflect = Stats.Thorns;
             return true;
         }
+
+        /// <summary>
+        /// Continuous/tick floor hazard damage (e.g. Spec 031 Sizzling Fryer Grease Pool: 6 dmg/s).
+        /// Respects Downed state, Armor, and NanoTech shield without granting combat i-frame immunity.
+        /// </summary>
+        public bool ApplyHazardDamage(float rawDamage)
+        {
+            if (IsDowned || Stats == null || rawDamage <= 0f) return false;
+
+            float reduced = rawDamage * (1f - Mathf.Clamp(Stats.Armor, 0f, 0.75f));
+            if (Stats.MaxShield > 0f)
+            {
+                Stats.ShieldDelayTimer = Stats.ShieldRechargeDelay;
+                if (Stats.CurrentShield > 0f)
+                {
+                    float absorbed = Mathf.Min(Stats.CurrentShield, reduced);
+                    Stats.CurrentShield -= absorbed;
+                    reduced -= absorbed;
+                }
+            }
+            if (reduced > 0f)
+            {
+                Stats.CurrentHp = Mathf.Max(0f, Stats.CurrentHp - reduced);
+            }
+            return true;
+        }
     }
 }

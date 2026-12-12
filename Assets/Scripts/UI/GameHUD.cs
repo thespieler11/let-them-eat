@@ -1409,7 +1409,21 @@ namespace LetThemEat.UI
             DrawInkLabel(mealsRect, $"MEALS {s.FoodMealsRemaining}/{s.FoodMealsMax}", _microBadgeStyle,
                 s.FoodMealsRemaining <= 0 ? Color.white : ColInk);
 
-            // --- TOP-CENTER (Contextual ONLY): Boss HP Bar (Skull/Crown + Crimson Halftone + Ghost Bar), Active Shutter Bar, Brief Toast ---
+            // Spec 031: Compact gold Flash-Sale countdown pill tucked neatly under minimap edge when active!
+            if (_gm.MallEvents != null && _gm.MallEvents.HasActiveFlashSale)
+            {
+                float fsPulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.5f);
+                int fsSec = Mathf.CeilToInt(_gm.MallEvents.ActiveTimeRemaining);
+                bool urgent = fsSec <= 10;
+                Color fsFill = urgent
+                    ? Color.Lerp(ColOrange, ColRed, fsPulse)
+                    : Color.Lerp(ColGold, new Color(1.00f, 0.90f, 0.36f), fsPulse * 0.45f);
+                Rect fsRect = new Rect(mapRect.x, mealsRect.yMax + 6f, mapSize, 24f);
+                DrawChunkyBox(fsRect, fsFill, 3f, 3f, 0.98f, false);
+                DrawInkLabel(fsRect, $"FLASH SALE \u00B7 {fsSec}S", _microBadgeStyle, urgent ? Color.white : ColInk);
+            }
+
+            // --- TOP-CENTER (Contextual ONLY): Boss HP Bar (Skull/Crown + Crimson Halftone + Ghost Bar), Active Shutter Bar, PA Banner, Brief Toast ---
             float centerTopY = 16f;
             if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0 &&
                 _gm.Horde.ActiveBossIndex < _gm.Horde.Zombies.Length)
@@ -1453,6 +1467,7 @@ namespace LetThemEat.UI
             centerTopY = DrawActiveShutterBar(w, centerTopY);
             if (_gm.HackJobBannerTimer <= 0f && _gm.StageTitleCardTimer <= 0f)
             {
+                centerTopY = DrawMallPaBanner(w, centerTopY);
                 DrawTopCenterToast(w, centerTopY);
             }
 
@@ -1608,6 +1623,51 @@ namespace LetThemEat.UI
                 sh.Hp / Mathf.Max(1f, sh.MaxHp), ColOrange,
                 $"{Mathf.CeilToInt(sh.Hp)}/{Mathf.CeilToInt(sh.MaxHp)}", _barSmallStyle, null, 3f, 4f);
             return topY + 46f;
+        }
+
+        private float DrawMallPaBanner(float screenW, float topY)
+        {
+            var events = _gm.MallEvents;
+            if (events == null || !events.PaBannerActive || string.IsNullOrEmpty(events.PaBannerBody))
+                return topY;
+
+            float dur = MallEventManager.PaBannerDurationSec;
+            float elapsed = dur - events.PaBannerTimer;
+            float inT = Mathf.Clamp01(elapsed / 0.18f);
+            float outT = Mathf.Clamp01(events.PaBannerTimer / 0.35f);
+            float alpha = inT * outT;
+
+            float maxW = Mathf.Max(260f, screenW - 470f);
+            float bw = Mathf.Clamp(events.PaBannerBody.Length * 9.2f + 48f, 260f, Mathf.Min(490f, maxW));
+            const float bh = 54f;
+            float bx = (screenW - bw) * 0.5f;
+            float by = topY + 4f - (1f - inT) * 18f;
+            Rect r = new Rect(bx, by, bw, bh);
+
+            Color accent = events.PaBannerIsEnding
+                ? ColOrange
+                : (events.PaBannerIsClaimed ? ColGreen : new Color(0.96f, 0.14f, 0.54f));
+            Color headerBg = events.PaBannerIsEnding ? ColSocket : ColInk;
+
+            Matrix4x4 prevMat = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-1.1f, r.center);
+
+            // Hand-inked comic PA ticker box with subtle halftone sheen
+            DrawChunkyFramedBox(r, ColCream, accent, 4f, 3f, 5f, alpha);
+            DrawHalftoneOverlay(new Rect(r.x + 7f, r.y + 7f, r.width - 14f, r.height - 14f), WithAlpha(ColGold, 0.22f * alpha), 24f);
+
+            // Tilted header badge ("MALL PA · FLASH SALE")
+            float hdrW = Mathf.Clamp(events.PaBannerHeader.Length * 7.8f + 22f, 138f, bw - 24f);
+            Rect hdrR = new Rect(r.x + 12f, r.y - 10f, hdrW, 20f);
+            DrawChunkyBox(hdrR, headerBg, 2f, 2f, alpha, false);
+            DrawInkLabel(hdrR, events.PaBannerHeader, _microBadgeStyle, WithAlpha(ColGold, alpha));
+
+            // Bold PA intercom ticker copy
+            DrawInkLabel(new Rect(r.x + 12f, r.y + 15f, r.width - 24f, r.height - 20f),
+                events.PaBannerBody, _badgeStyle, WithAlpha(ColInk, alpha));
+
+            GUI.matrix = prevMat;
+            return topY + bh + 12f;
         }
 
         private void DrawTopCenterToast(float screenW, float topY)
@@ -2023,7 +2083,13 @@ namespace LetThemEat.UI
                     prompt = _gm.Segways.InteractPrompt.ToUpper();
                 }
             }
-            // Priority 2: Heavy Steel Stage Exit Door (Call Stage Boss / Enter Next Stage!)
+            // Priority 2: Active Flash-Sale Register Crate ([F] P1 / [H] or Gamepad X P2 -> opens P1 High-Rarity Draft!)
+            else if (_gm.MallEvents != null && _gm.MallEvents.HasActiveFlashSale && _gm.MallEvents.IsPlayerNearCrate)
+            {
+                prompt = _gm.CoopEnabled ? "[F]/[H] FLASH SALE CRATE" : "[F] FLASH SALE CRATE";
+                fill = ColGold;
+            }
+            // Priority 3: Heavy Steel Stage Exit Door (Call Stage Boss / Enter Next Stage!)
             else if (_gm.IsNearStageExitDoor)
             {
                 if (_gm.ExitDoorState == StageExitState.Ready)
@@ -2042,7 +2108,7 @@ namespace LetThemEat.UI
                     fill = ColGreen;
                 }
             }
-            // Priority 3: Closed Glass Mall Entrance Door
+            // Priority 4: Closed Glass Mall Entrance Door
             else if (_gm.Horde != null && _gm.Horde.NearestClosedDoorIndex >= 0)
             {
                 prompt = "[F] BREACH";
@@ -2051,7 +2117,7 @@ namespace LetThemEat.UI
 
             if (string.IsNullOrEmpty(prompt)) return;
 
-            float pw = Mathf.Clamp(prompt.Length * 11f + 34f, 168f, 290f);
+            float pw = Mathf.Clamp(prompt.Length * 11f + 34f, 168f, 320f);
             Rect pr = new Rect((screenW - pw) * 0.5f, screenH - 76f, pw, 38f);
             DrawChunkyBox(pr, fill, 4f, 5f);
             DrawInkLabel(pr, prompt, _pillStyle, fill == ColRed ? Color.white : ColInk);
@@ -2192,6 +2258,23 @@ namespace LetThemEat.UI
                         ToX(z.Position.x), ToY(z.Position.z),
                         iw, ih, markerSz, fill, ColGold, isDiamond: true);
                 }
+            }
+
+            // 4B. SIGNAL ICON #3B (Spec 031): Active Timed Flash-Sale Register Crate (pulsing gold diamond/starburst, rim-clamped!)
+            if (_gm.MallEvents != null && _gm.MallEvents.HasActiveFlashSale)
+            {
+                Vector3 fsPos = _gm.MallEvents.ActiveCratePosition;
+                float fsp = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 8.5f);
+                Color fsOuter = Color.Lerp(ColGold, new Color(1.00f, 0.96f, 0.52f, 1f), fsp);
+                Color fsCore = new Color(0.96f, 0.14f, 0.54f, 1f);
+                float fsSize = 11.0f + fsp * 2.5f;
+                // Overlapping square + rotated 45-deg diamond creates a crisp 8-point comic gold starburst!
+                DrawMinimapClampedBeacon(
+                    ToX(fsPos.x), ToY(fsPos.z),
+                    iw, ih, fsSize * 0.86f, fsOuter, fsCore, isDiamond: false);
+                DrawMinimapClampedBeacon(
+                    ToX(fsPos.x), ToY(fsPos.z),
+                    iw, ih, fsSize, fsOuter, ColCream, isDiamond: true);
             }
 
             // 5. SIGNAL ICON #4: Centered Player Directional Arrow pointing along LOOK / AIM direction!

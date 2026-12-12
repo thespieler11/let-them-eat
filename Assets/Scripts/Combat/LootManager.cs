@@ -211,6 +211,18 @@ namespace LetThemEat.Combat
             SpawnXpCoin(pos, value);
         }
 
+        /// <summary>
+        /// Spec 031: Spawns a guaranteed multi-coin burst (2-4 coins) when a Mall Elite Zombie is slain.
+        /// </summary>
+        public void SpawnEliteXpCoinBurst(Vector3 pos, int count, int valuePerCoin = 10)
+        {
+            int n = Mathf.Clamp(count, 1, 6);
+            for (int i = 0; i < n; i++)
+            {
+                SpawnXpCoin(pos, valuePerCoin);
+            }
+        }
+
         public XpCoinDebugState DebugGetXpCoins(int maxSamples = 24)
         {
             var samples = new List<Vector3>(Mathf.Max(1, maxSamples));

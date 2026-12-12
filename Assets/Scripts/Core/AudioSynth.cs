@@ -67,6 +67,12 @@ namespace LetThemEat.Core
         private AudioClip _nyxPulseClip;
         private AudioClip _vendingSparkClip;
         private AudioClip _reviveDefibClip;
+        private AudioClip _paChimeClip;
+        private AudioClip _paChimeEndClip;
+        private AudioClip _cashRegisterClip;
+        private AudioClip _shieldClinkClip;
+        private AudioClip _shieldShatterClip;
+        private AudioClip _cartSqueakClip;
         private AudioClip _mallMuzakChillClip;
         private AudioClip _mallSynthTensionClip;
         private readonly AudioClip[] _biomeChillClips = new AudioClip[4];
@@ -86,6 +92,8 @@ namespace LetThemEat.Core
         private float _lastGlassShatterTime;
         private float _lastVendingSparkTime;
         private float _lastKillComboTime;
+        private float _lastShieldClinkTime;
+        private float _lastCartSqueakTime;
         private int _killComboStep;
 
         private static readonly float[] KillComboPentatonicPitches =
@@ -138,6 +146,12 @@ namespace LetThemEat.Core
             _nyxPulseClip = MakeNyxShockPulse(0.22f, 0.54f);
             _vendingSparkClip = MakeVendingSpark(0.22f, 0.66f);
             _reviveDefibClip = MakeReviveDefib(0.46f, 0.86f);
+            _paChimeClip = MakePaChime(descending: false, amp: 0.72f);
+            _paChimeEndClip = MakePaChime(descending: true, amp: 0.62f);
+            _cashRegisterClip = MakeCashRegister(0.44f, 0.80f);
+            _shieldClinkClip = MakeShieldClink(0.13f, 0.62f);
+            _shieldShatterClip = MakeShieldShatter(0.42f, 0.90f);
+            _cartSqueakClip = MakeCartSqueak(0.42f, 0.68f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -278,6 +292,46 @@ namespace LetThemEat.Core
             if (_reviveDefibClip == null || _source == null) return;
             _source.pitch = 1.0f;
             _source.PlayOneShot(_reviveDefibClip, 0.84f);
+        }
+
+        public void PlayPaChime(bool descending = false)
+        {
+            AudioClip clip = descending ? _paChimeEndClip : _paChimeClip;
+            if (clip == null || _source == null) return;
+            _source.pitch = 1.0f;
+            _source.PlayOneShot(clip, descending ? 0.62f : 0.78f);
+        }
+
+        public void PlayCashRegister()
+        {
+            if (_cashRegisterClip == null || _source == null) return;
+            _source.pitch = UnityEngine.Random.Range(0.97f, 1.04f);
+            _source.PlayOneShot(_cashRegisterClip, 0.82f);
+        }
+
+        public void PlayShieldClink()
+        {
+            if (_shieldClinkClip == null || _source == null) return;
+            if (Time.unscaledTime - _lastShieldClinkTime < 0.045f) return;
+            _lastShieldClinkTime = Time.unscaledTime;
+            _source.pitch = UnityEngine.Random.Range(0.92f, 1.24f);
+            _source.PlayOneShot(_shieldClinkClip, 0.56f);
+        }
+
+        public void PlayShieldShatter()
+        {
+            if (_shieldShatterClip == null || _source == null) return;
+            _source.pitch = UnityEngine.Random.Range(0.94f, 1.08f);
+            _source.PlayOneShot(_shieldShatterClip, 0.88f);
+        }
+
+        public void PlayCartSqueak()
+        {
+            if (_cartSqueakClip == null || _source == null) return;
+            if (Time.unscaledTime - _lastCartSqueakTime < 0.12f) return;
+            _lastCartSqueakTime = Time.unscaledTime;
+            _source.pitch = UnityEngine.Random.Range(0.94f, 1.10f);
+            _source.PlayOneShot(_cartSqueakClip, 0.66f);
         }
 
         public void PlayUnlockFanfare()
@@ -1762,6 +1816,232 @@ namespace LetThemEat.Core
             }
 
             var clip = AudioClip.Create("revive_defib", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Warm nostalgic 90s mall PA intercom 3-note chime (E5 -> C5 -> G5, or descending on expiry)
+        /// with subtle ceiling-speaker band-pass warmth and mic open/close click (Spec 031).
+        /// </summary>
+        private AudioClip MakePaChime(bool descending, float amp)
+        {
+            const int sr = 22050;
+            const float dur = 1.08f;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float[] notes = descending
+                ? new[] { 783.99f, 523.25f, 392.00f } // G5 -> C5 -> G4
+                : new[] { 659.25f, 523.25f, 783.99f }; // E5 -> C5 -> G5
+            float[] starts = { 0.045f, 0.265f, 0.485f };
+            float[] decays = { 0.42f, 0.42f, 0.56f };
+            float lp = 0f;
+            float hpPrev = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float tSec = i / (float)sr;
+                float sig = 0f;
+
+                // Subtle intercom PTT open/close speaker click
+                if (tSec < 0.022f)
+                {
+                    float cEnv = 1f - (tSec / 0.022f);
+                    sig += (UnityEngine.Random.value * 2f - 1f) * cEnv * 0.28f;
+                }
+                else if (tSec > dur - 0.028f)
+                {
+                    float cEnv = Mathf.Clamp01((dur - tSec) / 0.028f);
+                    sig += (UnityEngine.Random.value * 2f - 1f) * cEnv * 0.16f;
+                }
+
+                // Soft warm PA room crackle bed
+                sig += (UnityEngine.Random.value * 2f - 1f) * 0.016f;
+
+                // Overlapping warm vibraphone/bell intercom chime tones
+                for (int k = 0; k < 3; k++)
+                {
+                    float dtNote = tSec - starts[k];
+                    if (dtNote < 0f) continue;
+                    float attack = Mathf.Clamp01(dtNote / 0.010f);
+                    float env = attack * Mathf.Exp(-dtNote / decays[k]);
+                    float f = notes[k];
+                    float bell = Mathf.Sin(2f * Mathf.PI * f * dtNote) * 0.68f
+                               + Mathf.Sin(2f * Mathf.PI * (f * 2.0f) * dtNote) * 0.22f * Mathf.Exp(-dtNote * 5.0f)
+                               + Mathf.Sin(2f * Mathf.PI * (f * 3.0f) * dtNote) * 0.08f * Mathf.Exp(-dtNote * 9.0f);
+                    sig += bell * env * 0.62f;
+                }
+
+                // Band-pass PA horn warmth (gentle HP + warm LP + subtle soft clip)
+                float hp = sig - hpPrev * 0.72f;
+                hpPrev = sig;
+                lp += 0.34f * (hp - lp);
+                float warm = Mathf.Sin(Mathf.Clamp(lp * 1.45f, -1.2f, 1.2f));
+                data[i] = Mathf.Clamp(warm * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create(descending ? "pa_chime_end" : "pa_chime", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Crisp mechanical register drawer slide + gleaming double bell "ka-ching!" + coin shimmer (Spec 031).
+        /// </summary>
+        private AudioClip MakeCashRegister(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pBell1 = 0f;
+            float pBell2 = 0f;
+            float pBell3 = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float tSec = i / (float)sr;
+                float sig = 0f;
+
+                // Mechanical drawer "ka-" slide clack (0.00..0.11s)
+                if (tSec < 0.11f)
+                {
+                    float u = tSec / 0.11f;
+                    float mechEnv = Mathf.Sin(u * Mathf.PI);
+                    float rattle = (UnityEngine.Random.value * 2f - 1f) * 0.50f + Mathf.Sin(2f * Mathf.PI * 580f * tSec) * 0.35f;
+                    sig += rattle * mechEnv * 0.55f;
+                }
+
+                // Bright cash register "-ching!" harmonic bell + coin shimmer (0.08s..end)
+                if (tSec >= 0.08f)
+                {
+                    float dtBell = tSec - 0.08f;
+                    float bAttack = Mathf.Clamp01(dtBell / 0.004f);
+                    float bEnv = bAttack * Mathf.Exp(-dtBell * 6.8f);
+                    pBell1 += 2f * Mathf.PI * 1760f / sr;
+                    pBell2 += 2f * Mathf.PI * 2637f / sr;
+                    pBell3 += 2f * Mathf.PI * 3520f / sr;
+                    float bell = Mathf.Sin(pBell1) * 0.52f + Mathf.Sin(pBell2) * 0.38f + Mathf.Sin(pBell3) * 0.28f;
+                    float shimmer = 0.82f + 0.18f * Mathf.Sin(dtBell * 48f * Mathf.PI);
+                    sig += bell * bEnv * shimmer * 0.88f;
+                }
+
+                // Subtle trailing coin rattle
+                if (t > 0.22f && t < 0.72f)
+                {
+                    float cEnv = Mathf.Sin(((t - 0.22f) / 0.50f) * Mathf.PI);
+                    float coin = Mathf.Sin(2f * Mathf.PI * 4420f * tSec) * 0.16f * (UnityEngine.Random.value > 0.5f ? 1f : 0.4f);
+                    sig += coin * cEnv * 0.45f;
+                }
+
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("cash_register", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// High-pitched metallic/polycarbonate ricochet clink for Cart Pusher & Riot Cop frontal hits (Spec 031).
+        /// </summary>
+        private AudioClip MakeShieldClink(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float p1 = 0f, p2 = 0f, p3 = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                p1 += 2f * Mathf.PI * Mathf.Lerp(2680f, 2120f, t) / sr;
+                p2 += 2f * Mathf.PI * Mathf.Lerp(4180f, 3620f, t) / sr;
+                p3 += 2f * Mathf.PI * 1480f / sr;
+                float env = Mathf.Pow(1f - t, 3.4f);
+                float snap = t < 0.09f ? (UnityEngine.Random.value * 2f - 1f) * (1f - t / 0.09f) * 0.72f : 0f;
+                float ping = Mathf.Sin(p1) * 0.50f + Mathf.Sin(p2) * 0.36f + Mathf.Sin(p3) * 0.22f;
+                data[i] = Mathf.Clamp((ping + snap) * env * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("shield_clink", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Dramatic polycarbonate riot-shield shatter crack + cascading acrylic shards (Spec 031).
+        /// </summary>
+        private AudioClip MakeShieldShatter(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float prevRaw = 0f;
+            float pBass = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float tSec = i / (float)sr;
+
+                // Initial thick polycarbonate snap-crack
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                float crisp = raw - prevRaw * 0.78f;
+                prevRaw = raw;
+                float crackEnv = t < 0.18f ? Mathf.Pow(1f - t / 0.18f, 1.35f) : 0f;
+
+                pBass += 2f * Mathf.PI * Mathf.Lerp(240f, 62f, Mathf.Clamp01(t * 2.4f)) / sr;
+                float thump = Mathf.Sin(pBass) * Mathf.Pow(1f - t, 2.2f) * 0.55f;
+
+                // Cascading shimmering acrylic shards
+                float shardBurst = (Mathf.Sin(tSec * 2f * Mathf.PI * 3120f) * 0.32f
+                                  + Mathf.Sin(tSec * 2f * Mathf.PI * 4680f) * 0.28f
+                                  + Mathf.Sin(tSec * 2f * Mathf.PI * 6140f) * 0.22f)
+                                  * (0.5f + 0.5f * Mathf.Sin(t * 44f * Mathf.PI));
+                float shardEnv = Mathf.Pow(1f - t, 1.45f) * 0.72f;
+
+                float sig = crisp * crackEnv * 0.95f + thump + shardBurst * shardEnv + crisp * shardEnv * 0.35f;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("shield_shatter", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>
+        /// Rusty shopping-cart caster wheel squeak-squeak telegraph SFX (Spec 031).
+        /// </summary>
+        private AudioClip MakeCartSqueak(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float phase = 0f;
+            float rattlePhase = 0f;
+
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                // Two distinct caster wheel squeak pulses (0.00..0.46 and 0.52..0.96)
+                float pulse1 = t < 0.46f ? Mathf.Sin((t / 0.46f) * Mathf.PI) : 0f;
+                float pulse2 = (t >= 0.52f && t < 0.96f) ? Mathf.Sin(((t - 0.52f) / 0.44f) * Mathf.PI) : 0f;
+                float env = pulse1 + pulse2 * 0.92f;
+
+                float baseFreq = t < 0.50f
+                    ? Mathf.Lerp(1420f, 2180f, Mathf.Sin((t / 0.50f) * Mathf.PI))
+                    : Mathf.Lerp(1580f, 2320f, Mathf.Sin(((t - 0.50f) / 0.50f) * Mathf.PI));
+                float vibrato = Mathf.Sin(t * 36f * Mathf.PI) * 95f;
+                phase += 2f * Mathf.PI * (baseFreq + vibrato) / sr;
+                rattlePhase += 2f * Mathf.PI * 310f / sr;
+
+                float squeak = Mathf.Sin(phase) * 0.65f + Mathf.Sin(phase * 2.0f) * 0.24f;
+                float metalRattle = (Mathf.Sin(rattlePhase) * 0.30f + (UnityEngine.Random.value * 2f - 1f) * 0.22f) * (1f - t * 0.4f);
+                data[i] = Mathf.Clamp((squeak * env * 0.78f + metalRattle * 0.22f) * amp, -1f, 1f);
+            }
+
+            var clip = AudioClip.Create("cart_squeak", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

@@ -703,7 +703,7 @@ namespace LetThemEat.Combat
                     // Chastity Belt: close-range damaging iron ring + heavy knockback of touchers
                     float radius = w.Data.baseRange * size;
                     _auraLastRadius = radius;
-                    _horde.DamageInRadius(shooterPos, radius, dmg, w.Data.baseKnockback);
+                    _horde.DamageInRadius(shooterPos, radius, dmg, w.Data.baseKnockback, true, ZombieDamageFlags.Melee);
                     TryDamageShutter(shooterPos, radius, dmg);
                     _mall?.ApplyPhysicsPropImpulse(shooterPos, Vector3.forward * 10.5f, radius, verticalBoost: 4.5f, torqueScale: 1.35f, radial: true);
                     TriggerShooterArmFlash(useP2, armIndex, col);
@@ -802,7 +802,7 @@ namespace LetThemEat.Combat
                         if (dSq < 1.1f * 1.1f || Vector3.Dot(toZ.normalized, aimDir) >= halfConeCos)
                         {
                             Vector3 kbVec = (dSq > 0.01f ? toZ.normalized : aimDir) * comboKb;
-                            _horde.DamageZombie(zIdx, comboDmg, kbVec);
+                            _horde.DamageZombie(zIdx, comboDmg, kbVec, canProcItems: true, damageFlags: ZombieDamageFlags.Melee, impactOrigin: pPos);
                         }
                     }
 
@@ -964,7 +964,7 @@ namespace LetThemEat.Combat
                         {
                             // Apply direct flame hit + continuous burn DoT
                             Vector3 kbVec = hj ? Vector3.zero : dirToZ * w.Data.baseKnockback;
-                            _horde.DamageZombie(zIdx, dmg, kbVec);
+                            _horde.DamageZombie(zIdx, dmg, kbVec, canProcItems: true, damageFlags: ZombieDamageFlags.Flame, impactOrigin: pPos);
                             ApplyBurn(zIdx, burnDps, burnDur);
 
                             // Horde Hoover: PULL zombies toward player while torching them (stop short at ~2.2u so no cheap tele-hit)
@@ -1028,7 +1028,7 @@ namespace LetThemEat.Combat
                     continue;
                 }
                 _burnTimers[i] -= step;
-                _horde.DamageZombie(i, _burnDps[i] * step, Vector3.zero, canProcItems: false);
+                _horde.DamageZombie(i, _burnDps[i] * step, Vector3.zero, canProcItems: false, damageFlags: ZombieDamageFlags.Flame);
             }
         }
 
@@ -1564,7 +1564,15 @@ namespace LetThemEat.Combat
 
                     Vector3 horizVel = new Vector3(p.Velocity.x, 0f, p.Velocity.z);
                     Vector3 kbDir = horizVel.sqrMagnitude > 0.001f ? horizVel.normalized : Vector3.forward;
-                    _horde.DamageZombie(hit, p.Damage, kbDir * p.Knockback);
+                    ZombieDamageFlags pFlags = ZombieDamageFlags.Bullet;
+                    if (p.Source == WeaponId.Pistol && p.IsHackJob)
+                        pFlags = ZombieDamageFlags.PistolPP | ZombieDamageFlags.Explosive;
+                    else if (p.IsExplosive || p.Source == WeaponId.GrenadeLauncher)
+                        pFlags = ZombieDamageFlags.Explosive;
+                    else if (p.Source == WeaponId.Shotgun && p.IsHackJob)
+                        pFlags = ZombieDamageFlags.Flame;
+                    Vector3 projImpactOrigin = p.Position - kbDir * 1.6f;
+                    _horde.DamageZombie(hit, p.Damage, kbDir * p.Knockback, canProcItems: true, damageFlags: pFlags, impactOrigin: projImpactOrigin);
 
                     if (p.AppliesBurn && p.BurnDuration > 0f)
                     {
@@ -1782,7 +1790,7 @@ namespace LetThemEat.Combat
                 intensity: 9.2f,
                 range: Mathf.Max(14.0f, rad * 3.2f),
                 duration: 0.20f);
-            _horde.DamageInRadius(pos, rad, dmg, kb, false);
+            _horde.DamageInRadius(pos, rad, dmg, kb, false, ZombieDamageFlags.Explosive);
             TryDamageShutter(pos, rad, dmg);
             _mall?.ApplyPhysicsPropImpulse(pos, Vector3.forward * Mathf.Max(12f, kb * 1.45f), rad * 1.35f, verticalBoost: 7.4f, torqueScale: 1.75f, radial: true);
 
@@ -1841,7 +1849,7 @@ namespace LetThemEat.Combat
                 if (pool.TickTimer <= 0f)
                 {
                     pool.TickTimer = 0.28f;
-                    _horde.DamageInRadius(pool.Position, pool.Radius, pool.DamagePerTick, 1.2f, false);
+                    _horde.DamageInRadius(pool.Position, pool.Radius, pool.DamagePerTick, 1.2f, false, ZombieDamageFlags.Flame);
                     // Emit sparkling rising embers from burning fire pools
                     float ang = UnityEngine.Random.value * Mathf.PI * 2f;
                     float dist = UnityEngine.Random.Range(0f, pool.Radius * 0.75f);

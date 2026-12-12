@@ -162,6 +162,20 @@ namespace LetThemEat.Data
             return Rarity.Common;
         }
 
+        /// <summary>
+        /// Spec 031 Flash-Sale High-Rarity roll: guaranteed minimum Good (Blue) with boosted Nice (Purple) & Oh wow. (Orange) odds.
+        /// </summary>
+        public Rarity RollHighRarity(float luckBonus)
+        {
+            float luck = Mathf.Max(0f, luckBonus);
+            float ohWow = Mathf.Clamp(16.0f + luck * 18.0f, 16.0f, 44.0f);
+            float nice  = Mathf.Clamp(38.0f + luck * 14.0f, 38.0f, 52.0f);
+            float roll = UnityEngine.Random.value * 100f;
+            if (roll < ohWow) return Rarity.OhWow;
+            if (roll < ohWow + nice) return Rarity.Nice;
+            return Rarity.Good;
+        }
+
         public PickupData RollRandomPickup()
         {
             if (Pickups.Count == 0) return null;

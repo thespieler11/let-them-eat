@@ -824,6 +824,14 @@
         </div>
       </div>
 
+      <!-- Wave F: Non-Blocking 90s Mall PA Intercom Comic Ticker (Auto-Dismiss 3.8s, never collides with Boss Bar) -->
+      <div id="mallPaBanner" class="hidden pointer-events-none comic-paper-card comic-halftone-gold comic-box rounded-2xl px-4 py-2 text-center sticker-tilt-r max-w-[92%]">
+        <div class="flex items-center justify-center gap-2 mb-0.5">
+          <span id="mallPaHeader" class="inline-block px-2 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] border-[2px] border-[#14121d] text-[10px] font-black tracking-widest uppercase whitespace-nowrap">📢 MALL PA · FLASH SALE</span>
+        </div>
+        <div id="mallPaText" class="text-xs sm:text-sm font-black tracking-wide uppercase text-[#14121d] leading-snug">FLASH SALE AT RADIO SHACK! 55S LEFT!</div>
+      </div>
+
       <div id="bannerBox" class="hidden px-4 py-1.5 comic-pill comic-halftone bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase text-center sticker-tilt-l"></div>
 
       <div id="unlockToast" class="hidden unlock-toast-pop comic-halftone-gold rounded-2xl text-[#14121d] px-4 py-2 text-center">
@@ -833,7 +841,7 @@
       </div>
     </div>
 
-    <!-- Top Right: Single Compact Score Pill + Chunky Minimap (no header/legend) -->
+    <!-- Top Right: Single Compact Score Pill + Chunky Minimap (no header/legend) + Contextual Compact Flash-Sale Countdown Pill -->
     <div class="absolute top-4 right-4 flex flex-col items-end gap-2">
       <div class="comic-pill bg-[#fff6dc] text-[#14121d] px-3.5 py-1 inline-flex items-center gap-2 text-sm font-black tabular-nums">
         <span id="hudStage" class="sticker-tilt-badge comic-halftone inline-block px-1.5 py-0.5 rounded-full bg-[#ffcf33] border-[2px] border-[#14121d] text-[10px] leading-none tracking-wide uppercase">S1</span>
@@ -845,6 +853,9 @@
       </div>
       <div class="comic-box rounded-2xl overflow-hidden bg-[#14121d]">
         <canvas id="minimapCanvas" width="172" height="172" class="block w-[172px] h-[172px] bg-[#14121d]"></canvas>
+      </div>
+      <div id="hudFlashSalePill" class="hidden comic-pill comic-halftone bg-[#ffcf33] text-[#14121d] px-3 py-1 text-[11px] font-black tracking-wide uppercase tabular-nums sticker-tilt-l">
+        🏷️ FLASH SALE · 55s
       </div>
     </div>
 
@@ -869,6 +880,11 @@
     <div id="exitPromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
       <button id="btnStageExit" class="comic-btn sticker-tilt-l cursor-pointer px-5 py-2 rounded-full bg-[#4cd137] text-[#14121d] font-black text-sm tracking-wide uppercase">
         [F] CALL STAGE BOSS
+      </button>
+    </div>
+    <div id="flashSalePromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btnFlashSaleInteract" class="comic-btn comic-halftone sticker-tilt-r cursor-pointer px-6 py-2.5 rounded-full bg-[#ffcf33] text-[#14121d] font-black text-sm tracking-wide uppercase">
+        🏷️ [F] OPEN FLASH SALE
       </button>
     </div>
     <div id="revivePromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
@@ -1925,6 +1941,80 @@
     zoneSpawnMaxDist: 52.0
   };
 
+  // WAVE F (SPEC 031): SCULPTED ROMERO-PACED MALL ELITE ARCHETYPES & DYNAMIC PA FLASH-SALE EVENTS
+  const MALL_ELITES_CONFIG = {
+    maxHordeShare: 0.12,            // Strictly <= 12% of active horde
+    baseCap: 6,                     // Max 6-10 active elites scaling with stage & time
+    hardCap: 10,
+    cartPusher: {
+      stage1MinSec: 90,
+      stage2PlusMinSec: 35,
+      hpMult: 2.35,                 // ~99 base HP
+      spdMin: 1.75,
+      spdMax: 2.15,
+      scale: 1.14,
+      rad: 0.68,
+      frontalBulletMult: 0.65,      // 35% frontal bullet reduction
+      lungeMinDist: 6.0,
+      lungeMaxDist: 15.0,
+      lungeCooldown: 7.5,
+      telegraphSec: 0.70,
+      cartSpeed: 13.5,
+      cartMaxTravel: 11.2,
+      cartLungeDur: 0.90,
+      cartDmg: 14,
+      cartShove: 12.5,
+      vaultHeight: 1.05,            // Hopping with [SPACE] cleanly vaults over the rolling cart!
+      tumbleFadeSec: 3.5
+    },
+    fryerBrute: {
+      stage1MinSec: 165,
+      stage2PlusMinSec: 60,
+      hpMult: 2.40,                 // 2.4x base zombie HP (~101 base HP)
+      spdMult: 0.88,                // 0.88x base shambler speed
+      scale: 1.22,                  // 1.22x girth stocky kitchen brute
+      rad: 0.74,
+      splashRange: 9.0,
+      splashCooldown: 6.5,
+      telegraphSec: 0.80,
+      poolRadius: 3.0,
+      poolLifetime: 5.5,
+      maxPoolsWorldwide: 8,
+      poolDps: 6.0,
+      poolTickInterval: 0.50
+    },
+    riotCop: {
+      stage1MinSec: 240,
+      stage2PlusMinSec: 90,
+      hpMult: 2.10,                 // 2.1x base zombie HP (~88 base HP)
+      spdMult: 0.85,                // 0.85x speed
+      scale: 1.24,
+      rad: 0.70,
+      frontalConeCos: Math.cos(65 * Math.PI / 180), // ±65° frontal shield cone
+      frontalBulletMult: 0.40,      // 60% frontal bullet resistance
+      backstabMult: 1.25,           // 1.25x BACKSTAB CRIT from flanking/behind!
+      shatterHpRatio: 0.40,         // Shatters permanently at < 40% HP from shield-breakers
+      frontalKbRes: 0.22
+    }
+  };
+
+  const FLASH_SALE_CONFIG = {
+    firstMinSec: 75,
+    firstMaxSec: 90,
+    intervalMinSec: 105,
+    intervalMaxSec: 130,
+    maxPerStage: 4,
+    durationSec: 55,
+    paBannerSec: 3.8,
+    interactRange: 3.6,
+    beaconHeight: 18.0,
+    bucksMin: 25,
+    bucksMax: 45,
+    ambushMin: 6,
+    ambushMax: 9,
+    coopAmbushExtra: 2
+  };
+
   // SLOT-FREE SMALL STACKABLE PICKUPS ("SNACKS & TRINKETS" — CHESTS ONLY, INSTANT APPLY, UNLIMITED STACKS!)
   const PICKUPS = [
     { id: 'snack_crumbs',   icon: 'snack_crumbs',   name: 'Snack Crumbs',      stat: 'dmgMult',    perStack: 0.02,  desc: '+2% Damage per stack' },
@@ -2740,6 +2830,83 @@
       this.tone(125, 34, 0.24, 'sawtooth', 0.15);
       this.tone(84, 28, 0.28, 'triangle', 0.16);
       setTimeout(() => this.tone(620, 290, 0.09, 'square', 0.075), 40);
+    },
+    // Wave F: Nostalgic 90s Mall PA Intercom 3-Tone Chime (E5 -> C5 -> G5, or soft descending on expiry)
+    paChime(descending = false) {
+      if (this.muted || !this.ctx) return;
+      const ctx = this.ctx;
+      const t0 = ctx.currentTime;
+      const notes = descending ? [783.99, 659.25, 523.25] : [659.25, 523.25, 783.99];
+      const filter = ctx.createBiquadFilter();
+      filter.type = 'bandpass';
+      filter.frequency.setValueAtTime(1450, t0);
+      filter.Q.setValueAtTime(1.15, t0);
+      filter.connect(ctx.destination);
+      // Subtle intercom mic key-up click
+      const clickOsc = ctx.createOscillator();
+      const clickGain = ctx.createGain();
+      clickOsc.type = 'square';
+      clickOsc.frequency.setValueAtTime(185, t0);
+      clickGain.gain.setValueAtTime(0.035, t0);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.025);
+      clickOsc.connect(clickGain);
+      clickGain.connect(filter);
+      clickOsc.start(t0);
+      clickOsc.stop(t0 + 0.028);
+      notes.forEach((freq, i) => {
+        const start = t0 + 0.05 + i * 0.165;
+        const dur = i === 2 ? 0.42 : 0.20;
+        const osc = ctx.createOscillator();
+        const over = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        over.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, start);
+        over.frequency.setValueAtTime(freq * 2.0, start);
+        const peak = descending ? 0.068 : 0.095;
+        gain.gain.setValueAtTime(0.001, start);
+        gain.gain.linearRampToValueAtTime(peak, start + 0.014);
+        gain.gain.exponentialRampToValueAtTime(0.001, start + dur);
+        const overGain = ctx.createGain();
+        overGain.gain.setValueAtTime(0.22, start);
+        osc.connect(gain);
+        over.connect(overGain);
+        overGain.connect(gain);
+        gain.connect(filter);
+        osc.start(start);
+        over.start(start);
+        osc.stop(start + dur + 0.02);
+        over.stop(start + dur + 0.02);
+      });
+    },
+    cashRegister() {
+      if (this.muted || !this.ctx) return;
+      // Mechanical cash drawer clack + crisp bright bell ka-ching + coin cascade!
+      this.tone(240, 95, 0.055, 'square', 0.085);
+      this.tone(420, 180, 0.045, 'sawtooth', 0.055);
+      setTimeout(() => {
+        this.tone(2093.0, 2110.0, 0.34, 'sine', 0.10);
+        this.tone(2637.0, 2655.0, 0.28, 'triangle', 0.07);
+        this.tone(3136.0, 3120.0, 0.22, 'sine', 0.045);
+      }, 65);
+      [1568, 1760, 2093, 2349].forEach((f, idx) => {
+        setTimeout(() => this.tone(f, f * 1.18, 0.065, 'triangle', 0.042), 145 + idx * 38);
+      });
+    },
+    cartSqueak() {
+      if (this.muted || !this.ctx) return;
+      // Rusty shopping cart caster wheel squeak telegraph!
+      this.tone(1620, 2180, 0.14, 'triangle', 0.052);
+      setTimeout(() => this.tone(2040, 1480, 0.16, 'sine', 0.048), 115);
+      setTimeout(() => this.tone(1780, 2320, 0.14, 'triangle', 0.055), 255);
+    },
+    greaseSizzle() {
+      if (this.muted || !this.ctx) return;
+      // Sizzling hot fryer oil splash crackle!
+      [1850, 2420, 1420, 2980, 1680].forEach((f, i) => {
+        setTimeout(() => this.tone(f, f * 0.54, 0.055, 'sawtooth', 0.038), i * 24);
+      });
+      this.tone(360, 140, 0.18, 'triangle', 0.062);
     },
     // Mall Cop Segway Synth SFX
     humOsc: null, humGain: null, lastRamSfx: 0,
@@ -10777,6 +10944,19 @@
   let bossHazards = []; // Stage Boss shockwave rings & Black Friday Mega-Santa explosive gift-boxes!
   let bossTelegraphs = []; // Stage Boss 0.85s pulsing crimson-gold attack telegraph danger rings!
   let flyingAccessories = []; // Tumbling 3D zombie caps, ties, sunglasses & shopping bags popped off on kill!
+  let greasePools = []; // Wave F: Temporary 3.0u sizzling golden-amber Fryer Brute grease pools (5.5s, max 8 worldwide)
+  let rollingCarts = []; // Wave F: Straight-bowling Cart Pusher lunge carts & decoupled tumbling empty carts!
+  const mallEvents = {
+    activeFlashSale: null,
+    nextFlashSaleTimer: 82.0,
+    flashSalesThisStage: 0,
+    flashSalesCompleted: 0,
+    paBannerTimer: 0,
+    paBannerHeader: '📢 MALL PA · FLASH SALE',
+    paBannerText: '',
+    nearbyFlashSale: false,
+    p2NearbyFlashSale: false
+  };
   let brokenFernsCount = 0;
   let explosionFlash = { x: 0, y: -100, z: 0, intensity: 0, color: [1.0, 0.54, 0.14] };
 
@@ -11175,7 +11355,7 @@
     SFX.updateSegwayHum(false, 0);
     mouseLeftDown = false;
     setPlayingCursorLocked(false);
-    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'revivePromptWrap', 'draftOverlay'].forEach(id => {
+    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'revivePromptWrap', 'draftOverlay', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -11343,6 +11523,9 @@
       if (ut) ut.classList.add('hidden');
       const bb = document.getElementById('bannerBox');
       if (bb) bb.classList.add('hidden');
+      const pa = document.getElementById('mallPaBanner');
+      if (pa) pa.classList.add('hidden');
+      mallEvents.paBannerTimer = 0;
       if (typeof run !== 'undefined' && run) run.bannerTimer = 0;
     }
   }
@@ -12112,7 +12295,7 @@
     SFX.shiftVictory();
     mouseLeftDown = false;
     setPlayingCursorLocked(false);
-    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'bossBarWrap'].forEach(id => {
+    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'bossBarWrap', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -12211,6 +12394,9 @@
     bossHazards = [];
     bossTelegraphs = [];
     flyingAccessories = [];
+    greasePools = [];
+    rollingCarts = [];
+    resetMallEventsState({ keepCompleted: true });
     brokenFernsCount = 0;
     explosionFlash.intensity = 0;
     activeBoss = null;
@@ -12243,7 +12429,7 @@
     document.getElementById('gameOverOverlay').classList.add('hidden');
     document.getElementById('draftOverlay').classList.add('hidden');
     document.getElementById('hudLayer').classList.remove('hidden');
-    ['bossBarWrap', 'allDoorsBanner', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'revivePromptWrap', 'hudSegwayWrap'].forEach(id => {
+    ['bossBarWrap', 'allDoorsBanner', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'revivePromptWrap', 'hudSegwayWrap', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -12268,6 +12454,11 @@
         const res = tryReviveDownedPlayer({ ignoreDist: false });
         return !!(res && res.ok);
       }
+    }
+    // Wave F: Active Flash-Sale Register Crate opening (within 3.6u on same floor)
+    if (mallEvents.activeFlashSale && isActorNearFlashSale(run)) {
+      const res = openActiveFlashSaleEvent(run);
+      if (res && res.opened) return true;
     }
     if (run.mountedSegway) {
       return dismountSegway(false, run);
@@ -12301,7 +12492,7 @@
   }
 
   function handleP2InteractH() {
-    // STRICT P2 SUPPORT ROLE: can revive downed P1, ride/park own Segway, or breach mall door — NEVER lobby stations or draft choices!
+    // STRICT P2 SUPPORT ROLE: can revive downed P1, open Flash-Sale crate (for P1 Host draft!), ride/park own Segway, or breach mall door — NEVER lobby stations or draft choices!
     if (!coopEnabled || !run || !run.p2 || !run.p2.active || gameState !== 'playing') return false;
     const p2 = run.p2;
     if (p2.downed) return false;
@@ -12311,6 +12502,11 @@
         const res = tryReviveDownedPlayer({ ignoreDist: false });
         return !!(res && res.ok);
       }
+    }
+    // Wave F: P2 can trigger active Flash-Sale Register Crate within 3.6u -> still opens P1 Host's High-Rarity Draft!
+    if (mallEvents.activeFlashSale && isActorNearFlashSale(p2)) {
+      const res = openActiveFlashSaleEvent(p2);
+      if (res && res.opened) return true;
     }
     if (p2.mountedSegway) {
       return dismountSegway(false, p2);
@@ -12426,6 +12622,9 @@
     bossHazards = [];
     bossTelegraphs = [];
     flyingAccessories = [];
+    greasePools = [];
+    rollingCarts = [];
+    resetMallEventsState({ keepCompleted: false });
     brokenFernsCount = 0;
     explosionFlash.intensity = 0;
     activeBoss = null;
@@ -12457,6 +12656,12 @@
     if (po) po.classList.add('hidden');
     const bb = document.getElementById('bannerBox');
     if (bb) bb.classList.add('hidden');
+    const pa = document.getElementById('mallPaBanner');
+    if (pa) pa.classList.add('hidden');
+    const fsp = document.getElementById('hudFlashSalePill');
+    if (fsp) fsp.classList.add('hidden');
+    const fsw = document.getElementById('flashSalePromptWrap');
+    if (fsw) fsw.classList.add('hidden');
     const adb = document.getElementById('allDoorsBanner');
     if (adb) adb.classList.add('hidden');
     const bw = document.getElementById('bossBarWrap');
@@ -12677,7 +12882,591 @@
     return [bestSp.x, bestSp.z];
   }
 
-  function spawnZombie(mins, fastBias = false, nearPos = null, forcedKind = null, exactPos = null, customCol = null, onFloor2 = false) {
+  // =========================================================================
+  // WAVE F (SPEC 031): MALL ELITE ARCHETYPES & DYNAMIC PA FLASH-SALE EVENTS
+  // =========================================================================
+  function isMallEliteKind(kind) {
+    return kind === 'cart_pusher' || kind === 'fryer_brute' || kind === 'riot_cop';
+  }
+
+  function normalizeEliteKind(raw) {
+    const s = String(raw || '').trim().toLowerCase().replace(/[\s-]+/g, '_');
+    if (s === 'cart_pusher' || s === 'cart' || s === 'pusher' || s === 'shopping_cart') return 'cart_pusher';
+    if (s === 'fryer_brute' || s === 'fryer' || s === 'chef' || s === 'grease') return 'fryer_brute';
+    if (s === 'riot_cop' || s === 'riot' || s === 'shield_cop' || s === 'mall_cop') return 'riot_cop';
+    return 'cart_pusher';
+  }
+
+  function countActiveElites() {
+    let cartPusher = 0, fryerBrute = 0, riotCop = 0;
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
+      if (!z || z.hp <= 0) continue;
+      if (z.kind === 'cart_pusher') cartPusher++;
+      else if (z.kind === 'fryer_brute') fryerBrute++;
+      else if (z.kind === 'riot_cop') riotCop++;
+    }
+    return { cartPusher, fryerBrute, riotCop, total: cartPusher + fryerBrute + riotCop };
+  }
+
+  function getMaxActiveElitesCap() {
+    const st = run ? (run.stageIndex || 1) : 1;
+    const el = run ? (run.elapsed || 0) : 0;
+    const hardCap = Math.min(
+      MALL_ELITES_CONFIG.hardCap,
+      MALL_ELITES_CONFIG.baseCap + Math.max(0, st - 1) + Math.floor(el / 200)
+    );
+    const hordeCount = zombies.length;
+    const shareCap = Math.floor(hordeCount * MALL_ELITES_CONFIG.maxHordeShare);
+    return Math.min(hardCap, shareCap);
+  }
+
+  function pickAmbientEliteKind(x, z, fromBreachDoor = false) {
+    if (!run) return null;
+    const st = run.stageIndex || 1;
+    const el = run.elapsed || 0;
+    const cfg = MALL_ELITES_CONFIG;
+    const counts = countActiveElites();
+    const maxCap = getMaxActiveElitesCap();
+    if (counts.total >= maxCap) return null;
+
+    const cartReady = el >= (st >= 2 ? cfg.cartPusher.stage2PlusMinSec : cfg.cartPusher.stage1MinSec);
+    const fryerReady = el >= (st >= 2 ? cfg.fryerBrute.stage2PlusMinSec : cfg.fryerBrute.stage1MinSec);
+    const riotReady = el >= (st >= 2 ? cfg.riotCop.stage2PlusMinSec : cfg.riotCop.stage1MinSec);
+    if (!cartReady && !fryerReady && !riotReady) return null;
+
+    // Modest per-spawn elite probability so regular Romero shoppers remain >= 88% of horde
+    const baseChance = fromBreachDoor ? 0.11 : 0.075;
+    if (Math.random() > baseChance) return null;
+
+    let nearFoodOrRotunda = false;
+    if (mall && mall.foodCourts) {
+      for (let i = 0; i < mall.foodCourts.length; i++) {
+        const fc = mall.foodCourts[i];
+        if (Math.hypot(x - (fc.cx || 0), z - (fc.cz || 0)) < (fc.radius || 22) + 18) {
+          nearFoodOrRotunda = true;
+          break;
+        }
+      }
+    }
+    if (!nearFoodOrRotunda && mall && mall.rotundas) {
+      for (let i = 0; i < mall.rotundas.length; i++) {
+        const rot = mall.rotundas[i];
+        if (Math.hypot(x - rot.x, z - rot.z) < (rot.radius || 20) + 10) {
+          nearFoodOrRotunda = true;
+          break;
+        }
+      }
+    }
+
+    const pool = [];
+    if (cartReady) pool.push({ kind: 'cart_pusher', w: 1.0 });
+    if (fryerReady) pool.push({ kind: 'fryer_brute', w: nearFoodOrRotunda ? 1.55 : 0.95 });
+    if (riotReady) pool.push({ kind: 'riot_cop', w: fromBreachDoor ? 1.85 : 0.95 });
+    let totalW = 0;
+    for (let i = 0; i < pool.length; i++) totalW += pool[i].w;
+    let pick = Math.random() * totalW;
+    for (let i = 0; i < pool.length; i++) {
+      pick -= pool[i].w;
+      if (pick <= 0) return pool[i].kind;
+    }
+    return pool[pool.length - 1].kind;
+  }
+
+  function resetMallEventsState({ keepCompleted = false } = {}) {
+    mallEvents.activeFlashSale = null;
+    mallEvents.flashSalesThisStage = 0;
+    if (!keepCompleted) mallEvents.flashSalesCompleted = 0;
+    mallEvents.nextFlashSaleTimer = FLASH_SALE_CONFIG.firstMinSec + Math.random() * (FLASH_SALE_CONFIG.firstMaxSec - FLASH_SALE_CONFIG.firstMinSec);
+    mallEvents.paBannerTimer = 0;
+    mallEvents.paBannerHeader = '📢 MALL PA · FLASH SALE';
+    mallEvents.paBannerText = '';
+    mallEvents.nearbyFlashSale = false;
+    mallEvents.p2NearbyFlashSale = false;
+    const pa = document.getElementById('mallPaBanner');
+    if (pa) pa.classList.add('hidden');
+    const pill = document.getElementById('hudFlashSalePill');
+    if (pill) pill.classList.add('hidden');
+    const wrap = document.getElementById('flashSalePromptWrap');
+    if (wrap) wrap.classList.add('hidden');
+  }
+
+  function showMallPaBanner(header, text, dur = FLASH_SALE_CONFIG.paBannerSec) {
+    mallEvents.paBannerHeader = header || '📢 MALL PA · FLASH SALE';
+    mallEvents.paBannerText = text || '';
+    mallEvents.paBannerTimer = Math.max(0.5, dur);
+    const el = document.getElementById('mallPaBanner');
+    const hEl = document.getElementById('mallPaHeader');
+    const tEl = document.getElementById('mallPaText');
+    if (hEl) hEl.textContent = mallEvents.paBannerHeader;
+    if (tEl) tEl.textContent = mallEvents.paBannerText;
+    if (el && gameState === 'playing') el.classList.remove('hidden');
+  }
+
+  function isPositionStrictlyOutsideFoodCourt(x, y, z) {
+    if (!mall) return true;
+    if (mall.isInsideFoodCourt(x, y, z)) return false;
+    const fcs = mall.foodCourts || [];
+    for (let i = 0; i < fcs.length; i++) {
+      const fc = fcs[i];
+      if (Math.abs(y - (fc.y || 0)) >= 2.8) continue;
+      if (fc.isCircular) {
+        const lim = (fc.radius || 18) + 7.5;
+        if (Math.hypot(x - fc.cx, z - fc.cz) <= lim) return false;
+      } else if (x >= fc.minX - 2.0 && x <= fc.maxX + 2.0 && z >= fc.minZ - 2.0 && z <= fc.maxZ + 2.0) {
+        return false;
+      }
+    }
+    return true;
+  }
+
+  function pickFlashSaleStoreLocation(prevStoreName = '') {
+    const candidates = [];
+    const tryAdd = (name, rawX, rawZ, kindTag) => {
+      if (!Number.isFinite(rawX) || !Number.isFinite(rawZ)) return;
+      const [rx, rz] = mall.resolveWalls(rawX, rawZ, 0, 0.95, null, false, 'player');
+      if (!isPositionStrictlyOutsideFoodCourt(rx, 0, rz)) return;
+      if (isInsideLockedGatedStore(rx, rz)) return;
+      if (mall.isInsidePlayableMall && !mall.isInsidePlayableMall(rx, rz, 0)) return;
+      const dist = run ? Math.hypot(rx - run.x, rz - run.z) : 30;
+      candidates.push({ name: name || 'MALL BOUTIQUE', x: rx, y: 0, z: rz, kindTag, dist });
+    };
+
+    const stores = mall.stores || [];
+    for (let i = 0; i < stores.length; i++) {
+      const s = stores[i];
+      if (!s || (s.floor && s.floor !== 1)) continue;
+      const lockedGated = s.isGated && mall.shutters && mall.shutters.some(sh => sh.store === s && !sh.broken);
+      if (lockedGated) {
+        // Place directly in front of gated store marquee entrance on the concourse if outside Food Court
+        if (Number.isFinite(s.doorX) && Number.isFinite(s.doorZ)) {
+          const cx = (s.minX + s.maxX) * 0.5, cz = (s.minZ + s.maxZ) * 0.5;
+          const ox = s.doorX - cx, oz = s.doorZ - cz;
+          const ol = Math.hypot(ox, oz) || 1;
+          tryAdd(s.name, s.doorX + (ox / ol) * 2.8, s.doorZ + (oz / ol) * 2.8, 'storefront');
+        }
+        continue;
+      }
+      if (Number.isFinite(s.doorX) && Number.isFinite(s.doorZ) && Number.isFinite(s.chestX) && Number.isFinite(s.chestZ)) {
+        // Right inside/in front of store threshold for snappy readability down the concourse
+        const mx = s.doorX * 0.72 + s.chestX * 0.28;
+        const mz = s.doorZ * 0.72 + s.chestZ * 0.28;
+        tryAdd(s.name, mx, mz, s.isAnchor ? 'anchor' : 'shop');
+      } else if (Number.isFinite(s.chestX) && Number.isFinite(s.chestZ)) {
+        tryAdd(s.name, s.chestX, s.chestZ, s.isAnchor ? 'anchor' : 'shop');
+      }
+    }
+
+    const kiosks = mall.concourseKiosks || [];
+    for (let i = 0; i < kiosks.length; i++) {
+      const k = kiosks[i];
+      if (!k) continue;
+      // Place neatly in front of kiosk counter (offset clear of kiosk footprint)
+      tryAdd(k.name, k.x + 3.4, k.z, 'kiosk');
+    }
+
+    if (!candidates.length) {
+      // Safe non-Food-Court fallback along a retail wing
+      const fallbackPts = [[0, 26], [0, -26], [30, 0], [-30, 0], [42, 42], [-42, -42]];
+      for (const [fx, fz] of fallbackPts) {
+        tryAdd('MALL CONCOURSE KIOSK', fx, fz, 'kiosk');
+        if (candidates.length) break;
+      }
+    }
+    if (!candidates.length) return null;
+
+    // Prefer retail locations 22u..125u away (and different from previous store) to reward mall roaming!
+    const preferred = candidates.filter(c => c.dist >= 22 && c.dist <= 125 && c.name !== prevStoreName);
+    const pool = preferred.length ? preferred : (candidates.filter(c => c.name !== prevStoreName).length ? candidates.filter(c => c.name !== prevStoreName) : candidates);
+    return pool[Math.floor(Math.random() * pool.length)];
+  }
+
+  function isActorNearFlashSale(actor) {
+    const fs = mallEvents.activeFlashSale;
+    if (!fs || !actor) return false;
+    return Math.abs((actor.y || 0) - (fs.y || 0)) < 2.4 &&
+      Math.hypot(actor.x - fs.x, actor.z - fs.z) <= FLASH_SALE_CONFIG.interactRange;
+  }
+
+  function triggerFlashSaleEvent({ force = false } = {}) {
+    if (!run || !mall) return null;
+    if (!force) {
+      if (mallEvents.activeFlashSale) return mallEvents.activeFlashSale;
+      if (mallEvents.flashSalesThisStage >= FLASH_SALE_CONFIG.maxPerStage) return null;
+      if (run.stageBossAlive || (run.stageBossRef && run.stageBossRef.hp > 0)) return null;
+      if ((run.elapsed || 0) >= PACING_CONFIG.targetRunSec) return null;
+    }
+    const prevName = mallEvents.activeFlashSale ? mallEvents.activeFlashSale.storeName : '';
+    const spot = pickFlashSaleStoreLocation(prevName);
+    if (!spot) return null;
+
+    const inFoodCourt = !isPositionStrictlyOutsideFoodCourt(spot.x, spot.y, spot.z);
+    const fs = {
+      storeName: spot.name,
+      kindTag: spot.kindTag,
+      x: spot.x,
+      y: spot.y || 0,
+      z: spot.z,
+      timeLeft: FLASH_SALE_CONFIG.durationSec,
+      maxTime: FLASH_SALE_CONFIG.durationSec,
+      inFoodCourt,
+      spawnedAt: run.elapsed || 0
+    };
+    mallEvents.activeFlashSale = fs;
+    mallEvents.flashSalesThisStage++;
+
+    // Crackling 90s Mall PA Intercom 3-note chime + non-blocking tilted comic PA banner!
+    SFX.paChime(false);
+    showMallPaBanner(
+      '📢 MALL PA · FLASH SALE',
+      `FLASH SALE AT ${fs.storeName.toUpperCase()}! ${Math.ceil(fs.timeLeft)}S LEFT!`,
+      FLASH_SALE_CONFIG.paBannerSec
+    );
+
+    // Spawn 6-9 mall-shopper ambush zombies (+2 in 2P Co-op) + 1 random Mall Elite guarding the store!
+    const mins = (run.elapsed || 0) / 60;
+    const baseAmbush = FLASH_SALE_CONFIG.ambushMin + Math.floor(Math.random() * (FLASH_SALE_CONFIG.ambushMax - FLASH_SALE_CONFIG.ambushMin + 1));
+    const ambushCount = baseAmbush + (coopEnabled ? FLASH_SALE_CONFIG.coopAmbushExtra : 0);
+    for (let i = 0; i < ambushCount; i++) {
+      const ang = (i / ambushCount) * Math.PI * 2 + Math.random() * 0.35;
+      const rad = 3.2 + Math.random() * 3.8;
+      const [zx, zz] = mall.resolveWalls(fs.x + Math.cos(ang) * rad, fs.z + Math.sin(ang) * rad, 0, 0.65, null, false, 'zombie');
+      spawnZombie(mins, false, null, (i % 4 === 0) ? 'lurcher' : 'shambler', [zx, zz]);
+    }
+    const eliteChoices = ['cart_pusher', 'fryer_brute', 'riot_cop'];
+    const guardKind = eliteChoices[Math.floor(Math.random() * eliteChoices.length)];
+    const gAng = Math.random() * Math.PI * 2;
+    const [gx, gz] = mall.resolveWalls(fs.x + Math.cos(gAng) * 3.0, fs.z + Math.sin(gAng) * 3.0, 0, 0.80, null, false, 'zombie');
+    spawnZombie(mins, false, null, guardKind, [gx, gz]);
+
+    spawnParticles(fs.x, fs.y + 1.4, fs.z, [1.0, 0.84, 0.18], 18, 10.5);
+    return {
+      storeName: fs.storeName,
+      x: +fs.x.toFixed(2),
+      z: +fs.z.toFixed(2),
+      inFoodCourt: !!fs.inFoodCourt,
+      timeLeft: +fs.timeLeft.toFixed(2)
+    };
+  }
+
+  function openActiveFlashSaleEvent(actor = null, { ignoreDist = false } = {}) {
+    const fs = mallEvents.activeFlashSale;
+    if (!fs || !run) return { opened: false, reason: 'no_active_flash_sale' };
+    const opener = actor || run;
+    if (!ignoreDist && !isActorNearFlashSale(opener)) {
+      return { opened: false, reason: 'too_far' };
+    }
+    const storeName = fs.storeName;
+    const fx = fs.x, fy = fs.y, fz = fs.z;
+    mallEvents.activeFlashSale = null;
+    mallEvents.flashSalesCompleted++;
+    mallEvents.nearbyFlashSale = false;
+    mallEvents.p2NearbyFlashSale = false;
+    mallEvents.nextFlashSaleTimer = FLASH_SALE_CONFIG.intervalMinSec + Math.random() * (FLASH_SALE_CONFIG.intervalMaxSec - FLASH_SALE_CONFIG.intervalMinSec);
+
+    const pill = document.getElementById('hudFlashSalePill');
+    if (pill) pill.classList.add('hidden');
+    const wrap = document.getElementById('flashSalePromptWrap');
+    if (wrap) wrap.classList.add('hidden');
+
+    // Instant Account Mall Bucks Jackpot (+25..45 💵 persisted immediately to meta.mallBucks!)
+    const rawJackpot = FLASH_SALE_CONFIG.bucksMin + Math.floor(Math.random() * (FLASH_SALE_CONFIG.bucksMax - FLASH_SALE_CONFIG.bucksMin + 1));
+    const beforeBucks = meta.mallBucks;
+    awardMallBucks(rawJackpot, true, { source: 'bosses' });
+    const bucksAwarded = Math.max(rawJackpot, (meta.mallBucks - beforeBucks));
+
+    SFX.cashRegister();
+    run.cratesOpened++;
+    spawnParticles(fx, fy + 1.2, fz, [1.0, 0.84, 0.16], 24, 12.0);
+    spawnParticles(fx, fy + 1.4, fz, [0.30, 0.92, 0.44], 16, 11.0);
+    addFloatText(fx, fy + 2.2, fz, `+💵 ${bucksAwarded} FLASH SALE!`, '#ffcf33', true, 1.35);
+
+    // Guaranteed High-Rarity Draft (min Good Blue, boosted Nice/Oh wow., ALWAYS opens for P1 Host!)
+    openDraft('flash_sale', `🏷️ ${storeName.toUpperCase()} FLASH SALE!`, `HIGH-RARITY JACKPOT · +💵 ${bucksAwarded}`);
+    return {
+      opened: true,
+      storeName,
+      bucksAwarded,
+      mallBucks: meta.mallBucks,
+      draftOpen: gameState === 'draft',
+      choiceRarities: activeChoices.map(c => c.rarity)
+    };
+  }
+
+  function spawnGreasePool(x, y, z) {
+    const cfg = MALL_ELITES_CONFIG.fryerBrute;
+    while (greasePools.length >= cfg.maxPoolsWorldwide) {
+      greasePools.shift();
+    }
+    const fy = mall ? mall.sampleFloor(x, z, y)[0] : (y || 0);
+    const pool = {
+      x, y: fy, z,
+      rad: cfg.poolRadius,
+      life: cfg.poolLifetime,
+      maxLife: cfg.poolLifetime,
+      p1Tick: 0.12,
+      p2Tick: 0.12,
+      steamTimer: 0.15,
+      rot: Math.random() * Math.PI * 2
+    };
+    greasePools.push(pool);
+    SFX.greaseSizzle();
+    spawnParticles(x, fy + 0.35, z, [1.0, 0.72, 0.12], 12, 7.5);
+    spawnParticles(x, fy + 0.45, z, [1.0, 0.94, 0.70], 6, 4.5);
+    return pool;
+  }
+
+  function spawnRollingCart(x, y, z, yaw, isTumble = false) {
+    const cfg = MALL_ELITES_CONFIG.cartPusher;
+    const dx = Math.sin(yaw), dz = Math.cos(yaw);
+    const fy = mall ? mall.sampleFloor(x, z, y)[0] : (y || 0);
+    const cart = {
+      x, y: fy, z,
+      yaw,
+      dirX: dx,
+      dirZ: dz,
+      speed: isTumble ? 4.2 : cfg.cartSpeed,
+      traveled: 0,
+      maxTravel: cfg.cartMaxTravel,
+      lungeTimer: isTumble ? 0 : cfg.cartLungeDur,
+      life: isTumble ? cfg.tumbleFadeSec : (cfg.cartLungeDur + 2.4),
+      maxLife: isTumble ? cfg.tumbleFadeSec : (cfg.cartLungeDur + 2.4),
+      isTumble: !!isTumble,
+      hasGroceries: !isTumble,
+      wheelSpin: 0,
+      rollTilt: isTumble ? (Math.random() < 0.5 ? 0.65 : -0.65) : 0,
+      rollPitch: isTumble ? 0.28 : 0,
+      tumbleVel: isTumble ? (Math.random() < 0.5 ? 4.8 : -4.8) : 0,
+      hitP1: false,
+      hitP2: false
+    };
+    rollingCarts.push(cart);
+    if (isTumble) {
+      // Decoupled grocery boxes scatter out on Cart Pusher kill!
+      spawnParticles(x, fy + 0.9, z, [1.0, 0.82, 0.16], 6, 7.0);
+      spawnParticles(x, fy + 0.9, z, [0.92, 0.24, 0.26], 5, 6.5);
+      SFX.propClatter(0.95, 'trashcan');
+    } else {
+      SFX.propClatter(1.1, 'table');
+    }
+    return cart;
+  }
+
+  function applyMallHazardDamage(actor, dmgAmt, pushX, pushZ, opts = null) {
+    if (!actor || !run) return false;
+    const isP1 = (actor === run);
+    if (isP1 && run.p1Downed) return false;
+    if (!isP1 && actor.downed) return false;
+    const ignoreInvuln = !!(opts && opts.ignoreInvuln);
+    if (!ignoreInvuln && (actor.invuln || 0) > 0) return false;
+    let incoming = dmgAmt * (1 - Math.min(0.75, run.armor || 0));
+    if ((actor.shieldMax || 0) > 0) {
+      actor.shieldRegenTimer = run.shieldRegenDelay || NANOTECH_CONFIG.regenDelay;
+      if ((actor.shield || 0) > 0) {
+        const absorbed = Math.min(actor.shield, incoming);
+        actor.shield -= absorbed;
+        incoming -= absorbed;
+        if (absorbed >= 1 && !(opts && opts.quiet)) {
+          addFloatText(actor.x, actor.y + 2.0, actor.z, `-${Math.round(absorbed)} SHD`, '#38bdf8', false);
+        }
+      }
+    }
+    if (incoming > 0) actor.hp = Math.max(0, actor.hp - incoming);
+    if (!ignoreInvuln) actor.invuln = (opts && opts.invulnSec) || 0.42;
+    if (pushX || pushZ) {
+      actor.vx += pushX;
+      actor.vz += pushZ;
+    }
+    if (isP1 && (opts && opts.shake)) {
+      run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, run.shake + opts.shake);
+    }
+    if (!(opts && opts.quiet)) SFX.hurt();
+    return true;
+  }
+
+  function updateMallEventsAndHazards(dt) {
+    if (!run || gameState !== 'playing') return;
+
+    // 1) PA Banner auto-dismiss timer (3.8s)
+    if (mallEvents.paBannerTimer > 0) {
+      mallEvents.paBannerTimer = Math.max(0, mallEvents.paBannerTimer - dt);
+      if (mallEvents.paBannerTimer <= 0) {
+        const el = document.getElementById('mallPaBanner');
+        if (el) el.classList.add('hidden');
+      }
+    }
+
+    // 2) Dynamic PA Flash-Sale Scheduler & Countdown
+    const suppressed = !!(run.stageBossAlive || (run.stageBossRef && run.stageBossRef.hp > 0) || (run.elapsed || 0) >= PACING_CONFIG.targetRunSec);
+    if (mallEvents.activeFlashSale) {
+      const fs = mallEvents.activeFlashSale;
+      fs.timeLeft -= dt;
+      mallEvents.nearbyFlashSale = !run.p1Downed && isActorNearFlashSale(run);
+      mallEvents.p2NearbyFlashSale = !!(coopEnabled && run.p2 && run.p2.active && !run.p2.downed && isActorNearFlashSale(run.p2));
+      if (fs.timeLeft <= 0) {
+        // Clean expiry at 0s with soft descending PA chime and zero punishment
+        const expiredName = fs.storeName;
+        spawnParticles(fs.x, fs.y + 1.2, fs.z, [1.0, 0.86, 0.36], 12, 6.5);
+        mallEvents.activeFlashSale = null;
+        mallEvents.nearbyFlashSale = false;
+        mallEvents.p2NearbyFlashSale = false;
+        mallEvents.nextFlashSaleTimer = FLASH_SALE_CONFIG.intervalMinSec + Math.random() * (FLASH_SALE_CONFIG.intervalMaxSec - FLASH_SALE_CONFIG.intervalMinSec);
+        SFX.paChime(true);
+        showMallPaBanner('📢 MALL PA · SALE ENDED', `FLASH SALE AT ${expiredName.toUpperCase()} ENDED!`, 3.0);
+      }
+    } else {
+      mallEvents.nearbyFlashSale = false;
+      mallEvents.p2NearbyFlashSale = false;
+      if (!suppressed && mallEvents.flashSalesThisStage < FLASH_SALE_CONFIG.maxPerStage) {
+        mallEvents.nextFlashSaleTimer -= dt;
+        if (mallEvents.nextFlashSaleTimer <= 0) {
+          const spawned = triggerFlashSaleEvent({ force: false });
+          if (!spawned) mallEvents.nextFlashSaleTimer = 15.0;
+        }
+      }
+    }
+
+    // 3) Rolling Shopping Carts (straight bowling lunge + prop/grounded-player knock + vaultable via [SPACE]!)
+    const cCfg = MALL_ELITES_CONFIG.cartPusher;
+    for (let i = rollingCarts.length - 1; i >= 0; i--) {
+      const c = rollingCarts[i];
+      c.life -= dt;
+      if (c.life <= 0) { rollingCarts.splice(i, 1); continue; }
+
+      if (!c.isTumble && c.lungeTimer > 0 && c.traveled < c.maxTravel) {
+        c.lungeTimer -= dt;
+        const step = c.speed * dt;
+        const nx = c.x + c.dirX * step;
+        const nz = c.z + c.dirZ * step;
+        const [rx, rz] = mall.resolveWalls(nx, nz, c.y, 0.62, null, false, 'zombie');
+        c.traveled += Math.hypot(rx - c.x, rz - c.z);
+        c.wheelSpin += step * 3.8;
+        if (Math.hypot(rx - nx, rz - nz) > 0.08) {
+          // Slammed into a mall wall/column -> rattle & tumble cleanly!
+          c.isTumble = true;
+          c.speed = 2.4;
+          c.tumbleVel = (Math.random() < 0.5 ? 5.2 : -5.2);
+          c.life = Math.min(c.life, 2.2);
+          SFX.propClatter(1.0, 'table');
+          spawnParticles(rx, c.y + 0.7, rz, [0.92, 0.96, 1.0], 8, 8.5);
+        }
+        c.x = rx; c.z = rz;
+        c.y = mall.sampleFloor(c.x, c.z, c.y)[0];
+
+        // Knock nearby physics props/tables aside!
+        for (let pi = 0; pi < physicsProps.length; pi++) {
+          const pr = physicsProps[pi];
+          if (Math.abs((pr.y - pr.halfH) - c.y) > 2.0) continue;
+          const pdx = pr.x - c.x, pdz = pr.z - c.z;
+          const hitR = pr.rad + 0.85;
+          if (pdx * pdx + pdz * pdz <= hitR * hitR) {
+            const pd = Math.hypot(pdx, pdz) || 1;
+            impulsePhysicsProp(pr, (c.dirX * 0.65 + (pdx / pd) * 0.35) * 14.5, 4.8, (c.dirZ * 0.65 + (pdz / pd) * 0.35) * 14.5, 1.4, true);
+          }
+        }
+
+        // Check grounded P1 & P2 — hopping with [SPACE] cleanly vaults over the cart!
+        const checkCartActor = (actor, flagKey) => {
+          if (!actor || c[flagKey]) return;
+          if (actor === run && run.p1Downed) return;
+          if (actor !== run && actor.downed) return;
+          const dist = Math.hypot(actor.x - c.x, actor.z - c.z);
+          const heightClear = (actor.y - c.y);
+          if (dist < 1.15 && heightClear > -0.6 && heightClear < cCfg.vaultHeight) {
+            c[flagKey] = true;
+            const hitOk = applyMallHazardDamage(actor, cCfg.cartDmg, c.dirX * cCfg.cartShove, c.dirZ * cCfg.cartShove, { shake: 0.28, invulnSec: 0.45 });
+            if (hitOk) {
+              SFX.propClatter(1.1, 'trashcan');
+              addFloatText(actor.x, actor.y + 1.85, actor.z, `CART -${cCfg.cartDmg}!`, '#fbbf24', true, 0.95);
+              spawnParticles(c.x, c.y + 0.8, c.z, [1.0, 0.86, 0.34], 10, 9.0);
+            }
+          }
+        };
+        checkCartActor(run, 'hitP1');
+        if (coopEnabled && run.p2 && run.p2.active) checkCartActor(run.p2, 'hitP2');
+
+        if (c.lungeTimer <= 0 || c.traveled >= c.maxTravel) {
+          c.isTumble = true;
+          c.speed = 3.2;
+          c.tumbleVel = (Math.random() < 0.5 ? 2.6 : -2.6);
+        }
+      } else {
+        // Settling/tumbling empty cart coasting to a stop & fading cleanly
+        if (c.speed > 0.08) {
+          const step = c.speed * dt;
+          const [rx, rz] = mall.resolveWalls(c.x + c.dirX * step, c.z + c.dirZ * step, c.y, 0.60, null, false, 'zombie');
+          c.x = rx; c.z = rz;
+          c.y = mall.sampleFloor(c.x, c.z, c.y)[0];
+          c.speed *= Math.max(0, 1 - 2.8 * dt);
+          c.wheelSpin += step * 2.5;
+        }
+        if (Math.abs(c.tumbleVel) > 0.05) {
+          c.rollTilt = Math.max(-1.45, Math.min(1.45, c.rollTilt + c.tumbleVel * dt));
+          c.tumbleVel *= Math.max(0, 1 - 3.6 * dt);
+        }
+      }
+    }
+
+    // 4) Sizzling Fryer Grease Pools (3.0u radius, 5.5s lifetime, 6 dmg/s tick + slight slide + rising steam puffs!)
+    const gCfg = MALL_ELITES_CONFIG.fryerBrute;
+    for (let i = greasePools.length - 1; i >= 0; i--) {
+      const gp = greasePools[i];
+      gp.life -= dt;
+      if (gp.life <= 0) { greasePools.splice(i, 1); continue; }
+
+      // Tiny rising steam puffs so grease reads as sizzling hot!
+      gp.steamTimer -= dt;
+      if (gp.steamTimer <= 0) {
+        gp.steamTimer = 0.24 + Math.random() * 0.22;
+        if (particles.length < 480) {
+          const a = Math.random() * Math.PI * 2;
+          const r = Math.random() * gp.rad * 0.78;
+          particles.push({
+            x: gp.x + Math.cos(a) * r,
+            y: gp.y + 0.18,
+            z: gp.z + Math.sin(a) * r,
+            vx: (Math.random() - 0.5) * 0.6,
+            vy: 1.5 + Math.random() * 1.4,
+            vz: (Math.random() - 0.5) * 0.6,
+            life: 0.48 + Math.random() * 0.26,
+            maxLife: 0.74,
+            size: 0.24 + Math.random() * 0.16,
+            col: [1.0, 0.94, 0.74],
+            isSmoke: true
+          });
+        }
+      }
+
+      const tickGreaseActor = (actor, tickKey) => {
+        if (!actor) return;
+        if (actor === run && run.p1Downed) return;
+        if (actor !== run && actor.downed) return;
+        const dist = Math.hypot(actor.x - gp.x, actor.z - gp.z);
+        const hDiff = actor.y - gp.y;
+        if (dist <= gp.rad && hDiff > -0.6 && hDiff < 0.75) {
+          // Slight slippery slide momentum while standing in hot grease
+          actor.vx *= (1 + 0.35 * dt);
+          actor.vz *= (1 + 0.35 * dt);
+          gp[tickKey] -= dt;
+          if (gp[tickKey] <= 0) {
+            gp[tickKey] = gCfg.poolTickInterval;
+            const tickDmg = Math.max(1, Math.round(gCfg.poolDps * gCfg.poolTickInterval)); // 3 dmg every 0.5s = 6 dmg/s
+            const hitOk = applyMallHazardDamage(actor, tickDmg, 0, 0, { ignoreInvuln: true, quiet: true });
+            if (hitOk) {
+              addFloatText(actor.x, actor.y + 1.75, actor.z, `-${tickDmg} GREASE`, '#fbbf24', false, 0.72);
+              spawnParticles(actor.x, actor.y + 0.3, actor.z, [1.0, 0.74, 0.14], 4, 4.5);
+            }
+          }
+        } else {
+          gp[tickKey] = Math.min(gp[tickKey], 0.14);
+        }
+      };
+      tickGreaseActor(run, 'p1Tick');
+      if (coopEnabled && run.p2 && run.p2.active) tickGreaseActor(run.p2, 'p2Tick');
+    }
+  }
+
+  function spawnZombie(mins, fastBias = false, nearPos = null, forcedKind = null, exactPos = null, customCol = null, onFloor2 = false, fromBreachDoor = false) {
     const is2F = !!onFloor2 || (exactPos && exactPos.length >= 3 && exactPos[2] >= FLOOR2_THRESH);
     const [x, z] = exactPos ? exactPos : (is2F ? pickFloor2SpawnPos() : pickSpawnPos(nearPos));
     const spawnY = (exactPos && exactPos.length >= 3) ? exactPos[2] : (is2F ? FLOOR2_Y : 0);
@@ -12686,29 +13475,82 @@
     let kind = forcedKind || 'shambler';
     if (kind === 'jogger') kind = 'lurcher';
     if (!forcedKind) {
-      const lurcherOdds = (fastBias ? 0.42 : 0.22) + breachCnt * 0.06;
-      const copOdds = lurcherOdds + ((mins > 0.25 || breachCnt > 0) ? (0.14 + breachCnt * 0.04) : 0);
-      const biterOdds = copOdds + 0.14;
-      if (r < lurcherOdds) kind = 'lurcher';
-      else if (r < copOdds) kind = 'cop';
-      else if (r < biterOdds) kind = 'biter';
+      // Wave F: Check capped Mall Elite ambient spawn first (strictly <= 12% horde share, max 6-10!)
+      const eliteRoll = !is2F ? pickAmbientEliteKind(x, z, fromBreachDoor) : null;
+      if (eliteRoll) {
+        kind = eliteRoll;
+      } else {
+        const lurcherOdds = (fastBias ? 0.42 : 0.22) + breachCnt * 0.06;
+        const copOdds = lurcherOdds + ((mins > 0.25 || breachCnt > 0) ? (0.14 + breachCnt * 0.04) : 0);
+        const biterOdds = copOdds + 0.14;
+        if (r < lurcherOdds) kind = 'lurcher';
+        else if (r < copOdds) kind = 'cop';
+        else if (r < biterOdds) kind = 'biter';
+      }
     }
     const pacing = getPacingMetrics(run ? run.elapsed : (mins * 60));
     const hpScale = pacing.hpMult * (coopEnabled ? COOP_CONFIG.hordeHpMult : 1.0);
     const dmgScale = pacing.dmgMult;
+    const initYaw = run ? Math.atan2(run.x - x, run.z - z) : 0;
     const zObj = {
       x, y: spawnY, z, vy: 0, kx: 0, kz: 0, kind, isBoss: false, isShrineBoss: false, isMastermind: false,
+      isElite: isMallEliteKind(kind),
       mastermindBuffed: false,
+      facingYaw: initYaw,
       flash: 0, phase: Math.random() * 6.28, ability: 0, name: '',
       flankBase: (Math.random() * 2 - 1) * PACING_CONFIG.flankAngleMax,
       flankDriftFreq: 0.20 + Math.random() * 0.30,
       flankPhase: Math.random() * Math.PI * 2,
       bloodySteps: 0, bloodyStepDist: 0, bloodyFootSide: Math.random() < 0.5 ? 1 : -1,
       stumbleTimer: 0, stumbleCooldown: 0, fallingFrom2F: false, tumbleAngle: 0,
-      railingDiver: Math.random() < 0.34
+      railingDiver: !isMallEliteKind(kind) && Math.random() < 0.34
     };
     const spCfg = ROMERO_ZOMBIE_CONFIG.speeds;
-    if (kind === 'shambler') {
+    const eCfg = MALL_ELITES_CONFIG;
+    if (kind === 'cart_pusher') {
+      const hp = Math.round(42 * eCfg.cartPusher.hpMult * hpScale);
+      Object.assign(zObj, {
+        hp, maxHp: hp,
+        spd: rollRomeroSpeed({ min: eCfg.cartPusher.spdMin, max: eCfg.cartPusher.spdMax }),
+        rad: eCfg.cartPusher.rad,
+        dmg: Math.round(13 * dmgScale),
+        scale: eCfg.cartPusher.scale,
+        col: customCol || [0.22, 0.56, 0.42],
+        hasCart: true,
+        cartLungeCd: 2.2 + Math.random() * 2.2,
+        cartTelegraphTimer: 0,
+        cartLungeYaw: initYaw,
+        cartDirX: Math.sin(initYaw),
+        cartDirZ: Math.cos(initYaw),
+        cartWheelSpin: 0
+      });
+    } else if (kind === 'fryer_brute') {
+      const hp = Math.round(42 * eCfg.fryerBrute.hpMult * hpScale);
+      Object.assign(zObj, {
+        hp, maxHp: hp,
+        spd: +(rollRomeroSpeed(spCfg.shambler) * eCfg.fryerBrute.spdMult).toFixed(2),
+        rad: eCfg.fryerBrute.rad,
+        dmg: Math.round(14 * dmgScale),
+        scale: eCfg.fryerBrute.scale,
+        col: customCol || [0.92, 0.89, 0.82],
+        greaseCd: 2.8 + Math.random() * 2.2,
+        greaseTelegraphTimer: 0,
+        greaseTargetX: x,
+        greaseTargetZ: z
+      });
+    } else if (kind === 'riot_cop') {
+      const hp = Math.round(42 * eCfg.riotCop.hpMult * hpScale);
+      Object.assign(zObj, {
+        hp, maxHp: hp,
+        spd: +(rollRomeroSpeed(spCfg.shambler) * eCfg.riotCop.spdMult).toFixed(2),
+        rad: eCfg.riotCop.rad,
+        dmg: Math.round(15 * dmgScale),
+        scale: eCfg.riotCop.scale,
+        col: customCol || [0.12, 0.19, 0.36],
+        shieldIntact: true,
+        shieldFlash: 0
+      });
+    } else if (kind === 'shambler') {
       const shopperOutfits = [
         [0.52, 0.18, 0.24], [0.26, 0.38, 0.54], [0.24, 0.26, 0.31],
         [0.68, 0.52, 0.18], [0.32, 0.40, 0.28]
@@ -14215,19 +15057,80 @@
 
   function damageZombie(z, baseDmg, kbx, kbz, canProc = true, opts = null) {
     if (!z || z.hp <= 0) return;
-    const isBurn = opts && opts.isBurn;
+    const isBurn = !!(opts && opts.isBurn);
+    const isShieldBreaker = !!(opts && (opts.isShieldBreaker || opts.isExplosive || opts.isFlame || opts.isMelee || opts.isAura || opts.isBurn));
+    const isBullet = opts && opts.isBullet !== undefined ? !!opts.isBullet : (!isBurn && !isShieldBreaker);
     const isCrit = !isBurn && Math.random() < run.critChance;
     let mult = run.dmgMult;
     if (run.char.id === 'tina') mult += run.skaterBonus * 0.055;
     if (!run.grounded && run.airDmgBonus > 0) mult += run.airDmgBonus;
-    if (z.isBoss || z.kind === 'cop') mult *= run.eliteDmgMult;
+    if (z.isBoss || z.kind === 'cop' || z.isElite) mult *= run.eliteDmgMult;
+
+    // Directional hit angle relative to zombie's facingYaw (for Cart Pusher bumper & Riot Cop directional shield!)
+    const zYaw = Number.isFinite(z.facingYaw) ? z.facingYaw : (run ? Math.atan2(run.x - z.x, run.z - z.z) : 0);
+    const zFwdX = Math.sin(zYaw), zFwdZ = Math.cos(zYaw);
+    let toHitX = 0, toHitZ = 0;
+    if (opts && Number.isFinite(opts.fromX) && Number.isFinite(opts.fromZ)) {
+      const fx = opts.fromX - z.x, fz = opts.fromZ - z.z, fl = Math.hypot(fx, fz);
+      if (fl > 0.01) { toHitX = fx / fl; toHitZ = fz / fl; }
+    } else if (kbx || kbz) {
+      const kl = Math.hypot(kbx, kbz) || 1;
+      toHitX = -kbx / kl; toHitZ = -kbz / kl;
+    } else if (run) {
+      const fx = run.x - z.x, fz = run.z - z.z, fl = Math.hypot(fx, fz);
+      if (fl > 0.01) { toHitX = fx / fl; toHitZ = fz / fl; }
+    }
+    const frontDot = (toHitX * zFwdX + toHitZ * zFwdZ);
+    const isFrontalHit = frontDot >= MALL_ELITES_CONFIG.riotCop.frontalConeCos; // ±65° cone
+
+    let eliteDmgMult = 1.0;
+    let isBackstab = false;
+    let isShieldBlocked = false;
+    let isCartBlocked = false;
+
+    if (z.kind === 'cart_pusher' && z.hasCart && isFrontalHit && isBullet) {
+      // Shopping Cart frontal bumper: 35% bullet damage reduction + metallic ting sparks!
+      eliteDmgMult *= MALL_ELITES_CONFIG.cartPusher.frontalBulletMult;
+      isCartBlocked = true;
+      SFX.clang();
+      spawnParticles(z.x + zFwdX * 0.95, z.y + 0.85, z.z + zFwdZ * 0.95, [1.0, 0.92, 0.48], 6, 9.5);
+    } else if (z.kind === 'riot_cop') {
+      if (z.shieldIntact && isFrontalHit && !isShieldBreaker) {
+        // Riot Shield frontal cone (±65°): 60% bullet resistance + bright blue-white ricochet sparks!
+        eliteDmgMult *= MALL_ELITES_CONFIG.riotCop.frontalBulletMult;
+        isShieldBlocked = true;
+        z.shieldFlash = 1.0;
+        SFX.clang();
+        spawnParticles(z.x + zFwdX * 0.78, z.y + 1.15, z.z + zFwdZ * 0.78, [0.72, 0.94, 1.0], 7, 11.5);
+        spawnParticles(z.x + zFwdX * 0.78, z.y + 1.15, z.z + zFwdZ * 0.78, [1.0, 1.0, 1.0], 4, 10.0);
+      } else if (!isFrontalHit && !isBurn) {
+        // Flanking / Behind (> 65° off front): Full 100% + 1.25x BACKSTAB CRIT!
+        eliteDmgMult *= MALL_ELITES_CONFIG.riotCop.backstabMult;
+        isBackstab = true;
+      }
+    }
+
     // Mastermind 18u psychic aura grants 35% damage reduction to buffed zombies!
     const auraArmor = (!z.isMastermind && z.mastermindBuffed) ? (1.0 - PACING_CONFIG.mastermindArmor) : 1.0;
-    const dmg = Math.max(1, Math.round(baseDmg * mult * (isCrit ? run.critDmg : 1) * auraArmor));
+    const dmg = Math.max(1, Math.round(baseDmg * mult * (isCrit ? run.critDmg : 1) * auraArmor * eliteDmgMult));
 
     z.hp -= dmg;
     z.flash = isBurn ? Math.max(z.flash, 0.45) : 1.0;
-    const kbRes = z.isBoss ? 0.14 : (z.kind === 'cop' ? 0.45 : 1.0);
+
+    // Riot Cop Shield Shatter: Shield Breakers (Explosives/Flame/Melee/Pistol +PP) permanently shatter shield at < 40% HP!
+    if (z.kind === 'riot_cop' && z.shieldIntact && isShieldBreaker && z.hp > 0 && (z.hp / Math.max(1, z.maxHp)) < MALL_ELITES_CONFIG.riotCop.shatterHpRatio) {
+      z.shieldIntact = false;
+      z.shieldFlash = 0;
+      SFX.glassShatter();
+      spawnParticles(z.x + zFwdX * 0.75, z.y + 1.15, z.z + zFwdZ * 0.75, [0.64, 0.94, 1.0], 16, 13.5);
+      spawnParticles(z.x + zFwdX * 0.75, z.y + 1.25, z.z + zFwdZ * 0.75, [0.96, 0.99, 1.0], 10, 11.5);
+      addFloatText(z.x, z.y + z.scale * 2.05, z.z, 'SHIELD SHATTERED!', '#67e8f9', true, 1.05);
+    }
+
+    let kbRes = z.isBoss ? 0.14 : (z.kind === 'cop' ? 0.45 : 1.0);
+    if (z.kind === 'riot_cop') kbRes = (z.shieldIntact && isFrontalHit) ? MALL_ELITES_CONFIG.riotCop.frontalKbRes : 0.62;
+    else if (z.kind === 'fryer_brute') kbRes = 0.42;
+    else if (z.kind === 'cart_pusher') kbRes = 0.65;
     if (kbx || kbz) {
       z.kx += kbx * kbRes * run.kbMult;
       z.kz += kbz * kbRes * run.kbMult;
@@ -14244,15 +15147,16 @@
     }
 
     // Directional crimson/scarlet impact splatter streaks & oozing decals behind the zombie!
-    if (!isBurn) {
-      spawnBloodBurst(z.x, z.y + 0.95 * z.scale, z.z, isCrit ? 7 : 4, isCrit ? 10.2 : 7.6, bDirX, bDirZ);
-      if (isCrit || Math.random() < 0.36) {
+    if (!isBurn && !isShieldBlocked) {
+      spawnBloodBurst(z.x, z.y + 0.95 * z.scale, z.z, (isCrit || isBackstab) ? 7 : 4, (isCrit || isBackstab) ? 10.2 : 7.6, bDirX, bDirZ);
+      if (isCrit || isBackstab || Math.random() < 0.36) {
         spawnBloodDecal(z.x, z.y, z.z, z.scale * 0.72, bDirX, bDirZ);
       }
     }
 
-    const col = isBurn ? '#fb923c' : (isCrit ? '#ffe033' : '#ffffff');
-    addFloatText(z.x, z.y + z.scale * 1.65, z.z, isCrit ? `CRIT ${dmg}!` : `${dmg}`, col, isCrit, isCrit ? 0.80 : 0.62);
+    const col = isShieldBlocked ? '#7dd3fc' : (isBackstab ? '#38bdf8' : (isBurn ? '#fb923c' : (isCrit ? '#ffe033' : (isCartBlocked ? '#fde68a' : '#ffffff'))));
+    const dmgLabel = isBackstab ? `BACKSTAB ${dmg}!` : (isShieldBlocked ? `${dmg}` : (isCrit ? `CRIT ${dmg}!` : `${dmg}`));
+    addFloatText(z.x, z.y + z.scale * 1.65, z.z, dmgLabel, col, isCrit || isBackstab, (isCrit || isBackstab) ? 0.85 : 0.62);
 
     // Nyx (Mall Goth — EDGE LORD): Crits trigger a dark violet shock-pulse damaging nearby zombies!
     if (isCrit && canProc && run.char && run.char.id === 'nyx') {
@@ -14273,7 +15177,7 @@
         const ndSq = ndx * ndx + ndz * ndz;
         if (ndSq <= pulseRadSq) {
           const nd = Math.sqrt(ndSq) || 1;
-          damageZombie(nz, pulseDmg, (ndx / nd) * 4.5, (ndz / nd) * 4.5, false);
+          damageZombie(nz, pulseDmg, (ndx / nd) * 4.5, (ndz / nd) * 4.5, false, { isExplosive: true, isShieldBreaker: true });
         }
       }
     }
@@ -14291,6 +15195,8 @@
         checkShiftChallenges();
       } else if (z.isBoss) {
         awardMallBucks(z.isShrineBoss ? 40 : 25, true, { isBossBounty: true });
+      } else if (z.isElite) {
+        awardMallBucks(3, true);
       } else if (z.kind === 'cop') {
         awardMallBucks(2, true);
       } else if (run.kills % 3 === 0) {
@@ -14304,14 +15210,35 @@
       SFX.splat();
       SFX.killCombo(run.killCombo);
       // Big directional crimson splatter burst + persistent oozing dark-crimson puddle behind the killed zombie!
-      spawnBloodBurst(z.x, z.y + 0.95 * z.scale, z.z, z.isBoss ? 26 : 12, z.isBoss ? 13.5 : 9.8, bDirX, bDirZ);
+      spawnBloodBurst(z.x, z.y + 0.95 * z.scale, z.z, z.isBoss ? 26 : (z.isElite ? 16 : 12), z.isBoss ? 13.5 : 9.8, bDirX, bDirZ);
       spawnBloodDecal(z.x, z.y, z.z, z.isBoss ? z.scale * 1.25 : z.scale * 1.08, bDirX, bDirZ);
       spawnFlyingAccessory(z, bDirX, bDirZ);
 
-      // Non-linear XP drop taper (85% at 0:00 -> 48% at 5:00 -> 22% at 10:00; ALWAYS 100% on Minibosses, Stage Bosses & Masterminds!)
+      // Wave F: Mall Elite Death Payoffs!
+      if (z.kind === 'cart_pusher' && z.hasCart) {
+        z.hasCart = false;
+        spawnRollingCart(z.x + zFwdX * 1.0, z.y, z.z + zFwdZ * 1.0, zYaw, true);
+      } else if (z.kind === 'fryer_brute') {
+        // Fryer Brute ALWAYS splashes a sizzling grease pool on death!
+        spawnGreasePool(z.x, z.y, z.z);
+      } else if (z.kind === 'riot_cop' && z.shieldIntact) {
+        z.shieldIntact = false;
+        SFX.glassShatter();
+        spawnParticles(z.x + zFwdX * 0.7, z.y + 1.1, z.z + zFwdZ * 0.7, [0.66, 0.94, 1.0], 14, 12.0);
+      }
+
+      // Non-linear XP drop taper (85% at 0:00 -> 48% at 5:00 -> 22% at 10:00; ALWAYS 100% on Bosses & Mall Elites!)
       const pacing = getPacingMetrics(run.elapsed);
       const stageXpMult = 1 + ((run.stageIndex || 1) - 1) * 0.45;
-      if (z.isBoss || z.isMastermind || Math.random() < pacing.xpDropChance) {
+      if (z.isElite) {
+        // Mall Elites ALWAYS drop 2-4 XP coins on death!
+        const coinCnt = 2 + Math.floor(Math.random() * 3);
+        const coinVal = Math.max(3, Math.round(5 * stageXpMult));
+        for (let ci = 0; ci < coinCnt; ci++) {
+          const ca = (ci / coinCnt) * Math.PI * 2 + Math.random() * 0.5;
+          spawnXpCoin(z.x + Math.cos(ca) * 0.55, z.y + 0.55, z.z + Math.sin(ca) * 0.55, coinVal);
+        }
+      } else if (z.isBoss || z.isMastermind || Math.random() < pacing.xpDropChance) {
         const baseXp = z.isStageBoss ? 110 : (z.isMastermind ? 90 : (z.isBoss ? 60 : (z.kind === 'cop' ? 12 : 4)));
         spawnXpCoin(z.x, z.y + 0.55, z.z, Math.round(baseXp * stageXpMult));
       }
@@ -14493,8 +15420,9 @@
     return { t: tMin, hx: x0 + dx * tMin, hz: z0 + dz * tMin };
   }
 
-  function damageInRadius(cx, cy, cz, rad, baseDmg, kb, canProc = true, skipShutter = null, burnOpts = null) {
+  function damageInRadius(cx, cy, cz, rad, baseDmg, kb, canProc = true, skipShutter = null, burnOpts = null, dmgOpts = null) {
     const rSq = rad * rad;
+    const baseOpts = dmgOpts ? Object.assign({ fromX: cx, fromZ: cz }, dmgOpts) : { fromX: cx, fromZ: cz, isShieldBreaker: true };
     for (let i = 0; i < zombies.length; i++) {
       const z = zombies[i];
       if (z.hp <= 0 || Math.abs(z.y - cy) > 3.0) continue;
@@ -14502,7 +15430,7 @@
       const dSq = dx * dx + dz * dz;
       if (dSq <= rSq) {
         const d = Math.sqrt(dSq) || 1;
-        damageZombie(z, baseDmg, (dx / d) * kb, (dz / d) * kb, canProc);
+        damageZombie(z, baseDmg, (dx / d) * kb, (dz / d) * kb, canProc, baseOpts);
         if (burnOpts && z.hp > 0) applyBurn(z, burnOpts.dps, burnOpts.dur);
       }
     }
@@ -14631,7 +15559,7 @@
       triggerScreenFlash('rgba(255, 196, 68, 0.16)', 0.11);
     }
     const burnOpts = p.burnDmg ? { dps: p.burnDmg, dur: p.burnDur || 2.5 } : null;
-    damageInRadius(hx, hy, hz, blastRad, p.dmg, p.kb, true, skipShutter, burnOpts);
+    damageInRadius(hx, hy, hz, blastRad, p.dmg, p.kb, true, skipShutter, burnOpts, { isExplosive: true, isFlame: !!p.isFireball, isShieldBreaker: true });
     // Extra chaotic shockwave tossing Food Court tables, chairs & garbage cans high into the air!
     blastPhysicsProps(hx, hz, blastRad * 1.45, Math.max(22.0, (p.kb || 12) * 2.2), hy);
     // Layered cartoon explosion (bright core flash starburst + expanding shockwave ring + rising comic smoke puffs!)
@@ -14678,7 +15606,7 @@
     // 1) Chastity Belt (Defensive Aura Weapon: close damaging ring + knockback of touchers!)
     if (d.isAura) {
       SFX.zap();
-      damageInRadius(shooter.x, shooter.y, shooter.z, d.range * size, dmg, d.kb);
+      damageInRadius(shooter.x, shooter.y, shooter.z, d.range * size, dmg, d.kb, true, null, null, { isAura: true, isShieldBreaker: true });
       shooter.auraFlash = 1.0;
       run.muzzlePos[0] = bx; run.muzzlePos[1] = by; run.muzzlePos[2] = bz;
       run.muzzleFlash = Math.max(run.muzzleFlash, 0.65);
@@ -14709,7 +15637,7 @@
         while (diff < -Math.PI) diff += Math.PI * 2;
         if (Math.abs(diff) <= arcHalf) {
           const dist = Math.sqrt(dSq) || 1;
-          damageZombie(z, strikeDmg, (dx / dist) * strikeKb, (dz / dist) * strikeKb, true);
+          damageZombie(z, strikeDmg, (dx / dist) * strikeKb, (dz / dist) * strikeKb, true, { isMelee: true, isShieldBreaker: true, fromX: shooter.x, fromZ: shooter.z });
         }
       }
       // Brass Knuckles punches send Food Court tables, chairs & garbage cans flying & flipping!
@@ -15413,6 +16341,17 @@
     };
   }
 
+  function rollFlashSaleRarity() {
+    // Guaranteed High-Rarity floor (min Good Blue, boosted Nice Purple & Oh wow. Orange odds, scaling with Luck!)
+    const totalLuck = Math.max(0, (run ? run.luck : 0) + 0.45);
+    const ohwow = Math.min(38.0, 18.0 + totalLuck * 16.0);
+    const nice = Math.min(48.0, 36.0 + totalLuck * 12.0);
+    const r = Math.random() * 100;
+    if (r < ohwow) return 'ohwow';
+    if (r < ohwow + nice) return 'nice';
+    return 'good';
+  }
+
   function openDraft(mode, headerTitle, headerBadge) {
     gameState = 'draft';
     currentDraftCtx = {
@@ -15432,14 +16371,18 @@
     if (sp) sp.classList.add('hidden');
     const ep = document.getElementById('exitPromptWrap');
     if (ep) ep.classList.add('hidden');
+    const fsw = document.getElementById('flashSalePromptWrap');
+    if (fsw) fsw.classList.add('hidden');
     activeChoices = [];
 
     const banished = run.banishedPool || new Set();
     const allWeapons = Object.values(WEAPONS);
     const weaponSlotsOpen = run.weapons.length < MAX_WEAPONS;
     const itemSlotsOpen = run.items.length < MAX_ITEMS;
-    const isBoss = (headerBadge || '').includes('MINIBOSS') || (headerBadge || '').includes('ANCHOR') || (headerBadge || '').includes('BREACH');
-    const luckAdd = mode === 'crate' ? (isBoss ? 0.65 : 0.32) : 0;
+    const isFlashSale = mode === 'flash_sale';
+    const isCrateLike = mode === 'crate' || isFlashSale;
+    const isBoss = isFlashSale || (headerBadge || '').includes('MINIBOSS') || (headerBadge || '').includes('ANCHOR') || (headerBadge || '').includes('BREACH');
+    const luckAdd = isCrateLike ? (isBoss ? 0.65 : 0.32) : 0;
 
     const readyHacks = getReadyHackJobs();
     const totalReadyHacks = readyHacks.length;
@@ -15501,7 +16444,7 @@
     let guard = 0;
     while (activeChoices.length < 3 && guard++ < 40) {
       const slotIdx = activeChoices.length;
-      const rar = rollRarity(luckAdd);
+      const rar = isFlashSale ? rollFlashSaleRarity() : rollRarity(luckAdd);
 
       // CASE A: 2/2 WEAPONS & 4/4 ITEMS FULL -> 100% EQUIPPED WEAPON & ITEM UPGRADES ONLY!
       if (!weaponSlotsOpen && !itemSlotsOpen) {
@@ -15517,12 +16460,12 @@
       // If player currently has 0 weapons (after forging a weapon+item->item HackJob), guarantee at least 1 weapon option!
       if (run.weapons.length === 0 && slotIdx === 0 && unownedWeapons.length > 0) {
         const w = unownedWeapons[Math.floor(Math.random() * unownedWeapons.length)];
-        pushChoice(makeNewWeaponChoice(w, rar, mode === 'crate'));
+        pushChoice(makeNewWeaponChoice(w, rar, isCrateLike));
         continue;
       }
 
-      // CASE B: CRATE MODE (Miniboss / Breach / Rare Chest Upgrade Draft — slot-aware!)
-      if (mode === 'crate') {
+      // CASE B: CRATE / FLASH SALE MODE (Miniboss / Breach / Flash-Sale High-Rarity Draft — slot-aware!)
+      if (isCrateLike) {
         if (slotIdx === 0 && weaponSlotsOpen && unownedWeapons.length > 0 && Math.random() < (isBoss ? 0.72 : 0.48)) {
           const candW = unownedWeapons.filter(w => !usedKeys.has(`newWeapon:${w.id}`));
           if (candW.length) {
@@ -15676,7 +16619,7 @@
     if (titleEl) {
       titleEl.textContent = totalReadyHacks > 0
         ? 'HACKJOB!'
-        : (mode === 'crate' ? 'CRATE!' : 'LEVEL UP!');
+        : (mode === 'flash_sale' ? '🏷️ FLASH SALE!' : (mode === 'crate' ? 'CRATE!' : 'LEVEL UP!'));
     }
     const container = document.getElementById('draftCards');
     container.innerHTML = '';
@@ -16870,10 +17813,10 @@
         run.spawnAccum -= 1;
         if (breachedDoors.length > 0 && Math.random() < Math.min(0.75, 0.45 + breachCnt * 0.08)) {
           const bd = breachedDoors[Math.floor(Math.random() * breachedDoors.length)];
-          spawnZombie(mins, breachCnt >= 2, null, null, getDoorParkingSpawnPos(bd, 4.5, 14.5));
+          spawnZombie(mins, breachCnt >= 2, null, null, getDoorParkingSpawnPos(bd, 4.5, 14.5), null, false, true);
         } else {
           const onFloor2 = Math.random() < f2WaveShare;
-          spawnZombie(mins, breachCnt >= 3, null, null, null, null, onFloor2);
+          spawnZombie(mins, breachCnt >= 3, null, null, null, null, onFloor2, false);
         }
       }
     }
@@ -16886,7 +17829,7 @@
         const perDoor = Math.round((5 + breachCnt * 2) * tierHordeMult);
         for (const bd of breachedDoors) {
           for (let k = 0; k < perDoor && zombies.length < cap; k++) {
-            spawnZombie(mins, true, null, null, getDoorParkingSpawnPos(bd, 4.5, 14.5));
+            spawnZombie(mins, true, null, null, getDoorParkingSpawnPos(bd, 4.5, 14.5), null, false, true);
           }
         }
         showBanner(`BREACH SURGE (${breachCnt}/4 DOORS OPEN)! HORDE POURING IN FROM THE PARKING LOT!`, 3.4);
@@ -16947,6 +17890,7 @@
       const z = zombies[i];
       if (z.hp <= 0) { zombies.splice(i, 1); continue; }
       if (z.flash > 0) z.flash = Math.max(0, z.flash - dt * 6);
+      if (z.shieldFlash > 0) z.shieldFlash = Math.max(0, z.shieldFlash - dt * 5);
       if (z.stumbleTimer > 0) z.stumbleTimer = Math.max(0, z.stumbleTimer - dt);
       if (z.stumbleCooldown > 0) z.stumbleCooldown = Math.max(0, z.stumbleCooldown - dt);
 
@@ -16971,7 +17915,7 @@
         z.burnTick = (z.burnTick || 0.25) - dt;
         if (z.burnTick <= 0) {
           z.burnTick = 0.40;
-          damageZombie(z, Math.max(1, (z.burnDps || 6) * 0.40), 0, 0, false, { isBurn: true });
+          damageZombie(z, Math.max(1, (z.burnDps || 6) * 0.40), 0, 0, false, { isBurn: true, isFlame: true, isShieldBreaker: true });
           if (Math.random() < 0.45) spawnParticles(z.x, z.y + 1.1 * z.scale, z.z, [1.0, 0.45, 0.10], 2, 4);
           if (z.hp <= 0) { zombies.splice(i, 1); continue; }
         }
@@ -17115,6 +18059,65 @@
         }
       }
 
+      // Wave F: Mall Elite Archetype Combat Behaviors (Cart Pusher bowling lunge & Fryer Brute grease splash!)
+      if (z.kind === 'cart_pusher') {
+        const cCfg = MALL_ELITES_CONFIG.cartPusher;
+        if (z.cartLungeCd > 0) z.cartLungeCd = Math.max(0, z.cartLungeCd - dt);
+        if (z.cartTelegraphTimer > 0) {
+          z.cartTelegraphTimer -= dt;
+          mx *= 0.18; mz *= 0.18;
+          z.facingYaw = z.cartLungeYaw;
+          if (z.cartTelegraphTimer <= 0 && z.hasCart) {
+            z.hasCart = false;
+            z.cartLungeCd = cCfg.lungeCooldown;
+            spawnRollingCart(z.x + z.cartDirX * 1.15, z.y, z.z + z.cartDirZ * 1.15, z.cartLungeYaw, false);
+          }
+        } else if (z.hasCart && z.cartLungeCd <= 0 && Math.abs(z.y - targetActor.y) < 2.2 && dist >= cCfg.lungeMinDist && dist <= cCfg.lungeMaxDist) {
+          // Verify open lane ahead before telegraphing so cart rolls down the concourse cleanly
+          const ux = dx / (dist || 1), uz = dz / (dist || 1);
+          const midX = z.x + ux * Math.min(4.5, dist * 0.5);
+          const midZ = z.z + uz * Math.min(4.5, dist * 0.5);
+          const [chkX, chkZ] = mall.resolveWalls(midX, midZ, z.y, 0.55, null, false, 'zombie');
+          if (Math.hypot(chkX - midX, chkZ - midZ) < 0.25) {
+            z.cartTelegraphTimer = cCfg.telegraphSec;
+            z.cartLungeYaw = Math.atan2(ux, uz);
+            z.cartDirX = ux;
+            z.cartDirZ = uz;
+            z.facingYaw = z.cartLungeYaw;
+            SFX.cartSqueak();
+          }
+        }
+      } else if (z.kind === 'fryer_brute') {
+        const fCfg = MALL_ELITES_CONFIG.fryerBrute;
+        if (z.greaseCd > 0) z.greaseCd = Math.max(0, z.greaseCd - dt);
+        if (z.greaseTelegraphTimer > 0) {
+          z.greaseTelegraphTimer -= dt;
+          mx *= 0.24; mz *= 0.24;
+          if (z.greaseTelegraphTimer <= 0) {
+            z.greaseCd = fCfg.splashCooldown;
+            spawnGreasePool(z.greaseTargetX, z.y, z.greaseTargetZ);
+          }
+        } else if (z.greaseCd <= 0 && Math.abs(z.y - targetActor.y) < 2.2 && dist <= fCfg.splashRange) {
+          const ux = dx / (dist || 1), uz = dz / (dist || 1);
+          const splashDist = Math.min(2.8, Math.max(1.2, dist * 0.45));
+          const [tx, tz] = mall.resolveWalls(z.x + ux * splashDist, z.z + uz * splashDist, z.y, 0.5, null, false, 'zombie');
+          z.greaseTelegraphTimer = fCfg.telegraphSec;
+          z.greaseTargetX = tx;
+          z.greaseTargetZ = tz;
+          SFX.greaseSizzle();
+        }
+      }
+
+      // Smooth facingYaw tracking (used for Cart Pusher frontal bumper & Riot Cop ±65° directional shield!)
+      if (!(z.kind === 'cart_pusher' && z.cartTelegraphTimer > 0)) {
+        const desiredYaw = Math.atan2(dx, dz);
+        let dYaw = desiredYaw - (Number.isFinite(z.facingYaw) ? z.facingYaw : desiredYaw);
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        const turnRate = (z.kind === 'riot_cop') ? 4.2 : 6.5;
+        z.facingYaw = (Number.isFinite(z.facingYaw) ? z.facingYaw : desiredYaw) + dYaw * Math.min(1, dt * turnRate);
+      }
+
       // Stronger Boids Radial Crowd Separation (radius ~1.75u, up to 12 neighbors — kills single-file conga lines!)
       let sx = 0, sz = 0, checks = 0;
       const gx = Math.floor(z.x / cellSz) + 500, gz = Math.floor(z.z / cellSz) + 500;
@@ -17141,10 +18144,25 @@
       const stumbleMult = (z.stumbleTimer > 0) ? 0.55 : 1.0;
       const mmSpdMult = mmBuffed ? PACING_CONFIG.mastermindSpeedBuff : 1.0;
       const effSpd = z.spd * pacingNow.speedMult * stumbleMult * mmSpdMult;
+      if (z.kind === 'cart_pusher' && z.hasCart) {
+        z.cartWheelSpin = (z.cartWheelSpin || 0) + effSpd * dt * 2.8;
+      }
       const nextX = z.x + (mx * effSpd + sx + z.kx) * dt;
       const nextZ = z.z + (mz * effSpd + sz + z.kz) * dt;
-      z.kx *= Math.max(0, 1 - 9 * dt);
-      z.kz *= Math.max(0, 1 - 9 * dt);
+      // Zombies knocked through sizzling fryer grease pools slide slightly further!
+      let inGrease = false;
+      if (greasePools.length > 0 && (Math.abs(z.kx) > 0.2 || Math.abs(z.kz) > 0.2)) {
+        for (let gi = 0; gi < greasePools.length; gi++) {
+          const gp = greasePools[gi];
+          if (Math.abs(z.y - gp.y) < 1.6 && Math.hypot(z.x - gp.x, z.z - gp.z) <= gp.rad) {
+            inGrease = true;
+            break;
+          }
+        }
+      }
+      const kbDamp = inGrease ? 3.8 : 9.0;
+      z.kx *= Math.max(0, 1 - kbDamp * dt);
+      z.kz *= Math.max(0, 1 - kbDamp * dt);
 
       // 2F Balcony Railing Dive
       if (!z.isBoss && z.railingDiver && run.y < 2.2 && z.y >= FLOOR2_Y - 0.8) {
@@ -17679,7 +18697,15 @@
         } else {
           const sp = Math.hypot(p.vx, p.vz) || 1;
           const kbDir = p.isHoover ? -1 : 1;
-          damageZombie(hit, p.dmg, kbDir * (p.vx / sp) * p.kb, kbDir * (p.vz / sp) * p.kb);
+          const isFlameProj = !!(p.isFlamePuff || p.isHoover || p.leavesEmbers || (p.burnDmg > 0));
+          const hitOpts = {
+            isBullet: !isFlameProj && !p.isGrenade && !p.isFireball,
+            isFlame: isFlameProj,
+            isShieldBreaker: isFlameProj || !!p.isFireball || !!p.isGrenade,
+            fromX: p.x - (p.vx / sp) * 1.4,
+            fromZ: p.z - (p.vz / sp) * 1.4
+          };
+          damageZombie(hit, p.dmg, kbDir * (p.vx / sp) * p.kb, kbDir * (p.vz / sp) * p.kb, true, hitOpts);
           if (p.burnDmg > 0 && hit.hp > 0) applyBurn(hit, p.burnDmg, p.burnDur || 2.8);
           if (p.leavesEmbers && Math.random() < 0.45) {
             firePools.push({ x: hit.x, y: hit.y, z: hit.z, rad: 2.3 * run.sizeMult, dmg: p.dmg * 0.38, life: 2.4, tick: 0.10, blue: false });
@@ -17708,7 +18734,7 @@
       fp.tick -= dt;
       if (fp.tick <= 0) {
         fp.tick = 0.28;
-        damageInRadius(fp.x, fp.y, fp.z, fp.rad, fp.dmg, 1.5, true, null, { dps: fp.dmg * 0.65, dur: 2.0 });
+        damageInRadius(fp.x, fp.y, fp.z, fp.rad, fp.dmg, 1.5, true, null, { dps: fp.dmg * 0.65, dur: 2.0 }, { isFlame: true, isShieldBreaker: true });
       }
     }
 
@@ -17921,6 +18947,9 @@
 
     // Stage Boss Attack Telegraphs (~0.85s crimson-gold danger rings)
     tickBossTelegraphs(dt);
+
+    // Wave F: Dynamic 90s Mall PA Flash-Sale Events, Bowling Shopping Carts & Sizzling Fryer Grease Pools!
+    updateMallEventsAndHazards(dt);
 
     // Chaotic 3D Mall-Wide Destructible Physics Props & Tumbling Zombie Accessories!
     tickPhysicsProps(dt);
@@ -18643,14 +19672,20 @@
       isBoss = false, isStageBoss = false, stageBossId = '', isMastermind = false,
       mastermindBuffed = false, flash = 0, burnTimer = 0,
       isFalling = false, tumbleAngle = 0, stumbleTimer = 0,
-      highDetail = true, lungeBoost = 0
+      highDetail = true, lungeBoost = 0, hasCart = false
     } = opts;
     const s = scale || 1.0;
     const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+    const isCartPusher = kind === 'cart_pusher';
+    const isFryerBrute = kind === 'fryer_brute';
+    const isRiotCop = kind === 'riot_cop';
     const isBrute = isBoss || kind === 'cop' || kind === 'brute';
     const isBiter = kind === 'biter';
     const isLurcher = kind === 'lurcher';
-    const widthM = isBrute ? 1.28 : (isBiter ? 1.18 : (isLurcher ? 0.96 : 1.04));
+    const widthM = isFryerBrute ? 1.24
+      : (isRiotCop ? 1.26
+      : (isCartPusher ? 1.06
+      : (isBrute ? 1.28 : (isBiter ? 1.18 : (isLurcher ? 0.96 : 1.04)))));
 
     // Deterministic 6-variant mall-shopper outfit selector (business tie, ragged hoodie, security, Hawaiian, chef apron, 90s tracksuit!)
     const colSeed = col ? Math.round(col[0] * 17 + col[1] * 31 + col[2] * 47) : 3;
@@ -18666,10 +19701,10 @@
     const staggerBack = flash > 0.05 ? -flash * 0.36 : 0; // Bullet-impact stagger kickback!
     const bodyRoll = isFalling
       ? Math.sin(tumbleAngle * 1.3) * 0.65
-      : (stumbleTimer > 0 ? Math.sin(phase * 1.5) * 0.44 : limp * 0.14);
+      : (stumbleTimer > 0 ? Math.sin(phase * 1.5) * 0.44 : limp * (isRiotCop ? 0.08 : 0.14));
     const bodyPitch = isFalling
       ? tumbleAngle
-      : (stumbleTimer > 0 ? (0.48 + Math.sin(phase * 1.3) * 0.20) : ((isLurcher ? 0.26 : 0.18) + Math.sin(phase) * 0.05 + staggerBack + lungeBoost * 0.18));
+      : (stumbleTimer > 0 ? (0.48 + Math.sin(phase * 1.3) * 0.20) : ((isCartPusher && hasCart ? 0.24 : (isLurcher ? 0.26 : (isRiotCop ? 0.10 : 0.18))) + Math.sin(phase) * 0.05 + staggerBack + lungeBoost * 0.18));
 
     // Zombie skin & tattered mall outfit colors with hit-flash, burn-orange & Mastermind psychic violet tints!
     const tint = (c) => {
@@ -18700,11 +19735,17 @@
       [0.72, 0.26, 0.22], // 4: Food court server shirt (under apron)
       [0.24, 0.34, 0.66]  // 5: 90s retro tracksuit
     ];
-    const baseOutfitCol = (isBoss || isStageBoss) ? (col || [0.46, 0.22, 0.28])
-      : (col ? [col[0] * 0.45 + outfitShirts[outfitVariant][0] * 0.55, col[1] * 0.45 + outfitShirts[outfitVariant][1] * 0.55, col[2] * 0.45 + outfitShirts[outfitVariant][2] * 0.55] : outfitShirts[outfitVariant]);
+    const baseOutfitCol = isRiotCop ? [0.11, 0.17, 0.32]
+      : (isFryerBrute ? [0.22, 0.20, 0.24]
+      : (isCartPusher ? [0.20, 0.58, 0.44]
+      : ((isBoss || isStageBoss) ? (col || [0.46, 0.22, 0.28])
+      : (col ? [col[0] * 0.45 + outfitShirts[outfitVariant][0] * 0.55, col[1] * 0.45 + outfitShirts[outfitVariant][1] * 0.55, col[2] * 0.45 + outfitShirts[outfitVariant][2] * 0.55] : outfitShirts[outfitVariant]))));
     const shirtCol = tint(baseOutfitCol);
-    const pantsCol = tint(outfitVariant === 5 ? [0.16, 0.22, 0.42] : (outfitVariant === 3 ? [0.66, 0.56, 0.38] : [0.18, 0.20, 0.26]));
-    const shoeCol  = tint(outfitVariant === 5 ? [0.88, 0.88, 0.86] : [0.15, 0.13, 0.16]);
+    const pantsCol = tint(isRiotCop ? [0.09, 0.13, 0.24]
+      : (isFryerBrute ? [0.16, 0.16, 0.20]
+      : (isCartPusher ? [0.22, 0.34, 0.54]
+      : (outfitVariant === 5 ? [0.16, 0.22, 0.42] : (outfitVariant === 3 ? [0.66, 0.56, 0.38] : [0.18, 0.20, 0.26])))));
+    const shoeCol  = tint(isCartPusher ? [0.92, 0.90, 0.86] : (outfitVariant === 5 ? [0.88, 0.88, 0.86] : [0.15, 0.13, 0.16]));
 
     const pivY = 0.92 * s;
     const zPart = (lr, lu, lf, sx, sy2, sz, c, mat = MAT_TOON, shape = 'capsule', rxOff = 0, rzOff = 0) => {
@@ -18757,7 +19798,7 @@
       zPart( legOff, 0.34, -Math.sin(dragL) * 0.13, 0.24 * widthM, 0.60, 0.25, pantsCol, MAT_TOON, 'capsule', dragL, 0.08);
     }
 
-    // 2) HUNCHED SCULPTED ORGANIC TORSO (taperTorsoGeo!) & 6 DISTINCT MALL-SHOPPER OUTFITS
+    // 2) HUNCHED SCULPTED ORGANIC TORSO (taperTorsoGeo!) & DISTINCT ARCHETYPE / SHOPPER OUTFITS
     const tW = 0.72 * widthM;
     const tD = 0.52 * widthM;
     zPart(0, 0.98, 0.04, tW, 0.70, tD, shirtCol, MAT_TOON, 'torso', 0.12, 0);
@@ -18769,6 +19810,26 @@
         zPart(0, 0.74, 0.05, tW * 0.96, 0.15, tD * 0.96, [0.10, 0.10, 0.12], MAT_TOON, 'cylinder');
         zPart(0, 0.74, tD * 0.48, 0.22, 0.18, 0.08, [1.0, 0.84, 0.16], MAT_METAL, 'bevel');
         zPart(0, 1.00, tD * 0.44, 0.20, 0.56, 0.12, [0.96, 0.96, 0.98], MAT_TOON, 'capsule');
+      } else if (isFryerBrute) {
+        // Wave F: Food Court Fryer Brute — chunky stained cream kitchen apron + grease splatters + red neckerchief!
+        zPart(0, 0.90, tD * 0.36, tW * 0.88, 0.62, 0.24, tint([0.95, 0.92, 0.84]), MAT_TOON, 'torso');
+        zPart(0, 0.68, tD * 0.34, tW * 0.92, 0.22, 0.24, tint([0.92, 0.88, 0.78]), MAT_TOON, 'sphere');
+        zPart(-0.14, 0.92, tD * 0.48, 0.22, 0.18, 0.07, tint([0.84, 0.56, 0.10]), MAT_TOON, 'sphere');
+        zPart( 0.16, 0.78, tD * 0.48, 0.18, 0.16, 0.07, tint([0.78, 0.46, 0.08]), MAT_TOON, 'sphere');
+        zPart(0, 1.28, 0.09, tW * 0.56, 0.13, tD * 0.56, tint([0.88, 0.18, 0.18]), MAT_TOON, 'cylinder');
+      } else if (isRiotCop) {
+        // Wave F: Mall Cop Riot Zombie — heavy dark-navy tactical armor vest + shoulder pauldrons + gold badge + belt!
+        zPart(0, 1.02, 0.06, tW + 0.09, 0.54, tD + 0.08, tint([0.10, 0.16, 0.30]), MAT_TOON, 'torso');
+        zPart(0, 0.73, 0.04, tW * 0.96, 0.14, tD * 0.96, tint([0.09, 0.10, 0.13]), MAT_METAL, 'cylinder');
+        zPart(0.19, 1.13, tD * 0.50, 0.16, 0.16, 0.07, tint([1.0, 0.84, 0.18]), MAT_METAL, 'sphere'); // Gold chest badge
+        zPart(-tW * 0.50, 1.22, 0.06, 0.34, 0.26, 0.34, tint([0.12, 0.19, 0.36]), MAT_TOON, 'sphere'); // Armor pauldron R
+        zPart( tW * 0.50, 1.22, 0.06, 0.34, 0.26, 0.34, tint([0.12, 0.19, 0.36]), MAT_TOON, 'sphere'); // Armor pauldron L
+        zPart( tW * 0.54, 1.22, 0.12, 0.12, 0.12, 0.08, tint([1.0, 0.84, 0.18]), MAT_METAL, 'sphere'); // Gold shoulder badge!
+      } else if (isCartPusher) {
+        // Wave F: Shopping Cart Pusher — cozy teal shopper cardigan + bright scarf/collar + coupon tag!
+        zPart(0, 1.00, tD * 0.44, 0.18, 0.52, 0.10, tint([0.94, 0.90, 0.80]), MAT_TOON, 'capsule');
+        zPart(0, 1.25, 0.08, tW * 0.62, 0.14, tD * 0.58, tint([0.94, 0.28, 0.24]), MAT_TOON, 'cylinder');
+        zPart(-0.18, 0.96, tD * 0.45, 0.16, 0.14, 0.06, bloodCol, MAT_TOON, 'sphere');
       } else if (isBrute) {
         // Wide pear-bellied hulking Brute tactical vest + heavy utility belt + shoulder pads
         zPart(0, 1.02, 0.06, tW + 0.07, 0.50, tD + 0.06, tint([0.14, 0.20, 0.34]), MAT_TOON, 'torso');
@@ -18806,9 +19867,9 @@
 
     // 3) TWO-SEGMENT ARTICULATED REACHING/CLAWING ORGANIC ARMS + BLOODSTAINED CUFFS!
     const flail = (stumbleTimer > 0 || isFalling) ? 1.0 : 0.0;
-    const reachR = Math.sin(phase * 1.15) * 0.18 + lungeBoost * 0.22;
-    const reachL = Math.sin(phase * 1.15 + 1.95) * 0.18 + lungeBoost * 0.22;
-    const armYBase = 1.12;
+    const reachR = (isCartPusher && hasCart) ? 0.10 : (Math.sin(phase * 1.15) * 0.18 + lungeBoost * 0.22);
+    const reachL = (isCartPusher && hasCart) ? 0.10 : (Math.sin(phase * 1.15 + 1.95) * 0.18 + lungeBoost * 0.22);
+    const armYBase = (isCartPusher && hasCart) ? 1.02 : 1.12;
     const shX = tW * 0.47 + 0.08;
     for (let ai = 0; ai < 2; ai++) {
       const side = ai === 0 ? -1 : 1;
@@ -18838,8 +19899,8 @@
     }
 
     // 4) SCULPTED ORGANIC LOLLING ZOMBIE HEAD (sculptHeadGeo!) WITH BROW RIDGE, SUNKEN EYES & CROOKED JAW!
-    const headScale = isBiter ? 1.24 : (isBrute ? 1.10 : 1.08);
-    const headTilt = 0.22 * (isLurcher ? -1.1 : 1.0) + Math.sin(phase * 0.55) * 0.14;
+    const headScale = isBiter ? 1.24 : (isBrute || isFryerBrute || isRiotCop ? 1.10 : 1.08);
+    const headTilt = (isRiotCop ? 0.06 : 0.22 * (isLurcher ? -1.1 : 1.0)) + Math.sin(phase * 0.55) * 0.12;
     const headY = 1.62;
     const headZ = 0.18 + staggerBack * 0.28;
     zPart(0, headY - 0.26, headZ - 0.04, 0.28 * headScale, 0.24, 0.28 * headScale, darkSkin, MAT_TOON, 'capsule', 0.18, headTilt * 0.4);
@@ -18848,7 +19909,7 @@
       // Sculpted horizontal drooping brow ridge (cancel bodyPitch so net rx = 0 — never juts forward!)
       zPart(0, headY + 0.14 * headScale, headZ + 0.22 * headScale, 0.095 * headScale, 0.44 * headScale, 0.105 * headScale, darkSkin, MAT_TOON, 'capsule', -bodyPitch, Math.PI * 0.5 + headTilt * 0.75);
       // Sunken dark eye sockets + eerie glowing/pale pupils
-      const eyeGlow = (isMastermind || isBoss) ? [1.0, 0.24, 0.28] : [0.96, 0.92, 0.42];
+      const eyeGlow = (isMastermind || isBoss) ? [1.0, 0.24, 0.28] : (isFryerBrute ? [1.0, 0.76, 0.18] : (isRiotCop ? [0.46, 0.92, 1.0] : [0.96, 0.92, 0.42]));
       zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.16 * headScale, 0.16 * headScale, 0.09 * headScale, [0.09, 0.11, 0.09], MAT_TOON, 'sphere', 0, headTilt);
       zPart( 0.15 * headScale, headY + 0.03 * headScale, headZ + 0.28 * headScale, 0.16 * headScale, 0.16 * headScale, 0.09 * headScale, [0.09, 0.11, 0.09], MAT_TOON, 'sphere', 0, headTilt);
       zPart(-0.15 * headScale, headY + 0.03 * headScale, headZ + 0.325 * headScale, 0.075 * headScale, 0.075 * headScale, 0.05 * headScale, eyeGlow, MAT_UNLIT, 'sphere', 0, headTilt);
@@ -18861,8 +19922,106 @@
       if (isStageBoss && stageBossId === 'mega_santa') {
         zPart(0, headY - 0.24 * headScale, headZ + 0.26 * headScale, 0.56 * headScale, 0.32 * headScale, 0.24 * headScale, [0.96, 0.96, 0.98], MAT_TOON, 'sphere', 0, headTilt);
       }
+      // Wave F: Tall White Pleated Chef Toque Hat on Food Court Fryer Brute!
+      if (isFryerBrute) {
+        const hatCol = tint([0.98, 0.98, 0.96]);
+        zPart(0, headY + 0.30 * headScale, headZ - 0.02, 0.62 * headScale, 0.24 * headScale, 0.60 * headScale, hatCol, MAT_TOON, 'cylinder', 0, headTilt * 0.5);
+        zPart(0, headY + 0.54 * headScale, headZ - 0.03, 0.56 * headScale, 0.36 * headScale, 0.54 * headScale, hatCol, MAT_TOON, 'cylinder', 0, headTilt * 0.5);
+        // Sculpted pleated puff crown ring (5 plump overlapping spheres)
+        for (let pi = 0; pi < 5; pi++) {
+          const pa = (pi / 5) * Math.PI * 2;
+          zPart(Math.cos(pa) * 0.20 * headScale, headY + 0.74 * headScale, headZ - 0.03 + Math.sin(pa) * 0.18 * headScale, 0.36 * headScale, 0.30 * headScale, 0.36 * headScale, hatCol, MAT_TOON, 'sphere', 0, headTilt * 0.5);
+        }
+        zPart(0, headY + 0.82 * headScale, headZ - 0.03, 0.42 * headScale, 0.28 * headScale, 0.40 * headScale, hatCol, MAT_TOON, 'sphere', 0, headTilt * 0.5);
+      }
+      // Wave F: Rounded Dark-Navy Riot Helmet + Tinted Acrylic Visor on Mall Cop Riot Zombie!
+      if (isRiotCop) {
+        const helmCol = tint([0.11, 0.16, 0.30]);
+        zPart(0, headY + 0.14 * headScale, headZ - 0.03, 0.80 * headScale, 0.66 * headScale, 0.78 * headScale, helmCol, MAT_TOON, 'sphere', 0, headTilt * 0.4);
+        zPart(0, headY + 0.28 * headScale, headZ + 0.04, 0.74 * headScale, 0.14 * headScale, 0.74 * headScale, tint([0.08, 0.12, 0.22]), MAT_METAL, 'cylinder', 0, headTilt * 0.4);
+        // Sleek translucent tinted cyan-navy riot visor hugging the front brow!
+        zPart(0, headY + 0.04 * headScale, headZ + 0.33 * headScale, 0.64 * headScale, 0.28 * headScale, 0.16 * headScale, [0.22, 0.64, 0.88], MAT_GLASS - 0.56, 'bevel', 0, headTilt * 0.4);
+      }
     }
     return { hop };
+  }
+
+  // Wave F: Reusable Chunky Tubular-Chrome 3D Shopping Cart (zero Roblox cubes, zero Rz*Rx horn artifacts!)
+  function drawShoppingCart(cx, cy, cz, yaw, rollTilt = 0, wheelSpin = 0, hasGroceries = true, glowAmt = 0, scale = 1.0) {
+    const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+    const cR = Math.cos(rollTilt), sR = Math.sin(rollTilt);
+    const pivY = 0.48 * scale;
+    const cPart = (lx0, ly0, lz0, sx, sy, sz, col, mat = MAT_METAL, shape = 'bevel') => {
+      const lx = lx0 * scale, ly = ly0 * scale, lz = lz0 * scale;
+      // Rotate around local Z axis (rollTilt) cleanly when tumbling
+      const dy = ly - pivY;
+      const rx = lx * cR - dy * sR;
+      const ry = pivY + lx * sR + dy * cR;
+      const wx = cx + sinY * lz + cosY * rx;
+      const wy = cy + ry;
+      const wz = cz + cosY * lz - sinY * rx;
+      const fn = shape === 'cylinder' ? pushCylinder : (shape === 'sphere' ? pushSphere : pushBevelBox);
+      // rx ALWAYS 0 so Ry * Rz * Rx never produces diagonal horn artifacts!
+      fn(wx, wy, wz, sx * scale, sy * scale, sz * scale, yaw, rollTilt, col[0], col[1], col[2], mat, 0);
+    };
+    const chrome = glowAmt > 0.1 ? [0.98, 0.90, 0.58] : [0.84, 0.89, 0.95];
+    const darkWheel = [0.14, 0.15, 0.18];
+    const redHandle = [0.94, 0.16, 0.18];
+
+    // Ground contact shadow
+    if (Math.abs(rollTilt) < 0.3) {
+      pushBox(cx, cy + 0.045, cz, 1.28 * scale, 0.02, 1.38 * scale, yaw, 0, 0.05, 0.07, 0.12, -0.38);
+    }
+
+    // 4 caster wheels + chrome forks
+    for (const wx of [-0.48, 0.48]) {
+      for (const wz of [-0.52, 0.52]) {
+        cPart(wx, 0.11, wz, 0.12, 0.20, 0.20, darkWheel, MAT_TOON, 'sphere');
+        cPart(wx, 0.24, wz, 0.07, 0.20, 0.07, chrome, MAT_METAL, 'cylinder');
+      }
+    }
+    // Lower chassis frame tubes
+    cPart(-0.48, 0.28, 0, 0.065, 0.065, 1.18, chrome, MAT_METAL, 'bevel');
+    cPart( 0.48, 0.28, 0, 0.065, 0.065, 1.18, chrome, MAT_METAL, 'bevel');
+    cPart(0, 0.28,  0.55, 1.04, 0.065, 0.065, chrome, MAT_METAL, 'bevel');
+    cPart(0, 0.28, -0.55, 1.04, 0.065, 0.065, chrome, MAT_METAL, 'bevel');
+
+    // Rear push-posts rising to bright red ergonomic push handlebar
+    cPart(-0.54, 0.68, -0.58, 0.07, 0.78, 0.07, chrome, MAT_METAL, 'cylinder');
+    cPart( 0.54, 0.68, -0.58, 0.07, 0.78, 0.07, chrome, MAT_METAL, 'cylinder');
+    cPart(0, 1.05, -0.62, 1.24, 0.10, 0.10, redHandle, MAT_TOON, 'bevel');
+
+    // Chunky tubular-chrome open wire basket (~1.18u wide x 1.20u long, y = 0.46..0.96)
+    cPart(0, 0.46, 0.04, 1.12, 0.06, 1.16, chrome, MAT_METAL, 'bevel'); // Basket base tray
+    // Top rim rails
+    cPart(-0.58, 0.96, 0.04, 0.075, 0.075, 1.22, chrome, MAT_METAL, 'bevel');
+    cPart( 0.58, 0.96, 0.04, 0.075, 0.075, 1.22, chrome, MAT_METAL, 'bevel');
+    cPart(0, 0.96,  0.63, 1.20, 0.075, 0.075, glowAmt > 0.1 ? [1.0, 0.84, 0.16] : chrome, glowAmt > 0.1 ? MAT_UNLIT : MAT_METAL, 'bevel');
+    cPart(0, 0.96, -0.55, 1.20, 0.075, 0.075, chrome, MAT_METAL, 'bevel');
+    // Mid-height horizontal wire ribs
+    cPart(-0.57, 0.72, 0.04, 0.045, 0.045, 1.18, chrome, MAT_METAL, 'bevel');
+    cPart( 0.57, 0.72, 0.04, 0.045, 0.045, 1.18, chrome, MAT_METAL, 'bevel');
+    cPart(0, 0.72,  0.62, 1.18, 0.045, 0.045, chrome, MAT_METAL, 'bevel');
+    // Corner & side vertical wire struts
+    for (const wz of [-0.52, -0.14, 0.24, 0.60]) {
+      cPart(-0.57, 0.71, wz, 0.055, 0.52, 0.055, chrome, MAT_METAL, 'cylinder');
+      cPart( 0.57, 0.71, wz, 0.055, 0.52, 0.055, chrome, MAT_METAL, 'cylinder');
+    }
+    for (const wx of [-0.28, 0.0, 0.28]) {
+      cPart(wx, 0.71, 0.62, 0.05, 0.52, 0.05, chrome, MAT_METAL, 'cylinder');
+    }
+    // Bright red front plastic bumper corners
+    cPart(-0.58, 0.95, 0.63, 0.14, 0.13, 0.14, redHandle, MAT_TOON, 'sphere');
+    cPart( 0.58, 0.95, 0.63, 0.14, 0.13, 0.14, redHandle, MAT_TOON, 'sphere');
+
+    // Bright stacked grocery & cereal boxes inside basket!
+    if (hasGroceries) {
+      cPart(-0.24, 0.78,  0.22, 0.42, 0.54, 0.24, [1.00, 0.80, 0.14], MAT_TOON, 'bevel'); // Sunny Cereal Box
+      cPart( 0.24, 0.74,  0.14, 0.38, 0.44, 0.30, [0.92, 0.20, 0.24], MAT_TOON, 'bevel'); // Red Cracker Box
+      cPart(-0.18, 0.68, -0.22, 0.36, 0.36, 0.32, [0.18, 0.72, 0.96], MAT_TOON, 'bevel'); // Blue Detergent Box
+      cPart( 0.24, 0.70, -0.26, 0.24, 0.38, 0.24, [0.96, 0.96, 0.98], MAT_TOON, 'cylinder'); // Milk Jug
+      cPart( 0.24, 0.92, -0.26, 0.10, 0.08, 0.10, [0.94, 0.16, 0.18], MAT_TOON, 'cylinder'); // Red Milk Cap
+    }
   }
 
   function renderScene(nowSec) {
@@ -19696,7 +20855,7 @@
         }
         const yaw = (isFalling && (z.kx * z.kx + z.kz * z.kz) > 0.2)
           ? Math.atan2(z.kx, z.kz)
-          : Math.atan2(faceTarget.x - z.x, faceTarget.z - z.z);
+          : ((z.isElite && Number.isFinite(z.facingYaw)) ? z.facingYaw : Math.atan2(faceTarget.x - z.x, faceTarget.z - z.z));
         const dxC = z.x - renderCamX, dzC = z.z - renderCamZ;
         const distSqC = dxC * dxC + dzC * dzC;
         if (distSqC > 142 * 142) continue;
@@ -19710,10 +20869,81 @@
           isMastermind: !!z.isMastermind, mastermindBuffed: !!z.mastermindBuffed,
           flash: z.flash || 0, burnTimer: z.burnTimer || 0,
           isFalling, tumbleAngle: z.tumbleAngle || 0, stumbleTimer: z.stumbleTimer || 0,
-          highDetail: z.isBoss || isFalling || distSqC < 54 * 54,
-          lungeBoost
+          highDetail: z.isBoss || z.isElite || isFalling || distSqC < 54 * 54,
+          lungeBoost,
+          hasCart: !!z.hasCart
         });
         const hop = zRig.hop;
+
+        // Wave F: Chunky Sculpted 3D Elite Props & Readable Combat Telegraphs!
+        if (z.kind === 'cart_pusher' && !isFalling) {
+          const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+          if (z.hasCart) {
+            const teleGlow = z.cartTelegraphTimer > 0 ? (0.65 + 0.35 * Math.sin(nowSec * 24)) : 0;
+            drawShoppingCart(z.x + sinY * 1.18, z.y, z.z + cosY * 1.18, yaw, 0, z.cartWheelSpin || 0, true, teleGlow, 1.0);
+          }
+          if (z.cartTelegraphTimer > 0) {
+            // 0.7s wheel-squeak straight bowling lane telegraph arrow!
+            const lx = Math.sin(z.cartLungeYaw), lz = Math.cos(z.cartLungeYaw);
+            const pulse = 0.55 + 0.45 * Math.sin(nowSec * 26);
+            for (let step = 1; step <= 6; step++) {
+              const d = 1.6 + step * 1.55;
+              const aFade = (0.32 + 0.36 * pulse) * (1.0 - step * 0.08);
+              pushBox(z.x + lx * d, z.y + 0.08, z.z + lz * d, 1.18, 0.04, 0.65, z.cartLungeYaw, 0, 1.0, 0.78, 0.14, -aFade);
+            }
+          }
+        } else if (z.kind === 'fryer_brute' && !isFalling) {
+          const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+          const swing = Math.sin(z.phase * 1.1) * 0.10;
+          // Chunky sizzling chrome wire fryer basket held in front-right hand!
+          const fx = z.x + sinY * (0.98 * s) - cosY * (0.46 * s);
+          const fy = z.y + (1.02 + swing) * s + hop;
+          const fz = z.z + cosY * (0.98 * s) + sinY * (0.46 * s);
+          const pulse = 0.80 + 0.20 * Math.sin(nowSec * 14 + i);
+          // Handle + chrome wire basket cage + glowing sizzling fries/amber oil core + warm drip glow!
+          pushBevelBox(fx - sinY * 0.28, fy + 0.08, fz - cosY * 0.28, 0.09, 0.09, 0.52, yaw, 0, 0.14, 0.14, 0.16, MAT_TOON);
+          pushBevelBox(fx + sinY * 0.14, fy - 0.04, fz + cosY * 0.14, 0.46, 0.32, 0.56, yaw, 0, 0.84, 0.88, 0.94, MAT_METAL);
+          pushBevelBox(fx + sinY * 0.14, fy + 0.08, fz + cosY * 0.14, 0.38, 0.18, 0.46, yaw, 0, 1.0, 0.72 * pulse, 0.12, MAT_UNLIT);
+          pushSphere(fx + sinY * 0.16, fy - 0.22, fz + cosY * 0.16, 0.22 * pulse, 0.22 * pulse, 0.22 * pulse, yaw, 0, 1.0, 0.66, 0.10, -0.68);
+          if (z.greaseTelegraphTimer > 0) {
+            // 0.8s sizzling amber ground telegraph ring (3.0u radius)
+            const gR = MALL_ELITES_CONFIG.fryerBrute.poolRadius;
+            const prog = 1.0 - Math.max(0, z.greaseTelegraphTimer / MALL_ELITES_CONFIG.fryerBrute.telegraphSec);
+            const gPulse = 0.60 + 0.40 * Math.sin(nowSec * 22);
+            const segs = 16;
+            const chord = (2 * Math.PI * gR) / segs;
+            for (let rs = 0; rs < segs; rs++) {
+              const ra = (rs / segs) * Math.PI * 2 + nowSec * 1.4;
+              pushBox(z.greaseTargetX + Math.cos(ra) * gR, z.y + 0.09, z.greaseTargetZ + Math.sin(ra) * gR, 0.28, 0.06, chord * 0.86, -ra, 0, 1.0, 0.70, 0.10, -(0.45 + 0.38 * gPulse));
+            }
+            pushSphere(z.greaseTargetX, z.y + 0.06, z.greaseTargetZ, gR * 1.85 * Math.max(0.25, prog), 0.03, gR * 1.85 * Math.max(0.25, prog), 0, 0, 1.0, 0.64, 0.08, -0.34);
+          }
+        } else if (z.kind === 'riot_cop' && !isFalling && z.shieldIntact) {
+          // Wave F: Curved-Top Clear-Framed "MALL SEC" Polycarbonate Riot Shield!
+          const sinY = Math.sin(yaw), cosY = Math.cos(yaw);
+          const shX = z.x + sinY * (0.86 * s);
+          const shY = z.y + 1.08 * s + hop;
+          const shZ = z.z + cosY * (0.86 * s);
+          const fl = z.shieldFlash || 0;
+          const frameCol = [0.10 + fl * 0.35, 0.15 + fl * 0.40, 0.28 + fl * 0.45];
+          const glassCol = [Math.min(1, 0.62 + fl * 0.38), Math.min(1, 0.92 + fl * 0.08), 1.0];
+          const shW = 1.24 * s, shH = 1.38 * s;
+          // Clear polycarbonate body pane
+          pushBox(shX, shY, shZ, shW * 0.90, shH * 0.88, 0.09, yaw, 0, glassCol[0], glassCol[1], glassCol[2], MAT_GLASS - (0.38 + fl * 0.25));
+          // Chunky dark-navy side & bottom frame rails (rx=0 always!)
+          pushBevelBox(shX - cosY * (shW * 0.48), shY, shZ + sinY * (shW * 0.48), 0.12 * s, shH * 0.92, 0.14, yaw, 0, frameCol[0], frameCol[1], frameCol[2], MAT_TOON);
+          pushBevelBox(shX + cosY * (shW * 0.48), shY, shZ - sinY * (shW * 0.48), 0.12 * s, shH * 0.92, 0.14, yaw, 0, frameCol[0], frameCol[1], frameCol[2], MAT_TOON);
+          pushBevelBox(shX, shY - shH * 0.47, shZ, shW * 1.02, 0.12 * s, 0.15, yaw, 0, frameCol[0], frameCol[1], frameCol[2], MAT_TOON);
+          // Curved dome-top arch segments (rounded silhouette, zero boxy corners!)
+          pushBevelBox(shX, shY + shH * 0.50, shZ, shW * 0.72, 0.14 * s, 0.15, yaw, 0, frameCol[0], frameCol[1], frameCol[2], MAT_TOON);
+          pushSphere(shX - cosY * (shW * 0.38), shY + shH * 0.44, shZ + sinY * (shW * 0.38), 0.26 * s, 0.22 * s, 0.16, yaw, 0, frameCol[0], frameCol[1], frameCol[2], MAT_TOON);
+          pushSphere(shX + cosY * (shW * 0.38), shY + shH * 0.44, shZ - sinY * (shW * 0.38), 0.26 * s, 0.22 * s, 0.16, yaw, 0, frameCol[0], frameCol[1], frameCol[2], MAT_TOON);
+          // High-contrast dark-navy "MALL SEC" nameplate header band + bold gold lettering stripe bars + emblem!
+          pushBevelBox(shX + sinY * 0.04, shY + shH * 0.24, shZ + cosY * 0.04, shW * 0.88, 0.24 * s, 0.12, yaw, 0, 0.08, 0.12, 0.24, MAT_TOON);
+          pushBevelBox(shX + sinY * 0.08 - cosY * (shW * 0.20), shY + shH * 0.24, shZ + cosY * 0.08 + sinY * (shW * 0.20), shW * 0.30, 0.085 * s, 0.08, yaw, 0, 1.0, 0.84, 0.18, MAT_UNLIT);
+          pushBevelBox(shX + sinY * 0.08 + cosY * (shW * 0.20), shY + shH * 0.24, shZ + cosY * 0.08 - sinY * (shW * 0.20), shW * 0.26, 0.085 * s, 0.08, yaw, 0, 1.0, 0.84, 0.18, MAT_UNLIT);
+          pushSphere(shX + sinY * 0.09, shY + shH * 0.24, shZ + cosY * 0.09, 0.13 * s, 0.13 * s, 0.08, yaw, 0, 1.0, 0.88, 0.24, MAT_UNLIT);
+        }
 
         // 10:00 OVERTIME MASTERMIND: pulsing crimson-violet 18u psychic aura ring + towering exposed glowing brain & crown!
         if (z.isMastermind && !isFalling) {
@@ -19787,6 +21017,65 @@
           pushBox(h.x, h.y, h.z, 1.24, 1.24, 0.24, nowSec * 6.0 + hi, nowSec * 4.5, 1.0, 0.86, 0.18, MAT_UNLIT);
           pushBox(h.x, h.y, h.z, 0.24, 1.24, 1.24, nowSec * 6.0 + hi, nowSec * 4.5, 1.0, 0.86, 0.18, MAT_UNLIT);
         }
+      }
+
+      // 3c) Wave F: Rolling Bowling Shopping Carts & Decoupled Tumbling Empty Carts!
+      for (let ci = 0; ci < rollingCarts.length; ci++) {
+        const c = rollingCarts[ci];
+        const fadeScale = c.life < 0.55 ? Math.max(0.15, c.life / 0.55) : 1.0;
+        drawShoppingCart(c.x, c.y, c.z, c.yaw, c.rollTilt, c.wheelSpin, c.hasGroceries, c.isTumble ? 0 : 0.75, fadeScale);
+      }
+
+      // 3d) Wave F: Temporary Sizzling Golden-Amber Fryer Grease Pools (3.0u, 5.5s, bubbling + clean shrink fade!)
+      for (let gi = 0; gi < greasePools.length; gi++) {
+        const gp = greasePools[gi];
+        const age = Math.max(0, gp.maxLife - gp.life);
+        const shrink = gp.life < 0.90
+          ? Math.max(0.08, gp.life / 0.90)
+          : (age < 0.18 ? Math.max(0.45, 0.45 + 0.55 * (age / 0.18)) : 1.0);
+        const r = gp.rad * shrink;
+        const gy = gp.y + 0.085;
+        // Glossy golden-amber oil pool (uses MAT_WET_BLOOD glossy wet specular!) + translucent sizzling rim
+        pushSphere(gp.x, gy, gp.z, r * 1.96, 0.055, r * 1.96, gp.rot, 0, 0.94, 0.58, 0.06, MAT_WET_BLOOD);
+        pushSphere(gp.x, gy + 0.014, gp.z, r * 1.48, 0.048, r * 1.48, gp.rot + 0.5, 0, 1.0, 0.78, 0.14, MAT_WET_BLOOD);
+        pushSphere(gp.x, gy + 0.022, gp.z, r * 2.08, 0.030, r * 2.08, gp.rot, 0, 1.0, 0.74, 0.14, -(0.38 * shrink));
+        // Animated bubbling golden-amber grease bubbles popping across the puddle!
+        for (let bi = 0; bi < 5; bi++) {
+          const ba = gp.rot + bi * 1.256 + nowSec * 0.45;
+          const bd = r * (0.28 + 0.46 * ((bi * 37) % 10) / 10);
+          const bPop = Math.max(0, Math.sin(nowSec * 7.5 + bi * 1.9 + gi));
+          if (bPop > 0.12) {
+            const bSz = (0.16 + 0.18 * bPop) * shrink;
+            pushSphere(gp.x + Math.cos(ba) * bd, gy + 0.08 + bPop * 0.12, gp.z + Math.sin(ba) * bd, bSz, bSz * 0.85, bSz, 0, 0, 1.0, 0.86, 0.24, MAT_UNLIT);
+          }
+        }
+      }
+
+      // 3e) Wave F: Active Golden Flash-Sale Register Crate + 18u Soft Vertical Spotlight Pillar + Spinning "75% OFF" Price Tag!
+      if (mallEvents.activeFlashSale) {
+        const fs = mallEvents.activeFlashSale;
+        const hover = Math.sin(nowSec * 3.8) * 0.14;
+        const pulse = 0.80 + 0.20 * Math.sin(nowSec * 6.5);
+        // Ground pulsing golden-magenta ring
+        pushSphere(fs.x, fs.y + 0.055, fs.z, 3.8 * pulse, 0.03, 3.8 * pulse, nowSec * 0.8, 0, 1.0, 0.84, 0.16, -0.38);
+        pushSphere(fs.x, fs.y + 0.065, fs.z, 2.5, 0.03, 2.5, -nowSec * 1.2, 0, 0.98, 0.24, 0.62, -0.42);
+        // 18u tall soft vertical golden spotlight pillar visible down long mall corridors!
+        const bH = FLASH_SALE_CONFIG.beaconHeight;
+        pushCylinder(fs.x, fs.y + bH * 0.5, fs.z, 2.4 * pulse, bH, 2.4 * pulse, nowSec * 0.5, 0, 1.0, 0.86, 0.24, -0.20);
+        pushCylinder(fs.x, fs.y + bH * 0.5, fs.z, 1.05, bH, 1.05, -nowSec * 0.9, 0, 1.0, 0.94, 0.58, -0.32);
+        // Glossy Golden & Magenta Checkout Register Crate
+        const ry = nowSec * 1.25;
+        pushBevelBox(fs.x, fs.y + 0.62 + hover, fs.z, 1.56, 0.96, 1.26, ry, 0, 1.0, 0.82, 0.16, MAT_METAL);
+        pushBevelBox(fs.x, fs.y + 0.62 + hover, fs.z, 1.62, 0.24, 1.32, ry, 0, 0.96, 0.20, 0.58, MAT_TOON);
+        pushBevelBox(fs.x, fs.y + 1.18 + hover, fs.z, 1.22, 0.44, 0.92, ry, 0, 1.0, 0.88, 0.26, MAT_METAL);
+        pushBevelBox(fs.x, fs.y + 1.48 + hover, fs.z, 0.64, 0.22, 0.22, ry, 0, 0.14, 0.14, 0.20, MAT_TOON);
+        pushBevelBox(fs.x, fs.y + 1.48 + hover, fs.z, 0.54, 0.14, 0.25, ry, 0, 0.36, 1.0, 0.52, MAT_UNLIT);
+        // Floating spinning chunky "75% OFF" Price-Tag Sign above the register!
+        const tagY = fs.y + 3.25 + Math.sin(nowSec * 3.0) * 0.22;
+        const tagYaw = nowSec * 1.9;
+        pushBevelBox(fs.x, tagY, fs.z, 1.95, 1.08, 0.16, tagYaw, 0.14, 0.98, 0.18, 0.52, MAT_UNLIT);
+        pushBevelBox(fs.x, tagY, fs.z, 2.08, 1.20, 0.10, tagYaw, 0.14, 1.0, 0.86, 0.16, MAT_UNLIT);
+        pushSphere(fs.x + Math.cos(tagYaw) * 0.72, tagY + 0.36, fs.z - Math.sin(tagYaw) * 0.72, 0.20, 0.20, 0.20, tagYaw, 0, 1.0, 0.98, 0.90, MAT_UNLIT);
       }
 
       // 4) Store Chests (1F), 2F Overlook Kiosk Chests, and Golden Boss Crates!
@@ -20747,6 +22036,31 @@
         }
       }
 
+      // Wave F: Active Golden Flash-Sale Register Crate Floating Comic "75% OFF" Sign & Prompt!
+      if (mallEvents.activeFlashSale) {
+        const fs = mallEvents.activeFlashSale;
+        const distFs = Math.hypot(fs.x - run.x, fs.z - run.z);
+        if (distFs < 78) {
+          const pt = projectToScreen(fs.x, fs.y + 4.35, fs.z);
+          if (pt) {
+            const secs = Math.max(0, Math.ceil(fs.timeLeft));
+            const nearFs = distFs <= FLASH_SALE_CONFIG.interactRange;
+            const label = nearFs
+              ? `🏷️ 75% OFF · [F] OPEN FLASH SALE! (${secs}s)`
+              : `🏷️ 75% OFF · ${fs.storeName.toUpperCase()} (${secs}s)`;
+            fxCtx.font = '900 12px system-ui, sans-serif';
+            const tw = fxCtx.measureText(label).width + 20;
+            fxCtx.fillStyle = nearFs ? 'rgba(255, 207, 51, 0.96)' : 'rgba(28, 16, 36, 0.92)';
+            fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 14, tw, 22);
+            fxCtx.strokeStyle = nearFs ? '#14121d' : '#ffcf33';
+            fxCtx.lineWidth = 2.2;
+            fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 14, tw, 22);
+            fxCtx.fillStyle = nearFs ? '#14121d' : '#ffcf33';
+            fxCtx.fillText(label, pt[0], pt[1] + 1);
+          }
+        }
+      }
+
       // Dedicated Food Court Zone Floating Headers ("FOOD COURT — HEALING ONLY (X LEFT)")
       fxCtx.font = '900 12px system-ui, sans-serif';
       for (const fc of mall.foodCourts) {
@@ -21151,9 +22465,35 @@
       }
     }
 
+    const fsPromptWrap = document.getElementById('flashSalePromptWrap');
+    const fsPromptBtn = document.getElementById('btnFlashSaleInteract');
+    const showFlashSalePrompt = !showRevivePrompt && gameState === 'playing' && !!mallEvents.activeFlashSale && (
+      (!run.p1Downed && mallEvents.nearbyFlashSale) || (coopEnabled && mallEvents.p2NearbyFlashSale)
+    );
+    if (fsPromptWrap && fsPromptBtn) {
+      if (showFlashSalePrompt) {
+        fsPromptWrap.classList.remove('hidden');
+        const keyTxt = (!run.p1Downed && mallEvents.nearbyFlashSale) ? '[F]' : '[H]';
+        fsPromptBtn.textContent = `🏷️ ${keyTxt} OPEN FLASH SALE`;
+      } else {
+        fsPromptWrap.classList.add('hidden');
+      }
+    }
+
+    const fsPill = document.getElementById('hudFlashSalePill');
+    if (fsPill) {
+      if (gameState === 'playing' && mallEvents.activeFlashSale) {
+        fsPill.classList.remove('hidden');
+        const secsLeft = Math.max(0, Math.ceil(mallEvents.activeFlashSale.timeLeft));
+        fsPill.textContent = `🏷️ FLASH SALE · ${secsLeft}s`;
+      } else {
+        fsPill.classList.add('hidden');
+      }
+    }
+
     const segPromptWrap = document.getElementById('segwayPromptWrap');
     const segPromptBtn = document.getElementById('btnSegwayInteract');
-    const showRidePrompt = !showRevivePrompt && gameState === 'playing' && !run.p1Downed && !showExitPrompt && !run.mountedSegway && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0;
+    const showRidePrompt = !showRevivePrompt && !showFlashSalePrompt && gameState === 'playing' && !run.p1Downed && !showExitPrompt && !run.mountedSegway && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0;
     if (segPromptWrap && segPromptBtn) {
       if (showRidePrompt) {
         segPromptWrap.classList.remove('hidden');
@@ -21166,7 +22506,7 @@
     const promptWrap = document.getElementById('breachPromptWrap');
     const promptBtn = document.getElementById('btnBreachDoor');
     if (promptWrap && promptBtn) {
-      if (!showRevivePrompt && gameState === 'playing' && !run.p1Downed && run.nearbyDoor && !run.nearbyDoor.breached && !showRidePrompt && !showExitPrompt) {
+      if (!showRevivePrompt && !showFlashSalePrompt && gameState === 'playing' && !run.p1Downed && run.nearbyDoor && !run.nearbyDoor.breached && !showRidePrompt && !showExitPrompt) {
         promptWrap.classList.remove('hidden');
         promptBtn.textContent = '[F] BREACH';
       } else {
@@ -21466,6 +22806,45 @@
       }
       mapCtx.restore();
       if (p2Pos.clamped) drawRimChevron(p2Pos.x, p2Pos.y, p2Pos.ang, p2.downed ? '#ff4757' : '#25ccf7');
+    }
+
+    // SIGNAL 3c: ACTIVE FLASH-SALE EVENT (pulsing gold diamond/starburst tag, rim-clamped when off-range — still NO regular zombies!)
+    if (mallEvents.activeFlashSale) {
+      const fs = mallEvents.activeFlashSale;
+      const pulse = 0.65 + 0.35 * Math.sin(radarNow * 7.5);
+      const pos = clampToRim(fs.x, fs.z, 12);
+      const rOut = 6.2 + pulse * 1.8;
+      const rIn = rOut * 0.48;
+      mapCtx.save();
+      // Pulsing golden halo ring
+      mapCtx.strokeStyle = 'rgba(255, 207, 51, 0.72)';
+      mapCtx.lineWidth = 2.0;
+      mapCtx.beginPath();
+      mapCtx.arc(pos.x, pos.y, rOut + 2.4, 0, Math.PI * 2);
+      mapCtx.stroke();
+      // 8-point gold starburst / diamond badge
+      mapCtx.fillStyle = '#ffcf33';
+      mapCtx.strokeStyle = '#14121d';
+      mapCtx.lineWidth = 1.6;
+      mapCtx.beginPath();
+      for (let sp = 0; sp < 8; sp++) {
+        const ang = (sp / 8) * Math.PI * 2 - Math.PI * 0.5;
+        const rad = (sp % 2 === 0) ? rOut : rIn;
+        const sx = pos.x + Math.cos(ang) * rad;
+        const sy = pos.y + Math.sin(ang) * rad;
+        if (sp === 0) mapCtx.moveTo(sx, sy);
+        else mapCtx.lineTo(sx, sy);
+      }
+      mapCtx.closePath();
+      mapCtx.fill();
+      mapCtx.stroke();
+      // Inner magenta sale-tag core dot
+      mapCtx.fillStyle = '#ff2d87';
+      mapCtx.beginPath();
+      mapCtx.arc(pos.x, pos.y, 2.2, 0, Math.PI * 2);
+      mapCtx.fill();
+      mapCtx.restore();
+      if (pos.clamped) drawRimChevron(pos.x, pos.y, pos.ang, '#ffcf33');
     }
 
     // SIGNAL 4: CENTERED PLAYER DIRECTIONAL ARROW (pointing along look/aim direction!)
@@ -22228,6 +23607,8 @@
     if (sp) sp.classList.add('hidden');
     const ep = document.getElementById('exitPromptWrap');
     if (ep) ep.classList.add('hidden');
+    const fsw = document.getElementById('flashSalePromptWrap');
+    if (fsw) fsw.classList.add('hidden');
     syncPauseToggles();
     const po = document.getElementById('pauseOverlay');
     if (po) po.classList.remove('hidden');
@@ -22315,6 +23696,12 @@
   if (btnStageExitEl) {
     btnStageExitEl.onclick = () => {
       if (gameState === 'playing') handleInteractF();
+    };
+  }
+  const btnFlashSaleEl = document.getElementById('btnFlashSaleInteract');
+  if (btnFlashSaleEl) {
+    btnFlashSaleEl.onclick = () => {
+      if (gameState === 'playing') openActiveFlashSaleEvent(run);
     };
   }
   const btnCoopToggleEl = document.getElementById('btnCoopToggle');
@@ -23413,11 +24800,86 @@
     return Object.assign({}, res, { coopState: debugGetCoopState() });
   }
 
+  function debugGetMallEventsState() {
+    const fs = mallEvents.activeFlashSale;
+    return {
+      activeFlashSale: !!fs,
+      flashSaleStoreName: fs ? fs.storeName : null,
+      flashSaleTimeLeft: fs ? +Math.max(0, fs.timeLeft).toFixed(2) : 0,
+      flashSalesCompleted: mallEvents.flashSalesCompleted || 0,
+      flashSaleInFoodCourt: fs ? !isPositionStrictlyOutsideFoodCourt(fs.x, fs.y || 0, fs.z) : false,
+      flashSalePos: fs ? [+fs.x.toFixed(2), +(fs.y || 0).toFixed(2), +fs.z.toFixed(2)] : null,
+      paBannerActive: mallEvents.paBannerTimer > 0,
+      paBannerText: mallEvents.paBannerText || '',
+      activeElites: countActiveElites(),
+      activeGreasePools: greasePools.length,
+      activeRollingCarts: rollingCarts.length
+    };
+  }
+
+  function debugSpawnElite(type = 'cart_pusher', distAhead = 7.0) {
+    if (!run) startRun();
+    const kind = normalizeEliteKind(type);
+    const fy = Number.isFinite(run.facingYaw) ? run.facingYaw : 0;
+    const d = Number.isFinite(Number(distAhead)) ? Number(distAhead) : 7.0;
+    const rawX = run.x + Math.sin(fy) * d;
+    const rawZ = run.z + Math.cos(fy) * d;
+    const [sx, sz] = mall.resolveWalls(rawX, rawZ, run.y, 0.78, null, false, 'zombie');
+    const mins = (run.elapsed || 0) / 60;
+    const z = spawnZombie(mins, false, null, kind, [sx, sz, run.y]);
+    z.facingYaw = Math.atan2(run.x - z.x, run.z - z.z);
+    return {
+      kind: z.kind,
+      x: +z.x.toFixed(2),
+      y: +z.y.toFixed(2),
+      z: +z.z.toFixed(2),
+      hp: Math.round(z.hp),
+      maxHp: Math.round(z.maxHp),
+      spd: z.spd,
+      scale: z.scale,
+      shieldIntact: !!z.shieldIntact,
+      hasCart: !!z.hasCart,
+      activeElites: countActiveElites()
+    };
+  }
+
+  function debugTriggerFlashSale() {
+    if (!run) startRun();
+    return triggerFlashSaleEvent({ force: true });
+  }
+
+  function debugOpenActiveFlashSale() {
+    if (!run) startRun();
+    let fs = mallEvents.activeFlashSale;
+    if (!fs) {
+      triggerFlashSaleEvent({ force: true });
+      fs = mallEvents.activeFlashSale;
+    }
+    if (!fs) return { opened: false, reason: 'failed_to_spawn_flash_sale' };
+    const [tx, tz] = mall.resolveWalls(fs.x + 1.4, fs.z + 1.4, fs.y || 0, 0.55, null, false, 'player');
+    run.x = tx;
+    run.y = fs.y || 0;
+    run.z = tz;
+    run.lastValidX = tx;
+    run.lastValidZ = tz;
+    return openActiveFlashSaleEvent(run, { ignoreDist: true });
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
     mall,
     getRun: () => run,
+    getMallEventsState: debugGetMallEventsState,
+    spawnElite: debugSpawnElite,
+    triggerFlashSale: debugTriggerFlashSale,
+    openActiveFlashSale: debugOpenActiveFlashSale,
+    getGreasePools: () => greasePools,
+    getRollingCarts: () => rollingCarts,
+    spawnGreasePool,
+    spawnRollingCart,
+    MALL_ELITES_CONFIG,
+    FLASH_SALE_CONFIG,
     getCoopState: debugGetCoopState,
     setCoopEnabled,
     downPlayer: debugDownPlayer,

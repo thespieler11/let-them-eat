@@ -1006,6 +1006,57 @@ namespace LetThemEat.Data
         public float PlayerSeparation;
     }
 
+    /// <summary>
+    /// Spec 031 Romero-paced Mall Elite Zombie archetypes alongside Normal, Mastermind, and Boss.
+    /// </summary>
+    public enum ZombieArchetype
+    {
+        Normal = 0,
+        CartPusher = 1,
+        FryerBrute = 2,
+        RiotCop = 3,
+        Mastermind = 4,
+        Boss = 5
+    }
+
+    /// <summary>
+    /// Damage source flags for Spec 031 directional shield mitigation & shield-breaker counterplay.
+    /// </summary>
+    [Flags]
+    public enum ZombieDamageFlags
+    {
+        None = 0,
+        Bullet = 1 << 0,
+        Explosive = 1 << 1,
+        Flame = 1 << 2,
+        Melee = 1 << 3,
+        PistolPP = 1 << 4,
+        ShieldBreaker = Explosive | Flame | Melee | PistolPP
+    }
+
+    public struct ActiveElitesDebugCounts
+    {
+        public int CartPusher;
+        public int FryerBrute;
+        public int RiotCop;
+        public int Total;
+    }
+
+    /// <summary>
+    /// Spec 031 Mall Elite Zombie & Dynamic PA Flash-Sale debug parity struct.
+    /// </summary>
+    public struct MallEventsDebugState
+    {
+        public bool ActiveFlashSale;
+        public string FlashSaleStoreName;
+        public float FlashSaleTimeLeft;
+        public int FlashSalesCompleted;
+        public bool FlashSaleInFoodCourt;
+        public ActiveElitesDebugCounts ActiveElites;
+        public int ActiveGreasePools;
+        public int ActiveRollingCarts;
+    }
+
     [Serializable]
     public struct RunBucksBreakdown
     {

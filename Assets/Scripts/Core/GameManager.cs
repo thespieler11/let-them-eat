@@ -69,6 +69,7 @@ namespace LetThemEat.Core
         public LootManager Loot { get; private set; }
         public SegwayManager Segways { get; private set; }
         public SecurityRoomLobby Lobby { get; private set; }
+        public MallEventManager MallEvents { get; private set; }
 
         // Local 2-Player Couch Co-op State (Spec 030 — Solo mode 100% untouched when CoopEnabled == false!)
         public const float CoopChoiceTimerSec = 30f;
@@ -159,6 +160,7 @@ namespace LetThemEat.Core
         private float _lastDraftLuckBonus;
         private bool _lastDraftIsCrate;
         private bool _lastDraftIsBossCrate;
+        private bool _lastDraftIsFlashSale;
         private int _lastBrokenWindowCount;
 
         public Rarity GetWeaponDisplayRarity(WeaponId id)
@@ -267,7 +269,7 @@ namespace LetThemEat.Core
 
         public void WireSystems(Camera cam, MallGenerator mall, PlayerController player,
             HordeManager horde, WeaponSystem weapons, LootManager loot, SegwayManager segways = null,
-            SecurityRoomLobby lobby = null)
+            SecurityRoomLobby lobby = null, MallEventManager mallEvents = null)
         {
             _mainCam = cam;
             Database = GameDatabase.EnsureLoaded();
@@ -283,6 +285,7 @@ namespace LetThemEat.Core
             Loot = loot;
             Segways = segways != null ? segways : new GameObject("SegwayManager").AddComponent<SegwayManager>();
             Lobby = lobby != null ? lobby : new GameObject("SecurityRoomLobby").AddComponent<SecurityRoomLobby>();
+            MallEvents = mallEvents != null ? mallEvents : new GameObject("MallEventManager").AddComponent<MallEventManager>();
             Meta = new MetaProgression();
             Meta.Load();
             _lastObservedMallBucks = Meta.MallBucks;
@@ -322,6 +325,14 @@ namespace LetThemEat.Core
                     SetShiftChallengeProgress("kill_2500_total", Meta.TotalKills);
                 }
             };
+            Horde.OnEliteKilled += (pos, archetype, extraCoins) =>
+            {
+                if (extraCoins > 0)
+                {
+                    Loot.SpawnEliteXpCoinBurst(pos, extraCoins, 10);
+                }
+            };
+            MallEvents.OnFlashSaleClaimed += HandleFlashSaleClaimed;
             Horde.OnFloor2Splat += pos =>
             {
                 if (Stats != null) Stats.Floor2Splats++;
@@ -494,6 +505,7 @@ namespace LetThemEat.Core
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
             Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
+            MallEvents?.Initialize(Mall, Player, Horde, Stats, Meta, resetCompletedCounter: true);
             Lobby?.AttachToMall(Mall);
             _liveMallReady = true;
         }
@@ -736,6 +748,7 @@ namespace LetThemEat.Core
                     yaw: Lobby != null ? Lobby.P2Yaw : handoffYaw,
                     preserveHp: false);
                 Weapons.Initialize(Player, Stats, Horde, Mall, Database);
+                MallEvents?.Initialize(Mall, Player, Horde, Stats, Meta, resetCompletedCounter: true);
                 WireCoopPartnerToSystems();
                 Horde.SyncToElapsedTime(0f);
                 ApplyCharacterRunModifiers();
@@ -772,6 +785,7 @@ namespace LetThemEat.Core
             Weapons.Initialize(Player, Stats, Horde, Mall, Database);
             Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
+            MallEvents?.Initialize(Mall, Player, Horde, Stats, Meta, resetCompletedCounter: true);
             SetupCoopPartnerForRun(
                 spawnPos: Player.transform.position + Vector3.right * 1.65f,
                 yaw: Player.FacingYaw,
@@ -867,6 +881,7 @@ namespace LetThemEat.Core
             // CRITICAL Spec 021 §4: spawn ONLY remaining un-eaten meals (NEVER respawn consumed meals across stages!)
             Loot.Initialize(Mall, Player, Stats, Stats.FoodMealsRemaining);
             Segways?.Initialize(Mall, Player, Horde, Database);
+            MallEvents?.Initialize(Mall, Player, Horde, Stats, Meta, resetCompletedCounter: false);
             SetupCoopPartnerForRun(
                 spawnPos: Player.transform.position + Vector3.right * 1.65f,
                 yaw: Player.FacingYaw,
@@ -1385,6 +1400,7 @@ namespace LetThemEat.Core
                 Weapons?.Initialize(Player, Stats, Horde, Mall, Database);
                 Loot?.Initialize(Mall, Player, Stats, Stats != null ? Stats.FoodMealsRemaining : -1);
                 Segways?.Initialize(Mall, Player, Horde, Database);
+                MallEvents?.Initialize(Mall, Player, Horde, Stats, Meta, resetCompletedCounter: false);
                 if (Player != null)
                 {
                     SetupCoopPartnerForRun(Player.transform.position + Vector3.right * 1.65f, Player.FacingYaw, preserveHp: true);
@@ -1784,6 +1800,7 @@ namespace LetThemEat.Core
             Weapons?.SetCoopPartner(activePartner);
             Horde?.SetCoopPartner(activePartner);
             Loot?.SetCoopPartner(activePartner);
+            MallEvents?.SetCoopPartner(activePartner);
         }
 
         private void SetupCoopPartnerForRun(Vector3 spawnPos, float yaw, bool preserveHp)
@@ -2058,6 +2075,41 @@ namespace LetThemEat.Core
         public bool DebugReviveDownedPlayer()
         {
             return TryReviveDownedPlayer(requireProximity: false);
+        }
+
+        // --- Spec 031 Mall Elite Archetypes & Dynamic PA Flash-Sale Debug Parity Helpers ---
+        public MallEventsDebugState DebugGetMallEventsState()
+        {
+            if (MallEvents != null)
+            {
+                return MallEvents.BuildDebugState();
+            }
+            return new MallEventsDebugState
+            {
+                ActiveFlashSale = false,
+                FlashSaleStoreName = "",
+                FlashSaleTimeLeft = 0f,
+                FlashSalesCompleted = 0,
+                FlashSaleInFoodCourt = false,
+                ActiveElites = Horde != null ? Horde.GetActiveElitesCounts() : default,
+                ActiveGreasePools = Horde != null ? Horde.ActiveGreasePoolsCount : 0,
+                ActiveRollingCarts = Horde != null ? Horde.ActiveRollingCartsCount : 0
+            };
+        }
+
+        public int DebugSpawnElite(string type)
+        {
+            return Horde != null ? Horde.DebugSpawnElite(type) : -1;
+        }
+
+        public bool DebugTriggerFlashSale()
+        {
+            return MallEvents != null && MallEvents.TriggerFlashSale(forceDebug: true);
+        }
+
+        public bool DebugOpenActiveFlashSale()
+        {
+            return MallEvents != null && MallEvents.OpenActiveFlashSale();
         }
 
         public SegwayDynamicsDebugState DebugGetSegwayDynamics()
@@ -2581,6 +2633,7 @@ namespace LetThemEat.Core
                 }
             }
 
+            MallEvents?.Tick(dt, ref interactConsumed);
             Horde.Tick(dt, interactConsumed);
             Weapons.Tick(dt);
             if (Mall != null)
@@ -2765,7 +2818,37 @@ namespace LetThemEat.Core
             _lastDraftLuckBonus = Stats.Luck;
             _lastDraftIsCrate = false;
             _lastDraftIsBossCrate = false;
-            BuildSlotAwareDraft(_lastDraftLuckBonus, isCrate: false, isBossCrate: false);
+            _lastDraftIsFlashSale = false;
+            BuildSlotAwareDraft(_lastDraftLuckBonus, isCrate: false, isBossCrate: false, isFlashSale: false);
+        }
+
+        private void HandleFlashSaleClaimed(string storeName, int mallBucksJackpot)
+        {
+            if (Stats != null)
+            {
+                Stats.ChestsOpened++;
+                Stats.MallBucksEarned += mallBucksJackpot;
+            }
+            _runBucks.StageBonusBucks += mallBucksJackpot;
+            SyncRunBucksTotal();
+            ObserveWalletChange();
+            OpenFlashSaleDraft(storeName, mallBucksJackpot);
+        }
+
+        private void OpenFlashSaleDraft(string storeName, int mallBucksJackpot)
+        {
+            State = GameState.Drafting;
+            BanishModeActive = false;
+            CoopDraftTimeRemaining = CoopEnabled ? CoopChoiceTimerSec : 0f;
+            UnlockCursor();
+            string label = string.IsNullOrEmpty(storeName) ? "MALL" : storeName.ToUpperInvariant();
+            DraftHeader = $"FLASH SALE ({label}) — HIGH-RARITY DRAFT! (+${mallBucksJackpot})";
+            float luckBoost = Stats.Luck + 0.60f;
+            _lastDraftLuckBonus = luckBoost;
+            _lastDraftIsCrate = true;
+            _lastDraftIsBossCrate = false;
+            _lastDraftIsFlashSale = true;
+            BuildSlotAwareDraft(luckBoost, isCrate: true, isBossCrate: false, isFlashSale: true);
         }
 
         private void HandleCrateCollected(LootCrate crate)
@@ -2804,7 +2887,8 @@ namespace LetThemEat.Core
             _lastDraftLuckBonus = luckBoost;
             _lastDraftIsCrate = true;
             _lastDraftIsBossCrate = crate.IsBossCrate;
-            BuildSlotAwareDraft(luckBoost, isCrate: true, isBossCrate: crate.IsBossCrate);
+            _lastDraftIsFlashSale = false;
+            BuildSlotAwareDraft(luckBoost, isCrate: true, isBossCrate: crate.IsBossCrate, isFlashSale: false);
         }
 
         public bool CanBanishChoice(int index)
@@ -2851,7 +2935,7 @@ namespace LetThemEat.Core
             if (State != GameState.Drafting || Stats == null || Stats.RerollsLeft <= 0) return false;
             Stats.RerollsLeft--;
             BanishModeActive = false;
-            BuildSlotAwareDraft(_lastDraftLuckBonus, _lastDraftIsCrate, _lastDraftIsBossCrate);
+            BuildSlotAwareDraft(_lastDraftLuckBonus, _lastDraftIsCrate, _lastDraftIsBossCrate, _lastDraftIsFlashSale);
             AudioSynth.Instance?.PlayCoinClink();
             ShowControlToast($"DRAFT REROLLED! ({Stats.RerollsLeft} LEFT)", new Color(0.28f, 0.94f, 1.00f), 1.8f);
             return true;
@@ -2878,7 +2962,7 @@ namespace LetThemEat.Core
             BanishModeActive = false;
             AudioSynth.Instance?.PlayClang();
             ShowControlToast($"BANISHED {c.Title.ToUpper()} FOR THIS RUN!", new Color(1.00f, 0.38f, 0.30f), 2.2f);
-            BuildSlotAwareDraft(_lastDraftLuckBonus, _lastDraftIsCrate, _lastDraftIsBossCrate);
+            BuildSlotAwareDraft(_lastDraftLuckBonus, _lastDraftIsCrate, _lastDraftIsBossCrate, _lastDraftIsFlashSale);
             return true;
         }
 
@@ -2890,10 +2974,15 @@ namespace LetThemEat.Core
         /// - NEVER offers unowned items at 4/4 items (and never offers evolved HackJob items as unowned base drops).
         /// - If the player has 0 weapons (e.g. just consumed their only weapon for HUNKY SUIT/NanoTech/God's Gift/Guns Goro),
         ///   guarantees a weapon offer so they can re-arm immediately.
+        /// - When isFlashSale is true (Spec 031), guarantees minimum Good (Blue) rarity with boosted Nice & Oh wow. odds!
         /// </summary>
-        private void BuildSlotAwareDraft(float luckBonus, bool isCrate, bool isBossCrate)
+        private void BuildSlotAwareDraft(float luckBonus, bool isCrate, bool isBossCrate, bool isFlashSale = false)
         {
             ActiveChoices.Clear();
+
+            Rarity RollCardRarity() => isFlashSale
+                ? Database.RollHighRarity(luckBonus)
+                : Database.RollRarity(luckBonus);
 
             var usedWeapons = new HashSet<WeaponId>();
             var usedItems = new HashSet<ItemId>();
@@ -2933,7 +3022,7 @@ namespace LetThemEat.Core
                 {
                     var pick = allW[UnityEngine.Random.Range(0, allW.Count)];
                     usedWeapons.Add(pick.id);
-                    ActiveChoices.Add(MakeNewWeaponCard(pick, Database.RollRarity(luckBonus), isCrate));
+                    ActiveChoices.Add(MakeNewWeaponCard(pick, RollCardRarity(), isCrate));
                 }
             }
 
@@ -2952,7 +3041,7 @@ namespace LetThemEat.Core
                 int cursor = 0;
                 while (ActiveChoices.Count < 3)
                 {
-                    Rarity rar = Database.RollRarity(luckBonus);
+                    Rarity rar = RollCardRarity();
                     if (cursor < upgradePool.Count)
                     {
                         var pick = upgradePool[cursor++];
@@ -2983,7 +3072,7 @@ namespace LetThemEat.Core
             bool offeredCatalyst = false;
             while (ActiveChoices.Count < 3)
             {
-                Rarity rar = Database.RollRarity(luckBonus);
+                Rarity rar = RollCardRarity();
 
                 // On crates (high chance) or level-ups (moderate chance), surface a needed HackJob catalyst if an item slot is open!
                 if (!offeredCatalyst && canAddItem && UnityEngine.Random.value < (isCrate ? 0.60f : 0.28f))
