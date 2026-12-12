@@ -910,6 +910,11 @@
 
       <div id="bannerBox" class="hidden px-4 py-1.5 comic-pill comic-halftone bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase text-center sticker-tilt-l"></div>
 
+      <!-- Wave K: Crisp Non-Blocking Retro 90s Mall Jukebox Mini Toast -->
+      <div id="jukeboxToast" class="hidden pointer-events-none px-4 py-1.5 comic-pill bg-[#ff2e88] text-white font-black text-xs tracking-wide uppercase text-center sticker-tilt-r">
+        ♪ JUKEBOX: 90S MALL MUZAK
+      </div>
+
       <div id="unlockToast" class="hidden unlock-toast-pop comic-halftone-gold rounded-2xl text-[#14121d] px-4 py-2 text-center">
         <div id="unlockToastTag" class="text-[10px] font-black tracking-widest uppercase text-[#ff4757]">★ SHIFT UNLOCK ★</div>
         <div id="unlockToastTitle" class="text-sm font-black tracking-wide uppercase leading-tight">NEW UNLOCK!</div>
@@ -976,6 +981,11 @@
     <div id="revivePromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
       <button id="btnRevivePartner" class="comic-btn comic-halftone sticker-tilt-l cursor-pointer px-6 py-2.5 rounded-full bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">
         [F] REVIVE — 💵 120
+      </button>
+    </div>
+    <div id="jukeboxPromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
+      <button id="btnJukeboxInteract" class="comic-btn sticker-tilt-r cursor-pointer px-5 py-2 rounded-full bg-[#ff2e88] text-white font-black text-sm tracking-wide uppercase">
+        ♪ [F] JUKEBOX · SWITCH TRACK
       </button>
     </div>
 
@@ -2329,6 +2339,40 @@
     }
   ];
 
+  // Wave K (Spec 036 / T-039): Interactive Propane Grill Tanks, Playable Retro 90s Mall Jukebox & 8-Survivor Signature VFX
+  const PROPANE_TANK_CONFIG = {
+    hpThreshold: 35,
+    hissDurationSec: 0.35,
+    blastRadius: 7.5,
+    baseBlastDamage: 160,
+    chainDelaySec: 0.22,
+    selfNudgeRadius: 3.2,
+    selfNudgeMaxDmg: 10
+  };
+
+  const JUKEBOX_TRACKS = [
+    { index: 0, id: 'CLASSIC_MALL',   name: '90s Mall Muzak',        toast: '♪ JUKEBOX: 90S MALL MUZAK',        neonA: [1.0, 0.22, 0.66], neonB: [0.18, 0.94, 1.0] },
+    { index: 1, id: 'BLACK_FRIDAY',   name: 'Black Friday Bassline', toast: '♪ JUKEBOX: BLACK FRIDAY BASSLINE', neonA: [1.0, 0.28, 0.34], neonB: [1.0, 0.84, 0.16] },
+    { index: 2, id: 'FLOODED_MALL',   name: 'Flooded Synthwave',     toast: '♪ JUKEBOX: FLOODED SYNTHWAVE',     neonA: [0.18, 0.94, 1.0], neonB: [0.68, 0.30, 1.0] },
+    { index: 3, id: 'BACKROOMS_WING', name: 'Backrooms Industrial',  toast: '♪ JUKEBOX: BACKROOMS INDUSTRIAL',  neonA: [1.0, 0.86, 0.22], neonB: [1.0, 0.46, 0.12] }
+  ];
+
+  const SURVIVOR_VFX_CATALOG = [
+    { vfxId: 'chef_buck',    charId: 'buck', label: 'Golden Cleaver-Spark Glint',          accentCol: [1.0, 0.86, 0.22] },
+    { vfxId: 'sgt_slaw',     charId: 'slaw', label: 'Brass Shell Arcs & Olive Muzzle',     accentCol: [0.64, 0.78, 0.26] },
+    { vfxId: 'skater_tina',  charId: 'tina', label: 'Pastel-Teal Skate Speed Trails',      accentCol: [0.36, 0.96, 0.90] },
+    { vfxId: 'vex_sixer',    charId: 'vex',  label: 'Neon-Magenta Arcade Glitch Aura',     accentCol: [1.0, 0.18, 0.76] },
+    { vfxId: 'officer_paul', charId: 'paul', label: 'Red-Blue Flashing Segway Lightbar',   accentCol: [0.16, 0.56, 1.0] },
+    { vfxId: 'janitor_lou',  charId: 'lou',  label: 'Foamy Cyan-White Soapy Slide Splash', accentCol: [0.24, 0.92, 1.0] },
+    { vfxId: 'nyx_goth',     charId: 'nyx',  label: 'Violet-Cyan Crit Shock-Pulse Ring',   accentCol: [0.68, 0.24, 1.0] },
+    { vfxId: 'boomer_bob',   charId: 'bob',  label: 'Orange-Gold Double Blast Shock-Ring', accentCol: [1.0, 0.54, 0.12] }
+  ];
+
+  function getSurvivorVfxEntry(charId) {
+    const id = String(charId || 'buck');
+    return SURVIVOR_VFX_CATALOG.find(e => e.charId === id || e.vfxId === id) || SURVIVOR_VFX_CATALOG[0];
+  }
+
   // =========================================================================
   // 2b. KAYKIT CC0 3D MESHES, CARTOON PORTRAITS & MALL BUCKS META-PROGRESSION
   // =========================================================================
@@ -3566,12 +3610,64 @@
       this.tone(160, 118, 0.12, 'sawtooth', 0.09);
       setTimeout(() => this.tone(128, 92, 0.14, 'square', 0.085), 85);
     },
+    // Wave K: Pressurized Propane Tank Hiss + Deep Explosion Boom + Jukebox Chime & Playful Record-Scratch!
+    propaneHiss() {
+      if (this.muted || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const t0 = this.ctx.currentTime;
+        const dur = 0.34;
+        const len = Math.floor(this.ctx.sampleRate * dur);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = (Math.random() * 2 - 1);
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filt = this.ctx.createBiquadFilter();
+        filt.type = 'bandpass';
+        filt.frequency.setValueAtTime(2400, t0);
+        filt.frequency.exponentialRampToValueAtTime(5200, t0 + dur);
+        filt.Q.setValueAtTime(2.6, t0);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, t0);
+        gain.gain.linearRampToValueAtTime(0.16, t0 + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.015, t0 + dur);
+        src.connect(filt); filt.connect(gain); gain.connect(this.ctx.destination);
+        src.start(t0); src.stop(t0 + dur + 0.02);
+        // Rising pressurized valve warning whistle
+        this.tone(1180, 2450, 0.32, 'sine', 0.055);
+      } catch (_) {}
+    },
+    explosion() {
+      if (typeof this.boom === 'function') this.boom();
+      this.tone(128, 28, 0.42, 'sawtooth', 0.15);
+      this.tone(84, 22, 0.48, 'triangle', 0.16);
+      setTimeout(() => this.tone(240, 56, 0.24, 'square', 0.085), 35);
+    },
+    jukeboxChime() {
+      [523.25, 659.25, 783.99, 1046.5].forEach((f, i) => {
+        setTimeout(() => this.tone(f, f * 1.02, 0.12, 'triangle', 0.072), i * 44);
+      });
+    },
+    recordScratch() {
+      // Playful quick vinyl record-scratch pitch whip!
+      this.tone(860, 210, 0.055, 'sawtooth', 0.095);
+      setTimeout(() => this.tone(240, 1120, 0.065, 'sawtooth', 0.090), 52);
+      setTimeout(() => this.tone(980, 320, 0.050, 'square', 0.070), 112);
+    },
     // 4-Biome Adaptive Procedural Web Audio Soundtrack (100% Web Audio API, zero external audio files!)
     currentBiomeTrack: 'CLASSIC_MALL',
+    jukeboxTrackOverride: null,
     hum60Osc: null,
     hum60HarmOsc: null,
     hum60Gain: null,
     getActiveBiomeTrack() {
+      if (this.jukeboxTrackOverride !== null && this.jukeboxTrackOverride !== undefined) {
+        const jt = JUKEBOX_TRACKS[this.jukeboxTrackOverride % JUKEBOX_TRACKS.length];
+        if (jt) {
+          this.currentBiomeTrack = jt.id;
+          return jt.id;
+        }
+      }
       let track = 'CLASSIC_MALL';
       if (typeof mall !== 'undefined' && mall && mall.biome) {
         track = mall.biome.biomeName || mall.biome.id || 'CLASSIC_MALL';
@@ -4157,6 +4253,10 @@
       this.vendingNooks = [];// Branching dead-end service / vending alcoves
       this.vendingMachines = []; // Interactive concourse & nook vending machines (spark, rattle, dispense bouncing soda cans!)
       this.glassDisplayCases = []; // Breakable glass display vitrines inside kiosks & jewelry/toy/armory stores!
+      this.propaneTanks = []; // Wave K: 4-6 interactive explosive red propane grill tanks per stage!
+      this.jukebox = null;    // Wave K: 1 playable retro 90s mall jukebox in Grand Court promenade lounge!
+      this.exteriorCarsCount = 0;       // Wave K: sculpted 90s cars/station wagons/cruisers outside 4 glass doors
+      this.exteriorLightPolesCount = 0; // Wave K: tall dual-arm parking-lot light poles outside 4 glass doors
       this.destructibleFernSpawns = 0;
       this.corridorRects = []; // { minX, maxX, minZ, maxZ, axis } for minimap & planters
       this.walkableZones = []; // { minX, maxX, minZ, maxZ } | { isCircle, cx, cz, r } | { isOBB, cx, cz, cosA, sinA, halfU, halfV }
@@ -4412,6 +4512,121 @@
       return vm;
     }
 
+    addPropaneTank(x, y, z, label = 'PROPANE GRILL TANK') {
+      if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+      if (this.propaneTanks.length >= 6) return null;
+      if (!this.isInsidePlayableMall(x, z, y, 0.75, false)) return null;
+      // Never block any of the 4 exterior doors, PATROL doorway, or Stage Exit bulkhead!
+      for (let i = 0; i < this.glassDoors.length; i++) {
+        const d = this.glassDoors[i];
+        if (Math.hypot(x - d.x, z - d.z) < 12.0) return null;
+      }
+      if (this.controlRoom && Math.hypot(x - this.controlRoom.doorX, z - this.controlRoom.frontZ) < 6.5) return null;
+      if (this.stageExitDoor && Math.hypot(x - this.stageExitDoor.x, z - this.stageExitDoor.z) < 6.5) return null;
+      if (this.jukebox && Math.abs(y - this.jukebox.y) < 2.2 && Math.hypot(x - this.jukebox.x, z - this.jukebox.z) < 3.6) return null;
+      // Ensure clean spacing from solid walls & other tanks
+      for (let i = 0; i < this.walls.length; i++) {
+        const w = this.walls[i];
+        if (w.disabled || w.isPlayerThreshold) continue;
+        if (y + 1.5 <= w.minY || y + 0.1 >= w.maxY) continue;
+        const nx = Math.max(w.minX, Math.min(x, w.maxX));
+        const nz = Math.max(w.minZ, Math.min(z, w.maxZ));
+        if ((x - nx) * (x - nx) + (z - nz) * (z - nz) < 0.72 * 0.72) return null;
+      }
+      for (let i = 0; i < this.propaneTanks.length; i++) {
+        const t = this.propaneTanks[i];
+        if (Math.abs(t.y - y) < 2.0 && Math.hypot(x - t.x, z - t.z) < 2.2) return null;
+      }
+      const wallRef = {
+        minX: x - 0.48, maxX: x + 0.48,
+        minZ: z - 0.48, maxZ: z + 0.48,
+        minY: y, maxY: y + 1.62,
+        col: [0.90, 0.14, 0.16],
+        floor: y >= FLOOR2_THRESH ? 2 : 1,
+        isPropaneTank: true,
+        isLowObstacle: true,
+        disabled: false
+      };
+      this.walls.push(wallRef);
+      const tank = {
+        id: `propane_${this.propaneTanks.length + 1}`,
+        label,
+        x, y, z,
+        rad: 0.56,
+        hp: PROPANE_TANK_CONFIG.hpThreshold,
+        maxHp: PROPANE_TANK_CONFIG.hpThreshold,
+        state: 'intact', // 'intact' | 'hissing' | 'detonated'
+        hissTimer: 0,
+        flash: 0,
+        wobblePhase: (this.propaneTanks.length + 1) * 1.9,
+        wallRef
+      };
+      this.propaneTanks.push(tank);
+      return tank;
+    }
+
+    populatePropaneTanksAndJukebox(rng) {
+      // 1) Playable Retro 90s Mall Jukebox (1 per Stage) cleanly tucked in Grand Court NW promenade lounge (never blocking traffic!)
+      const jx = -21.5, jz = 36.5;
+      const jbSx = 1.65, jbSz = 1.05;
+      this.walls.push({
+        minX: jx - jbSx * 0.5, maxX: jx + jbSx * 0.5,
+        minZ: jz - jbSz * 0.5, maxZ: jz + jbSz * 0.5,
+        minY: 0, maxY: 2.65,
+        col: [0.46, 0.22, 0.12],
+        floor: 1,
+        isJukebox: true,
+        isFixture: true
+      });
+      const defaultTrackIdx = Math.max(0, Math.min(JUKEBOX_TRACKS.length - 1, (this.stageIndex || 1) - 1));
+      this.jukebox = {
+        id: 'mall_jukebox',
+        x: jx, y: 0, z: jz,
+        sx: jbSx, sz: jbSz,
+        facingYaw: Math.PI * 0.92, // Faces South-East out into the sunlit Grand Court atrium!
+        trackIndex: defaultTrackIdx,
+        pulseTimer: 0,
+        hitWobble: 0,
+        scratchCd: 0,
+        noteTimer: 0.4
+      };
+
+      // 2) Interactive Explosive Propane Grill Tanks (4-6 per Stage; zero Food Court loot, never blocking doorways!)
+      // Pair #1 in NW Grand Court service alcove (~5.2u apart for instant chain-reaction fun!)
+      this.addPropaneTank(-36.5, 0, 32.5, 'NW LOADING ALCOVE PROPANE');
+      this.addPropaneTank(-31.8, 0, 30.2, 'NW SERVICE GRILL PROPANE');
+      // SE & SW Grand Court service corners
+      this.addPropaneTank( 36.0, 0, -25.5, 'SE SERVICE FLANK PROPANE');
+      this.addPropaneTank(-36.0, 0, -25.5, 'SW SERVICE FLANK PROPANE');
+      // 2F Upper Mezzanine Food Court outer kitchen corner (pure combat hazard — strictly zero loot!)
+      const fc2 = (this.foodCourts || []).find(f => f.floor === 2);
+      if (fc2) {
+        this.addPropaneTank(fc2.maxX - 7.8, FLOOR2_Y, fc2.minZ + 1.1, '2F KITCHEN CORNER PROPANE');
+      }
+      // 1F Food Court Rotunda outer kitchen corner OR Anchor service flank
+      const fc1 = (this.foodCourts || []).find(f => f.floor === 1 && f.isCircular);
+      if (fc1 && this.propaneTanks.length < 6) {
+        this.addPropaneTank(fc1.cx + 12.5, 0, fc1.cz - 10.5, 'FOOD COURT GRILL PROPANE');
+      }
+      // Anchor Store service flank fallback to ensure 5-6 tanks across all layouts (H_MALL / LONG_SPINE / ASYM_CROSS)
+      const anchors = this.anchorThemes || [];
+      for (let i = 0; i < anchors.length && this.propaneTanks.length < 6; i++) {
+        const a = anchors[i];
+        if (Number.isFinite(a.x) && Number.isFinite(a.z)) {
+          this.addPropaneTank(a.x + (i % 2 === 0 ? 4.5 : -4.5), 0, a.z + 4.5, `${a.name || 'ANCHOR'} SERVICE PROPANE`);
+        }
+      }
+      // Hard guarantee >= 4 tanks in open Grand Court alcoves if any spot was tight
+      const fallbacks = [
+        [ 35.5, 0,  26.0], [-35.5, 0,  25.0],
+        [ 28.0, 0, -35.5], [-28.0, 0, -35.5],
+        [ 18.0, 0,  36.0], [-18.0, 0, -36.0]
+      ];
+      for (let i = 0; i < fallbacks.length && this.propaneTanks.length < 5; i++) {
+        this.addPropaneTank(fallbacks[i][0], fallbacks[i][1], fallbacks[i][2], 'MALL GRILL PROPANE');
+      }
+    }
+
     generate(seed, forcedLayout = null, stageIndex = 1) {
       this.seed = seed;
       this.stageIndex = Math.max(1, Math.min(STAGE_BIOMES.length, (stageIndex | 0) || 1));
@@ -4452,6 +4667,10 @@
       this.vendingNooks = [];
       this.vendingMachines = [];
       this.glassDisplayCases = [];
+      this.propaneTanks = [];
+      this.jukebox = null;
+      this.exteriorCarsCount = 0;
+      this.exteriorLightPolesCount = 0;
       this.destructibleFernSpawns = 0;
       this.corridorRects = [];
       this.walkableZones = [];
@@ -5284,6 +5503,9 @@
 
       // 11) BIOME-SPECIFIC ARCHITECTURAL DECOR (Stage 2 Banners & String Lights | Stage 3 Reflective Puddles | Stage 4 Overhead Ducts & Sodium Grid!)
       this.addBiomeDecor(rng);
+
+      // 12) WAVE K: PLAYABLE RETRO 90s MALL JUKEBOX (1) & EXPLOSIVE PROPANE GRILL TANKS (4-6 per Stage, zero Food Court loot!)
+      this.populatePropaneTanksAndJukebox(rng);
 
       // Warm Opaque Architectural Outer World Containment Perimeter at ±halfExtent (250), capped cleanly at 19.0u (2F roofline) so the skylight skybox breathes overhead!
       const outerCap = this.getBackCapCol();
@@ -7313,83 +7535,193 @@
         pushAligned(0, mLat, doorH * 0.5, isEdge ? 0.68 : 0.42, doorH, isEdge ? 0.36 : 0.26, BRUSHED_STEEL, MAT_METAL);
       }
 
-      // === LIGHT-TIGHT SUNLIT DAYTIME EXTERIOR PARKING LOT VESTIBULE (strictly boxed inside opaque pitch-black outer skirts!) ===
+      // === WAVE K: ENRICHED SCULPTED EXTERIOR PARKING-LOT PANORAMA (strictly outside airtight one-way player threshold!) ===
+      const pushSculpt = (outDist, latOff, y, dOut, sy, dLat, col, mat, opts = null) => {
+        const [wx, wz] = worldPt(outDist, latOff);
+        const sx = alongZ ? dOut : dLat;
+        const sz = alongZ ? dLat : dOut;
+        const v = { x: wx, y, z: wz, sx, sy, sz, ry: (opts && opts.ry) || 0, rz: (opts && opts.rz) || 0, col, mat };
+        if (opts && opts.rx) v.rx = opts.rx;
+        if (opts && opts.shape) v.shape = opts.shape;
+        if (opts && opts.bevel) v.bevel = true;
+        this.visuals.push(v);
+      };
+      const stIdx = this.stageIndex || 1;
       const boxHalfLat = halfDoor + 13.5; // 30.5u half-width (61u wide light-tight box)
       const boxMaxOut = 32.8;
-      // 1) Sunlit pale concrete sidewalk & curb directly outside the 34u glass bank
-      pushAligned(2.4, 0, 0.022, 4.8, 0.044, boxHalfLat * 2 - 0.4, [0.86, 0.85, 0.82], MAT_MATTE_FLOOR);
-      pushAligned(4.85, 0, 0.06, 0.36, 0.12, boxHalfLat * 2 - 0.4, [0.92, 0.91, 0.88], MAT_ARCH_WALL);
+      // 1) Concrete sidewalk, beveled stone curb, fire-lane accent & sculpted cylindrical safety bollards
+      const walkCol = stIdx === 2 ? [0.56, 0.58, 0.66] : (stIdx === 3 ? [0.58, 0.64, 0.64] : (stIdx === 4 ? [0.76, 0.72, 0.56] : [0.87, 0.86, 0.83]));
+      const curbCol = stIdx === 2 ? [0.64, 0.66, 0.74] : (stIdx === 3 ? [0.64, 0.70, 0.70] : [0.92, 0.91, 0.88]);
+      pushAligned(2.4, 0, 0.022, 4.8, 0.044, boxHalfLat * 2 - 0.4, walkCol, MAT_MATTE_FLOOR);
+      pushSculpt(4.85, 0, 0.075, 0.42, 0.15, boxHalfLat * 2 - 0.4, curbCol, MAT_ARCH_WALL, { bevel: true });
+      pushAligned(5.12, 0, 0.030, 0.22, 0.02, boxHalfLat * 2 - 1.2, [0.88, 0.20, 0.18], MAT_TOON);
       for (const bLat of [-15.5, -8.5, 0.0, 8.5, 15.5]) {
-        pushAligned(4.2, bLat, 0.48, 0.34, 0.96, 0.34, [0.96, 0.78, 0.14], MAT_TOON);
+        pushSculpt(4.2, bLat, 0.44, 0.34, 0.86, 0.34, [0.96, 0.78, 0.14], MAT_TOON, { shape: 'cylinder' });
+        pushSculpt(4.2, bLat, 0.88, 0.34, 0.22, 0.34, [0.98, 0.84, 0.20], MAT_TOON, { shape: 'sphere' });
+        pushSculpt(4.2, bLat, 0.68, 0.36, 0.10, 0.36, [0.98, 0.98, 0.98], MAT_UNLIT, { shape: 'cylinder' });
       }
 
-      // 2) Wide sunlit daytime pale asphalt parking lot (outDist 4.8..32.4)
-      pushAligned(18.6, 0, 0.012, 27.6, 0.024, boxHalfLat * 2 - 0.4, [0.62, 0.64, 0.67], MAT_MATTE_FLOOR);
+      // 2) Wide Biome-Matched Exterior Asphalt Parking Lot (outDist 4.8..32.4)
+      const asphaltCol = stIdx === 2 ? [0.22, 0.25, 0.34] : (stIdx === 3 ? [0.26, 0.32, 0.35] : (stIdx === 4 ? [0.46, 0.44, 0.36] : [0.54, 0.56, 0.60]));
+      const asphaltMat = stIdx === 3 ? MAT_GLOSSY_TILE : MAT_MATTE_FLOOR; // Rain-slick glossy sheen on Stage 3!
+      pushAligned(18.6, 0, 0.012, 27.6, 0.024, boxHalfLat * 2 - 0.4, asphaltCol, asphaltMat);
 
       // 3) Crisp painted white crosswalk stripes leading up to the 34u entrance
       for (let c = -6; c <= 6; c++) {
         pushAligned(7.4, c * 2.2, 0.028, 3.2, 0.018, 0.72, [0.97, 0.97, 0.96], MAT_UNLIT);
       }
 
-      // 4) Bright painted yellow parking stall lines across the lot
+      // 4) Bright painted yellow parking-stall stripes & concrete wheel-stop curbs across the lot
       const stallPitch = 5.6;
+      const stripeCol = stIdx === 3 ? [0.88, 0.76, 0.22] : [0.98, 0.84, 0.20];
       for (let s = -4; s <= 4; s++) {
         const sLat = s * stallPitch;
-        pushAligned(16.2, sLat, 0.028, 7.6, 0.018, 0.22, [0.98, 0.84, 0.22], MAT_UNLIT);
+        pushAligned(16.2, sLat, 0.028, 7.8, 0.018, 0.24, stripeCol, MAT_UNLIT);
       }
-      pushAligned(20.0, 0, 0.028, 0.24, 0.018, boxHalfLat * 2 - 4.0, [0.98, 0.84, 0.22], MAT_UNLIT);
+      pushAligned(20.1, 0, 0.028, 0.26, 0.018, boxHalfLat * 2 - 4.0, stripeCol, MAT_UNLIT);
+      pushAligned(12.2, 0, 0.028, 0.20, 0.018, boxHalfLat * 2 - 4.0, stripeCol, MAT_UNLIT);
+      for (let ws = -4; ws <= 3; ws++) {
+        const wsLat = (ws + 0.5) * stallPitch;
+        pushSculpt(19.45, wsLat, 0.10, 0.36, 0.18, 2.35, curbCol, MAT_ARCH_WALL, { bevel: true });
+      }
 
-      // 5) Colorful Parked Cartoon Cars in the Daytime Parking Lot
-      const carPalette = [
-        [0.92, 0.22, 0.24], [0.18, 0.62, 0.96], [0.98, 0.78, 0.16],
-        [0.20, 0.78, 0.46], [0.96, 0.48, 0.14], [0.94, 0.95, 0.97]
+      // 5) Chunky Sculpted Cartoon 90s Cars, Station Wagons & Mall Security Cruisers (6 per lot = 24 total >= 12!)
+      const carPalette90s = [
+        [0.14, 0.68, 0.68], // Classic 90s Teal
+        [0.90, 0.20, 0.22], // Cherry Red
+        [0.96, 0.78, 0.16], // Canary Yellow
+        [0.94, 0.91, 0.82], // Warm Cream
+        [0.16, 0.28, 0.56], // Deep Navy
+        [0.24, 0.72, 0.44]  // Forest Mint
       ];
       const carStalls = [-4, -3, -1, 1, 3, 4];
-      carStalls.forEach((stIdx, ci) => {
-        const cLat = (stIdx + (stIdx < 0 ? 0.5 : -0.5)) * stallPitch + (rng() - 0.5) * 0.4;
-        const cOut = 15.8 + (rng() - 0.5) * 0.8;
-        const cCol = carPalette[(Math.floor(rng() * carPalette.length) + ci) % carPalette.length];
-        const isVan = (ci % 3 === 1);
-        pushAligned(cOut, cLat, 0.032, 5.2, 0.02, 2.6, [0.22, 0.24, 0.28], MAT_MATTE_FLOOR);
-        pushAligned(cOut, cLat, 0.68, 4.8, 0.82, 2.25, cCol, MAT_TOON);
-        pushAligned(cOut + (isVan ? 0.15 : 0.30), cLat, 1.38, isVan ? 3.2 : 2.35, 0.68, 1.98, cCol, MAT_TOON);
-        pushAligned(cOut + (isVan ? 0.15 : 0.30), cLat, 1.38, isVan ? 3.26 : 2.42, 0.50, 1.72, [0.24, 0.36, 0.48], MAT_METAL);
-        pushAligned(cOut + (isVan ? 0.15 : 0.30), cLat, 1.38, isVan ? 2.85 : 2.00, 0.50, 2.04, [0.24, 0.36, 0.48], MAT_METAL);
-        pushAligned(cOut - 2.42, cLat - 0.70, 0.72, 0.10, 0.24, 0.42, [1.0, 0.98, 0.86], MAT_UNLIT);
-        pushAligned(cOut - 2.42, cLat + 0.70, 0.72, 0.10, 0.24, 0.42, [1.0, 0.98, 0.86], MAT_UNLIT);
-        for (const wOut of [-1.45, 1.45]) {
+      const wheelRx = alongZ ? Math.PI * 0.5 : 0;
+      const wheelRz = alongZ ? 0 : Math.PI * 0.5;
+      carStalls.forEach((stIdxSlot, ci) => {
+        const cLat = (stIdxSlot + (stIdxSlot < 0 ? 0.5 : -0.5)) * stallPitch + (rng() - 0.5) * 0.35;
+        const cOut = 15.85 + (rng() - 0.5) * 0.65;
+        const isCruiser = (ci === 2); // 1 dedicated Mall Security Cruiser per entrance lot!
+        const isWagon = !isCruiser && (ci % 2 === 1);
+        const bodyCol = isCruiser ? [0.95, 0.97, 0.99] : carPalette90s[(Math.floor(rng() * carPalette90s.length) + ci) % carPalette90s.length];
+        const cabinCol = isCruiser ? [0.14, 0.24, 0.48] : bodyCol;
+        const trimCol = isCruiser ? [0.14, 0.24, 0.48] : (isWagon ? [0.56, 0.34, 0.16] : [0.86, 0.89, 0.93]);
+        const winCol = [0.16, 0.26, 0.38];
+
+        // Soft rounded ground shadow disc
+        pushSculpt(cOut, cLat, 0.032, 5.25, 0.02, 2.55, [0.14, 0.16, 0.20], MAT_MATTE_FLOOR, { shape: 'cylinder' });
+        // Sculpted beveled lower chassis + raised hood slope + chrome bumpers (zero Roblox blocks!)
+        pushSculpt(cOut, cLat, 0.64, 4.90, 0.72, 2.26, bodyCol, MAT_TOON, { bevel: true });
+        pushSculpt(cOut - 1.55, cLat, 0.96, 1.48, 0.22, 2.02, bodyCol, MAT_TOON, { bevel: true });
+        pushSculpt(cOut - 2.48, cLat, 0.46, 0.24, 0.24, 2.30, [0.84, 0.88, 0.94], MAT_METAL, { bevel: true });
+        pushSculpt(cOut + 2.48, cLat, 0.46, 0.24, 0.24, 2.30, [0.84, 0.88, 0.94], MAT_METAL, { bevel: true });
+        // Side trim (wood-grain side paneling on 90s Station Wagons | navy + gold patrol band on Security Cruisers!)
+        pushSculpt(cOut, cLat - 1.14, 0.62, 4.10, isWagon ? 0.34 : 0.22, 0.06, trimCol, isWagon ? MAT_WOOD_PLANK : MAT_TOON, { bevel: true });
+        pushSculpt(cOut, cLat + 1.14, 0.62, 4.10, isWagon ? 0.34 : 0.22, 0.06, trimCol, isWagon ? MAT_WOOD_PLANK : MAT_TOON, { bevel: true });
+        if (isCruiser) {
+          pushSculpt(cOut, cLat - 1.15, 0.78, 3.85, 0.08, 0.05, [0.98, 0.82, 0.16], MAT_TOON);
+          pushSculpt(cOut, cLat + 1.15, 0.78, 3.85, 0.08, 0.05, [0.98, 0.82, 0.16], MAT_TOON);
+        }
+        // Tapered beveled cabin roof + wrap-around tinted windshields
+        const cabLen = isWagon ? 3.25 : 2.38;
+        const cabOff = isWagon ? 0.36 : 0.28;
+        pushSculpt(cOut + cabOff, cLat, 1.32, cabLen, 0.68, 1.94, cabinCol, MAT_TOON, { bevel: true });
+        pushSculpt(cOut + cabOff, cLat, 1.66, cabLen - 0.24, 0.12, 1.76, cabinCol, MAT_TOON, { bevel: true });
+        pushSculpt(cOut + cabOff, cLat, 1.30, cabLen + 0.08, 0.46, 1.66, winCol, MAT_METAL, { bevel: true });
+        pushSculpt(cOut + cabOff, cLat, 1.30, cabLen - 0.34, 0.46, 2.00, winCol, MAT_METAL, { bevel: true });
+        // Roof details: Station Wagon chrome luggage rails | Mall Security Cruiser red-and-blue roof lightbar!
+        if (isWagon) {
+          pushSculpt(cOut + 0.42, cLat - 0.72, 1.76, 2.35, 0.08, 0.08, BRUSHED_STEEL, MAT_METAL, { bevel: true });
+          pushSculpt(cOut + 0.42, cLat + 0.72, 1.76, 2.35, 0.08, 0.08, BRUSHED_STEEL, MAT_METAL, { bevel: true });
+        } else if (isCruiser) {
+          pushSculpt(cOut + 0.12, cLat, 1.76, 0.28, 0.10, 1.16, BRUSHED_STEEL, MAT_METAL, { bevel: true });
+          pushSculpt(cOut + 0.12, cLat - 0.36, 1.80, 0.26, 0.16, 0.42, [1.0, 0.16, 0.18], MAT_UNLIT, { bevel: true });
+          pushSculpt(cOut + 0.12, cLat + 0.36, 1.80, 0.26, 0.16, 0.42, [0.16, 0.54, 1.0], MAT_UNLIT, { bevel: true });
+        }
+        // Sculpted glowing headlights (facing mall) & ruby red taillights
+        const hlCol = stIdx === 2 ? [1.0, 0.96, 0.72] : [1.0, 0.98, 0.88];
+        for (const lLat of [-0.74, 0.74]) {
+          pushSculpt(cOut - 2.44, cLat + lLat, 0.72, 0.16, 0.24, 0.38, hlCol, MAT_UNLIT, { shape: 'sphere' });
+          pushSculpt(cOut + 2.44, cLat + lLat, 0.72, 0.14, 0.22, 0.36, [0.98, 0.16, 0.18], MAT_UNLIT, { shape: 'sphere' });
+        }
+        // 4 Chunky Cylindrical Rubber Tires + Gleaming Silver Hubcaps!
+        for (const wOut of [-1.46, 1.46]) {
           for (const wLat of [-1.08, 1.08]) {
-            pushAligned(cOut + wOut, cLat + wLat, 0.36, 0.76, 0.72, 0.30, [0.12, 0.13, 0.16], MAT_TOON);
+            const [wx, wz] = worldPt(cOut + wOut, cLat + wLat);
+            this.visuals.push({
+              x: wx, y: 0.38, z: wz,
+              sx: 0.76, sy: 0.34, sz: 0.76,
+              ry: 0, rz: wheelRz, rx: wheelRx,
+              col: [0.11, 0.12, 0.15], mat: MAT_TOON, shape: 'cylinder'
+            });
+            const [hx, hz] = worldPt(cOut + wOut, cLat + wLat + Math.sign(wLat) * 0.08);
+            this.visuals.push({
+              x: hx, y: 0.38, z: hz,
+              sx: 0.42, sy: 0.26, sz: 0.42,
+              ry: 0, rz: wheelRz, rx: wheelRx,
+              col: [0.84, 0.88, 0.94], mat: MAT_METAL, shape: 'cylinder'
+            });
           }
         }
+        this.exteriorCarsCount++;
       });
 
-      // 6) Tall Daytime Parking Lot Lamp Posts flanking the plaza
-      for (const lpLat of [-19.5, 19.5]) {
-        pushAligned(12.2, lpLat, 0.35, 0.75, 0.70, 0.75, [0.76, 0.78, 0.80], MAT_ARCH_WALL);
-        pushAligned(12.2, lpLat, 4.6, 0.26, 8.4, 0.26, BRUSHED_STEEL, MAT_METAL);
-        pushAligned(12.2, lpLat, 8.85, 0.44, 0.24, 2.4, [0.30, 0.34, 0.40], MAT_METAL);
-        pushAligned(12.2, lpLat - 0.90, 8.70, 0.36, 0.12, 0.56, [1.0, 0.98, 0.92], MAT_UNLIT);
-        pushAligned(12.2, lpLat + 0.90, 8.70, 0.36, 0.12, 0.56, [1.0, 0.98, 0.92], MAT_UNLIT);
+      // 6) Tall Dual-Arm Parking-Lot Light Poles matching each Stage biome (3 per door = 12 total!)
+      const lampBulbCol = stIdx === 2 ? [1.0, 0.76, 0.26] : (stIdx === 3 ? [0.64, 0.94, 0.98] : (stIdx === 4 ? [1.0, 0.90, 0.40] : [1.0, 0.99, 0.94]));
+      const lampHaloCol = stIdx === 2 ? [1.0, 0.68, 0.18] : (stIdx === 3 ? [0.42, 0.86, 0.94] : (stIdx === 4 ? [1.0, 0.84, 0.28] : [1.0, 0.98, 0.90]));
+      const poleSpecs = [
+        { out: 12.2, lat: -19.5 },
+        { out: 12.2, lat:  19.5 },
+        { out: 21.2, lat:   0.0 }
+      ];
+      for (const lp of poleSpecs) {
+        pushSculpt(lp.out, lp.lat, 0.44, 0.82, 0.88, 0.82, curbCol, MAT_ARCH_WALL, { shape: 'cylinder' });
+        pushSculpt(lp.out, lp.lat, 4.9, 0.28, 8.8, 0.28, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder' });
+        pushSculpt(lp.out, lp.lat, 9.25, 0.38, 0.26, 3.1, [0.26, 0.30, 0.36], MAT_METAL, { bevel: true });
+        for (const armSide of [-1.25, 1.25]) {
+          pushSculpt(lp.out, lp.lat + armSide, 9.20, 0.64, 0.22, 0.92, [0.22, 0.26, 0.32], MAT_METAL, { bevel: true });
+          pushSculpt(lp.out, lp.lat + armSide, 9.05, 0.52, 0.14, 0.76, lampBulbCol, MAT_UNLIT, { bevel: true });
+          if (stIdx >= 2) {
+            pushSculpt(lp.out, lp.lat + armSide, 8.88, 0.95, 0.42, 0.95, lampHaloCol, -0.34, { shape: 'sphere' });
+          }
+        }
+        this.exteriorLightPolesCount++;
       }
 
-      // 7) Sunlit Grass Perimeter Island, Distant Cartoon Trees & Bright Blue Daytime Sky Backdrop (STRICTLY inside light-tight vestibule box!)
-      pushAligned(25.5, 0, 0.14, 7.2, 0.28, boxHalfLat * 2 - 0.6, [0.34, 0.72, 0.30], MAT_TOON);
-      for (const tLat of [-25, -15, -5, 5, 15, 25]) {
-        const treeH = 3.2 + (Math.abs(tLat * 13) % 3) * 0.7;
-        pushAligned(25.5, tLat, 1.2, 0.70, 2.2, 0.70, [0.46, 0.30, 0.18], MAT_TOON);
-        pushAligned(25.5, tLat, 2.4 + treeH * 0.45, 3.4, treeH, 3.4, [0.24, 0.66, 0.28], MAT_TOON);
-        pushAligned(25.5, tLat, 3.2 + treeH * 0.65, 2.4, treeH * 0.65, 2.4, [0.36, 0.78, 0.36], MAT_TOON);
+      // 7) Perimeter Grass Island, Distant Rounded Tree Silhouettes & Biome Sky Backdrop (STRICTLY inside light-tight box!)
+      const grassCol = stIdx === 2 ? [0.16, 0.34, 0.24] : (stIdx === 3 ? [0.20, 0.40, 0.32] : (stIdx === 4 ? [0.46, 0.44, 0.24] : [0.32, 0.72, 0.30]));
+      const treeLeafA = stIdx === 2 ? [0.10, 0.32, 0.20] : (stIdx === 3 ? [0.14, 0.38, 0.32] : (stIdx === 4 ? [0.44, 0.42, 0.22] : [0.20, 0.64, 0.26]));
+      const treeLeafB = stIdx === 2 ? [0.16, 0.42, 0.28] : (stIdx === 3 ? [0.22, 0.48, 0.40] : (stIdx === 4 ? [0.56, 0.52, 0.28] : [0.34, 0.78, 0.34]));
+      pushSculpt(25.5, 0, 0.16, 7.2, 0.32, boxHalfLat * 2 - 0.6, grassCol, MAT_TOON, { bevel: true });
+      pushSculpt(21.95, 0, 0.12, 0.34, 0.24, boxHalfLat * 2 - 0.6, curbCol, MAT_ARCH_WALL, { bevel: true });
+      for (const tLat of [-26, -17.5, -9, 0, 9, 17.5, 26]) {
+        const treeH = 3.4 + (Math.abs(tLat * 13) % 3) * 0.75;
+        const crownY = 2.6 + treeH * 0.45;
+        // Cylindrical bark trunk + multi-lobe rounded spherical foliage canopy (zero blocky cubes!)
+        pushSculpt(25.8, tLat, 1.35, 0.66, 2.7, 0.66, [0.44, 0.29, 0.17], MAT_TOON, { shape: 'cylinder' });
+        pushSculpt(25.8, tLat, crownY, 4.1, treeH * 1.05, 4.1, treeLeafA, MAT_TOON, { shape: 'sphere' });
+        pushSculpt(25.2, tLat - 1.15, crownY - 0.45, 2.9, treeH * 0.78, 2.9, treeLeafB, MAT_TOON, { shape: 'sphere' });
+        pushSculpt(26.1, tLat + 1.15, crownY + 0.35, 2.8, treeH * 0.76, 2.8, treeLeafB, MAT_TOON, { shape: 'sphere' });
+        pushSculpt(24.0, tLat + 4.2, 0.85, 2.1, 1.35, 2.4, treeLeafA, MAT_TOON, { shape: 'sphere' });
       }
-      // Biome-themed sky backdrop wall INSIDE the light-tight box (Stage 1 sunlit daytime blue | Stage 2 evening blue | Stage 3 dead-mall fog | Stage 4 sodium haze!)
+      // Biome-themed sky backdrop wall INSIDE the light-tight box (Stage 1 sunlit daytime blue | Stage 2 starry evening | Stage 3 dead-mall mist | Stage 4 sodium haze!)
       const skyTop = (this.biome && this.biome.skyWallTop) || [0.48, 0.80, 0.99];
       const skyLow = (this.biome && this.biome.skyWallLow) || [0.78, 0.92, 1.00];
       pushAligned(boxMaxOut - 0.55, 0, 14.0, 0.35, 28.0, boxHalfLat * 2 - 0.2, skyTop, MAT_UNLIT);
       pushAligned(boxMaxOut - 0.85, 0, 4.2, 0.35, 8.4, boxHalfLat * 2 - 0.2, skyLow, MAT_UNLIT);
-      for (const clLat of [-19, -5, 9, 21]) {
-        const clY = 11.5 + (Math.abs(clLat * 7) % 5);
-        pushAligned(boxMaxOut - 1.25, clLat, clY, 0.45, 2.2, 7.6, [0.98, 0.99, 1.00], MAT_UNLIT);
-        pushAligned(boxMaxOut - 1.25, clLat + 1.4, clY + 1.2, 0.45, 1.8, 4.8, [1.00, 1.00, 1.00], MAT_UNLIT);
+      if (stIdx === 2) {
+        // Twinkling starry night dots for Black Friday Night Mall!
+        for (let st = -24; st <= 24; st += 6) {
+          const sy = 10.5 + ((Math.abs(st * 17) % 11));
+          pushSculpt(boxMaxOut - 1.05, st + 1.5, sy, 0.25, 0.36, 0.36, [1.0, 0.97, 0.84], MAT_UNLIT, { shape: 'sphere' });
+        }
+      } else {
+        const cloudCol = stIdx === 3 ? [0.58, 0.68, 0.70] : (stIdx === 4 ? [0.84, 0.78, 0.52] : [0.99, 0.99, 1.00]);
+        for (const clLat of [-19, -5, 9, 21]) {
+          const clY = 12.2 + (Math.abs(clLat * 7) % 5);
+          pushSculpt(boxMaxOut - 1.25, clLat, clY, 0.65, 2.4, 7.2, cloudCol, MAT_UNLIT, { shape: 'sphere' });
+          pushSculpt(boxMaxOut - 1.25, clLat + 2.0, clY + 0.9, 0.60, 2.0, 4.6, cloudCol, MAT_UNLIT, { shape: 'sphere' });
+          pushSculpt(boxMaxOut - 1.25, clLat - 2.1, clY + 0.4, 0.55, 1.8, 4.2, cloudCol, MAT_UNLIT, { shape: 'sphere' });
+        }
       }
       // Light-tight opaque warm architectural exterior vestibule casing (seals back & both outer flanks cleanly!)
       pushAligned(boxMaxOut + 0.10, 0, 14.0, 0.55, 29.0, boxHalfLat * 2 + 1.4, doorBackCap, MAT_ARCH_WALL);
@@ -12961,6 +13293,7 @@
       mallBucksEarned: 0,
       bucksBreakdown: { kills: 0, bosses: 0, doors: 0, challenges: 0, combo: 0, tierBonus: 0 },
       splats2F: 0, segwaysParked: 0, hackjobsForged: 0,
+      propaneDetonations: 0, vexGlitchAura: 0, skateTrailTimer: 0, jukeboxToastTimer: 0, nearbyJukebox: false,
       rerollsLeft: getStartingRerolls(),
       banishesLeft: getStartingBanishes(),
       banishedPool: new Set(),
@@ -13227,7 +13560,7 @@
     SFX.updateSegwayHum(false, 0);
     mouseLeftDown = false;
     setPlayingCursorLocked(false);
-    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'revivePromptWrap', 'draftOverlay', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
+    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'revivePromptWrap', 'draftOverlay', 'mallPaBanner', 'hudFlashSalePill', 'jukeboxPromptWrap', 'jukeboxToast'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -13881,6 +14214,7 @@
     if (!run || !rider || !seg || rider.mountedSegway) return false;
     if (seg.dead || seg.charge <= 0 || seg.mounted) return false;
     seg.mounted = true;
+    seg.riderCharId = (rider.char && rider.char.id) || (run && run.char ? run.char.id : null);
     seg.speed = 0;
     seg.turnRateCurrent = 0;
     seg.maxTurnRateCurrent = SEGWAY_CONFIG.turnRateLowSpeed;
@@ -13939,6 +14273,7 @@
       exact: true
     });
     if (seg) {
+      seg.isOfficerPaulPatrol = true;
       mountSegway(seg, { skipRideStat: true });
       run.lastValidX = run.x;
       run.lastValidZ = run.z;
@@ -13973,6 +14308,7 @@
     seg.leanPitch = 0;
     seg.leanRoll = 0;
     seg.mounted = false;
+    seg.riderCharId = null;
     if (seg.charge <= 0) {
       seg.charge = 0;
       seg.dead = true;
@@ -14235,7 +14571,7 @@
     SFX.shiftVictory();
     mouseLeftDown = false;
     setPlayingCursorLocked(false);
-    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'bossBarWrap', 'bossIntroStrip', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
+    ['pauseOverlay', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'bossBarWrap', 'bossIntroStrip', 'mallPaBanner', 'hudFlashSalePill', 'jukeboxPromptWrap', 'jukeboxToast'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -14370,7 +14706,7 @@
     document.getElementById('gameOverOverlay').classList.add('hidden');
     document.getElementById('draftOverlay').classList.add('hidden');
     document.getElementById('hudLayer').classList.remove('hidden');
-    ['bossBarWrap', 'bossIntroStrip', 'allDoorsBanner', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'revivePromptWrap', 'hudSegwayWrap', 'mallPaBanner', 'hudFlashSalePill'].forEach(id => {
+    ['bossBarWrap', 'bossIntroStrip', 'allDoorsBanner', 'breachPromptWrap', 'segwayPromptWrap', 'exitPromptWrap', 'flashSalePromptWrap', 'revivePromptWrap', 'hudSegwayWrap', 'mallPaBanner', 'hudFlashSalePill', 'jukeboxPromptWrap', 'jukeboxToast'].forEach(id => {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
@@ -14380,6 +14716,7 @@
     camState.leadX = 0; camState.leadZ = 0; camState.segwayZoom = 0; camState.coopZoom = 0;
     updateDynamicCamera(0.016, true);
     refreshHudInventory();
+    SFX.jukeboxTrackOverride = null;
     SFX.exitUnlocked();
     showStageTitleCard(nextIdx, 1.8);
     return debugGetStageState();
@@ -14415,6 +14752,11 @@
         return true;
       }
     }
+    // Wave K: Playable Retro 90s Mall Jukebox ([F]/[X] within 3.6u cycles 4 live 90s Mall Synth tracks!)
+    if (mall.jukebox && Math.abs(run.y - mall.jukebox.y) < 2.2 && Math.hypot(run.x - mall.jukebox.x, run.z - mall.jukebox.z) <= 3.6) {
+      cycleJukeboxTrack({ fromShot: false });
+      return true;
+    }
     const nearSeg = findNearestSegway(run.x, run.y, run.z, SEGWAY_CONFIG.mountRange, true);
     if (nearSeg) {
       const segDist = Math.hypot(nearSeg.x - run.x, nearSeg.z - run.z);
@@ -14433,7 +14775,7 @@
   }
 
   function handleP2InteractH() {
-    // STRICT P2 SUPPORT ROLE: can revive downed P1, open Flash-Sale crate (for P1 Host draft!), ride/park own Segway, or breach mall door — NEVER lobby stations or draft choices!
+    // STRICT P2 SUPPORT ROLE: can revive downed P1, open Flash-Sale crate (for P1 Host draft!), cycle Jukebox, ride/park own Segway, or breach mall door — NEVER lobby stations or draft choices!
     if (!coopEnabled || !run || !run.p2 || !run.p2.active || gameState !== 'playing') return false;
     const p2 = run.p2;
     if (p2.downed) return false;
@@ -14451,6 +14793,10 @@
     }
     if (p2.mountedSegway) {
       return dismountSegway(false, p2);
+    }
+    if (mall.jukebox && Math.abs(p2.y - mall.jukebox.y) < 2.2 && Math.hypot(p2.x - mall.jukebox.x, p2.z - mall.jukebox.z) <= 3.6) {
+      cycleJukeboxTrack({ fromShot: false });
+      return true;
     }
     const nearSeg = findNearestSegway(p2.x, p2.y, p2.z, SEGWAY_CONFIG.mountRange, true);
     if (nearSeg) {
@@ -14491,6 +14837,11 @@
     const forcedLayout = opts.forcedLayout || null;
     const startStage = Math.max(1, Math.min(STAGE_BIOMES.length, (opts.stageIndex | 0) || 1));
     SFX.updateSegwayHum(false, 0);
+    SFX.jukeboxTrackOverride = null;
+    const jbToastEl = document.getElementById('jukeboxToast');
+    if (jbToastEl) jbToastEl.classList.add('hidden');
+    const jbPromptEl = document.getElementById('jukeboxPromptWrap');
+    if (jbPromptEl) jbPromptEl.classList.add('hidden');
     if (dailyShiftActive) {
       mallSeed = Number(getDailyShiftDateKey());
       mallLayoutOverride = null;
@@ -16084,10 +16435,23 @@
         damageGlassDisplayCase(dc, Math.max(30, force * 1.8), nx, dc.y, nz);
       }
     }
+    // Blasts also rupture nearby Explosive Propane Grill Tanks!
+    const pTanks = mall.propaneTanks || [];
+    for (let i = 0; i < pTanks.length; i++) {
+      const pt = pTanks[i];
+      if (!pt || pt.state !== 'intact') continue;
+      if (y !== null && Math.abs(pt.y - y) > 4.2) continue;
+      const dx = pt.x - x, dz = pt.z - z;
+      if (dx * dx + dz * dz <= (r + pt.rad) * (r + pt.rad)) {
+        damagePropaneTank(pt, Math.max(25, force * 1.4));
+      }
+    }
     return affected;
   }
 
   function tickPhysicsProps(dt) {
+    tickPropaneTanks(dt);
+    tickMallJukebox(dt);
     // Decay interactive Vending Machine & Glass Display Case timers + Segway-ram checks!
     const vms = mall.vendingMachines || [];
     for (let i = 0; i < vms.length; i++) {
@@ -16455,6 +16819,359 @@
         vm.frontAlongZ ? 0.05 : 1.18, 1.50, vm.frontAlongZ ? 1.18 : 0.05,
         0, tilt, 0.70, 0.92, 1.0, MAT_GLASS - 0.24
       );
+    }
+  }
+
+  // =========================================================================
+  // 6b2. WAVE K: EXPLOSIVE PROPANE GRILL TANKS & PLAYABLE RETRO 90s JUKEBOX
+  // =========================================================================
+  function damagePropaneTank(tank, dmg = 15, opts = null) {
+    if (!tank || tank.state !== 'intact') return false;
+    const d = Math.max(1, Number(dmg) || 0);
+    tank.hp = Math.max(0, tank.hp - d);
+    tank.flash = 1.0;
+    SFX.clang();
+    spawnParticles(tank.x, tank.y + 0.95, tank.z, [1.0, 0.84, 0.22], 5, 8.5);
+    if (tank.hp <= 0) {
+      tank.state = 'hissing';
+      tank.hissTimer = (opts && Number.isFinite(opts.hissSec)) ? opts.hissSec : PROPANE_TANK_CONFIG.hissDurationSec;
+      SFX.propaneHiss();
+      spawnParticles(tank.x, tank.y + 1.52, tank.z, [1.0, 0.92, 0.68], 9, 9.5);
+      addFloatText(tank.x, tank.y + 2.05, tank.z, 'HISS!!', '#fb923c', true, 0.45, false);
+      return true;
+    }
+    return false;
+  }
+
+  function detonatePropaneTank(tank) {
+    if (!tank || tank.state === 'detonated') return false;
+    tank.state = 'detonated';
+    tank.hissTimer = 0;
+    tank.flash = 0;
+    if (tank.wallRef) {
+      tank.wallRef.disabled = true;
+      tank.wallRef.minX = 9999; tank.wallRef.maxX = 9999;
+      tank.wallRef.minZ = 9999; tank.wallRef.maxZ = 9999;
+    }
+    if (run) {
+      run.propaneDetonations = (run.propaneDetonations || 0) + 1;
+    }
+
+    const stageScale = (mall && mall.biome && mall.biome.hpMult) ? mall.biome.hpMult : (1 + (((run && run.stageIndex) || 1) - 1) * 0.55);
+    const blastRad = PROPANE_TANK_CONFIG.blastRadius;
+    const blastRadSq = blastRad * blastRad;
+    const blastDmg = Math.round(PROPANE_TANK_CONFIG.baseBlastDamage * stageScale);
+
+    // 1) Instantly shatter any Riot Cop shields inside blast radius!
+    for (let i = 0; i < zombies.length; i++) {
+      const z = zombies[i];
+      if (!z || z.hp <= 0 || z.kind !== 'riot_cop' || !z.shieldIntact) continue;
+      if (Math.abs(z.y - tank.y) > 3.2) continue;
+      const dx = z.x - tank.x, dz = z.z - tank.z;
+      if (dx * dx + dz * dz <= blastRadSq) {
+        z.shieldIntact = false;
+        z.shieldFlash = 0;
+        SFX.glassShatter();
+        spawnParticles(z.x, z.y + 1.2, z.z, [0.64, 0.94, 1.0], 14, 13.0);
+        addFloatText(z.x, z.y + z.scale * 2.05, z.z, 'SHIELD SHATTERED!', '#67e8f9', true, 0.95, false);
+      }
+    }
+
+    // 2) Massive AoE blast sending surrounding zombies flying & burning!
+    damageInRadius(tank.x, tank.y, tank.z, blastRad, blastDmg, 24.0, true, null,
+      { dps: Math.max(12, Math.round(14 * stageScale)), dur: 3.4 },
+      { isExplosive: true, isFlame: true, isShieldBreaker: true, isPropane: true, shooterY: tank.y }
+    );
+    blastPhysicsProps(tank.x, tank.z, blastRad * 1.45, 32.0, tank.y);
+
+    // 3) Chain-react any other intact Propane Tank within 7.5u after 0.22s stagger!
+    const allTanks = (mall && mall.propaneTanks) || [];
+    for (let i = 0; i < allTanks.length; i++) {
+      const other = allTanks[i];
+      if (!other || other === tank || other.state !== 'intact') continue;
+      if (Math.abs(other.y - tank.y) > 3.2) continue;
+      const dx = other.x - tank.x, dz = other.z - tank.z;
+      if (dx * dx + dz * dz <= blastRadSq) {
+        other.hp = 0;
+        other.state = 'hissing';
+        other.hissTimer = PROPANE_TANK_CONFIG.chainDelaySec;
+        other.flash = 1.0;
+        SFX.propaneHiss();
+        addFloatText(other.x, other.y + 2.05, other.z, 'CHAIN HISS!!', '#fbbf24', true, 0.35, false);
+      }
+    }
+
+    // 4) Safe minor self-nudge for players ONLY within 3.2u (capped <= 10 dmg, 0 dmg outside 3.2u!)
+    const nudgeRad = PROPANE_TANK_CONFIG.selfNudgeRadius;
+    const applySafeNudge = (actor, isP2 = false) => {
+      if (!actor) return;
+      if (isP2 ? actor.downed : run.p1Downed) return;
+      if (Math.abs(actor.y - tank.y) > 2.6) return;
+      const dx = actor.x - tank.x, dz = actor.z - tank.z;
+      const d = Math.hypot(dx, dz);
+      if (d >= nudgeRad) return;
+      const falloff = Math.max(0.25, 1.0 - d / nudgeRad);
+      const nx = d > 0.05 ? dx / d : 1;
+      const nz = d > 0.05 ? dz / d : 0;
+      actor.vx = (actor.vx || 0) + nx * 9.5 * falloff;
+      actor.vz = (actor.vz || 0) + nz * 9.5 * falloff;
+      const selfDmg = Math.min(PROPANE_TANK_CONFIG.selfNudgeMaxDmg, Math.max(1, Math.round(PROPANE_TANK_CONFIG.selfNudgeMaxDmg * falloff)));
+      if ((actor.invuln || 0) <= 0 && (actor.hp || 0) > selfDmg + 1) {
+        actor.hp = Math.max(1, actor.hp - selfDmg);
+        actor.invuln = 0.35;
+        addFloatText(actor.x, actor.y + 2.1, actor.z, `-${selfDmg}`, '#fb923c', false, 0.55, false);
+      }
+    };
+    if (run) {
+      applySafeNudge(run, false);
+      if (coopEnabled && run.p2 && run.p2.active) applySafeNudge(run.p2, true);
+    }
+
+    // 5) Dark persistent floor scorch ring, transient uFlashLight flash, fiery rising embers, heavy shake & boom!
+    spawnScorchMark(tank.x, tank.y, tank.z, 3.85, 18.0);
+    const isBob = !!(run && run.char && run.char.id === 'bob');
+    spawnExplosion(tank.x, tank.y + 0.55, tank.z, blastRad * (isBob ? 1.18 : 1.0), {
+      coreCol: [1.0, 0.96, 0.72],
+      ringCol: [1.0, 0.38, 0.06],
+      outerRingCol: [1.0, 0.84, 0.18],
+      doubleRing: true,
+      puffCount: 10
+    });
+    triggerCombatFlashLight(tank.x, tank.y + 1.45, tank.z, 2.35, [1.0, 0.52, 0.12]);
+    spawnEmberTrail(tank.x, tank.y + 0.8, tank.z, [1.0, 0.62, 0.12], 18);
+    spawnParticles(tank.x, tank.y + 0.9, tank.z, [1.0, 0.44, 0.08], 20, 15.0);
+    spawnParticles(tank.x, tank.y + 1.1, tank.z, [1.0, 0.92, 0.30], 14, 12.5);
+    addFloatText(tank.x, tank.y + 2.4, tank.z, 'BOOM!', '#ffcf33', true, 0.95, false);
+    SFX.explosion();
+    if (run) {
+      run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, run.shake + 0.48);
+      if (Math.hypot(tank.x - run.x, tank.z - run.z) < 28) {
+        triggerScreenFlash('rgba(255, 168, 48, 0.24)', 0.14);
+      }
+    }
+    return true;
+  }
+
+  function tickPropaneTanks(dt) {
+    const tanks = (mall && mall.propaneTanks) || [];
+    for (let i = 0; i < tanks.length; i++) {
+      const t = tanks[i];
+      if (!t || t.state === 'detonated') continue;
+      if (t.flash > 0) t.flash = Math.max(0, t.flash - dt * 5.0);
+      if (t.state === 'hissing') {
+        t.hissTimer -= dt;
+        // Pressurized hissing white-orange jet & sparks from top brass valve!
+        if (Math.random() < 0.75) {
+          spawnEmberTrail(t.x, t.y + 1.48, t.z, [1.0, 0.86, 0.44], 2);
+        }
+        if (t.hissTimer <= 0) {
+          detonatePropaneTank(t);
+        }
+      }
+    }
+  }
+
+  function renderPropaneTanks(camX = 0, camZ = 0, nowSec = 0) {
+    const tanks = (mall && mall.propaneTanks) || [];
+    const maxDSq = 96.0 * 96.0;
+    for (let i = 0; i < tanks.length; i++) {
+      const t = tanks[i];
+      if ((t.x - camX) * (t.x - camX) + (t.z - camZ) * (t.z - camZ) > maxDSq) continue;
+      const ty = t.y;
+      if (t.state === 'detonated') {
+        // Charred crushed steel base ring remnant on the scorched tile
+        pushCylinder(t.x, ty + 0.055, t.z, 0.72, 0.09, 0.72, t.wobblePhase, 0.14, 0.16, 0.15, 0.15, MAT_METAL);
+        continue;
+      }
+      const isHissing = t.state === 'hissing';
+      const hissPulse = isHissing ? (0.5 + 0.5 * Math.sin(nowSec * 52 + i * 2.1)) : 0;
+      const jitX = isHissing ? Math.sin(nowSec * 74 + i) * 0.055 : 0;
+      const jitZ = isHissing ? Math.cos(nowSec * 68 + i) * 0.055 : 0;
+      const tx = t.x + jitX, tz = t.z + jitZ;
+      const flashMix = Math.max(t.flash * 0.65, isHissing ? (0.45 + 0.55 * hissPulse) : 0);
+
+      // Ground contact shadow disc
+      pushCylinder(tx, ty + 0.032, tz, 0.96, 0.02, 0.96, 0, 0, 0.06, 0.07, 0.10, -0.44);
+      // Heavy steel foot-ring base
+      pushCylinder(tx, ty + 0.11, tz, 0.72, 0.18, 0.72, 0, 0, 0.22, 0.24, 0.28, MAT_METAL);
+      // Main glossy crimson-red cylinder tank body (pulses bright orange-white when hissing!)
+      const bodyR = 0.90 + flashMix * 0.10;
+      const bodyG = 0.13 + flashMix * 0.78;
+      const bodyB = 0.15 + flashMix * 0.42;
+      const bodyMat = isHissing && hissPulse > 0.42 ? MAT_UNLIT : MAT_TOON;
+      pushCylinder(tx, ty + 0.64, tz, 0.76, 0.94, 0.76, 0, 0, bodyR, bodyG, bodyB, bodyMat);
+      // Sculpted dome shoulder cap seamlessly topping the pressurized cylinder!
+      pushSphere(tx, ty + 1.10, tz, 0.76, 0.42, 0.76, 0, 0, bodyR, bodyG, bodyB, bodyMat);
+      // Bright yellow "FLAMMABLE" caution band wrapping the tank midsection + black hazard trim rings
+      const bandCol = isHissing && hissPulse > 0.5 ? [1.0, 0.98, 0.76] : [1.0, 0.84, 0.12];
+      pushCylinder(tx, ty + 0.74, tz, 0.79, 0.24, 0.79, 0, 0, bandCol[0], bandCol[1], bandCol[2], isHissing ? MAT_UNLIT : MAT_TOON);
+      pushCylinder(tx, ty + 0.87, tz, 0.795, 0.035, 0.795, 0, 0, 0.12, 0.12, 0.14, MAT_TOON);
+      pushCylinder(tx, ty + 0.61, tz, 0.795, 0.035, 0.795, 0, 0, 0.12, 0.12, 0.14, MAT_TOON);
+      // Protective upper collar guard & gleaming brass valve assembly + handwheel
+      pushCylinder(tx, ty + 1.32, tz, 0.42, 0.16, 0.42, 0, 0, 0.78, 0.12, 0.14, MAT_METAL);
+      pushCylinder(tx, ty + 1.40, tz, 0.14, 0.22, 0.14, 0, 0, 0.94, 0.78, 0.24, MAT_METAL);
+      pushCylinder(tx, ty + 1.52, tz, 0.28, 0.06, 0.28, nowSec * (isHissing ? 14 : 0), 0, 0.22, 0.24, 0.28, MAT_METAL);
+      // Hissing incandescent warning halo glow around valve
+      if (isHissing) {
+        const glowSz = 1.15 + hissPulse * 0.42;
+        pushSphere(tx, ty + 0.95, tz, glowSz, glowSz * 1.25, glowSz, nowSec * 6, 0, 1.0, 0.62, 0.14, -(0.22 + hissPulse * 0.28));
+      }
+    }
+  }
+
+  function showJukeboxToast(text, durSec = 2.8) {
+    const el = document.getElementById('jukeboxToast');
+    if (el) {
+      el.textContent = text;
+      el.classList.remove('hidden');
+    }
+    if (run) run.jukeboxToastTimer = Math.max(0.6, durSec);
+  }
+
+  function spawnMusicalNoteBurst(x, y, z, count = 4) {
+    const noteCols = ['#ff47a3', '#25ccf7', '#ffcf33', '#4cd137'];
+    const noteGlyphs = ['♪', '♫', '♪', '♬'];
+    for (let i = 0; i < count; i++) {
+      const a = (i / Math.max(1, count)) * Math.PI * 2 + Math.random() * 0.6;
+      const r = 0.45 + Math.random() * 0.65;
+      addFloatText(
+        x + Math.cos(a) * r,
+        y + 2.25 + Math.random() * 0.75,
+        z + Math.sin(a) * r,
+        noteGlyphs[i % noteGlyphs.length],
+        noteCols[i % noteCols.length],
+        true,
+        1.15 + Math.random() * 0.35,
+        false
+      );
+    }
+    spawnParticles(x, y + 2.1, z, [1.0, 0.24, 0.72], 6, 6.2);
+    spawnParticles(x, y + 2.1, z, [0.18, 0.94, 1.0], 6, 6.2);
+  }
+
+  function cycleJukeboxTrack(opts = null) {
+    const jb = mall && mall.jukebox;
+    const fromShot = !!(opts && opts.fromShot);
+    const curIdx = (SFX.jukeboxTrackOverride !== null && SFX.jukeboxTrackOverride !== undefined)
+      ? SFX.jukeboxTrackOverride
+      : (jb ? jb.trackIndex : Math.max(0, Math.min(JUKEBOX_TRACKS.length - 1, ((run && run.stageIndex) || 1) - 1)));
+    const nextIdx = (curIdx + 1) % JUKEBOX_TRACKS.length;
+    const track = JUKEBOX_TRACKS[nextIdx];
+    SFX.jukeboxTrackOverride = nextIdx;
+    SFX.currentBiomeTrack = track.id;
+    SFX.musicStep = 0;
+    if (jb) {
+      jb.trackIndex = nextIdx;
+      jb.pulseTimer = 1.0;
+      if (fromShot) {
+        jb.hitWobble = 1.0;
+        jb.scratchCd = 0.65;
+      }
+      spawnMusicalNoteBurst(jb.x, jb.y, jb.z, fromShot ? 5 : 4);
+    }
+    if (fromShot) SFX.recordScratch();
+    else SFX.jukeboxChime();
+    showJukeboxToast(track.toast, 2.8);
+    return { trackIndex: nextIdx, trackName: track.name, toast: track.toast };
+  }
+
+  function hitMallJukebox(fromWeapon = true) {
+    const jb = mall && mall.jukebox;
+    if (!jb || jb.scratchCd > 0) return false;
+    cycleJukeboxTrack({ fromShot: fromWeapon });
+    return true;
+  }
+
+  function tickMallJukebox(dt) {
+    const jb = mall && mall.jukebox;
+    if (run && run.jukeboxToastTimer > 0) {
+      run.jukeboxToastTimer = Math.max(0, run.jukeboxToastTimer - dt);
+      if (run.jukeboxToastTimer <= 0) {
+        const el = document.getElementById('jukeboxToast');
+        if (el) el.classList.add('hidden');
+      }
+    }
+    if (!jb) return;
+    if (jb.pulseTimer > 0) jb.pulseTimer = Math.max(0, jb.pulseTimer - dt * 1.4);
+    if (jb.hitWobble > 0) jb.hitWobble = Math.max(0, jb.hitWobble - dt * 3.6);
+    if (jb.scratchCd > 0) jb.scratchCd = Math.max(0, jb.scratchCd - dt);
+    jb.noteTimer -= dt;
+    if (jb.noteTimer <= 0 && run && Math.hypot(run.x - jb.x, run.z - jb.z) < 22.0) {
+      jb.noteTimer = 1.85;
+      const track = JUKEBOX_TRACKS[(jb.trackIndex || 0) % JUKEBOX_TRACKS.length];
+      spawnEmberTrail(jb.x, jb.y + 2.45, jb.z, track.neonA, 1);
+      spawnEmberTrail(jb.x, jb.y + 2.45, jb.z, track.neonB, 1);
+    }
+  }
+
+  function renderMallJukebox(camX = 0, camZ = 0, nowSec = 0) {
+    const jb = mall && mall.jukebox;
+    if (!jb) return;
+    if ((jb.x - camX) * (jb.x - camX) + (jb.z - camZ) * (jb.z - camZ) > 95 * 95) return;
+    const jx = jb.x, jy = jb.y, jz = jb.z;
+    const yw = jb.facingYaw || 0;
+    const sY = Math.sin(yw), cY = Math.cos(yw);
+    const wob = jb.hitWobble > 0 ? Math.sin(nowSec * 52) * jb.hitWobble * 0.14 : 0;
+    const track = JUKEBOX_TRACKS[(jb.trackIndex || 0) % JUKEBOX_TRACKS.length];
+    const beat = 0.5 + 0.5 * Math.sin(nowSec * 7.8);
+    const nA = track.neonA, nB = track.neonB;
+
+    const jPart = (lx, ly, lz, sx, sy2, sz, col, mat = MAT_TOON, shape = 'bevel', rxOff = 0, rzOff = 0) => {
+      const wx = jx + sY * lz + cY * lx;
+      const wz = jz + cY * lz - sY * lx;
+      if (shape === 'cylinder') pushCylinder(wx, jy + ly, wz, sx, sy2, sz, yw, rzOff + wob, col[0], col[1], col[2], mat, rxOff);
+      else if (shape === 'sphere') pushSphere(wx, jy + ly, wz, sx, sy2, sz, yw, rzOff + wob, col[0], col[1], col[2], mat, rxOff);
+      else if (shape === 'box') pushBox(wx, jy + ly, wz, sx, sy2, sz, yw, rzOff + wob, col[0], col[1], col[2], mat, rxOff);
+      else pushBevelBox(wx, jy + ly, wz, sx, sy2, sz, yw, rzOff + wob, col[0], col[1], col[2], mat, rxOff);
+    };
+
+    // Subtle retro lounge pedestal rug disc underneath
+    pushCylinder(jx, jy + 0.025, jz, 2.85, 0.03, 2.85, 0, 0, 0.18, 0.14, 0.28, MAT_MATTE_FLOOR);
+    pushCylinder(jx, jy + 0.040, jz, 2.55, 0.02, 2.55, 0, 0, nB[0], nB[1], nB[2], -(0.28 + beat * 0.16));
+
+    // Dark plinth base & rich glossy mahogany 90s wooden jukebox cabinet
+    const wood = [0.46, 0.21, 0.11];
+    const woodDark = [0.28, 0.13, 0.07];
+    jPart(0, 0.12, 0, 1.56, 0.24, 0.98, woodDark, MAT_WOOD_PLANK, 'bevel');
+    jPart(0, 1.05, 0, 1.48, 1.68, 0.90, wood, MAT_WOOD_PLANK, 'bevel');
+
+    // Chunky sculpted arched top crown (cylinder rotated along local Z so front/back face shows a smooth round Wurlitzer/90s arch!)
+    jPart(0, 1.88, 0, 1.48, 0.90, 1.48, wood, MAT_WOOD_PLANK, 'cylinder', Math.PI * 0.5, 0);
+    // Gleaming brushed-chrome side arch trim rails & stepped shoulder ribs
+    jPart(-0.76, 1.08, 0.12, 0.14, 1.72, 0.72, [0.86, 0.90, 0.96], MAT_METAL, 'bevel');
+    jPart( 0.76, 1.08, 0.12, 0.14, 1.72, 0.72, [0.86, 0.90, 0.96], MAT_METAL, 'bevel');
+    jPart(0, 1.88, 0.44, 1.62, 0.14, 1.62, [0.88, 0.92, 0.98], MAT_METAL, 'cylinder', Math.PI * 0.5, 0);
+
+    // Glowing Neon-Magenta & Neon-Cyan Arched Light Tubes framing the front!
+    const archSteps = 9;
+    for (let ai = 0; ai < archSteps; ai++) {
+      const ang = (ai / (archSteps - 1)) * Math.PI; // 0 (right) -> PI (left)
+      const ax = Math.cos(ang) * 0.74;
+      const ay = 1.88 + Math.sin(ang) * 0.74;
+      const neonCol = (ai % 2 === 0) ? nA : nB;
+      jPart(ax, ay, 0.47, 0.18, 0.18, 0.14, neonCol, MAT_UNLIT, 'sphere');
+    }
+    // Vertical glowing neon side pilasters (alternating magenta & cyan)
+    jPart(-0.74, 1.06, 0.45, 0.14, 1.62, 0.12, nA, MAT_UNLIT, 'cylinder');
+    jPart( 0.74, 1.06, 0.45, 0.14, 1.62, 0.12, nB, MAT_UNLIT, 'cylinder');
+
+    // Warm Illuminated Song-Selector Window + miniature record carousel + bouncing equalizer bars!
+    jPart(0, 1.84, 0.44, 1.04, 0.62, 0.12, [1.0, 0.93, 0.68], MAT_UNLIT, 'bevel');
+    jPart(0, 1.88, 0.51, 0.34, 0.34, 0.05, [0.10, 0.10, 0.14], MAT_METAL, 'cylinder', Math.PI * 0.5, 0); // Spinning vinyl disc!
+    jPart(0, 1.88, 0.53, 0.12, 0.12, 0.05, nA, MAT_UNLIT, 'cylinder', Math.PI * 0.5, 0);
+    // Illuminated track selector keypad strip
+    jPart(0, 1.38, 0.47, 1.02, 0.22, 0.10, [0.96, 0.88, 0.62], MAT_UNLIT, 'bevel');
+    // Lower chrome speaker grille + 5 animated glowing neon equalizer bars!
+    jPart(0, 0.72, 0.46, 1.06, 0.84, 0.08, [0.16, 0.15, 0.22], MAT_METAL, 'bevel');
+    for (let ei = -2; ei <= 2; ei++) {
+      const eqH = 0.22 + 0.46 * (0.5 + 0.5 * Math.sin(nowSec * (8.5 + ei * 1.3) + ei * 1.7));
+      const eqCol = (ei % 2 === 0) ? nB : nA;
+      jPart(ei * 0.20, 0.36 + eqH * 0.5, 0.51, 0.11, eqH, 0.06, eqCol, MAT_UNLIT, 'box');
+    }
+    // Translucent glow halo on track cycle pulse
+    if (jb.pulseTimer > 0.02) {
+      const ps = 2.0 + (1.0 - jb.pulseTimer) * 1.4;
+      pushSphere(jx, jy + 1.55, jz, ps, ps * 0.9, ps, nowSec * 2.5, 0, nA[0], nA[1], nA[2], -(0.28 * jb.pulseTimer));
     }
   }
 
@@ -16867,6 +17584,7 @@
     }
     const coreCol = (opts && opts.coreCol) || [1.0, 0.96, 0.58];
     const ringCol = (opts && opts.ringCol) || [1.0, 0.46, 0.08];
+    const outerRingCol = (opts && opts.outerRingCol) || [1.0, 0.84, 0.20];
     explosions.push({
       x, y: Math.max(y, 0.25), z,
       rad: blastRad,
@@ -16874,6 +17592,9 @@
       maxLife: 0.54,
       coreCol,
       ringCol,
+      outerRingCol,
+      doubleRing: !!(opts && opts.doubleRing),
+      isSoapyRing: !!(opts && opts.isSoapyRing),
       puffs
     });
     // Real-time transient explosion floor light illuminating pillowed ceramic tiles & nearby zombies!
@@ -16947,14 +17668,15 @@
     });
   }
 
-  function spawnScorchMark(x, y, z, rad = 1.65) {
+  function spawnScorchMark(x, y, z, rad = 1.65, durSec = 1.45) {
     if (scorchMarks.length >= 24) scorchMarks.shift();
     const fy = mall.sampleFloor(x, z, y)[0];
+    const lifeSec = Math.max(0.5, Number(durSec) || 1.45);
     scorchMarks.push({
       x, y: fy, z,
       rad,
-      life: 1.45,
-      maxLife: 1.45,
+      life: lifeSec,
+      maxLife: lifeSec,
       rot: Math.random() * Math.PI * 2
     });
   }
@@ -17237,18 +17959,38 @@
     const dmgLabel = isBackstab ? `${hgPrefix}BACKSTAB ${dmg}!` : (isShieldBlocked ? `${hgPrefix}${dmg}` : (isCrit ? `${hgPrefix}CRIT ${dmg}!` : `${hgPrefix}${dmg}`));
     addFloatText(z.x, z.y + z.scale * 1.65, z.z, dmgLabel, col, isCrit || isBackstab || isHighGround, (isCrit || isBackstab || isHighGround) ? 0.88 : 0.62, true);
 
-    // Nyx (Mall Goth — EDGE LORD): Crits trigger a dark violet shock-pulse damaging nearby zombies!
+    // Wave K — Chef Buck (chef_buck): Warm golden cleaver-spark glint on heavy / crit hits!
+    if (!isBurn && run.char && run.char.id === 'buck' && (isCrit || dmg >= 26 || (opts && (opts.isHeavy || opts.isMelee)))) {
+      spawnParticles(z.x, z.y + 1.05 * z.scale, z.z, [1.0, 0.86, 0.22], isCrit ? 9 : 6, 11.5);
+      spawnParticles(z.x, z.y + 1.12 * z.scale, z.z, [1.0, 0.97, 0.70], 5, 9.0);
+      if (particles.length < 556) {
+        particles.push({
+          x: z.x, y: z.y + 1.08 * z.scale, z: z.z,
+          vx: 0, vy: 0.9, vz: 0,
+          life: 0.24, maxLife: 0.24,
+          size: isCrit ? 0.95 : 0.72,
+          col: [1.0, 0.88, 0.26],
+          isGlint: true,
+          rot: Math.random() * Math.PI
+        });
+      }
+    }
+
+    // Nyx (Mall Goth — EDGE LORD / nyx_goth): Crits trigger a crackling violet-cyan electric shock-pulse!
     if (isCrit && canProc && run.char && run.char.id === 'nyx') {
       const pulseRad = 4.8 * (run.sizeMult || 1);
       const pulseRadSq = pulseRad * pulseRad;
       const pulseDmg = Math.max(5, Math.round(dmg * 0.45));
       SFX.violetPulse();
-      spawnExplosion(z.x, z.y + 0.85, z.z, pulseRad * 0.65, {
-        coreCol: [0.78, 0.36, 1.0],
-        ringCol: [0.56, 0.14, 0.92],
-        puffCount: 3
+      spawnExplosion(z.x, z.y + 0.85, z.z, pulseRad * 0.68, {
+        coreCol: [0.46, 0.96, 1.0],
+        ringCol: [0.68, 0.20, 1.0],
+        outerRingCol: [0.24, 0.94, 1.0],
+        doubleRing: true,
+        puffCount: 4
       });
-      spawnParticles(z.x, z.y + 0.95, z.z, [0.70, 0.24, 0.98], 9, 9.5);
+      spawnParticles(z.x, z.y + 0.95, z.z, [0.70, 0.24, 0.98], 9, 10.5);
+      spawnParticles(z.x, z.y + 0.95, z.z, [0.26, 0.96, 1.0], 6, 10.5);
       for (let ni = 0; ni < zombies.length; ni++) {
         const nz = zombies[ni];
         if (nz === z || nz.hp <= 0 || Math.abs(nz.y - z.y) > 3.2) continue;
@@ -17262,6 +18004,26 @@
     }
 
     if (z.hp <= 0) {
+      // Wave K — Nyx (nyx_goth): Crackling violet-cyan electric crit shock-pulse ring visibly arcing outward around her on crit kills!
+      if (isCrit && run.char && run.char.id === 'nyx') {
+        spawnExplosion(run.x, run.y + 0.42, run.z, 3.8 * (run.sizeMult || 1), {
+          coreCol: [0.44, 0.96, 1.0],
+          ringCol: [0.68, 0.20, 1.0],
+          outerRingCol: [0.24, 0.96, 1.0],
+          doubleRing: true,
+          puffCount: 3
+        });
+        for (let ai = 0; ai < 4; ai++) {
+          const ang = (ai / 4) * Math.PI * 2 + Math.random() * 0.5;
+          lightningArcs.push({
+            x0: run.x, y0: run.y + 0.95, z0: run.z,
+            x1: run.x + Math.cos(ang) * 3.4, y1: run.y + 0.85, z1: run.z + Math.sin(ang) * 3.4,
+            life: 0.24, maxLife: 0.24
+          });
+        }
+        spawnParticles(run.x, run.y + 0.95, run.z, [0.68, 0.22, 1.0], 10, 11.0);
+        spawnParticles(run.x, run.y + 0.95, run.z, [0.24, 0.96, 1.0], 8, 11.0);
+      }
       run.kills++;
       run.killCombo = Math.min(16, (run.killCombo || 0) + 1);
       run.killComboTimer = 1.65;
@@ -17425,6 +18187,16 @@
       run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.48));
       spawnParticles(sh.cx, 2.0, sh.cz, [1.0, 0.78, 0.20], 26, 15);
       spawnParticles(sh.cx, 1.6, sh.cz, [0.70, 0.75, 0.82], 16, 12);
+      // Wave K — Boomer Bob (boomer_bob): Extra-chunky orange-gold double blast shock-ring on shutter breaks!
+      if (run.char && run.char.id === 'bob') {
+        spawnExplosion(sh.cx, 1.0, sh.cz, 5.2, {
+          coreCol: [1.0, 0.96, 0.56],
+          ringCol: [1.0, 0.44, 0.06],
+          outerRingCol: [1.0, 0.86, 0.16],
+          doubleRing: true,
+          puffCount: 6
+        });
+      }
       showBanner(`${sh.store.name} SHUTTER BLOWN OPEN! GRAB THE 3× LOOT JACKPOT!`, 5.0);
     }
     return true;
@@ -17468,6 +18240,16 @@
         const pz = win.cz + (alongX ? 0 : off);
         spawnParticles(px, 2.2, pz, [0.64, 0.94, 1.0], 8, 12.5);
         spawnParticles(px, 1.5, pz, [0.96, 0.99, 1.0], 6, 11.0);
+      }
+      // Wave K — Boomer Bob (boomer_bob): Extra-chunky orange-gold double blast shock-ring on glass shatters!
+      if (run.char && run.char.id === 'bob') {
+        spawnExplosion(win.cx, 1.0, win.cz, 3.9, {
+          coreCol: [1.0, 0.94, 0.52],
+          ringCol: [1.0, 0.48, 0.08],
+          outerRingCol: [1.0, 0.86, 0.18],
+          doubleRing: true,
+          puffCount: 4
+        });
       }
     }
     return true;
@@ -17726,10 +18508,13 @@
     // Extra chaotic shockwave tossing Food Court tables, chairs & garbage cans high into the air!
     blastPhysicsProps(hx, hz, blastRad * 1.45, Math.max(22.0, (p.kb || 12) * 2.2), hy);
     // Layered cartoon explosion (bright core flash starburst + expanding shockwave ring + rising comic smoke puffs!)
+    const isBobExp = !!(run && run.char && run.char.id === 'bob');
     spawnExplosion(hx, Math.max(hy + 0.35, p.y * 0.45), hz, blastRad, {
       coreCol: p.isFireball ? [1.0, 0.92, 0.36] : [1.0, 0.98, 0.68],
       ringCol: p.burstStars > 0 ? [1.0, 0.72, 0.14] : [1.0, 0.44, 0.08],
-      puffCount: p.burstStars > 0 ? 8 : 7
+      outerRingCol: [1.0, 0.86, 0.16],
+      doubleRing: isBobExp,
+      puffCount: p.burstStars > 0 ? 8 : (isBobExp ? 9 : 7)
     });
     spawnParticles(hx, Math.max(hy + 0.5, p.y), hz, [1.0, 0.52, 0.12], 14, 13);
     spawnParticles(hx, Math.max(hy + 0.6, p.y), hz, [1.0, 0.88, 0.24], 8, 10);
@@ -17879,6 +18664,22 @@
           damageGlassDisplayCase(dc, strikeDmg * 1.4, nx, dc.y, nz);
         }
       }
+      // Wave K: Melee punches also rupture Propane Grill Tanks & bonk the Retro 90s Mall Jukebox!
+      const ptM = mall.propaneTanks || [];
+      for (let i = 0; i < ptM.length; i++) {
+        const pt = ptM[i];
+        if (!pt || pt.state !== 'intact' || Math.abs(pt.y - shooter.y) > 2.4) continue;
+        const dx = pt.x - shooter.x, dz = pt.z - shooter.z;
+        if (dx * dx + dz * dz <= (reach + pt.rad + 0.5) * (reach + pt.rad + 0.5)) {
+          damagePropaneTank(pt, Math.max(18, strikeDmg));
+        }
+      }
+      if (mall.jukebox && Math.abs(mall.jukebox.y - shooter.y) < 2.2) {
+        const jdx = mall.jukebox.x - shooter.x, jdz = mall.jukebox.z - shooter.z;
+        if (jdx * jdx + jdz * jdz <= (reach + 1.2) * (reach + 1.2)) {
+          hitMallJukebox(true);
+        }
+      }
       meleeArcs.push({
         x: shooter.x, y: shooter.y + 1.0, z: shooter.z,
         yaw: baseAng + (w.comboStep === 1 ? -0.18 : (w.comboStep === 2 ? 0.18 : 0)),
@@ -17930,6 +18731,13 @@
         spawnShellCasing(ejX, by + 0.06, ejZ, baseAng, cKind);
         if (w.baseId === 'sniper' && w.evolved) {
           spawnShellCasing(ejX, by + 0.08, ejZ, baseAng, 'sniper');
+        }
+        // Wave K — Sgt. Slaw (sgt_slaw): Extra-crisp high-arc tactical brass shell & olive muzzle glint!
+        const shooterCharId = (shooter.char && shooter.char.id) || (run.char && run.char.id);
+        if (shooterCharId === 'slaw') {
+          spawnShellCasing(ejX, by + 0.14, ejZ, baseAng + 0.18, 'rifle');
+          spawnEmberTrail(bx, by + 0.04, bz, [0.64, 0.80, 0.28], 2);
+          spawnParticles(bx, by + 0.04, bz, [1.0, 0.88, 0.32], 3, 7.5);
         }
       }
       // Wispy lingering gunsmoke puffs on Shotgun, Sniper & Grenade Launcher fire!
@@ -19668,10 +20476,37 @@
     const moveX = rightX * inX - fwdX * inZ;
     const moveZ = rightZ * inX - fwdZ * inZ;
 
-    // Skater Tina momentum passive
+    // Decay Vex Sixer arcade glitch-spark aura timer & track nearby Retro 90s Mall Jukebox proximity
+    if (run.vexGlitchAura > 0) run.vexGlitchAura = Math.max(0, run.vexGlitchAura - dt);
+    if (run.p2 && run.p2.vexGlitchAura > 0) run.p2.vexGlitchAura = Math.max(0, run.p2.vexGlitchAura - dt);
+    run.nearbyJukebox = !!(mall && mall.jukebox && !run.p1Downed && Math.abs(run.y - mall.jukebox.y) < 2.2 && Math.hypot(run.x - mall.jukebox.x, run.z - mall.jukebox.z) <= 3.6);
+
+    // Skater Tina momentum passive + Wave K pastel-teal skate-wheel speed-trail streaks behind sneakers!
     if (run.char.id === 'tina') {
       if (!run.p1Downed && (inLen > 0.1 || run.sliding)) run.skaterBonus = Math.min(9.5, run.skaterBonus + dt * 1.6);
       else run.skaterBonus = Math.max(0, run.skaterBonus - dt * 3.2);
+      const tSpd = Math.hypot(run.vx, run.vz);
+      run.skateTrailTimer = Math.max(0, (run.skateTrailTimer || 0) - dt);
+      if (!run.p1Downed && !run.mountedSegway && run.grounded && (tSpd > 3.2 || run.sliding) && run.skateTrailTimer <= 0 && particles.length < 548) {
+        run.skateTrailTimer = run.sliding ? 0.028 : 0.048;
+        const mYaw = tSpd > 0.5 ? Math.atan2(run.vx, run.vz) : run.facingYaw;
+        const fx = Math.sin(mYaw), fz = Math.cos(mYaw);
+        const rx = Math.cos(mYaw), rz = -Math.sin(mYaw);
+        for (const side of [-0.24, 0.24]) {
+          particles.push({
+            x: run.x - fx * 0.26 + rx * side,
+            y: run.y + 0.14,
+            z: run.z - fz * 0.26 + rz * side,
+            vx: -fx * 0.6, vy: 0.15, vz: -fz * 0.6,
+            life: run.sliding ? 0.34 : 0.24,
+            maxLife: run.sliding ? 0.34 : 0.24,
+            size: run.sliding ? 0.22 : 0.16,
+            yaw: mYaw,
+            col: side < 0 ? [0.34, 0.96, 0.90] : [0.68, 1.0, 0.96],
+            isRibbon: true
+          });
+        }
+      }
     }
 
     const onSegway = !!run.mountedSegway && !run.p1Downed;
@@ -19770,19 +20605,38 @@
       const burst = (run.speed + run.skaterBonus) * 1.68 * run.slideBoost;
       run.vx = moveX * burst;
       run.vz = moveZ * burst;
-      // Mop-Bucket Lou (SLIPPERY FLOOR): Every Slide leaves a soapy slip burst knocking back nearby zombies & dealing splash damage!
+      // Wave K — Mop-Bucket Lou (janitor_lou / SLIPPERY FLOOR): Chunky foamy cyan-white soapy splash ring + rising bubble puffs knocking & slipping nearby zombies!
       if (run.char && run.char.id === 'lou') {
-        const slipRad = 5.2 * (run.sizeMult || 1);
-        damageInRadius(run.x, run.y, run.z, slipRad, 22, 16.5, true);
+        const slipRad = 5.4 * (run.sizeMult || 1);
+        damageInRadius(run.x, run.y, run.z, slipRad, 22, 18.0, true);
         SFX.soapySlip();
-        spawnExplosion(run.x, run.y + 0.45, run.z, slipRad * 0.72, {
-          coreCol: [0.68, 0.98, 1.0],
-          ringCol: [0.16, 0.84, 0.94],
-          puffCount: 5
+        spawnExplosion(run.x, run.y + 0.36, run.z, slipRad * 0.80, {
+          coreCol: [0.95, 1.0, 1.0],
+          ringCol: [0.22, 0.92, 1.0],
+          outerRingCol: [0.94, 0.99, 1.0],
+          doubleRing: true,
+          isSoapyRing: true,
+          puffCount: 7
         });
-        spawnParticles(run.x, run.y + 0.4, run.z, [0.46, 0.96, 1.0], 12, 10.5);
-        spawnParticles(run.x, run.y + 0.5, run.z, [0.96, 0.99, 1.0], 8, 8.5);
-        addFloatText(run.x, run.y + 1.85, run.z, 'SLIPPERY SPLASH!', '#22d3ee', true, 0.72);
+        for (let bi = 0; bi < 14 && particles.length < 558; bi++) {
+          const ba = (bi / 14) * Math.PI * 2 + Math.random() * 0.4;
+          const bSpd = 2.8 + Math.random() * 5.2;
+          particles.push({
+            x: run.x + Math.cos(ba) * 0.55,
+            y: run.y + 0.35 + Math.random() * 0.35,
+            z: run.z + Math.sin(ba) * 0.55,
+            vx: Math.cos(ba) * bSpd,
+            vy: 2.2 + Math.random() * 3.0,
+            vz: Math.sin(ba) * bSpd,
+            life: 0.55 + Math.random() * 0.35,
+            maxLife: 0.90,
+            size: 0.24 + Math.random() * 0.20,
+            col: bi % 2 === 0 ? [0.68, 0.97, 1.0] : [0.98, 1.0, 1.0],
+            isBubble: true
+          });
+        }
+        spawnParticles(run.x, run.y + 0.4, run.z, [0.46, 0.96, 1.0], 10, 10.5);
+        addFloatText(run.x, run.y + 1.95, run.z, 'SLIPPERY SPLASH!', '#22d3ee', true, 0.80, false);
       }
     }
     if (!onSegway) {
@@ -20913,6 +21767,38 @@
         }
       }
 
+      // Wave K: Check projectiles against Explosive Propane Grill Tanks & Playable Retro 90s Mall Jukebox!
+      const pTanksP = mall.propaneTanks || [];
+      let hitPropane = false;
+      for (let ti = 0; ti < pTanksP.length; ti++) {
+        const pt = pTanksP[ti];
+        if (!pt || pt.state !== 'intact') continue;
+        if (Math.abs(pt.y + 0.85 - p.y) > 1.65) continue;
+        const tdx = p.x - pt.x, tdz = p.z - pt.z;
+        const hitR = pt.rad + p.rad + 0.28;
+        if (tdx * tdx + tdz * tdz <= hitR * hitR) {
+          const tDmg = Math.max(14, (p.isFlamePuff || p.burnDmg > 0) ? Math.max(20, p.dmg * 1.4) : p.dmg);
+          damagePropaneTank(pt, tDmg);
+          hitPropane = true;
+          break;
+        }
+      }
+      if (hitPropane && !p.isGrenade && !p.isFireball && p.pierce <= 0) {
+        projectiles.splice(i, 1);
+        continue;
+      }
+      if (mall.jukebox && Math.abs(mall.jukebox.y + 1.2 - p.y) < 1.9) {
+        const jb = mall.jukebox;
+        const jdx = p.x - jb.x, jdz = p.z - jb.z;
+        if (jdx * jdx + jdz * jdz <= (1.15 + p.rad) * (1.15 + p.rad)) {
+          hitMallJukebox(true);
+          if (!p.isGrenade && !p.isFireball && p.pierce <= 0) {
+            projectiles.splice(i, 1);
+            continue;
+          }
+        }
+      }
+
       const [rx, rz] = mall.resolveWalls(p.x, p.z, p.y - 0.8, 0.14, p.ignoreWall || null, true, 'projectile');
       if (Math.abs(rx - p.x) > 0.04 || Math.abs(rz - p.z) > 0.04) {
         const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
@@ -20988,6 +21874,15 @@
       if (fp.tick <= 0) {
         fp.tick = 0.28;
         damageInRadius(fp.x, fp.y, fp.z, fp.rad, fp.dmg, 1.5, true, null, { dps: fp.dmg * 0.65, dur: 2.0 }, { isFlame: true, isShieldBreaker: true });
+        const fpTanks = mall.propaneTanks || [];
+        for (let ti = 0; ti < fpTanks.length; ti++) {
+          const pt = fpTanks[ti];
+          if (!pt || pt.state !== 'intact' || Math.abs(pt.y - fp.y) > 2.4) continue;
+          const dx = pt.x - fp.x, dz = pt.z - fp.z;
+          if (dx * dx + dz * dz <= (fp.rad + pt.rad) * (fp.rad + pt.rad)) {
+            damagePropaneTank(pt, Math.max(12, fp.dmg));
+          }
+        }
       }
     }
     for (let i = scorchMarks.length - 1; i >= 0; i--) {
@@ -21022,8 +21917,17 @@
           dx = dx2; dy = dy2; dz = dz2; dSq = dSq2;
         }
       }
+      const wasMag = !!g.mag;
       if (dSq < magSq) g.mag = true;
       if (g.mag && Number.isFinite(dSq)) {
+        // Wave K — Vex Sixer (vex_sixer): Neon-magenta arcade glitch-spark aura whenever XP coins magnetize in!
+        const colCharId = (collector.char && collector.char.id) || (run.char && run.char.id);
+        if (colCharId === 'vex') {
+          collector.vexGlitchAura = Math.max(collector.vexGlitchAura || 0, 0.55);
+          if (!wasMag || Math.random() < 0.25) {
+            spawnEmberTrail(g.x, g.y + 0.15, g.z, Math.random() < 0.65 ? [1.0, 0.18, 0.76] : [0.22, 0.96, 1.0], 1);
+          }
+        }
         const d = Math.sqrt(dSq) || 1;
         g.x += (dx / d) * 30 * dt;
         g.y += (dy / d) * 30 * dt;
@@ -23150,17 +24054,42 @@
           sb(-0.12 + b * 0.08, 1.485, 0.20, 0.055, 0.04, 0.07, c, isLit ? MAT_UNLIT : MAT_TOON);
         }
 
-        // Small yellow-orange flashing mall-cop beacon on top (OFF/grey when dead!)
-        sb(0, 1.50, 0.26, 0.16, 0.06, 0.16, [0.14, 0.16, 0.22], MAT_METAL);
-        if (isDead) {
-          sb(0, 1.59, 0.26, 0.13, 0.14, 0.13, [0.28, 0.30, 0.34], MAT_TOON);
+        // Wave K — Officer Paul (officer_paul): Gleaming alternating flashing RED-AND-BLUE Mall Cop lightbar mounted cleanly atop his Segway's handlebar stem!
+        const isPaulLightbar = !!(seg.isOfficerPaulPatrol || (seg.mounted && seg.riderCharId === 'paul'));
+        if (isPaulLightbar) {
+          // Brushed-chrome stanchion & dual-pod police lightbar housing clearly visible atop handlebar stem!
+          sb(0, 1.54, 0.27, 0.14, 0.18, 0.12, [0.84, 0.88, 0.94], MAT_METAL);
+          sb(0, 1.65, 0.27, 0.64, 0.07, 0.18, [0.86, 0.90, 0.96], MAT_METAL);
+          sb(0, 1.75, 0.27, 0.14, 0.15, 0.17, [0.16, 0.18, 0.24], MAT_METAL);
+          if (isDead) {
+            sb(-0.20, 1.75, 0.27, 0.24, 0.15, 0.17, [0.36, 0.16, 0.18], MAT_TOON);
+            sb( 0.20, 1.75, 0.27, 0.24, 0.15, 0.17, [0.16, 0.22, 0.38], MAT_TOON);
+          } else {
+            const redPhase = Math.floor(nowSec * 9.5) % 2 === 0;
+            const redCol = redPhase ? [1.0, 0.12, 0.18] : [0.58, 0.10, 0.14];
+            const bluCol = !redPhase ? [0.14, 0.56, 1.0] : [0.10, 0.24, 0.58];
+            sb(-0.21, 1.75, 0.27, 0.25, 0.16, 0.18, redCol, redPhase ? MAT_UNLIT : MAT_TOON);
+            sb( 0.21, 1.75, 0.27, 0.25, 0.16, 0.18, bluCol, !redPhase ? MAT_UNLIT : MAT_TOON);
+            // Crisp alternating strobe bloom halo around active red/blue lens!
+            if (redPhase) {
+              sb(-0.21, 1.76, 0.27, 0.44, 0.30, 0.34, [1.0, 0.20, 0.26], -0.52);
+            } else {
+              sb( 0.21, 1.76, 0.27, 0.44, 0.30, 0.34, [0.20, 0.66, 1.0], -0.52);
+            }
+          }
         } else {
-          const blinkHz = seg.mounted ? SEGWAY_CONFIG.beaconBlinkHz * 1.65 : SEGWAY_CONFIG.beaconBlinkHz;
-          const beaconOn = Math.sin(nowSec * blinkHz * Math.PI * 2 + (seg.beaconPhase || 0)) > -0.05;
-          const bCol = beaconOn ? [1.0, 0.72, 0.10] : [0.58, 0.34, 0.06];
-          sb(0, 1.59, 0.26, 0.14, 0.15, 0.14, bCol, beaconOn ? MAT_UNLIT : MAT_TOON);
-          if (beaconOn) {
-            sb(0, 1.60, 0.26, 0.24, 0.20, 0.24, [1.0, 0.84, 0.24], -0.42);
+          // Standard Mall Cop Segway: yellow-orange flashing beacon on top (OFF/grey when dead!)
+          sb(0, 1.50, 0.26, 0.16, 0.06, 0.16, [0.14, 0.16, 0.22], MAT_METAL);
+          if (isDead) {
+            sb(0, 1.59, 0.26, 0.13, 0.14, 0.13, [0.28, 0.30, 0.34], MAT_TOON);
+          } else {
+            const blinkHz = seg.mounted ? SEGWAY_CONFIG.beaconBlinkHz * 1.65 : SEGWAY_CONFIG.beaconBlinkHz;
+            const beaconOn = Math.sin(nowSec * blinkHz * Math.PI * 2 + (seg.beaconPhase || 0)) > -0.05;
+            const bCol = beaconOn ? [1.0, 0.72, 0.10] : [0.58, 0.34, 0.06];
+            sb(0, 1.59, 0.26, 0.14, 0.15, 0.14, bCol, beaconOn ? MAT_UNLIT : MAT_TOON);
+            if (beaconOn) {
+              sb(0, 1.60, 0.26, 0.24, 0.20, 0.24, [1.0, 0.84, 0.24], -0.42);
+            }
           }
         }
       };
@@ -23223,6 +24152,23 @@
           for (let ri = 0; ri < 10; ri++) {
             const ra = nowSec * 0.8 + (ri / 10) * Math.PI * 2;
             pushBox(actor.x + Math.cos(ra) * p2Rad, actor.y + 0.04, actor.z + Math.sin(ra) * p2Rad, 0.11, 0.032, 0.44, -ra, 0, 0.15, 0.84, 1.0, -0.62);
+          }
+        }
+
+        // Wave K — Vex Sixer (vex_sixer): Orbiting neon-magenta arcade glitch-spark aura when XP coins magnetize in!
+        if (!isDowned && actorChar.id === 'vex' && (actor.vexGlitchAura || 0) > 0.02) {
+          const ga = Math.min(1.0, actor.vexGlitchAura / 0.45);
+          const gRad = 1.05 + (1.0 - ga) * 0.35;
+          for (let gi = 0; gi < 8; gi++) {
+            const ang = nowSec * 6.5 + (gi / 8) * Math.PI * 2;
+            const gy = actor.y + 0.38 + ((gi % 3) * 0.36) + Math.sin(nowSec * 22 + gi) * 0.08;
+            const isMag = gi % 2 === 0;
+            pushBox(
+              actor.x + Math.cos(ang) * gRad, gy, actor.z + Math.sin(ang) * gRad,
+              0.16, 0.16, 0.28, -ang, 0,
+              isMag ? 1.0 : 0.20, isMag ? 0.18 : 0.96, isMag ? 0.78 : 1.0,
+              -(0.72 * ga)
+            );
           }
         }
 
@@ -24097,16 +25043,35 @@
         if (prog < 0.48) {
           const coreT = 1.0 - (prog / 0.48);
           const coreSz = ex.rad * (0.42 + 0.58 * Math.sin(prog / 0.48 * Math.PI)) * 0.92;
-          pushBox(ex.x, ex.y + 0.45, ex.z, coreSz, coreSz, coreSz, prog * 9.0, 0.65, ex.coreCol[0], ex.coreCol[1], ex.coreCol[2], -coreT * 0.96);
-          pushBox(ex.x, ex.y + 0.45, ex.z, coreSz * 1.35, coreSz * 0.42, coreSz * 0.42, -prog * 7.0, 0.35, 1.0, 0.68, 0.14, -coreT * 0.90);
-          pushBox(ex.x, ex.y + 0.45, ex.z, coreSz * 0.42, coreSz * 0.42, coreSz * 1.35, -prog * 7.0, 0.35, 1.0, 0.68, 0.14, -coreT * 0.90);
+          if (ex.isSoapyRing) {
+            pushSphere(ex.x, ex.y + 0.25, ex.z, coreSz * 0.85, coreSz * 0.36, coreSz * 0.85, prog * 5.0, 0, ex.coreCol[0], ex.coreCol[1], ex.coreCol[2], -coreT * 0.82);
+          } else {
+            const crossCol = ex.ringCol || [1.0, 0.68, 0.14];
+            pushBox(ex.x, ex.y + 0.45, ex.z, coreSz, coreSz, coreSz, prog * 9.0, 0.65, ex.coreCol[0], ex.coreCol[1], ex.coreCol[2], -coreT * 0.96);
+            pushBox(ex.x, ex.y + 0.45, ex.z, coreSz * 1.35, coreSz * 0.42, coreSz * 0.42, -prog * 7.0, 0.35, crossCol[0], crossCol[1], crossCol[2], -coreT * 0.90);
+            pushBox(ex.x, ex.y + 0.45, ex.z, coreSz * 0.42, coreSz * 0.42, coreSz * 1.35, -prog * 7.0, 0.35, crossCol[0], crossCol[1], crossCol[2], -coreT * 0.90);
+          }
         }
-        // Layer 2: Expanding fiery shockwave ring hugging the floor
+        // Layer 2: Expanding shockwave ring hugging the floor (+ extra-chunky outer double ring for Boomer Bob, Propane Blasts, Nyx & Mop-Bucket Lou!)
         const ringRad = ex.rad * (0.35 + prog * 1.55);
         const ringAlpha = inv * 0.85;
-        pushBox(ex.x, ex.y + 0.12, ex.z, ringRad, 0.14, ringRad, prog * 2.5, 0, ex.ringCol[0], ex.ringCol[1], ex.ringCol[2], -ringAlpha * 0.62);
-        pushBox(ex.x, ex.y + 0.14, ex.z, ringRad, 0.12, ringRad, prog * 2.5 + 0.785, 0, 1.0, 0.86, 0.24, -ringAlpha * 0.48);
-        // Layer 3: Chunky rising white & orange comic smoke puffs
+        if (ex.isSoapyRing) {
+          pushCylinder(ex.x, ex.y + 0.09, ex.z, ringRad * 1.42, 0.14, ringRad * 1.42, prog * 2.4, 0, ex.ringCol[0], ex.ringCol[1], ex.ringCol[2], -ringAlpha * 0.56);
+          pushCylinder(ex.x, ex.y + 0.13, ex.z, ringRad * 1.12, 0.12, ringRad * 1.12, -prog * 2.0, 0, 0.96, 1.0, 1.0, -ringAlpha * 0.62);
+          for (let fi = 0; fi < 8; fi++) {
+            const fa = prog * 1.8 + (fi / 8) * Math.PI * 2;
+            pushSphere(ex.x + Math.cos(fa) * ringRad * 0.72, ex.y + 0.20, ex.z + Math.sin(fa) * ringRad * 0.72, 0.42 * inv + 0.14, 0.34 * inv + 0.12, 0.42 * inv + 0.14, fa, 0, 0.96, 1.0, 1.0, -ringAlpha * 0.78);
+          }
+        } else {
+          pushBox(ex.x, ex.y + 0.12, ex.z, ringRad, ex.doubleRing ? 0.22 : 0.14, ringRad, prog * 2.5, 0, ex.ringCol[0], ex.ringCol[1], ex.ringCol[2], -ringAlpha * 0.66);
+          pushBox(ex.x, ex.y + 0.14, ex.z, ringRad, ex.doubleRing ? 0.18 : 0.12, ringRad, prog * 2.5 + 0.785, 0, ex.coreCol[0], ex.coreCol[1], ex.coreCol[2], -ringAlpha * 0.52);
+          if (ex.doubleRing) {
+            const outerR = ex.rad * (0.52 + prog * 2.05);
+            const oCol = ex.outerRingCol || [1.0, 0.84, 0.18];
+            pushCylinder(ex.x, ex.y + 0.10, ex.z, outerR * 1.38, 0.18, outerR * 1.38, -prog * 2.2, 0, oCol[0], oCol[1], oCol[2], -ringAlpha * 0.54);
+          }
+        }
+        // Layer 3: Chunky rising comic smoke puffs (or shimmering cyan-white foam bubbles for soapy splash!)
         for (let pi = 0; pi < ex.puffs.length; pi++) {
           const pf = ex.puffs[pi];
           const pScale = pf.size * (0.55 + Math.sin(Math.min(1, prog * 1.25) * Math.PI) * 0.85);
@@ -24115,8 +25080,12 @@
           const py = ex.y + 0.35 + pf.rise * Math.pow(prog, 0.75);
           const pz = ex.z + pf.oz * (0.40 + prog * 1.15);
           const pAlpha = Math.min(1, inv * 1.35) * 0.86;
-          if (pf.warm && prog < 0.55) {
-            pushBox(px, py, pz, pScale, pScale, pScale, pf.spin + prog * 3.0, 0.4, 1.0, 0.56, 0.14, -pAlpha);
+          if (ex.isSoapyRing) {
+            const c = pf.warm ? [0.56, 0.96, 1.0] : [0.96, 1.0, 1.0];
+            pushSphere(px, py, pz, pScale * 0.82, pScale * 0.82, pScale * 0.82, pf.spin + prog * 2.2, 0, c[0], c[1], c[2], -pAlpha * 0.78);
+          } else if (pf.warm && prog < 0.55) {
+            const wCol = ex.ringCol || [1.0, 0.56, 0.14];
+            pushBox(px, py, pz, pScale, pScale, pScale, pf.spin + prog * 3.0, 0.4, wCol[0], wCol[1], wCol[2], -pAlpha);
           } else {
             const shade = 0.86 + (pi % 2) * 0.10;
             pushBox(px, py, pz, pScale, pScale * 0.92, pScale, pf.spin + prog * 2.2, 0.3, shade, shade * 0.98, shade * 0.95, -pAlpha * 0.85);
@@ -24335,6 +25304,21 @@
           const flick = 0.72 + 0.28 * Math.sin(nowSec * 36 + i * 2.7);
           const sEmb = p.size * (0.45 + lifeNorm * 0.85) * flick;
           pushBox(p.x, p.y, p.z, sEmb, sEmb, sEmb, nowSec * 14 + i, i, Math.min(1, p.col[0] + 0.15), Math.min(1, p.col[1] * flick + 0.15), p.col[2], -Math.max(0.25, lifeNorm));
+        } else if (p.isGlint) {
+          // Chef Buck golden cleaver-spark crossed starburst glint!
+          const gLen = p.size * (0.45 + Math.sin(lifeNorm * Math.PI) * 0.85);
+          const gThick = Math.max(0.06, gLen * 0.16);
+          pushBox(p.x, p.y, p.z, gLen, gThick, gThick, (p.rot || 0) + nowSec * 5, 0.785, p.col[0], p.col[1], p.col[2], -lifeNorm);
+          pushBox(p.x, p.y, p.z, gThick, gLen, gThick, (p.rot || 0) + nowSec * 5, 0.785, 1.0, 0.98, 0.78, -lifeNorm);
+        } else if (p.isRibbon) {
+          // Skater Tina pastel-teal skate-wheel speed-trail ribbon!
+          const rLen = p.size * (2.6 + (1.0 - lifeNorm) * 1.6);
+          const rW = p.size * (0.45 + lifeNorm * 0.55);
+          pushBox(p.x, p.y, p.z, rW, 0.045, rLen, p.yaw || 0, 0, p.col[0], p.col[1], p.col[2], -(0.72 * lifeNorm));
+        } else if (p.isBubble) {
+          // Mop-Bucket Lou glossy cyan-white soapy slide bubble puff!
+          const bSz = p.size * (0.65 + (1.0 - lifeNorm) * 0.55);
+          pushSphere(p.x, p.y, p.z, bSz, bSz, bSz, nowSec * 3 + i, 0, p.col[0], p.col[1], p.col[2], -(0.62 * lifeNorm));
         } else if (p.isStreak) {
           const s = p.size * lifeNorm;
           const vYaw = Math.atan2(p.vx, p.vz);
@@ -24347,9 +25331,11 @@
       }
     }
 
-    // 7a) Mall-Wide Destructible Physics Props (Tables, Chairs, Trash Cans, Wet-Floor Cones, Standees, Potted Ferns, Soda Cans!), Vending Machines & Flying Zombie Accessories!
+    // 7a) Mall-Wide Destructible Physics Props, Vending Machines, Explosive Propane Grill Tanks, Retro 90s Mall Jukebox & Flying Zombie Accessories!
     renderPhysicsProps(renderCamX, renderCamZ);
     renderInteractiveVendingMachines(renderCamX, renderCamZ, nowSec);
+    renderPropaneTanks(renderCamX, renderCamZ, nowSec);
+    renderMallJukebox(renderCamX, renderCamZ, nowSec);
     renderFlyingAccessories(renderCamX, renderCamZ);
 
     // 7b) Finite Food Court Healing Pickups (cheeky low-poly 3D Pretzels, Pizza, Burgers & Combo Trays!)
@@ -25710,9 +26696,22 @@
       }
     }
 
+    const jbPromptWrap = document.getElementById('jukeboxPromptWrap');
+    const jbPromptBtn = document.getElementById('btnJukeboxInteract');
+    const showJukeboxPrompt = !showRevivePrompt && !showFlashSalePrompt && !showExitPrompt && gameState === 'playing' && !run.p1Downed && !run.mountedSegway && !!run.nearbyJukebox && !!mall.jukebox;
+    if (jbPromptWrap && jbPromptBtn) {
+      if (showJukeboxPrompt) {
+        const curTr = JUKEBOX_TRACKS[(mall.jukebox.trackIndex || 0) % JUKEBOX_TRACKS.length];
+        jbPromptWrap.classList.remove('hidden');
+        jbPromptBtn.textContent = `♪ ${gHudAct} JUKEBOX · ${curTr.name.toUpperCase()}`;
+      } else {
+        jbPromptWrap.classList.add('hidden');
+      }
+    }
+
     const segPromptWrap = document.getElementById('segwayPromptWrap');
     const segPromptBtn = document.getElementById('btnSegwayInteract');
-    const showRidePrompt = !showRevivePrompt && !showFlashSalePrompt && gameState === 'playing' && !run.p1Downed && !showExitPrompt && !run.mountedSegway && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0;
+    const showRidePrompt = !showRevivePrompt && !showFlashSalePrompt && !showJukeboxPrompt && gameState === 'playing' && !run.p1Downed && !showExitPrompt && !run.mountedSegway && run.nearbySegway && !run.nearbySegway.dead && run.nearbySegway.charge > 0;
     if (segPromptWrap && segPromptBtn) {
       if (showRidePrompt) {
         segPromptWrap.classList.remove('hidden');
@@ -25725,7 +26724,7 @@
     const promptWrap = document.getElementById('breachPromptWrap');
     const promptBtn = document.getElementById('btnBreachDoor');
     if (promptWrap && promptBtn) {
-      if (!showRevivePrompt && !showFlashSalePrompt && gameState === 'playing' && !run.p1Downed && run.nearbyDoor && !run.nearbyDoor.breached && !showRidePrompt && !showExitPrompt) {
+      if (!showRevivePrompt && !showFlashSalePrompt && !showJukeboxPrompt && gameState === 'playing' && !run.p1Downed && run.nearbyDoor && !run.nearbyDoor.breached && !showRidePrompt && !showExitPrompt) {
         promptWrap.classList.remove('hidden');
         promptBtn.textContent = `${gHudAct} BREACH`;
       } else {
@@ -27366,6 +28365,12 @@
       if (gameState === 'playing') handleInteractF();
     };
   }
+  const btnJukeboxInteractEl = document.getElementById('btnJukeboxInteract');
+  if (btnJukeboxInteractEl) {
+    btnJukeboxInteractEl.onclick = () => {
+      if (gameState === 'playing') handleInteractF();
+    };
+  }
   const btnStageExitEl = document.getElementById('btnStageExit');
   if (btnStageExitEl) {
     btnStageExitEl.onclick = () => {
@@ -28875,11 +29880,190 @@
     return debugGetComboAndFeelState();
   }
 
+  // Wave K (Spec 036 / T-039): Automated Verification & Inspection Hooks
+  function verifyExteriorContainmentAcrossAllDoors() {
+    if (!mall || !mall.glassDoors || mall.glassDoors.length === 0) return true;
+    for (let i = 0; i < mall.glassDoors.length; i++) {
+      const d = mall.glassDoors[i];
+      const probeX = d.x + d.dirX * 6.0;
+      const probeZ = d.z + d.dirZ * 6.0;
+      if (mall.isInsidePlayableMall(probeX, probeZ, 0, 0.05, false)) return false;
+      const [cx, cz] = mall.clampInsideMallInterior(probeX, probeZ, 0, 0.55, d.insideDropX, d.insideDropZ);
+      const outDot = (cx - d.x) * d.dirX + (cz - d.z) * d.dirZ;
+      if (outDot > -0.80) return false;
+      if (!mall.isInsidePlayableMall(cx, cz, 0, 0.0, false)) return false;
+    }
+    return true;
+  }
+
+  function debugGetSandboxAndExteriorState() {
+    const tanks = (mall && mall.propaneTanks) || [];
+    const jb = mall && mall.jukebox;
+    const curTrackIdx = (SFX.jukeboxTrackOverride !== null && SFX.jukeboxTrackOverride !== undefined)
+      ? (SFX.jukeboxTrackOverride % JUKEBOX_TRACKS.length)
+      : (jb ? (jb.trackIndex % JUKEBOX_TRACKS.length) : Math.max(0, Math.min(JUKEBOX_TRACKS.length - 1, ((run && run.stageIndex) || 1) - 1)));
+    const track = JUKEBOX_TRACKS[curTrackIdx] || JUKEBOX_TRACKS[0];
+    const activeCharId = (run && run.char && run.char.id) || selectedCharId || 'buck';
+    const vfxEntry = getSurvivorVfxEntry(activeCharId);
+    return {
+      propaneTanksTotal: tanks.length,
+      propaneTanksIntact: tanks.filter(t => t.state === 'intact').length,
+      propaneTanksHissing: tanks.filter(t => t.state === 'hissing').length,
+      propaneDetonations: (run && run.propaneDetonations) || 0,
+      jukeboxTrackIndex: track.index,
+      jukeboxTrackName: track.name,
+      jukeboxPos: jb ? { x: jb.x, y: jb.y, z: jb.z } : null,
+      exteriorCarsCount: (mall && mall.exteriorCarsCount) || 0,
+      exteriorLightPolesCount: (mall && mall.exteriorLightPolesCount) || 0,
+      exteriorContainmentIntact: verifyExteriorContainmentAcrossAllDoors(),
+      survivorVfxCatalog: SURVIVOR_VFX_CATALOG.length,
+      activeSurvivorVfxId: vfxEntry.vfxId,
+      activeSurvivorCharId: activeCharId
+    };
+  }
+
+  function debugDetonateNearestPropaneTank(opts = null) {
+    const tanks = (mall && mall.propaneTanks) || [];
+    const intact = tanks.filter(t => t && t.state === 'intact');
+    if (!intact.length) return { ok: false, reason: 'no_intact_propane_tanks' };
+    let best = intact[0];
+    if (run) {
+      let bestD = Infinity;
+      for (let i = 0; i < intact.length; i++) {
+        const t = intact[i];
+        const d = Math.hypot(t.x - run.x, t.z - run.z) + Math.abs(t.y - run.y) * 4.0;
+        if (d < bestD) { bestD = d; best = t; }
+      }
+      // Frame P1 cleanly at safe viewing range (~5.8u away) looking directly at the tank!
+      const viewCandidates = [
+        [best.x + 5.8, best.z - 2.2],
+        [best.x - 5.8, best.z + 2.2],
+        [best.x + 2.4, best.z - 5.8],
+        [best.x - 2.4, best.z + 5.8],
+        [best.x, best.z - 5.6],
+        [best.x, best.z + 5.6]
+      ];
+      let px = run.x, pz = run.z;
+      for (let ci = 0; ci < viewCandidates.length; ci++) {
+        const [cx, cz] = viewCandidates[ci];
+        if (mall.isInsidePlayableMall(cx, cz, best.y, 0.75, false)) {
+          const [rx, rz] = mall.resolveWalls(cx, cz, best.y, 0.60, null, false, 'player');
+          if (Math.hypot(rx - best.x, rz - best.z) >= 4.0) {
+            px = rx; pz = rz; break;
+          }
+        }
+      }
+      run.x = px; run.y = best.y; run.z = pz;
+      run.vx = 0; run.vz = 0; run.vy = 0;
+      run.lastValidX = px; run.lastValidZ = pz;
+      const yaw = Math.atan2(best.x - px, best.z - pz);
+      run.facingYaw = yaw; run.aimYaw = yaw; run.camYaw = yaw;
+      if (mall.controlRoom) {
+        mall.controlRoom.slammedShut = true;
+        mall.controlRoom.doorOpen = false;
+        mall.controlRoom.doorAnim = 0;
+      }
+      updateDynamicCamera(0.016, true);
+    }
+    if (opts && opts.instant) {
+      best.hp = 0;
+      detonatePropaneTank(best);
+    } else {
+      damagePropaneTank(best, best.maxHp + 10);
+    }
+    if (typeof renderScene === 'function') {
+      try { renderScene(performance.now() * 0.001); } catch (_) {}
+    }
+    return {
+      ok: true,
+      tankId: best.id,
+      state: best.state,
+      x: best.x, y: best.y, z: best.z,
+      hissTimer: best.hissTimer,
+      intactRemaining: tanks.filter(t => t && t.state === 'intact').length
+    };
+  }
+
+  function debugCycleJukeboxTrack(opts = null) {
+    const res = cycleJukeboxTrack(opts || { fromShot: false });
+    if (typeof renderScene === 'function') {
+      try { renderScene(performance.now() * 0.001); } catch (_) {}
+    }
+    return res;
+  }
+
+  function debugTeleportToExteriorDoorView(doorIdx = 0) {
+    if (!mall || !mall.glassDoors || mall.glassDoors.length === 0) return { ok: false, reason: 'no_exterior_doors' };
+    const idx = ((doorIdx | 0) % mall.glassDoors.length + mall.glassDoors.length) % mall.glassDoors.length;
+    const door = mall.glassDoors[idx];
+    // Open exterior door (keeping < 4 doors open unless already 3+ breached so all-doors breach banner doesn't fire unexpectedly!)
+    if (!door.breached) {
+      if (run && (run.doorsBreached || 0) < 3) {
+        breachGlassDoor(door);
+      } else {
+        if (door.wallRef) door.wallRef.disabled = true;
+      }
+    }
+    door.openAnim = 1.0;
+    const outYaw = Math.atan2(door.dirX, door.dirZ);
+    const tx = -door.dirZ, tz = door.dirX;
+    const viewX = door.x - door.dirX * 6.8 + tx * 3.8;
+    const viewZ = door.z - door.dirZ * 6.8 + tz * 3.8;
+    if (run) {
+      const [rx, rz] = mall.resolveWalls(viewX, viewZ, 0, 0.58, null, false, 'player');
+      run.x = rx; run.y = 0; run.z = rz;
+      run.vx = 0; run.vy = 0; run.vz = 0;
+      run.lastValidX = rx; run.lastValidZ = rz;
+      run.facingYaw = outYaw; run.aimYaw = outYaw; run.camYaw = outYaw;
+      if (mall.controlRoom) {
+        mall.controlRoom.slammedShut = true;
+        mall.controlRoom.doorOpen = false;
+        mall.controlRoom.doorAnim = 0;
+      }
+      if (run.mountedSegway) {
+        run.mountedSegway.x = rx; run.mountedSegway.y = 0; run.mountedSegway.z = rz;
+        run.mountedSegway.yaw = outYaw;
+      }
+    }
+    // Attempt an outward step straight past the open 34u glass threshold to prove 100% airtight one-way containment!
+    const attemptOutX = door.x + door.dirX * 5.0;
+    const attemptOutZ = door.z + door.dirZ * 5.0;
+    const [clampedX, clampedZ] = mall.resolveWalls(attemptOutX, attemptOutZ, 0, 0.58, null, false, 'player');
+    const outDot = (clampedX - door.x) * door.dirX + (clampedZ - door.z) * door.dirZ;
+    const containmentOk = outDot <= -0.80 && mall.isInsidePlayableMall(clampedX, clampedZ, 0, 0.0, false) && verifyExteriorContainmentAcrossAllDoors();
+    updateDynamicCamera(0.016, true);
+    if (typeof renderScene === 'function') {
+      try { renderScene(performance.now() * 0.001); } catch (_) {}
+    }
+    return {
+      ok: true,
+      doorIdx: idx,
+      doorId: door.id,
+      doorName: door.name,
+      breached: !!door.breached,
+      playerPos: run ? [run.x, run.y, run.z] : [viewX, 0, viewZ],
+      attemptedOutside: [attemptOutX, attemptOutZ],
+      clampedInside: [clampedX, clampedZ],
+      exteriorContainmentIntact: containmentOk,
+      exteriorCarsCount: mall.exteriorCarsCount || 0,
+      exteriorLightPolesCount: mall.exteriorLightPolesCount || 0
+    };
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
     mall,
     getRun: () => run,
+    getSandboxAndExteriorState: debugGetSandboxAndExteriorState,
+    detonateNearestPropaneTank: debugDetonateNearestPropaneTank,
+    cycleJukeboxTrack: debugCycleJukeboxTrack,
+    teleportToExteriorDoorView: debugTeleportToExteriorDoorView,
+    getPropaneTanks: () => mall.propaneTanks || [],
+    getJukebox: () => mall.jukebox || null,
+    PROPANE_TANK_CONFIG,
+    JUKEBOX_TRACKS,
+    SURVIVOR_VFX_CATALOG,
     getComboAndFeelState: debugGetComboAndFeelState,
     simulateComboKills: debugSimulateComboKills,
     setStorefrontDioramaLevelsForInspection: debugSetStorefrontDioramaLevelsForInspection,

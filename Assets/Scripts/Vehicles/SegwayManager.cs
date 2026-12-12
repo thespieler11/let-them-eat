@@ -38,6 +38,12 @@ namespace LetThemEat.Vehicles
         public GameObject ChargeRingRoot;
         public MeshRenderer[] ChargeRingRenderers;
 
+        // Wave K (Spec 036): Officer Paul gleaming alternating red-and-blue Mall Cop handlebar lightbar
+        public bool IsOfficerPaulCruiser;
+        public GameObject PoliceLightbarRoot;
+        public MeshRenderer PoliceRedLampRenderer;
+        public MeshRenderer PoliceBlueLampRenderer;
+
         public float BatteryPercent => BatteryMax > 0f ? Mathf.Clamp((Battery / BatteryMax) * 100f, 0f, 100f) : 0f;
     }
 
@@ -361,6 +367,20 @@ namespace LetThemEat.Vehicles
             }
         }
 
+        public void ConfigureOfficerPaulLightbar(SegwayInstance seg, bool enabled)
+        {
+            if (seg == null) return;
+            seg.IsOfficerPaulCruiser = enabled;
+            if (seg.PoliceLightbarRoot != null)
+            {
+                seg.PoliceLightbarRoot.SetActive(enabled);
+            }
+            if (seg.BeaconRenderer != null)
+            {
+                seg.BeaconRenderer.gameObject.SetActive(!enabled);
+            }
+        }
+
         public bool Mount(SegwayInstance seg)
         {
             if (seg == null || _player == null) return false;
@@ -370,6 +390,12 @@ namespace LetThemEat.Vehicles
             MountedSegway = seg;
             seg.IsMounted = true;
             _lowBatBeepTimer = 0f;
+
+            // Wave K (Spec 036): Officer Paul rocks the gleaming red-and-blue Mall Cop handlebar lightbar!
+            if (_player.Stats != null && _player.Stats.Character != null && _player.Stats.Character.id == CharacterId.OfficerPaul)
+            {
+                ConfigureOfficerPaulLightbar(seg, true);
+            }
 
             // Snap player neatly onto the Segway platform with full Spec 024 momentum & wide-arc config
             _player.transform.position = new Vector3(seg.Position.x, seg.Position.y, seg.Position.z);
@@ -713,12 +739,29 @@ namespace LetThemEat.Vehicles
                 new Vector3(0f, 0.44f, 0.405f), new Vector3(0.17f, 0.10f, 0.03f), Quaternion.identity, toonShader, new Color(1.00f, 0.96f, 0.80f), 1.35f);
             seg.HeadlightRenderer = headlightGo.GetComponent<MeshRenderer>();
 
-            // 7. Small Yellow-Orange Flashing Beacon on Top of Handlebar
+            // 7. Small Yellow-Orange Flashing Beacon on Top of Handlebar (replaced by Red-Blue Lightbar for Officer Paul!)
             CreatePart(PrimitiveType.Cylinder, "BeaconPost", tiltPivot,
                 new Vector3(0f, 1.24f, 0.26f), new Vector3(0.09f, 0.07f, 0.09f), Quaternion.identity, toonShader, darkRubber);
             var beaconGo = CreatePart(PrimitiveType.Sphere, "FlashingBeaconDome", tiltPivot,
                 new Vector3(0f, 1.36f, 0.26f), new Vector3(0.19f, 0.22f, 0.19f), Quaternion.identity, toonShader, new Color(1.00f, 0.66f, 0.08f), 1.6f);
             seg.BeaconRenderer = beaconGo.GetComponent<MeshRenderer>();
+
+            // 7B. Wave K (Spec 036): Officer Paul gleaming alternating red-and-blue Mall Cop handlebar lightbar!
+            var policeBar = new GameObject("OfficerPaulPoliceLightbar");
+            policeBar.transform.SetParent(tiltPivot, false);
+            policeBar.transform.localPosition = new Vector3(0f, 1.32f, 0.26f);
+            CreatePart(PrimitiveType.Cube, "LightbarCrossbar", policeBar.transform,
+                Vector3.zero, new Vector3(0.68f, 0.075f, 0.16f), Quaternion.identity, toonShader, chromeSilver, 0.12f);
+            CreatePart(PrimitiveType.Cube, "LightbarCenterCap", policeBar.transform,
+                new Vector3(0f, 0.065f, 0f), new Vector3(0.14f, 0.11f, 0.15f), Quaternion.identity, toonShader, chromeSilver, 0.15f);
+            var redLampGo = CreatePart(PrimitiveType.Cube, "LightbarLensRed", policeBar.transform,
+                new Vector3(-0.21f, 0.075f, 0f), new Vector3(0.24f, 0.13f, 0.16f), Quaternion.identity, toonShader, new Color(1.00f, 0.14f, 0.18f), 2.1f);
+            var blueLampGo = CreatePart(PrimitiveType.Cube, "LightbarLensBlue", policeBar.transform,
+                new Vector3(0.21f, 0.075f, 0f), new Vector3(0.24f, 0.13f, 0.16f), Quaternion.identity, toonShader, new Color(0.14f, 0.56f, 1.00f), 2.1f);
+            seg.PoliceLightbarRoot = policeBar;
+            seg.PoliceRedLampRenderer = redLampGo.GetComponent<MeshRenderer>();
+            seg.PoliceBlueLampRenderer = blueLampGo.GetComponent<MeshRenderer>();
+            policeBar.SetActive(false);
 
             // 8. 4-Bar Battery LED Meter on Handlebar Console (green -> yellow -> red; blinking <15%; grey when dead)
             CreatePart(PrimitiveType.Cube, "LedConsoleHousing", tiltPivot,
@@ -806,8 +849,29 @@ namespace LetThemEat.Vehicles
             float pct = seg.BatteryPercent;
             bool dead = seg.IsDead || pct <= 0.01f;
 
-            // 1. Yellow-orange flashing beacon on top (OFF when dead)
-            if (seg.BeaconRenderer != null)
+            // 1. Yellow-orange flashing beacon on top (or Officer Paul's alternating Red-Blue Mall Cop Lightbar!)
+            if (seg.IsOfficerPaulCruiser && seg.PoliceLightbarRoot != null)
+            {
+                if (!seg.PoliceLightbarRoot.activeSelf) seg.PoliceLightbarRoot.SetActive(true);
+                if (seg.BeaconRenderer != null && seg.BeaconRenderer.gameObject.activeSelf)
+                    seg.BeaconRenderer.gameObject.SetActive(false);
+
+                if (dead)
+                {
+                    ApplyColorAndEmission(seg.PoliceRedLampRenderer, new Color(0.28f, 0.20f, 0.22f), 0f);
+                    ApplyColorAndEmission(seg.PoliceBlueLampRenderer, new Color(0.20f, 0.24f, 0.30f), 0f);
+                }
+                else
+                {
+                    float strobeRate = seg.IsMounted ? 14.0f : 7.5f;
+                    bool redPhase = Mathf.Sin(now * strobeRate + seg.BeaconPhase) > 0f;
+                    Color redCol = redPhase ? new Color(1.00f, 0.14f, 0.18f) : new Color(0.45f, 0.08f, 0.10f);
+                    Color blueCol = !redPhase ? new Color(0.14f, 0.56f, 1.00f) : new Color(0.08f, 0.18f, 0.44f);
+                    ApplyColorAndEmission(seg.PoliceRedLampRenderer, redCol, redPhase ? 2.35f : 0.22f);
+                    ApplyColorAndEmission(seg.PoliceBlueLampRenderer, blueCol, !redPhase ? 2.35f : 0.22f);
+                }
+            }
+            else if (seg.BeaconRenderer != null)
             {
                 if (dead)
                 {

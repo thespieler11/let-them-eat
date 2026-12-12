@@ -89,7 +89,8 @@ namespace LetThemEat.Editor
                 RunCheck("08. Steam Accessibility Settings Persistence Round-Trip", VerifySteamAccessibilityRoundTrip),
                 RunCheck("09. Clean UI Copy Scan (Strict 4/4 Breach-Only Trigger)", VerifyCleanUiCopyScan),
                 RunCheck("10. URP Shader UnityPerMaterial CBUFFER Parity (ForwardLit == ShadowCaster)", VerifyUrpShaderCbufferParity),
-                RunCheck("11. Wave J Combo Milestones, Tiers, 2F High-Ground (+15%) & 9-Weapon Audio", VerifyWaveJComboFeelAndDiorama)
+                RunCheck("11. Wave J Combo Milestones, Tiers, 2F High-Ground (+15%) & 9-Weapon Audio", VerifyWaveJComboFeelAndDiorama),
+                RunCheck("12. Wave K Propane Tanks, 4-Track Jukebox, Exterior Containment & 8-Survivor VFX", VerifyWaveKSandboxAndExterior)
             };
         }
 
@@ -696,6 +697,95 @@ namespace LetThemEat.Editor
 
             return "Wave J verified: 3.8s combo + 25/50/100/150/200+ milestones (+36$), 4 tiers, +15% 2F High-Ground, 9 distinct weapon audio profiles, Lv.0..Lv.5 Deluxe diorama tiers.";
         }
+
+        // ---------------------------------------------------------------------
+        // CHECK 12: Wave K (Spec 036 / T-039) Propane Grill Tanks, 4-Track Jukebox,
+        // Enriched Exterior Containment & 8-Survivor Signature VFX
+        // ---------------------------------------------------------------------
+        public static string VerifyWaveKSandboxAndExterior()
+        {
+            string root = GetProjectRoot();
+
+            // 1. Propane Grill Tank blast, chain-reaction & fair self-nudge tuning
+            Require(MallGenerator.PropaneTankMinCount == 4 && MallGenerator.PropaneTankMaxCount == 6,
+                $"Expected 4..6 Propane Grill Tanks per stage, got {MallGenerator.PropaneTankMinCount}..{MallGenerator.PropaneTankMaxCount}.");
+            Require(Mathf.Approximately(MallGenerator.PropaneTriggerHp, 35f),
+                $"Expected PropaneTriggerHp == 35f, got {MallGenerator.PropaneTriggerHp}.");
+            Require(Mathf.Approximately(MallGenerator.PropaneHissDuration, 0.35f),
+                $"Expected PropaneHissDuration == 0.35f, got {MallGenerator.PropaneHissDuration}.");
+            Require(Mathf.Approximately(MallGenerator.PropaneBlastRadius, 7.5f),
+                $"Expected PropaneBlastRadius == 7.5f, got {MallGenerator.PropaneBlastRadius}.");
+            Require(Mathf.Approximately(MallGenerator.PropaneBaseBlastDamage, 160f),
+                $"Expected PropaneBaseBlastDamage == 160f, got {MallGenerator.PropaneBaseBlastDamage}.");
+            Require(Mathf.Approximately(MallGenerator.PropaneChainReactionDelay, 0.22f),
+                $"Expected PropaneChainReactionDelay == 0.22f, got {MallGenerator.PropaneChainReactionDelay}.");
+            Require(Mathf.Approximately(MallGenerator.PropanePlayerSelfNudgeRadius, 3.2f) &&
+                    Mathf.Approximately(MallGenerator.PropanePlayerSelfNudgeMaxDamage, 10f),
+                $"Expected player self-nudge <= 10f within 3.2f, got {MallGenerator.PropanePlayerSelfNudgeMaxDamage} within {MallGenerator.PropanePlayerSelfNudgeRadius}.");
+
+            // 2. Retro 90s Mall Jukebox (3.6f interact radius + 4 procedural synth tracks)
+            Require(Mathf.Approximately(MallGenerator.JukeboxInteractRadius, 3.6f),
+                $"Expected JukeboxInteractRadius == 3.6f, got {MallGenerator.JukeboxInteractRadius}.");
+            Require(AudioSynth.JukeboxTrackCount == 4 && AudioSynth.JukeboxTrackNames != null && AudioSynth.JukeboxTrackNames.Length == 4,
+                $"Expected 4 Jukebox tracks, got {AudioSynth.JukeboxTrackCount}.");
+            string[] expectedTracks =
+            {
+                "90s Mall Muzak",
+                "Black Friday Bassline",
+                "Flooded Synthwave",
+                "Backrooms Industrial"
+            };
+            for (int t = 0; t < expectedTracks.Length; t++)
+            {
+                string actual = AudioSynth.GetJukeboxTrackName(t);
+                Require(string.Equals(actual, expectedTracks[t], StringComparison.Ordinal),
+                    $"Jukebox track #{t} mismatch: expected \"{expectedTracks[t]}\", got \"{actual}\".");
+            }
+            Require(string.Equals(AudioSynth.GetJukeboxTrackName(4), expectedTracks[0], StringComparison.Ordinal),
+                "Jukebox track wrap-around (index 4 -> 0) must cycle cleanly.");
+
+            // 3. All 8 Playable Survivors have distinct Signature Combat VFX IDs
+            var allSurvivors = (CharacterId[])Enum.GetValues(typeof(CharacterId));
+            Require(allSurvivors.Length == 8 && SurvivorSignatureVfxCatalog.CatalogCount == 8,
+                $"Expected 8 playable survivors in VFX catalog, got enum={allSurvivors.Length}, catalog={SurvivorSignatureVfxCatalog.CatalogCount}.");
+            var seenVfxIds = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < allSurvivors.Length; i++)
+            {
+                string vfxId = SurvivorSignatureVfxCatalog.GetVfxId(allSurvivors[i]);
+                Require(!string.IsNullOrEmpty(vfxId),
+                    $"Survivor {allSurvivors[i]} missing signature VFX id.");
+                Require(seenVfxIds.Add(vfxId),
+                    $"Duplicate signature VFX id \"{vfxId}\" on {allSurvivors[i]}.");
+            }
+
+            // 4. Exterior Parking-Lot Panorama & airtight one-way player containment constants & hooks
+            Require(MallGenerator.MinExteriorCarsCount >= 12,
+                $"Expected MinExteriorCarsCount >= 12, got {MallGenerator.MinExteriorCarsCount}.");
+            Require(Mathf.Approximately(MallGenerator.ExteriorPlayerThresholdInset, 0.85f),
+                $"Expected ExteriorPlayerThresholdInset == 0.85f, got {MallGenerator.ExteriorPlayerThresholdInset}.");
+
+            string mallSrc = File.ReadAllText(Path.Combine(root, "Assets/Scripts/Mall/MallGenerator.cs"));
+            Require(mallSrc.Contains("ClampInsideMall(") && mallSrc.Contains("VerifyExteriorContainmentIntact("),
+                "MallGenerator.cs must expose ClampInsideMall() and VerifyExteriorContainmentIntact() for strict exterior containment.");
+            Require(mallSrc.Contains("PopulatePropaneGrillTanks(") && mallSrc.Contains("BuildGrandCourtJukebox("),
+                "MallGenerator.cs must build Propane Grill Tanks and Retro 90s Mall Jukebox.");
+
+            string synthSrc = File.ReadAllText(Path.Combine(root, "Assets/Scripts/Core/AudioSynth.cs"));
+            Require(synthSrc.Contains("PlayPropaneHiss(") && synthSrc.Contains("CycleJukeboxTrack("),
+                "AudioSynth.cs must implement PlayPropaneHiss() and CycleJukeboxTrack().");
+
+            string segSrc = File.ReadAllText(Path.Combine(root, "Assets/Scripts/Vehicles/SegwayManager.cs"));
+            Require(segSrc.Contains("ConfigureOfficerPaulLightbar(") && segSrc.Contains("PoliceLightbarRoot"),
+                "SegwayManager.cs must implement Officer Paul's flashing red-and-blue handlebar lightbar.");
+
+            string gmSrc = File.ReadAllText(Path.Combine(root, "Assets/Scripts/Core/GameManager.cs"));
+            Require(gmSrc.Contains("DebugGetSandboxAndExteriorState(") &&
+                    gmSrc.Contains("DebugDetonateNearestPropaneTank(") &&
+                    gmSrc.Contains("DebugCycleJukeboxTrack("),
+                "GameManager.cs must expose Wave K debug hooks (DebugGetSandboxAndExteriorState, DebugDetonateNearestPropaneTank, DebugCycleJukeboxTrack).");
+
+            return "Wave K verified: 4-6 Propane Tanks (35 HP, 0.35s hiss, 7.5u / 160 dmg, 0.22s chain, <=10 self-nudge), 4-track Jukebox (3.6u), >=12 sculpted exterior cars w/ airtight ClampInsideMall, 8-survivor signature VFX.";
+        }
     }
 
 #if UNITY_INCLUDE_TESTS
@@ -713,6 +803,7 @@ namespace LetThemEat.Editor
         [Test] public void Test09_CleanUiCopyScan() => Assert.DoesNotThrow(() => BalanceSanitySuite.VerifyCleanUiCopyScan());
         [Test] public void Test10_UrpShaderCbufferParity() => Assert.DoesNotThrow(() => BalanceSanitySuite.VerifyUrpShaderCbufferParity());
         [Test] public void Test11_WaveJComboFeelAndDiorama() => Assert.DoesNotThrow(() => BalanceSanitySuite.VerifyWaveJComboFeelAndDiorama());
+        [Test] public void Test12_WaveKSandboxAndExterior() => Assert.DoesNotThrow(() => BalanceSanitySuite.VerifyWaveKSandboxAndExterior());
     }
 #endif
 }

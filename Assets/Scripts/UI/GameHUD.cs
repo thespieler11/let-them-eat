@@ -2697,7 +2697,13 @@ namespace LetThemEat.UI
                     fill = ColGreen;
                 }
             }
-            // Priority 4: Closed Glass Mall Entrance Door
+            // Priority 4: Playable Retro 90s Mall Jukebox ([F]/[X] within 3.6u -> cycles 4 procedural synth tracks!)
+            else if (_gm.IsNearJukebox)
+            {
+                prompt = $"{fGlyph} \u266A JUKEBOX: NEXT TRACK";
+                fill = new Color(1.00f, 0.24f, 0.78f);
+            }
+            // Priority 5: Closed Glass Mall Entrance Door
             else if (_gm.Horde != null && _gm.Horde.NearestClosedDoorIndex >= 0)
             {
                 prompt = $"{fGlyph} BREACH";
@@ -2706,7 +2712,7 @@ namespace LetThemEat.UI
 
             if (string.IsNullOrEmpty(prompt)) return;
 
-            float pw = Mathf.Clamp(prompt.Length * 11f + 34f, 168f, 320f);
+            float pw = Mathf.Clamp(prompt.Length * 11f + 34f, 168f, 340f);
             Rect pr = new Rect((screenW - pw) * 0.5f, screenH - 76f, pw, 38f);
             DrawChunkyBox(pr, fill, 4f, 5f);
             DrawInkLabel(pr, prompt, _pillStyle, fill == ColRed ? Color.white : ColInk);

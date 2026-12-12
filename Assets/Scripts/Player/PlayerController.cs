@@ -56,6 +56,8 @@ namespace LetThemEat.Player
         private MeshRenderer _p1DownedRingOuter;
         private MeshRenderer _p1DownedRingInner;
         public event System.Action<Vector3, Vector3> OnSlideStarted;
+        public event System.Action<Vector3, Vector3, Vector3, bool> OnSkateTrailStep; // leftFoot, rightFoot, backDir, isSliding
+        private float _skateTrailTimer;
         public string LastFallDamageText { get; private set; } = "";
         public float LastFallDamageTimer { get; private set; }
 
@@ -1771,13 +1773,28 @@ namespace LetThemEat.Player
                 _reticleVisual.gameObject.SetActive(false);
             }
 
-            // Skater Tina momentum passive
+            // Skater Tina momentum passive & Wave K pastel-teal skate-wheel speed trail ribbons!
             if (Stats.Character.id == CharacterId.SkaterTina)
             {
                 if (moveInput.sqrMagnitude > 0.05f || IsSliding)
                     Stats.SkaterMomentumSpeed = Mathf.Min(10f, Stats.SkaterMomentumSpeed + dt * 1.5f);
                 else
                     Stats.SkaterMomentumSpeed = Mathf.Max(0f, Stats.SkaterMomentumSpeed - dt * 3.0f);
+
+                Vector3 flatV = new Vector3(Velocity.x, 0f, Velocity.z);
+                float spd = flatV.magnitude;
+                if (!IsMountedOnSegway && IsGrounded && (IsSliding || spd > 5.8f))
+                {
+                    _skateTrailTimer -= dt;
+                    if (_skateTrailTimer <= 0f)
+                    {
+                        _skateTrailTimer = IsSliding ? 0.035f : 0.055f;
+                        Vector3 fwdDir = spd > 0.2f ? (flatV / spd) : new Vector3(Mathf.Sin(FacingYaw * Mathf.Deg2Rad), 0f, Mathf.Cos(FacingYaw * Mathf.Deg2Rad));
+                        Vector3 sideDir = new Vector3(fwdDir.z, 0f, -fwdDir.x);
+                        Vector3 baseFoot = transform.position + Vector3.up * 0.14f - fwdDir * 0.24f;
+                        OnSkateTrailStep?.Invoke(baseFoot - sideDir * 0.24f, baseFoot + sideDir * 0.24f, -fwdDir, IsSliding);
+                    }
+                }
             }
 
             // Slide trigger (LeftCtrl / LeftShift / Gamepad B) — disabled while mounted on a Segway!
@@ -2571,6 +2588,37 @@ namespace LetThemEat.Player
             {
                 Stats.CurrentHp = Mathf.Max(0f, Stats.CurrentHp - reduced);
             }
+            return true;
+        }
+
+        /// <summary>
+        /// Wave K (Spec 036): Propane tank close-range self-nudge (< 3.2u).
+        /// Strictly capped at <= 10f damage and never unfairly one-shots (floors HP at 1f if alive).
+        /// </summary>
+        public bool ApplyPropaneSelfNudge(Vector3 blastCenter, float maxNudgeDmg = MallGenerator.PropanePlayerSelfNudgeMaxDamage)
+        {
+            if (IsDowned || Stats == null) return false;
+            Vector3 delta = transform.position - blastCenter;
+            if (Mathf.Abs(delta.y) > 2.6f) return false;
+            delta.y = 0f;
+            float dist = delta.magnitude;
+            if (dist >= MallGenerator.PropanePlayerSelfNudgeRadius) return false;
+
+            float falloff = 1f - Mathf.Clamp01(dist / MallGenerator.PropanePlayerSelfNudgeRadius);
+            float dmg = Mathf.Clamp(Mathf.Round(maxNudgeDmg * Mathf.Lerp(0.45f, 1.0f, falloff)), 1f, MallGenerator.PropanePlayerSelfNudgeMaxDamage);
+            if (Stats.CurrentShield > 0f)
+            {
+                float absorbed = Mathf.Min(Stats.CurrentShield, dmg);
+                Stats.CurrentShield -= absorbed;
+                dmg -= absorbed;
+            }
+            if (dmg > 0f && Stats.CurrentHp > 1f)
+            {
+                Stats.CurrentHp = Mathf.Max(1f, Stats.CurrentHp - dmg);
+            }
+            Vector3 pushDir = dist > 0.05f ? (delta / dist) : Vector3.back;
+            Velocity += pushDir * 8.5f;
+            _hitStaggerTimer = Mathf.Max(_hitStaggerTimer, 0.16f);
             return true;
         }
     }

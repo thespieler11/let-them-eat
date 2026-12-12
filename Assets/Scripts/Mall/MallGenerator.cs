@@ -261,6 +261,30 @@ namespace LetThemEat.Mall
         public float KeepHiddenTimer;
     }
 
+    public enum PropaneTankState
+    {
+        Intact = 0,
+        Hissing = 1,
+        Detonated = 2
+    }
+
+    public class PropaneTankInfo
+    {
+        public int Id;
+        public Vector3 Position;
+        public float Hp;
+        public float MaxHp;
+        public PropaneTankState State;
+        public float HissTimer;
+        public float HitFlashTimer;
+        public GameObject VisualRoot;
+        public MeshRenderer BodyRenderer;
+        public MeshRenderer DomeRenderer;
+        public MeshRenderer BandRenderer;
+        public GameObject ScorchVisual;
+        public Color BaseBodyColor;
+    }
+
     /// <summary>
     /// Procedurally generates a Mega-Scale 2-STORY Mall (HalfExtent = 250, Floor2Y = 14.5, 34u corridors/doors)
     /// across 3 flexible procedural mall archetypes (LongSpine, HMall, AsymCross) with:
@@ -282,6 +306,20 @@ namespace LetThemEat.Mall
         public const float DefaultRotunda2FBalconyWidth = 12.5f;
         public const float DefaultMezOuter = 50.0f;
         public const float DefaultStaircaseWidth = 13.0f;
+
+        // Wave K (Spec 036 / T-039): Propane Grill Tanks, Retro 90s Mall Jukebox & Exterior Containment constants
+        public const int PropaneTankMinCount = 4;
+        public const int PropaneTankMaxCount = 6;
+        public const float PropaneTriggerHp = 35f;
+        public const float PropaneHissDuration = 0.35f;
+        public const float PropaneBlastRadius = 7.5f;
+        public const float PropaneBaseBlastDamage = 160f;
+        public const float PropaneChainReactionDelay = 0.22f;
+        public const float PropanePlayerSelfNudgeRadius = 3.2f;
+        public const float PropanePlayerSelfNudgeMaxDamage = 10f;
+        public const float JukeboxInteractRadius = 3.6f;
+        public const float ExteriorPlayerThresholdInset = 0.85f;
+        public const int MinExteriorCarsCount = 12;
 
         public int Seed { get; private set; }
         public StageBiomeConfig ActiveBiome { get; private set; }
@@ -347,6 +385,41 @@ namespace LetThemEat.Mall
         public readonly List<StorefrontWindow> StorefrontWindows = new List<StorefrontWindow>();
         public readonly List<GlassDoorInfo> GlassDoors = new List<GlassDoorInfo>();
         public readonly List<FoodCourtZone> FoodCourts = new List<FoodCourtZone>();
+        public readonly List<PropaneTankInfo> PropaneTanks = new List<PropaneTankInfo>();
+        public int PropaneDetonationsCount { get; private set; }
+        public int ExteriorCarsCount { get; private set; }
+        public int ExteriorLightPolesCount { get; private set; }
+
+        public bool HasJukebox { get; private set; }
+        public Vector3 JukeboxPosition { get; private set; }
+        private Transform _jukeboxRoot;
+        private readonly List<MeshRenderer> _jukeboxNeonRenderers = new List<MeshRenderer>();
+        private MeshRenderer _jukeboxWindowRenderer;
+        private float _jukeboxPulseTimer;
+        private float _jukeboxShotCooldown;
+        private int _jukeboxColorThemeIndex;
+
+        private struct JukeboxMusicNote
+        {
+            public bool Active;
+            public Transform Transform;
+            public Vector3 Velocity;
+            public float Life;
+            public float MaxLife;
+        }
+        private readonly List<JukeboxMusicNote> _jukeboxNotes = new List<JukeboxMusicNote>();
+
+        public int PropaneIntactCount
+        {
+            get
+            {
+                int count = 0;
+                for (int i = 0; i < PropaneTanks.Count; i++)
+                    if (PropaneTanks[i].State == PropaneTankState.Intact) count++;
+                return count;
+            }
+        }
+
         public readonly List<Vector3> ZombieSpawnPoints = new List<Vector3>();
         public readonly List<Vector3> Floor2SpawnPoints = new List<Vector3>();
         public readonly List<SegwaySpawnPoint> SegwaySpawnPoints = new List<SegwaySpawnPoint>();
@@ -613,6 +686,19 @@ namespace LetThemEat.Mall
             StorefrontWindows.Clear();
             GlassDoors.Clear();
             FoodCourts.Clear();
+            PropaneTanks.Clear();
+            PropaneDetonationsCount = 0;
+            ExteriorCarsCount = 0;
+            ExteriorLightPolesCount = 0;
+            HasJukebox = false;
+            JukeboxPosition = Vector3.zero;
+            _jukeboxRoot = null;
+            _jukeboxNeonRenderers.Clear();
+            _jukeboxWindowRenderer = null;
+            _jukeboxPulseTimer = 0f;
+            _jukeboxShotCooldown = 0f;
+            _jukeboxColorThemeIndex = Mathf.Clamp((int)BiomeType, 0, AudioSynth.JukeboxTrackCount - 1);
+            _jukeboxNotes.Clear();
             ZombieSpawnPoints.Clear();
             Floor2SpawnPoints.Clear();
             SegwaySpawnPoints.Clear();
@@ -893,6 +979,11 @@ namespace LetThemEat.Mall
             // 8. Wave D Destructible Interactive Mall Props (Spec 029): vending machines, glass display cases,
             //    wet-floor cones, cardboard promo standees, and potted storefront ferns across the entire mall!
             PopulateMallWideDestructibleProps(rng);
+
+            // 8B. Wave K (Spec 036 / T-039): Interactive Explosive Propane Grill Tanks (4-6 per stage, zero Food Court loot)
+            //     and Playable Retro 90s Mall Jukebox in Grand Court promenade lounge!
+            PopulatePropaneGrillTanks(rng);
+            BuildGrandCourtJukebox();
 
             // 2F mezzanine zombie spawn points (all 4 corners + 4 mid-balconies — valid across all 3 layouts!)
             ZombieSpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
@@ -3719,106 +3810,158 @@ namespace LetThemEat.Mall
             var extRoot = new GameObject($"{doorName}_DaytimeExterior").transform;
             extRoot.SetParent(_mallRoot.transform, false);
             extRoot.position = doorCenter;
-            // Local +Z points OUTWARD into the sunlit parking lot
+            // Local +Z points OUTWARD into the exterior parking lot (100% outside player containment threshold!)
             extRoot.rotation = Quaternion.LookRotation(outward, Vector3.up);
 
             // Strictly boxed width so bright sky/lot stays framed behind the 34u glass doors and NEVER leaks around mall edges!
             float boxW = doorWidth + 24f; // 58u wide light-tight diorama box
             float halfBoxW = boxW * 0.5f;
 
-            // 1. Bright sunlit pale concrete entrance sidewalk & curb right outside the glass
-            Color sidewalkCol = new Color(0.84f, 0.83f, 0.79f);
-            Color curbCol = new Color(0.90f, 0.88f, 0.82f);
-            Color asphaltCol = new Color(0.36f, 0.38f, 0.42f); // Sunlit daytime pale asphalt
+            // 1. Biome-matched entrance sidewalk, concrete curbs & asphalt deck
+            bool isNight = BiomeType == MallBiomeType.BlackFriday;
+            bool isRain = BiomeType == MallBiomeType.FloodedMall;
+            bool isBackrooms = BiomeType == MallBiomeType.BackroomsWing;
+
+            Color sidewalkCol = isNight ? new Color(0.56f, 0.58f, 0.64f)
+                : (isRain ? new Color(0.62f, 0.66f, 0.68f)
+                : (isBackrooms ? new Color(0.72f, 0.68f, 0.58f) : new Color(0.84f, 0.83f, 0.79f)));
+            Color curbCol = isNight ? new Color(0.64f, 0.65f, 0.70f) : new Color(0.90f, 0.88f, 0.82f);
+            Color asphaltCol = isNight ? new Color(0.20f, 0.22f, 0.28f)
+                : (isRain ? new Color(0.24f, 0.29f, 0.34f)
+                : (isBackrooms ? new Color(0.32f, 0.31f, 0.29f) : new Color(0.36f, 0.38f, 0.42f)));
+            float asphaltSmooth = isRain ? 0.74f : 0.24f;
             Color stallYellow = new Color(0.98f, 0.82f, 0.16f);
             Color crosswalkWhite = new Color(0.95f, 0.96f, 0.98f);
 
             CreateLocalBox("ExteriorSidewalk", extRoot, new Vector3(0f, -0.02f, 3.6f), new Vector3(boxW - 0.8f, 0.16f, 6.8f), sidewalkCol, 0f, 0.25f);
-            CreateLocalBox("ExteriorCurb", extRoot, new Vector3(0f, 0.08f, 7.05f), new Vector3(boxW - 0.8f, 0.22f, 0.42f), curbCol, 0f, 0.30f);
+            CreateLocalBox("ExteriorCurb", extRoot, new Vector3(0f, 0.08f, 7.05f), new Vector3(boxW - 0.8f, 0.22f, 0.44f), curbCol, 0f, 0.32f);
+            CreateLocalBox("PerimeterRearCurb", extRoot, new Vector3(0f, 0.08f, 37.8f), new Vector3(boxW - 1.2f, 0.24f, 0.48f), curbCol, 0f, 0.30f);
 
-            // 2. Sunlit daytime asphalt parking lot stretching from Z=7 to Z=43
-            CreateLocalBox("ParkingLotAsphalt", extRoot, new Vector3(0f, -0.10f, 25.5f), new Vector3(boxW - 0.8f, 0.18f, 38f), asphaltCol, 0f, 0.20f);
+            // 2. Exterior asphalt parking lot stretching from Z=7 to Z=43
+            CreateLocalBox("ParkingLotAsphalt", extRoot, new Vector3(0f, -0.10f, 25.5f), new Vector3(boxW - 0.8f, 0.18f, 38f), asphaltCol, 0f, asphaltSmooth);
 
             // Crisp white crosswalk stripes right outside the mall entrance doors
             for (int c = -5; c <= 5; c++)
             {
-                CreateLocalBox($"Crosswalk_{c}", extRoot, new Vector3(c * 2.4f, 0.01f, 9.6f), new Vector3(1.2f, 0.03f, 3.4f), crosswalkWhite, 0.12f);
+                CreateLocalBox($"Crosswalk_{c}", extRoot, new Vector3(c * 2.4f, 0.01f, 9.6f), new Vector3(1.2f, 0.03f, 3.4f), crosswalkWhite, isNight ? 0.22f : 0.12f);
             }
 
-            // Yellow painted parking stall lines along two rows (Z = 15..22 and Z = 28..35)
+            // Yellow painted parking stall stripes + concrete wheel-stops along two rows (Z = 15..22 and Z = 28..35)
             for (int s = -5; s <= 5; s++)
             {
                 float sx = s * 4.6f;
-                CreateLocalBox($"StallLineA_{s}", extRoot, new Vector3(sx, 0.01f, 18.2f), new Vector3(0.22f, 0.03f, 6.8f), stallYellow, 0.10f);
-                CreateLocalBox($"StallLineB_{s}", extRoot, new Vector3(sx, 0.01f, 31.8f), new Vector3(0.22f, 0.03f, 6.8f), stallYellow, 0.10f);
+                CreateLocalBox($"StallLineA_{s}", extRoot, new Vector3(sx, 0.01f, 18.2f), new Vector3(0.22f, 0.03f, 6.8f), stallYellow, isNight ? 0.22f : 0.10f);
+                CreateLocalBox($"StallLineB_{s}", extRoot, new Vector3(sx, 0.01f, 31.8f), new Vector3(0.22f, 0.03f, 6.8f), stallYellow, isNight ? 0.22f : 0.10f);
+                if (s < 5)
+                {
+                    float stopX = sx + 2.3f;
+                    CreateLocalBox($"WheelStopA_{s}", extRoot, new Vector3(stopX, 0.09f, 21.1f), new Vector3(2.15f, 0.16f, 0.28f), curbCol, 0f, 0.26f);
+                    CreateLocalBox($"WheelStopB_{s}", extRoot, new Vector3(stopX, 0.09f, 28.9f), new Vector3(2.15f, 0.16f, 0.28f), curbCol, 0f, 0.26f);
+                }
             }
-            CreateLocalBox("StallSpineA", extRoot, new Vector3(0f, 0.01f, 21.6f), new Vector3(boxW - 8f, 0.03f, 0.24f), stallYellow, 0.10f);
-            CreateLocalBox("StallSpineB", extRoot, new Vector3(0f, 0.01f, 28.4f), new Vector3(boxW - 8f, 0.03f, 0.24f), stallYellow, 0.10f);
+            CreateLocalBox("StallSpineA", extRoot, new Vector3(0f, 0.01f, 21.6f), new Vector3(boxW - 8f, 0.03f, 0.24f), stallYellow, isNight ? 0.22f : 0.10f);
+            CreateLocalBox("StallSpineB", extRoot, new Vector3(0f, 0.01f, 28.4f), new Vector3(boxW - 8f, 0.03f, 0.24f), stallYellow, isNight ? 0.22f : 0.10f);
 
-            // 3. Colorful chunky cartoon parked cars out in the sunlit parking stalls
+            // 3. Sculpted cartoon 90s cars, wood-panel station wagons & mall security cruisers (6 per door => 24 across 4 lots >= 12!)
             Color[] carColors =
             {
-                new Color(0.92f, 0.22f, 0.24f),
-                new Color(0.98f, 0.78f, 0.16f),
-                new Color(0.18f, 0.72f, 0.88f),
-                new Color(0.94f, 0.95f, 0.98f),
-                new Color(0.22f, 0.44f, 0.90f),
-                new Color(0.32f, 0.78f, 0.42f)
+                new Color(0.14f, 0.72f, 0.78f), // 90s mall teal
+                new Color(0.92f, 0.22f, 0.24f), // Cherry red
+                new Color(0.98f, 0.78f, 0.16f), // Taxi / mustard yellow
+                new Color(0.94f, 0.91f, 0.80f), // 90s cream wagon
+                new Color(0.18f, 0.34f, 0.68f), // Deep navy sedan
+                new Color(0.26f, 0.68f, 0.42f)  // Forest teal-green
             };
             float[] carSlotsX = { -16.1f, -6.9f, 6.9f, 16.1f, -11.5f, 11.5f };
-            float[] carSlotsZ = { 18.4f, 18.4f, 18.4f, 18.4f, 31.6f, 31.6f };
+            float[] carSlotsZ = { 18.2f, 18.2f, 18.2f, 18.2f, 31.8f, 31.8f };
             for (int c = 0; c < carSlotsX.Length; c++)
             {
-                Color bodyCol = carColors[(c + rng.Next(0, carColors.Length)) % carColors.Length];
-                float yawJitter = (c >= 4 ? 180f : 0f) + (rng.Next(-7, 8));
-                BuildParkedCartoonCar(extRoot, new Vector3(carSlotsX[c], 0f, carSlotsZ[c]), yawJitter, bodyCol);
+                int vehicleStyle = (c == 2) ? 2 : (c % 2 == 1 ? 1 : 0); // 0=Sedan, 1=Station Wagon, 2=Mall Security Cruiser
+                Color bodyCol = vehicleStyle == 2
+                    ? new Color(0.95f, 0.96f, 0.98f)
+                    : carColors[(c + rng.Next(0, carColors.Length)) % carColors.Length];
+                float yawJitter = (c >= 4 ? 180f : 0f) + rng.Next(-6, 7);
+                BuildParkedCartoonCar(extRoot, new Vector3(carSlotsX[c], 0f, carSlotsZ[c]), yawJitter, bodyCol, vehicleStyle, isNight || isRain);
+                ExteriorCarsCount++;
             }
 
-            // 4. Tall parking-lot lamp posts + concrete bases
-            Color poleCol = new Color(0.54f, 0.58f, 0.64f);
-            Color bulbCol = new Color(1.00f, 0.97f, 0.86f);
+            // 4. Tall sculpted dual-arm parking-lot light poles matched per Stage biome (3 per door => 12 across 4 lots)
+            Color poleCol = isBackrooms ? new Color(0.46f, 0.44f, 0.40f) : new Color(0.50f, 0.55f, 0.62f);
+            Color bulbCol = isNight ? new Color(1.00f, 0.74f, 0.26f)
+                : (isRain ? new Color(0.58f, 0.92f, 1.00f)
+                : (isBackrooms ? new Color(1.00f, 0.84f, 0.34f) : new Color(1.00f, 0.97f, 0.86f)));
+            float lampEmissive = isNight ? 1.85f : (isRain ? 1.45f : (isBackrooms ? 1.65f : 0.75f));
             float[] lampX = { -18f, 0f, 18f };
             for (int l = 0; l < lampX.Length; l++)
             {
                 Vector3 lp = new Vector3(lampX[l], 0f, 25.0f);
-                CreateLocalBox($"LotLampBase_{l}", extRoot, lp + new Vector3(0f, 0.55f, 0f), new Vector3(0.9f, 1.1f, 0.9f), curbCol);
-                CreateLocalBox($"LotLampPole_{l}", extRoot, lp + new Vector3(0f, 5.2f, 0f), new Vector3(0.28f, 9.4f, 0.28f), poleCol, 0f, 0.55f, 0.75f);
-                CreateLocalBox($"LotLampArm_{l}", extRoot, lp + new Vector3(0f, 9.8f, 0f), new Vector3(2.8f, 0.22f, 0.26f), poleCol, 0f, 0.55f, 0.75f);
-                CreateLocalBox($"LotLampHeadL_{l}", extRoot, lp + new Vector3(-1.2f, 9.65f, 0f), new Vector3(0.75f, 0.22f, 0.55f), bulbCol, 1.1f);
-                CreateLocalBox($"LotLampHeadR_{l}", extRoot, lp + new Vector3(1.2f, 9.65f, 0f), new Vector3(0.75f, 0.22f, 0.55f), bulbCol, 1.1f);
+                CreateOrganicPart($"LotLampBase_{l}", OrganicMeshKind.Cylinder, extRoot, lp + new Vector3(0f, 0.55f, 0f), new Vector3(0.92f, 1.12f, 0.92f), curbCol, null, 0f, 0.26f);
+                CreateOrganicPart($"LotLampPole_{l}", OrganicMeshKind.Cylinder, extRoot, lp + new Vector3(0f, 5.3f, 0f), new Vector3(0.26f, 9.6f, 0.26f), poleCol, null, 0f, 0.58f, 0.75f);
+                CreateLocalBox($"LotLampCrossArm_{l}", extRoot, lp + new Vector3(0f, 10.0f, 0f), new Vector3(3.2f, 0.22f, 0.24f), poleCol, 0f, 0.58f, 0.75f);
+                CreateLocalBox($"LotLampHoodL_{l}", extRoot, lp + new Vector3(-1.35f, 9.96f, 0f), new Vector3(0.92f, 0.20f, 0.64f), poleCol, 0f, 0.55f, 0.65f);
+                CreateLocalBox($"LotLampHoodR_{l}", extRoot, lp + new Vector3(1.35f, 9.96f, 0f), new Vector3(0.92f, 0.20f, 0.64f), poleCol, 0f, 0.55f, 0.65f);
+                CreateLocalBox($"LotLampLensL_{l}", extRoot, lp + new Vector3(-1.35f, 9.80f, 0f), new Vector3(0.76f, 0.12f, 0.50f), bulbCol, lampEmissive);
+                CreateLocalBox($"LotLampLensR_{l}", extRoot, lp + new Vector3(1.35f, 9.80f, 0f), new Vector3(0.76f, 0.12f, 0.50f), bulbCol, lampEmissive);
+                ExteriorLightPolesCount++;
             }
 
-            // 5. Distant lush daytime greenery berm & stylized parkway trees along the parking lot perimeter
-            Color grassCol = new Color(0.32f, 0.68f, 0.28f);
-            Color leafLight = new Color(0.36f, 0.76f, 0.30f);
-            Color leafDark = new Color(0.22f, 0.56f, 0.24f);
-            Color trunkCol = new Color(0.46f, 0.30f, 0.16f);
+            // 5. Distant rounded perimeter tree silhouettes & manicured greenery berm framing the outer lot edge
+            Color grassCol = isNight ? new Color(0.14f, 0.30f, 0.20f)
+                : (isRain ? new Color(0.20f, 0.44f, 0.30f)
+                : (isBackrooms ? new Color(0.32f, 0.34f, 0.22f) : new Color(0.32f, 0.68f, 0.28f)));
+            Color leafLight = isNight ? new Color(0.16f, 0.34f, 0.26f)
+                : (isRain ? new Color(0.24f, 0.52f, 0.36f)
+                : (isBackrooms ? new Color(0.36f, 0.38f, 0.24f) : new Color(0.36f, 0.76f, 0.30f)));
+            Color leafDark = isNight ? new Color(0.10f, 0.22f, 0.20f)
+                : (isRain ? new Color(0.16f, 0.38f, 0.28f)
+                : (isBackrooms ? new Color(0.24f, 0.26f, 0.18f) : new Color(0.22f, 0.56f, 0.24f)));
+            Color trunkCol = isNight ? new Color(0.26f, 0.18f, 0.14f) : new Color(0.46f, 0.30f, 0.16f);
+
             CreateLocalBox("DistantGrassBerm", extRoot, new Vector3(0f, 0.35f, 41.0f), new Vector3(boxW - 1.2f, 0.9f, 6.0f), grassCol, 0f, 0.15f);
             for (int tr = -3; tr <= 3; tr++)
             {
-                float tx = tr * 7.8f;
-                CreateLocalBox($"TreeTrunk_{tr}", extRoot, new Vector3(tx, 2.2f, 40.8f), new Vector3(0.75f, 3.6f, 0.75f), trunkCol);
-                CreateLocalBox($"TreeCrownA_{tr}", extRoot, new Vector3(tx, 5.2f, 40.8f), new Vector3(4.2f, 3.4f, 3.8f), (tr % 2 == 0) ? leafLight : leafDark);
-                CreateLocalBox($"TreeCrownB_{tr}", extRoot, new Vector3(tx, 7.2f, 40.8f), new Vector3(2.8f, 2.2f, 2.6f), leafLight);
+                float tx = tr * 7.6f;
+                float hScale = (tr % 2 == 0) ? 1.08f : 0.92f;
+                Color primaryLeaf = (tr % 2 == 0) ? leafLight : leafDark;
+                CreateOrganicPart($"TreeTrunk_{tr}", OrganicMeshKind.Cylinder, extRoot, new Vector3(tx, 2.0f * hScale, 40.6f), new Vector3(0.72f, 3.6f * hScale, 0.72f), trunkCol, null, 0f, 0.18f);
+                CreateOrganicPart($"TreeCrownBase_{tr}", OrganicMeshKind.Sphere, extRoot, new Vector3(tx, 4.9f * hScale, 40.6f), new Vector3(4.6f * hScale, 3.6f * hScale, 4.2f * hScale), primaryLeaf, null, 0f, 0.22f);
+                CreateOrganicPart($"TreeCrownLeft_{tr}", OrganicMeshKind.Sphere, extRoot, new Vector3(tx - 1.5f, 4.5f * hScale, 40.3f), new Vector3(3.1f * hScale, 2.7f * hScale, 3.0f * hScale), leafDark, null, 0f, 0.22f);
+                CreateOrganicPart($"TreeCrownRight_{tr}", OrganicMeshKind.Sphere, extRoot, new Vector3(tx + 1.5f, 4.6f * hScale, 40.4f), new Vector3(3.0f * hScale, 2.6f * hScale, 2.9f * hScale), leafLight, null, 0f, 0.22f);
+                CreateOrganicPart($"TreeCrownTop_{tr}", OrganicMeshKind.Sphere, extRoot, new Vector3(tx, 6.8f * hScale, 40.6f), new Vector3(3.2f * hScale, 2.6f * hScale, 3.0f * hScale), leafLight, null, 0f, 0.24f);
             }
 
-            // 6. Biome-aware Exterior Sky Backdrop + Clouds/Moon/Sun strictly inside light-tight box!
+            // 6. Biome-aware Exterior Sky Backdrop + Rounded Clouds/Moon/Stars/Sun strictly inside light-tight box!
             Color daySkyBlue = ActiveBiome != null ? ActiveBiome.exteriorSkyColor : new Color(0.44f, 0.78f, 1.00f);
             Color dayHorizonBlue = ActiveBiome != null ? ActiveBiome.exteriorHorizonColor : new Color(0.74f, 0.91f, 1.00f);
             Color cloudWhite = BiomeType == MallBiomeType.ClassicMall
                 ? new Color(0.99f, 0.99f, 1.00f)
                 : Color.Lerp(dayHorizonBlue, Color.white, 0.45f);
-            Color sunGold = BiomeType == MallBiomeType.BlackFriday
-                ? new Color(0.86f, 0.92f, 1.00f)   // Crisp Black Friday moon glow
-                : (BiomeType == MallBiomeType.BackroomsWing ? new Color(1.00f, 0.84f, 0.34f) : new Color(1.00f, 0.95f, 0.62f));
+            Color sunGold = isNight
+                ? new Color(0.86f, 0.92f, 1.00f)
+                : (isBackrooms ? new Color(1.00f, 0.84f, 0.34f) : new Color(1.00f, 0.95f, 0.62f));
             float skyEmissive = BiomeType == MallBiomeType.ClassicMall ? 0.95f : 0.62f;
 
             CreateLocalBox("DaytimeSkyBackdrop", extRoot, new Vector3(0f, 17.0f, 44.0f), new Vector3(boxW - 0.6f, 34f, 0.4f), daySkyBlue, skyEmissive);
             CreateLocalBox("DaytimeHorizonBand", extRoot, new Vector3(0f, 5.5f, 43.7f), new Vector3(boxW - 0.6f, 9.5f, 0.35f), dayHorizonBlue, skyEmissive * 0.95f);
-            CreateLocalBox("DaytimeCloudL", extRoot, new Vector3(-14f, 17.5f, 43.1f), new Vector3(11f, 3.0f, 0.5f), cloudWhite, skyEmissive);
-            CreateLocalBox("DaytimeCloudM", extRoot, new Vector3(1f, 20.5f, 43.1f), new Vector3(14f, 3.6f, 0.5f), cloudWhite, skyEmissive);
-            CreateLocalBox("DaytimeCloudR", extRoot, new Vector3(16f, 16.0f, 43.1f), new Vector3(9.5f, 2.6f, 0.5f), cloudWhite, skyEmissive);
-            CreateLocalBox("DaytimeSunDisc", extRoot, new Vector3(12f, 22.5f, 42.9f), new Vector3(4.4f, 4.4f, 0.5f), sunGold, 1.35f);
+
+            // Smooth rounded cloud clusters
+            CreateOrganicPart("DaytimeCloudL_A", OrganicMeshKind.Sphere, extRoot, new Vector3(-14.0f, 17.6f, 43.0f), new Vector3(8.5f, 3.2f, 1.4f), cloudWhite, null, skyEmissive);
+            CreateOrganicPart("DaytimeCloudL_B", OrganicMeshKind.Sphere, extRoot, new Vector3(-10.2f, 17.1f, 43.0f), new Vector3(5.6f, 2.5f, 1.3f), cloudWhite, null, skyEmissive);
+            CreateOrganicPart("DaytimeCloudM_A", OrganicMeshKind.Sphere, extRoot, new Vector3(1.0f, 20.6f, 43.0f), new Vector3(10.5f, 3.8f, 1.4f), cloudWhite, null, skyEmissive);
+            CreateOrganicPart("DaytimeCloudM_B", OrganicMeshKind.Sphere, extRoot, new Vector3(5.6f, 19.9f, 43.0f), new Vector3(6.4f, 2.7f, 1.3f), cloudWhite, null, skyEmissive);
+            CreateOrganicPart("DaytimeCloudR_A", OrganicMeshKind.Sphere, extRoot, new Vector3(16.0f, 16.2f, 43.0f), new Vector3(7.8f, 2.8f, 1.4f), cloudWhite, null, skyEmissive);
+            CreateOrganicPart("DaytimeSunDisc", OrganicMeshKind.Sphere, extRoot, new Vector3(12f, 22.5f, 42.8f), new Vector3(4.4f, 4.4f, 1.0f), sunGold, null, 1.35f);
+
+            if (isNight)
+            {
+                // Starry Black Friday night sky pinpricks
+                for (int st = 0; st < 12; st++)
+                {
+                    float sx = -24f + st * 4.3f + (st % 2 == 0 ? 0.6f : -0.8f);
+                    float sy = 14.5f + ((st * 5) % 13);
+                    CreateOrganicPart($"NightStar_{st}", OrganicMeshKind.Sphere, extRoot, new Vector3(sx, sy, 43.1f), new Vector3(0.36f, 0.36f, 0.36f), new Color(1.00f, 0.96f, 0.80f), null, 1.65f);
+                }
+            }
 
             // 7. Light-Tight PITCH-BLACK OUTER SHELL boxing the exterior backdrop so zero bright sky bleeds outside!
             CreatePitchBlackVoidBox("DaytimeBoxVoidBack", new Vector3(0f, 18.0f, 45.2f), new Vector3(boxW + 6f, 40f, 1.4f), extRoot);
@@ -3838,37 +3981,86 @@ namespace LetThemEat.Mall
                 extLightCol, range: 48f, intensity: extIntensity);
         }
 
-        private void BuildParkedCartoonCar(Transform parent, Vector3 localPos, float localYaw, Color bodyColor)
+        private void BuildParkedCartoonCar(Transform parent, Vector3 localPos, float localYaw, Color bodyColor, int vehicleStyle = 0, bool headlightsBright = false)
         {
-            var car = new GameObject("ParkedCartoonCar").transform;
+            var car = new GameObject(vehicleStyle == 2 ? "ParkedMallCruiser" : (vehicleStyle == 1 ? "ParkedStationWagon" : "ParkedCartoonCar")).transform;
             car.SetParent(parent, false);
             car.localPosition = localPos;
             car.localRotation = Quaternion.Euler(0f, localYaw, 0f);
 
-            Color cabinGlass = new Color(0.45f, 0.74f, 0.92f);
-            Color tireCol = new Color(0.12f, 0.13f, 0.16f);
+            Color cabinGlass = new Color(0.36f, 0.64f, 0.84f);
+            Color tireCol = new Color(0.11f, 0.12f, 0.15f);
+            Color hubcapCol = new Color(0.84f, 0.87f, 0.92f);
             Color bumperCol = new Color(0.76f, 0.79f, 0.84f);
+            Color grilleCol = new Color(0.22f, 0.24f, 0.28f);
             Color headlightCol = new Color(1.00f, 0.96f, 0.74f);
             Color taillightCol = new Color(0.95f, 0.18f, 0.20f);
+            float headEmissive = headlightsBright ? 1.45f : 0.65f;
+            float tailEmissive = headlightsBright ? 1.15f : 0.50f;
 
-            // Chunky lower chassis & upper cabin roof
-            CreateLocalBox("CarChassis", car, new Vector3(0f, 0.68f, 0f), new Vector3(2.15f, 0.76f, 4.40f), bodyColor, 0f, 0.72f, 0.18f);
-            CreateLocalBox("CarCabin", car, new Vector3(0f, 1.32f, -0.15f), new Vector3(1.88f, 0.64f, 2.30f), bodyColor, 0f, 0.72f, 0.18f);
-            CreateLocalBox("CarWindows", car, new Vector3(0f, 1.32f, -0.15f), new Vector3(1.94f, 0.48f, 2.02f), cabinGlass, 0.15f, 0.90f);
-            CreateLocalBox("CarBumperF", car, new Vector3(0f, 0.42f, 2.24f), new Vector3(2.20f, 0.22f, 0.18f), bumperCol, 0f, 0.65f, 0.65f);
-            CreateLocalBox("CarBumperR", car, new Vector3(0f, 0.42f, -2.24f), new Vector3(2.20f, 0.22f, 0.18f), bumperCol, 0f, 0.65f, 0.65f);
+            bool isWagon = vehicleStyle == 1;
+            bool isCruiser = vehicleStyle == 2;
+            float bodyLen = isWagon ? 4.65f : 4.42f;
+            float cabinLen = isWagon ? 3.05f : 2.34f;
+            float cabinZ = isWagon ? -0.36f : -0.16f;
+
+            // Sculpted rounded lower chassis & beveled upper cabin roof (ProceduralBevelMesh Chunky — zero Roblox blocks!)
+            Material bodyMat = CreateArchitecturalMaterial(bodyColor, 0f, 0.76f, 0.20f);
+            Material glassMat = CreateArchitecturalMaterial(cabinGlass, 0.16f, 0.92f, 0.12f);
+            Material chromeMat = CreateArchitecturalMaterial(bumperCol, 0f, 0.74f, 0.72f);
+
+            ProceduralBevelMesh.CreateBevelBox("CarChassis", car, new Vector3(0f, 0.66f, 0f), new Vector3(2.18f, 0.78f, bodyLen), bodyMat, BevelStyle.Chunky);
+            ProceduralBevelMesh.CreateBevelBox("CarHoodCrown", car, new Vector3(0f, 0.98f, 1.32f), new Vector3(1.94f, 0.22f, 1.48f), bodyMat, BevelStyle.Head);
+            ProceduralBevelMesh.CreateBevelBox("CarCabin", car, new Vector3(0f, 1.34f, cabinZ), new Vector3(1.88f, 0.68f, cabinLen), bodyMat, BevelStyle.Chunky);
+            ProceduralBevelMesh.CreateBevelBox("CarWindows", car, new Vector3(0f, 1.34f, cabinZ), new Vector3(1.93f, 0.46f, cabinLen - 0.26f), glassMat, BevelStyle.Tight);
+            ProceduralBevelMesh.CreateBevelBox("CarWindshieldF", car, new Vector3(0f, 1.31f, cabinZ + cabinLen * 0.46f), new Vector3(1.74f, 0.50f, 0.24f), glassMat, BevelStyle.Tight, Quaternion.Euler(-24f, 0f, 0f));
+            ProceduralBevelMesh.CreateBevelBox("CarWindshieldR", car, new Vector3(0f, 1.31f, cabinZ - cabinLen * 0.46f), new Vector3(1.74f, 0.48f, 0.22f), glassMat, BevelStyle.Tight, Quaternion.Euler(isWagon ? 12f : 22f, 0f, 0f));
+
+            // Chrome front/rear bumpers & front radiator grille
+            ProceduralBevelMesh.CreateBevelBox("CarBumperF", car, new Vector3(0f, 0.42f, bodyLen * 0.5f + 0.04f), new Vector3(2.22f, 0.22f, 0.20f), chromeMat, BevelStyle.Chunky);
+            ProceduralBevelMesh.CreateBevelBox("CarBumperR", car, new Vector3(0f, 0.42f, -bodyLen * 0.5f - 0.04f), new Vector3(2.22f, 0.22f, 0.20f), chromeMat, BevelStyle.Chunky);
+            CreateLocalBox("CarGrille", car, new Vector3(0f, 0.68f, bodyLen * 0.5f + 0.02f), new Vector3(1.06f, 0.28f, 0.08f), grilleCol, 0f, 0.35f, 0.45f);
+
+            if (isWagon)
+            {
+                // Iconic 90s faux-wood side paneling + chrome roof rack!
+                Color woodPanel = new Color(0.58f, 0.34f, 0.14f);
+                CreateLocalBox("WagonWoodL", car, new Vector3(-1.10f, 0.66f, -0.05f), new Vector3(0.05f, 0.40f, 3.65f), woodPanel, 0f, 0.42f);
+                CreateLocalBox("WagonWoodR", car, new Vector3(1.10f, 0.66f, -0.05f), new Vector3(0.05f, 0.40f, 3.65f), woodPanel, 0f, 0.42f);
+                CreateLocalBox("RoofRackL", car, new Vector3(-0.72f, 1.72f, cabinZ), new Vector3(0.08f, 0.08f, 2.30f), chromeMat.color, 0f, 0.70f, 0.72f);
+                CreateLocalBox("RoofRackR", car, new Vector3(0.72f, 1.72f, cabinZ), new Vector3(0.08f, 0.08f, 2.30f), chromeMat.color, 0f, 0.70f, 0.72f);
+            }
+            else if (isCruiser)
+            {
+                // Mall Security Cruiser navy side stripe + red/blue roof lightbar!
+                Color navyStripe = new Color(0.10f, 0.22f, 0.48f);
+                CreateLocalBox("CruiserStripeL", car, new Vector3(-1.10f, 0.66f, 0f), new Vector3(0.05f, 0.26f, 3.80f), navyStripe, 0f, 0.50f);
+                CreateLocalBox("CruiserStripeR", car, new Vector3(1.10f, 0.66f, 0f), new Vector3(0.05f, 0.26f, 3.80f), navyStripe, 0f, 0.50f);
+                CreateLocalBox("CruiserLightBase", car, new Vector3(0f, 1.72f, cabinZ + 0.18f), new Vector3(1.18f, 0.10f, 0.24f), grilleCol, 0f, 0.45f, 0.55f);
+                CreateLocalBox("CruiserLightRed", car, new Vector3(-0.34f, 1.80f, cabinZ + 0.18f), new Vector3(0.42f, 0.15f, 0.22f), new Color(1.00f, 0.14f, 0.18f), 1.45f);
+                CreateLocalBox("CruiserLightBlue", car, new Vector3(0.34f, 1.80f, cabinZ + 0.18f), new Vector3(0.42f, 0.15f, 0.22f), new Color(0.16f, 0.54f, 1.00f), 1.45f);
+            }
 
             // Headlights & taillights
-            CreateLocalBox("HeadlightL", car, new Vector3(-0.72f, 0.74f, 2.22f), new Vector3(0.42f, 0.22f, 0.08f), headlightCol, 0.55f);
-            CreateLocalBox("HeadlightR", car, new Vector3(0.72f, 0.74f, 2.22f), new Vector3(0.42f, 0.22f, 0.08f), headlightCol, 0.55f);
-            CreateLocalBox("TaillightL", car, new Vector3(-0.72f, 0.74f, -2.22f), new Vector3(0.42f, 0.22f, 0.08f), taillightCol, 0.45f);
-            CreateLocalBox("TaillightR", car, new Vector3(0.72f, 0.74f, -2.22f), new Vector3(0.42f, 0.22f, 0.08f), taillightCol, 0.45f);
+            CreateLocalBox("HeadlightL", car, new Vector3(-0.74f, 0.72f, bodyLen * 0.5f + 0.02f), new Vector3(0.44f, 0.22f, 0.09f), headlightCol, headEmissive);
+            CreateLocalBox("HeadlightR", car, new Vector3(0.74f, 0.72f, bodyLen * 0.5f + 0.02f), new Vector3(0.44f, 0.22f, 0.09f), headlightCol, headEmissive);
+            CreateLocalBox("TaillightL", car, new Vector3(-0.74f, 0.72f, -bodyLen * 0.5f - 0.02f), new Vector3(0.44f, 0.22f, 0.09f), taillightCol, tailEmissive);
+            CreateLocalBox("TaillightR", car, new Vector3(0.74f, 0.72f, -bodyLen * 0.5f - 0.02f), new Vector3(0.44f, 0.22f, 0.09f), taillightCol, tailEmissive);
 
-            // 4 chunky cartoon wheels
-            CreateLocalBox("WheelFL", car, new Vector3(-1.05f, 0.36f, 1.32f), new Vector3(0.30f, 0.68f, 0.68f), tireCol);
-            CreateLocalBox("WheelFR", car, new Vector3(1.05f, 0.36f, 1.32f), new Vector3(0.30f, 0.68f, 0.68f), tireCol);
-            CreateLocalBox("WheelRL", car, new Vector3(-1.05f, 0.36f, -1.32f), new Vector3(0.30f, 0.68f, 0.68f), tireCol);
-            CreateLocalBox("WheelRR", car, new Vector3(1.05f, 0.36f, -1.32f), new Vector3(0.30f, 0.68f, 0.68f), tireCol);
+            // 4 smooth cylindrical rubber tires + gleaming alloy hubcaps (ZERO square wheels!)
+            Quaternion wheelRot = Quaternion.Euler(0f, 0f, 90f);
+            Vector3[] wheelPos =
+            {
+                new Vector3(-1.05f, 0.36f, 1.34f),
+                new Vector3(1.05f, 0.36f, 1.34f),
+                new Vector3(-1.05f, 0.36f, -1.34f),
+                new Vector3(1.05f, 0.36f, -1.34f)
+            };
+            for (int w = 0; w < wheelPos.Length; w++)
+            {
+                CreateOrganicPart($"Tire_{w}", OrganicMeshKind.Cylinder, car, wheelPos[w], new Vector3(0.72f, 0.30f, 0.72f), tireCol, wheelRot, 0f, 0.24f);
+                CreateOrganicPart($"Hubcap_{w}", OrganicMeshKind.Cylinder, car, wheelPos[w], new Vector3(0.42f, 0.34f, 0.42f), hubcapCol, wheelRot, 0f, 0.78f, 0.72f);
+            }
         }
 
         private Transform BuildGlassDoorLeaf(string leafName, Transform parent, Vector3 hingeLocalPos, float dirSign, float leafW, Color aluminum, Material glassMat)
@@ -12098,6 +12290,606 @@ namespace LetThemEat.Mall
                                     sportsStore + gamesStore + musicStore + toyStore + pharmacy,
                 Counts = counts
             };
+        }
+
+        // =====================================================================
+        // WAVE K (Spec 036 / T-039): Interactive Explosive Propane Grill Tanks,
+        // Playable Retro 90s Mall Jukebox & Airtight Exterior Containment Hooks
+        // =====================================================================
+
+        /// <summary>
+        /// Public containment alias matching Wave K Spec 036 naming; delegates directly to
+        /// the mathematically airtight ClampPlayerToWalkableInterior boundary.
+        /// </summary>
+        public Vector2 ClampInsideMall(
+            float x,
+            float z,
+            float playerRadius = 0.58f,
+            float currentY = 0f,
+            Vector2? lastValidXZ = null)
+        {
+            return ClampPlayerToWalkableInterior(x, z, playerRadius, currentY, lastValidXZ, ControlRoomAccessOpen);
+        }
+
+        /// <summary>
+        /// Proves mathematically that stepping outward beyond every exterior 34u glass entrance door
+        /// (even when all 4 doors are wide open) is strictly clamped inside the playable mall interior.
+        /// </summary>
+        public bool VerifyExteriorContainmentIntact()
+        {
+            if (GlassDoors.Count == 0) return true;
+            const float testRadius = 0.58f;
+            float maxAllowedOut = -ExteriorPlayerThresholdInset - testRadius + 0.02f;
+
+            for (int d = 0; d < GlassDoors.Count; d++)
+            {
+                var door = GlassDoors[d];
+                Vector3 outward = -door.InwardNormal;
+                Vector3 probePos = door.DoorCenter + outward * 6.0f;
+                Vector2 clamped = ClampInsideMall(probePos.x, probePos.z, testRadius, 0f, new Vector2(door.InsideDropPos.x, door.InsideDropPos.z));
+                float relX = clamped.x - door.DoorCenter.x;
+                float relZ = clamped.y - door.DoorCenter.z;
+                float outProj = relX * outward.x + relZ * outward.z;
+                if (outProj > maxAllowedOut)
+                    return false;
+            }
+            return true;
+        }
+
+        private bool IsSafePropaneTankSpot(Vector3 candidate, float minSpacing)
+        {
+            if (!IsInsidePlayableMall(candidate.x, candidate.z, 0.95f, includeControlRoom: false)) return false;
+            // Strictly zero Food Court loot/clutter — place outside kitchen outer corners, never inside Food Courts!
+            if (IsPointInFoodCourt(candidate, 1.5f)) return false;
+
+            // Never block Control Room PATROL door, Stage Exit Door, or Exterior Glass Entrances
+            if ((new Vector2(candidate.x - ControlRoomDoorCenter.x, candidate.z - ControlRoomDoorCenter.z)).sqrMagnitude < 6.2f * 6.2f) return false;
+            if ((new Vector2(candidate.x - StageExitDoorPos.x, candidate.z - StageExitDoorPos.z)).sqrMagnitude < 6.2f * 6.2f) return false;
+            for (int d = 0; d < GlassDoors.Count; d++)
+            {
+                float dx = candidate.x - GlassDoors[d].DoorCenter.x;
+                float dz = candidate.z - GlassDoors[d].DoorCenter.z;
+                if (dx * dx + dz * dz < 6.5f * 6.5f) return false;
+            }
+            // Never block any store doorway
+            for (int s = 0; s < Stores.Count; s++)
+            {
+                if (Stores[s].FloorLevel != 1) continue;
+                Vector3 dp = Stores[s].DoorwayPosition;
+                float dx = candidate.x - dp.x;
+                float dz = candidate.z - dp.z;
+                if (dx * dx + dz * dz < 4.0f * 4.0f) return false;
+            }
+            // Respect minimum spacing from existing propane tanks
+            float minSq = minSpacing * minSpacing;
+            for (int p = 0; p < PropaneTanks.Count; p++)
+            {
+                float dx = candidate.x - PropaneTanks[p].Position.x;
+                float dz = candidate.z - PropaneTanks[p].Position.z;
+                if (dx * dx + dz * dz < minSq) return false;
+            }
+            // Ensure clear of 1F walls & sits cleanly on Floor 1
+            float fy = SampleFloorHeight(candidate.x, candidate.z, out _, 0f);
+            if (Mathf.Abs(fy) > 0.65f) return false;
+            Vector2 res = ResolvePlayerWallsXZ(candidate.x, candidate.z, 0.85f, 0f);
+            if ((res.x - candidate.x) * (res.x - candidate.x) + (res.y - candidate.z) * (res.y - candidate.z) > 0.35f * 0.35f)
+                return false;
+            return true;
+        }
+
+        private void PopulatePropaneGrillTanks(System.Random rng)
+        {
+            int targetCount = rng != null ? rng.Next(PropaneTankMinCount, PropaneTankMaxCount + 1) : 5;
+            targetCount = Mathf.Clamp(targetCount, PropaneTankMinCount, PropaneTankMaxCount);
+
+            var candidates = new List<Vector3>();
+
+            // 1. Kitchen outer perimeter corners (just outside Food Court boundaries, strictly outside Food Court!)
+            for (int f = 0; f < FoodCourts.Count; f++)
+            {
+                var fc = FoodCourts[f];
+                if (fc.FloorY > 1.0f) continue;
+                candidates.Add(new Vector3(fc.BoundsXZ.xMin - 2.6f, 0f, fc.BoundsXZ.yMin - 2.2f));
+                candidates.Add(new Vector3(fc.BoundsXZ.xMax + 2.6f, 0f, fc.BoundsXZ.yMax + 2.2f));
+                candidates.Add(new Vector3(fc.BoundsXZ.xMin - 2.6f, 0f, fc.BoundsXZ.yMax + 2.2f));
+                candidates.Add(new Vector3(fc.BoundsXZ.xMax + 2.6f, 0f, fc.BoundsXZ.yMin - 2.2f));
+            }
+
+            // 2. Loading alcoves & Anchor service flanks across Grand Court corners & main wing approaches
+            float flank = Mathf.Max(14f, WingHalfW - 3.0f);
+            float mezEdge = Mathf.Max(22f, MezOuter - 4.0f);
+            // Pair 1 near a Grand Court loading flank (5.6u apart -> enables live 0.22s chain reaction!)
+            candidates.Add(new Vector3(flank, 0f, mezEdge + 12.0f));
+            candidates.Add(new Vector3(flank - 5.4f, 0f, mezEdge + 13.4f));
+            candidates.Add(new Vector3(-flank, 0f, -(mezEdge + 14.0f)));
+            candidates.Add(new Vector3(mezEdge + 15.0f, 0f, flank));
+            candidates.Add(new Vector3(-(mezEdge + 15.0f), 0f, -flank));
+            candidates.Add(new Vector3(18.5f, 0f, 12.5f));
+            candidates.Add(new Vector3(-18.5f, 0f, 12.5f));
+            candidates.Add(new Vector3(18.5f, 0f, -13.5f));
+            candidates.Add(new Vector3(flank, 0f, mezEdge + 34.0f));
+            candidates.Add(new Vector3(-flank, 0f, mezEdge + 34.0f));
+            candidates.Add(new Vector3(mezEdge + 32.0f, 0f, -flank));
+            candidates.Add(new Vector3(-(mezEdge + 32.0f), 0f, flank));
+
+            int nextId = 1;
+            for (int i = 0; i < candidates.Count && PropaneTanks.Count < targetCount; i++)
+            {
+                Vector3 raw = candidates[i];
+                Vector2 res = ResolvePlayerWallsXZ(raw.x, raw.z, 0.90f, 0f);
+                Vector3 pos = new Vector3(res.x, 0f, res.y);
+                // Allow the first paired loading-alcove tanks to sit 5.0u apart for crisp chain reactions
+                float minSpace = PropaneTanks.Count == 1 ? 4.8f : 8.5f;
+                if (!IsSafePropaneTankSpot(pos, minSpace)) continue;
+
+                var tank = CreatePropaneTank(nextId++, pos);
+                PropaneTanks.Add(tank);
+            }
+
+            // Safety ring fallback so every seed/layout guarantees >= 4 tanks (4..6)
+            if (PropaneTanks.Count < PropaneTankMinCount)
+            {
+                float[] angles = { 28f, 118f, 208f, 298f, 72f, 252f };
+                float[] radii = { 16.5f, 21.5f, 26.0f };
+                for (int r = 0; r < radii.Length && PropaneTanks.Count < PropaneTankMinCount; r++)
+                {
+                    for (int a = 0; a < angles.Length && PropaneTanks.Count < PropaneTankMinCount; a++)
+                    {
+                        float rad = angles[a] * Mathf.Deg2Rad;
+                        Vector2 res = ResolvePlayerWallsXZ(Mathf.Cos(rad) * radii[r], Mathf.Sin(rad) * radii[r], 0.90f, 0f);
+                        Vector3 pos = new Vector3(res.x, 0f, res.y);
+                        if (!IsSafePropaneTankSpot(pos, 6.0f)) continue;
+                        PropaneTanks.Add(CreatePropaneTank(nextId++, pos));
+                    }
+                }
+            }
+        }
+
+        private PropaneTankInfo CreatePropaneTank(int id, Vector3 worldPos)
+        {
+            var root = new GameObject($"PropaneGrillTank_{id}");
+            root.transform.SetParent(_mallRoot.transform, false);
+            root.transform.position = worldPos;
+
+            Color tankRed = new Color(0.88f, 0.12f, 0.14f);
+            Color cautionYellow = new Color(1.00f, 0.84f, 0.08f);
+            Color brassCol = new Color(0.86f, 0.68f, 0.24f);
+            Color steelDark = new Color(0.24f, 0.27f, 0.32f);
+
+            // Sculpted non-blocky pressurized propane cylinder (ProceduralOrganicMesh!)
+            CreateOrganicPart("TankFootRing", OrganicMeshKind.Cylinder, root.transform, new Vector3(0f, 0.08f, 0f), new Vector3(0.68f, 0.16f, 0.68f), steelDark, null, 0f, 0.45f, 0.65f);
+            var bodyGo = CreateOrganicPart("TankBody", OrganicMeshKind.Cylinder, root.transform, new Vector3(0f, 0.68f, 0f), new Vector3(0.84f, 1.08f, 0.84f), tankRed, null, 0.06f, 0.82f, 0.22f);
+            var domeGo = CreateOrganicPart("TankDomeShoulder", OrganicMeshKind.Sphere, root.transform, new Vector3(0f, 1.20f, 0f), new Vector3(0.84f, 0.44f, 0.84f), tankRed, null, 0.06f, 0.84f, 0.22f);
+            var bandGo = CreateOrganicPart("TankCautionBand", OrganicMeshKind.Cylinder, root.transform, new Vector3(0f, 0.72f, 0f), new Vector3(0.875f, 0.22f, 0.875f), cautionYellow, null, 0.28f, 0.55f, 0.05f);
+            CreateOrganicPart("TankCollarShroud", OrganicMeshKind.Cylinder, root.transform, new Vector3(0f, 1.46f, 0f), new Vector3(0.42f, 0.22f, 0.42f), tankRed, null, 0f, 0.72f, 0.24f);
+            CreateOrganicPart("TankBrassValveStem", OrganicMeshKind.Cylinder, root.transform, new Vector3(0f, 1.56f, 0f), new Vector3(0.14f, 0.24f, 0.14f), brassCol, null, 0f, 0.82f, 0.86f);
+            CreateOrganicPart("TankBrassWheel", OrganicMeshKind.Cylinder, root.transform, new Vector3(0f, 1.69f, 0f), new Vector3(0.28f, 0.055f, 0.28f), brassCol, null, 0f, 0.85f, 0.88f);
+            CreateOrganicPart("TankBrassNozzle", OrganicMeshKind.Cylinder, root.transform, new Vector3(0.11f, 1.58f, 0f), new Vector3(0.08f, 0.16f, 0.08f), brassCol, Quaternion.Euler(0f, 0f, 90f), 0f, 0.82f, 0.86f);
+
+            return new PropaneTankInfo
+            {
+                Id = id,
+                Position = worldPos,
+                Hp = PropaneTriggerHp,
+                MaxHp = PropaneTriggerHp,
+                State = PropaneTankState.Intact,
+                HissTimer = 0f,
+                HitFlashTimer = 0f,
+                VisualRoot = root,
+                BodyRenderer = bodyGo.GetComponent<MeshRenderer>(),
+                DomeRenderer = domeGo.GetComponent<MeshRenderer>(),
+                BandRenderer = bandGo.GetComponent<MeshRenderer>(),
+                ScorchVisual = null,
+                BaseBodyColor = tankRed
+            };
+        }
+
+        public PropaneTankInfo FindNearestIntactPropaneTank(Vector3 fromPos)
+        {
+            PropaneTankInfo best = null;
+            float bestDistSq = float.MaxValue;
+            for (int i = 0; i < PropaneTanks.Count; i++)
+            {
+                var t = PropaneTanks[i];
+                if (t.State != PropaneTankState.Intact) continue;
+                float dx = t.Position.x - fromPos.x;
+                float dz = t.Position.z - fromPos.z;
+                float dSq = dx * dx + dz * dz;
+                if (dSq < bestDistSq)
+                {
+                    bestDistSq = dSq;
+                    best = t;
+                }
+            }
+            return best;
+        }
+
+        public bool DamagePropaneTankAt(Vector3 pos, float radius, float damage, out PropaneTankInfo hitTank)
+        {
+            hitTank = null;
+            if (damage <= 0f || PropaneTanks.Count == 0) return false;
+            float effR = radius + 0.72f;
+            float effRSq = effR * effR;
+
+            for (int i = 0; i < PropaneTanks.Count; i++)
+            {
+                var t = PropaneTanks[i];
+                if (t.State != PropaneTankState.Intact) continue;
+                if (Mathf.Abs(pos.y - t.Position.y) > 2.4f) continue;
+
+                float dx = pos.x - t.Position.x;
+                float dz = pos.z - t.Position.z;
+                if (dx * dx + dz * dz <= effRSq)
+                {
+                    hitTank = t;
+                    t.Hp -= damage;
+                    t.HitFlashTimer = 0.12f;
+                    if (t.Hp <= 0f)
+                    {
+                        TriggerPropaneTankHiss(t, PropaneHissDuration);
+                    }
+                    else
+                    {
+                        AudioSynth.Instance?.PlayClang();
+                    }
+                    return true;
+                }
+            }
+            return false;
+        }
+
+        public bool TriggerPropaneTankHiss(PropaneTankInfo tank, float delaySec = PropaneHissDuration)
+        {
+            if (tank == null || tank.State != PropaneTankState.Intact) return false;
+            tank.State = PropaneTankState.Hissing;
+            tank.Hp = 0f;
+            tank.HissTimer = Mathf.Max(0.05f, delaySec);
+            AudioSynth.Instance?.PlayPropaneHiss();
+            return true;
+        }
+
+        public void TickPropaneTanks(float dt, System.Action<PropaneTankInfo> onDetonate)
+        {
+            if (PropaneTanks.Count == 0) return;
+
+            for (int i = 0; i < PropaneTanks.Count; i++)
+            {
+                var t = PropaneTanks[i];
+                if (t.State == PropaneTankState.Detonated) continue;
+
+                if (t.State == PropaneTankState.Intact)
+                {
+                    if (t.HitFlashTimer > 0f)
+                    {
+                        t.HitFlashTimer = Mathf.Max(0f, t.HitFlashTimer - dt);
+                        float flashT = t.HitFlashTimer / 0.12f;
+                        Color c = Color.Lerp(t.BaseBodyColor, Color.white, flashT * 0.75f);
+                        SetPropaneRendererColor(t.BodyRenderer, c, 0.06f + flashT * 1.1f);
+                        SetPropaneRendererColor(t.DomeRenderer, c, 0.06f + flashT * 1.1f);
+                    }
+                    continue;
+                }
+
+                // Hissing state: rapid orange-white warning pulse + pressurized jitter before detonation!
+                t.HissTimer -= dt;
+                float pulse = 0.5f + 0.5f * Mathf.Sin(Time.time * 48f + t.Id * 1.7f);
+                Color warnCol = Color.Lerp(new Color(1.00f, 0.44f, 0.06f), new Color(1.00f, 0.96f, 0.82f), pulse);
+                SetPropaneRendererColor(t.BodyRenderer, warnCol, 1.25f + pulse * 1.45f);
+                SetPropaneRendererColor(t.DomeRenderer, warnCol, 1.25f + pulse * 1.45f);
+                if (t.VisualRoot != null)
+                {
+                    float jitter = 0.055f;
+                    t.VisualRoot.transform.position = t.Position + new Vector3(
+                        Mathf.Sin(Time.time * 65f + t.Id) * jitter,
+                        0f,
+                        Mathf.Cos(Time.time * 73f + t.Id) * jitter);
+                }
+
+                if (t.HissTimer <= 0f)
+                {
+                    t.State = PropaneTankState.Detonated;
+                    PropaneDetonationsCount++;
+                    if (t.VisualRoot != null)
+                    {
+                        t.VisualRoot.transform.position = t.Position;
+                        t.VisualRoot.SetActive(false);
+                    }
+
+                    // Spawn dark charred floor scorch decal at blast center
+                    t.ScorchVisual = SpawnPropaneScorchDecal(t.Position);
+
+                    // Chain-react any nearby intact propane tank within 7.5u after 0.22s stagger!
+                    float chainRadSq = PropaneBlastRadius * PropaneBlastRadius;
+                    for (int otherIdx = 0; otherIdx < PropaneTanks.Count; otherIdx++)
+                    {
+                        var other = PropaneTanks[otherIdx];
+                        if (other.State != PropaneTankState.Intact) continue;
+                        if (Mathf.Abs(other.Position.y - t.Position.y) > 2.4f) continue;
+                        float dx = other.Position.x - t.Position.x;
+                        float dz = other.Position.z - t.Position.z;
+                        if (dx * dx + dz * dz <= chainRadSq)
+                        {
+                            TriggerPropaneTankHiss(other, PropaneChainReactionDelay);
+                        }
+                    }
+
+                    onDetonate?.Invoke(t);
+                }
+            }
+        }
+
+        private GameObject SpawnPropaneScorchDecal(Vector3 pos)
+        {
+            var scorchRoot = new GameObject("PropaneScorchDecal");
+            scorchRoot.transform.SetParent(_mallRoot.transform, false);
+            float fy = SampleFloorHeight(pos.x, pos.z, out _, pos.y);
+            scorchRoot.transform.position = new Vector3(pos.x, fy + 0.025f, pos.z);
+
+            Color outerChar = new Color(0.14f, 0.12f, 0.11f);
+            Color innerSoot = new Color(0.07f, 0.06f, 0.06f);
+            Color emberRim = new Color(0.42f, 0.16f, 0.06f);
+            CreateOrganicPart("ScorchOuterRing", OrganicMeshKind.Cylinder, scorchRoot.transform, Vector3.zero, new Vector3(5.6f, 0.03f, 5.6f), outerChar, null, 0f, 0.12f);
+            CreateOrganicPart("ScorchInnerCore", OrganicMeshKind.Cylinder, scorchRoot.transform, new Vector3(0f, 0.012f, 0f), new Vector3(3.1f, 0.035f, 3.1f), innerSoot, null, 0f, 0.08f);
+            CreateOrganicPart("ScorchEmberRim", OrganicMeshKind.Cylinder, scorchRoot.transform, new Vector3(0f, 0.008f, 0f), new Vector3(4.1f, 0.028f, 4.1f), emberRim, null, 0.25f, 0.18f);
+            return scorchRoot;
+        }
+
+        private static void SetPropaneRendererColor(MeshRenderer mr, Color col, float emissive)
+        {
+            if (mr == null || mr.sharedMaterial == null) return;
+            var mat = mr.sharedMaterial;
+            mat.color = col;
+            if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+            if (mat.HasProperty("_EmissiveStrength")) mat.SetFloat("_EmissiveStrength", emissive);
+            if (mat.HasProperty("_EmissionColor"))
+            {
+                if (emissive > 0.01f)
+                {
+                    mat.EnableKeyword("_EMISSION");
+                    mat.SetColor("_EmissionColor", col * (1.25f * emissive));
+                }
+                else
+                {
+                    mat.SetColor("_EmissionColor", Color.black);
+                }
+            }
+        }
+
+        // --- Playable Retro 90s Mall Jukebox (1 per Stage in Grand Court promenade lounge) ---
+
+        private void BuildGrandCourtJukebox()
+        {
+            // Clean promenade lounge spot in Grand Court (clear of fountain, kiosks, Control Room door & Stage Exit Door)
+            Vector3[] loungeSpots =
+            {
+                new Vector3(-13.8f, 0f, -12.6f),
+                new Vector3(13.8f, 0f, 12.6f),
+                new Vector3(-14.4f, 0f, 11.4f),
+                new Vector3(12.8f, 0f, -11.4f)
+            };
+
+            Vector3 chosen = loungeSpots[0];
+            for (int i = 0; i < loungeSpots.Length; i++)
+            {
+                Vector3 c = loungeSpots[i];
+                Vector2 res = ResolvePlayerWallsXZ(c.x, c.z, 1.15f, 0f);
+                Vector3 safe = new Vector3(res.x, 0f, res.y);
+                if (!IsInsidePlayableMall(safe.x, safe.z, 1.0f, includeControlRoom: false)) continue;
+                if (IsPointInFoodCourt(safe, 1.5f)) continue;
+                if ((new Vector2(safe.x - ControlRoomDoorCenter.x, safe.z - ControlRoomDoorCenter.z)).sqrMagnitude < 6.0f * 6.0f) continue;
+                if ((new Vector2(safe.x - StageExitDoorPos.x, safe.z - StageExitDoorPos.z)).sqrMagnitude < 6.0f * 6.0f) continue;
+                chosen = safe;
+                break;
+            }
+
+            JukeboxPosition = chosen;
+            HasJukebox = true;
+
+            var jb = new GameObject("Retro90sMallJukebox").transform;
+            jb.SetParent(_mallRoot.transform, false);
+            jb.position = chosen;
+            // Face cleanly toward the Grand Court center fountain
+            Vector3 toCenter = new Vector3(-chosen.x, 0f, -chosen.z);
+            jb.rotation = toCenter.sqrMagnitude > 0.01f ? Quaternion.LookRotation(toCenter.normalized, Vector3.up) : Quaternion.identity;
+            _jukeboxRoot = jb;
+
+            Color walnutWood = new Color(0.46f, 0.22f, 0.11f);
+            Color chromeTrim = new Color(0.84f, 0.88f, 0.94f);
+            Color grilleGold = new Color(0.96f, 0.78f, 0.24f);
+            Color speakerCloth = new Color(0.16f, 0.13f, 0.18f);
+            Color neonMagenta = new Color(1.00f, 0.16f, 0.72f);
+            Color neonCyan = new Color(0.18f, 0.94f, 1.00f);
+            Color warmWindow = new Color(1.00f, 0.92f, 0.64f);
+
+            Material woodMat = CreateArchitecturalMaterial(walnutWood, 0f, 0.56f, 0.08f);
+            Material chromeMat = CreateArchitecturalMaterial(chromeTrim, 0.08f, 0.86f, 0.82f);
+
+            // Chunky beveled walnut cabinet base & upper body
+            ProceduralBevelMesh.CreateBevelBox("JukeboxPlinth", jb, new Vector3(0f, 0.14f, 0f), new Vector3(1.76f, 0.28f, 1.18f), chromeMat, BevelStyle.Tight);
+            ProceduralBevelMesh.CreateBevelBox("JukeboxCabinet", jb, new Vector3(0f, 1.18f, -0.02f), new Vector3(1.62f, 1.92f, 1.06f), woodMat, BevelStyle.Chunky);
+
+            // Smooth arched retro top crown (Sculpted cylinder laid horizontally along Z!)
+            CreateOrganicPart("JukeboxArchDome", OrganicMeshKind.Cylinder, jb, new Vector3(0f, 2.08f, -0.02f), new Vector3(1.64f, 1.06f, 1.64f), walnutWood, Quaternion.Euler(90f, 0f, 0f), 0f, 0.58f, 0.10f);
+
+            // Glowing neon outer arch tubes (7 smooth cylindrical segments along top arch + vertical side pillars!)
+            var leftTube = CreateOrganicPart("JukeboxNeonSideL", OrganicMeshKind.Cylinder, jb, new Vector3(-0.78f, 1.16f, 0.50f), new Vector3(0.15f, 1.78f, 0.15f), neonMagenta, null, 1.75f, 0.88f);
+            var rightTube = CreateOrganicPart("JukeboxNeonSideR", OrganicMeshKind.Cylinder, jb, new Vector3(0.78f, 1.16f, 0.50f), new Vector3(0.15f, 1.78f, 0.15f), neonCyan, null, 1.75f, 0.88f);
+            _jukeboxNeonRenderers.Add(leftTube.GetComponent<MeshRenderer>());
+            _jukeboxNeonRenderers.Add(rightTube.GetComponent<MeshRenderer>());
+
+            const int archSteps = 7;
+            for (int s = 0; s < archSteps; s++)
+            {
+                float a = Mathf.PI * (s / (float)(archSteps - 1)); // 0 (right) .. PI (left)
+                float ax = Mathf.Cos(a) * 0.78f;
+                float ay = 2.08f + Mathf.Sin(a) * 0.78f;
+                Color segCol = (s % 2 == 0) ? neonMagenta : neonCyan;
+                var segGo = CreateOrganicPart($"JukeboxNeonArch_{s}", OrganicMeshKind.Sphere, jb, new Vector3(ax, ay, 0.50f), new Vector3(0.24f, 0.24f, 0.20f), segCol, null, 1.85f, 0.90f);
+                _jukeboxNeonRenderers.Add(segGo.GetComponent<MeshRenderer>());
+            }
+
+            // Lower illuminated speaker grille + gold vertical chrome bars
+            CreateLocalBox("SpeakerBacking", jb, new Vector3(0f, 0.72f, 0.52f), new Vector3(1.18f, 0.86f, 0.08f), speakerCloth, 0.08f, 0.22f);
+            for (int g = -3; g <= 3; g++)
+            {
+                CreateOrganicPart($"SpeakerBar_{g}", OrganicMeshKind.Cylinder, jb, new Vector3(g * 0.16f, 0.72f, 0.56f), new Vector3(0.045f, 0.80f, 0.045f), grilleGold, null, 0.22f, 0.84f, 0.85f);
+            }
+
+            // Warm illuminated song-selector title-strip display window + selector buttons
+            var winGo = CreateLocalBox("SongSelectorWindow", jb, new Vector3(0f, 1.66f, 0.53f), new Vector3(1.16f, 0.58f, 0.09f), warmWindow, 1.45f, 0.88f);
+            _jukeboxWindowRenderer = winGo.GetComponent<MeshRenderer>();
+            CreateLocalBox("SelectorButtonStrip", jb, new Vector3(0f, 1.24f, 0.55f), new Vector3(1.18f, 0.14f, 0.12f), chromeTrim, 0.10f, 0.82f, 0.80f);
+            for (int b = -3; b <= 3; b++)
+            {
+                CreateLocalBox($"SelectorBtn_{b}", jb, new Vector3(b * 0.15f, 1.24f, 0.62f), new Vector3(0.08f, 0.08f, 0.05f), (b % 2 == 0) ? neonMagenta : neonCyan, 0.95f);
+            }
+
+            // Subtle warm neon accent light right in front of the jukebox
+            CreateStorePointLight("GrandCourtJukeboxGlow", chosen + jb.forward * 1.6f + Vector3.up * 2.2f, neonMagenta, range: 11.5f, intensity: 1.55f);
+            ApplyJukeboxThemeColors(_jukeboxColorThemeIndex, boost: 0f);
+        }
+
+        public bool IsPlayerNearJukebox(Vector3 pos)
+        {
+            if (!HasJukebox) return false;
+            if (Mathf.Abs(pos.y - JukeboxPosition.y) > 2.2f) return false;
+            float dx = pos.x - JukeboxPosition.x;
+            float dz = pos.z - JukeboxPosition.z;
+            return (dx * dx + dz * dz) <= JukeboxInteractRadius * JukeboxInteractRadius;
+        }
+
+        public bool TryHitJukeboxByShot(Vector3 pos, float radius)
+        {
+            if (!HasJukebox || _jukeboxShotCooldown > 0f) return false;
+            if (Mathf.Abs(pos.y - JukeboxPosition.y) > 2.8f) return false;
+            float effR = radius + 1.10f;
+            float dx = pos.x - JukeboxPosition.x;
+            float dz = pos.z - JukeboxPosition.z;
+            if (dx * dx + dz * dz <= effR * effR)
+            {
+                _jukeboxShotCooldown = 0.65f;
+                return true;
+            }
+            return false;
+        }
+
+        public void PulseJukeboxVisual(int trackIndex)
+        {
+            _jukeboxColorThemeIndex = ((trackIndex % AudioSynth.JukeboxTrackCount) + AudioSynth.JukeboxTrackCount) % AudioSynth.JukeboxTrackCount;
+            _jukeboxPulseTimer = 0.75f;
+            ApplyJukeboxThemeColors(_jukeboxColorThemeIndex, boost: 1.0f);
+            SpawnJukeboxNoteBurst();
+        }
+
+        private void ApplyJukeboxThemeColors(int trackIdx, float boost)
+        {
+            Color primary, secondary;
+            switch (trackIdx)
+            {
+                case 1: // Black Friday Bassline
+                    primary = new Color(1.00f, 0.22f, 0.34f);
+                    secondary = new Color(1.00f, 0.80f, 0.16f);
+                    break;
+                case 2: // Flooded Synthwave
+                    primary = new Color(0.16f, 0.92f, 1.00f);
+                    secondary = new Color(0.46f, 0.36f, 1.00f);
+                    break;
+                case 3: // Backrooms Industrial
+                    primary = new Color(1.00f, 0.82f, 0.20f);
+                    secondary = new Color(1.00f, 0.46f, 0.12f);
+                    break;
+                default: // 90s Mall Muzak
+                    primary = new Color(1.00f, 0.16f, 0.72f);
+                    secondary = new Color(0.18f, 0.94f, 1.00f);
+                    break;
+            }
+            float em = 1.65f + boost * 1.10f;
+            for (int i = 0; i < _jukeboxNeonRenderers.Count; i++)
+            {
+                Color c = (i % 2 == 0) ? primary : secondary;
+                SetPropaneRendererColor(_jukeboxNeonRenderers[i], c, em);
+            }
+            if (_jukeboxWindowRenderer != null)
+            {
+                Color winCol = Color.Lerp(new Color(1.00f, 0.92f, 0.64f), Color.white, boost * 0.45f);
+                SetPropaneRendererColor(_jukeboxWindowRenderer, winCol, 1.35f + boost * 0.85f);
+            }
+        }
+
+        private void SpawnJukeboxNoteBurst()
+        {
+            if (_jukeboxRoot == null) return;
+            Color[] noteCols =
+            {
+                new Color(1.00f, 0.22f, 0.78f),
+                new Color(0.18f, 0.96f, 1.00f),
+                new Color(1.00f, 0.86f, 0.20f),
+                new Color(0.42f, 1.00f, 0.56f)
+            };
+
+            for (int n = 0; n < 6; n++)
+            {
+                var noteGo = new GameObject($"JukeboxNote_{n}");
+                noteGo.transform.SetParent(_mallRoot.transform, false);
+                float ang = (n / 6f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.2f, 0.2f);
+                noteGo.transform.position = JukeboxPosition + new Vector3(Mathf.Cos(ang) * 0.55f, 2.75f + n * 0.08f, Mathf.Sin(ang) * 0.55f);
+                Color nc = noteCols[n % noteCols.Length];
+
+                // Chunky floating musical eighth-note silhouette (head + stem + flag)
+                CreateOrganicPart("NoteHead", OrganicMeshKind.Sphere, noteGo.transform, new Vector3(-0.08f, 0f, 0f), new Vector3(0.24f, 0.18f, 0.18f), nc, null, 1.65f);
+                CreateOrganicPart("NoteStem", OrganicMeshKind.Cylinder, noteGo.transform, new Vector3(0.02f, 0.22f, 0f), new Vector3(0.055f, 0.44f, 0.055f), nc, null, 1.65f);
+                CreateLocalBox("NoteFlag", noteGo.transform, new Vector3(0.14f, 0.38f, 0f), new Vector3(0.24f, 0.10f, 0.06f), nc, 1.65f);
+
+                _jukeboxNotes.Add(new JukeboxMusicNote
+                {
+                    Active = true,
+                    Transform = noteGo.transform,
+                    Velocity = new Vector3(Mathf.Cos(ang) * 1.45f, UnityEngine.Random.Range(2.1f, 3.2f), Mathf.Sin(ang) * 1.45f),
+                    Life = 1.15f,
+                    MaxLife = 1.15f
+                });
+            }
+        }
+
+        public void TickJukebox(float dt)
+        {
+            if (_jukeboxShotCooldown > 0f)
+                _jukeboxShotCooldown = Mathf.Max(0f, _jukeboxShotCooldown - dt);
+
+            if (_jukeboxPulseTimer > 0f)
+            {
+                _jukeboxPulseTimer = Mathf.Max(0f, _jukeboxPulseTimer - dt);
+                float t = _jukeboxPulseTimer / 0.75f;
+                ApplyJukeboxThemeColors(_jukeboxColorThemeIndex, boost: t);
+                if (_jukeboxRoot != null)
+                {
+                    float bounce = 1f + Mathf.Sin(t * Mathf.PI) * 0.07f;
+                    _jukeboxRoot.localScale = new Vector3(bounce, 1f + Mathf.Sin(t * Mathf.PI) * 0.04f, bounce);
+                }
+            }
+            else if (_jukeboxRoot != null && _jukeboxRoot.localScale != Vector3.one)
+            {
+                _jukeboxRoot.localScale = Vector3.one;
+            }
+
+            // Animate floating colorful musical notes
+            for (int i = _jukeboxNotes.Count - 1; i >= 0; i--)
+            {
+                var note = _jukeboxNotes[i];
+                note.Life -= dt;
+                if (note.Life <= 0f || note.Transform == null)
+                {
+                    if (note.Transform != null) Destroy(note.Transform.gameObject);
+                    _jukeboxNotes.RemoveAt(i);
+                    continue;
+                }
+                note.Transform.position += note.Velocity * dt;
+                note.Velocity *= Mathf.Clamp01(1f - dt * 1.4f);
+                note.Transform.Rotate(0f, 110f * dt, 0f);
+                float scaleFrac = Mathf.Clamp01(note.Life / note.MaxLife);
+                note.Transform.localScale = Vector3.one * Mathf.Lerp(0.25f, 1.15f, scaleFrac);
+                _jukeboxNotes[i] = note;
+            }
         }
     }
 }

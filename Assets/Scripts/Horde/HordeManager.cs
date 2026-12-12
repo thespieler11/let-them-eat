@@ -314,6 +314,7 @@ namespace LetThemEat.Horde
         public event Action<Vector3, string, int> OnStageBossDefeated; // pos, bossName, stageIndex
         public event Action<Vector3> OnMastermindKilled;
         public event Action<Vector3, float> OnNyxCritPulse; // pos, radius
+        public event Action<Vector3, Vector3> OnChefBuckCleaverSpark; // hitPos, impactDir
         public event Action<string> OnAnnouncement;
         public event Action<Vector3> OnFloor2Splat;
         public event Action<int, int> OnDoorBreached; // doorsBreached, totalDoors
@@ -3588,6 +3589,71 @@ namespace LetThemEat.Horde
             }
         }
 
+        /// <summary>
+        /// Wave K (Spec 036): Instantly shatters all Riot Cop polycarbonate shields within blast radius
+        /// (used by explosive Propane Grill Tanks!).
+        /// </summary>
+        public int ShatterRiotShieldsInRadius(Vector3 center, float radius)
+        {
+            float rSq = radius * radius;
+            int shattered = 0;
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (!Zombies[i].Alive) continue;
+                ref var z = ref Zombies[i];
+                if (z.Archetype != ZombieArchetype.RiotCop || !z.ShieldIntact) continue;
+                if (Mathf.Abs(z.Position.y - center.y) > 3.0f) continue;
+
+                float dx = z.Position.x - center.x;
+                float dz = z.Position.z - center.z;
+                if (dx * dx + dz * dz <= rSq)
+                {
+                    z.ShieldIntact = false;
+                    Vector3 outDir = new Vector3(dx, 0f, dz);
+                    if (outDir.sqrMagnitude < 0.001f) outDir = Vector3.forward;
+                    outDir.Normalize();
+                    Vector3 shardPos = z.Position + Vector3.up * (1.0f * z.Scale) + z.FacingDir * 0.65f;
+                    SpawnEliteSparkBurst(shardPos, outDir, 16, new Color(0.42f, 0.84f, 1.00f));
+                    SpawnEliteSparkBurst(shardPos, -outDir, 8, new Color(1.00f, 0.82f, 0.18f));
+                    shattered++;
+                }
+            }
+            if (shattered > 0)
+            {
+                AudioSynth.Instance?.PlayShieldShatter();
+            }
+            return shattered;
+        }
+
+        /// <summary>
+        /// Wave K (Spec 036): Mop-Bucket Lou soapy slide splash — visibly slips, knocks & tumbles nearby zombies!
+        /// </summary>
+        public int ApplySoapSlipInRadius(Vector3 center, float radius, float baseDmg, float knockback)
+        {
+            float rSq = radius * radius;
+            int slipped = 0;
+            for (int i = 0; i < MaxZombies; i++)
+            {
+                if (!Zombies[i].Alive) continue;
+                if (Mathf.Abs(Zombies[i].Position.y - center.y) > 2.4f) continue;
+                float dx = Zombies[i].Position.x - center.x;
+                float dz = Zombies[i].Position.z - center.z;
+                if (dx * dx + dz * dz <= rSq)
+                {
+                    Vector3 outDir = new Vector3(dx, 0f, dz);
+                    if (outDir.sqrMagnitude < 0.001f) outDir = Vector3.forward;
+                    outDir.Normalize();
+                    // Add lateral slip spin impulse + momentary wobble flash
+                    Vector3 slipSide = new Vector3(-outDir.z, 0f, outDir.x) * ((i % 2 == 0) ? 1f : -1f);
+                    Zombies[i].KnockVel += (outDir * knockback + slipSide * (knockback * 0.42f));
+                    Zombies[i].AttackCooldown = Mathf.Max(Zombies[i].AttackCooldown, 0.65f);
+                    DamageZombie(i, baseDmg, outDir * (knockback * 0.35f), canProcItems: false, ZombieDamageFlags.Melee, center);
+                    slipped++;
+                }
+            }
+            return slipped;
+        }
+
         public bool DamageZombie(
             int idx,
             float baseDmg,
@@ -3685,7 +3751,13 @@ namespace LetThemEat.Horde
                 DamageInRadius(z.Position, 3.8f, dmg * 0.65f, 4f, false, ZombieDamageFlags.Explosive);
             }
 
-            // Nyx (EDGE LORD): Crits unleash a dark violet shock-pulse damaging nearby zombies!
+            // Wave K (Spec 036): Chef Buck signature warm golden cleaver-spark glint on heavy/crit hits!
+            if (_stats.Character != null && _stats.Character.id == CharacterId.ChefBuck && (isCrit || dmg >= 44f))
+            {
+                OnChefBuckCleaverSpark?.Invoke(hitOrigin, impactDir);
+            }
+
+            // Nyx (EDGE LORD): Crits unleash a crackling violet-cyan electric shock-pulse damaging nearby zombies!
             if (isCrit && canProcItems && _stats.Character != null && _stats.Character.id == CharacterId.NyxGoth)
             {
                 const float pulseRad = 4.2f;
@@ -3722,6 +3794,12 @@ namespace LetThemEat.Horde
                 _stats.Kills++;
                 AudioSynth.Instance?.PlaySplat();
                 AudioSynth.Instance?.PlayKillCombo(isCrit, wasBoss || wasStageBoss || wasMastermind || wasElite);
+
+                // Wave K (Spec 036): Nyx crackling violet-cyan electric crit shock-ring arcs outward around her on critical kills!
+                if (isCrit && _player != null && _stats.Character != null && _stats.Character.id == CharacterId.NyxGoth)
+                {
+                    OnNyxCritPulse?.Invoke(_player.transform.position, 4.4f);
+                }
 
                 // Spec 031 Elite death reactions!
                 if (hadAttachedCart)

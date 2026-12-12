@@ -125,6 +125,10 @@ namespace LetThemEat.Core
         public bool LastRunWasDailyRecord { get; private set; }
         public int LastDailyScore { get; private set; }
 
+        // Wave K (Spec 036 / T-039): Retro 90s Mall Jukebox proximity & fallback track cursor
+        public bool IsNearJukebox { get; private set; }
+        private int _fallbackJukeboxTrackIdx;
+
         // Wave C Comic-Arcade UI Ceremonies & Breakdown (Spec 028)
         public const float HackJobBannerDuration = 2.2f;
         public const float StageTitleCardDuration = 1.8f;
@@ -382,6 +386,10 @@ namespace LetThemEat.Core
             {
                 Weapons?.SpawnVioletShockPulseVfx(pos, rad);
             };
+            Horde.OnChefBuckCleaverSpark += (pos, dir) =>
+            {
+                Weapons?.SpawnChefBuckCleaverSparkVfx(pos, dir);
+            };
             Horde.OnBossCrateDropped += (pos, bossName) =>
             {
                 Loot.SpawnCrate(pos, true, $"{bossName} Supply Crate", forceDraft: true);
@@ -399,6 +407,10 @@ namespace LetThemEat.Core
                     Stats.Stage1MealsEaten++;
                 }
             };
+            Loot.OnXpCoinMagnetized += coinPos =>
+            {
+                if (Player != null) Weapons?.SpawnVexXpGlitchVfx(coinPos, Player.transform.position);
+            };
             Loot.OnChestSegwaySpawned += pos =>
             {
                 var spawned = Segways?.SpawnFreshSegwayNear(pos);
@@ -415,9 +427,17 @@ namespace LetThemEat.Core
                 float safeY = Mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, shrine.Position.y);
                 Loot.SpawnCrate(new Vector3(safeXZ.x, safeY, safeXZ.y), false, $"{shrine.StoreName} Shrine Bonus", forceDraft: true);
             };
+            if (Weapons != null)
+            {
+                Weapons.OnJukeboxShotHit += () => CycleMallJukeboxTrack(playRecordScratch: true);
+            }
             if (Player != null)
             {
                 Player.OnSlideStarted += HandlePlayerSlideStarted;
+                Player.OnSkateTrailStep += (leftFoot, rightFoot, backDir, sliding) =>
+                {
+                    Weapons?.SpawnSkaterTrailVfx(leftFoot, rightFoot, backDir, sliding);
+                };
             }
 
             PrepareLiveMallForLobby();
@@ -429,10 +449,10 @@ namespace LetThemEat.Core
             if (State != GameState.Playing || Stats == null || Stats.Character == null) return;
             if (Stats.Character.id != CharacterId.JanitorLou) return;
 
-            // Mop-Bucket Lou (SLIPPERY FLOOR): every Slide leaves a soapy slip burst knocking back zombies & dealing splash damage!
+            // Mop-Bucket Lou (SLIPPERY FLOOR): every Slide leaves a soapy slip burst knocking & slipping nearby zombies!
             const float splashRad = 4.6f;
             float splashDmg = 26f * (1f + (Stats.Level - 1) * 0.14f);
-            Horde?.DamageInRadius(pos, splashRad, splashDmg, 15.5f, canProcItems: false);
+            Horde?.ApplySoapSlipInRadius(pos, splashRad, splashDmg, 15.5f);
             Weapons?.SpawnSoapSplashVfx(pos, splashRad);
             AudioSynth.Instance?.PlaySoapSplash();
         }
@@ -701,6 +721,7 @@ namespace LetThemEat.Core
             var freshSeg = Segways.SpawnSegway(segPos, segYaw, 100f, "Officer Paul Patrol");
             if (freshSeg != null)
             {
+                Segways.ConfigureOfficerPaulLightbar(freshSeg, true);
                 Segways.Mount(freshSeg);
                 _wasMountedOnSegway = true;
             }
@@ -830,6 +851,9 @@ namespace LetThemEat.Core
             WireCoopPartnerToSystems();
             ApplyCharacterRunModifiers();
             MountOfficerPaulStartingSegway(outsidePatrolDoor: false);
+            AudioSynth.Instance?.ClearJukeboxOverride();
+            _fallbackJukeboxTrackIdx = 0;
+            IsNearJukebox = false;
             _lastBrokenWindowCount = Mall.BuildStorefrontWindowsDebugState().Broken;
             _liveMallReady = true;
 
@@ -887,6 +911,9 @@ namespace LetThemEat.Core
 
             Stats.CurrentStageIndex = nextStage;
             Stats.ElapsedTime = 0f; // Fresh 0:00 -> 10:00 stage timer for the new biome!
+            IsNearJukebox = false;
+            AudioSynth.Instance?.ClearJukeboxOverride();
+            _fallbackJukeboxTrackIdx = Mathf.Clamp((int)nextBiome.biomeType, 0, AudioSynth.JukeboxTrackCount - 1);
             ExitDoorState = StageExitState.Ready;
             IsNearStageExitDoor = false;
             _wasMountedOnSegway = false;
@@ -2782,6 +2809,85 @@ namespace LetThemEat.Core
             return DebugGetComboAndFeelState();
         }
 
+        /// <summary>
+        /// Wave K (Spec 036 / T-039): Cycles the playable Retro 90s Mall Jukebox through 4 procedural synth tracks,
+        /// fires a colorful musical-note burst, and displays a crisp non-blocking toast (0 banned copy!).
+        /// </summary>
+        public int CycleMallJukeboxTrack(bool playRecordScratch = false)
+        {
+            int nextTrack;
+            if (AudioSynth.Instance != null)
+            {
+                nextTrack = AudioSynth.Instance.CycleJukeboxTrack(playRecordScratch);
+            }
+            else
+            {
+                _fallbackJukeboxTrackIdx = (_fallbackJukeboxTrackIdx + 1) % AudioSynth.JukeboxTrackCount;
+                nextTrack = _fallbackJukeboxTrackIdx;
+            }
+            _fallbackJukeboxTrackIdx = nextTrack;
+            string trackName = AudioSynth.GetJukeboxTrackName(nextTrack);
+            Mall?.PulseJukeboxVisual(nextTrack);
+            ShowControlToast($"\u266A JUKEBOX: {trackName.ToUpper()}", new Color(1.00f, 0.24f, 0.78f), 2.5f);
+            return nextTrack;
+        }
+
+        /// <summary>
+        /// Wave K (Spec 036 / T-039) debug parity hook returning live Propane Tank state,
+        /// Retro 90s Mall Jukebox track, Exterior Parking-Lot Panorama counts & airtight containment status,
+        /// and 8-Survivor Signature VFX coverage.
+        /// </summary>
+        public SandboxAndExteriorDebugState DebugGetSandboxAndExteriorState()
+        {
+            int trackIdx = AudioSynth.Instance != null
+                ? AudioSynth.Instance.ActiveJukeboxTrackIndex
+                : _fallbackJukeboxTrackIdx;
+            CharacterId activeChar = (Stats != null && Stats.Character != null)
+                ? Stats.Character.id
+                : SelectedCharacter;
+
+            return new SandboxAndExteriorDebugState
+            {
+                PropaneTanksTotal = Mall != null ? Mall.PropaneTanks.Count : 0,
+                PropaneTanksIntact = Mall != null ? Mall.PropaneIntactCount : 0,
+                PropaneDetonations = Mall != null ? Mall.PropaneDetonationsCount : 0,
+                JukeboxTrackIndex = trackIdx,
+                JukeboxTrackName = AudioSynth.GetJukeboxTrackName(trackIdx),
+                ExteriorCarsCount = Mall != null ? Mall.ExteriorCarsCount : 0,
+                ExteriorLightPolesCount = Mall != null ? Mall.ExteriorLightPolesCount : 0,
+                ExteriorContainmentIntact = Mall == null || Mall.VerifyExteriorContainmentIntact(),
+                SurvivorVfxCatalog = SurvivorSignatureVfxCatalog.CatalogCount,
+                ActiveSurvivorVfxId = SurvivorSignatureVfxCatalog.GetVfxId(activeChar)
+            };
+        }
+
+        /// <summary>
+        /// Wave K (Spec 036 / T-039) debug hook triggering the nearest intact Propane Grill Tank
+        /// to hiss & detonate so automated tests can verify AoE blast, scorch decal, and intact decrement.
+        /// </summary>
+        public SandboxAndExteriorDebugState DebugDetonateNearestPropaneTank()
+        {
+            if (Mall != null)
+            {
+                Vector3 origin = Player != null ? Player.transform.position : Vector3.zero;
+                var tank = Mall.FindNearestIntactPropaneTank(origin);
+                if (tank != null)
+                {
+                    Mall.TriggerPropaneTankHiss(tank, MallGenerator.PropaneHissDuration);
+                }
+            }
+            return DebugGetSandboxAndExteriorState();
+        }
+
+        /// <summary>
+        /// Wave K (Spec 036 / T-039) debug hook cycling the playable Retro 90s Mall Jukebox live.
+        /// </summary>
+        public SandboxAndExteriorDebugState DebugCycleJukeboxTrack()
+        {
+            CycleMallJukeboxTrack(playRecordScratch: true);
+            return DebugGetSandboxAndExteriorState();
+        }
+
         public BalanceSimulationDebugState DebugRunBalanceSimulation()
         {
             var db = Database ?? GameDatabase.EnsureLoaded();
@@ -3170,6 +3276,14 @@ namespace LetThemEat.Core
                 }
             }
 
+            // Wave K (Spec 036): Playable Retro 90s Mall Jukebox proximity & [F]/[X] track cycle!
+            IsNearJukebox = Mall != null && Player != null && !Player.IsDowned && Mall.IsPlayerNearJukebox(Player.transform.position);
+            if (IsNearJukebox && !interactConsumed && ControlInput.InteractDown)
+            {
+                CycleMallJukeboxTrack(playRecordScratch: false);
+                interactConsumed = true;
+            }
+
             MallEvents?.Tick(dt, ref interactConsumed);
             Horde.Tick(dt, interactConsumed);
             Weapons.Tick(dt);
@@ -3177,6 +3291,8 @@ namespace LetThemEat.Core
             {
                 if (Player != null) Mall.TickPhysicsProps(dt, Player.transform.position);
                 else Mall.TickPhysicsProps(dt);
+                Mall.TickPropaneTanks(dt, tank => Weapons?.ExecutePropaneTankDetonation(tank));
+                Mall.TickJukebox(dt);
             }
             Loot.Tick(dt);
 

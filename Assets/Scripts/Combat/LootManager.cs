@@ -67,11 +67,13 @@ namespace LetThemEat.Combat
         public event Action<RiskShrine> OnRiskShrineActivated;
         public event Action<Vector3> OnChestSegwaySpawned;
         public event Action<FoodPickup> OnFoodEaten;
+        public event Action<Vector3> OnXpCoinMagnetized; // Wave K: Vex Sixer magenta XP magnet glitch-spark aura
 
         private MallGenerator _mall;
         private PlayerController _player;
         private CoopPartnerController _coopPartner;
         private RunStats _stats;
+        private float _vexGlitchVfxCooldown;
 
         public void SetCoopPartner(CoopPartnerController partner)
         {
@@ -503,6 +505,8 @@ namespace LetThemEat.Combat
         {
             if (_player == null || _stats == null) return;
             if (LastFoodEatenTimer > 0f) LastFoodEatenTimer = Mathf.Max(0f, LastFoodEatenTimer - dt);
+            if (_vexGlitchVfxCooldown > 0f) _vexGlitchVfxCooldown = Mathf.Max(0f, _vexGlitchVfxCooldown - dt);
+            bool isVexSixer = _stats.Character != null && _stats.Character.id == CharacterId.VexSixShooter;
 
             bool p1Alive = !_player.IsDowned;
             bool p2Alive = _coopPartner != null && _coopPartner.IsActive && !_coopPartner.IsDowned;
@@ -556,10 +560,20 @@ namespace LetThemEat.Combat
                         toTarget = toP2;
                     }
                 }
-                if (dSq < magSq) c.Magnetized = true;
+                bool justMagnetized = false;
+                if (!c.Magnetized && dSq < magSq)
+                {
+                    c.Magnetized = true;
+                    justMagnetized = true;
+                }
                 if (c.Magnetized && dSq < float.MaxValue * 0.5f && toTarget.sqrMagnitude > 0.0001f)
                 {
                     c.Position += toTarget.normalized * (26f * dt);
+                    if (isVexSixer && _vexGlitchVfxCooldown <= 0f && (justMagnetized || dSq < 6.0f * 6.0f))
+                    {
+                        _vexGlitchVfxCooldown = 0.065f;
+                        OnXpCoinMagnetized?.Invoke(c.Position);
+                    }
                 }
 
                 if (dSq < 1.18f * 1.18f)

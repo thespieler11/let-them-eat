@@ -65,6 +65,32 @@ namespace LetThemEat.Core
         private readonly float[] _lastWeaponShotTimes = new float[WeaponAudioProfileCount];
         private AudioClip _comboMilestoneClip;
 
+        // Wave K (Spec 036 / T-039): Playable Retro 90s Mall Jukebox (4 procedural synth tracks) + Propane Hiss SFX
+        public const int JukeboxTrackCount = 4;
+        public static readonly string[] JukeboxTrackNames =
+        {
+            "90s Mall Muzak",
+            "Black Friday Bassline",
+            "Flooded Synthwave",
+            "Backrooms Industrial"
+        };
+        public int JukeboxTrackOverrideIndex { get; private set; } = -1;
+        public int ActiveJukeboxTrackIndex => JukeboxTrackOverrideIndex >= 0
+            ? JukeboxTrackOverrideIndex
+            : Mathf.Clamp((int)ActiveBiomeTrack, 0, JukeboxTrackCount - 1);
+        public string ActiveJukeboxTrackName => GetJukeboxTrackName(ActiveJukeboxTrackIndex);
+
+        public static string GetJukeboxTrackName(int trackIndex)
+        {
+            int idx = ((trackIndex % JukeboxTrackCount) + JukeboxTrackCount) % JukeboxTrackCount;
+            return JukeboxTrackNames[idx];
+        }
+
+        private AudioClip _propaneHissClip;
+        private AudioClip _jukeboxScratchClip;
+        private float _lastPropaneHissTime;
+        private float _lastJukeboxScratchTime;
+
         private AudioClip _glassShatterClip;
         private AudioClip _killComboClip;
         private AudioClip _unlockFanfareClip;
@@ -170,6 +196,10 @@ namespace LetThemEat.Core
             _weaponShotClips[(int)WeaponId.ChastityBelt]    = MakeChastityBeltZing(0.19f, 0.56f);
             _comboMilestoneClip = MakeComboMilestoneArpeggio(0.36f, 0.72f);
 
+            // Wave K (Spec 036 / T-039): Pressurized propane hiss & playful retro jukebox record-scratch
+            _propaneHissClip = MakePropaneHiss(0.36f, 0.72f);
+            _jukeboxScratchClip = MakeJukeboxScratch(0.19f, 0.64f);
+
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
             _segwayHumSource.loop = true;
@@ -216,6 +246,43 @@ namespace LetThemEat.Core
             }
         }
 
+        public int CycleJukeboxTrack(bool playRecordScratch = false)
+        {
+            int nextIdx = (ActiveJukeboxTrackIndex + 1) % JukeboxTrackCount;
+            JukeboxTrackOverrideIndex = nextIdx;
+            ApplyActiveTrackImmediate((MallBiomeType)nextIdx);
+            if (playRecordScratch)
+            {
+                PlayJukeboxScratch();
+            }
+            return nextIdx;
+        }
+
+        public void ClearJukeboxOverride()
+        {
+            JukeboxTrackOverrideIndex = -1;
+        }
+
+        private void ApplyActiveTrackImmediate(MallBiomeType desiredBiome)
+        {
+            int idx = Mathf.Clamp((int)desiredBiome, 0, JukeboxTrackCount - 1);
+            ActiveBiomeTrack = desiredBiome;
+            if (_musicChillSource == null || _musicTensionSource == null) return;
+            AudioClip nextChill = _biomeChillClips[idx] ?? _mallMuzakChillClip;
+            AudioClip nextTension = _biomeTensionClips[idx] ?? _mallSynthTensionClip;
+            _musicChillSource.Stop();
+            _musicTensionSource.Stop();
+            _musicChillSource.clip = nextChill;
+            _musicTensionSource.clip = nextTension;
+            _musicChillSource.timeSamples = 0;
+            _musicTensionSource.timeSamples = 0;
+            if (MusicEnabled)
+            {
+                if (_musicChillSource.clip != null) _musicChillSource.Play();
+                if (_musicTensionSource.clip != null) _musicTensionSource.Play();
+            }
+        }
+
         private void EnsureMusicPlaying()
         {
             if (!MusicEnabled) return;
@@ -247,30 +314,20 @@ namespace LetThemEat.Core
         /// BlackFriday (twinkling minor holiday celesta over dark synthwave),
         /// FloodedMall (atmospheric detuned pad + echoing water-drop plucks),
         /// BackroomsWing (60Hz fluorescent hum + pulsing industrial arpeggio).
+        /// Honors live Retro 90s Mall Jukebox track override during active runs!
         /// </summary>
         public void UpdateMusic(float tension01, bool inLobby, float dt, MallBiomeType biome)
         {
             if (_musicChillSource == null || _musicTensionSource == null) return;
 
-            MallBiomeType desiredBiome = inLobby ? MallBiomeType.ClassicMall : biome;
+            MallBiomeType desiredBiome = inLobby
+                ? MallBiomeType.ClassicMall
+                : (JukeboxTrackOverrideIndex >= 0 ? (MallBiomeType)Mathf.Clamp(JukeboxTrackOverrideIndex, 0, 3) : biome);
             int idx = Mathf.Clamp((int)desiredBiome, 0, 3);
             if (desiredBiome != ActiveBiomeTrack ||
                 (_biomeChillClips[idx] != null && _musicChillSource.clip != _biomeChillClips[idx]))
             {
-                ActiveBiomeTrack = desiredBiome;
-                AudioClip nextChill = _biomeChillClips[idx] ?? _mallMuzakChillClip;
-                AudioClip nextTension = _biomeTensionClips[idx] ?? _mallSynthTensionClip;
-                _musicChillSource.Stop();
-                _musicTensionSource.Stop();
-                _musicChillSource.clip = nextChill;
-                _musicTensionSource.clip = nextTension;
-                _musicChillSource.timeSamples = 0;
-                _musicTensionSource.timeSamples = 0;
-                if (MusicEnabled)
-                {
-                    if (_musicChillSource.clip != null) _musicChillSource.Play();
-                    if (_musicTensionSource.clip != null) _musicTensionSource.Play();
-                }
+                ApplyActiveTrackImmediate(desiredBiome);
             }
 
             if (!MusicEnabled)
@@ -457,6 +514,30 @@ namespace LetThemEat.Core
             if (_comboMilestoneClip == null || _source == null) return;
             _source.pitch = UnityEngine.Random.Range(0.98f, 1.04f);
             _source.PlayOneShot(_comboMilestoneClip, 0.76f);
+        }
+
+        /// <summary>
+        /// Wave K (Spec 036 / T-039): Pressurized valve hiss + rising metallic whistle before propane tank detonation.
+        /// </summary>
+        public void PlayPropaneHiss()
+        {
+            if (_propaneHissClip == null || _source == null) return;
+            if (Time.unscaledTime - _lastPropaneHissTime < 0.05f) return;
+            _lastPropaneHissTime = Time.unscaledTime;
+            _source.pitch = UnityEngine.Random.Range(0.94f, 1.08f);
+            _source.PlayOneShot(_propaneHissClip, 0.72f);
+        }
+
+        /// <summary>
+        /// Wave K (Spec 036 / T-039): Playful retro vinyl record-scratch blip when shooting or cycling the 90s Mall Jukebox.
+        /// </summary>
+        public void PlayJukeboxScratch()
+        {
+            if (_jukeboxScratchClip == null || _source == null) return;
+            if (Time.unscaledTime - _lastJukeboxScratchTime < 0.08f) return;
+            _lastJukeboxScratchTime = Time.unscaledTime;
+            _source.pitch = UnityEngine.Random.Range(0.96f, 1.06f);
+            _source.PlayOneShot(_jukeboxScratchClip, 0.68f);
         }
 
         public void PlaySplat()
@@ -2402,6 +2483,67 @@ namespace LetThemEat.Core
                 }
             }
             var clip = AudioClip.Create("combo_milestone", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>Wave K: Pressurized propane tank rupture hiss (band-pass white noise + rising metallic valve squeal).</summary>
+        private AudioClip MakePropaneHiss(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float lp1 = 0f, lp2 = 0f, whistlePhase = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lp1 += 0.42f * (raw - lp1);
+                lp2 += 0.14f * (lp1 - lp2);
+                float hiss = lp1 - lp2;
+                float freq = Mathf.Lerp(2150f, 3650f, t * t);
+                whistlePhase += 2f * Mathf.PI * freq / sr;
+                float whistle = Mathf.Sin(whistlePhase) * 0.24f;
+                float env = Mathf.Clamp01(t / 0.08f) * Mathf.Lerp(0.82f, 1.15f, t) * (1f - Mathf.Pow(t, 5f) * 0.35f);
+                data[i] = Mathf.Clamp((hiss * 1.15f + whistle) * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("propane_hiss", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>Wave K: Playful retro vinyl record-scratch whip + neon jukebox synth blip.</summary>
+        private AudioClip MakeJukeboxScratch(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float phase = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float sig;
+                if (t < 0.58f)
+                {
+                    // Vinyl forward-back scratch whip
+                    float u = t / 0.58f;
+                    float freq = u < 0.5f ? Mathf.Lerp(260f, 1480f, u * 2f) : Mathf.Lerp(1480f, 340f, (u - 0.5f) * 2f);
+                    phase += 2f * Mathf.PI * freq / sr;
+                    float gritty = (UnityEngine.Random.value * 2f - 1f) * 0.22f;
+                    float env = Mathf.Sin(u * Mathf.PI);
+                    sig = (Mathf.Sin(phase) * 0.65f + Mathf.Sign(Mathf.Sin(phase * 1.5f)) * 0.20f + gritty) * env;
+                }
+                else
+                {
+                    // Crisp neon synth confirmation chime
+                    float u = (t - 0.58f) / 0.42f;
+                    phase += 2f * Mathf.PI * 880f / sr;
+                    float env = Mathf.Pow(1f - u, 1.6f);
+                    sig = (Mathf.Sin(phase) * 0.60f + Mathf.Sin(phase * 1.5f) * 0.30f) * env;
+                }
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("jukebox_scratch", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

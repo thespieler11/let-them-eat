@@ -746,7 +746,46 @@ Elevates minute-to-minute combat addiction, weapon tactile punch, 2nd-floor vert
   - Inside the **`MALL UPGRADES`** modal (`GameHUD.cs` & WebGL2), each storefront card displays a crisp chunky tier badge (**`SHUTTERED`** / **`OPEN`** / **`POPULAR`** / **`BOUTIQUE`** / **`FLAGSHIP`** / **`★ DELUXE ★`**) cleanly aligned beside its 5-pip level meter.
 - **4. Unity 6 & WebGL2 Debug & Sanity Suite Parity:**
   - **WebGL2 (`window.__LTE_DEBUG__`):** `getComboAndFeelState()` (`{ comboCount, maxCombo, comboTier, comboTimer, comboBucksEarned, highGroundBonusPct: 15, weaponAudioProfiles: 9, dioramaLevels, dioramaUpgradedBays, dioramaDeluxeBays, bestCombo }`), `simulateComboKills(n)`, `setStorefrontDioramaLevelsForInspection(levelsMapOrArray)`.
-  - **Unity 6 (`Data/GameData.cs`, `Core/GameManager.cs`, `Assets/Editor/BalanceSanityTests.cs`):** `ComboAndFeelDebugState` struct, `DebugGetComboAndFeelState()`, `DebugSimulateComboKills(int count)`, `DebugSetStorefrontDioramaLevels(int[] levels)`, plus a new Wave J sanity check inside `Assets/Editor/BalanceSanityTests.cs` verifying combo milestones, tier thresholds, `+15%` High-Ground bonus, and 9-weapon audio profile coverage!
+  - **Unity 6 (`Data/GameData.cs`, `Core/GameManager.cs`, `Assets/Editor/BalanceSanityTests.cs`):** `ComboAndFeelDebugState` struct, `DebugGetComboAndFeelState()`, `DebugSimulateComboKills(int count)`, `DebugSetStorefrontDioramaLevels(int[] levels)`, plus a Wave J sanity check inside `Assets/Editor/BalanceSanityTests.cs` verifying combo milestones, tier thresholds, `+15%` High-Ground bonus, and 9-weapon audio profile coverage!
+
+---
+
+## Wave K — Interactive Explosive Propane Grill Tanks, Playable Retro 90s Mall Jukebox, Enriched Exterior Parking-Lot Panorama & 8-Survivor Signature VFX (`HANDOFFS/036`, Shipped in `T-039`)
+Deepens tactile *Dead Rising × Zombieville 3D* mall sandbox delight, exterior world-building believability, and playable survivor personality across both **Unity 6 (`Mall/MallGenerator.cs`, `Mall/MallAtmosphereController.cs`, `Combat/WeaponSystem.cs`, `Combat/LootManager.cs`, `Core/AudioSynth.cs`, `Core/GameManager.cs`, `UI/GameHUD.cs`, `Player/PlayerController.cs`, `Vehicles/SegwayManager.cs`, `Data/GameData.cs`, `Assets/Editor/BalanceSanityTests.cs`)** and **WebGL2 (`WebPrototype/index.html`)** while keeping Food Court zero-loot scarcity and 100% airtight one-way exterior containment inviolate:
+
+- **1. Interactive Explosive Propane Grill Tanks (`4–6` per Stage):**
+  - **Sculpted Silhouette:** Glossy crimson-red pressurized cylinders (`cylinderGeo` / `ProceduralOrganicMesh.CreateCylinderMesh` + dome shoulder cap + brass/chrome valve collar + bright yellow `"FLAMMABLE"` caution ring) tucked safely near kitchen counter outer corners, loading alcoves, and anchor service flanks (`>= 4` per stage — strictly never blocking doorways and strictly pure combat hazards with zero Food Court loot!).
+  - **Tactile Chain-Reaction Detonation:** Taking `35 HP` damage from player gunfire, flames, or blasts triggers a `0.35s` pressurized hiss + pulsing bright orange-white warning flash (`AudioSynth.PlayPropaneHiss()` / `SFX.propaneHiss`), then **DETONATES**:
+    - **`7.5u` blast radius**, **`160 * stageScale` AoE damage** (instantly shattering nearby Riot Cop shields & launching/igniting surrounding zombies!).
+    - **Chain-Reaction Stagger:** Ignites any adjacent intact Propane Tank within `7.5u` on a crisp `0.22s` stagger!
+    - **Feedback & Fair Self-Safety:** Leaves a dark scorch ring on the floor, transient orange `uFlashLight` / `MuzzleFlashLight` flash, fiery rising embers, heavy camera trauma respecting `shakeScale`, and deep explosion boom — with zero unfair one-shot to players (capped minor `10 dmg` self-nudge `< 3.2u`, `0 dmg` outside `3.2u`).
+- **2. Playable Retro 90s Mall Jukebox (`1` per Stage):**
+  - **Grand Court Silhouette:** Chunky glossy arched 1990s retro mall jukebox (wood-grain & chrome side arches, glowing neon-magenta/cyan arched light tubes, warm illuminated song-selector window) positioned cleanly in the Grand Court promenade lounge without blocking traffic.
+  - **Live 4-Track Synth Switching:** Pressing **`[F]` / `[X]`** within `3.6u` (or shooting it once for a playful *record-scratch* blip!) cycles **4 distinct procedural 90s Mall Synth Tracks** live on demand:
+    1. `0` — **`90s Mall Muzak`**
+    2. `1` — **`Black Friday Bassline`**
+    3. `2` — **`Flooded Synthwave`**
+    4. `3` — **`Backrooms Industrial`**
+  - Emits floating colorful musical-note bursts (`♪`) and a crisp non-blocking mini toast (`♪ JUKEBOX: ...`) with strictly zero banned copy!
+- **3. Enriched Exterior Parking-Lot Panorama (100% Airtight One-Way Player Containment!):**
+  - Beyond all 4 full-width `34u` exterior glass entrances (strictly outside the player-containment threshold):
+    - **`>= 12` Sculpted Cartoon 90s Cars, Station Wagons & Mall Security Cruisers** (rounded lower body, beveled cabin roof, tinted windshields, 4 chunky rubber tires grounded cleanly on asphalt, headlights/taillights, bright 90s teal/red/yellow/cream/navy paint — zero Roblox blocks!).
+    - **Painted Yellow Parking-Stall Stripes & Concrete Curbs** across the exterior asphalt deck.
+    - **Biome-Matched Tall Dual-Arm Parking-Lot Light Poles** (`>= 8`: sunlit daytime on Stage 1, glowing sodium lamps under starry night on Stage 2, rain-slick moody lamps on Stage 3, industrial floodlights on Stage 4).
+    - **Distant Rounded Perimeter Tree Silhouettes** framing the outer parking-lot horizon so looking out any of the 4 exterior doors feels like a real sprawling suburban 90s shopping center!
+  - **Airtight Containment Guarantee:** `clampInsideMallInterior` / `ClampPlayerToWalkableInterior` remains **100% airtight** — even when all 4 exterior doors are wide open, neither P1 nor P2 can EVER step past the glass threshold into the parking lot (`exteriorContainmentIntact === true`).
+- **4. Distinct Signature Combat VFX for All 8 Playable Survivors:**
+  1. **`Chef Buck`** (`chef_buck`): warm golden cleaver-spark glint on heavy/crit hits.
+  2. **`Sgt. Slaw`** (`sgt_slaw`): extra-crisp brass tactical shell arcs & olive muzzle glint.
+  3. **`Skater Tina`** (`skater_tina`): subtle pastel-teal **skate-wheel speed trail ribbons** behind her sneakers while sprinting/sliding.
+  4. **`Vex Sixer`** (`vex_sixer`): neon-magenta **arcade glitch-spark aura** whenever XP coins magnetize in.
+  5. **`Officer Paul`** (`officer_paul`): gleaming **alternating flashing red-and-blue Mall Cop lightbar** mounted cleanly atop his starting Segway's handlebar stem.
+  6. **`Mop-Bucket Lou`** (`janitor_lou`): chunky **foamy cyan-white soapy splash ring** + bubble puffs bursting outward on every slide (`[SHIFT]`/`[B]`), visibly knocking & slipping nearby zombies.
+  7. **`Nyx`** (`nyx_goth`): crackling **violet-cyan electric crit shock-pulse ring** visibly arcing outward on critical kills.
+  8. **`Boomer Bob`** (`boomer_bob`): extra-chunky orange-gold **double shock-ring** on explosions and shattering shutters/glass.
+- **5. Unity 6 & WebGL2 Debug & 12-Check Sanity Suite Parity:**
+  - **WebGL2 (`window.__LTE_DEBUG__`):** `getSandboxAndExteriorState()` (`{ propaneTanksTotal, propaneTanksIntact, propaneDetonations, jukeboxTrackIndex, jukeboxTrackName, exteriorCarsCount, exteriorLightPolesCount, exteriorContainmentIntact: true, survivorVfxCatalog: 8, activeSurvivorVfxId }`), `detonateNearestPropaneTank()`, `cycleJukeboxTrack()`, `teleportToExteriorDoorView(doorIdx = 0)`.
+  - **Unity 6 (`Data/GameData.cs`, `Core/GameManager.cs`, `Assets/Editor/BalanceSanityTests.cs`):** `SandboxAndExteriorDebugState`, `DebugGetSandboxAndExteriorState()`, `DebugDetonateNearestPropaneTank()`, `DebugCycleJukeboxTrack()`, plus **Check #12 (`VerifyWaveKSandboxAndExterior` + `Test12_WaveKSandboxAndExterior`)** inside `Assets/Editor/BalanceSanityTests.cs` verifying propane blast tuning, all 4 Jukebox tracks, all 8 survivor VFX hooks, and strict airtight exterior containment constants!
 
 ---
 

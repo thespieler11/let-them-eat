@@ -201,6 +201,9 @@ namespace LetThemEat.Combat
         private float _partyPopperTimer;
         private float _mouseTrapTimer;
 
+        // Wave K (Spec 036 / T-039): Shooting the Retro 90s Mall Jukebox triggers record-scratch track cycle!
+        public event System.Action OnJukeboxShotHit;
+
         public void SetCoopPartner(CoopPartnerController partner)
         {
             _coopPartner = partner;
@@ -1611,6 +1614,10 @@ namespace LetThemEat.Combat
                     {
                         AudioSynth.Instance?.PlayShutterBreak();
                         _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.35f);
+                        if (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob)
+                        {
+                            SpawnBoomerBobDoubleShockRing(p.Position, 4.2f);
+                        }
                     }
                     if (p.IsExplosive || p.IsLobbed) DetonateProjectile(ref p);
 
@@ -1632,6 +1639,10 @@ namespace LetThemEat.Combat
                     if (winBroke)
                     {
                         _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.14f);
+                        if (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob)
+                        {
+                            SpawnBoomerBobDoubleShockRing(p.Position, 3.6f);
+                        }
                         if (p.IsExplosive || p.IsLobbed)
                         {
                             DetonateProjectile(ref p);
@@ -1657,6 +1668,30 @@ namespace LetThemEat.Combat
                         p.PierceLeft--;
                         passingPiercedShutter = true;
                     }
+                }
+
+                // Wave K (Spec 036): Interactive Explosive Propane Grill Tanks (35 HP trigger -> 0.35s hiss -> 7.5u chain blast!)
+                if (_mall != null && _mall.PropaneTanks.Count > 0 &&
+                    _mall.DamagePropaneTankAt(p.Position, Mathf.Max(p.Radius, 0.34f), p.Damage, out _))
+                {
+                    SpawnEmberBurst(p.Position, -p.Velocity.normalized, count: 4, cyanAccent: false);
+                    if (p.IsExplosive || p.IsLobbed) DetonateProjectile(ref p);
+                    if (p.PierceLeft <= 0 || p.IsExplosive || p.IsLobbed)
+                    {
+                        p.Active = false;
+                        continue;
+                    }
+                    p.PierceLeft--;
+                }
+
+                // Wave K (Spec 036): Shooting the Retro 90s Mall Jukebox once triggers a playful record-scratch track cycle!
+                if (_mall != null && _mall.HasJukebox &&
+                    _mall.TryHitJukeboxByShot(p.Position, Mathf.Max(p.Radius, 0.34f)))
+                {
+                    OnJukeboxShotHit?.Invoke();
+                    SpawnEmberBurst(p.Position, -p.Velocity.normalized, count: 3, cyanAccent: true);
+                    p.Active = false;
+                    continue;
                 }
 
                 // Projectiles knocking through destructible mall props (vending machines, glass cases, ferns, cones, standees, tables, chairs, cans)!
@@ -1759,6 +1794,7 @@ namespace LetThemEat.Combat
         {
             if (_mall == null) return;
             float computedDmg = ComputeShutterDamage(baseDmg);
+            bool isBob = _stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob;
             if (_mall.DamageShutterAt(pos, rad, computedDmg, out _, out bool justBroke))
             {
                 AudioSynth.Instance?.PlayClang();
@@ -1766,6 +1802,7 @@ namespace LetThemEat.Combat
                 {
                     AudioSynth.Instance?.PlayShutterBreak();
                     _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.35f);
+                    if (isBob) SpawnBoomerBobDoubleShockRing(pos, Mathf.Max(3.8f, rad));
                 }
             }
             // Also smash nearby player-breakable Storefront Glass (melee, explosions, flame cone, aura — Spec 022!)
@@ -1774,40 +1811,70 @@ namespace LetThemEat.Combat
             if (brokenGlass > 0 && _player != null)
             {
                 _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.16f);
+                if (isBob) SpawnBoomerBobDoubleShockRing(pos, Mathf.Max(3.4f, rad));
+            }
+            // Wave K (Spec 036): Melee, flame cone, aura, and explosions also damage explosive Propane Grill Tanks!
+            if (_mall.PropaneTanks.Count > 0)
+            {
+                _mall.DamagePropaneTankAt(pos, rad, baseDmg, out _);
             }
         }
 
         private void EjectShellCasing(Vector3 origin, Vector3 rightDir, bool isShotgunHull, bool isRifle = false)
         {
-            for (int i = 0; i < MaxCasings; i++)
+            bool isSgtSlaw = _stats != null && _stats.Character != null && _stats.Character.id == CharacterId.SargeantSlaw;
+            int ejectCount = isSgtSlaw ? 2 : 1;
+
+            // Wave K (Spec 036): Sgt. Slaw signature olive-gold tactical muzzle glint + extra-crisp twin brass shell arcs!
+            if (isSgtSlaw)
             {
-                if (_casings[i].Active) continue;
-                Vector3 ejectVel = rightDir * UnityEngine.Random.Range(3.2f, 5.4f)
-                    + Vector3.up * UnityEngine.Random.Range(3.0f, 4.8f)
-                    + new Vector3(UnityEngine.Random.Range(-1.0f, 1.0f), 0f, UnityEngine.Random.Range(-1.0f, 1.0f));
-                Vector3 casingScale = isShotgunHull
-                    ? new Vector3(0.115f, 0.27f, 0.115f) // Chunky red 12-gauge shotgun hull
-                    : (isRifle
-                        ? new Vector3(0.072f, 0.23f, 0.072f) // Sleek brass rifle/sniper casing
-                        : new Vector3(0.056f, 0.14f, 0.056f)); // Compact brass pistol/SMG casing
-                _casings[i] = new ShellCasing
+                SpawnVfxPuff(
+                    origin + Vector3.up * 0.08f,
+                    rightDir * 2.2f + Vector3.up * 1.4f,
+                    0.24f,
+                    0.16f,
+                    new Color(0.68f, 0.86f, 0.34f),
+                    isSmoke: false,
+                    isEmber: true);
+            }
+
+            for (int e = 0; e < ejectCount; e++)
+            {
+                for (int i = 0; i < MaxCasings; i++)
                 {
-                    Active = true,
-                    Position = origin,
-                    Velocity = ejectVel,
-                    Spin = new Vector3(
-                        UnityEngine.Random.Range(420f, 840f),
-                        UnityEngine.Random.Range(320f, 720f),
-                        UnityEngine.Random.Range(360f, 760f)),
-                    Angles = new Vector3(
-                        UnityEngine.Random.Range(0f, 360f),
-                        UnityEngine.Random.Range(0f, 360f),
-                        UnityEngine.Random.Range(0f, 360f)),
-                    Scale = casingScale,
-                    Life = isShotgunHull ? 1.15f : 0.95f,
-                    Color = isShotgunHull ? new Color(0.92f, 0.14f, 0.12f) : new Color(0.98f, 0.80f, 0.24f)
-                };
-                return;
+                    if (_casings[i].Active) continue;
+                    float arcBoost = isSgtSlaw ? (1.28f + e * 0.16f) : 1.0f;
+                    Vector3 ejectVel = rightDir * (UnityEngine.Random.Range(3.2f, 5.4f) * arcBoost)
+                        + Vector3.up * (UnityEngine.Random.Range(3.0f, 4.8f) * arcBoost)
+                        + new Vector3(UnityEngine.Random.Range(-1.0f, 1.0f), 0f, UnityEngine.Random.Range(-1.0f, 1.0f));
+                    Vector3 casingScale = isShotgunHull
+                        ? new Vector3(0.115f, 0.27f, 0.115f)
+                        : (isRifle
+                            ? new Vector3(0.072f, 0.23f, 0.072f)
+                            : new Vector3(0.056f, 0.14f, 0.056f));
+                    if (isSgtSlaw) casingScale *= 1.18f;
+                    Color casingCol = isShotgunHull && !isSgtSlaw
+                        ? new Color(0.92f, 0.14f, 0.12f)
+                        : (isSgtSlaw ? new Color(1.00f, 0.88f, 0.32f) : new Color(0.98f, 0.80f, 0.24f));
+                    _casings[i] = new ShellCasing
+                    {
+                        Active = true,
+                        Position = origin,
+                        Velocity = ejectVel,
+                        Spin = new Vector3(
+                            UnityEngine.Random.Range(420f, 840f),
+                            UnityEngine.Random.Range(320f, 720f),
+                            UnityEngine.Random.Range(360f, 760f)),
+                        Angles = new Vector3(
+                            UnityEngine.Random.Range(0f, 360f),
+                            UnityEngine.Random.Range(0f, 360f),
+                            UnityEngine.Random.Range(0f, 360f)),
+                        Scale = casingScale,
+                        Life = isShotgunHull ? 1.15f : (isSgtSlaw ? 1.12f : 0.95f),
+                        Color = casingCol
+                    };
+                    break;
+                }
             }
         }
 
@@ -1860,28 +1927,156 @@ namespace LetThemEat.Combat
             }
         }
 
-        public void SpawnSoapSplashVfx(Vector3 pos, float radius)
+        /// <summary>Wave K (Spec 036): Chef Buck signature warm golden cleaver-spark glint on heavy/crit hits.</summary>
+        public void SpawnChefBuckCleaverSparkVfx(Vector3 pos, Vector3 impactDir)
         {
-            SpawnRingEffect(pos + Vector3.up * 0.18f, radius, 0.34f, new Color(0.86f, 0.98f, 1.00f), new Color(0.28f, 0.88f, 0.98f));
-            for (int i = 0; i < 12; i++)
+            Vector3 dir = impactDir.sqrMagnitude > 0.001f ? impactDir.normalized : Vector3.forward;
+            for (int i = 0; i < 7; i++)
             {
-                float ang = (i / 12f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.18f, 0.18f);
-                float spd = UnityEngine.Random.Range(radius * 1.1f, radius * 2.1f);
-                Vector3 vel = new Vector3(Mathf.Cos(ang) * spd, UnityEngine.Random.Range(1.8f, 4.6f), Mathf.Sin(ang) * spd);
-                Color col = (i % 2 == 0) ? new Color(0.92f, 0.98f, 1.00f) : new Color(0.32f, 0.90f, 1.00f);
-                SpawnVfxPuff(pos + Vector3.up * 0.35f, vel, UnityEngine.Random.Range(0.26f, 0.46f), UnityEngine.Random.Range(0.28f, 0.48f), col);
+                float spread = (i - 3) * 0.32f;
+                Vector3 sparkDir = Quaternion.Euler(0f, spread * Mathf.Rad2Deg, 0f) * (-dir);
+                Vector3 vel = sparkDir * UnityEngine.Random.Range(4.0f, 8.2f) + Vector3.up * UnityEngine.Random.Range(1.8f, 4.4f);
+                Color col = (i % 2 == 0) ? new Color(1.00f, 0.86f, 0.22f) : new Color(1.00f, 0.98f, 0.72f);
+                SpawnVfxPuff(pos, vel, UnityEngine.Random.Range(0.16f, 0.28f), UnityEngine.Random.Range(0.20f, 0.34f), col, isSmoke: false, isEmber: true);
+            }
+            _player?.TriggerCombatFlashLight(pos, new Color(1.00f, 0.84f, 0.24f), intensity: 4.8f, range: 9.5f, duration: 0.09f);
+        }
+
+        /// <summary>Wave K (Spec 036): Skater Tina signature pastel-teal skate-wheel speed trail ribbons behind her sneakers.</summary>
+        public void SpawnSkaterTrailVfx(Vector3 leftFoot, Vector3 rightFoot, Vector3 backDir, bool isSliding)
+        {
+            Color trailA = new Color(0.30f, 0.96f, 0.90f);
+            Color trailB = new Color(0.72f, 0.99f, 0.96f);
+            float scale = isSliding ? 0.28f : 0.20f;
+            float life = isSliding ? 0.36f : 0.26f;
+            Vector3 drift = backDir * (isSliding ? 2.4f : 1.4f) + Vector3.up * 0.25f;
+            SpawnVfxPuff(leftFoot, drift, scale, life, trailA, isSmoke: false, isEmber: false);
+            SpawnVfxPuff(rightFoot, drift, scale, life, trailB, isSmoke: false, isEmber: false);
+        }
+
+        /// <summary>Wave K (Spec 036): Vex Sixer signature neon-magenta arcade glitch-spark aura when XP coins magnetize in.</summary>
+        public void SpawnVexXpGlitchVfx(Vector3 coinPos, Vector3 playerPos)
+        {
+            Color neonMagenta = new Color(1.00f, 0.16f, 0.88f);
+            Color glitchCyan = new Color(0.26f, 0.96f, 1.00f);
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 p = (i < 2) ? coinPos : (playerPos + new Vector3(UnityEngine.Random.Range(-0.55f, 0.55f), UnityEngine.Random.Range(0.55f, 1.45f), UnityEngine.Random.Range(-0.55f, 0.55f)));
+                Vector3 vel = new Vector3(UnityEngine.Random.Range(-2.2f, 2.2f), UnityEngine.Random.Range(1.6f, 3.8f), UnityEngine.Random.Range(-2.2f, 2.2f));
+                Color col = (i % 2 == 0) ? neonMagenta : glitchCyan;
+                SpawnVfxPuff(p, vel, UnityEngine.Random.Range(0.14f, 0.24f), UnityEngine.Random.Range(0.22f, 0.36f), col, isSmoke: false, isEmber: true);
             }
         }
 
-        public void SpawnVioletShockPulseVfx(Vector3 pos, float radius)
+        /// <summary>Wave K (Spec 036): Boomer Bob signature extra-chunky orange-gold double shock-ring on explosions & shatters.</summary>
+        public void SpawnBoomerBobDoubleShockRing(Vector3 pos, float radius)
         {
-            SpawnRingEffect(pos + Vector3.up * 0.35f, radius, 0.28f, new Color(0.92f, 0.72f, 1.00f), new Color(0.58f, 0.12f, 0.96f));
+            SpawnRingEffect(pos + Vector3.up * 0.28f, radius * 0.95f, 0.28f, new Color(1.00f, 0.96f, 0.62f), new Color(1.00f, 0.54f, 0.10f));
+            SpawnRingEffect(pos + Vector3.up * 0.42f, radius * 1.42f, 0.44f, new Color(1.00f, 0.84f, 0.22f), new Color(1.00f, 0.76f, 0.14f));
             for (int i = 0; i < 8; i++)
             {
                 float ang = (i / 8f) * Mathf.PI * 2f;
-                Vector3 vel = new Vector3(Mathf.Cos(ang) * radius * 1.8f, UnityEngine.Random.Range(1.2f, 3.2f), Mathf.Sin(ang) * radius * 1.8f);
-                Color col = (i % 2 == 0) ? new Color(0.68f, 0.16f, 0.98f) : new Color(0.24f, 0.08f, 0.36f);
-                SpawnVfxPuff(pos + Vector3.up * 0.55f, vel, UnityEngine.Random.Range(0.24f, 0.40f), 0.28f, col);
+                Vector3 vel = new Vector3(Mathf.Cos(ang) * radius * 1.9f, UnityEngine.Random.Range(2.2f, 5.2f), Mathf.Sin(ang) * radius * 1.9f);
+                Color col = (i % 2 == 0) ? new Color(1.00f, 0.78f, 0.16f) : new Color(1.00f, 0.44f, 0.08f);
+                SpawnVfxPuff(pos + Vector3.up * 0.45f, vel, UnityEngine.Random.Range(0.18f, 0.30f), 0.34f, col, isSmoke: false, isEmber: true);
+            }
+        }
+
+        /// <summary>Wave K (Spec 036): Mop-Bucket Lou chunky foamy cyan-white dual soapy splash ring + bubble puffs.</summary>
+        public void SpawnSoapSplashVfx(Vector3 pos, float radius)
+        {
+            SpawnRingEffect(pos + Vector3.up * 0.16f, radius, 0.36f, new Color(0.94f, 0.99f, 1.00f), new Color(0.28f, 0.90f, 1.00f));
+            SpawnRingEffect(pos + Vector3.up * 0.26f, radius * 1.24f, 0.44f, new Color(0.98f, 1.00f, 1.00f), new Color(0.76f, 0.98f, 1.00f));
+            for (int i = 0; i < 18; i++)
+            {
+                float ang = (i / 18f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.18f, 0.18f);
+                float spd = UnityEngine.Random.Range(radius * 1.05f, radius * 2.25f);
+                Vector3 vel = new Vector3(Mathf.Cos(ang) * spd, UnityEngine.Random.Range(2.0f, 5.2f), Mathf.Sin(ang) * spd);
+                Color col = (i % 2 == 0) ? new Color(0.96f, 0.99f, 1.00f) : new Color(0.32f, 0.92f, 1.00f);
+                SpawnVfxPuff(pos + Vector3.up * 0.35f, vel, UnityEngine.Random.Range(0.26f, 0.48f), UnityEngine.Random.Range(0.32f, 0.54f), col);
+            }
+        }
+
+        /// <summary>Wave K (Spec 036): Nyx crackling violet-cyan electric crit shock-pulse ring arcing outward.</summary>
+        public void SpawnVioletShockPulseVfx(Vector3 pos, float radius)
+        {
+            SpawnRingEffect(pos + Vector3.up * 0.30f, radius, 0.30f, new Color(0.72f, 0.98f, 1.00f), new Color(0.62f, 0.14f, 0.98f));
+            SpawnRingEffect(pos + Vector3.up * 0.44f, radius * 0.78f, 0.24f, new Color(0.92f, 0.78f, 1.00f), new Color(0.20f, 0.94f, 1.00f));
+            _player?.TriggerCombatFlashLight(pos + Vector3.up * 0.7f, new Color(0.64f, 0.26f, 1.00f), intensity: 6.4f, range: 13.0f, duration: 0.16f);
+            for (int i = 0; i < 12; i++)
+            {
+                float ang = (i / 12f) * Mathf.PI * 2f;
+                Vector3 vel = new Vector3(Mathf.Cos(ang) * radius * 2.0f, UnityEngine.Random.Range(1.4f, 3.8f), Mathf.Sin(ang) * radius * 2.0f);
+                Color col = (i % 2 == 0) ? new Color(0.68f, 0.18f, 1.00f) : new Color(0.22f, 0.94f, 1.00f);
+                SpawnVfxPuff(pos + Vector3.up * 0.55f, vel, UnityEngine.Random.Range(0.20f, 0.36f), 0.30f, col, isSmoke: false, isEmber: true);
+            }
+        }
+
+        /// <summary>
+        /// Wave K (Spec 036 / T-039): Executes full Propane Grill Tank detonation!
+        /// 7.5u blast radius, 160 * stageScale AoE damage, instant Riot Cop shield shatter,
+        /// fiery rising embers, transient flash light, ShakeScale-respecting trauma, and capped 10 dmg player self-nudge (< 3.2u).
+        /// </summary>
+        public void ExecutePropaneTankDetonation(PropaneTankInfo tank)
+        {
+            if (tank == null) return;
+            Vector3 pos = tank.Position;
+            float rad = MallGenerator.PropaneBlastRadius;
+            float stageScale = _horde != null ? _horde.StageHpMult : 1.0f;
+            float dmg = MallGenerator.PropaneBaseBlastDamage * stageScale;
+
+            AudioSynth.Instance?.PlayExplosion();
+            if (_player != null)
+            {
+                if (_player.ShakeScale > 0.001f)
+                {
+                    _player.ScreenShake = Mathf.Min(0.85f, _player.ScreenShake + 0.52f);
+                }
+                _player.TriggerCombatFlashLight(
+                    pos + Vector3.up * 0.85f,
+                    new Color(1.00f, 0.54f, 0.10f),
+                    intensity: 12.5f,
+                    range: 24.0f,
+                    duration: 0.30f);
+                // Capped minor 10 dmg self-nudge if standing < 3.2u (0 dmg outside 3.2u, never unfair one-shot!)
+                _player.ApplyPropaneSelfNudge(pos, MallGenerator.PropanePlayerSelfNudgeMaxDamage);
+            }
+
+            // Instant Riot Cop polycarbonate shield shatter + massive 7.5u explosive AoE damage & knockback!
+            _horde?.ShatterRiotShieldsInRadius(pos, rad);
+            _horde?.DamageInRadius(pos, rad, dmg, 18.5f, false, ZombieDamageFlags.Explosive);
+            TryDamageShutter(pos, rad, dmg);
+            _mall?.ApplyPhysicsPropImpulse(pos, Vector3.forward * 22f, rad * 1.45f, verticalBoost: 9.2f, torqueScale: 2.1f, radial: true);
+
+            // Layered fiery cartoon blast shockwaves, rising fireballs, smoke plumes & fiery embers
+            SpawnExplosionEffect(pos + Vector3.up * 0.35f, rad);
+            SpawnRingEffect(pos + Vector3.up * 0.22f, rad * 1.18f, 0.42f, new Color(1.00f, 0.90f, 0.46f), new Color(1.00f, 0.38f, 0.06f));
+            if (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob)
+            {
+                SpawnBoomerBobDoubleShockRing(pos, rad);
+            }
+
+            const int puffCount = 16;
+            for (int i = 0; i < puffCount; i++)
+            {
+                float ang = (i / (float)puffCount) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.20f, 0.20f);
+                float outSpd = UnityEngine.Random.Range(rad * 1.15f, rad * 2.45f);
+                float upSpd = UnityEngine.Random.Range(3.2f, 8.2f);
+                Vector3 vel = new Vector3(Mathf.Cos(ang) * outSpd, upSpd, Mathf.Sin(ang) * outSpd);
+                bool isSmoke = (i % 3 == 0);
+                Color puffCol = isSmoke
+                    ? new Color(0.88f, 0.90f, 0.92f)
+                    : ((i % 3 == 1) ? new Color(1.00f, 0.46f, 0.08f) : new Color(1.00f, 0.86f, 0.20f));
+                float pScale = UnityEngine.Random.Range(rad * 0.24f, rad * 0.44f);
+                float pLife = isSmoke ? UnityEngine.Random.Range(0.55f, 0.85f) : UnityEngine.Random.Range(0.26f, 0.42f);
+                SpawnVfxPuff(pos + Vector3.up * 0.55f, vel, pScale, pLife, puffCol, isSmoke: isSmoke, isEmber: false);
+            }
+            for (int e = 0; e < 14; e++)
+            {
+                float ang = (e / 14f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.25f, 0.25f);
+                Vector3 eVel = new Vector3(Mathf.Cos(ang) * UnityEngine.Random.Range(4.0f, 10.5f), UnityEngine.Random.Range(4.5f, 9.5f), Mathf.Sin(ang) * UnityEngine.Random.Range(4.0f, 10.5f));
+                Color eCol = (e % 2 == 0) ? new Color(1.00f, 0.84f, 0.18f) : new Color(1.00f, 0.42f, 0.06f);
+                SpawnVfxPuff(pos + Vector3.up * 0.65f, eVel, UnityEngine.Random.Range(0.14f, 0.24f), UnityEngine.Random.Range(0.42f, 0.72f), eCol, isSmoke: false, isEmber: true);
             }
         }
 
@@ -1924,8 +2119,12 @@ namespace LetThemEat.Combat
             _mall?.ApplyPhysicsPropImpulse(pos, Vector3.forward * Mathf.Max(12f, kb * 1.45f), rad * 1.35f, verticalBoost: 7.4f, torqueScale: 1.75f, radial: true);
 
             // Layered cartoon explosion:
-            // 1. Bright core flash + expanding shockwave ring
+            // 1. Bright core flash + expanding shockwave ring (plus Boomer Bob extra orange-gold double shock-ring!)
             SpawnExplosionEffect(pos + Vector3.up * 0.35f, rad);
+            if (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob)
+            {
+                SpawnBoomerBobDoubleShockRing(pos, rad);
+            }
 
             // 2. Chunky rising cartoon fireballs, bright comic smoke puffs & sparkling ember burst!
             int puffCount = 12;

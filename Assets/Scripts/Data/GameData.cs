@@ -1343,6 +1343,66 @@ namespace LetThemEat.Data
     }
 
     /// <summary>
+    /// Spec 036 / Wave K (T-039) debug parity struct for Interactive Explosive Propane Grill Tanks,
+    /// Playable Retro 90s Mall Jukebox, Enriched Exterior Parking-Lot Panorama (100% airtight containment),
+    /// and 8-Survivor Signature Combat VFX.
+    /// </summary>
+    public struct SandboxAndExteriorDebugState
+    {
+        public int PropaneTanksTotal;
+        public int PropaneTanksIntact;
+        public int PropaneDetonations;
+        public int JukeboxTrackIndex;
+        public string JukeboxTrackName;
+        public int ExteriorCarsCount;
+        public int ExteriorLightPolesCount;
+        public bool ExteriorContainmentIntact;
+        public int SurvivorVfxCatalog;
+        public string ActiveSurvivorVfxId;
+    }
+
+    /// <summary>
+    /// Canonical 8-Survivor Signature Combat VFX catalog (Spec 036 / Wave K):
+    /// Ensures every playable survivor has a distinct, readable visual signature in combat.
+    /// </summary>
+    public static class SurvivorSignatureVfxCatalog
+    {
+        public const int CatalogCount = 8;
+
+        public static string GetVfxId(CharacterId id)
+        {
+            switch (id)
+            {
+                case CharacterId.ChefBuck:      return "chef_buck_gold_cleaver_spark";
+                case CharacterId.SargeantSlaw:  return "sgt_slaw_brass_shell_arcs";
+                case CharacterId.SkaterTina:    return "skater_tina_teal_skate_trails";
+                case CharacterId.VexSixShooter: return "vex_sixer_magenta_xp_glitch";
+                case CharacterId.OfficerPaul:   return "officer_paul_segway_lightbar";
+                case CharacterId.JanitorLou:    return "janitor_lou_soapy_splash_ring";
+                case CharacterId.NyxGoth:       return "nyx_goth_electric_crit_ring";
+                case CharacterId.BoomerBob:     return "boomer_bob_double_shock_ring";
+                default:                        return "chef_buck_gold_cleaver_spark";
+            }
+        }
+
+        public static Color GetVfxAccentColor(CharacterId id)
+        {
+            switch (id)
+            {
+                case CharacterId.ChefBuck:      return new Color(1.00f, 0.84f, 0.22f); // Warm golden cleaver-spark
+                case CharacterId.SargeantSlaw:  return new Color(0.98f, 0.82f, 0.30f); // Polished tactical brass
+                case CharacterId.SkaterTina:    return new Color(0.32f, 0.96f, 0.90f); // Pastel-teal skate trail
+                case CharacterId.VexSixShooter: return new Color(1.00f, 0.16f, 0.88f); // Neon-magenta arcade glitch
+                case CharacterId.OfficerPaul:   return new Color(0.18f, 0.56f, 1.00f); // Red-blue Mall Cop lightbar
+                case CharacterId.JanitorLou:    return new Color(0.42f, 0.94f, 1.00f); // Foamy cyan-white soap splash
+                case CharacterId.NyxGoth:       return new Color(0.68f, 0.22f, 1.00f); // Violet-cyan electric crit ring
+                case CharacterId.BoomerBob:     return new Color(1.00f, 0.60f, 0.14f); // Orange-gold double shock-ring
+                default:                        return new Color(1.00f, 0.84f, 0.22f);
+            }
+        }
+    }
+
+    /// <summary>
     /// Reusable chamfered / rounded-box procedural mesh generator (Spec 024):
     /// Replaces razor-sharp voxel cubes across survivors, Romero zombies, Segways, columns, benches,
     /// staircases, planters, and architectural moldings with thick, smooth beveled-edge geometry
