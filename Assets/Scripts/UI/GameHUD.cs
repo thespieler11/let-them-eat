@@ -24,11 +24,14 @@ namespace LetThemEat.UI
         private static readonly Color ColGreen      = new Color(0.298f, 0.820f, 0.216f, 1f); // #4cd137
         private static readonly Color ColCyan       = new Color(0.145f, 0.800f, 0.969f, 1f); // #25ccf7
         private static readonly Color ColOrange     = new Color(1.000f, 0.510f, 0.149f, 1f); // #ff8226
+        private static readonly Color ColPurple     = new Color(0.753f, 0.518f, 0.988f, 1f); // #c084fc (Nice rarity)
         private static readonly Color ColInk        = new Color(0.078f, 0.071f, 0.114f, 1f); // #14121d
         private static readonly Color ColSocket     = new Color(0.153f, 0.137f, 0.220f, 1f); // dark ink socket
         private static readonly Color ColBackdrop   = new Color(0.078f, 0.071f, 0.114f, 0.74f);
         private static readonly Color ColOverDim    = new Color(0.180f, 0.043f, 0.071f, 0.80f);
         private static readonly Color ColBucks      = new Color(0.240f, 0.820f, 0.440f, 1f); // Mall Bucks bill green
+        private static readonly Color ColGhostGold  = new Color(1.000f, 0.945f, 0.620f, 1f); // Trailing damage-drain ghost bar
+        private static readonly Color ColCorkWood   = new Color(0.420f, 0.255f, 0.130f, 1f); // Evidence Board cork frame
 
         private const float AllDoorsBannerDuration = 3.6f;
 
@@ -44,6 +47,21 @@ namespace LetThemEat.UI
         private int _codexTab = 0; // 0 = HackJob Codex, 1 = Weapon Mastery, 2 = Shift Checklist
         private bool _confirmResetSave = false;
         private readonly Dictionary<CharacterId, Texture2D> _portraitCache = new Dictionary<CharacterId, Texture2D>();
+
+        // Wave C Animated Vitals, Ghost Bars & Run Summary State (Spec 028)
+        private float _hpGhostPct = 1f;
+        private float _hpGhostHoldTimer;
+        private float _lastHpPct = 1f;
+        private float _bossGhostPct = 1f;
+        private float _bossGhostHoldTimer;
+        private int _trackedBossIndex = -1;
+        private string _trackedBossName = "";
+        private float _xpFlashTimer;
+        private float _lvPopTimer;
+        private float _lastTrackedXp;
+        private int _lastTrackedLevel = 1;
+        private float _runSummaryTimer;
+        private GameState _lastObservedState = GameState.CharacterSelect;
 
         // Cached GUIStyles
         private GUIStyle _titleStyle;
@@ -93,6 +111,19 @@ namespace LetThemEat.UI
             _allDoorsBannerTimer = 0f;
             _codexTab = 0;
             _confirmResetSave = false;
+            _hpGhostPct = 1f;
+            _hpGhostHoldTimer = 0f;
+            _lastHpPct = 1f;
+            _bossGhostPct = 1f;
+            _bossGhostHoldTimer = 0f;
+            _trackedBossIndex = -1;
+            _trackedBossName = "";
+            _xpFlashTimer = 0f;
+            _lvPopTimer = 0f;
+            _lastTrackedXp = 0f;
+            _lastTrackedLevel = 1;
+            _runSummaryTimer = 0f;
+            _lastObservedState = GameState.CharacterSelect;
             _portraitCache.Clear();
             for (int i = 0; i < MaxDamagePopups; i++) _damagePopups[i].Active = false;
             _damagePopupCursor = 0;
@@ -168,6 +199,112 @@ namespace LetThemEat.UI
             }
 
             float dt = Time.deltaTime;
+            float udt = Mathf.Min(Time.unscaledDeltaTime, 0.05f);
+
+            // Detect state transitions for End-of-Run roll-up & vital resets
+            if (_gm.State != _lastObservedState)
+            {
+                if (_gm.State == GameState.GameOver || _gm.State == GameState.Victory)
+                {
+                    _runSummaryTimer = 0f;
+                }
+                else if (_gm.State == GameState.Playing &&
+                         (_lastObservedState == GameState.CharacterSelect ||
+                          _lastObservedState == GameState.GameOver ||
+                          _lastObservedState == GameState.Victory))
+                {
+                    _hpGhostPct = 1f;
+                    _lastHpPct = 1f;
+                    _hpGhostHoldTimer = 0f;
+                    _bossGhostPct = 1f;
+                    _trackedBossIndex = -1;
+                    _trackedBossName = "";
+                    _lastTrackedLevel = _gm.Stats != null ? _gm.Stats.Level : 1;
+                    _lastTrackedXp = _gm.Stats != null ? _gm.Stats.CurrentXp : 0f;
+                }
+                _lastObservedState = _gm.State;
+            }
+
+            if (_gm.State == GameState.GameOver || _gm.State == GameState.Victory)
+            {
+                _runSummaryTimer += udt;
+            }
+
+            if (_xpFlashTimer > 0f) _xpFlashTimer = Mathf.Max(0f, _xpFlashTimer - udt);
+            if (_lvPopTimer > 0f) _lvPopTimer = Mathf.Max(0f, _lvPopTimer - udt);
+
+            // Smooth trailing white-gold damage-drain ghost bars + XP shimmer / LV elastic pop
+            if (_gm.Stats != null && _gm.State != GameState.CharacterSelect)
+            {
+                float hpPct = Mathf.Clamp01(_gm.Stats.CurrentHp / Mathf.Max(1f, _gm.Stats.MaxHp));
+                if (hpPct < _lastHpPct - 0.005f)
+                {
+                    _hpGhostHoldTimer = 0.22f;
+                }
+                if (hpPct >= _hpGhostPct)
+                {
+                    _hpGhostPct = hpPct;
+                }
+                else if (_hpGhostHoldTimer > 0f)
+                {
+                    _hpGhostHoldTimer = Mathf.Max(0f, _hpGhostHoldTimer - udt);
+                }
+                else
+                {
+                    _hpGhostPct = Mathf.MoveTowards(_hpGhostPct, hpPct, udt * 0.58f);
+                }
+                _lastHpPct = hpPct;
+
+                if (_gm.Stats.Level > _lastTrackedLevel)
+                {
+                    _lvPopTimer = 0.65f;
+                    _xpFlashTimer = 0.52f;
+                }
+                else if (_gm.Stats.CurrentXp > _lastTrackedXp + 0.05f)
+                {
+                    _xpFlashTimer = 0.42f;
+                }
+                _lastTrackedLevel = _gm.Stats.Level;
+                _lastTrackedXp = _gm.Stats.CurrentXp;
+            }
+
+            // Boss HP trailing damage-drain ghost bar
+            if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0 &&
+                _gm.Horde.ActiveBossIndex < _gm.Horde.Zombies.Length)
+            {
+                var boss = _gm.Horde.Zombies[_gm.Horde.ActiveBossIndex];
+                float bossPct = Mathf.Clamp01(boss.Hp / Mathf.Max(1f, boss.MaxHp));
+                string bName = boss.DisplayName ?? "";
+                if (_gm.Horde.ActiveBossIndex != _trackedBossIndex || bName != _trackedBossName)
+                {
+                    _trackedBossIndex = _gm.Horde.ActiveBossIndex;
+                    _trackedBossName = bName;
+                    _bossGhostPct = bossPct;
+                    _bossGhostHoldTimer = 0f;
+                }
+                else if (bossPct < _bossGhostPct - 0.003f)
+                {
+                    if (_bossGhostHoldTimer <= 0f) _bossGhostHoldTimer = 0.16f;
+                    else _bossGhostHoldTimer = Mathf.Max(0f, _bossGhostHoldTimer - udt);
+                    if (_bossGhostHoldTimer <= 0f)
+                    {
+                        _bossGhostPct = Mathf.MoveTowards(_bossGhostPct, bossPct, udt * 0.52f);
+                    }
+                }
+                else
+                {
+                    _bossGhostPct = bossPct;
+                    _bossGhostHoldTimer = 0f;
+                }
+            }
+            else
+            {
+                _trackedBossIndex = -1;
+                _trackedBossName = "";
+                _bossGhostPct = 1f;
+                _bossGhostHoldTimer = 0f;
+            }
+
             for (int i = 0; i < MaxDamagePopups; i++)
             {
                 if (!_damagePopups[i].Active) continue;
@@ -415,15 +552,41 @@ namespace LetThemEat.UI
             }
             float leftEnd = tierX + 54f;
 
-            // Top-right: Mall Bucks pill + Daily Shift toggle + Seed pill
+            // Top-right: Mall Bucks Wallet Sticker (tilted comic bill sticker that flashes on earn/spend!) + Daily Shift + Seed
             int bucks = _gm.Meta != null ? _gm.Meta.MallBucks : 0;
-            float bucksW = 112f;
+            float bucksW = 122f;
             Rect bucksR = new Rect(w - padX - bucksW, topY, bucksW, barH);
-            DrawChunkyBox(bucksR, ColBucks, 4f, 4f);
-            DrawOutlinedLabel(bucksR, $"${bucks}", _pillStyle, ColCream, ColInk, 2);
+            float walletFlash01 = Mathf.Clamp01(_gm.WalletFlashTimer / 0.85f);
+            Color walletFill = ColBucks;
+            if (walletFlash01 > 0.01f)
+            {
+                Color pulseTarget = _gm.WalletFlashWasSpend ? ColOrange : ColGold;
+                walletFill = Color.Lerp(ColBucks, pulseTarget, Mathf.Sin(walletFlash01 * Mathf.PI) * 0.85f);
+            }
+            Matrix4x4 prevWalletMat = GUI.matrix;
+            float walletScale = 1f + Mathf.Sin(walletFlash01 * Mathf.PI) * 0.11f;
+            Vector2 walletPivot = bucksR.center;
+            GUIUtility.RotateAroundPivot(-1.5f, walletPivot);
+            GUIUtility.ScaleAroundPivot(new Vector2(walletScale, walletScale), walletPivot);
+            if (walletFlash01 > 0.01f)
+            {
+                Color glowCol = _gm.WalletFlashWasSpend ? ColOrange : ColGold;
+                DrawRect(new Rect(bucksR.x - 4f, bucksR.y - 4f, bucksR.width + 8f, bucksR.height + 8f),
+                    WithAlpha(glowCol, walletFlash01 * 0.55f));
+            }
+            DrawChunkyBox(bucksR, walletFill, 4f, 6f, 1f, true, true, new Color(0.078f, 0.071f, 0.114f, 0.14f));
+            DrawOutlinedLabel(bucksR, $"\uD83D\uDCB5 ${bucks}", _pillStyle, ColCream, ColInk, 2);
+            GUI.matrix = prevWalletMat;
+            if (walletFlash01 > 0.05f && _gm.WalletFlashDelta != 0)
+            {
+                float rise = (1f - walletFlash01) * 14f;
+                string dStr = _gm.WalletFlashDelta > 0 ? $"+${_gm.WalletFlashDelta}" : $"-${Mathf.Abs(_gm.WalletFlashDelta)}";
+                DrawOutlinedLabel(new Rect(bucksR.x, bucksR.yMax + 2f + rise, bucksR.width, 20f),
+                    dStr, _badgeStyle, _gm.WalletFlashWasSpend ? ColOrange : ColGold, ColInk, 2, walletFlash01);
+            }
 
             float dailyW = 92f;
-            Rect dailyR = new Rect(bucksR.x - 6f - dailyW, topY + 2f, dailyW, barH - 4f);
+            Rect dailyR = new Rect(bucksR.x - 8f - dailyW, topY + 2f, dailyW, barH - 4f);
             if (DrawChunkyButton(dailyR, _gm.DailyShiftActive ? "DAILY: ON" : "DAILY",
                 _gm.DailyShiftActive ? ColOrange : ColCream, ColInk, _microBadgeStyle, false, 3f, 4f))
             {
@@ -582,11 +745,12 @@ namespace LetThemEat.UI
                 Color cardFill = !isUnlocked
                     ? new Color(0.24f, 0.23f, 0.30f, 1f)
                     : (selected ? ColGold : (hover ? ColCreamWarm : ColCream));
-                DrawChunkyBox(drawR, cardFill, 4f, selected ? 7f : 4f);
+                DrawChunkyBox(drawR, cardFill, 4f, selected ? 7f : 6f, 1f, true, selected, new Color(0.078f, 0.071f, 0.114f, 0.10f));
 
-                // Character accent top strip
-                DrawRect(new Rect(drawR.x + 4f, drawR.y + 4f, drawR.width - 8f, 8f), isUnlocked ? c.accentColor : new Color(0.40f, 0.38f, 0.48f));
-                DrawRect(new Rect(drawR.x + 4f, drawR.y + 12f, drawR.width - 8f, 3f), ColInk);
+                // Character accent halftone top strip
+                DrawHalftoneStrip(new Rect(drawR.x + 4f, drawR.y + 4f, drawR.width - 8f, 9f),
+                    isUnlocked ? c.accentColor : new Color(0.40f, 0.38f, 0.48f), 0.18f);
+                if (selected) DrawCornerTapeAccents(drawR, 18f, 0.85f);
 
                 // Portrait on left, info on right for compact readable 4x2 cards!
                 float portSz = Mathf.Clamp(cardH - 86f, 68f, 96f);
@@ -724,16 +888,19 @@ namespace LetThemEat.UI
             var stores = _gm.Database.Storefronts;
             if (stores == null || stores.Count == 0) return;
 
-            // Clean 4x2 grid for all 8 permanent Storefront Rentals (incl. Mall Office & Security Desk)!
+            // Clean 4x2 grid for all 8 permanent Storefront Rentals with custom comic awning icons & 5-pip star meters!
             const int cols = 4;
             int rows = Mathf.CeilToInt(stores.Count / (float)cols);
             float gap = 12f;
-            float cardW = Mathf.Clamp((w - 64f - (cols - 1) * gap) / cols, 178f, 236f);
-            float cardH = Mathf.Clamp((h - headerY - 82f - (rows - 1) * gap) / rows, 152f, 184f);
+            float cardW = Mathf.Clamp((w - 64f - (cols - 1) * gap) / cols, 184f, 240f);
+            float cardH = Mathf.Clamp((h - headerY - 78f - (rows - 1) * gap) / rows, 166f, 198f);
             float gridW = cols * cardW + (cols - 1) * gap;
             float gridH = rows * cardH + (rows - 1) * gap;
             float startX = (w - gridW) * 0.5f;
-            float startY = Mathf.Clamp(headerY + 50f, 114f, Mathf.Max(114f, (h - gridH) * 0.5f + 16f));
+            float startY = Mathf.Clamp(headerY + 46f, 112f, Mathf.Max(112f, (h - gridH) * 0.5f + 16f));
+
+            Texture2D starFilled = IconGenerator.GetStarIconTexture(true);
+            Texture2D starEmpty = IconGenerator.GetStarIconTexture(false);
 
             for (int i = 0; i < stores.Count; i++)
             {
@@ -747,36 +914,49 @@ namespace LetThemEat.UI
                 int cost = sf.GetCostForNextLevel(lv);
                 bool canAfford = !maxed && _gm.Meta.MallBucks >= cost;
 
-                DrawChunkyBox(r, maxed ? ColCreamWarm : ColCream, 4f, 5f);
-                DrawRect(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 9f), sf.accentColor);
-                DrawRect(new Rect(r.x + 4f, r.y + 13f, r.width - 8f, 3f), ColInk);
+                DrawChunkyBox(r, maxed ? ColCreamWarm : ColCream, 4f, 6f, 1f, true, maxed, new Color(1f, 0.72f, 0.14f, 0.14f));
+                DrawHalftoneStrip(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 10f), sf.accentColor, 0.22f);
+                if (maxed) DrawCornerTapeAccents(r, 18f, 0.85f);
 
-                // Store name + tier badge
-                DrawInkLabel(new Rect(r.x + 8f, r.y + 18f, r.width - 78f, 22f), sf.displayName.ToUpper(), _badgeStyle, ColInk);
-                Rect tierR = new Rect(r.xMax - 70f, r.y + 19f, 62f, 18f);
-                DrawChunkyBox(tierR, lv > 0 ? sf.accentColor : ColSocket, 2f, 0f, 1f, false);
-                DrawInkLabel(tierR, MetaProgression.GetStorefrontTierLabel(lv), _microBadgeStyle, lv > 0 ? ColInk : ColCream);
+                // Custom 64x64 comic shop awning icon on left + Name & Tier badge on right
+                const float awningSz = 44f;
+                Rect awningR = new Rect(r.x + 10f, r.y + 19f, awningSz, awningSz);
+                DrawChunkyBox(awningR, ColSocket, 3f, 2f, 1f, false);
+                Texture2D shopTex = IconGenerator.GetStorefrontIcon(sf.id);
+                if (shopTex != null)
+                {
+                    GUI.DrawTexture(new Rect(awningR.x + 3f, awningR.y + 3f, awningR.width - 6f, awningR.height - 6f), shopTex);
+                }
 
-                // 5 chunky level pips
-                float pipW = Mathf.Min(22f, (r.width - 44f) / 5f);
-                float pipGap = 5f;
-                float pipsTotal = sf.maxLevel * pipW + (sf.maxLevel - 1) * pipGap;
-                float pipX = r.x + (r.width - pipsTotal) * 0.5f;
-                float pipY = r.y + 44f;
+                float infoX = awningR.xMax + 7f;
+                float infoW = Mathf.Max(80f, r.xMax - infoX - 8f);
+                DrawInkLabel(new Rect(infoX, r.y + 19f, infoW, 20f), sf.displayName.ToUpper(), _badgeStyle, ColInk);
+
+                Rect tierR = new Rect(infoX + (infoW - 72f) * 0.5f, r.y + 41f, 72f, 18f);
+                DrawTiltedStamp(tierR, -1.5f, lv > 0 ? sf.accentColor : ColSocket,
+                    MetaProgression.GetStorefrontTierLabel(lv), _microBadgeStyle, lv > 0 ? ColInk : ColCream, 2f, 2f);
+
+                // 5-pip deluxe comic star meter!
+                float starSz = Mathf.Min(20f, (r.width - 42f) / 5f);
+                float starGap = 5f;
+                float starsTotal = sf.maxLevel * starSz + (sf.maxLevel - 1) * starGap;
+                float starX = r.x + (r.width - starsTotal) * 0.5f;
+                float starY = r.y + 66f;
                 for (int p = 0; p < sf.maxLevel; p++)
                 {
-                    Rect pr = new Rect(pipX + p * (pipW + pipGap), pipY, pipW, 11f);
-                    DrawChunkyBox(pr, p < lv ? ColGold : ColSocket, 2f, 0f, 1f, false);
+                    Rect sr = new Rect(starX + p * (starSz + starGap), starY, starSz, starSz);
+                    Texture2D stTex = p < lv ? starFilled : starEmpty;
+                    if (stTex != null) GUI.DrawTexture(sr, stTex);
                 }
 
                 // Current total bonus + short description
-                DrawInkLabel(new Rect(r.x + 8f, r.y + 60f, r.width - 16f, 19f),
+                DrawInkLabel(new Rect(r.x + 8f, r.y + 88f, r.width - 16f, 18f),
                     $"LV.{lv}/{sf.maxLevel} \u2022 {_gm.Meta.FormatCurrentStorefrontBonus(sf)}", _microBadgeStyle, ColInk);
-                DrawInkLabel(new Rect(r.x + 10f, r.y + 79f, r.width - 20f, Mathf.Max(26f, r.height - 122f)),
+                DrawInkLabel(new Rect(r.x + 10f, r.y + 106f, r.width - 20f, Mathf.Max(22f, r.height - 148f)),
                     sf.perkDescription, _microBadgeStyle, new Color(0.24f, 0.21f, 0.32f));
 
                 // Upgrade button
-                Rect btnR = new Rect(r.x + 12f, r.yMax - 40f, r.width - 24f, 30f);
+                Rect btnR = new Rect(r.x + 12f, r.yMax - 38f, r.width - 24f, 28f);
                 if (maxed)
                 {
                     DrawChunkyBox(btnR, ColGreen, 3f, 2f);
@@ -834,17 +1014,33 @@ namespace LetThemEat.UI
                 _codexTab = 2;
 
             float py = tabY + tabH + 10f;
-            float panelH = Mathf.Clamp(h - py - 18f, 260f, 420f);
+            float panelH = Mathf.Clamp(h - py - 18f, 260f, 430f);
             Rect boardR = new Rect(px, py, panelW, panelH);
-            DrawChunkyBox(boardR, ColCream, 4f, 5f);
+
+            // Warm corkboard wooden frame + procedural corkboard backdrop!
+            DrawChunkyFramedBox(boardR, ColCorkWood, ColCorkWood, 4f, 6f, 6f);
+            Rect corkInner = new Rect(boardR.x + 10f, boardR.y + 10f, boardR.width - 20f, boardR.height - 20f);
+            Texture2D corkTex = IconGenerator.GetCorkboardTexture();
+            if (corkTex != null)
+            {
+                GUI.DrawTextureWithTexCoords(corkInner, corkTex, new Rect(0f, 0f, corkInner.width / 64f, corkInner.height / 64f));
+            }
+            else
+            {
+                DrawRect(corkInner, new Color(0.776f, 0.592f, 0.369f, 1f));
+            }
+            // Subtle inner dark ink frame around cork surface
+            DrawRect(new Rect(corkInner.x, corkInner.y, corkInner.width, 2f), WithAlpha(ColInk, 0.65f));
+            DrawRect(new Rect(corkInner.x, corkInner.yMax - 2f, corkInner.width, 2f), WithAlpha(ColInk, 0.45f));
+
+            Texture2D pinTex = IconGenerator.GetPushpinTexture();
 
             if (_codexTab == 0)
             {
                 // TAB 1: HACKJOB CODEX (0/9) + Permanent +1.5% Account DMG per HackJob
                 float dmgBonusPct = _gm.Meta.CodexMasteryDamageBonusMult * 100f;
-                DrawRect(new Rect(boardR.x + 4f, boardR.y + 4f, boardR.width - 8f, 28f), ColOrange);
-                DrawRect(new Rect(boardR.x + 4f, boardR.y + 32f, boardR.width - 8f, 3f), ColInk);
-                DrawInkLabel(new Rect(boardR.x + 8f, boardR.y + 6f, boardR.width - 16f, 24f),
+                DrawHalftoneStrip(new Rect(corkInner.x + 2f, corkInner.y + 2f, corkInner.width - 4f, 28f), ColOrange, 0.20f);
+                DrawInkLabel(new Rect(corkInner.x + 8f, corkInner.y + 4f, corkInner.width - 16f, 24f),
                     $"PERMANENT MASTERY: +{dmgBonusPct:0.0}% ACCOUNT DMG (+1.5% PER HACKJOB)   \u2022   LIFETIME KILLS: {_gm.Meta.TotalKills}",
                     _badgeStyle, ColInk);
 
@@ -853,8 +1049,8 @@ namespace LetThemEat.UI
                 const int cRows = 3;
                 float cPad = 12f;
                 float cGap = 9f;
-                float cellW = (boardR.width - cPad * 2f - (cCols - 1) * cGap) / cCols;
-                float cellH = (boardR.height - 48f - cPad - (cRows - 1) * cGap) / cRows;
+                float cellW = (corkInner.width - cPad * 2f - (cCols - 1) * cGap) / cCols;
+                float cellH = (corkInner.height - 46f - cPad - (cRows - 1) * cGap) / cRows;
 
                 for (int i = 0; i < recipes.Count && i < 9; i++)
                 {
@@ -862,10 +1058,10 @@ namespace LetThemEat.UI
                     bool isUnlocked = _gm.Meta.IsCodexHackJobUnlocked(r.resultName);
                     int col = i % cCols;
                     int row = i / cCols;
-                    Rect cr = new Rect(boardR.x + cPad + col * (cellW + cGap), boardR.y + 42f + row * (cellH + cGap), cellW, cellH);
-                    DrawChunkyBox(cr, isUnlocked ? ColCreamWarm : ColSocket, 3f, 2f, 1f, false);
+                    Rect cr = new Rect(corkInner.x + cPad + col * (cellW + cGap), corkInner.y + 40f + row * (cellH + cGap), cellW, cellH);
+                    DrawChunkyBox(cr, isUnlocked ? ColCream : ColSocket, 3f, 4f, 1f, isUnlocked);
 
-                    float icoSz = Mathf.Min(40f, cr.height - 22f);
+                    float icoSz = Mathf.Min(40f, cr.height - 20f);
                     Rect icoR = new Rect(cr.x + 10f, cr.y + (cr.height - icoSz) * 0.5f, icoSz, icoSz);
                     var wData = _gm.Database.GetWeapon(r.weaponId);
                     var catData = _gm.Database.GetItem(r.catalystItemId);
@@ -877,19 +1073,20 @@ namespace LetThemEat.UI
                             ? IconGenerator.GetItemIcon(r.resultItemId)
                             : IconGenerator.GetWeaponIcon(r.weaponId, true);
                         if (tex != null) GUI.DrawTexture(icoR, tex);
-                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 8f, cr.width - icoSz - 24f, 22f),
+                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 7f, cr.width - icoSz - 24f, 22f),
                             r.resultName.ToUpper(), _badgeStyle, ColInk);
-                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 30f, cr.width - icoSz - 24f, 18f),
+                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 28f, cr.width - icoSz - 24f, 18f),
                             recipeTxt, _microBadgeStyle, new Color(0.28f, 0.24f, 0.36f));
-                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.yMax - 24f, cr.width - icoSz - 24f, 18f),
+                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.yMax - 22f, cr.width - icoSz - 24f, 18f),
                             "DISCOVERED (+1.5% DMG)", _microBadgeStyle, new Color(0.14f, 0.52f, 0.18f));
+                        if (pinTex != null) GUI.DrawTexture(new Rect(cr.x + cr.width * 0.5f - 8f, cr.y - 6f, 16f, 16f), pinTex);
                     }
                     else
                     {
                         DrawInkLabel(icoR, "?", _headerStyle, ColGold);
-                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 12f, cr.width - icoSz - 24f, 20f),
+                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 10f, cr.width - icoSz - 24f, 20f),
                             "UNDISCOVERED HACKJOB", _microBadgeStyle, ColGold);
-                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 34f, cr.width - icoSz - 24f, 28f),
+                        DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 32f, cr.width - icoSz - 24f, 28f),
                             $"HINT: {recipeTxt}", _microBadgeStyle, ColCream);
                     }
                 }
@@ -898,9 +1095,8 @@ namespace LetThemEat.UI
             {
                 // TAB 2: WEAPON MASTERY (0/9) — Reach Orange "Oh wow." rarity for permanent +2% Crit DMG each!
                 float critBonusPct = _gm.Meta.WeaponMasteryCritDamageBonus * 100f;
-                DrawRect(new Rect(boardR.x + 4f, boardR.y + 4f, boardR.width - 8f, 28f), ColGold);
-                DrawRect(new Rect(boardR.x + 4f, boardR.y + 32f, boardR.width - 8f, 3f), ColInk);
-                DrawInkLabel(new Rect(boardR.x + 8f, boardR.y + 6f, boardR.width - 16f, 24f),
+                DrawHalftoneStrip(new Rect(corkInner.x + 2f, corkInner.y + 2f, corkInner.width - 4f, 28f), ColGold, 0.20f);
+                DrawInkLabel(new Rect(corkInner.x + 8f, corkInner.y + 4f, corkInner.width - 16f, 24f),
                     $"ROLL ORANGE \"OH WOW.\" RARITY TO MASTER   \u2022   PERMANENT BONUS: +{critBonusPct:0}% CRIT DMG (+2% EACH)",
                     _badgeStyle, ColInk);
 
@@ -909,8 +1105,8 @@ namespace LetThemEat.UI
                 const int wRows = 3;
                 float wPad = 12f;
                 float wGap = 9f;
-                float cellW = (boardR.width - wPad * 2f - (wCols - 1) * wGap) / wCols;
-                float cellH = (boardR.height - 48f - wPad - (wRows - 1) * wGap) / wRows;
+                float cellW = (corkInner.width - wPad * 2f - (wCols - 1) * wGap) / wCols;
+                float cellH = (corkInner.height - 46f - wPad - (wRows - 1) * wGap) / wRows;
 
                 for (int i = 0; i < weapons.Count && i < 9; i++)
                 {
@@ -918,12 +1114,12 @@ namespace LetThemEat.UI
                     bool mastered = _gm.Meta.IsWeaponMastered(wd.id);
                     int col = i % wCols;
                     int row = i / wCols;
-                    Rect cr = new Rect(boardR.x + wPad + col * (cellW + wGap), boardR.y + 42f + row * (cellH + wGap), cellW, cellH);
+                    Rect cr = new Rect(corkInner.x + wPad + col * (cellW + wGap), corkInner.y + 40f + row * (cellH + wGap), cellW, cellH);
 
-                    if (mastered) DrawChunkyFramedBox(cr, ColCreamWarm, ColOrange, 3f, 3f, 2f);
-                    else DrawChunkyBox(cr, ColSocket, 3f, 2f, 1f, false);
+                    if (mastered) DrawChunkyFramedBox(cr, ColCream, ColOrange, 3f, 3f, 4f);
+                    else DrawChunkyBox(cr, ColSocket, 3f, 3f, 1f, false);
 
-                    float icoSz = Mathf.Min(42f, cr.height - 22f);
+                    float icoSz = Mathf.Min(42f, cr.height - 20f);
                     Rect icoR = new Rect(cr.x + 12f, cr.y + (cr.height - icoSz) * 0.5f, icoSz, icoSz);
                     Texture2D tex = IconGenerator.GetWeaponIcon(wd.id, false);
                     if (tex != null)
@@ -934,22 +1130,22 @@ namespace LetThemEat.UI
                         GUI.color = prev;
                     }
 
-                    DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 10f, cr.width - icoSz - 24f, 22f),
+                    DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 8f, cr.width - icoSz - 24f, 22f),
                         wd.displayName.ToUpper(), _badgeStyle, mastered ? ColInk : ColCream);
-                    DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 34f, cr.width - icoSz - 24f, 20f),
+                    DrawInkLabel(new Rect(icoR.xMax + 8f, cr.y + 32f, cr.width - icoSz - 24f, 20f),
                         mastered ? "OH WOW. MASTERED!" : "ROLL ORANGE \"OH WOW.\"",
                         _microBadgeStyle, mastered ? ColOrange : new Color(0.75f, 0.72f, 0.82f));
-                    DrawInkLabel(new Rect(icoR.xMax + 8f, cr.yMax - 24f, cr.width - icoSz - 24f, 18f),
+                    DrawInkLabel(new Rect(icoR.xMax + 8f, cr.yMax - 22f, cr.width - icoSz - 24f, 18f),
                         mastered ? "+2% PERMANENT CRIT DMG" : "REWARD: +2% CRIT DMG",
                         _microBadgeStyle, mastered ? new Color(0.14f, 0.52f, 0.18f) : ColGold);
+                    if (mastered && pinTex != null) GUI.DrawTexture(new Rect(cr.x + cr.width * 0.5f - 8f, cr.y - 6f, 16f, 16f), pinTex);
                 }
             }
             else
             {
-                // TAB 3: SHIFT CHECKLIST (0/12) in a crisp 2 columns x 6 rows layout!
-                DrawRect(new Rect(boardR.x + 4f, boardR.y + 4f, boardR.width - 8f, 28f), ColCyan);
-                DrawRect(new Rect(boardR.x + 4f, boardR.y + 32f, boardR.width - 8f, 3f), ColInk);
-                DrawInkLabel(new Rect(boardR.x + 8f, boardR.y + 6f, boardR.width - 16f, 24f),
+                // TAB 3: SHIFT CHECKLIST (0/12) in a crisp 2 columns x 6 rows layout pinned on corkboard!
+                DrawHalftoneStrip(new Rect(corkInner.x + 2f, corkInner.y + 2f, corkInner.width - 4f, 28f), ColCyan, 0.20f);
+                DrawInkLabel(new Rect(corkInner.x + 8f, corkInner.y + 4f, corkInner.width - 16f, 24f),
                     $"SHIFT CHECKLIST ({doneChal}/{totalChal})   \u2022   EARN MALL BUCKS & UNLOCK SURVIVORS!",
                     _badgeStyle, ColInk);
 
@@ -959,8 +1155,8 @@ namespace LetThemEat.UI
                 float chPad = 10f;
                 float chGapX = 10f;
                 float chGapY = 6f;
-                float cellW = (boardR.width - chPad * 2f - chGapX) / chCols;
-                float cellH = (boardR.height - 46f - chPad - (chRows - 1) * chGapY) / chRows;
+                float cellW = (corkInner.width - chPad * 2f - chGapX) / chCols;
+                float cellH = (corkInner.height - 44f - chPad - (chRows - 1) * chGapY) / chRows;
 
                 for (int i = 0; i < challenges.Count; i++)
                 {
@@ -969,9 +1165,9 @@ namespace LetThemEat.UI
                     int prog = Mathf.Min(ch.targetCount, _gm.Meta.GetChallengeProgress(ch.id));
                     int col = i % chCols;
                     int row = i / chCols;
-                    Rect cr = new Rect(boardR.x + chPad + col * (cellW + chGapX), boardR.y + 40f + row * (cellH + chGapY), cellW, cellH);
+                    Rect cr = new Rect(corkInner.x + chPad + col * (cellW + chGapX), corkInner.y + 38f + row * (cellH + chGapY), cellW, cellH);
 
-                    DrawChunkyBox(cr, done ? new Color(0.84f, 0.98f, 0.82f) : ColCreamWarm, 2f, 2f, 1f, false);
+                    DrawChunkyBox(cr, done ? new Color(0.84f, 0.98f, 0.82f) : ColCream, 2f, 3f, 1f, false);
 
                     string titleLine = ch.title.ToUpper();
                     if (ch.hasCharacterUnlock)
@@ -986,15 +1182,25 @@ namespace LetThemEat.UI
                     DrawChunkyBox(rewR, done ? ColGreen : ColBucks, 2f, 0f, 1f, false);
                     DrawInkLabel(rewR, done ? "DONE!" : $"+${ch.rewardBucks}", _microBadgeStyle, done ? ColInk : ColCream);
 
-                    Rect barR = new Rect(cr.x + 8f, cr.yMax - 16f, cr.width - 16f, 12f);
+                    Rect barR = new Rect(cr.x + 8f, cr.yMax - 15f, cr.width - 16f, 11f);
                     DrawChunkyBar(barR, prog / (float)Mathf.Max(1, ch.targetCount), done ? ColGreen : ColGold,
                         $"{prog}/{ch.targetCount}", _barSmallStyle, ColSocket, 2f, 0f);
                 }
             }
+
+            // 4 Red Pushpin corner accents pinned to the Evidence Board!
+            if (pinTex != null)
+            {
+                const float pinSz = 24f;
+                GUI.DrawTexture(new Rect(boardR.x + 2f, boardR.y + 2f, pinSz, pinSz), pinTex);
+                GUI.DrawTexture(new Rect(boardR.xMax - pinSz - 2f, boardR.y + 2f, pinSz, pinSz), pinTex);
+                GUI.DrawTexture(new Rect(boardR.x + 2f, boardR.yMax - pinSz - 2f, pinSz, pinSz), pinTex);
+                GUI.DrawTexture(new Rect(boardR.xMax - pinSz - 2f, boardR.yMax - pinSz - 2f, pinSz, pinSz), pinTex);
+            }
         }
 
         // =====================================================================
-        // 2. MINIMAL GAMEPLAY HUD
+        // 2. MINIMAL GAMEPLAY HUD (Wave C Comic-Arcade Vitals & Ceremonies)
         // =====================================================================
         private void DrawGameplayHUD()
         {
@@ -1006,34 +1212,68 @@ namespace LetThemEat.UI
             // --- TOP-LEFT: Compact Vitals Stack ---
             const float leftX = 18f;
             float curY = 16f;
-            const float barW = 232f;
+            const float barW = 236f;
 
-            // 1. Chunky HP Bar
+            // 1. Chunky HP Bar with trailing white-gold damage-drain ghost bar + <25% heartbeat pulse + glossy sheen!
+            float hpPct = Mathf.Clamp01(s.CurrentHp / Mathf.Max(1f, s.MaxHp));
+            bool lowHp = hpPct < 0.25f && s.CurrentHp > 0f;
             string hpTxt = $"{Mathf.CeilToInt(s.CurrentHp)}/{Mathf.CeilToInt(s.MaxHp)}";
-            DrawChunkyBar(new Rect(leftX, curY, barW, 30f),
-                s.CurrentHp / Mathf.Max(1f, s.MaxHp), ColRed, hpTxt, _barLabelStyle);
-            curY += 32f;
+            Rect hpRect = new Rect(leftX, curY, barW, 30f);
+
+            Matrix4x4 prevHpMat = GUI.matrix;
+            if (lowHp)
+            {
+                float hb = Mathf.Abs(Mathf.Sin(Time.unscaledTime * 8.5f));
+                float hbScale = 1f + hb * 0.042f;
+                GUIUtility.ScaleAroundPivot(new Vector2(hbScale, hbScale), hpRect.center);
+                DrawRect(new Rect(hpRect.x - 4f, hpRect.y - 4f, hpRect.width + 8f, hpRect.height + 8f),
+                    WithAlpha(ColRed, 0.22f + hb * 0.36f));
+            }
+            DrawChunkyBar(hpRect, hpPct, ColRed, hpTxt, _barLabelStyle, ColSocket, 4f, 6f,
+                ghostPct: _hpGhostPct, halftoneFill: false, animatedSheen: true, flashAlpha: 0f);
+            GUI.matrix = prevHpMat;
+            curY += 34f;
 
             // 2. Contextual NanoTech Shield Strip (ONLY when > 0)
             if (s.MaxShield > 0f)
             {
                 string shTxt = $"{Mathf.CeilToInt(s.CurrentShield)}/{Mathf.CeilToInt(s.MaxShield)}";
                 DrawChunkyBar(new Rect(leftX, curY, barW, 16f),
-                    s.CurrentShield / Mathf.Max(1f, s.MaxShield), ColCyan, shTxt, _barSmallStyle, null, 3f, 3f);
-                curY += 19f;
+                    s.CurrentShield / Mathf.Max(1f, s.MaxShield), ColCyan, shTxt, _barSmallStyle, null, 3f, 3f,
+                    ghostPct: -1f, halftoneFill: false, animatedSheen: true, flashAlpha: 0f);
+                curY += 20f;
             }
             else
             {
-                curY += 6f;
+                curY += 5f;
             }
 
-            // 3. Chunky XP Bar + Overlapping LV N Badge
-            Rect xpRect = new Rect(leftX + 34f, curY + 3f, barW - 34f, 20f);
-            DrawChunkyBar(xpRect, s.CurrentXp / Mathf.Max(1f, s.XpToNextLevel), ColGreen, null, null, null, 4f, 4f);
+            // 3. Chunky XP Bar with golden shimmer flash + Overlapping tilted LV N Badge with elastic pop!
+            float xpFlash01 = Mathf.Clamp01(_xpFlashTimer / 0.42f);
+            Rect xpRect = new Rect(leftX + 36f, curY + 3f, barW - 36f, 20f);
+            DrawChunkyBar(xpRect, s.CurrentXp / Mathf.Max(1f, s.XpToNextLevel), ColGreen, null, null, null, 4f, 5f,
+                ghostPct: -1f, halftoneFill: false, animatedSheen: false, flashAlpha: xpFlash01);
 
-            Rect lvBadge = new Rect(leftX, curY - 1f, 58f, 28f);
-            DrawChunkyBox(lvBadge, ColGold, 4f, 4f);
+            Rect lvBadge = new Rect(leftX, curY - 2f, 60f, 28f);
+            float lvPopScale = 1f;
+            if (_lvPopTimer > 0f)
+            {
+                float u = 1f - Mathf.Clamp01(_lvPopTimer / 0.65f);
+                lvPopScale = 1f + Mathf.Sin(u * Mathf.PI * 2.5f) * Mathf.Exp(-u * 3.4f) * 0.42f;
+            }
+            Matrix4x4 prevLvMat = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-2.0f, lvBadge.center);
+            GUIUtility.ScaleAroundPivot(new Vector2(lvPopScale, lvPopScale), lvBadge.center);
+            if (_lvPopTimer > 0f)
+            {
+                float glowA = Mathf.Clamp01(_lvPopTimer / 0.65f) * 0.65f;
+                DrawRect(new Rect(lvBadge.x - 4f, lvBadge.y - 4f, lvBadge.width + 8f, lvBadge.height + 8f),
+                    WithAlpha(ColGold, glowA));
+            }
+            DrawChunkyBox(lvBadge, _lvPopTimer > 0.25f ? Color.Lerp(ColGold, Color.white, 0.35f) : ColGold, 4f, 5f, 1f, true, true,
+                new Color(0.078f, 0.071f, 0.114f, 0.14f));
             DrawInkLabel(lvBadge, $"LV {s.Level}", _badgeStyle, ColInk);
+            GUI.matrix = prevLvMat;
             curY += 36f;
 
             // 4. Contextual Segway Battery Pill (ONLY when mounted)
@@ -1046,7 +1286,7 @@ namespace LetThemEat.UI
                 Color batCol = SegwayManager.GetBatteryColor(pct, mounted.IsDead);
 
                 Rect segPill = new Rect(leftX, curY, 156f, 32f);
-                DrawChunkyBox(segPill, blink ? ColRed : ColCream, 4f, 4f);
+                DrawChunkyBox(segPill, blink ? ColRed : ColCream, 4f, 5f);
                 GUI.DrawTexture(new Rect(segPill.x + 7f, segPill.y + 5f, 22f, 22f), IconGenerator.GetSegwayIcon());
 
                 Rect miniBar = new Rect(segPill.x + 33f, segPill.y + 7f, 68f, 18f);
@@ -1067,12 +1307,12 @@ namespace LetThemEat.UI
             {
                 float otPulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7.5f);
                 Color otFill = Color.Lerp(new Color(0.76f, 0.14f, 0.72f), ColRed, otPulse);
-                DrawChunkyBox(scoreRect, otFill, 4f, 5f);
+                DrawChunkyBox(scoreRect, otFill, 4f, 6f, 1f, true, true, new Color(0.078f, 0.071f, 0.114f, 0.18f));
                 DrawOutlinedLabel(scoreRect, $"OT {mins:00}:{secs:00}  \u2620 {s.Kills}", _pillStyle, ColGold, ColInk, 2);
             }
             else
             {
-                DrawChunkyBox(scoreRect, ColCream, 4f, 5f);
+                DrawChunkyBox(scoreRect, ColCream, 4f, 6f);
                 DrawInkLabel(scoreRect, $"{mins:00}:{secs:00}  \u2620 {s.Kills}", _pillStyle, ColInk);
             }
 
@@ -1087,8 +1327,7 @@ namespace LetThemEat.UI
             {
                 Color stgFill = s.IsDailyShift ? ColOrange : (biome != null ? biome.accentColor : ColCyan);
                 Rect stgRect = new Rect(scoreRect.x - stgW - 8f, 18f, stgW, 32f);
-                DrawChunkyBox(stgRect, stgFill, 3f, 4f);
-                DrawInkLabel(stgRect, stgLabel, _microBadgeStyle, ColInk);
+                DrawTiltedStamp(stgRect, -1.0f, stgFill, stgLabel, _microBadgeStyle, ColInk, 3f, 4f);
             }
 
             const float mapSize = MinimapSizePx;
@@ -1102,33 +1341,52 @@ namespace LetThemEat.UI
             DrawInkLabel(mealsRect, $"MEALS {s.FoodMealsRemaining}/{s.FoodMealsMax}", _microBadgeStyle,
                 s.FoodMealsRemaining <= 0 ? Color.white : ColInk);
 
-            // --- TOP-CENTER (Contextual ONLY): Boss/StageBoss/Mastermind HP Bar, Active Shutter Bar, Brief Toast ---
+            // --- TOP-CENTER (Contextual ONLY): Boss HP Bar (Skull/Crown + Crimson Halftone + Ghost Bar), Active Shutter Bar, Brief Toast ---
             float centerTopY = 16f;
             if (_gm.Horde != null && _gm.Horde.ActiveBossIndex >= 0 &&
                 _gm.Horde.ActiveBossIndex < _gm.Horde.Zombies.Length)
             {
                 var boss = _gm.Horde.Zombies[_gm.Horde.ActiveBossIndex];
-                float bw = Mathf.Min(380f, w - 460f);
+                float bw = Mathf.Min(388f, w - 470f);
                 if (bw >= 200f)
                 {
-                    float bx = (w - bw) * 0.5f;
+                    float bx = (w - bw) * 0.5f + 12f;
                     Color barCol = boss.IsStageBoss
-                        ? new Color(0.96f, 0.16f, 0.24f)
-                        : (boss.IsMastermind ? new Color(0.84f, 0.16f, 0.92f) : ColRed);
+                        ? new Color(0.94f, 0.12f, 0.22f)
+                        : (boss.IsMastermind ? new Color(0.82f, 0.14f, 0.92f) : ColRed);
                     string bossTitle = boss.IsStageBoss
                         ? $"STAGE {_gm.CurrentStageIndex} BOSS \u2022 {boss.DisplayName.ToUpper()}"
                         : boss.DisplayName.ToUpper();
-                    DrawOutlinedLabel(new Rect(bx, centerTopY - 2f, bw, 22f),
-                        bossTitle, _badgeStyle, boss.IsStageBoss ? ColGold : ColGold, ColInk, 2);
-                    DrawChunkyBar(new Rect(bx, centerTopY + 20f, bw, 26f),
-                        boss.Hp / Mathf.Max(1f, boss.MaxHp), barCol,
-                        $"{Mathf.CeilToInt(boss.Hp)} HP", _barLabelStyle);
-                    centerTopY += 56f;
+
+                    // Tilted comic Boss Title Stamp
+                    float stampW = Mathf.Clamp(bossTitle.Length * 8.4f + 26f, 160f, bw);
+                    Rect titleStampR = new Rect(bx + (bw - stampW) * 0.5f, centerTopY - 3f, stampW, 22f);
+                    DrawTiltedStamp(titleStampR, -1.2f, ColInk, bossTitle, _microBadgeStyle, ColGold, 2f, 3f);
+
+                    // Boss HP bar with crimson halftone fill + trailing white-gold damage-drain ghost bar
+                    Rect bossBarR = new Rect(bx, centerTopY + 21f, bw, 28f);
+                    DrawChunkyBar(bossBarR, boss.Hp / Mathf.Max(1f, boss.MaxHp), barCol,
+                        $"{Mathf.CeilToInt(boss.Hp)} / {Mathf.CeilToInt(boss.MaxHp)} HP", _barLabelStyle,
+                        ColSocket, 4f, 6f, ghostPct: _bossGhostPct, halftoneFill: true, animatedSheen: true, flashAlpha: 0f);
+
+                    // Dramatic Skull/Crown Medallion overlapping left edge of Boss HP bar
+                    Rect skullR = new Rect(bx - 26f, centerTopY + 10f, 46f, 46f);
+                    DrawChunkyFramedBox(skullR, ColSocket, ColGold, 3f, 3f, 4f);
+                    Texture2D skullTex = IconGenerator.GetBossSkullCrownTexture();
+                    if (skullTex != null)
+                    {
+                        GUI.DrawTexture(new Rect(skullR.x + 3f, skullR.y + 3f, skullR.width - 6f, skullR.height - 6f), skullTex);
+                    }
+
+                    centerTopY += 60f;
                 }
             }
 
             centerTopY = DrawActiveShutterBar(w, centerTopY);
-            DrawTopCenterToast(w, centerTopY);
+            if (_gm.HackJobBannerTimer <= 0f && _gm.StageTitleCardTimer <= 0f)
+            {
+                DrawTopCenterToast(w, centerTopY);
+            }
 
             // --- BOTTOM-LEFT: Compact Loadout Dock (2 Weapons + 4 Items + Contextual Pickups) ---
             DrawLoadoutDock(s, h);
@@ -1138,6 +1396,10 @@ namespace LetThemEat.UI
             DrawWorldSegwayTags();
             DrawInteractSticker(w, h);
 
+            // --- WAVE C JUICY CEREMONIES: HACKJOB FORGE STARBURST BANNER & STAGE TRANSITION TITLE CARD ---
+            DrawHackJobForgeBanner(w, h);
+            DrawStageTitleCard(w, h);
+
             // --- MAX-DIFFICULTY 4-DOOR BREACH IMPACT BANNER ---
             DrawAllDoorsMegaBanner(w, h);
         }
@@ -1145,9 +1407,9 @@ namespace LetThemEat.UI
         private void DrawLoadoutDock(RunStats s, float screenH)
         {
             const float dockX = 18f;
-            const float weaponSize = 58f;
+            const float weaponSize = 60f;
             const float weaponGap = 10f;
-            const float itemSize = 46f;
+            const float itemSize = 48f;
             const float itemGap = 8f;
             float baseBottomY = screenH - 18f;
             float weaponY = baseBottomY - weaponSize;
@@ -1161,7 +1423,7 @@ namespace LetThemEat.UI
                 const float chipGap = 6f;
                 const int perRow = 8;
                 int rows = Mathf.CeilToInt(s.PickupOrder.Count / (float)perRow);
-                float stripTopY = weaponY - 10f - rows * (chipH + 5f);
+                float stripTopY = weaponY - 12f - rows * (chipH + 5f);
 
                 for (int i = 0; i < s.PickupOrder.Count; i++)
                 {
@@ -1170,23 +1432,35 @@ namespace LetThemEat.UI
                     int col = i % perRow;
                     int row = i / perRow;
                     Rect cr = new Rect(dockX + col * (chipW + chipGap), stripTopY + row * (chipH + 5f), chipW, chipH);
-                    DrawChunkyBox(cr, ColCream, 3f, 3f);
+                    DrawChunkyBox(cr, ColCream, 3f, 4f);
                     GUI.DrawTexture(new Rect(cr.x + 4f, cr.y + 4f, 20f, 20f), IconGenerator.GetPickupIcon(pid));
                     DrawInkLabel(new Rect(cr.x + 25f, cr.y + 4f, 26f, 20f), $"\u00D7{stacks}", _microBadgeStyle, ColInk);
                 }
             }
 
-            // 2 Chunky Square Weapon Slots
+            // 2 Chunky Square Weapon Slots (with Purple/Orange rarity glow bursts & HackJob animated golden spark border!)
             for (int slot = 0; slot < RunStats.MaxWeaponSlots; slot++)
             {
                 Rect wr = new Rect(dockX + slot * (weaponSize + weaponGap), weaponY, weaponSize, weaponSize);
                 if (slot < s.Weapons.Count)
                 {
                     var eq = s.Weapons[slot];
-                    Color frameCol = eq.IsHackJob ? ColOrange : eq.ActiveColor;
-                    DrawChunkyFramedBox(wr, ColSocket, frameCol, 4f, 3f, 5f);
+                    Rarity dispRar = _gm.GetWeaponDisplayRarity(eq.Data.id);
+                    Color frameCol = eq.IsHackJob
+                        ? ColOrange
+                        : (dispRar >= Rarity.Good ? RarityColors.GetColor(dispRar) : eq.ActiveColor);
+
+                    DrawRarityGlowAndSparks(wr, dispRar, eq.IsHackJob, slot * 1.3f);
+                    DrawChunkyFramedBox(wr, ColSocket, frameCol, 4f, 3f, 6f);
                     GUI.DrawTexture(new Rect(wr.x + 7f, wr.y + 7f, wr.width - 14f, wr.height - 14f),
                         IconGenerator.GetWeaponIcon(eq.Data.id, eq.IsHackJob));
+
+                    if (eq.IsHackJob)
+                    {
+                        Rect hjTag = new Rect(wr.x + 2f, wr.y + 2f, 22f, 14f);
+                        DrawChunkyBox(hjTag, ColGold, 2f, 0f, 1f, false);
+                        DrawInkLabel(hjTag, "HJ", _microBadgeStyle, ColInk);
+                    }
 
                     // Bold LV.N corner badge
                     Rect lvR = new Rect(wr.xMax - 36f, wr.yMax - 19f, 34f, 17f);
@@ -1199,16 +1473,19 @@ namespace LetThemEat.UI
                 }
             }
 
-            // 4 Compact Square Item Slots
-            float itemsStartX = dockX + RunStats.MaxWeaponSlots * (weaponSize + weaponGap) + 8f;
+            // 4 Compact Square Item Slots (with Purple/Orange rarity glow bursts & HackJob animated golden spark border!)
+            float itemsStartX = dockX + RunStats.MaxWeaponSlots * (weaponSize + weaponGap) + 10f;
             for (int slot = 0; slot < RunStats.MaxItemSlots; slot++)
             {
                 Rect ir = new Rect(itemsStartX + slot * (itemSize + itemGap), itemY, itemSize, itemSize);
                 if (slot < s.EquippedItems.Count)
                 {
                     var eq = s.EquippedItems[slot];
-                    Color frameCol = eq.IsHackJob ? ColOrange : RarityColors.GetColor(eq.Data.rarity);
-                    DrawChunkyFramedBox(ir, ColSocket, frameCol, 4f, 3f, 5f);
+                    Rarity dispRar = _gm.GetItemDisplayRarity(eq.Data.id, eq.Data.rarity);
+                    Color frameCol = eq.IsHackJob ? ColOrange : RarityColors.GetColor(dispRar);
+
+                    DrawRarityGlowAndSparks(ir, dispRar, eq.IsHackJob, 2.6f + slot * 1.1f);
+                    DrawChunkyFramedBox(ir, ColSocket, frameCol, 4f, 3f, 6f);
                     GUI.DrawTexture(new Rect(ir.x + 6f, ir.y + 6f, ir.width - 12f, ir.height - 12f),
                         IconGenerator.GetItemIcon(eq.Data.id));
 
@@ -1217,12 +1494,18 @@ namespace LetThemEat.UI
                     DrawChunkyBox(lvR, eq.IsHackJob ? ColGold : ColCream, 2f, 0f, 1f, false);
                     DrawInkLabel(lvR, $"LV.{eq.Level}", _microBadgeStyle, ColInk);
 
-                    // Tiny baby count pip for GOD'S GIFT when > 1 baby
+                    // Tiny baby count pip for GOD'S GIFT when > 1 baby, else HJ tag for evolved items
                     if (eq.Data.id == ItemId.GodsGift && s.GodsGiftBabyCount > 1)
                     {
                         Rect pipR = new Rect(ir.x + 2f, ir.y + 2f, 22f, 14f);
                         DrawChunkyBox(pipR, ColGold, 2f, 0f, 1f, false);
                         DrawInkLabel(pipR, $"{s.GodsGiftBabyCount}x", _microBadgeStyle, ColInk);
+                    }
+                    else if (eq.IsHackJob)
+                    {
+                        Rect hjTag = new Rect(ir.x + 2f, ir.y + 2f, 20f, 13f);
+                        DrawChunkyBox(hjTag, ColGold, 2f, 0f, 1f, false);
+                        DrawInkLabel(hjTag, "HJ", _barSmallStyle, ColInk);
                     }
                 }
                 else
@@ -1234,7 +1517,7 @@ namespace LetThemEat.UI
 
         private void DrawEmptySocket(Rect r)
         {
-            DrawChunkyBox(r, ColSocket, 4f, 4f, 0.85f, false);
+            DrawChunkyBox(r, ColSocket, 4f, 5f, 0.85f, false);
             DrawRect(new Rect(r.x + 10f, r.y + 10f, r.width - 20f, r.height - 20f),
                 new Color(0.078f, 0.071f, 0.114f, 0.45f));
         }
@@ -1308,7 +1591,7 @@ namespace LetThemEat.UI
             float tw = Mathf.Clamp(msg.Length * 9.5f + 38f, 180f, maxW);
             Rect tr = new Rect((screenW - tw) * 0.5f, topY, tw, 34f);
 
-            DrawChunkyFramedBox(tr, ColCream, accent, 4f, 3f, 4f, alpha);
+            DrawChunkyFramedBox(tr, ColCream, accent, 4f, 3f, 5f, alpha);
             DrawInkLabel(new Rect(tr.x + 10f, tr.y + 4f, tr.width - 20f, tr.height - 8f),
                 msg, _badgeStyle, WithAlpha(ColInk, alpha));
         }
@@ -1317,6 +1600,142 @@ namespace LetThemEat.UI
         {
             if (string.IsNullOrEmpty(text)) return true;
             return text.IndexOf("enters Mall #", System.StringComparison.OrdinalIgnoreCase) >= 0;
+        }
+
+        // =====================================================================
+        // 2B. WAVE C JUICY CEREMONIES: HACKJOB FORGE STARBURST & STAGE TITLE CARD
+        // =====================================================================
+        private void DrawHackJobForgeBanner(float w, float h)
+        {
+            if (_gm.HackJobBannerTimer <= 0f) return;
+
+            float dur = GameManager.HackJobBannerDuration;
+            float elapsed = dur - _gm.HackJobBannerTimer;
+            float inT = Mathf.Clamp01(elapsed / 0.22f);
+            float outT = Mathf.Clamp01(_gm.HackJobBannerTimer / 0.35f);
+            float alpha = inT * outT;
+            float popScale = 1f + Mathf.Sin(inT * Mathf.PI) * 0.14f;
+
+            float bannerW = Mathf.Clamp(470f, 320f, w - 64f);
+            float bannerH = 84f;
+            float bx = (w - bannerW) * 0.5f;
+            float by = 78f - (1f - inT) * 28f;
+            Rect r = new Rect(bx, by, bannerW, bannerH);
+
+            Matrix4x4 prevMat = GUI.matrix;
+            Vector2 pivot = r.center;
+            GUIUtility.RotateAroundPivot(-1.5f, pivot);
+            GUIUtility.ScaleAroundPivot(new Vector2(popScale, popScale), pivot);
+
+            // Animated radial comic starburst ribbons behind the banner!
+            for (int ray = 0; ray < 8; ray++)
+            {
+                float ang = ray * 22.5f + elapsed * 38f;
+                Matrix4x4 rayPrev = GUI.matrix;
+                GUIUtility.RotateAroundPivot(ang, new Vector2(r.x + 48f, r.center.y));
+                Color rayCol = (ray % 2 == 0) ? ColGold : ColOrange;
+                DrawRect(new Rect(r.x - 10f, r.center.y - 6f, 116f, 12f), WithAlpha(rayCol, alpha * 0.65f));
+                GUI.matrix = rayPrev;
+            }
+
+            // Double-ringed comic ribbon with orange/gold halftone backdrop
+            DrawChunkyFramedBox(r, ColCream, ColOrange, 4f, 5f, 7f, alpha);
+            Rect innerFill = new Rect(r.x + 9f, r.y + 9f, r.width - 18f, r.height - 18f);
+            DrawHalftoneOverlay(innerFill, WithAlpha(ColOrange, 0.22f * alpha), 28f);
+
+            // Oversized evolved HackJob icon medallion on left
+            Rect iconBox = new Rect(r.x + 14f, r.y + 10f, 64f, 64f);
+            DrawChunkyFramedBox(iconBox, ColSocket, ColGold, 3f, 3f, 4f, alpha);
+            Texture2D iconTex = _gm.HackJobBannerIsItem
+                ? IconGenerator.GetItemIcon(_gm.HackJobBannerItemId)
+                : IconGenerator.GetWeaponIcon(_gm.HackJobBannerWeaponId, true);
+            if (iconTex != null)
+            {
+                Color prevGui = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                GUI.DrawTexture(new Rect(iconBox.x + 5f, iconBox.y + 5f, iconBox.width - 10f, iconBox.height - 10f), iconTex);
+                GUI.color = prevGui;
+            }
+
+            // Bold comic starburst kicker + evolved HackJob name
+            float textX = iconBox.xMax + 12f;
+            float textW = r.xMax - textX - 14f;
+            Rect kickerR = new Rect(textX, r.y + 12f, Mathf.Min(166f, textW), 20f);
+            DrawChunkyBox(kickerR, ColRed, 2f, 2f, alpha, false);
+            DrawInkLabel(kickerR, "HACKJOB FORGED!", _microBadgeStyle, WithAlpha(ColGold, alpha));
+
+            DrawOutlinedLabel(new Rect(textX, r.y + 33f, textW, 28f),
+                _gm.HackJobBannerName, _cardTitleStyle, ColGold, ColInk, 2, alpha);
+            DrawInkLabel(new Rect(textX, r.y + 58f, textW, 16f),
+                _gm.HackJobBannerSubtitle, _microBadgeStyle, WithAlpha(ColInk, alpha));
+
+            // Flying comic spark & duct-tape confetti flecks around the banner
+            for (int sp = 0; sp < 10; sp++)
+            {
+                float seed = sp * 1.73f;
+                float dist = 16f + elapsed * (55f + (sp % 3) * 28f);
+                float sx = (sp < 5 ? r.x : r.xMax) + Mathf.Cos(seed + elapsed * 3f) * dist * 0.55f;
+                float sy = r.center.y + Mathf.Sin(seed * 2.1f) * dist * 0.45f;
+                float sz = 6f + (sp % 3) * 2f;
+                Color spCol = (sp % 3 == 0) ? ColGold : (sp % 3 == 1 ? Color.white : new Color(0.76f, 0.78f, 0.84f));
+                DrawRect(new Rect(sx - sz * 0.5f - 1f, sy - sz * 0.5f - 1f, sz + 2f, sz + 2f), WithAlpha(ColInk, alpha));
+                DrawRect(new Rect(sx - sz * 0.5f, sy - sz * 0.5f, sz, sz), WithAlpha(spCol, alpha));
+            }
+
+            GUI.matrix = prevMat;
+        }
+
+        private void DrawStageTitleCard(float w, float h)
+        {
+            if (_gm.StageTitleCardTimer <= 0f) return;
+
+            float dur = GameManager.StageTitleCardDuration;
+            float elapsed = dur - _gm.StageTitleCardTimer;
+            float inT = Mathf.Clamp01(elapsed / 0.24f);
+            float outT = Mathf.Clamp01(_gm.StageTitleCardTimer / 0.30f);
+            float alpha = inT * outT;
+            float slideX = (1f - inT) * -90f + (1f - outT) * 90f;
+
+            float bandH = 104f;
+            float bandY = h * 0.24f;
+            Rect bandR = new Rect(-10f + slideX, bandY, w + 20f, bandH);
+
+            // Hard comic drop shadow + thick ink ribbon + dark comic slate fill
+            DrawRect(new Rect(bandR.x, bandR.y + 8f, bandR.width, bandR.height), WithAlpha(ColInk, alpha * 0.95f));
+            DrawRect(bandR, WithAlpha(ColInk, alpha));
+            Rect coreR = new Rect(bandR.x, bandR.y + 6f, bandR.width, bandR.height - 12f);
+            DrawRect(coreR, WithAlpha(ColSocket, alpha * 0.97f));
+
+            // Accent halftone stripes top & bottom
+            Color accent = _gm.StageTitleCardAccent;
+            DrawRect(new Rect(coreR.x, coreR.y, coreR.width, 10f), WithAlpha(accent, alpha));
+            DrawRect(new Rect(coreR.x, coreR.yMax - 10f, coreR.width, 10f), WithAlpha(accent, alpha));
+            DrawHalftoneOverlay(coreR, WithAlpha(accent, 0.22f * alpha), 26f);
+
+            // Biome icon medallion + Headline centered in band
+            const float icoSz = 66f;
+            float contentW = Mathf.Min(w - 64f, 680f);
+            float startX = (w - contentW) * 0.5f + slideX;
+            Rect icoR = new Rect(startX, bandY + (bandH - icoSz) * 0.5f, icoSz, icoSz);
+            DrawChunkyFramedBox(icoR, ColSocket, accent, 3f, 3f, 4f, alpha);
+            Texture2D bioTex = IconGenerator.GetBiomeIcon(_gm.StageTitleCardBiome);
+            if (bioTex != null)
+            {
+                Color prevGui = GUI.color;
+                GUI.color = new Color(1f, 1f, 1f, alpha);
+                GUI.DrawTexture(new Rect(icoR.x + 5f, icoR.y + 5f, icoR.width - 10f, icoR.height - 10f), bioTex);
+                GUI.color = prevGui;
+            }
+
+            float textX = icoR.xMax + 18f;
+            float textW = Mathf.Max(220f, contentW - icoSz - 24f);
+            _headerStyle.fontSize = Mathf.Clamp(Mathf.RoundToInt(w * 0.025f), 20, 32);
+            DrawOutlinedLabel(new Rect(textX, bandY + 18f, textW, 40f),
+                _gm.StageTitleCardHeadline, _headerStyle, ColGold, ColInk, 3, alpha);
+            _headerStyle.fontSize = 32;
+
+            DrawOutlinedLabel(new Rect(textX, bandY + 58f, textW, 24f),
+                $"\u2605  {_gm.StageTitleCardSubtitle}  \u2605", _badgeStyle, ColCream, ColInk, 2, alpha);
         }
 
         private void DrawAllDoorsMegaBanner(float w, float h)
@@ -1776,17 +2195,23 @@ namespace LetThemEat.UI
                 Color cardBg = banishMode && !canBanish
                     ? new Color(0.76f, 0.75f, 0.78f)
                     : (isHj ? ColCreamWarm : ColCream);
+                if (!banishMode)
+                {
+                    DrawRarityGlowAndSparks(drawR, c.Rarity, isHj, i * 1.4f);
+                }
                 DrawChunkyFramedBox(drawR, cardBg, rarCol, 4f, 5f, (hover && interactive) ? 8f : 6f);
+                Rect cardInner = new Rect(drawR.x + 9f, drawR.y + 9f, drawR.width - 18f, drawR.height - 18f);
+                DrawHalftoneOverlay(cardInner, WithAlpha(rarCol, isHj ? 0.16f : 0.10f), 28f);
+                DrawCornerTapeAccents(drawR, 18f, 0.80f);
 
                 // Top-left hotkey badge [1] [2] [3]
                 Rect keyR = new Rect(drawR.x + 14f, drawR.y + 14f, 30f, 22f);
                 DrawChunkyBox(keyR, ColInk, 2f, 2f, 1f, false);
                 DrawInkLabel(keyR, $"{i + 1}", _badgeStyle, banishMode && canBanish ? ColRed : ColGold);
 
-                // Top-right rarity stamp
-                Rect stampR = new Rect(drawR.xMax - 86f, drawR.y + 14f, 72f, 22f);
-                DrawChunkyBox(stampR, rarCol, 2f, 2f, 1f, false);
-                DrawInkLabel(stampR, rarLabel, _microBadgeStyle, banishMode && canBanish ? Color.white : ColInk);
+                // Top-right tilted comic rarity stamp
+                Rect stampR = new Rect(drawR.xMax - 88f, drawR.y + 14f, 74f, 22f);
+                DrawTiltedStamp(stampR, 1.8f, rarCol, rarLabel, _microBadgeStyle, banishMode && canBanish ? Color.white : ColInk, 2f, 2f);
 
                 // Big centered icon (70x70)
                 float iconSize = 70f;
@@ -1818,7 +2243,7 @@ namespace LetThemEat.UI
                     ? (canBanish ? ColRed : new Color(0.62f, 0.60f, 0.64f))
                     : (isHj ? ColOrange : ColGold);
                 Color btnTxt = (banishMode && canBanish) ? Color.white : ColInk;
-                DrawChunkyButtonVisual(btnR, btnLbl, btnCol, btnTxt, _btnStyle, banishMode && canBanish, 4f, 5f, hover && interactive, pressed && interactive);
+                DrawChunkyButtonVisual(btnR, btnLbl, btnCol, btnTxt, _btnStyle, banishMode && canBanish, 4f, 6f, hover && interactive, pressed && interactive);
 
                 if (GUI.Button(r, GUIContent.none, _invisibleBtnStyle))
                 {
@@ -1842,7 +2267,7 @@ namespace LetThemEat.UI
             float rowX = (w - (btnW * 2f + btnGap)) * 0.5f;
 
             Color rerollCol = rerolls > 0 ? ColCyan : new Color(0.54f, 0.54f, 0.58f);
-            if (DrawChunkyButton(new Rect(rowX, actionY, btnW, 42f), $"REROLL ({rerolls})  [R]", rerollCol, ColInk, _btnStyle, false, 4f, 5f))
+            if (DrawChunkyButton(new Rect(rowX, actionY, btnW, 42f), $"REROLL ({rerolls})  [R]", rerollCol, ColInk, _btnStyle, false, 4f, 6f))
             {
                 _gm.TryRerollDraft();
             }
@@ -1850,7 +2275,7 @@ namespace LetThemEat.UI
             Color banishCol = banishMode ? ColRed : (banishes > 0 ? ColOrange : new Color(0.54f, 0.54f, 0.58f));
             string banishTxt = banishMode ? "CANCEL BANISH [B]" : $"BANISH ({banishes})  [B]";
             if (DrawChunkyButton(new Rect(rowX + btnW + btnGap, actionY, btnW, 42f), banishTxt, banishCol,
-                banishMode ? Color.white : ColInk, _btnStyle, banishMode, 4f, 5f))
+                banishMode ? Color.white : ColInk, _btnStyle, banishMode, 4f, 6f))
             {
                 _gm.ToggleBanishMode();
             }
@@ -1875,9 +2300,10 @@ namespace LetThemEat.UI
             float bx = (w - boxW) * 0.5f;
             float by = (h - boxH) * 0.5f;
 
-            DrawChunkyBox(new Rect(bx, by, boxW, boxH), ColCream, 4f, 6f);
-            DrawRect(new Rect(bx + 4f, by + 4f, boxW - 8f, 12f), ColGold);
-            DrawRect(new Rect(bx + 4f, by + 16f, boxW - 8f, 3f), ColInk);
+            Rect pauseR = new Rect(bx, by, boxW, boxH);
+            DrawChunkyBox(pauseR, ColCream, 4f, 6f);
+            DrawHalftoneStrip(new Rect(bx + 4f, by + 4f, boxW - 8f, 14f), ColGold, 0.22f);
+            DrawCornerTapeAccents(pauseR, 20f, 0.85f);
 
             DrawOutlinedLabel(new Rect(bx, by + 24f, boxW, 42f), "PAUSED", _headerStyle, ColGold, ColInk, 3);
 
@@ -1938,9 +2364,10 @@ namespace LetThemEat.UI
             float bx = (w - boxW) * 0.5f;
             float by = (h - boxH) * 0.5f;
 
-            DrawChunkyBox(new Rect(bx, by, boxW, boxH), ColCream, 4f, 7f);
-            DrawRect(new Rect(bx + 4f, by + 4f, boxW - 8f, 12f), ColCyan);
-            DrawRect(new Rect(bx + 4f, by + 16f, boxW - 8f, 3f), ColInk);
+            Rect setR = new Rect(bx, by, boxW, boxH);
+            DrawChunkyBox(setR, ColCream, 4f, 6f);
+            DrawHalftoneStrip(new Rect(bx + 4f, by + 4f, boxW - 8f, 14f), ColCyan, 0.22f);
+            DrawCornerTapeAccents(setR, 20f, 0.85f);
 
             DrawOutlinedLabel(new Rect(bx, by + 24f, boxW, 40f), "SETTINGS", _headerStyle, ColGold, ColInk, 3);
 
@@ -2043,7 +2470,7 @@ namespace LetThemEat.UI
         }
 
         // =====================================================================
-        // 5. GAME OVER MODAL
+        // 5. GAME OVER MODAL (Wave C: Animated Mall Bucks Roll-Up + Final Loadout Strip)
         // =====================================================================
         private void DrawGameOver()
         {
@@ -2051,64 +2478,78 @@ namespace LetThemEat.UI
             DrawRect(new Rect(0, 0, w, h), ColOverDim);
 
             var s = _gm.Stats;
-            int mins = s != null ? Mathf.FloorToInt(s.ElapsedTime / 60f) : 0;
-            int secs = s != null ? Mathf.FloorToInt(s.ElapsedTime % 60f) : 0;
+            float totalTime = s != null ? Mathf.Max(s.TotalRunElapsedTime, s.ElapsedTime) : 0f;
+            int mins = Mathf.FloorToInt(totalTime / 60f);
+            int secs = Mathf.FloorToInt(totalTime % 60f);
             int kills = s != null ? s.Kills : 0;
             int level = s != null ? s.Level : 1;
-            int bucksEarned = s != null ? s.MallBucksEarned : 0;
+            int hjCount = s != null ? s.HackJobsForged : 0;
             bool isDaily = s != null && s.IsDailyShift;
 
-            float boxW = Mathf.Min(520f, w - 36f);
-            float boxH = isDaily ? 356f : 320f;
+            float boxW = Mathf.Min(640f, w - 32f);
+            float boxH = Mathf.Min(h - 24f, isDaily ? 516f : 486f);
             float bx = (w - boxW) * 0.5f;
             float by = (h - boxH) * 0.5f;
 
-            DrawChunkyBox(new Rect(bx, by, boxW, boxH), ColCream, 4f, 7f);
-            DrawRect(new Rect(bx + 4f, by + 4f, boxW - 8f, 12f), ColRed);
-            DrawRect(new Rect(bx + 4f, by + 16f, boxW - 8f, 3f), ColInk);
+            Rect cardR = new Rect(bx, by, boxW, boxH);
+            DrawChunkyBox(cardR, ColCream, 4f, 6f);
+            DrawHalftoneStrip(new Rect(bx + 4f, by + 4f, boxW - 8f, 14f), ColRed, 0.24f);
+            DrawCornerTapeAccents(cardR, 22f, 0.85f);
 
-            DrawOutlinedLabel(new Rect(bx, by + 24f, boxW, 50f), "OVERRUN!", _headerStyle, ColRed, ColInk, 3);
+            DrawOutlinedLabel(new Rect(bx, by + 22f, boxW, 44f), "OVERRUN!", _headerStyle, ColRed, ColInk, 3);
 
-            float tileY = by + 94f;
+            float curY = by + 70f;
+            float pad = 20f;
+            float innerW = boxW - pad * 2f;
+
             if (isDaily)
             {
-                float dw = Mathf.Min(380f, boxW - 44f);
-                Rect dr = new Rect(bx + (boxW - dw) * 0.5f, by + 78f, dw, 28f);
-                DrawChunkyBox(dr, _gm.LastRunWasDailyRecord ? ColGold : ColOrange, 3f, 3f);
-                string dTxt = _gm.LastRunWasDailyRecord
-                    ? $"NEW DAILY RECORD!  SCORE {_gm.LastDailyScore}  ({s.DailyShiftDate})"
-                    : $"DAILY SHIFT {s.DailyShiftDate}  \u2022  SCORE {_gm.LastDailyScore}";
-                DrawInkLabel(dr, dTxt, _microBadgeStyle, ColInk);
-                tileY = by + 118f;
+                float dw = Mathf.Min(440f, innerW);
+                Rect dr = new Rect(bx + (boxW - dw) * 0.5f, curY, dw, 24f);
+                DrawTiltedStamp(dr, -0.8f, _gm.LastRunWasDailyRecord ? ColGold : ColOrange,
+                    _gm.LastRunWasDailyRecord
+                        ? $"NEW DAILY RECORD!  SCORE {_gm.LastDailyScore}  ({s.DailyShiftDate})"
+                        : $"DAILY SHIFT {s.DailyShiftDate}  \u2022  SCORE {_gm.LastDailyScore}",
+                    _microBadgeStyle, ColInk, 2f, 2f);
+                curY += 30f;
             }
 
-            // 4 chunky stat tiles (Time, Kills, Level, Mall Bucks)
-            float pad = 22f;
+            // Compact 4 chunky stat tiles (Time, Kills, Level, HackJobs)
             float tileGap = 10f;
-            float tileW = (boxW - pad * 2f - tileGap * 3f) * 0.25f;
-            float tileH = 114f;
+            float tileW = (innerW - tileGap * 3f) * 0.25f;
+            float tileH = 74f;
+            DrawStatTile(new Rect(bx + pad, curY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap), curY, tileW, tileH), "KILLS", $"{kills}", ColRed);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, curY, tileW, tileH), "LEVEL", $"LV {level}", ColGreen);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, curY, tileW, tileH), "HACKJOBS", $"{hjCount}", ColOrange);
+            curY += tileH + 10f;
 
-            DrawStatTile(new Rect(bx + pad, tileY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap), tileY, tileW, tileH), "KILLS", $"{kills}", ColRed);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, tileY, tileW, tileH), "LEVEL", $"LV {level}", ColGreen);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, tileY, tileW, tileH), "BUCKS", $"+${bucksEarned}", ColBucks);
+            // Animated Mall Bucks Count-Up Roll-Up Ledger
+            float bucksH = 128f;
+            DrawRunBucksBreakdownPanel(new Rect(bx + pad, curY, innerW, bucksH), isVictory: false);
+            curY += bucksH + 10f;
+
+            // Visual Final Equipped Loadout Strip (2 Weapons + 4 Items + Top Pickups)
+            float btnH = 46f;
+            float btnY = by + boxH - btnH - 16f;
+            float loadoutH = Mathf.Clamp(btnY - curY - 10f, 84f, 118f);
+            DrawRunSummaryLoadoutStrip(new Rect(bx + pad, curY, innerW, loadoutH), s);
 
             // AGAIN! / LOBBY buttons
-            float btnW = (boxW - pad * 2f - 14f) * 0.5f;
-            float btnY = by + boxH - 72f;
-            if (DrawChunkyButton(new Rect(bx + pad, btnY, btnW, 48f), "AGAIN!", ColGold, ColInk, _btnBigStyle))
+            float btnW = (innerW - 14f) * 0.5f;
+            if (DrawChunkyButton(new Rect(bx + pad, btnY, btnW, btnH), "AGAIN!", ColGold, ColInk, _btnBigStyle, false, 4f, 6f))
             {
                 if (!isDaily) _gm.RerollMallSeed();
                 _gm.StartRun(_gm.SelectedCharacter);
             }
-            if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, 48f), "LOBBY", ColCreamWarm, ColInk, _btnBigStyle))
+            if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, btnH), "LOBBY", ColCreamWarm, ColInk, _btnBigStyle, false, 4f, 6f))
             {
                 _gm.ReturnToCharacterSelect();
             }
         }
 
         // =====================================================================
-        // 5B. VICTORY / SHIFT COMPLETE MODAL (Stage 4 Cleared — Spec 021 + Spec 025)
+        // 5B. VICTORY / SHIFT COMPLETE MODAL (Wave C: Animated Roll-Up + Final Loadout Strip)
         // =====================================================================
         private void DrawVictory()
         {
@@ -2120,74 +2561,253 @@ namespace LetThemEat.UI
             int mins = Mathf.FloorToInt(totalTime / 60f);
             int secs = Mathf.FloorToInt(totalTime % 60f);
             int kills = s != null ? s.Kills : 0;
-            int bucksEarned = s != null ? s.MallBucksEarned : 0;
+            int hjCount = s != null ? s.HackJobsForged : 0;
             int shiftTier = _gm.Meta != null ? _gm.Meta.SelectedShiftTier : 1;
             bool isDaily = s != null && s.IsDailyShift;
 
-            float boxW = Mathf.Min(560f, w - 36f);
-            float boxH = isDaily ? 402f : 368f;
+            float boxW = Mathf.Min(660f, w - 32f);
+            float boxH = Mathf.Min(h - 24f, isDaily ? 548f : 518f);
             float bx = (w - boxW) * 0.5f;
             float by = (h - boxH) * 0.5f;
 
-            DrawChunkyBox(new Rect(bx, by, boxW, boxH), ColCream, 4f, 8f);
-            DrawRect(new Rect(bx + 4f, by + 4f, boxW - 8f, 14f), ColGreen);
-            DrawRect(new Rect(bx + 4f, by + 18f, boxW - 8f, 3f), ColInk);
+            Rect cardR = new Rect(bx, by, boxW, boxH);
+            DrawChunkyBox(cardR, ColCream, 4f, 6f);
+            DrawHalftoneStrip(new Rect(bx + 4f, by + 4f, boxW - 8f, 14f), ColGreen, 0.24f);
+            DrawCornerTapeAccents(cardR, 22f, 0.85f);
 
-            DrawOutlinedLabel(new Rect(bx, by + 26f, boxW, 48f), "SHIFT COMPLETE!", _headerStyle, ColGold, ColInk, 3);
+            DrawOutlinedLabel(new Rect(bx, by + 22f, boxW, 44f), "SHIFT COMPLETE!", _headerStyle, ColGold, ColInk, 3);
 
-            // Shift Tier Unlock Celebration Pill
-            float tierW = Mathf.Min(400f, boxW - 44f);
-            Rect tierR = new Rect(bx + (boxW - tierW) * 0.5f, by + 80f, tierW, 30f);
-            DrawChunkyBox(tierR, _gm.UnlockedNewShiftTierThisRun ? ColGold : ColCyan, 3f, 3f);
+            float pad = 20f;
+            float innerW = boxW - pad * 2f;
+            float curY = by + 68f;
+
+            // Shift Tier Unlock Celebration Stamp
+            float tierW = Mathf.Min(460f, innerW);
+            Rect tierR = new Rect(bx + (boxW - tierW) * 0.5f, curY, tierW, 26f);
             string tierTxt = _gm.UnlockedNewShiftTierThisRun
                 ? $"SHIFT TIER {shiftTier} UNLOCKED!  +${_gm.VictoryPayoutBucks} BONUS"
                 : $"ALL 4 MALL BIOMES CLEARED  \u2022  SHIFT TIER {shiftTier}";
-            DrawInkLabel(tierR, tierTxt, _badgeStyle, ColInk);
+            DrawTiltedStamp(tierR, -0.8f, _gm.UnlockedNewShiftTierThisRun ? ColGold : ColCyan, tierTxt, _badgeStyle, ColInk, 3f, 3f);
+            curY += 32f;
 
-            float tileY = by + 126f;
             if (isDaily)
             {
-                Rect dr = new Rect(bx + (boxW - tierW) * 0.5f, by + 118f, tierW, 26f);
-                DrawChunkyBox(dr, _gm.LastRunWasDailyRecord ? ColGold : ColOrange, 3f, 2f);
+                Rect dr = new Rect(bx + (boxW - tierW) * 0.5f, curY, tierW, 24f);
+                DrawChunkyBox(dr, _gm.LastRunWasDailyRecord ? ColGold : ColOrange, 2f, 2f, 1f, false);
                 string dTxt = _gm.LastRunWasDailyRecord
                     ? $"NEW DAILY RECORD!  SCORE {_gm.LastDailyScore}  ({s.DailyShiftDate})"
                     : $"DAILY SHIFT {s.DailyShiftDate}  \u2022  SCORE {_gm.LastDailyScore}";
                 DrawInkLabel(dr, dTxt, _microBadgeStyle, ColInk);
-                tileY = by + 156f;
+                curY += 28f;
             }
 
-            // 4 chunky stat tiles (Total Time, Kills, Stages, Total Mall Bucks)
-            float pad = 22f;
+            // 4 chunky stat tiles (Total Time, Kills, Stages, HackJobs)
             float tileGap = 10f;
-            float tileW = (boxW - pad * 2f - tileGap * 3f) * 0.25f;
-            float tileH = 114f;
+            float tileW = (innerW - tileGap * 3f) * 0.25f;
+            float tileH = 74f;
+            DrawStatTile(new Rect(bx + pad, curY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap), curY, tileW, tileH), "KILLS", $"{kills}", ColRed);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, curY, tileW, tileH), "STAGES", "4/4", ColGreen);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, curY, tileW, tileH), "HACKJOBS", $"{hjCount}", ColOrange);
+            curY += tileH + 10f;
 
-            DrawStatTile(new Rect(bx + pad, tileY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap), tileY, tileW, tileH), "KILLS", $"{kills}", ColRed);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, tileY, tileW, tileH), "STAGES", "4/4", ColGreen);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, tileY, tileW, tileH), "BUCKS", $"+${bucksEarned}", ColBucks);
+            // Animated Mall Bucks Count-Up Roll-Up Ledger
+            float bucksH = 128f;
+            DrawRunBucksBreakdownPanel(new Rect(bx + pad, curY, innerW, bucksH), isVictory: true);
+            curY += bucksH + 10f;
+
+            // Visual Final Equipped Loadout Strip (2 Weapons + 4 Items + Top Pickups)
+            float btnH = 48f;
+            float btnY = by + boxH - btnH - 16f;
+            float loadoutH = Mathf.Clamp(btnY - curY - 10f, 84f, 118f);
+            DrawRunSummaryLoadoutStrip(new Rect(bx + pad, curY, innerW, loadoutH), s);
 
             // NEW RUN! / LOBBY buttons
-            float btnW = (boxW - pad * 2f - 14f) * 0.5f;
-            float btnY = by + boxH - 74f;
-            if (DrawChunkyButton(new Rect(bx + pad, btnY, btnW, 50f), "NEW RUN!", ColGreen, ColInk, _btnBigStyle))
+            float btnW = (innerW - 14f) * 0.5f;
+            if (DrawChunkyButton(new Rect(bx + pad, btnY, btnW, btnH), "NEW RUN!", ColGreen, ColInk, _btnBigStyle, false, 4f, 6f))
             {
                 if (!isDaily) _gm.RerollMallSeed();
                 _gm.StartRun(_gm.SelectedCharacter);
             }
-            if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, 50f), "LOBBY", ColGold, ColInk, _btnBigStyle))
+            if (DrawChunkyButton(new Rect(bx + pad + btnW + 14f, btnY, btnW, btnH), "LOBBY", ColGold, ColInk, _btnBigStyle, false, 4f, 6f))
             {
                 _gm.ReturnToCharacterSelect();
             }
         }
 
+        private void DrawRunBucksBreakdownPanel(Rect r, bool isVictory)
+        {
+            var bd = _gm.RunBucks;
+            var s = _gm.Stats;
+            int totalEarned = Mathf.Max(bd.TotalBucks, s != null ? s.MallBucksEarned : 0);
+
+            // Cubic ease-out count-up roll-up over 1.35s!
+            float rawT = Mathf.Clamp01(_runSummaryTimer / 1.35f);
+            float ease = 1f - Mathf.Pow(1f - rawT, 3f);
+
+            int showKills = Mathf.RoundToInt(bd.KillsBucks * ease);
+            int showBoss = Mathf.RoundToInt((bd.BossBountiesBucks + bd.StageBonusBucks) * ease);
+            int showDoors = Mathf.RoundToInt(bd.BreachedDoorsBucks * ease);
+            int showChal = Mathf.RoundToInt(bd.ChallengesBucks * ease);
+            int showTotal = Mathf.RoundToInt(totalEarned * ease);
+
+            DrawChunkyBox(r, ColSocket, 4f, 5f, 1f, false, true, new Color(1f, 0.85f, 0.25f, 0.06f));
+            DrawHalftoneStrip(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 22f), ColBucks, 0.20f);
+
+            string multNote = $"SHIFT TIER {Mathf.Max(1, bd.ShiftTier)} (\u00D7{Mathf.Max(1f, bd.ShiftTierMultiplier):0.0}x)";
+            if (bd.SecurityDeskMultiplier > 1.01f)
+            {
+                multNote += $" \u2022 DESK \u00D7{bd.SecurityDeskMultiplier:0.00}x";
+            }
+            DrawInkLabel(new Rect(r.x + 10f, r.y + 5f, r.width - 20f, 20f),
+                $"MALL BUCKS PAYOUT BREAKDOWN  \u2022  {multNote}", _microBadgeStyle, ColInk);
+
+            // Left side: 4 crisp breakdown rows (Kills, Boss Bounties, Breached Doors, Challenges)
+            float leftX = r.x + 12f;
+            float leftW = r.width * 0.60f;
+            float rowY = r.y + 32f;
+            const float rowH = 21f;
+
+            DrawBucksRow(new Rect(leftX, rowY, leftW, rowH),
+                $"KILLS BONUS ({(s != null ? s.Kills : 0)})", $"+${showKills}", ColCream);
+            DrawBucksRow(new Rect(leftX, rowY + rowH, leftW, rowH),
+                isVictory ? $"BOSSES & STAGE CLEAR ({bd.BossKillsCount})" : $"BOSS BOUNTIES ({bd.BossKillsCount})",
+                $"+${showBoss}", ColGold);
+            DrawBucksRow(new Rect(leftX, rowY + rowH * 2f, leftW, rowH),
+                $"BREACHED DOORS ({bd.BreachedDoorsCount}/4)", $"+${showDoors}", ColOrange);
+            DrawBucksRow(new Rect(leftX, rowY + rowH * 3f, leftW, rowH),
+                $"SHIFT CHALLENGES ({bd.CompletedChallengesCount})", $"+${showChal}", ColCyan);
+
+            // Right side: Highlighted animated Total Earned sticker with elastic pop on completion!
+            float totX = leftX + leftW + 12f;
+            float totW = Mathf.Max(120f, r.xMax - totX - 12f);
+            Rect totR = new Rect(totX, r.y + 36f, totW, r.height - 48f);
+
+            float finishPop = rawT >= 0.99f
+                ? 1f + Mathf.Exp(-Mathf.Max(0f, _runSummaryTimer - 1.35f) * 6f) * Mathf.Sin(Mathf.Max(0f, _runSummaryTimer - 1.35f) * 24f) * 0.14f
+                : 1f;
+            Matrix4x4 prevTotMat = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-1.5f, totR.center);
+            GUIUtility.ScaleAroundPivot(new Vector2(finishPop, finishPop), totR.center);
+            DrawChunkyFramedBox(totR, ColBucks, ColGold, 3f, 3f, 4f);
+            DrawHalftoneOverlay(new Rect(totR.x + 6f, totR.y + 6f, totR.width - 12f, totR.height - 12f),
+                new Color(0.078f, 0.071f, 0.114f, 0.14f), 24f);
+            DrawInkLabel(new Rect(totR.x + 6f, totR.y + 8f, totR.width - 12f, 16f), "TOTAL EARNED", _barSmallStyle, ColInk);
+            DrawOutlinedLabel(new Rect(totR.x + 4f, totR.y + 24f, totR.width - 8f, totR.height - 30f),
+                $"\uD83D\uDCB5 +${showTotal}", _statValStyle, ColCream, ColInk, 2);
+            GUI.matrix = prevTotMat;
+        }
+
+        private void DrawBucksRow(Rect r, string label, string value, Color valCol)
+        {
+            DrawInkLabel(new Rect(r.x, r.y, r.width * 0.68f, r.height), label, _microBadgeStyle, ColCream);
+            DrawInkLabel(new Rect(r.x + r.width * 0.68f, r.y, r.width * 0.32f, r.height), value, _badgeStyle, valCol);
+        }
+
+        private void DrawRunSummaryLoadoutStrip(Rect r, RunStats s)
+        {
+            DrawChunkyBox(r, ColCreamWarm, 3f, 4f, 1f, true, true, new Color(0.078f, 0.071f, 0.114f, 0.07f));
+            DrawInkLabel(new Rect(r.x + 10f, r.y + 4f, r.width - 20f, 16f),
+                "FINAL EQUIPPED LOADOUT  (2 WEAPONS  \u2022  4 ITEMS  \u2022  TOP PICKUPS)", _barSmallStyle, ColInk);
+
+            if (s == null) return;
+
+            float slotY = r.y + 24f;
+            float slotSz = Mathf.Clamp(r.height - 34f, 42f, 56f);
+            float curX = r.x + 12f;
+
+            // 2 Weapons
+            for (int i = 0; i < RunStats.MaxWeaponSlots; i++)
+            {
+                Rect wr = new Rect(curX, slotY, slotSz, slotSz);
+                if (i < s.Weapons.Count)
+                {
+                    var eq = s.Weapons[i];
+                    Rarity dispRar = _gm.GetWeaponDisplayRarity(eq.Data.id);
+                    Color frameCol = eq.IsHackJob
+                        ? ColOrange
+                        : (dispRar >= Rarity.Good ? RarityColors.GetColor(dispRar) : eq.ActiveColor);
+                    DrawRarityGlowAndSparks(wr, dispRar, eq.IsHackJob, i * 1.2f);
+                    DrawChunkyFramedBox(wr, ColSocket, frameCol, 3f, 3f, 3f);
+                    GUI.DrawTexture(new Rect(wr.x + 6f, wr.y + 6f, wr.width - 12f, wr.height - 12f),
+                        IconGenerator.GetWeaponIcon(eq.Data.id, eq.IsHackJob));
+                    Rect lvR = new Rect(wr.xMax - 28f, wr.yMax - 15f, 26f, 13f);
+                    DrawChunkyBox(lvR, eq.IsHackJob ? ColGold : ColCream, 2f, 0f, 1f, false);
+                    DrawInkLabel(lvR, $"L{eq.Level}", _barSmallStyle, ColInk);
+                }
+                else
+                {
+                    DrawEmptySocket(wr);
+                }
+                curX += slotSz + 7f;
+            }
+
+            // Divider pip
+            DrawRect(new Rect(curX + 1f, slotY + 6f, 3f, slotSz - 12f), WithAlpha(ColInk, 0.35f));
+            curX += 10f;
+
+            // 4 Items
+            float itemSz = Mathf.Max(38f, slotSz - 4f);
+            float itemY = slotY + (slotSz - itemSz) * 0.5f;
+            for (int i = 0; i < RunStats.MaxItemSlots; i++)
+            {
+                Rect ir = new Rect(curX, itemY, itemSz, itemSz);
+                if (i < s.EquippedItems.Count)
+                {
+                    var eq = s.EquippedItems[i];
+                    Rarity dispRar = _gm.GetItemDisplayRarity(eq.Data.id, eq.Data.rarity);
+                    Color frameCol = eq.IsHackJob ? ColOrange : RarityColors.GetColor(dispRar);
+                    DrawRarityGlowAndSparks(ir, dispRar, eq.IsHackJob, 2.2f + i * 0.9f);
+                    DrawChunkyFramedBox(ir, ColSocket, frameCol, 3f, 3f, 3f);
+                    GUI.DrawTexture(new Rect(ir.x + 5f, ir.y + 5f, ir.width - 10f, ir.height - 10f),
+                        IconGenerator.GetItemIcon(eq.Data.id));
+                    Rect lvR = new Rect(ir.xMax - 26f, ir.yMax - 14f, 24f, 12f);
+                    DrawChunkyBox(lvR, eq.IsHackJob ? ColGold : ColCream, 2f, 0f, 1f, false);
+                    DrawInkLabel(lvR, $"L{eq.Level}", _barSmallStyle, ColInk);
+                }
+                else
+                {
+                    DrawEmptySocket(ir);
+                }
+                curX += itemSz + 6f;
+            }
+
+            // Top Pickups (sorted by highest stack count, up to 6 chips on the right)
+            float remW = r.xMax - curX - 10f;
+            if (remW >= 54f && s.PickupOrder != null && s.PickupOrder.Count > 0)
+            {
+                DrawRect(new Rect(curX, slotY + 6f, 3f, slotSz - 12f), WithAlpha(ColInk, 0.35f));
+                curX += 9f;
+                remW = r.xMax - curX - 8f;
+
+                var topPickups = new List<PickupId>(s.PickupOrder);
+                topPickups.Sort((a, b) => s.GetPickupStacks(b).CompareTo(s.GetPickupStacks(a)));
+
+                const float chipW = 48f;
+                const float chipH = 24f;
+                const float chipGap = 5f;
+                int cols = Mathf.Max(1, Mathf.FloorToInt((remW + chipGap) / (chipW + chipGap)));
+                int maxShow = Mathf.Min(topPickups.Count, cols * 2);
+                for (int i = 0; i < maxShow; i++)
+                {
+                    PickupId pid = topPickups[i];
+                    int st = s.GetPickupStacks(pid);
+                    int col = i % cols;
+                    int row = i / cols;
+                    Rect cr = new Rect(curX + col * (chipW + chipGap), slotY + row * (chipH + 4f), chipW, chipH);
+                    DrawChunkyBox(cr, ColCream, 2f, 2f, 1f, false);
+                    GUI.DrawTexture(new Rect(cr.x + 3f, cr.y + 3f, 18f, 18f), IconGenerator.GetPickupIcon(pid));
+                    DrawInkLabel(new Rect(cr.x + 22f, cr.y + 3f, 24f, 18f), $"\u00D7{st}", _barSmallStyle, ColInk);
+                }
+            }
+        }
+
         private void DrawStatTile(Rect r, string label, string value, Color accent)
         {
-            DrawChunkyBox(r, ColSocket, 4f, 4f, 1f, false);
-            DrawRect(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 24f), accent);
-            DrawRect(new Rect(r.x + 4f, r.y + 28f, r.width - 8f, 3f), ColInk);
-            DrawInkLabel(new Rect(r.x + 4f, r.y + 5f, r.width - 8f, 22f), label, _microBadgeStyle, ColInk);
-            DrawOutlinedLabel(new Rect(r.x + 4f, r.y + 38f, r.width - 8f, r.height - 46f), value, _statValStyle, ColCream, ColInk, 2);
+            DrawChunkyBox(r, ColSocket, 4f, 5f, 1f, false);
+            DrawHalftoneStrip(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 20f), accent, 0.22f);
+            DrawInkLabel(new Rect(r.x + 4f, r.y + 4f, r.width - 8f, 20f), label, _microBadgeStyle, ColInk);
+            DrawOutlinedLabel(new Rect(r.x + 4f, r.y + 28f, r.width - 8f, r.height - 34f), value, _statValStyle, ColCream, ColInk, 2);
         }
 
         // =====================================================================
@@ -2231,6 +2851,12 @@ namespace LetThemEat.UI
 
         private Texture2D ResolveDraftIcon(DraftChoice c)
         {
+            if (c.Kind == DraftCardKind.HackJobEvolution)
+            {
+                return c.HasItemIcon
+                    ? IconGenerator.GetItemIcon(c.ItemId)
+                    : IconGenerator.GetWeaponIcon(c.WeaponId, true);
+            }
             if (c.HasItemIcon)
                 return IconGenerator.GetItemIcon(c.ItemId);
             if (c.Kind == DraftCardKind.NewWeapon || c.Kind == DraftCardKind.UpgradeWeapon)
@@ -2311,18 +2937,18 @@ namespace LetThemEat.UI
         }
 
         // =====================================================================
-        // 7. CRISP COMIC-ARCADE IMGUI DRAWING PRIMITIVES
+        // 7. CRISP HAND-INKED COMIC-ARCADE IMGUI DRAWING PRIMITIVES (WAVE C)
         // =====================================================================
-        private void DrawChunkyBox(Rect r, Color fill, float borderWidth = 4f, float shadowY = 5f,
-            float alpha = 1f, bool innerHighlight = true)
+        private void DrawChunkyBox(Rect r, Color fill, float borderWidth = 4f, float shadowY = 6f,
+            float alpha = 1f, bool innerHighlight = true, bool withHalftone = false, Color? halftoneColor = null)
         {
-            // Hard offset comic drop-shadow
+            // Hard offset comic drop-shadow (6px deep solid #14121d!)
             if (shadowY > 0.1f)
             {
                 DrawRect(new Rect(r.x, r.y + shadowY, r.width, r.height), WithAlpha(ColInk, alpha));
             }
 
-            // Solid thick #14121d ink outline
+            // Solid thick #14121d outer ink outline
             DrawRect(r, WithAlpha(ColInk, alpha));
 
             // Inner flat saturated fill
@@ -2330,16 +2956,26 @@ namespace LetThemEat.UI
                 Mathf.Max(0f, r.width - borderWidth * 2f), Mathf.Max(0f, r.height - borderWidth * 2f));
             DrawRect(inner, WithAlpha(fill, alpha));
 
-            // 2px cartoon inner glossy top rim + subtle bottom bevel
+            if (withHalftone && inner.width >= 8f && inner.height >= 8f)
+            {
+                Color htCol = halftoneColor ?? new Color(0.078f, 0.071f, 0.114f, 0.14f * alpha);
+                DrawHalftoneOverlay(inner, htCol, 28f);
+            }
+
+            // Double-ringed 2px crisp white inner highlight rim + subtle bottom bevel
             if (innerHighlight && inner.height >= 6f && inner.width >= 6f)
             {
-                DrawRect(new Rect(inner.x, inner.y, inner.width, 2f), new Color(1f, 1f, 1f, 0.32f * alpha));
-                DrawRect(new Rect(inner.x, inner.yMax - 2f, inner.width, 2f), new Color(0f, 0f, 0f, 0.14f * alpha));
+                Color rimBright = new Color(1f, 1f, 1f, 0.46f * alpha);
+                Color rimSoft = new Color(1f, 1f, 1f, 0.24f * alpha);
+                DrawRect(new Rect(inner.x, inner.y, inner.width, 2f), rimBright);
+                DrawRect(new Rect(inner.x, inner.y, 2f, inner.height), rimSoft);
+                DrawRect(new Rect(inner.xMax - 2f, inner.y, 2f, inner.height), rimSoft);
+                DrawRect(new Rect(inner.x, inner.yMax - 2f, inner.width, 2f), new Color(0f, 0f, 0f, 0.15f * alpha));
             }
         }
 
         private void DrawChunkyFramedBox(Rect r, Color fill, Color frameColor,
-            float inkWidth = 4f, float frameWidth = 3f, float shadowY = 5f, float alpha = 1f)
+            float inkWidth = 4f, float frameWidth = 3f, float shadowY = 6f, float alpha = 1f)
         {
             if (shadowY > 0.1f)
             {
@@ -2354,20 +2990,22 @@ namespace LetThemEat.UI
                 Mathf.Max(0f, r.width - inkWidth * 2f), Mathf.Max(0f, r.height - inkWidth * 2f));
             DrawRect(frameR, WithAlpha(frameColor, alpha));
 
+            // Crisp 2px white inner highlight rim on the accent frame
+            if (frameR.height >= 6f && frameR.width >= 6f)
+            {
+                DrawRect(new Rect(frameR.x, frameR.y, frameR.width, 2f), new Color(1f, 1f, 1f, 0.48f * alpha));
+                DrawRect(new Rect(frameR.x, frameR.y, 2f, frameR.height), new Color(1f, 1f, 1f, 0.26f * alpha));
+            }
+
             // Inner core fill
             Rect inner = new Rect(frameR.x + frameWidth, frameR.y + frameWidth,
                 Mathf.Max(0f, frameR.width - frameWidth * 2f), Mathf.Max(0f, frameR.height - frameWidth * 2f));
             DrawRect(inner, WithAlpha(fill, alpha));
-
-            // Subtle glossy top highlight on frame
-            if (frameR.height >= 6f && frameR.width >= 6f)
-            {
-                DrawRect(new Rect(frameR.x, frameR.y, frameR.width, 2f), new Color(1f, 1f, 1f, 0.34f * alpha));
-            }
         }
 
         private void DrawChunkyBar(Rect r, float pct, Color fill, string label = null,
-            GUIStyle labelStyle = null, Color? trackColor = null, float borderWidth = 4f, float shadowY = 5f)
+            GUIStyle labelStyle = null, Color? trackColor = null, float borderWidth = 4f, float shadowY = 6f,
+            float ghostPct = -1f, bool halftoneFill = false, bool animatedSheen = false, float flashAlpha = 0f)
         {
             // Hard offset shadow
             if (shadowY > 0.1f)
@@ -2383,24 +3021,179 @@ namespace LetThemEat.UI
                 Mathf.Max(0f, r.width - borderWidth * 2f), Mathf.Max(0f, r.height - borderWidth * 2f));
             DrawRect(inner, trackColor ?? ColSocket);
 
-            // Clamped bar fill + glossy comic highlight strip + bottom shade
+            // Double-ringed crisp 2px inner white rim around track
+            if (inner.width >= 6f && inner.height >= 6f)
+            {
+                DrawRect(new Rect(inner.x, inner.y, inner.width, 2f), new Color(1f, 1f, 1f, 0.22f));
+                DrawRect(new Rect(inner.x, inner.y, 2f, inner.height), new Color(1f, 1f, 1f, 0.16f));
+            }
+
+            // Smooth trailing white-gold damage-drain ghost bar behind active fill!
             float clamped = Mathf.Clamp01(pct);
+            if (ghostPct > clamped + 0.004f && inner.height > 0.5f)
+            {
+                float ghostW = inner.width * Mathf.Clamp01(ghostPct);
+                Rect ghostR = new Rect(inner.x, inner.y, ghostW, inner.height);
+                DrawRect(ghostR, ColGhostGold);
+                DrawRect(new Rect(ghostR.x, ghostR.y, ghostR.width, Mathf.Max(2f, inner.height * 0.30f)),
+                    new Color(1f, 1f, 1f, 0.55f));
+            }
+
+            // Clamped bar fill + optional crimson halftone overlay + glossy comic sheen + golden flash
             float fillW = inner.width * clamped;
             if (fillW > 0.5f && inner.height > 0.5f)
             {
                 Rect fillR = new Rect(inner.x, inner.y, fillW, inner.height);
                 DrawRect(fillR, fill);
 
-                float shineH = Mathf.Max(2f, inner.height * 0.32f);
-                DrawRect(new Rect(fillR.x, fillR.y, fillR.width, shineH), new Color(1f, 1f, 1f, 0.34f));
+                if (halftoneFill)
+                {
+                    DrawHalftoneOverlay(fillR, new Color(0.28f, 0.02f, 0.06f, 0.36f), 20f);
+                }
 
-                float shadeH = Mathf.Max(2f, inner.height * 0.20f);
-                DrawRect(new Rect(fillR.x, fillR.yMax - shadeH, fillR.width, shadeH), new Color(0f, 0f, 0f, 0.18f));
+                float shineH = Mathf.Max(2f, inner.height * 0.34f);
+                DrawRect(new Rect(fillR.x, fillR.y, fillR.width, shineH), new Color(1f, 1f, 1f, 0.42f));
+
+                if (animatedSheen && fillR.width > 18f)
+                {
+                    float cycle = (Time.unscaledTime * 0.65f) % 1.6f;
+                    if (cycle < 1.0f)
+                    {
+                        float sheenW = Mathf.Min(26f, fillR.width * 0.30f);
+                        float sheenX = fillR.x + (fillR.width - sheenW) * cycle;
+                        DrawRect(new Rect(sheenX, fillR.y, sheenW, fillR.height), new Color(1f, 1f, 1f, 0.24f));
+                        DrawRect(new Rect(sheenX + sheenW * 0.25f, fillR.y, sheenW * 0.35f, fillR.height), new Color(1f, 1f, 1f, 0.30f));
+                    }
+                }
+
+                float shadeH = Mathf.Max(2f, inner.height * 0.22f);
+                DrawRect(new Rect(fillR.x, fillR.yMax - shadeH, fillR.width, shadeH), new Color(0f, 0f, 0f, 0.20f));
+            }
+
+            // Electric golden XP shimmer flash on coin pickup!
+            if (flashAlpha > 0.01f && inner.width > 1f && inner.height > 1f)
+            {
+                DrawRect(inner, WithAlpha(ColGold, flashAlpha * 0.52f));
+                DrawRect(new Rect(inner.x, inner.y, inner.width, Mathf.Max(2f, inner.height * 0.35f)),
+                    new Color(1f, 1f, 1f, flashAlpha * 0.65f));
             }
 
             if (!string.IsNullOrEmpty(label))
             {
                 DrawOutlinedLabel(r, label, labelStyle ?? _barLabelStyle, Color.white, ColInk, 2);
+            }
+        }
+
+        private void DrawHalftoneOverlay(Rect r, Color tint, float tileSize = 28f)
+        {
+            if (r.width <= 0.5f || r.height <= 0.5f) return;
+            Texture2D ht = IconGenerator.GetHalftoneTexture();
+            if (ht == null) return;
+            Color prev = GUI.color;
+            GUI.color = tint;
+            GUI.DrawTextureWithTexCoords(r, ht, new Rect(0f, 0f, r.width / tileSize, r.height / tileSize));
+            GUI.color = prev;
+        }
+
+        private void DrawHalftoneStrip(Rect r, Color baseColor, float dotAlpha = 0.20f)
+        {
+            DrawRect(r, baseColor);
+            DrawHalftoneOverlay(r, new Color(0.078f, 0.071f, 0.114f, dotAlpha), 22f);
+            DrawRect(new Rect(r.x, r.y, r.width, 2f), new Color(1f, 1f, 1f, 0.40f));
+            DrawRect(new Rect(r.x, r.yMax, r.width, 3f), ColInk);
+        }
+
+        private void DrawCornerTapeAccents(Rect r, float size = 20f, float alpha = 0.85f)
+        {
+            Texture2D tape = IconGenerator.GetCornerTapeTexture();
+            if (tape == null) return;
+            Color prev = GUI.color;
+            GUI.color = new Color(1f, 1f, 1f, alpha);
+            // Top-left tape strip
+            GUI.DrawTexture(new Rect(r.x - size * 0.22f, r.y - size * 0.22f, size, size), tape);
+            // Top-right mirrored tape strip
+            Matrix4x4 prevMat = GUI.matrix;
+            Vector2 trCenter = new Vector2(r.xMax - size * 0.28f, r.y + size * 0.28f);
+            GUIUtility.RotateAroundPivot(90f, trCenter);
+            GUI.DrawTexture(new Rect(trCenter.x - size * 0.5f, trCenter.y - size * 0.5f, size, size), tape);
+            GUI.matrix = prevMat;
+            GUI.color = prev;
+        }
+
+        private void DrawTiltedStamp(Rect r, float angleDeg, Color fill, string text, GUIStyle style,
+            Color textColor, float borderWidth = 3f, float shadowY = 3f)
+        {
+            Matrix4x4 prev = GUI.matrix;
+            GUIUtility.RotateAroundPivot(angleDeg, r.center);
+            DrawChunkyBox(r, fill, borderWidth, shadowY, 1f, true, true, new Color(0.078f, 0.071f, 0.114f, 0.12f));
+            DrawInkLabel(r, text, style, textColor);
+            GUI.matrix = prev;
+        }
+
+        private void DrawRarityGlowAndSparks(Rect r, Rarity rarity, bool isHackJob, float phaseOffset)
+        {
+            if (!isHackJob && rarity < Rarity.Nice) return;
+
+            float t = Time.unscaledTime;
+            float pulse = 0.55f + 0.45f * Mathf.Sin(t * 5.2f + phaseOffset);
+            Color glowCol = isHackJob
+                ? Color.Lerp(ColOrange, ColGold, pulse)
+                : (rarity >= Rarity.OhWow ? ColOrange : ColPurple);
+
+            // Outer glowing comic halo behind frame
+            float pad = isHackJob ? 4.5f : 3.5f;
+            DrawRect(new Rect(r.x - pad, r.y - pad, r.width + pad * 2f, r.height + pad * 2f),
+                WithAlpha(glowCol, 0.30f + pulse * 0.34f));
+
+            // 4-corner comic glow star bursts for Purple (Nice), Orange (Oh wow.), and HackJobs!
+            float burstSz = (isHackJob ? 9f : 7f) + pulse * 2.5f;
+            Vector2[] corners =
+            {
+                new Vector2(r.x, r.y),
+                new Vector2(r.xMax, r.y),
+                new Vector2(r.x, r.yMax),
+                new Vector2(r.xMax, r.yMax)
+            };
+            for (int c = 0; c < 4; c++)
+            {
+                float cPulse = 0.6f + 0.4f * Mathf.Sin(t * 6.5f + phaseOffset + c * 1.57f);
+                float sz = burstSz * cPulse;
+                DrawRect(new Rect(corners[c].x - sz * 0.5f, corners[c].y - 1.5f, sz, 3f), WithAlpha(glowCol, 0.90f));
+                DrawRect(new Rect(corners[c].x - 1.5f, corners[c].y - sz * 0.5f, 3f, sz), WithAlpha(glowCol, 0.90f));
+                DrawRect(new Rect(corners[c].x - 1.5f, corners[c].y - 1.5f, 3f, 3f), Color.white);
+            }
+
+            // Animated orbiting golden sparks around forged HackJob perimeter!
+            if (isHackJob)
+            {
+                float perim = (r.width + r.height) * 2f;
+                for (int s = 0; s < 4; s++)
+                {
+                    float u = ((t * 0.55f + phaseOffset * 0.25f + s * 0.25f) % 1f) * perim;
+                    float px, py;
+                    if (u < r.width)
+                    {
+                        px = r.x + u;
+                        py = r.y;
+                    }
+                    else if (u < r.width + r.height)
+                    {
+                        px = r.xMax;
+                        py = r.y + (u - r.width);
+                    }
+                    else if (u < r.width * 2f + r.height)
+                    {
+                        px = r.xMax - (u - r.width - r.height);
+                        py = r.yMax;
+                    }
+                    else
+                    {
+                        px = r.x;
+                        py = r.yMax - (u - r.width * 2f - r.height);
+                    }
+                    DrawRect(new Rect(px - 3.5f, py - 3.5f, 7f, 7f), ColInk);
+                    DrawRect(new Rect(px - 2.2f, py - 2.2f, 4.4f, 4.4f), (s % 2 == 0) ? ColGold : Color.white);
+                }
             }
         }
 
@@ -2418,7 +3211,7 @@ namespace LetThemEat.UI
             Color curFill = hover ? Color.Lerp(fill, Color.white, 0.14f) : fill;
 
             Rect drawR = new Rect(r.x, r.y + pressOffset, r.width, r.height);
-            DrawChunkyBox(drawR, curFill, borderWidth, curShadow);
+            DrawChunkyBox(drawR, curFill, borderWidth, curShadow, 1f, true, hover, new Color(1f, 1f, 1f, 0.16f));
 
             GUIStyle st = style ?? _btnStyle;
             if (outlinedText)
@@ -2432,7 +3225,7 @@ namespace LetThemEat.UI
         }
 
         private bool DrawChunkyButton(Rect r, string text, Color fill, Color textColor,
-            GUIStyle style = null, bool outlinedText = false, float borderWidth = 4f, float shadowY = 5f)
+            GUIStyle style = null, bool outlinedText = false, float borderWidth = 4f, float shadowY = 6f)
         {
             bool hover = Event.current != null && r.Contains(Event.current.mousePosition);
             bool pressed = hover && IsPrimaryPointerHeld();

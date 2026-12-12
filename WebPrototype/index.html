@@ -292,66 +292,141 @@
       .lg\:text-7xl { font-size: 4.5rem; line-height: 1; }
     }
 
-    /* Chunky comic-arcade containers & stickers */
+    /* Hand-inked Zombieville 3D × Minigore × Castle Crashers comic-arcade containers & stickers */
     .comic-box {
       border: 4px solid #14121d;
-      box-shadow: 0 5px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.42), 0 6px 0 #14121d;
     }
     .comic-box-lg {
       border: 4px solid #14121d;
-      box-shadow: 0 7px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.44), 0 7px 0 #14121d;
     }
     .comic-pill {
       border: 4px solid #14121d;
-      box-shadow: 0 5px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.40), 0 5px 0 #14121d;
       border-radius: 9999px;
     }
     .comic-card {
       border: 4px solid #14121d;
-      box-shadow: 0 6px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), 0 6px 0 #14121d;
       transition: transform 0.1s ease, box-shadow 0.1s ease;
     }
     .comic-card:hover {
-      transform: translateY(-3px);
-      box-shadow: 0 9px 0 #14121d;
+      transform: translateY(-3px) rotate(-0.4deg);
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.55), 0 9px 0 #14121d;
     }
     .comic-card:active {
       transform: translateY(3px);
-      box-shadow: 0 3px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.35), 0 3px 0 #14121d;
     }
     .comic-btn {
       border: 4px solid #14121d;
-      box-shadow: 0 5px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.38), 0 5px 0 #14121d;
       transition: transform 0.08s ease, box-shadow 0.08s ease;
     }
     .comic-btn:hover {
       transform: translateY(-2px);
-      box-shadow: 0 7px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.50), 0 7px 0 #14121d;
     }
     .comic-btn:active {
       transform: translateY(3px);
-      box-shadow: 0 2px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.28), 0 2px 0 #14121d;
     }
     .comic-slot {
       border: 4px solid #14121d;
-      box-shadow: 0 4px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), 0 4px 0 #14121d;
     }
     .comic-socket {
       background: #221f33;
       border: 4px solid #14121d;
       box-shadow: inset 0 3px 0 rgba(0, 0, 0, 0.48), 0 4px 0 #14121d;
     }
+    .comic-paper-card {
+      position: relative;
+      background-color: #fff6dc;
+      background-image: radial-gradient(rgba(20, 18, 29, 0.055) 1px, transparent 1px);
+      background-size: 9px 9px;
+    }
+
+    /* Signature comic halftone dot patterns (100% offline CSS) */
+    .comic-halftone {
+      background-image: radial-gradient(rgba(20, 18, 29, 0.16) 1.35px, transparent 1.45px);
+      background-size: 7px 7px;
+    }
+    .comic-halftone-light {
+      background-image: radial-gradient(rgba(255, 255, 255, 0.24) 1.25px, transparent 1.35px);
+      background-size: 7px 7px;
+    }
+    .comic-halftone-gold {
+      background-color: #ffe885;
+      background-image: radial-gradient(rgba(217, 119, 6, 0.22) 1.4px, transparent 1.5px);
+      background-size: 7px 7px;
+    }
+    .comic-halftone-crimson {
+      background-color: #ff4757;
+      background-image:
+        radial-gradient(rgba(127, 29, 29, 0.34) 1.5px, transparent 1.6px),
+        linear-gradient(180deg, #ff5e6c 0%, #e11d48 100%);
+      background-size: 7px 7px, 100% 100%;
+    }
+    .comic-halftone-stripe {
+      background-image:
+        repeating-linear-gradient(-45deg, rgba(20, 18, 29, 0.22) 0 10px, transparent 10px 20px),
+        radial-gradient(rgba(255, 255, 255, 0.25) 1.4px, transparent 1.5px);
+      background-size: auto, 8px 8px;
+    }
+
+    /* Slightly tilted hand-placed sticker badges & ribbons */
+    .sticker-tilt-l { transform: rotate(-1.6deg); }
+    .sticker-tilt-r { transform: rotate(1.3deg); }
+    .sticker-tilt-badge { transform: rotate(-2.2deg); }
+    .sticker-tilt-stamp { transform: rotate(2.6deg); }
+
+    /* Corner rivets & tape SVG overlay container */
+    .comic-rivets-overlay {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      z-index: 2;
+    }
+
+    /* Animated Vitals: HP Bar, Trailing Damage Ghost Bar, Heartbeat Pulse, Glossy Diagonal Shine, XP Flash */
     .comic-bar {
       border: 4px solid #14121d;
-      box-shadow: 0 5px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.22), 0 5px 0 #14121d;
       background: #221f33;
       position: relative;
       overflow: hidden;
     }
+    .comic-bar-ghost {
+      position: absolute;
+      top: 0;
+      left: 0;
+      bottom: 0;
+      z-index: 1;
+      background: linear-gradient(90deg, #fff6dc 0%, #ffe066 55%, #ffcf33 100%);
+      border-right: 2px solid rgba(255, 255, 255, 0.85);
+      pointer-events: none;
+    }
     .comic-bar-fill {
       position: relative;
+      z-index: 2;
       height: 100%;
-      transition: width 0.09s ease-out;
+      overflow: hidden;
+      transition: width 0.08s ease-out;
+    }
+    .comic-bar-fill::before {
+      content: "";
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(112deg, transparent 22%, rgba(255, 255, 255, 0.34) 45%, rgba(255, 255, 255, 0.08) 54%, transparent 72%);
+      background-size: 220% 100%;
+      animation: barDiagSheen 2.6s linear infinite;
+      pointer-events: none;
+    }
+    @keyframes barDiagSheen {
+      0%   { background-position: 180% 0; }
+      100% { background-position: -140% 0; }
     }
     .comic-bar-fill::after {
       content: "";
@@ -361,11 +436,214 @@
       right: 5px;
       height: 36%;
       border-radius: 9999px;
-      background: rgba(255, 255, 255, 0.36);
+      background: rgba(255, 255, 255, 0.38);
       pointer-events: none;
     }
+    .hp-low-pulse {
+      animation: hpHeartbeat 0.72s ease-in-out infinite;
+    }
+    @keyframes hpHeartbeat {
+      0%, 100% {
+        transform: scale(1);
+        box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.25), 0 5px 0 #14121d, 0 0 0 0 rgba(255, 71, 87, 0.0);
+      }
+      22% {
+        transform: scale(1.035);
+        box-shadow: inset 0 0 0 2px rgba(255, 224, 102, 0.7), 0 5px 0 #14121d, 0 0 14px 3px rgba(255, 71, 87, 0.72);
+      }
+      42% {
+        transform: scale(1.0);
+      }
+      62% {
+        transform: scale(1.022);
+        box-shadow: inset 0 0 0 2px rgba(255, 224, 102, 0.5), 0 5px 0 #14121d, 0 0 10px 2px rgba(255, 71, 87, 0.50);
+      }
+    }
+    .xp-coin-flash {
+      animation: xpElectricFlash 0.28s ease-out;
+    }
+    @keyframes xpElectricFlash {
+      0%   { filter: brightness(1.9) saturate(1.5); box-shadow: 0 0 14px #ffcf33; }
+      100% { filter: brightness(1) saturate(1); box-shadow: none; }
+    }
+    .lv-badge-pop {
+      animation: lvElasticPop 0.44s cubic-bezier(.16, 1.45, .3, 1);
+    }
+    @keyframes lvElasticPop {
+      0%   { transform: rotate(-2deg) scale(1); }
+      35%  { transform: rotate(-8deg) scale(1.42); background-color: #fff6dc; }
+      70%  { transform: rotate(3deg) scale(0.92); }
+      100% { transform: rotate(-2deg) scale(1); }
+    }
+
+    /* Loadout Dock Rarity Bursts & Forged HackJob Animated Golden Spark Border */
+    .slot-rarity-nice {
+      box-shadow: inset 0 0 0 3px #a855f7, 0 4px 0 #14121d, 0 0 12px rgba(168, 85, 247, 0.65) !important;
+    }
+    .slot-rarity-ohwow {
+      box-shadow: inset 0 0 0 3px #ff7f24, 0 4px 0 #14121d, 0 0 14px rgba(255, 127, 36, 0.78) !important;
+    }
+    .slot-hackjob-spark {
+      animation: hackjobSparkBorder 1.1s ease-in-out infinite alternate;
+    }
+    @keyframes hackjobSparkBorder {
+      0% {
+        box-shadow: inset 0 0 0 3px #ffcf33, 0 4px 0 #14121d, 0 0 8px rgba(255, 207, 51, 0.72);
+      }
+      100% {
+        box-shadow: inset 0 0 0 3px #fff6dc, 0 4px 0 #14121d, 0 0 16px rgba(255, 165, 2, 0.95);
+      }
+    }
+    .rarity-corner-burst {
+      position: absolute;
+      top: -6px;
+      left: -6px;
+      width: 18px;
+      height: 18px;
+      pointer-events: none;
+      z-index: 4;
+      animation: burstTwinkle 1.4s ease-in-out infinite alternate;
+    }
+    @keyframes burstTwinkle {
+      0%   { transform: scale(0.88) rotate(-8deg); }
+      100% { transform: scale(1.16) rotate(10deg); }
+    }
+
+    /* Juicy Ceremony 1: HackJob Forge Starburst Banner */
+    .hackjob-ceremony-ribbon {
+      border: 5px solid #14121d;
+      box-shadow: inset 0 0 0 2.5px rgba(255, 255, 255, 0.55), 0 9px 0 #14121d;
+      animation: hackjobStarburstIn 0.24s cubic-bezier(.16, 1.38, .3, 1) forwards;
+    }
+    @keyframes hackjobStarburstIn {
+      0%   { transform: translateY(-22px) scale(0.68) rotate(-5deg); opacity: 0; }
+      55%  { transform: translateY(3px) scale(1.05) rotate(-1.2deg); opacity: 1; }
+      100% { transform: translateY(0px) scale(1.0) rotate(-1.6deg); opacity: 1; }
+    }
+    .starburst-spin {
+      animation: starburstSpinSlow 9s linear infinite;
+      transform-origin: center;
+    }
+    @keyframes starburstSpinSlow {
+      from { transform: rotate(0deg); }
+      to   { transform: rotate(360deg); }
+    }
+
+    /* Juicy Ceremony 2: Stage Transition Comic Title Card */
+    .stage-title-card-band {
+      border-top: 6px solid #14121d;
+      border-bottom: 6px solid #14121d;
+      box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.45), inset 0 -3px 0 rgba(20, 18, 29, 0.25), 0 10px 0 #14121d;
+      animation: stageCardSlideIn 0.24s cubic-bezier(.16, 1.24, .3, 1) forwards;
+    }
+    @keyframes stageCardSlideIn {
+      0%   { transform: translateX(-6%) scaleY(0.78) rotate(-1.8deg); opacity: 0; }
+      55%  { transform: translateX(0.6%) scaleY(1.03) rotate(-1.0deg); opacity: 1; }
+      100% { transform: translateX(0%) scaleY(1.0) rotate(-1.2deg); opacity: 1; }
+    }
+
+    /* Wallet Sticker Clink Glow */
+    .wallet-sticker {
+      transform: rotate(-1.8deg);
+      transition: transform 0.14s ease;
+    }
+    .wallet-clink-glow {
+      animation: walletClink 0.55s cubic-bezier(.16, 1.38, .3, 1);
+    }
+    @keyframes walletClink {
+      0%   { transform: rotate(-1.8deg) scale(1); filter: brightness(1); }
+      35%  { transform: rotate(-5deg) scale(1.18); filter: brightness(1.38); box-shadow: 0 0 18px #ffcf33, 0 5px 0 #14121d; }
+      70%  { transform: rotate(2deg) scale(0.97); }
+      100% { transform: rotate(-1.8deg) scale(1); filter: brightness(1); }
+    }
+
+    /* 3-Tab Evidence Board Corkboard Tan Backdrop + Pinned Index Cards */
+    .comic-corkboard {
+      position: relative;
+      background-color: #c9965c;
+      background-image:
+        radial-gradient(rgba(92, 52, 20, 0.26) 1.3px, transparent 1.4px),
+        radial-gradient(rgba(255, 232, 190, 0.22) 1.1px, transparent 1.2px),
+        linear-gradient(180deg, rgba(255, 240, 210, 0.12), rgba(74, 42, 14, 0.18));
+      background-size: 11px 11px, 17px 17px, 100% 100%;
+      background-position: 0 0, 5px 6px, 0 0;
+      border: 5px solid #14121d;
+      box-shadow: inset 0 0 0 4px #7c4a1d, inset 0 6px 18px rgba(20, 18, 29, 0.28), 0 6px 0 #14121d;
+    }
+    .cork-pin-tl { position: absolute; top: 8px; left: 8px; width: 20px; height: 20px; pointer-events: none; z-index: 3; }
+    .cork-pin-tr { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; pointer-events: none; z-index: 3; }
+    .cork-pin-bl { position: absolute; bottom: 8px; left: 8px; width: 20px; height: 20px; pointer-events: none; z-index: 3; }
+    .cork-pin-br { position: absolute; bottom: 8px; right: 8px; width: 20px; height: 20px; pointer-events: none; z-index: 3; }
+
+    /* Storefront Awning Scallop Header */
+    .awning-stripes {
+      background-image: repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.28) 0 12px, transparent 12px 24px);
+    }
+
+    /* Complete Zero-CDN Utility Helpers */
+    .top-0 { top: 0px; }
+    .bottom-0 { bottom: 0px; }
+    .inset-x-0 { left: 0px; right: 0px; }
+    .top-1\/2 { top: 50%; }
+    .-translate-y-1\/2 { transform: translateY(-50%); }
+    .w-3 { width: 0.75rem; }
+    .w-12 { width: 3rem; }
+    .h-12 { height: 3rem; }
+    .h-16 { height: 4rem; }
+    .max-w-xl { max-width: 36rem; }
+    .max-w-2xl { max-width: 42rem; }
+    .gap-0\.5 { gap: 0.125rem; }
+    .gap-3\.5 { gap: 0.875rem; }
+    .gap-4 { gap: 1rem; }
+    .p-0\.5 { padding: 0.125rem; }
+    .p-2\.5 { padding: 0.625rem; }
+    .px-0\.5 { padding-left: 0.125rem; padding-right: 0.125rem; }
+    .py-3\.5 { padding-top: 0.875rem; padding-bottom: 0.875rem; }
+    .py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+    .pt-1 { padding-top: 0.25rem; }
+    .pt-1\.5 { padding-top: 0.375rem; }
+    .pt-2\.5 { padding-top: 0.625rem; }
+    .pt-4 { padding-top: 1rem; }
+    .pb-1\.5 { padding-bottom: 0.375rem; }
+    .pr-1 { padding-right: 0.25rem; }
+    .mt-1 { margin-top: 0.25rem; }
+    .mt-1\.5 { margin-top: 0.375rem; }
+    .mt-2 { margin-top: 0.5rem; }
+    .mt-4 { margin-top: 1rem; }
+    .mb-0\.5 { margin-bottom: 0.125rem; }
+    .text-2xl { font-size: 1.5rem; line-height: 2rem; }
+    .text-\[\#0284c7\] { color: #0284c7; }
+    .text-\[\#14121d\]\/30 { color: rgba(20, 18, 29, 0.30); }
+    .text-\[\#16a34a\] { color: #16a34a; }
+    .text-\[\#d97706\] { color: #d97706; }
+    .bg-\[\#94a3b8\] { background-color: #94a3b8; }
+    .bg-\[\#e0f2fe\] { background-color: #e0f2fe; }
+    .border { border-width: 1px; }
+    .border-b-\[2\.5px\] { border-bottom-width: 2.5px; }
+    .border-b-\[3px\] { border-bottom-width: 3px; }
+    .border-t-\[2px\] { border-top-width: 2px; }
+    .border-\[\#14121d\]\/15 { border-color: rgba(20, 18, 29, 0.15); }
+    .border-\[\#14121d\]\/25 { border-color: rgba(20, 18, 29, 0.25); }
+    .border-\[\#14121d\]\/30 { border-color: rgba(20, 18, 29, 0.30); }
+    .border-\[\#ffcf33\] { border-color: #ffcf33; }
+    .shadow-\[0_5px_0_\#14121d\] { box-shadow: 0 5px 0 #14121d; }
+    .shadow-\[inset_0_2px_0_rgba\(0\,0\,0\,0\.45\)\] { box-shadow: inset 0 2px 0 rgba(0, 0, 0, 0.45); }
+    .w-\[460px\] { width: 460px; }
+    .w-\[520px\] { width: 520px; }
+    .max-w-\[82vw\] { max-width: 82vw; }
+    .z-50 { z-index: 50; }
+    .z-60 { z-index: 60; }
+    @media (min-width: 640px) {
+      .sm\:col-span-2 { grid-column: span 2 / span 2; }
+      .sm\:grid-cols-4 { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+      .sm\:px-5 { padding-left: 1.25rem; padding-right: 1.25rem; }
+      .sm\:text-4xl { font-size: 2.25rem; line-height: 2.5rem; }
+    }
+
     .hackjob-card {
       background: #ffe885 !important;
+      background-image: radial-gradient(rgba(217, 119, 6, 0.20) 1.5px, transparent 1.6px) !important;
+      background-size: 8px 8px !important;
       animation: hackPop 0.9s ease-in-out infinite alternate;
     }
     @keyframes hackPop {
@@ -394,7 +672,7 @@
     }
     .all-doors-slam {
       border: 6px solid #14121d;
-      box-shadow: 0 10px 0 #14121d;
+      box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.35), 0 10px 0 #14121d;
       animation: allDoorsSlam 0.32s cubic-bezier(.16, 1.28, .3, 1) forwards;
     }
     @keyframes allDoorsSlam {
@@ -404,12 +682,12 @@
     }
     .unlock-toast-pop {
       border: 4px solid #14121d;
-      box-shadow: 0 6px 0 #14121d;
+      box-shadow: inset 0 0 0 2px rgba(255, 255, 255, 0.45), 0 6px 0 #14121d;
       animation: unlockToastPop 0.28s cubic-bezier(.16, 1.32, .3, 1) forwards;
     }
     @keyframes unlockToastPop {
-      0%   { transform: translateY(-16px) scale(0.84); opacity: 0; }
-      100% { transform: translateY(0px) scale(1.0); opacity: 1; }
+      0%   { transform: translateY(-16px) scale(0.84) rotate(-2deg); opacity: 0; }
+      100% { transform: translateY(0px) scale(1.0) rotate(-1deg); opacity: 1; }
     }
     .banish-target-card {
       box-shadow: 0 0 0 4px #ff4757, 0 8px 0 3px #14121d !important;
@@ -463,29 +741,30 @@
 
   <!-- MINIMAL CHUNKY GAMEPLAY HUD -->
   <div id="hudLayer" class="fixed inset-0 pointer-events-none hidden z-10">
-    <!-- Top Left: Vitals Stack (HP + contextual Shield, XP + LV badge, contextual Segway) -->
+    <!-- Top Left: Vitals Stack (HP + Damage Ghost Bar + contextual Shield, XP + Tilted LV badge, contextual Segway) -->
     <div class="absolute top-4 left-4 w-56 flex flex-col gap-2">
       <!-- HP Bar + Contextual NanoTech Shield Strip -->
       <div class="flex flex-col">
-        <div class="comic-bar h-8 rounded-2xl">
+        <div id="hudHpBarWrap" class="comic-bar h-8 rounded-2xl">
+          <div id="hudHpGhost" class="comic-bar-ghost" style="width:100%"></div>
           <div id="hudHpFill" class="comic-bar-fill bg-[#ff4757]" style="width:100%"></div>
-          <div id="hudHpText" class="absolute inset-0 flex items-center justify-center text-sm font-black tracking-wide text-white comic-stroke tabular-nums">130/130</div>
+          <div id="hudHpText" class="absolute inset-0 z-10 flex items-center justify-center text-sm font-black tracking-wide text-white comic-stroke tabular-nums">130/130</div>
         </div>
         <div id="hudShieldWrap" class="hidden -mt-1.5 mx-1.5 h-3.5 rounded-full border-[3px] border-[#14121d] bg-[#162738] shadow-[0_3px_0_#14121d] overflow-hidden">
           <div id="hudShieldFill" class="comic-bar-fill bg-[#25ccf7]" style="width:0%"></div>
         </div>
       </div>
 
-      <!-- XP Bar with overlapping chunky LV pill -->
+      <!-- XP Bar with overlapping tilted chunky LV pill -->
       <div class="relative flex items-center pl-7">
-        <span id="hudLevel" class="absolute left-0 z-10 px-2.5 py-0.5 rounded-full bg-[#ffcf33] text-[#14121d] border-[4px] border-[#14121d] shadow-[0_4px_0_#14121d] text-xs font-black tracking-wide tabular-nums whitespace-nowrap">LV 1</span>
-        <div class="comic-bar h-5 w-full rounded-full">
+        <span id="hudLevel" class="sticker-tilt-badge comic-halftone absolute left-0 z-10 px-2.5 py-0.5 rounded-full bg-[#ffcf33] text-[#14121d] border-[4px] border-[#14121d] shadow-[0_4px_0_#14121d] text-xs font-black tracking-wide tabular-nums whitespace-nowrap">LV 1</span>
+        <div id="hudXpBarWrap" class="comic-bar h-5 w-full rounded-full">
           <div id="hudXpFill" class="comic-bar-fill bg-[#4cd137]" style="width:0%"></div>
         </div>
       </div>
 
       <!-- Contextual Segway Battery Pill (hidden when unmounted) -->
-      <div id="hudSegwayWrap" class="hidden self-start inline-flex items-center gap-2 px-3 py-1 comic-pill bg-[#fff6dc]">
+      <div id="hudSegwayWrap" class="hidden self-start inline-flex items-center gap-2 px-3 py-1 comic-pill bg-[#fff6dc] sticker-tilt-l">
         <span class="text-xs leading-none">🔋</span>
         <div class="w-16 h-3 rounded-full border-[2.5px] border-[#14121d] bg-[#221f33] overflow-hidden">
           <div id="hudSegwayFill" class="comic-bar-fill bg-[#4cd137]" style="width:100%"></div>
@@ -494,21 +773,38 @@
       </div>
     </div>
 
-    <!-- Top Center: Contextual Boss HP Bar, Brief Toast & Celebratory Mid-Run Unlock Toast -->
-    <div class="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[380px] max-w-[78vw]">
-      <div id="bossBarWrap" class="hidden w-full bg-[#fff6dc] comic-box rounded-2xl px-3.5 py-2">
-        <div class="flex justify-between items-center mb-1">
-          <span id="bossName" class="text-xs font-black tracking-wider text-[#14121d] uppercase">BIG CHOMP</span>
-          <span id="bossHpText" class="text-xs font-black text-[#ff4757] tabular-nums">500 HP</span>
-        </div>
-        <div class="h-4 rounded-full border-[3px] border-[#14121d] bg-[#221f33] overflow-hidden">
-          <div id="bossHpFill" class="comic-bar-fill bg-[#ff4757]" style="width:100%"></div>
+    <!-- Top Center: Contextual Boss HP Bar (Skull/Crown Emblem + Crimson Halftone + Damage Ghost Bar), Brief Toast & Unlock Toast -->
+    <div class="absolute top-4 left-1/2 -translate-x-1/2 flex flex-col items-center gap-2 w-[520px] max-w-[82vw]">
+      <div id="bossBarWrap" class="hidden w-full comic-paper-card comic-halftone comic-box rounded-2xl px-3.5 py-2">
+        <div class="flex items-center gap-2.5 mb-1.5">
+          <!-- Hand-Inked Boss Skull/Crown Emblem SVG -->
+          <span class="shrink-0 w-9 h-9 rounded-xl bg-[#14121d] border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] flex items-center justify-center p-0.5 sticker-tilt-badge">
+            <svg viewBox="0 0 64 64" class="w-full h-full">
+              <path d="M12 24l6-14 14 9 14-9 6 14z" fill="#ffcf33" stroke="#14121d" stroke-width="3.6" stroke-linejoin="round"/>
+              <circle cx="32" cy="14" r="2.8" fill="#ff4757" stroke="#14121d" stroke-width="2"/>
+              <path d="M15 36c0-10 7-16 17-16s17 6 17 16c0 6-3 10-7 12v6H22v-6c-4-2-7-6-7-12z" fill="#fff6dc" stroke="#14121d" stroke-width="3.6" stroke-linejoin="round"/>
+              <circle cx="25" cy="36" r="4.2" fill="#ff4757" stroke="#14121d" stroke-width="2.4"/>
+              <circle cx="39" cy="36" r="4.2" fill="#ff4757" stroke="#14121d" stroke-width="2.4"/>
+              <path d="M29 44l3-4 3 4z" fill="#14121d"/>
+              <path d="M26 50v4M32 50v4M38 50v4" stroke="#14121d" stroke-width="2.8" stroke-linecap="round"/>
+            </svg>
+          </span>
+          <div class="flex-1 min-w-0">
+            <div class="flex justify-between items-center gap-2 mb-1">
+              <span id="bossName" class="sticker-tilt-l inline-block px-2 py-0.5 rounded-lg bg-[#14121d] text-[#ffcf33] border-[2px] border-[#14121d] text-[10px] font-black tracking-wide uppercase whitespace-nowrap truncate">BIG CHOMP</span>
+              <span id="bossHpText" class="text-xs font-black text-[#ff4757] tabular-nums shrink-0">500 HP</span>
+            </div>
+            <div class="relative h-4 rounded-full border-[3px] border-[#14121d] bg-[#221f33] overflow-hidden shadow-[inset_0_2px_0_rgba(0,0,0,0.45)]">
+              <div id="bossHpGhost" class="comic-bar-ghost" style="width:100%"></div>
+              <div id="bossHpFill" class="comic-bar-fill comic-halftone-crimson" style="width:100%"></div>
+            </div>
+          </div>
         </div>
       </div>
 
-      <div id="bannerBox" class="hidden px-4 py-1.5 comic-pill bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase text-center"></div>
+      <div id="bannerBox" class="hidden px-4 py-1.5 comic-pill comic-halftone bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase text-center sticker-tilt-l"></div>
 
-      <div id="unlockToast" class="hidden unlock-toast-pop rounded-2xl bg-[#ffe885] text-[#14121d] px-4 py-2 text-center">
+      <div id="unlockToast" class="hidden unlock-toast-pop comic-halftone-gold rounded-2xl text-[#14121d] px-4 py-2 text-center">
         <div id="unlockToastTag" class="text-[10px] font-black tracking-widest uppercase text-[#ff4757]">★ SHIFT UNLOCK ★</div>
         <div id="unlockToastTitle" class="text-sm font-black tracking-wide uppercase leading-tight">NEW UNLOCK!</div>
         <div id="unlockToastSub" class="text-[11px] font-bold text-[#14121d]/80 leading-tight mt-0.5"></div>
@@ -518,14 +814,14 @@
     <!-- Top Right: Single Compact Score Pill + Chunky Minimap (no header/legend) -->
     <div class="absolute top-4 right-4 flex flex-col items-end gap-2">
       <div class="comic-pill bg-[#fff6dc] text-[#14121d] px-3.5 py-1 inline-flex items-center gap-2 text-sm font-black tabular-nums">
-        <span id="hudStage" class="px-1.5 py-0.5 rounded-full bg-[#ffcf33] border-[2px] border-[#14121d] text-[10px] leading-none tracking-wide uppercase">S1</span>
-        <span id="hudTierBadge" class="hidden px-1.5 py-0.5 rounded-full bg-[#ff4757] text-white border-[2px] border-[#14121d] text-[10px] leading-none tracking-wide uppercase">T2</span>
+        <span id="hudStage" class="sticker-tilt-badge comic-halftone inline-block px-1.5 py-0.5 rounded-full bg-[#ffcf33] border-[2px] border-[#14121d] text-[10px] leading-none tracking-wide uppercase">S1</span>
+        <span id="hudTierBadge" class="hidden sticker-tilt-stamp px-1.5 py-0.5 rounded-full bg-[#ff4757] text-white border-[2px] border-[#14121d] text-[10px] leading-none tracking-wide uppercase">T2</span>
         <span id="hudDailyBadge" class="hidden px-1.5 py-0.5 rounded-full bg-[#25ccf7] text-[#14121d] border-[2px] border-[#14121d] text-[10px] leading-none tracking-wide uppercase">DAILY</span>
         <span id="hudTimer">00:00</span>
         <span class="opacity-35">·</span>
         <span class="inline-flex items-center gap-1"><span class="text-[#ff4757]">☠</span><span id="hudKills">0</span></span>
       </div>
-      <div class="comic-box rounded-2xl overflow-hidden bg-[#14121d]" style="border:4px solid #14121d;box-shadow:0 5px 0 #14121d;">
+      <div class="comic-box rounded-2xl overflow-hidden bg-[#14121d]">
         <canvas id="minimapCanvas" width="172" height="172" class="block w-[172px] h-[172px] bg-[#14121d]"></canvas>
       </div>
     </div>
@@ -539,26 +835,62 @@
 
     <!-- Bottom Center: Contextual [F] Interact Sticker Pills -->
     <div id="segwayPromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
-      <button id="btnSegwayInteract" class="comic-btn cursor-pointer px-5 py-2 rounded-full bg-[#ffcf33] text-[#14121d] font-black text-sm tracking-wide uppercase">
+      <button id="btnSegwayInteract" class="comic-btn sticker-tilt-l cursor-pointer px-5 py-2 rounded-full bg-[#ffcf33] text-[#14121d] font-black text-sm tracking-wide uppercase">
         [F] RIDE 100%
       </button>
     </div>
     <div id="breachPromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
-      <button id="btnBreachDoor" class="comic-btn cursor-pointer px-5 py-2 rounded-full bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">
+      <button id="btnBreachDoor" class="comic-btn sticker-tilt-r cursor-pointer px-5 py-2 rounded-full bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">
         [F] BREACH
       </button>
     </div>
     <div id="exitPromptWrap" class="hidden absolute bottom-8 left-1/2 -translate-x-1/2 pointer-events-auto">
-      <button id="btnStageExit" class="comic-btn cursor-pointer px-5 py-2 rounded-full bg-[#4cd137] text-[#14121d] font-black text-sm tracking-wide uppercase">
+      <button id="btnStageExit" class="comic-btn sticker-tilt-l cursor-pointer px-5 py-2 rounded-full bg-[#4cd137] text-[#14121d] font-black text-sm tracking-wide uppercase">
         [F] CALL STAGE BOSS
       </button>
     </div>
 
     <!-- Max-Difficulty 4-Door Impact Banner (ONLY unleashed when ALL 4 exterior doors are open!) -->
     <div id="allDoorsBanner" class="hidden fixed inset-0 pointer-events-none flex items-center justify-center z-20 px-4">
-      <div class="all-doors-slam bg-[#ff4757] px-8 py-5 rounded-3xl max-w-[96vw]">
+      <div class="all-doors-slam comic-halftone-crimson bg-[#ff4757] px-8 py-5 rounded-3xl max-w-[96vw]">
         <div id="allDoorsBannerText" class="text-4xl sm:text-6xl lg:text-7xl font-black tracking-tight text-[#ffcf33] comic-title text-center uppercase leading-none">
           LET. THEM. EAT. LEEEEEADDDDD
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JUICY CEREMONY 1: HACKJOB FORGE STARBURST BANNER (Top-Center 2.2s burst; drops below Boss bar when Boss active!) -->
+  <div id="hackjobCeremony" class="hidden fixed left-1/2 -translate-x-1/2 z-30 pointer-events-none px-4" style="top:16px;max-width:92vw;">
+    <div class="relative flex items-center justify-center">
+      <!-- Spinning Comic Starburst Rays Behind Medallion -->
+      <svg viewBox="0 0 180 180" class="starburst-spin absolute pointer-events-none" style="width:154px;height:154px;left:-26px;top:50%;margin-top:-77px;z-index:1;">
+        <polygon points="90,4 106,42 146,20 134,62 176,68 142,95 170,132 128,128 130,172 95,142 66,174 64,130 20,138 44,100 8,74 52,64 34,24 76,44" fill="#ffcf33" stroke="#14121d" stroke-width="5" stroke-linejoin="round"/>
+      </svg>
+      <div class="hackjob-ceremony-ribbon comic-halftone-gold rounded-3xl px-5 py-3 flex items-center gap-4 relative" style="z-index:2;min-width:320px;">
+        <!-- Duct-tape strip accents -->
+        <span class="pointer-events-none absolute -top-1.5 right-4 px-2 py-0.5 rounded bg-[#94a3b8] border-[2.5px] border-[#14121d] text-[9px] font-black text-[#14121d] uppercase tracking-widest sticker-tilt-stamp">DUCT-TAPED!</span>
+        <div id="hackjobCeremonyIcon" class="w-16 h-16 rounded-2xl bg-[#fff6dc] border-[4px] border-[#14121d] shadow-[0_4px_0_#14121d] p-2 flex items-center justify-center shrink-0 sticker-tilt-r"></div>
+        <div class="text-left min-w-0">
+          <div class="inline-block px-2 py-0.5 rounded-full bg-[#ff4757] text-white border-[2.5px] border-[#14121d] text-[10px] font-black tracking-widest uppercase mb-1">★ HACKJOB FORGED! ★</div>
+          <div id="hackjobCeremonyTitle" class="text-xl sm:text-2xl font-black text-[#ffcf33] comic-title uppercase leading-none tracking-tight">DRAGON'S BREATH</div>
+          <div id="hackjobCeremonySub" class="text-[11px] font-black text-[#14121d]/80 uppercase tracking-wide mt-1">SHOTGUN + SILVER SPRAYPAINT</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- JUICY CEREMONY 2: STAGE TRANSITION COMIC TITLE CARD (Full-Width 1.8s splash!) -->
+  <div id="stageTitleCard" class="hidden fixed inset-x-0 top-1/2 -translate-y-1/2 z-30 pointer-events-none flex items-center justify-center">
+    <div id="stageTitleCardBand" class="stage-title-card-band w-full bg-[#ffcf33] comic-halftone py-4 px-6 relative overflow-hidden">
+      <div class="comic-halftone-stripe absolute inset-x-0 top-0 h-2.5 border-b-[3px] border-[#14121d]"></div>
+      <div class="comic-halftone-stripe absolute inset-x-0 bottom-0 h-2.5 border-t-[3px] border-[#14121d]"></div>
+      <div class="max-w-4xl mx-auto flex items-center justify-center gap-4 py-2">
+        <div id="stageTitleBiomeBadge" class="w-16 h-16 rounded-2xl bg-[#fff6dc] border-[4px] border-[#14121d] shadow-[0_5px_0_#14121d] p-2 flex items-center justify-center shrink-0 sticker-tilt-badge"></div>
+        <div class="text-left">
+          <div id="stageTitleKicker" class="inline-block px-2.5 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] text-[10px] font-black tracking-widest uppercase mb-1 sticker-tilt-r">STAGE TRANSITION</div>
+          <div id="stageTitleHeadline" class="text-2xl sm:text-4xl font-black text-white comic-title uppercase tracking-tight leading-none">STAGE 2 — BLACK FRIDAY NIGHT MALL</div>
+          <div id="stageTitleSub" class="text-xs sm:text-sm font-black text-[#14121d] uppercase tracking-wider mt-1">DOORBUSTER MIDNIGHT · SHUTTERS 560 HP</div>
         </div>
       </div>
     </div>
@@ -568,13 +900,22 @@
   <div id="menuOverlay" class="fixed inset-0 z-20 flex flex-col justify-between p-4 sm:p-5 pointer-events-none">
     <!-- Compact Non-Blocking Top Bar -->
     <div class="w-full mx-auto flex flex-wrap items-center justify-between gap-1.5 pointer-events-auto" style="max-width:1240px">
-      <div class="flex items-center gap-1.5">
-        <div class="comic-box bg-[#ffcf33] rounded-2xl px-2.5 py-1 flex items-center gap-1.5">
+      <div class="flex flex-wrap items-center gap-2">
+        <div class="comic-box comic-halftone bg-[#ffcf33] rounded-2xl px-2.5 py-1 flex items-center gap-1.5 sticker-tilt-l">
           <span class="inline-block w-2.5 h-2.5 rounded-full bg-[#ff4757] border-[2px] border-[#14121d]"></span>
           <div>
             <div class="text-sm sm:text-base font-black tracking-tight text-[#14121d] leading-none uppercase">DEAD MALL</div>
             <div class="text-[8px] font-black tracking-widest text-[#14121d]/75 uppercase mt-0.5">RC v1.0 · CONTROL ROOM</div>
           </div>
+        </div>
+        <!-- Crisp Top-Left Mall Bucks Wallet Sticker w/ Coin-Clink Glow -->
+        <div id="lobbyWalletSticker" class="wallet-sticker comic-pill comic-halftone bg-[#4cd137] text-[#14121d] px-3 py-1 inline-flex items-center gap-1.5 font-black text-xs sm:text-sm tabular-nums" title="Mall Bucks Wallet — Spend on Storefront Rentals & Survivors!">
+          <svg viewBox="0 0 32 32" class="w-5 h-5 shrink-0" aria-hidden="true">
+            <rect x="2" y="7" width="28" height="18" rx="4" fill="#ffe885" stroke="#14121d" stroke-width="2.8"/>
+            <circle cx="16" cy="16" r="5" fill="#4cd137" stroke="#14121d" stroke-width="2.2"/>
+            <text x="16" y="19.5" text-anchor="middle" font-size="9.5" font-weight="900" fill="#14121d">$</text>
+          </svg>
+          <span id="lobbyMallBucks">150</span>
         </div>
         <!-- Compact Active Survivor Badge -->
         <button id="btnQuickLockers" type="button" class="comic-btn cursor-pointer bg-[#fff6dc] rounded-2xl px-2 py-1 flex items-center gap-1.5">
@@ -586,7 +927,7 @@
         </button>
       </div>
 
-      <!-- Compact Station Quick-Access, Shift Tier Ascension, Daily Shift, Settings & Mall Bucks -->
+      <!-- Compact Station Quick-Access, Shift Tier Ascension, Daily Shift, Settings & Patrol -->
       <div class="flex flex-wrap items-center gap-1">
         <button id="tabSurvivors" data-lobby-tab="lockers" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase">
           LOCKERS
@@ -613,26 +954,23 @@
         <button id="btnLobbySettings" type="button" class="comic-btn cursor-pointer px-2 py-1 rounded-xl bg-[#fff6dc] text-[#14121d] font-black text-[11px] tracking-wide uppercase" title="Settings (Mouse Sensitivity, Music, SFX, Camera)">
           ⚙
         </button>
-        <button id="btnStartRun" class="comic-btn cursor-pointer px-3 py-1 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase">
+        <button id="btnStartRun" class="comic-btn comic-halftone sticker-tilt-r cursor-pointer px-3.5 py-1 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase">
           PATROL!
         </button>
-        <div class="comic-pill bg-[#4cd137] text-[#14121d] px-2.5 py-1 inline-flex items-center gap-1 font-black text-xs tabular-nums">
-          <span aria-hidden="true">💵</span>
-          <span id="lobbyMallBucks">150</span>
-        </div>
       </div>
     </div>
 
     <!-- On-Demand Station Modal Overlay (HIDDEN ON BOOT so the Control Room & CCTV Wall stay 100% unobstructed!) -->
-    <div id="lobbyStationModal" class="hidden fixed inset-0 z-30 flex items-center justify-center p-3 sm:p-5 bg-[#14121d]/55 pointer-events-auto">
-      <div class="w-full max-w-6xl max-h-[86vh] comic-box-lg bg-[#fff6dc] rounded-3xl p-4 sm:p-5 flex flex-col">
-        <div class="flex items-center justify-between gap-3 mb-3 pb-3 border-b-[4px] border-[#14121d] shrink-0">
+    <div id="lobbyStationModal" class="hidden fixed inset-0 z-50 flex items-center justify-center p-3 sm:p-5 bg-[#14121d]/55 pointer-events-auto">
+      <div class="w-full max-w-6xl max-h-[86vh] comic-box-lg comic-paper-card rounded-3xl overflow-hidden flex flex-col">
+        <!-- Comic Halftone Modal Header Banner -->
+        <div class="comic-halftone bg-[#ffcf33] px-4 sm:px-5 py-3 border-b-[4px] border-[#14121d] flex items-center justify-between gap-3 shrink-0">
           <div>
-            <div id="lobbyModalTitle" class="text-xl sm:text-2xl font-black text-[#14121d] uppercase tracking-wide leading-none">CHARACTER LOCKERS</div>
-            <div id="lobbyModalSub" class="text-[11px] font-bold text-[#14121d]/70 mt-1">8 Survivors · Complete Shift Challenges or spend Mall Bucks to unlock!</div>
+            <div id="lobbyModalTitle" class="sticker-tilt-l inline-block text-xl sm:text-2xl font-black text-[#14121d] uppercase tracking-wide leading-none">CHARACTER LOCKERS</div>
+            <div id="lobbyModalSub" class="text-[11px] font-extrabold text-[#14121d]/80 mt-1">8 Survivors · Complete Shift Challenges or spend Mall Bucks to unlock!</div>
           </div>
           <div class="flex items-center gap-2">
-            <div class="comic-pill bg-[#4cd137] text-[#14121d] px-3 py-1 inline-flex items-center gap-1.5 font-black text-sm tabular-nums">
+            <div id="lobbyModalWalletSticker" class="wallet-sticker comic-pill bg-[#4cd137] text-[#14121d] px-3 py-1 inline-flex items-center gap-1.5 font-black text-sm tabular-nums">
               <span aria-hidden="true">💵</span>
               <span id="lobbyModalBucks">150</span>
             </div>
@@ -642,18 +980,18 @@
           </div>
         </div>
 
-        <div class="overflow-y-auto pr-1 flex-1">
+        <div class="overflow-y-auto p-4 sm:p-5 flex-1">
           <!-- Station 1: CHARACTER LOCKERS (8 Survivors w/ Embedded 180x180 Cartoon Portraits & Unlock Flow) -->
           <div id="lobbyPanelSurvivors" class="w-full">
             <div id="charGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full"></div>
           </div>
 
-          <!-- Station 2: STOREFRONT RENTALS (8 Permanent Upgrades Lv.0-5) -->
+          <!-- Station 2: STOREFRONT RENTALS (8 Permanent Upgrades Lv.0-5 w/ Custom Awning Shop SVGs & 5-Pip Star Meters!) -->
           <div id="lobbyPanelStorefronts" class="hidden w-full">
             <div id="storefrontGrid" class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 w-full"></div>
           </div>
 
-          <!-- Station 3: 3-TAB EVIDENCE BOARD CODEX (HackJob Codex 0/9 · Weapon Mastery 0/9 · Shift Checklist 0/12) -->
+          <!-- Station 3: 3-TAB EVIDENCE BOARD CODEX (Corkboard Tan Backdrop + Red Pushpins!) -->
           <div id="lobbyPanelCodex" class="hidden w-full">
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
               <div class="flex flex-wrap items-center gap-2">
@@ -667,33 +1005,42 @@
                   SHIFT CHECKLIST <span id="checklistCountBadge" class="tabular-nums">0/12</span>
                 </button>
               </div>
-              <div id="codexMasterySummary" class="px-3 py-1 rounded-full bg-[#14121d] text-[#ffcf33] text-[11px] font-black tracking-wide uppercase">
+              <div id="codexMasterySummary" class="sticker-tilt-r px-3 py-1 rounded-full bg-[#14121d] text-[#ffcf33] border-[2.5px] border-[#14121d] text-[11px] font-black tracking-wide uppercase">
                 ACCOUNT MASTERY: +0.0% DMG · +0% CRIT DMG
               </div>
             </div>
 
-            <!-- Tab 1: HackJob Codex (0/9) -->
-            <div id="codexPaneHackjobs" class="rounded-2xl border-[3.5px] border-[#14121d] bg-white p-3.5">
-              <div class="flex items-center justify-between mb-2.5">
-                <div class="text-sm font-black text-[#14121d] uppercase tracking-wide">HACKJOB EVIDENCE BOARD (+1.5% ACCOUNT DMG EACH)</div>
-                <span id="codexDmgBonusPill" class="px-2.5 py-0.5 rounded-full bg-[#ffe885] border-[2.5px] border-[#14121d] text-xs font-black tabular-nums">+0.0% DMG</span>
-              </div>
-              <div id="codexHackjobGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
-            </div>
+            <!-- Corkboard Evidence Frame (Tan Corkboard Backdrop + 4 Red Pushpin Corner SVGs!) -->
+            <div class="comic-corkboard rounded-2xl p-4 sm:p-5">
+              <!-- 4 Red Pushpin Corner Accents -->
+              <svg viewBox="0 0 28 28" class="cork-pin-tl"><circle cx="15" cy="16" r="8" fill="rgba(20,18,29,0.35)"/><circle cx="13" cy="13" r="8" fill="#ff4757" stroke="#14121d" stroke-width="2.6"/><circle cx="10.5" cy="10.5" r="2.6" fill="#ff9aa2"/></svg>
+              <svg viewBox="0 0 28 28" class="cork-pin-tr"><circle cx="15" cy="16" r="8" fill="rgba(20,18,29,0.35)"/><circle cx="13" cy="13" r="8" fill="#ff4757" stroke="#14121d" stroke-width="2.6"/><circle cx="10.5" cy="10.5" r="2.6" fill="#ff9aa2"/></svg>
+              <svg viewBox="0 0 28 28" class="cork-pin-bl"><circle cx="15" cy="16" r="8" fill="rgba(20,18,29,0.35)"/><circle cx="13" cy="13" r="8" fill="#ff4757" stroke="#14121d" stroke-width="2.6"/><circle cx="10.5" cy="10.5" r="2.6" fill="#ff9aa2"/></svg>
+              <svg viewBox="0 0 28 28" class="cork-pin-br"><circle cx="15" cy="16" r="8" fill="rgba(20,18,29,0.35)"/><circle cx="13" cy="13" r="8" fill="#ff4757" stroke="#14121d" stroke-width="2.6"/><circle cx="10.5" cy="10.5" r="2.6" fill="#ff9aa2"/></svg>
 
-            <!-- Tab 2: Weapon Mastery (0/9) -->
-            <div id="codexPaneWeapons" class="hidden rounded-2xl border-[3.5px] border-[#14121d] bg-white p-3.5">
-              <div class="flex items-center justify-between mb-2.5">
-                <div class="text-sm font-black text-[#14121d] uppercase tracking-wide">WEAPON MASTERY — ROLL ORANGE "OH WOW." (+2% CRIT DMG EACH)</div>
-                <span id="codexCritBonusPill" class="px-2.5 py-0.5 rounded-full bg-[#ffe885] border-[2.5px] border-[#14121d] text-xs font-black tabular-nums">+0% CRIT DMG</span>
+              <!-- Tab 1: HackJob Codex (0/9) -->
+              <div id="codexPaneHackjobs" class="p-1">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div class="sticker-tilt-l inline-block px-3 py-1 rounded-xl bg-[#fff6dc] border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] text-xs sm:text-sm font-black text-[#14121d] uppercase tracking-wide">📌 HACKJOB EVIDENCE BOARD (+1.5% ACCOUNT DMG EACH)</div>
+                  <span id="codexDmgBonusPill" class="sticker-tilt-r px-2.5 py-0.5 rounded-full bg-[#ffe885] border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] text-xs font-black tabular-nums">+0.0% DMG</span>
+                </div>
+                <div id="codexHackjobGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
               </div>
-              <div id="codexWeaponGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
-            </div>
 
-            <!-- Tab 3: Shift Checklist (0/12) + Career & Daily PB Stats -->
-            <div id="codexPaneChecklist" class="hidden rounded-2xl border-[3.5px] border-[#14121d] bg-white p-3.5 flex flex-col gap-3">
-              <div id="shiftChecklistList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-              <div id="lobbyCareerStats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t-[3px] border-[#14121d]/20 text-center"></div>
+              <!-- Tab 2: Weapon Mastery (0/9) -->
+              <div id="codexPaneWeapons" class="hidden p-1">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
+                  <div class="sticker-tilt-l inline-block px-3 py-1 rounded-xl bg-[#fff6dc] border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] text-xs sm:text-sm font-black text-[#14121d] uppercase tracking-wide">📌 WEAPON MASTERY — ROLL ORANGE "OH WOW." (+2% CRIT DMG EACH)</div>
+                  <span id="codexCritBonusPill" class="sticker-tilt-r px-2.5 py-0.5 rounded-full bg-[#ffe885] border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] text-xs font-black tabular-nums">+0% CRIT DMG</span>
+                </div>
+                <div id="codexWeaponGrid" class="grid grid-cols-1 sm:grid-cols-3 gap-2.5"></div>
+              </div>
+
+              <!-- Tab 3: Shift Checklist (0/12) + Career & Daily PB Stats -->
+              <div id="codexPaneChecklist" class="hidden p-1 flex flex-col gap-3">
+                <div id="shiftChecklistList" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
+                <div id="lobbyCareerStats" class="grid grid-cols-2 sm:grid-cols-4 gap-2 pt-2.5 border-t-[3px] border-[#14121d]/30 text-center"></div>
+              </div>
             </div>
           </div>
         </div>
@@ -702,10 +1049,10 @@
 
     <!-- Bottom Center: Subtle Walk Hint, Active Shift Modifiers Pill OR Interactive [F] Station Prompt Pill! -->
     <div class="w-full flex flex-col items-center gap-2 pb-1 pointer-events-auto">
-      <button id="btnLobbyInteract" type="button" class="hidden comic-btn cursor-pointer px-6 py-2.5 rounded-full bg-[#ffcf33] text-[#14121d] font-black text-base tracking-wide uppercase">
+      <button id="btnLobbyInteract" type="button" class="hidden comic-btn sticker-tilt-l cursor-pointer px-6 py-2.5 rounded-full bg-[#ffcf33] text-[#14121d] font-black text-base tracking-wide uppercase">
         [F] LOCKERS
       </button>
-      <div id="lobbyDailyBanner" class="hidden comic-pill bg-[#25ccf7] text-[#14121d] px-4 py-1 text-[11px] font-black tracking-wide uppercase">
+      <div id="lobbyDailyBanner" class="hidden comic-pill comic-halftone bg-[#25ccf7] text-[#14121d] px-4 py-1 text-[11px] font-black tracking-wide uppercase">
         DAILY SHIFT ACTIVE
       </div>
       <div id="lobbyWalkHint" class="comic-pill bg-[#14121d] text-[#fff6dc] px-4 py-1 text-[11px] font-black tracking-wide">
@@ -715,18 +1062,18 @@
   </div>
 
   <!-- 3-CHOICE DRAFT MODAL (Level-Up, HackJobs & Crates + Reroll/Banish Controls) -->
-  <div id="draftOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/72">
+  <div id="draftOverlay" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/72">
     <div class="max-w-4xl w-full flex flex-col items-center">
-      <h2 id="draftTitle" class="text-4xl sm:text-6xl font-black text-[#ffcf33] comic-title text-center mb-3 uppercase tracking-tight">LEVEL UP!</h2>
-      <div id="draftBanishHint" class="hidden mb-4 px-4 py-1.5 comic-pill bg-[#ff4757] text-white font-black text-xs tracking-wide uppercase text-center">
+      <h2 id="draftTitle" class="sticker-tilt-l text-4xl sm:text-6xl font-black text-[#ffcf33] comic-title text-center mb-3 uppercase tracking-tight">LEVEL UP!</h2>
+      <div id="draftBanishHint" class="hidden mb-4 px-4 py-1.5 comic-pill comic-halftone-light bg-[#ff4757] text-white font-black text-xs tracking-wide uppercase text-center">
         🚫 BANISH MODE — CLICK ANY CARD (OR PRESS 1/2/3) TO BANISH IT FOR THIS RUN · [B] CANCEL
       </div>
       <div id="draftCards" class="grid grid-cols-1 sm:grid-cols-3 gap-5 w-full"></div>
       <div class="mt-4 flex flex-wrap items-center justify-center gap-3">
-        <button id="btnDraftReroll" type="button" class="comic-btn cursor-pointer px-5 py-2 rounded-2xl bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">
+        <button id="btnDraftReroll" type="button" class="comic-btn comic-halftone cursor-pointer px-5 py-2 rounded-2xl bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">
           🎲 REROLL (1) [R]
         </button>
-        <button id="btnDraftBanish" type="button" class="comic-btn cursor-pointer px-5 py-2 rounded-2xl bg-[#ff4757] text-white font-black text-sm tracking-wide uppercase">
+        <button id="btnDraftBanish" type="button" class="comic-btn comic-halftone-light cursor-pointer px-5 py-2 rounded-2xl bg-[#ff4757] text-white font-black text-sm tracking-wide uppercase">
           🚫 BANISH (1) [B]
         </button>
       </div>
@@ -734,42 +1081,46 @@
   </div>
 
   <!-- PAUSE MENU (ESC) -->
-  <div id="pauseOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/68">
-    <div class="comic-box-lg bg-[#fff6dc] rounded-3xl p-6 max-w-md w-full text-center">
-      <h2 class="text-4xl font-black text-[#ffcf33] comic-title mb-5 tracking-wide uppercase">PAUSED</h2>
-      <div class="flex flex-col gap-3 mb-4">
-        <button id="btnResume" class="comic-btn cursor-pointer w-full py-3 rounded-2xl bg-[#4cd137] text-[#14121d] font-black text-lg tracking-wide uppercase">RESUME</button>
-        <div class="flex gap-3">
-          <button id="btnPauseRestart" class="comic-btn cursor-pointer flex-1 py-2.5 rounded-2xl bg-[#ffcf33] text-[#14121d] font-black text-sm tracking-wide uppercase">RESTART</button>
-          <button id="btnPauseMenu" class="comic-btn cursor-pointer flex-1 py-2.5 rounded-2xl bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">MENU</button>
-        </div>
-        <div class="flex gap-2">
-          <button id="btnAutoFire" class="comic-btn cursor-pointer flex-1 py-2 rounded-xl bg-[#4cd137] text-[#14121d] font-black text-xs tracking-wide uppercase">AUTO-FIRE: ON</button>
-          <button id="btnPauseMusic" class="comic-btn cursor-pointer flex-1 py-2 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase">MUSIC: ON</button>
-          <button id="btnMute" class="comic-btn cursor-pointer flex-1 py-2 rounded-xl bg-white text-[#14121d] font-black text-xs tracking-wide uppercase">SFX: ON</button>
-        </div>
-        <button id="btnPauseSettings" class="comic-btn cursor-pointer w-full py-2 rounded-xl bg-white text-[#14121d] font-black text-xs tracking-wide uppercase">⚙ SETTINGS (SENSITIVITY / CAMERA / AUDIO)</button>
+  <div id="pauseOverlay" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/68">
+    <div class="comic-box-lg comic-paper-card rounded-3xl overflow-hidden max-w-md w-full text-center">
+      <div class="comic-halftone bg-[#ffcf33] py-4 px-6 border-b-[4px] border-[#14121d]">
+        <h2 class="sticker-tilt-l inline-block text-4xl font-black text-[#fff6dc] comic-title tracking-wide uppercase">PAUSED</h2>
       </div>
-      <div class="rounded-2xl bg-[#14121d] text-[#fff6dc] px-3.5 py-2.5 text-[11px] font-bold leading-relaxed">
-        <div><span class="text-[#ffcf33]">WASD / LS</span> Move · <span class="text-[#25ccf7]">MOUSE / RS</span> Steer · <span class="text-[#4cd137]">LMB / RT</span> Smash Ahead</div>
-        <div><span class="text-[#4cd137]">SPACE / A</span> Hop · <span class="text-[#ffcf33]">SHIFT / B</span> Slide · <span class="text-[#25ccf7]">F / X</span> Interact · <span class="text-[#ffcf33]">M</span> Music · <span class="text-[#fff6dc]">ESC</span> Pause</div>
+      <div class="p-6">
+        <div class="flex flex-col gap-3 mb-4">
+          <button id="btnResume" class="comic-btn cursor-pointer w-full py-3 rounded-2xl bg-[#4cd137] text-[#14121d] font-black text-lg tracking-wide uppercase">RESUME</button>
+          <div class="flex gap-3">
+            <button id="btnPauseRestart" class="comic-btn cursor-pointer flex-1 py-2.5 rounded-2xl bg-[#ffcf33] text-[#14121d] font-black text-sm tracking-wide uppercase">RESTART</button>
+            <button id="btnPauseMenu" class="comic-btn cursor-pointer flex-1 py-2.5 rounded-2xl bg-[#25ccf7] text-[#14121d] font-black text-sm tracking-wide uppercase">MENU</button>
+          </div>
+          <div class="flex gap-2">
+            <button id="btnAutoFire" class="comic-btn cursor-pointer flex-1 py-2 rounded-xl bg-[#4cd137] text-[#14121d] font-black text-xs tracking-wide uppercase">AUTO-FIRE: ON</button>
+            <button id="btnPauseMusic" class="comic-btn cursor-pointer flex-1 py-2 rounded-xl bg-[#ffcf33] text-[#14121d] font-black text-xs tracking-wide uppercase">MUSIC: ON</button>
+            <button id="btnMute" class="comic-btn cursor-pointer flex-1 py-2 rounded-xl bg-white text-[#14121d] font-black text-xs tracking-wide uppercase">SFX: ON</button>
+          </div>
+          <button id="btnPauseSettings" class="comic-btn cursor-pointer w-full py-2 rounded-xl bg-white text-[#14121d] font-black text-xs tracking-wide uppercase">⚙ SETTINGS (SENSITIVITY / CAMERA / AUDIO)</button>
+        </div>
+        <div class="rounded-2xl bg-[#14121d] text-[#fff6dc] px-3.5 py-2.5 text-[11px] font-bold leading-relaxed">
+          <div><span class="text-[#ffcf33]">WASD / LS</span> Move · <span class="text-[#25ccf7]">MOUSE / RS</span> Steer · <span class="text-[#4cd137]">LMB / RT</span> Smash Ahead</div>
+          <div><span class="text-[#4cd137]">SPACE / A</span> Hop · <span class="text-[#ffcf33]">SHIFT / B</span> Slide · <span class="text-[#25ccf7]">F / X</span> Interact · <span class="text-[#ffcf33]">M</span> Music · <span class="text-[#fff6dc]">ESC</span> Pause</div>
+        </div>
       </div>
     </div>
   </div>
 
   <!-- PERSISTED SETTINGS MODAL (Control Room & Pause) -->
-  <div id="settingsOverlay" class="fixed inset-0 z-40 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/72">
-    <div class="comic-box-lg bg-[#fff6dc] rounded-3xl p-6 max-w-md w-full">
-      <div class="flex items-center justify-between mb-4 pb-3 border-b-[4px] border-[#14121d]">
-        <h2 class="text-2xl font-black text-[#14121d] uppercase tracking-wide">⚙ SETTINGS</h2>
+  <div id="settingsOverlay" class="fixed inset-0 z-60 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/72">
+    <div class="comic-box-lg comic-paper-card rounded-3xl overflow-hidden max-w-md w-full">
+      <div class="comic-halftone bg-[#25ccf7] px-5 py-3.5 border-b-[4px] border-[#14121d] flex items-center justify-between">
+        <h2 class="sticker-tilt-l text-2xl font-black text-[#14121d] uppercase tracking-wide">⚙ SETTINGS</h2>
         <button id="btnCloseSettings" type="button" class="comic-btn cursor-pointer px-3 py-1 rounded-xl bg-[#ff4757] text-white font-black text-xs uppercase">CLOSE</button>
       </div>
-      <div class="flex flex-col gap-3.5">
+      <div class="p-5 flex flex-col gap-3.5">
         <!-- Mouse Sensitivity -->
-        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] p-3">
+        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-3">
           <div class="flex items-center justify-between mb-2">
             <span class="text-xs font-black uppercase text-[#14121d]">MOUSE SENSITIVITY</span>
-            <span id="settingsSensVal" class="px-2 py-0.5 rounded-full bg-[#ffcf33] border-[2px] border-[#14121d] text-xs font-black tabular-nums">1.0×</span>
+            <span id="settingsSensVal" class="sticker-tilt-r px-2 py-0.5 rounded-full bg-[#ffcf33] border-[2px] border-[#14121d] text-xs font-black tabular-nums">1.0×</span>
           </div>
           <input id="settingsSensSlider" type="range" min="0.4" max="2.2" step="0.1" value="1.0" class="rc-slider" />
         </div>
@@ -781,7 +1132,7 @@
         </div>
 
         <!-- Camera Distance -->
-        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] p-3">
+        <div class="rounded-2xl bg-white border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-3">
           <div class="text-xs font-black uppercase text-[#14121d] mb-2">CAMERA DISTANCE</div>
           <div class="grid grid-cols-3 gap-2">
             <button id="btnCamTight" data-cam-dist="tight" type="button" class="comic-btn cursor-pointer py-1.5 rounded-xl bg-white text-[#14121d] font-black text-xs uppercase">TIGHT</button>
@@ -791,7 +1142,7 @@
         </div>
 
         <!-- Reset Save (with inline confirm) -->
-        <div class="pt-1 border-t-[3px] border-[#14121d]/20 flex items-center justify-between gap-2">
+        <div class="pt-2 border-t-[3px] border-[#14121d]/20 flex items-center justify-between gap-2">
           <span class="text-[11px] font-bold text-[#14121d]/70">Wipe Mall Bucks, Unlocks & Codex</span>
           <button id="btnSettingsReset" type="button" class="comic-btn cursor-pointer px-3.5 py-1.5 rounded-xl bg-[#ff4757] text-white font-black text-xs uppercase">RESET SAVE</button>
         </div>
@@ -799,15 +1150,30 @@
     </div>
   </div>
 
-  <!-- GAME OVER / SHIFT COMPLETE VICTORY MODAL -->
-  <div id="gameOverOverlay" class="fixed inset-0 z-30 hidden flex flex-col items-center justify-center p-5 bg-[#14121d]/76">
-    <div class="comic-box-lg bg-[#fff6dc] rounded-3xl p-6 max-w-md w-full text-center">
-      <h2 id="gameOverTitle" class="text-4xl sm:text-5xl font-black text-[#ff4757] comic-title mb-2 tracking-tight uppercase leading-none">OVERRUN!</h2>
-      <div id="gameOverSubtitle" class="hidden mb-4 inline-block px-3.5 py-1 rounded-full bg-[#ffcf33] border-[3px] border-[#14121d] text-xs font-black tracking-wider text-[#14121d] uppercase">SHIFT TIER 2 UNLOCKED!</div>
-      <div id="gameOverStats" class="grid grid-cols-2 gap-3 text-left mb-5 mt-3"></div>
-      <div class="flex gap-3 justify-center">
-        <button id="btnPlayAgain" class="comic-btn cursor-pointer flex-1 py-3 rounded-2xl bg-[#ffcf33] text-[#14121d] font-black text-lg tracking-wide uppercase">AGAIN!</button>
-        <button id="btnBackMenu" class="comic-btn cursor-pointer flex-1 py-3 rounded-2xl bg-[#25ccf7] text-[#14121d] font-black text-lg tracking-wide uppercase">MENU</button>
+  <!-- GAME OVER / SHIFT COMPLETE VICTORY MODAL (Animated Mall Bucks Roll-Up + Equipped Loadout Strip!) -->
+  <div id="gameOverOverlay" class="fixed inset-0 z-50 hidden flex flex-col items-center justify-center p-4 bg-[#14121d]/76">
+    <div class="comic-box-lg comic-paper-card rounded-3xl overflow-hidden max-w-xl w-full max-h-[86vh] flex flex-col text-center">
+      <!-- Halftone Comic Header Band -->
+      <div id="gameOverHeaderBand" class="comic-halftone bg-[#ffcf33] px-5 pt-4 pb-3 border-b-[4px] border-[#14121d] shrink-0 relative">
+        <h2 id="gameOverTitle" class="sticker-tilt-l text-4xl sm:text-5xl font-black text-[#ff4757] comic-title mb-1.5 tracking-tight uppercase leading-none">OVERRUN!</h2>
+        <div id="gameOverSubtitle" class="hidden sticker-tilt-r inline-block px-3.5 py-1 rounded-full bg-[#fff6dc] border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] text-xs font-black tracking-wider text-[#14121d] uppercase">SHIFT TIER 2 UNLOCKED!</div>
+      </div>
+
+      <div class="p-4 sm:p-5 overflow-y-auto flex-1 flex flex-col gap-3">
+        <!-- Core Run Stats Row -->
+        <div id="gameOverStats" class="grid grid-cols-3 gap-2.5 text-left"></div>
+
+        <!-- Juicy Animated Mall Bucks Breakdown Roll-Up -->
+        <div id="gameOverBucksBreakdown" class="rounded-2xl bg-[#ffe885] comic-halftone border-[3.5px] border-[#14121d] shadow-[0_4px_0_#14121d] p-3 text-left"></div>
+
+        <!-- Shareable Equipped Loadout Strip (2 Weapons + 4 Items + Top Pickups!) -->
+        <div id="gameOverLoadoutStrip" class="rounded-2xl bg-white border-[3.5px] border-[#14121d] shadow-[0_4px_0_#14121d] p-3 text-left"></div>
+
+        <!-- Action Buttons -->
+        <div class="flex gap-3 justify-center pt-1">
+          <button id="btnPlayAgain" class="comic-btn comic-halftone cursor-pointer flex-1 py-3 rounded-2xl bg-[#ffcf33] text-[#14121d] font-black text-lg tracking-wide uppercase">AGAIN!</button>
+          <button id="btnBackMenu" class="comic-btn comic-halftone cursor-pointer flex-1 py-3 rounded-2xl bg-[#25ccf7] text-[#14121d] font-black text-lg tracking-wide uppercase">MENU</button>
+        </div>
       </div>
     </div>
   </div>
@@ -817,71 +1183,106 @@
   'use strict';
 
   // =========================================================================
-  // 1. CUSTOM CARTOON SVG ICONS (THICK COMIC OUTLINES + POLISHED HIGHLIGHTS!)
+  // 1. CUSTOM HAND-INKED COMIC SVG ICONS (THICK #14121d OUTLINES + 2-TONE CEL SHADING!)
   // =========================================================================
-  const S = 'stroke="#121520" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"';
+  const S = 'stroke="#14121d" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"';
+  const S2 = 'stroke="#14121d" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"';
   const ICONS = {
-    // --- 9 BASE WEAPONS (POLISHED CARTOON THUMBNAILS!) ---
-    shotgun: `<svg viewBox="0 0 64 64"><rect x="6" y="34" width="16" height="12" rx="3" transform="rotate(-18 14 40)" fill="#b45309" ${S}/><rect x="17" y="23" width="40" height="10" rx="2.5" transform="rotate(-18 37 28)" fill="#64748b" ${S}/><path d="M22 28l31-10" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round"/><rect x="26" y="32" width="16" height="7.5" rx="2.5" transform="rotate(-18 34 35)" fill="#f97316" ${S}/><path d="M29 34l2 4M34 32l2 4M39 30l2 4" stroke="#7c2d12" stroke-width="2" stroke-linecap="round"/><circle cx="55" cy="18" r="4.5" fill="#fb923c" ${S}/><circle cx="55" cy="18" r="2" fill="#fef08a"/><path d="M56 11l5-4M60 18l4 1M55 24l4 4" stroke="#fde047" stroke-width="3" stroke-linecap="round"/></svg>`,
-    pistol: `<svg viewBox="0 0 64 64"><path d="M13 50l5-19 12 1-4 18z" fill="#334155" ${S}/><path d="M17 44l3-10" stroke="#64748b" stroke-width="2.4" stroke-linecap="round"/><rect x="15" y="17" width="40" height="13" rx="3" fill="#94a3b8" ${S}/><rect x="19" y="20" width="31" height="4" rx="1.5" fill="#f1f5f9"/><rect x="46" y="13" width="5" height="4" rx="1" fill="#38bdf8" stroke="#121520" stroke-width="2"/><path d="M27 30h9v7h-9z" fill="none" ${S}/><circle cx="58" cy="23" r="3" fill="#38bdf8"/><path d="M56 23h6" stroke="#bae6fd" stroke-width="2.6" stroke-linecap="round"/></svg>`,
-    brass_knuckles: `<svg viewBox="0 0 64 64"><path d="M9 31c0-9 5-14 12-14h22c7 0 12 5 12 14 0 5-3 9-7 11l-4 7H20l-4-7c-4-2-7-6-7-11z" fill="#facc15" ${S}/><rect x="20" y="42" width="24" height="7" rx="3" fill="#ca8a04" ${S}/><circle cx="17.5" cy="29" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="27.2" cy="27.5" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="36.8" cy="27.5" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><circle cx="46.5" cy="29" r="4.3" fill="#141926" stroke="#121520" stroke-width="2.4"/><path d="M16 19h12M36 19h10" stroke="#fef9c3" stroke-width="2.8" stroke-linecap="round"/><path d="M51 9l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#fef08a"/></svg>`,
-    sniper: `<svg viewBox="0 0 64 64"><path d="M5 42l16-8 4 6-14 10z" fill="#365314" ${S}/><rect x="16" y="26" width="43" height="7.5" rx="2" transform="rotate(-18 38 29)" fill="#64748b" ${S}/><path d="M21 31l32-10" stroke="#cbd5e1" stroke-width="2" stroke-linecap="round"/><rect x="22" y="14" width="22" height="7" rx="3" transform="rotate(-18 33 18)" fill="#0f172a" ${S}/><circle cx="43" cy="14" r="3.4" fill="#38bdf8" stroke="#121520" stroke-width="2"/><circle cx="23" cy="21" r="2.2" fill="#7dd3fc"/><rect x="54" y="15" width="7" height="6" rx="1.5" transform="rotate(-18 57 18)" fill="#334155" stroke="#121520" stroke-width="2.4"/></svg>`,
-    ar: `<svg viewBox="0 0 64 64"><rect x="5" y="25" width="12" height="12" rx="2" fill="#334155" ${S}/><rect x="15" y="22" width="33" height="12" rx="2.5" fill="#475569" ${S}/><rect x="19" y="25" width="24" height="3.5" rx="1" fill="#94a3b8"/><rect x="46" y="25" width="13" height="5.5" rx="1.5" fill="#cbd5e1" ${S}/><path d="M32 34h8l4 16h-8z" fill="#1e293b" ${S}/><path d="M20 34l-4 13h7l3-13z" fill="#1e293b" ${S}/><rect x="23" y="15" width="14" height="7" rx="1.5" fill="#64748b" ${S}/><circle cx="34" cy="18.5" r="2.2" fill="#ef4444"/></svg>`,
-    smg: `<svg viewBox="0 0 64 64"><rect x="12" y="20" width="35" height="13" rx="3" fill="#334155" ${S}/><rect x="16" y="23" width="26" height="3.5" rx="1" fill="#facc15"/><rect x="45" y="22.5" width="14" height="7" rx="2" fill="#64748b" ${S}/><circle cx="30" cy="42" r="10" fill="#475569" ${S}/><circle cx="30" cy="42" r="4.5" fill="#1e293b"/><path d="M15 33l-5 15h8l4-15z" fill="#1e293b" ${S}/><rect x="19" y="14" width="13" height="6" rx="1.5" fill="#94a3b8" ${S}/></svg>`,
-    grenade_launcher: `<svg viewBox="0 0 64 64"><rect x="6" y="30" width="14" height="11" rx="2.5" fill="#4d7c0f" ${S}/><rect x="18" y="21" width="38" height="15" rx="4" fill="#65a30d" ${S}/><circle cx="29" cy="29" r="9" fill="#365314" ${S}/><circle cx="29" cy="24" r="2.2" fill="#facc15"/><circle cx="33.5" cy="30.5" r="2.2" fill="#facc15"/><circle cx="24.5" cy="30.5" r="2.2" fill="#facc15"/><rect x="50" y="19" width="8" height="19" rx="2" fill="#334155" ${S}/><rect x="46" y="21" width="4" height="15" fill="#facc15" stroke="#121520" stroke-width="2"/><path d="M22 36l-4 14h8l3-14z" fill="#1e293b" ${S}/></svg>`,
-    flame_thrower: `<svg viewBox="0 0 64 64"><rect x="8" y="17" width="24" height="28" rx="7" fill="#dc2626" ${S}/><rect x="10" y="26" width="20" height="6" fill="#facc15" stroke="#121520" stroke-width="2.2"/><rect x="14" y="11" width="12" height="7" rx="2" fill="#facc15" ${S}/><rect x="30" y="26" width="18" height="8" rx="2" fill="#64748b" ${S}/><path d="M46 29c5-12 15-10 14 1-1 10-10 12-14-1z" fill="#f97316" ${S}/><path d="M49 29c3-6 8-5 8 1 0 5-5 6-8-1z" fill="#fef08a"/></svg>`,
-    chastity_belt: `<svg viewBox="0 0 64 64"><path d="M8 22h48v10c0 12-12 22-24 24C20 54 8 44 8 32z" fill="#94a3b8" ${S}/><rect x="8" y="20" width="48" height="11" rx="3" fill="#e2e8f0" ${S}/><circle cx="15" cy="25.5" r="2.2" fill="#334155"/><circle cx="49" cy="25.5" r="2.2" fill="#334155"/><path d="M26 30v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#facc15" stroke-width="4.2"/><rect x="23" y="30" width="18" height="15" rx="3" fill="#facc15" ${S}/><circle cx="32" cy="36.5" r="2.5" fill="#121520"/><path d="M32 38v4" stroke="#121520" stroke-width="2.5"/><path d="M14 23h8M42 23h8" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/></svg>`,
+    // --- 9 BASE WEAPONS (HAND-INKED 2-TONE CEL SHADED!) ---
+    shotgun: `<svg viewBox="0 0 64 64"><rect x="6" y="34" width="16" height="12" rx="3" transform="rotate(-18 14 40)" fill="#b45309" ${S}/><path d="M9 38l10-3" stroke="#f59e0b" stroke-width="2.4" stroke-linecap="round"/><rect x="17" y="22.5" width="40" height="10.5" rx="2.5" transform="rotate(-18 37 28)" fill="#64748b" ${S}/><path d="M21 27l32-10.5" stroke="#f1f5f9" stroke-width="2.8" stroke-linecap="round"/><rect x="26" y="32" width="16" height="7.5" rx="2.5" transform="rotate(-18 34 35)" fill="#f97316" ${S}/><path d="M29 34l2 4M34 32l2 4M39 30l2 4" stroke="#7c2d12" stroke-width="2.2" stroke-linecap="round"/><circle cx="55" cy="18" r="4.8" fill="#fb923c" ${S}/><circle cx="55" cy="18" r="2.1" fill="#fef08a"/><path d="M56 10l5-4M60 18l4 1M55 24l4 4" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/></svg>`,
+    pistol: `<svg viewBox="0 0 64 64"><path d="M13 51l5-20 12 1-4 19z" fill="#334155" ${S}/><path d="M17 44l3-10" stroke="#94a3b8" stroke-width="2.5" stroke-linecap="round"/><rect x="15" y="16.5" width="40" height="13.5" rx="3" fill="#94a3b8" ${S}/><rect x="19" y="19.5" width="31" height="4.2" rx="1.5" fill="#f8fafc"/><rect x="46" y="12.5" width="5.5" height="4.5" rx="1" fill="#38bdf8" ${S2}/><path d="M27 30h9v7h-9z" fill="none" ${S}/><circle cx="58" cy="23" r="3.4" fill="#38bdf8" ${S2}/><path d="M55 23h7" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+    brass_knuckles: `<svg viewBox="0 0 64 64"><path d="M9 31c0-9 5-14 12-14h22c7 0 12 5 12 14 0 5-3 9-7 11l-4 7H20l-4-7c-4-2-7-6-7-11z" fill="#ffcf33" ${S}/><rect x="20" y="42" width="24" height="7" rx="3" fill="#ca8a04" ${S}/><circle cx="17.5" cy="29" r="4.3" fill="#14121d" ${S2}/><circle cx="27.2" cy="27.5" r="4.3" fill="#14121d" ${S2}/><circle cx="36.8" cy="27.5" r="4.3" fill="#14121d" ${S2}/><circle cx="46.5" cy="29" r="4.3" fill="#14121d" ${S2}/><path d="M16 19.5h12M36 19.5h10" stroke="#fff6dc" stroke-width="3" stroke-linecap="round"/><path d="M51 8l2 4 4 2-4 2-2 4-2-4-4-2 4-2z" fill="#fef08a" stroke="#14121d" stroke-width="1.6"/></svg>`,
+    sniper: `<svg viewBox="0 0 64 64"><path d="M5 42l16-8 4 6-14 10z" fill="#365314" ${S}/><path d="M9 42l9-4.5" stroke="#65a30d" stroke-width="2.2" stroke-linecap="round"/><rect x="16" y="26" width="43" height="7.5" rx="2" transform="rotate(-18 38 29)" fill="#64748b" ${S}/><path d="M21 31l32-10" stroke="#e2e8f0" stroke-width="2.4" stroke-linecap="round"/><rect x="22" y="13.5" width="22" height="7.5" rx="3" transform="rotate(-18 33 18)" fill="#1e293b" ${S}/><circle cx="43" cy="14" r="3.6" fill="#25ccf7" ${S2}/><circle cx="23" cy="21" r="2.2" fill="#bae6fd"/><rect x="54" y="15" width="7" height="6" rx="1.5" transform="rotate(-18 57 18)" fill="#334155" ${S2}/></svg>`,
+    ar: `<svg viewBox="0 0 64 64"><rect x="5" y="25" width="12" height="12" rx="2" fill="#334155" ${S}/><rect x="15" y="22" width="33" height="12" rx="2.5" fill="#475569" ${S}/><rect x="19" y="25" width="24" height="3.8" rx="1" fill="#cbd5e1"/><rect x="46" y="25" width="13" height="5.5" rx="1.5" fill="#e2e8f0" ${S}/><path d="M32 34h8l4 16h-8z" fill="#1e293b" ${S}/><path d="M20 34l-4 13h7l3-13z" fill="#1e293b" ${S}/><rect x="23" y="15" width="14" height="7" rx="1.5" fill="#64748b" ${S}/><circle cx="34" cy="18.5" r="2.3" fill="#ff4757"/></svg>`,
+    smg: `<svg viewBox="0 0 64 64"><rect x="12" y="20" width="35" height="13" rx="3" fill="#334155" ${S}/><rect x="16" y="23" width="26" height="3.8" rx="1" fill="#ffcf33"/><rect x="45" y="22.5" width="14" height="7" rx="2" fill="#94a3b8" ${S}/><circle cx="30" cy="42" r="10" fill="#475569" ${S}/><circle cx="30" cy="42" r="4.5" fill="#14121d"/><path d="M15 33l-5 15h8l4-15z" fill="#1e293b" ${S}/><rect x="19" y="14" width="13" height="6" rx="1.5" fill="#cbd5e1" ${S}/></svg>`,
+    grenade_launcher: `<svg viewBox="0 0 64 64"><rect x="6" y="30" width="14" height="11" rx="2.5" fill="#4d7c0f" ${S}/><rect x="18" y="21" width="38" height="15" rx="4" fill="#65a30d" ${S}/><path d="M22 24h26" stroke="#bef264" stroke-width="2.4" stroke-linecap="round"/><circle cx="29" cy="29" r="9" fill="#365314" ${S}/><circle cx="29" cy="24" r="2.3" fill="#ffcf33"/><circle cx="33.5" cy="30.5" r="2.3" fill="#ffcf33"/><circle cx="24.5" cy="30.5" r="2.3" fill="#ffcf33"/><rect x="50" y="19" width="8" height="19" rx="2" fill="#334155" ${S}/><rect x="46" y="21" width="4" height="15" fill="#ffcf33" ${S2}/><path d="M22 36l-4 14h8l3-14z" fill="#1e293b" ${S}/></svg>`,
+    flame_thrower: `<svg viewBox="0 0 64 64"><rect x="8" y="17" width="24" height="28" rx="7" fill="#dc2626" ${S}/><path d="M12 21v18" stroke="#fca5a5" stroke-width="2.5" stroke-linecap="round"/><rect x="10" y="26" width="20" height="6" fill="#ffcf33" ${S2}/><rect x="14" y="11" width="12" height="7" rx="2" fill="#ffcf33" ${S}/><rect x="30" y="26" width="18" height="8" rx="2" fill="#64748b" ${S}/><path d="M46 29c5-12 15-10 14 1-1 10-10 12-14-1z" fill="#f97316" ${S}/><path d="M49 29c3-6 8-5 8 1 0 5-5 6-8-1z" fill="#fef08a"/></svg>`,
+    chastity_belt: `<svg viewBox="0 0 64 64"><path d="M8 22h48v10c0 12-12 22-24 24C20 54 8 44 8 32z" fill="#94a3b8" ${S}/><rect x="8" y="20" width="48" height="11" rx="3" fill="#e2e8f0" ${S}/><circle cx="15" cy="25.5" r="2.3" fill="#334155"/><circle cx="49" cy="25.5" r="2.3" fill="#334155"/><path d="M26 30v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#14121d" stroke-width="7.2"/><path d="M26 30v-5a6 6 0 0 1 12 0v5" fill="none" stroke="#ffcf33" stroke-width="3.6"/><rect x="23" y="30" width="18" height="15" rx="3" fill="#ffcf33" ${S}/><circle cx="32" cy="36.5" r="2.5" fill="#14121d"/><path d="M32 38v4" stroke="#14121d" stroke-width="2.5"/><path d="M14 23h8M42 23h8" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/></svg>`,
 
-    // --- 5 EVOLVED WEAPON HACKJOBS (POLISHED!) ---
-    dragons_breath: `<svg viewBox="0 0 64 64"><path d="M38 7c11 3 20 11 20 23 0 13-10 19-17 15 4-4 4-9 0-12 4-5 3-14-3-26z" fill="#f97316" ${S}/><path d="M44 15c5 3 9 9 9 15 0 6-3 10-8 10 2-3 2-7 0-10z" fill="#fde047"/><rect x="6" y="36" width="15" height="11" rx="3" transform="rotate(-18 13 41)" fill="#9a3412" ${S}/><rect x="17" y="25" width="32" height="10" rx="2" transform="rotate(-18 33 30)" fill="#e2e8f0" ${S}/><rect x="24" y="33" width="14" height="7.5" rx="2" transform="rotate(-18 31 36)" fill="#ef4444" ${S}/></svg>`,
-    pistol_pp: `<svg viewBox="0 0 64 64"><path d="M10 50l5-17 10 2-4 15z" fill="#7c2d12" ${S}/><rect x="13" y="19" width="32" height="13" rx="3" fill="#f97316" ${S}/><circle cx="48" cy="25" r="11.5" fill="#ef4444" ${S}/><circle cx="48" cy="25" r="6.5" fill="#fde047"/><circle cx="48" cy="25" r="2.8" fill="#ffffff"/><text x="27" y="29" text-anchor="middle" font-size="10" font-weight="900" fill="#fef08a">+PP</text></svg>`,
-    double_barrel_barrette: `<svg viewBox="0 0 64 64"><path d="M5 42l14-7 4 6-12 9z" fill="#1e293b" ${S}/><rect x="15" y="19.5" width="42" height="6.8" rx="1.5" transform="rotate(-14 36 23)" fill="#cbd5e1" ${S}/><rect x="16" y="28" width="42" height="6.8" rx="1.5" transform="rotate(-14 37 31)" fill="#64748b" ${S}/><rect x="52" y="13" width="7.5" height="16" rx="2" transform="rotate(-14 55 21)" fill="#ef4444" ${S}/><rect x="22" y="10.5" width="18" height="6.5" rx="3" transform="rotate(-14 31 14)" fill="#0ea5e9" ${S}/><circle cx="38" cy="11.5" r="2.4" fill="#bae6fd"/></svg>`,
-    metal_of_honor: `<svg viewBox="0 0 64 64"><rect x="6" y="30" width="34" height="13" rx="3" transform="rotate(-14 23 36)" fill="#475569" ${S}/><rect x="14" y="40" width="16" height="7" rx="2" transform="rotate(-14 22 43)" fill="#b45309" ${S}/><polygon points="46,7 50,20 63,24 50,28 46,41 42,28 29,24 42,20" fill="#f1f5f9" ${S}/><circle cx="46" cy="24" r="4" fill="#ef4444"/><circle cx="46" cy="24" r="1.8" fill="#fde047"/></svg>`,
-    horde_hoover: `<svg viewBox="0 0 64 64"><rect x="8" y="22" width="26" height="24" rx="6" fill="#7c3aed" ${S}/><path d="M32 28l18-10v28l-18-10z" fill="#a855f7" ${S}/><path d="M48 16c6 4 10 10 10 16s-4 12-10 16" fill="none" stroke="#f97316" stroke-width="4.2" stroke-linecap="round"/><path d="M52 22c4 3 6 6 6 10s-2 7-6 10" fill="none" stroke="#fde047" stroke-width="3.2" stroke-linecap="round"/><circle cx="20" cy="34" r="5.5" fill="#fb923c" ${S}/><circle cx="20" cy="34" r="2.2" fill="#fef08a"/></svg>`,
+    // --- 5 EVOLVED WEAPON HACKJOBS (BOLD CEL-SHADED!) ---
+    dragons_breath: `<svg viewBox="0 0 64 64"><path d="M38 7c11 3 20 11 20 23 0 13-10 19-17 15 4-4 4-9 0-12 4-5 3-14-3-26z" fill="#f97316" ${S}/><path d="M44 15c5 3 9 9 9 15 0 6-3 10-8 10 2-3 2-7 0-10z" fill="#fde047"/><rect x="6" y="36" width="15" height="11" rx="3" transform="rotate(-18 13 41)" fill="#9a3412" ${S}/><rect x="17" y="25" width="32" height="10" rx="2" transform="rotate(-18 33 30)" fill="#f1f5f9" ${S}/><path d="M20 29l25-8" stroke="#ffffff" stroke-width="2.4" stroke-linecap="round"/><rect x="24" y="33" width="14" height="7.5" rx="2" transform="rotate(-18 31 36)" fill="#ff4757" ${S}/></svg>`,
+    pistol_pp: `<svg viewBox="0 0 64 64"><path d="M10 50l5-17 10 2-4 15z" fill="#7c2d12" ${S}/><rect x="13" y="19" width="32" height="13" rx="3" fill="#f97316" ${S}/><circle cx="48" cy="25" r="11.5" fill="#ff4757" ${S}/><circle cx="48" cy="25" r="6.5" fill="#ffcf33"/><circle cx="48" cy="25" r="2.8" fill="#ffffff"/><text x="26" y="29" text-anchor="middle" font-size="10" font-weight="900" fill="#fff6dc">+PP</text></svg>`,
+    double_barrel_barrette: `<svg viewBox="0 0 64 64"><path d="M5 42l14-7 4 6-12 9z" fill="#1e293b" ${S}/><rect x="15" y="19.5" width="42" height="6.8" rx="1.5" transform="rotate(-14 36 23)" fill="#e2e8f0" ${S}/><rect x="16" y="28" width="42" height="6.8" rx="1.5" transform="rotate(-14 37 31)" fill="#64748b" ${S}/><rect x="52" y="13" width="7.5" height="16" rx="2" transform="rotate(-14 55 21)" fill="#ff4757" ${S}/><rect x="22" y="10.5" width="18" height="6.5" rx="3" transform="rotate(-14 31 14)" fill="#25ccf7" ${S}/><circle cx="38" cy="11.5" r="2.4" fill="#e0f2fe"/></svg>`,
+    metal_of_honor: `<svg viewBox="0 0 64 64"><rect x="6" y="30" width="34" height="13" rx="3" transform="rotate(-14 23 36)" fill="#475569" ${S}/><rect x="14" y="40" width="16" height="7" rx="2" transform="rotate(-14 22 43)" fill="#b45309" ${S}/><polygon points="46,7 50,20 63,24 50,28 46,41 42,28 29,24 42,20" fill="#f8fafc" ${S}/><circle cx="46" cy="24" r="4.2" fill="#ff4757" ${S2}/><circle cx="46" cy="24" r="1.8" fill="#ffcf33"/></svg>`,
+    horde_hoover: `<svg viewBox="0 0 64 64"><rect x="8" y="22" width="26" height="24" rx="6" fill="#7c3aed" ${S}/><path d="M32 28l18-10v28l-18-10z" fill="#a855f7" ${S}/><path d="M48 16c6 4 10 10 10 16s-4 12-10 16" fill="none" stroke="#14121d" stroke-width="7.5" stroke-linecap="round"/><path d="M48 16c6 4 10 10 10 16s-4 12-10 16" fill="none" stroke="#f97316" stroke-width="4" stroke-linecap="round"/><path d="M52 22c4 3 6 6 6 10s-2 7-6 10" fill="none" stroke="#ffcf33" stroke-width="3" stroke-linecap="round"/><circle cx="20" cy="34" r="5.5" fill="#fb923c" ${S}/><circle cx="20" cy="34" r="2.2" fill="#fef08a"/></svg>`,
 
     // --- 4 EVOLVED ITEM HACKJOBS ---
-    hunky_suit: `<svg viewBox="0 0 64 64"><path d="M16 14h32l8 14-6 26H14L8 28z" fill="#ec4899" ${S}/><path d="M22 16h20v14c0 6-4 10-10 10s-10-4-10-10z" fill="#facc15" ${S}/><path d="M32 21v12M26 27h12" stroke="#16a34a" stroke-width="4" stroke-linecap="round"/><rect x="18" y="42" width="28" height="7" rx="2" fill="#334155" ${S}/></svg>`,
-    nanotech: `<svg viewBox="0 0 64 64"><polygon points="32,6 54,18 54,44 32,58 10,44 10,18" fill="#0ea5e9" ${S}/><polygon points="32,14 46,22 46,40 32,48 18,40 18,22" fill="#38bdf8" stroke="#121520" stroke-width="2.4"/><path d="M32 4l4 6h-8zM58 32l-6 4v-8zM6 32l6-4v8zM32 60l-4-6h8z" fill="#fde047" stroke="#121520" stroke-width="2"/><circle cx="32" cy="31" r="6" fill="#e0f2fe" ${S}/></svg>`,
-    gods_gift: `<svg viewBox="0 0 64 64"><!-- Glowing golden halo --><ellipse cx="26" cy="11" rx="11" ry="4" fill="none" stroke="#facc15" stroke-width="3.6"/><!-- Cartoon baby head & pacifier --><circle cx="26" cy="24" r="10.5" fill="#fed7aa" ${S}/><circle cx="22.5" cy="23" r="1.7" fill="#121520"/><circle cx="29.5" cy="23" r="1.7" fill="#121520"/><circle cx="26" cy="28" r="2.8" fill="#38bdf8" stroke="#121520" stroke-width="1.8"/><!-- Cartoon white diaper body --><path d="M15 35h22l3 14c-6 5-16 5-28 0z" fill="#f8fafc" ${S}/><path d="M18 40h16" stroke="#94a3b8" stroke-width="2.2"/><!-- Tiny cartoon pistol held out --><rect x="36" y="31" width="20" height="8" rx="2" fill="#64748b" ${S}/><rect x="37" y="38" width="6" height="9" rx="1.5" fill="#334155" ${S}/><circle cx="58" cy="35" r="3" fill="#fde047"/></svg>`,
-    guns_goro: `<svg viewBox="0 0 64 64"><!-- Buff 4-armed Goro torso --><circle cx="32" cy="14" r="6.5" fill="#d97706" ${S}/><path d="M22 21h20l-3 26H25z" fill="#b45309" ${S}/><!-- Upper Left & Right Arms + Smoking Guns --><path d="M23 24L11 19M41 24l12-5" stroke="#d97706" stroke-width="6.5" stroke-linecap="round"/><rect x="4" y="13" width="11" height="5.5" rx="1.5" fill="#475569" ${S}/><rect x="49" y="13" width="11" height="5.5" rx="1.5" fill="#475569" ${S}/><!-- Lower Left & Right Arms + Smoking Guns --><path d="M24 35L11 39M40 35l13 4" stroke="#d97706" stroke-width="6.5" stroke-linecap="round"/><rect x="4" y="36" width="11" height="5.5" rx="1.5" fill="#64748b" ${S}/><rect x="49" y="36" width="11" height="5.5" rx="1.5" fill="#64748b" ${S}/><!-- 4 Muzzle Flashes! --><circle cx="4" cy="15.5" r="3" fill="#fde047"/><circle cx="60" cy="15.5" r="3" fill="#fde047"/><circle cx="4" cy="38.5" r="3" fill="#fb923c"/><circle cx="60" cy="38.5" r="3" fill="#fb923c"/><!-- Belt --><rect x="23" y="42" width="18" height="5" rx="1.5" fill="#ef4444" ${S}/></svg>`,
+    hunky_suit: `<svg viewBox="0 0 64 64"><path d="M16 14h32l8 14-6 26H14L8 28z" fill="#ec4899" ${S}/><path d="M22 16h20v14c0 6-4 10-10 10s-10-4-10-10z" fill="#ffcf33" ${S}/><path d="M32 21v12M26 27h12" stroke="#14121d" stroke-width="6.5" stroke-linecap="round"/><path d="M32 21v12M26 27h12" stroke="#4cd137" stroke-width="3.6" stroke-linecap="round"/><rect x="18" y="42" width="28" height="7" rx="2" fill="#334155" ${S}/></svg>`,
+    nanotech: `<svg viewBox="0 0 64 64"><polygon points="32,6 54,18 54,44 32,58 10,44 10,18" fill="#0ea5e9" ${S}/><polygon points="32,14 46,22 46,40 32,48 18,40 18,22" fill="#25ccf7" ${S2}/><path d="M32 4l4 6h-8zM58 32l-6 4v-8zM6 32l6-4v8zM32 60l-4-6h8z" fill="#ffcf33" ${S2}/><circle cx="32" cy="31" r="6" fill="#e0f2fe" ${S}/></svg>`,
+    gods_gift: `<svg viewBox="0 0 64 64"><ellipse cx="26" cy="11" rx="11" ry="4" fill="none" stroke="#14121d" stroke-width="6.6"/><ellipse cx="26" cy="11" rx="11" ry="4" fill="none" stroke="#ffcf33" stroke-width="3.4"/><circle cx="26" cy="24" r="10.5" fill="#fed7aa" ${S}/><circle cx="22.5" cy="23" r="1.8" fill="#14121d"/><circle cx="29.5" cy="23" r="1.8" fill="#14121d"/><circle cx="26" cy="28" r="2.8" fill="#25ccf7" ${S2}/><path d="M15 35h22l3 14c-6 5-16 5-28 0z" fill="#f8fafc" ${S}/><path d="M18 40h16" stroke="#94a3b8" stroke-width="2.2"/><rect x="36" y="31" width="20" height="8" rx="2" fill="#64748b" ${S}/><rect x="37" y="38" width="6" height="9" rx="1.5" fill="#334155" ${S}/><circle cx="58" cy="35" r="3.4" fill="#ffcf33" ${S2}/></svg>`,
+    guns_goro: `<svg viewBox="0 0 64 64"><circle cx="32" cy="14" r="6.5" fill="#d97706" ${S}/><path d="M22 21h20l-3 26H25z" fill="#b45309" ${S}/><path d="M23 24L11 19M41 24l12-5" stroke="#14121d" stroke-width="9.5" stroke-linecap="round"/><path d="M23 24L11 19M41 24l12-5" stroke="#f59e0b" stroke-width="5.2" stroke-linecap="round"/><rect x="4" y="13" width="11" height="5.5" rx="1.5" fill="#475569" ${S}/><rect x="49" y="13" width="11" height="5.5" rx="1.5" fill="#475569" ${S}/><path d="M24 35L11 39M40 35l13 4" stroke="#14121d" stroke-width="9.5" stroke-linecap="round"/><path d="M24 35L11 39M40 35l13 4" stroke="#f59e0b" stroke-width="5.2" stroke-linecap="round"/><rect x="4" y="36" width="11" height="5.5" rx="1.5" fill="#64748b" ${S}/><rect x="49" y="36" width="11" height="5.5" rx="1.5" fill="#64748b" ${S}/><circle cx="4" cy="15.5" r="3" fill="#ffcf33"/><circle cx="60" cy="15.5" r="3" fill="#ffcf33"/><circle cx="4" cy="38.5" r="3" fill="#fb923c"/><circle cx="60" cy="38.5" r="3" fill="#fb923c"/><rect x="23" y="42" width="18" height="5" rx="1.5" fill="#ff4757" ${S}/></svg>`,
 
     // --- 9 CATALYST ITEMS ---
-    spraypaint: `<svg viewBox="0 0 64 64"><defs><linearGradient id="spGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#94a3b8"/><stop offset="45%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><!-- Crinkled brown paper bag tucked right behind the silver spraypaint can! --><path d="M27 12l4 5 5-6 5 6 5-5 4 7 4 38c0 2-2 4-4 4H28c-2 0-4-2-4-4z" fill="#b47844" ${S}/><path d="M33 24l4 8-3 9M45 22l-3 10 4 11" fill="none" stroke="#7c4a1d" stroke-width="2.4" stroke-linecap="round"/><!-- Metallic silver spraypaint can in front --><rect x="10" y="24" width="24" height="33" rx="4" fill="url(#spGrad)" ${S}/><path d="M12 24c2-6 18-6 20 0z" fill="#cbd5e1" ${S}/><rect x="18" y="14" width="8" height="6" rx="1.5" fill="#e2e8f0" ${S}/><circle cx="22" cy="17" r="1.4" fill="#121520"/><rect x="13" y="34" width="18" height="12" rx="2" fill="#38bdf8" stroke="#121520" stroke-width="2.2"/><!-- Silver mist puff! --><circle cx="9" cy="14" r="4" fill="#e2e8f0" opacity="0.95" stroke="#121520" stroke-width="2"/><circle cx="5" cy="19" r="2.8" fill="#cbd5e1" opacity="0.9"/><circle cx="13" cy="10" r="2.5" fill="#f8fafc"/></svg>`,
-    gunpowder: `<svg viewBox="0 0 64 64"><rect x="15" y="18" width="34" height="38" rx="9" fill="#334155" ${S}/><rect x="15" y="27" width="34" height="8" fill="#94a3b8" stroke="#121520" stroke-width="2.4"/><rect x="15" y="42" width="34" height="6" fill="#94a3b8" stroke="#121520" stroke-width="2.4"/><path d="M32 18c0-6 6-8 11-7" fill="none" stroke="#eab308" stroke-width="3.5" stroke-linecap="round"/><circle cx="45" cy="11" r="4.5" fill="#f97316" ${S}/><circle cx="45" cy="11" r="2" fill="#fef08a"/><text x="32" y="39" text-anchor="middle" font-size="9" font-weight="900" fill="#facc15">XXX</text></svg>`,
-    extra_finger: `<svg viewBox="0 0 64 64"><!-- Goofy cartoon spare finger with tidy bandaged cuff --><rect x="22" y="10" width="20" height="40" rx="10" fill="#fdba74" ${S}/><rect x="26" y="14" width="12" height="10" rx="4" fill="#ffedd5" stroke="#121520" stroke-width="2.2"/><path d="M25 32h14M26 37h12" stroke="#c2410c" stroke-width="2.4" stroke-linecap="round"/><rect x="19" y="43" width="26" height="12" rx="4" fill="#f8fafc" ${S}/><path d="M25 49h14" stroke="#ef4444" stroke-width="3" stroke-linecap="round"/></svg>`,
-    red_hat: `<svg viewBox="0 0 64 64"><!-- Bright cartoon red cap --><path d="M12 38c0-15 9-24 21-24s19 9 19 24z" fill="#ef4444" ${S}/><path d="M10 38h44c4 0 6 4 4 8H12c-4 0-5-5-2-8z" fill="#dc2626" ${S}/><circle cx="32" cy="14" r="3" fill="#fca5a5" stroke="#121520" stroke-width="2"/><path d="M22 25h20" stroke="#fef08a" stroke-width="2.6" stroke-linecap="round"/></svg>`,
-    bong: `<svg viewBox="0 0 64 64"><circle cx="30" cy="44" r="14" fill="#22d3ee" ${S}/><rect x="24" y="12" width="12" height="24" rx="3" fill="#67e8f9" ${S}/><rect x="21" y="9" width="18" height="5" rx="2" fill="#a5f3fc" ${S}/><path d="M39 40l12-10 4 4-12 10z" fill="#38bdf8" ${S}/><circle cx="27" cy="45" r="3" fill="#e0f2fe"/><circle cx="34" cy="48" r="2.2" fill="#e0f2fe"/><circle cx="48" cy="14" r="5" fill="#e2e8f0" opacity="0.9"/><circle cx="54" cy="10" r="3.5" fill="#f8fafc" opacity="0.9"/></svg>`,
-    blackwater_contract: `<svg viewBox="0 0 64 64"><rect x="11" y="8" width="38" height="48" rx="3" fill="#fef3c7" ${S}/><path d="M18 18h24M18 25h24M18 32h16" stroke="#475569" stroke-width="2.8" stroke-linecap="round"/><rect x="16" y="38" width="22" height="12" rx="2" transform="rotate(-10 27 44)" fill="#ef4444" stroke="#121520" stroke-width="2.4"/><text x="27" y="47.5" text-anchor="middle" font-size="9.5" font-weight="900" transform="rotate(-10 27 44)" fill="#ffffff">BW</text><path d="M44 36l12-14 4 4-12 14-5 1z" fill="#38bdf8" ${S}/></svg>`,
-    vacuum: `<svg viewBox="0 0 64 64"><rect x="16" y="44" width="34" height="10" rx="4" fill="#ef4444" ${S}/><circle cx="22" cy="52" r="4" fill="#1e293b" ${S}/><circle cx="44" cy="52" r="4" fill="#1e293b" ${S}/><path d="M26 44l4-32h10l-2 32z" fill="#38bdf8" ${S}/><path d="M35 12h12v6" fill="none" stroke="#cbd5e1" stroke-width="4" stroke-linecap="round"/><rect x="20" y="20" width="12" height="22" rx="5" fill="#f97316" ${S}/></svg>`,
-    bed_bugs: `<svg viewBox="0 0 64 64"><rect x="16" y="18" width="32" height="38" rx="7" fill="#bae6fd" opacity="0.92" ${S}/><rect x="20" y="10" width="24" height="8" rx="2" fill="#f59e0b" ${S}/><circle cx="27" cy="34" r="5" fill="#b45309" ${S}/><circle cx="38" cy="43" r="5" fill="#9a3412" ${S}/><circle cx="36" cy="27" r="4" fill="#7c2d12" ${S}/><circle cx="26" cy="33" r="1.4" fill="#ffffff"/><circle cx="37" cy="42" r="1.4" fill="#ffffff"/></svg>`,
-    guns_trikimbo: `<svg viewBox="0 0 64 64"><!-- Wonky Xbox 360 plastic DVD case --><path d="M13 7l39-1 2 51-40 2z" fill="#f8fafc" ${S}/><!-- Bright Xbox 360 lime-green top banner --><path d="M14 7l37-1 1 11-39 1z" fill="#65d428" stroke="#121520" stroke-width="2.4"/><path d="M16 14q16-4 34-2" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><text x="33" y="15.5" text-anchor="middle" font-size="8.5" font-weight="900" font-family="Comic Sans MS, cursive, sans-serif" fill="#121520">360</text><!-- Dusty tan desert cover art --><path d="M15 18l36-1 1 38-36 1z" fill="#cbb074" stroke="#121520" stroke-width="2"/><!-- Crude blocky soldier silhouette holding wonky guns --><circle cx="33" cy="24" r="3.6" fill="#292524"/><rect x="28" y="28" width="10" height="11" rx="1.5" fill="#44403c"/><path d="M28 31l-7 3M38 31l7 2M30 39l-2 7M36 39l2 7" stroke="#292524" stroke-width="2.8" stroke-linecap="round"/><path d="M18 33l5-1M43 32l6-1M33 34l6 4" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round"/><!-- Hand-scrawled MW2 text --><text x="33" y="53" text-anchor="middle" font-size="13.5" font-weight="900" font-family="Comic Sans MS, cursive, sans-serif" fill="#121520" stroke="#fde047" stroke-width="0.8">MW2</text></svg>`,
+    spraypaint: `<svg viewBox="0 0 64 64"><defs><linearGradient id="spGrad" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#94a3b8"/><stop offset="45%" stop-color="#f8fafc"/><stop offset="100%" stop-color="#64748b"/></linearGradient></defs><path d="M27 12l4 5 5-6 5 6 5-5 4 7 4 38c0 2-2 4-4 4H28c-2 0-4-2-4-4z" fill="#b47844" ${S}/><path d="M33 24l4 8-3 9M45 22l-3 10 4 11" fill="none" stroke="#7c4a1d" stroke-width="2.4" stroke-linecap="round"/><rect x="10" y="24" width="24" height="33" rx="4" fill="url(#spGrad)" ${S}/><path d="M12 24c2-6 18-6 20 0z" fill="#cbd5e1" ${S}/><rect x="18" y="14" width="8" height="6" rx="1.5" fill="#e2e8f0" ${S}/><circle cx="22" cy="17" r="1.4" fill="#14121d"/><rect x="13" y="34" width="18" height="12" rx="2" fill="#25ccf7" ${S2}/><circle cx="9" cy="14" r="4" fill="#e2e8f0" opacity="0.95" ${S2}/><circle cx="5" cy="19" r="2.8" fill="#cbd5e1" opacity="0.9"/><circle cx="13" cy="10" r="2.5" fill="#f8fafc"/></svg>`,
+    gunpowder: `<svg viewBox="0 0 64 64"><rect x="15" y="18" width="34" height="38" rx="9" fill="#334155" ${S}/><rect x="15" y="27" width="34" height="8" fill="#94a3b8" ${S2}/><rect x="15" y="42" width="34" height="6" fill="#94a3b8" ${S2}/><path d="M32 18c0-6 6-8 11-7" fill="none" stroke="#14121d" stroke-width="6.5" stroke-linecap="round"/><path d="M32 18c0-6 6-8 11-7" fill="none" stroke="#ffcf33" stroke-width="3.2" stroke-linecap="round"/><circle cx="45" cy="11" r="4.8" fill="#f97316" ${S}/><circle cx="45" cy="11" r="2.1" fill="#fef08a"/><text x="32" y="39" text-anchor="middle" font-size="9" font-weight="900" fill="#ffcf33">XXX</text></svg>`,
+    extra_finger: `<svg viewBox="0 0 64 64"><rect x="22" y="10" width="20" height="40" rx="10" fill="#fdba74" ${S}/><rect x="26" y="14" width="12" height="10" rx="4" fill="#ffedd5" ${S2}/><path d="M25 32h14M26 37h12" stroke="#c2410c" stroke-width="2.4" stroke-linecap="round"/><rect x="19" y="43" width="26" height="12" rx="4" fill="#f8fafc" ${S}/><path d="M25 49h14" stroke="#ff4757" stroke-width="3.2" stroke-linecap="round"/></svg>`,
+    red_hat: `<svg viewBox="0 0 64 64"><path d="M12 38c0-15 9-24 21-24s19 9 19 24z" fill="#ff4757" ${S}/><path d="M10 38h44c4 0 6 4 4 8H12c-4 0-5-5-2-8z" fill="#dc2626" ${S}/><circle cx="32" cy="14" r="3.2" fill="#fca5a5" ${S2}/><path d="M22 25h20" stroke="#fff6dc" stroke-width="2.8" stroke-linecap="round"/></svg>`,
+    bong: `<svg viewBox="0 0 64 64"><circle cx="30" cy="44" r="14" fill="#25ccf7" ${S}/><rect x="24" y="12" width="12" height="24" rx="3" fill="#67e8f9" ${S}/><rect x="21" y="9" width="18" height="5" rx="2" fill="#a5f3fc" ${S}/><path d="M39 40l12-10 4 4-12 10z" fill="#38bdf8" ${S}/><circle cx="27" cy="45" r="3" fill="#e0f2fe"/><circle cx="34" cy="48" r="2.2" fill="#e0f2fe"/><circle cx="48" cy="14" r="5" fill="#e2e8f0" opacity="0.95" ${S2}/><circle cx="54" cy="10" r="3.5" fill="#f8fafc" opacity="0.95"/></svg>`,
+    blackwater_contract: `<svg viewBox="0 0 64 64"><rect x="11" y="8" width="38" height="48" rx="3" fill="#fff6dc" ${S}/><path d="M18 18h24M18 25h24M18 32h16" stroke="#475569" stroke-width="2.8" stroke-linecap="round"/><rect x="16" y="38" width="22" height="12" rx="2" transform="rotate(-10 27 44)" fill="#ff4757" ${S2}/><text x="27" y="47.5" text-anchor="middle" font-size="9.5" font-weight="900" transform="rotate(-10 27 44)" fill="#ffffff">BW</text><path d="M44 36l12-14 4 4-12 14-5 1z" fill="#25ccf7" ${S}/></svg>`,
+    vacuum: `<svg viewBox="0 0 64 64"><rect x="16" y="44" width="34" height="10" rx="4" fill="#ff4757" ${S}/><circle cx="22" cy="52" r="4" fill="#1e293b" ${S}/><circle cx="44" cy="52" r="4" fill="#1e293b" ${S}/><path d="M26 44l4-32h10l-2 32z" fill="#25ccf7" ${S}/><path d="M35 12h12v6" fill="none" stroke="#14121d" stroke-width="7" stroke-linecap="round"/><path d="M35 12h12v6" fill="none" stroke="#e2e8f0" stroke-width="3.6" stroke-linecap="round"/><rect x="20" y="20" width="12" height="22" rx="5" fill="#f97316" ${S}/></svg>`,
+    bed_bugs: `<svg viewBox="0 0 64 64"><rect x="16" y="18" width="32" height="38" rx="7" fill="#bae6fd" opacity="0.95" ${S}/><rect x="20" y="10" width="24" height="8" rx="2" fill="#ffcf33" ${S}/><circle cx="27" cy="34" r="5" fill="#b45309" ${S}/><circle cx="38" cy="43" r="5" fill="#9a3412" ${S}/><circle cx="36" cy="27" r="4" fill="#7c2d12" ${S}/><circle cx="26" cy="33" r="1.4" fill="#ffffff"/><circle cx="37" cy="42" r="1.4" fill="#ffffff"/></svg>`,
+    guns_trikimbo: `<svg viewBox="0 0 64 64"><path d="M13 7l39-1 2 51-40 2z" fill="#f8fafc" ${S}/><path d="M14 7l37-1 1 11-39 1z" fill="#4cd137" ${S2}/><path d="M16 14q16-4 34-2" fill="none" stroke="#ffffff" stroke-width="2.2" stroke-linecap="round"/><text x="33" y="15.5" text-anchor="middle" font-size="8.5" font-weight="900" font-family="Comic Sans MS, cursive, sans-serif" fill="#14121d">360</text><path d="M15 18l36-1 1 38-36 1z" fill="#cbb074" ${S2}/><circle cx="33" cy="24" r="3.6" fill="#292524"/><rect x="28" y="28" width="10" height="11" rx="1.5" fill="#44403c"/><path d="M28 31l-7 3M38 31l7 2M30 39l-2 7M36 39l2 7" stroke="#292524" stroke-width="2.8" stroke-linecap="round"/><path d="M18 33l5-1M43 32l6-1M33 34l6 4" stroke="#1c1917" stroke-width="2.6" stroke-linecap="round"/><text x="33" y="53" text-anchor="middle" font-size="13.5" font-weight="900" font-family="Comic Sans MS, cursive, sans-serif" fill="#14121d" stroke="#fde047" stroke-width="0.8">MW2</text></svg>`,
 
     // --- 6 NON-HACKJOB UTILITY ITEMS ---
-    slushie: `<svg viewBox="0 0 64 64"><path d="M18 24h28l-5 32H23z" fill="#06b6d4" ${S}/><path d="M16 24c0-9 32-9 32 0z" fill="#ec4899" ${S}/><path d="M36 10l6 2-6 16" fill="none" stroke="#fde047" stroke-width="4" stroke-linecap="round"/></svg>`,
-    coupons: `<svg viewBox="0 0 64 64"><rect x="10" y="18" width="44" height="28" rx="4" fill="#fbbf24" ${S}/><path d="M22 18v28" stroke="#121520" stroke-width="3" stroke-dasharray="4 4"/><text x="38" y="38" text-anchor="middle" font-size="18" font-weight="900" fill="#121520">%</text></svg>`,
-    smoothie: `<svg viewBox="0 0 64 64"><path d="M20 22h24l-4 34H24z" fill="#e11d48" ${S}/><circle cx="32" cy="20" r="10" fill="#fb7185" ${S}/><line x1="36" y1="8" x2="32" y2="22" stroke="#22d3ee" stroke-width="4" stroke-linecap="round"/></svg>`,
-    nitro_wheels: `<svg viewBox="0 0 64 64"><path d="M6 32c5-6 12-6 18-1-6 6-12 7-18 1z" fill="#f97316" ${S}/><path d="M12 42c4-4 10-4 14 0-4 4-10 4-14 0z" fill="#fde047" ${S}/><circle cx="40" cy="36" r="16" fill="#334155" ${S}/><circle cx="40" cy="36" r="8" fill="#22d3ee" ${S}/><circle cx="40" cy="36" r="3" fill="#fef08a"/><rect x="33" y="12" width="14" height="8" rx="2" fill="#94a3b8" ${S}/></svg>`,
-    buffet: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="46" rx="24" ry="8" fill="#fbbf24" ${S}/><path d="M12 44c0-16 40-16 40 0z" fill="#fde047" ${S}/><circle cx="32" cy="24" r="5" fill="#f59e0b" ${S}/></svg>`,
-    vip: `<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="6" fill="#a855f7" ${S}/><polygon points="32,20 35,29 45,29 37,35 40,44 32,38 24,44 27,35 19,29 29,29" fill="#fde047" ${S}/></svg>`,
+    slushie: `<svg viewBox="0 0 64 64"><path d="M18 24h28l-5 32H23z" fill="#25ccf7" ${S}/><path d="M22 30l2 20" stroke="#e0f2fe" stroke-width="2.6" stroke-linecap="round"/><path d="M16 24c0-9 32-9 32 0z" fill="#ec4899" ${S}/><path d="M36 10l6 2-6 16" fill="none" stroke="#14121d" stroke-width="7" stroke-linecap="round"/><path d="M36 10l6 2-6 16" fill="none" stroke="#ffcf33" stroke-width="3.6" stroke-linecap="round"/></svg>`,
+    coupons: `<svg viewBox="0 0 64 64"><rect x="10" y="18" width="44" height="28" rx="4" fill="#ffcf33" ${S}/><rect x="14" y="22" width="36" height="5" rx="2" fill="#fff6dc" opacity="0.7"/><path d="M22 18v28" stroke="#14121d" stroke-width="3" stroke-dasharray="4 4"/><text x="38" y="39" text-anchor="middle" font-size="18" font-weight="900" fill="#14121d">%</text></svg>`,
+    smoothie: `<svg viewBox="0 0 64 64"><path d="M20 22h24l-4 34H24z" fill="#ff4757" ${S}/><path d="M24 28l2 22" stroke="#fda4af" stroke-width="2.4" stroke-linecap="round"/><circle cx="32" cy="20" r="10" fill="#fb7185" ${S}/><line x1="36" y1="8" x2="32" y2="22" stroke="#14121d" stroke-width="7" stroke-linecap="round"/><line x1="36" y1="8" x2="32" y2="22" stroke="#25ccf7" stroke-width="3.6" stroke-linecap="round"/></svg>`,
+    nitro_wheels: `<svg viewBox="0 0 64 64"><path d="M6 32c5-6 12-6 18-1-6 6-12 7-18 1z" fill="#f97316" ${S}/><path d="M12 42c4-4 10-4 14 0-4 4-10 4-14 0z" fill="#ffcf33" ${S2}/><circle cx="40" cy="36" r="16" fill="#334155" ${S}/><circle cx="40" cy="36" r="8" fill="#25ccf7" ${S}/><circle cx="40" cy="36" r="3" fill="#fff6dc"/><rect x="33" y="12" width="14" height="8" rx="2" fill="#94a3b8" ${S}/></svg>`,
+    buffet: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="46" rx="24" ry="8" fill="#f59e0b" ${S}/><path d="M12 44c0-16 40-16 40 0z" fill="#ffcf33" ${S}/><path d="M20 35c5-5 15-6 20-3" fill="none" stroke="#fff6dc" stroke-width="3" stroke-linecap="round"/><circle cx="32" cy="24" r="5" fill="#f59e0b" ${S}/></svg>`,
+    vip: `<svg viewBox="0 0 64 64"><rect x="8" y="16" width="48" height="32" rx="6" fill="#a855f7" ${S}/><rect x="12" y="20" width="40" height="5" rx="2" fill="#d8b4fe" opacity="0.65"/><polygon points="32,20 35,29 45,29 37,35 40,44 32,38 24,44 27,35 19,29 29,29" fill="#ffcf33" ${S}/></svg>`,
 
-    // --- 11 SMALL STACKABLE PICKUPS ("SNACKS & TRINKETS", SLOT-FREE!) ---
-    snack_crumbs: `<svg viewBox="0 0 64 64"><polygon points="14,44 26,20 38,44" fill="#f59e0b" ${S}/><polygon points="32,48 44,24 54,48" fill="#fbbf24" ${S}/><circle cx="22" cy="50" r="4" fill="#d97706" ${S}/><circle cx="44" cy="18" r="3.5" fill="#fde047" ${S}/></svg>`,
-    sneaker_lace: `<svg viewBox="0 0 64 64"><path d="M16 44c4-14 14-24 16-24s12 10 16 24" fill="none" stroke="#38bdf8" stroke-width="5.5" stroke-linecap="round"/><ellipse cx="22" cy="24" rx="10" ry="6" transform="rotate(-24 22 24)" fill="none" stroke="#f472b6" stroke-width="5"/><ellipse cx="42" cy="24" rx="10" ry="6" transform="rotate(24 42 24)" fill="none" stroke="#f472b6" stroke-width="5"/><circle cx="32" cy="26" r="5" fill="#facc15" ${S}/></svg>`,
-    lucky_penny: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="#d97706" ${S}/><circle cx="32" cy="32" r="14" fill="#f59e0b" stroke="#121520" stroke-width="2.2"/><text x="32" y="38" text-anchor="middle" font-size="16" font-weight="900" fill="#fef3c7">1¢</text><path d="M50 10l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#fef08a"/></svg>`,
-    rubber_band: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="32" rx="22" ry="11" transform="rotate(-24 32 32)" fill="none" stroke="#121520" stroke-width="11"/><ellipse cx="32" cy="32" rx="22" ry="11" transform="rotate(-24 32 32)" fill="none" stroke="#facc15" stroke-width="5.5"/></svg>`,
-    mall_map_scrap: `<svg viewBox="0 0 64 64"><polygon points="8,16 26,12 40,18 56,12 56,48 40,54 24,48 8,52" fill="#e2e8f0" ${S}/><path d="M24 12v36M40 18v36" stroke="#94a3b8" stroke-width="2.5"/><circle cx="32" cy="32" r="5" fill="#ef4444" ${S}/></svg>`,
-    band_aid_box: `<svg viewBox="0 0 64 64"><rect x="8" y="23" width="48" height="18" rx="9" transform="rotate(-28 32 32)" fill="#fdba74" ${S}/><rect x="24" y="24" width="16" height="16" rx="2" transform="rotate(-28 32 32)" fill="#fef3c7" stroke="#121520" stroke-width="2.4"/><circle cx="29" cy="30" r="1.5" fill="#9a3412"/><circle cx="35" cy="34" r="1.5" fill="#9a3412"/></svg>`,
-    shiny_button: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="#38bdf8" ${S}/><circle cx="32" cy="32" r="14" fill="#7dd3fc" stroke="#121520" stroke-width="2.2"/><circle cx="27" cy="27" r="2.6" fill="#121520"/><circle cx="37" cy="27" r="2.6" fill="#121520"/><circle cx="27" cy="37" r="2.6" fill="#121520"/><circle cx="37" cy="37" r="2.6" fill="#121520"/></svg>`,
-    gum_wad: `<svg viewBox="0 0 64 64"><path d="M16 34c-2-10 8-18 18-16 10-4 20 6 18 16 4 8-4 18-16 16-10 4-22-4-20-16z" fill="#f472b6" ${S}/><circle cx="26" cy="28" r="3.5" fill="#fbcfe8"/></svg>`,
-    orbiting_fork: `<svg viewBox="0 0 64 64"><path d="M22 10v16c0 5 4 8 10 8s10-3 10-8V10" fill="none" stroke="#e2e8f0" stroke-width="4.5" stroke-linecap="round"/><path d="M32 10v44" stroke="#e2e8f0" stroke-width="5" stroke-linecap="round"/><path d="M27 10v14M37 10v14" stroke="#cbd5e1" stroke-width="3.5" stroke-linecap="round"/><circle cx="32" cy="32" r="25" fill="none" stroke="#38bdf8" stroke-width="2" stroke-dasharray="6 5"/></svg>`,
-    party_popper: `<svg viewBox="0 0 64 64"><polygon points="10,54 24,22 42,40" fill="#f43f5e" ${S}/><path d="M22 26l16 16" stroke="#fde047" stroke-width="4"/><circle cx="42" cy="18" r="4" fill="#38bdf8" ${S}/><circle cx="52" cy="26" r="4" fill="#4ade80" ${S}/><circle cx="36" cy="10" r="3.5" fill="#facc15" ${S}/></svg>`,
-    mini_mousetrap: `<svg viewBox="0 0 64 64"><rect x="10" y="22" width="44" height="24" rx="4" fill="#d97706" ${S}/><rect x="28" y="22" width="18" height="24" rx="2" fill="none" stroke="#94a3b8" stroke-width="4"/><polygon points="15,38 25,26 29,38" fill="#fde047" ${S}/></svg>`,
+    // --- 11 SMALL STACKABLE PICKUPS (BOLD #14121d SILHOUETTES AT 16px-32px!) ---
+    snack_crumbs: `<svg viewBox="0 0 64 64"><polygon points="14,44 26,20 38,44" fill="#f59e0b" ${S}/><polygon points="32,48 44,24 54,48" fill="#ffcf33" ${S}/><circle cx="22" cy="50" r="4.5" fill="#d97706" ${S}/><circle cx="44" cy="18" r="3.8" fill="#fef08a" ${S}/></svg>`,
+    sneaker_lace: `<svg viewBox="0 0 64 64"><path d="M16 46c4-14 14-24 16-24s12 10 16 24" fill="none" stroke="#14121d" stroke-width="9.5" stroke-linecap="round"/><path d="M16 46c4-14 14-24 16-24s12 10 16 24" fill="none" stroke="#25ccf7" stroke-width="4.8" stroke-linecap="round"/><ellipse cx="21" cy="24" rx="10" ry="6" transform="rotate(-24 21 24)" fill="none" stroke="#14121d" stroke-width="8.5"/><ellipse cx="21" cy="24" rx="10" ry="6" transform="rotate(-24 21 24)" fill="none" stroke="#f472b6" stroke-width="4.2"/><ellipse cx="43" cy="24" rx="10" ry="6" transform="rotate(24 43 24)" fill="none" stroke="#14121d" stroke-width="8.5"/><ellipse cx="43" cy="24" rx="10" ry="6" transform="rotate(24 43 24)" fill="none" stroke="#f472b6" stroke-width="4.2"/><circle cx="32" cy="26" r="5.5" fill="#ffcf33" ${S}/></svg>`,
+    lucky_penny: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="#d97706" ${S}/><circle cx="32" cy="32" r="14" fill="#f59e0b" ${S2}/><text x="32" y="38" text-anchor="middle" font-size="16" font-weight="900" fill="#fff6dc">1¢</text><path d="M50 10l2 6 6 2-6 2-2 6-2-6-6-2 6-2z" fill="#fef08a" stroke="#14121d" stroke-width="1.6"/></svg>`,
+    rubber_band: `<svg viewBox="0 0 64 64"><ellipse cx="32" cy="32" rx="22" ry="11" transform="rotate(-24 32 32)" fill="none" stroke="#14121d" stroke-width="11.5"/><ellipse cx="32" cy="32" rx="22" ry="11" transform="rotate(-24 32 32)" fill="none" stroke="#ffcf33" stroke-width="5.5"/></svg>`,
+    mall_map_scrap: `<svg viewBox="0 0 64 64"><polygon points="8,16 26,12 40,18 56,12 56,48 40,54 24,48 8,52" fill="#fff6dc" ${S}/><path d="M24 12v36M40 18v36" stroke="#94a3b8" stroke-width="2.6"/><circle cx="32" cy="32" r="5.5" fill="#ff4757" ${S}/></svg>`,
+    band_aid_box: `<svg viewBox="0 0 64 64"><rect x="8" y="23" width="48" height="18" rx="9" transform="rotate(-28 32 32)" fill="#fdba74" ${S}/><rect x="24" y="24" width="16" height="16" rx="2" transform="rotate(-28 32 32)" fill="#fff6dc" ${S2}/><circle cx="29" cy="30" r="1.6" fill="#9a3412"/><circle cx="35" cy="34" r="1.6" fill="#9a3412"/></svg>`,
+    shiny_button: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="20" fill="#25ccf7" ${S}/><circle cx="32" cy="32" r="14" fill="#7dd3fc" ${S2}/><circle cx="27" cy="27" r="2.7" fill="#14121d"/><circle cx="37" cy="27" r="2.7" fill="#14121d"/><circle cx="27" cy="37" r="2.7" fill="#14121d"/><circle cx="37" cy="37" r="2.7" fill="#14121d"/></svg>`,
+    gum_wad: `<svg viewBox="0 0 64 64"><path d="M16 34c-2-10 8-18 18-16 10-4 20 6 18 16 4 8-4 18-16 16-10 4-22-4-20-16z" fill="#f472b6" ${S}/><circle cx="26" cy="28" r="3.8" fill="#fbcfe8"/></svg>`,
+    orbiting_fork: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="none" stroke="#25ccf7" stroke-width="2.8" stroke-dasharray="6 5"/><path d="M22 11v15c0 5 4 8 10 8s10-3 10-8V11" fill="none" stroke="#14121d" stroke-width="8.5" stroke-linecap="round"/><path d="M32 11v42" stroke="#14121d" stroke-width="9" stroke-linecap="round"/><path d="M22 11v15c0 5 4 8 10 8s10-3 10-8V11" fill="none" stroke="#f1f5f9" stroke-width="4.2" stroke-linecap="round"/><path d="M32 11v42" stroke="#f1f5f9" stroke-width="4.6" stroke-linecap="round"/><path d="M27 11v13M37 11v13" stroke="#cbd5e1" stroke-width="3" stroke-linecap="round"/></svg>`,
+    party_popper: `<svg viewBox="0 0 64 64"><polygon points="10,54 24,22 42,40" fill="#ff4757" ${S}/><path d="M22 26l16 16" stroke="#ffcf33" stroke-width="4"/><circle cx="42" cy="18" r="4.2" fill="#25ccf7" ${S}/><circle cx="52" cy="26" r="4.2" fill="#4cd137" ${S}/><circle cx="36" cy="10" r="3.8" fill="#ffcf33" ${S}/></svg>`,
+    mini_mousetrap: `<svg viewBox="0 0 64 64"><rect x="10" y="22" width="44" height="24" rx="4" fill="#d97706" ${S}/><rect x="28" y="22" width="18" height="24" rx="2" fill="none" stroke="#14121d" stroke-width="7.2"/><rect x="28" y="22" width="18" height="24" rx="2" fill="none" stroke="#cbd5e1" stroke-width="3.6"/><polygon points="15,39 24,26 30,39" fill="#ffcf33" ${S}/></svg>`,
+
+    // --- 8 STOREFRONT RENTAL CUSTOM AWNING SHOP SVGs! ---
+    shop_shoe_shop: `<svg viewBox="0 0 64 64"><rect x="8" y="24" width="48" height="32" rx="4" fill="#fff6dc" ${S}/><path d="M6 24l4-14h44l4 14z" fill="#25ccf7" ${S}/><path d="M16 10l-2 14M28 10v14M40 10l2 14M50 10l3 14" stroke="#ffffff" stroke-width="4.2"/><path d="M6 24l4-14h44l4 14z" fill="none" ${S}/><path d="M18 46h28c2 0 4-2 3-4l-4-3-7-8-8 5-9-2-3 12z" fill="#25ccf7" ${S2}/><path d="M18 47h29" stroke="#ffcf33" stroke-width="3" stroke-linecap="round"/></svg>`,
+    shop_vitamin_shop: `<svg viewBox="0 0 64 64"><rect x="8" y="24" width="48" height="32" rx="4" fill="#fff6dc" ${S}/><path d="M6 24l4-14h44l4 14z" fill="#4cd137" ${S}/><path d="M16 10l-2 14M28 10v14M40 10l2 14M50 10l3 14" stroke="#fff6dc" stroke-width="4.2"/><path d="M6 24l4-14h44l4 14z" fill="none" ${S}/><rect x="22" y="34" width="20" height="14" rx="7" transform="rotate(-24 32 41)" fill="#4cd137" ${S2}/><path d="M31 35l6 12" stroke="#14121d" stroke-width="2.4"/><circle cx="25" cy="43" r="3" fill="#ffcf33"/></svg>`,
+    shop_mall_gym: `<svg viewBox="0 0 64 64"><rect x="8" y="24" width="48" height="32" rx="4" fill="#fff6dc" ${S}/><path d="M6 24l4-14h44l4 14z" fill="#ff4757" ${S}/><path d="M16 10l-2 14M28 10v14M40 10l2 14M50 10l3 14" stroke="#ffe885" stroke-width="4.2"/><path d="M6 24l4-14h44l4 14z" fill="none" ${S}/><rect x="16" y="34" width="7" height="14" rx="2" fill="#334155" ${S2}/><rect x="41" y="34" width="7" height="14" rx="2" fill="#334155" ${S2}/><rect x="23" y="39" width="18" height="4.5" fill="#94a3b8" ${S2}/></svg>`,
+    shop_pharmacy: `<svg viewBox="0 0 64 64"><rect x="8" y="24" width="48" height="32" rx="4" fill="#fff6dc" ${S}/><path d="M6 24l4-14h44l4 14z" fill="#ff6b81" ${S}/><path d="M16 10l-2 14M28 10v14M40 10l2 14M50 10l3 14" stroke="#ffffff" stroke-width="4.2"/><path d="M6 24l4-14h44l4 14z" fill="none" ${S}/><path d="M28 31h8v6h6v8h-6v6h-8v-6h-6v-8h6z" fill="#ff4757" ${S2}/></svg>`,
+    shop_arcade: `<svg viewBox="0 0 64 64"><rect x="8" y="24" width="48" height="32" rx="4" fill="#fff6dc" ${S}/><path d="M6 24l4-14h44l4 14z" fill="#a855f7" ${S}/><path d="M16 10l-2 14M28 10v14M40 10l2 14M50 10l3 14" stroke="#ffcf33" stroke-width="4.2"/><path d="M6 24l4-14h44l4 14z" fill="none" ${S}/><rect x="19" y="44" width="26" height="7" rx="2.5" fill="#334155" ${S2}/><path d="M32 44V33" stroke="#14121d" stroke-width="4" stroke-linecap="round"/><circle cx="32" cy="31" r="5" fill="#ff4757" ${S2}/><circle cx="40" cy="47.5" r="2" fill="#ffcf33"/></svg>`,
+    shop_pawn_shop: `<svg viewBox="0 0 64 64"><rect x="8" y="24" width="48" height="32" rx="4" fill="#fff6dc" ${S}/><path d="M6 24l4-14h44l4 14z" fill="#ffcf33" ${S}/><path d="M16 10l-2 14M28 10v14M40 10l2 14M50 10l3 14" stroke="#4cd137" stroke-width="4.2"/><path d="M6 24l4-14h44l4 14z" fill="none" ${S}/><circle cx="27" cy="36" r="5" fill="#4cd137" ${S2}/><circle cx="37" cy="36" r="5" fill="#4cd137" ${S2}/><circle cx="27" cy="44" r="5" fill="#4cd137" ${S2}/><circle cx="37" cy="44" r="5" fill="#4cd137" ${S2}/><path d="M32 44v8" stroke="#14121d" stroke-width="2.6" stroke-linecap="round"/></svg>`,
+    shop_mall_office: `<svg viewBox="0 0 64 64"><rect x="8" y="24" width="48" height="32" rx="4" fill="#fff6dc" ${S}/><path d="M6 24l4-14h44l4 14z" fill="#38bdf8" ${S}/><path d="M16 10l-2 14M28 10v14M40 10l2 14M50 10l3 14" stroke="#ffffff" stroke-width="4.2"/><path d="M6 24l4-14h44l4 14z" fill="none" ${S}/><rect x="21" y="30" width="22" height="22" rx="3" fill="#ffe885" ${S2}/><rect x="27" y="28" width="10" height="5" rx="1.5" fill="#64748b" ${S2}/><path d="M26 38h12M26 44h9" stroke="#14121d" stroke-width="2.4" stroke-linecap="round"/></svg>`,
+    shop_security_desk: `<svg viewBox="0 0 64 64"><rect x="8" y="24" width="48" height="32" rx="4" fill="#fff6dc" ${S}/><path d="M6 24l4-14h44l4 14z" fill="#f59e0b" ${S}/><path d="M16 10l-2 14M28 10v14M40 10l2 14M50 10l3 14" stroke="#14121d" stroke-width="4.2"/><path d="M6 24l4-14h44l4 14z" fill="none" ${S}/><path d="M32 29l12 4v8c0 6-5 10-12 12-7-2-12-6-12-12v-8z" fill="#ffcf33" ${S2}/><polygon points="32,33 34,38 39,38 35,41 36,46 32,43 28,46 29,41 25,38 30,38" fill="#14121d"/></svg>`,
+
+    // --- 4 STAGE BIOME BADGE SVGs (For Stage Transition Comic Title Cards!) ---
+    biome_classic_mall: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#38bdf8" ${S}/><circle cx="32" cy="24" r="10" fill="#ffcf33" ${S}/><path d="M10 42h44v8H10z" fill="#fff6dc" ${S}/><path d="M16 32l16-10 16 10" fill="none" stroke="#14121d" stroke-width="3.5" stroke-linejoin="round"/></svg>`,
+    biome_black_friday: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#1e1b4b" ${S}/><path d="M14 26l10-10h24l-2 24-10 10-22-24z" fill="#ff4757" ${S}/><circle cx="40" cy="22" r="3.5" fill="#fff6dc" ${S2}/><text x="30" y="38" text-anchor="middle" font-size="13" font-weight="900" fill="#ffcf33" transform="rotate(-12 30 35)">90%</text></svg>`,
+    biome_flooded_mall: `<svg viewBox="0 0 64 64"><circle cx="32" cy="32" r="24" fill="#0f766e" ${S}/><path d="M32 10c10 14 14 20 14 27a14 14 0 1 1-28 0c0-7 4-13 14-27z" fill="#25ccf7" ${S}/><path d="M14 44q9-5 18 0t18 0" fill="none" stroke="#e0f2fe" stroke-width="3.5" stroke-linecap="round"/></svg>`,
+    biome_backrooms: `<svg viewBox="0 0 64 64"><rect x="8" y="8" width="48" height="48" rx="8" fill="#eab308" ${S}/><rect x="16" y="14" width="32" height="9" rx="2" fill="#fef9c3" ${S2}/><path d="M12 28h40M24 28v28M40 28v28" stroke="#a16207" stroke-width="2.6"/><rect x="26" y="33" width="12" height="22" rx="1.5" fill="#14121d" ${S2}/><circle cx="35" cy="44" r="1.8" fill="#ffcf33"/></svg>`,
 
     // --- FALLBACK ---
-    tome: `<svg viewBox="0 0 64 64"><path d="M14 12h34a4 4 0 0 1 4 4v34a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="#3b82f6" ${S}/><path d="M18 12v42" stroke="#121520" stroke-width="3.2"/><rect x="24" y="22" width="20" height="10" rx="2" fill="#fde047" ${S}/></svg>`
+    tome: `<svg viewBox="0 0 64 64"><path d="M14 12h34a4 4 0 0 1 4 4v34a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4V16a4 4 0 0 1 4-4z" fill="#3b82f6" ${S}/><path d="M18 12v42" stroke="#14121d" stroke-width="3.5"/><rect x="24" y="22" width="20" height="10" rx="2" fill="#ffcf33" ${S}/></svg>`
   };
   function iconHtml(id, sizeCls = 'w-10 h-10') {
     return `<span class="icon-svg inline-block shrink-0 ${sizeCls}">${ICONS[id] || ICONS.tome}</span>`;
+  }
+  function cornerRivetsHtml() {
+    return `<svg class="comic-rivets-overlay" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">
+      <circle cx="5" cy="6" r="1.9" fill="#d6d0c0" stroke="#14121d" stroke-width="0.9"/>
+      <circle cx="95" cy="6" r="1.9" fill="#d6d0c0" stroke="#14121d" stroke-width="0.9"/>
+      <circle cx="5" cy="94" r="1.9" fill="#d6d0c0" stroke="#14121d" stroke-width="0.9"/>
+      <circle cx="95" cy="94" r="1.9" fill="#d6d0c0" stroke="#14121d" stroke-width="0.9"/>
+    </svg>`;
+  }
+  function rarityBurstSvg(colorHex) {
+    return `<span class="rarity-corner-burst" aria-hidden="true"><svg viewBox="0 0 32 32" class="w-full h-full"><polygon points="16,1 20,11 31,16 20,21 16,31 12,21 1,16 12,11" fill="${colorHex}" stroke="#14121d" stroke-width="2.6" stroke-linejoin="round"/><circle cx="16" cy="16" r="3" fill="#fff6dc"/></svg></span>`;
+  }
+  function starMeterHtml(lv, maxLv = 5, accentHex = '#ffcf33') {
+    return Array.from({ length: maxLv }, (_, pi) => {
+      const filled = pi < lv;
+      const fillCol = filled ? accentHex : '#d6d0c0';
+      return `<svg viewBox="0 0 24 24" class="w-4 h-4 shrink-0" aria-hidden="true"><polygon points="12,2 15,8.5 22,9.3 16.8,14 18.2,21 12,17.5 5.8,21 7.2,14 2,9.3 9,8.5" fill="${fillCol}" stroke="#14121d" stroke-width="2.4" stroke-linejoin="round"/></svg>`;
+    }).join('');
   }
 
   // =========================================================================
@@ -1838,6 +2239,16 @@
     if (typeof SFX !== 'undefined' && SFX && SFX.challengeUnlock) SFX.challengeUnlock();
   }
 
+  function pulseMallBucksWallet() {
+    ['lobbyWalletSticker', 'lobbyModalWalletSticker'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      el.classList.remove('wallet-clink-glow');
+      void el.offsetWidth;
+      el.classList.add('wallet-clink-glow');
+    });
+  }
+
   function unlockSurvivor(charId, opts = {}) {
     const ch = CHARACTERS.find(c => c.id === charId);
     if (!ch) return { ok: false, reason: 'unknown_survivor' };
@@ -1846,6 +2257,7 @@
       const cost = ch.unlockCost || 0;
       if (meta.mallBucks < cost) return { ok: false, reason: 'insufficient_bucks', cost, mallBucks: meta.mallBucks };
       meta.mallBucks -= cost;
+      pulseMallBucksWallet();
     }
     if (!meta.unlockedSurvivors.includes(charId)) meta.unlockedSurvivors.push(charId);
     saveMeta();
@@ -1878,21 +2290,36 @@
     const base = Math.floor(amount);
     if (!Number.isFinite(base) || base <= 0) return meta.mallBucks;
     let n = base;
+    let basePart = base;
+    let tierExtra = 0;
     if (trackInRun && !(opts && opts.raw)) {
       const secLv = getStorefrontLevel('security_desk');
       const secMult = 1 + secLv * 0.15 + ((opts && opts.isBossBounty) ? secLv * 0.10 : 0);
       const tierMult = 1 + Math.max(0, getActiveShiftTier() - 1) * 0.30;
+      basePart = Math.max(1, Math.round(base * secMult));
       n = Math.max(1, Math.round(base * secMult * tierMult));
+      tierExtra = Math.max(0, n - basePart);
     }
     meta.mallBucks += n;
     if (trackInRun && typeof run !== 'undefined' && run) {
       run.mallBucksEarned = (run.mallBucksEarned || 0) + n;
+      if (!run.bucksBreakdown) {
+        run.bucksBreakdown = { kills: 0, bosses: 0, doors: 0, challenges: 0, tierBonus: 0 };
+      }
+      const src = (opts && opts.source) || ((opts && opts.isBossBounty) ? 'bosses' : 'kills');
+      const creditedBase = n - tierExtra;
+      if (src === 'bosses') run.bucksBreakdown.bosses += creditedBase;
+      else if (src === 'doors') run.bucksBreakdown.doors += creditedBase;
+      else if (src === 'challenges') run.bucksBreakdown.challenges += creditedBase;
+      else run.bucksBreakdown.kills += creditedBase;
+      run.bucksBreakdown.tierBonus += tierExtra;
     }
     saveMeta();
     const el = document.getElementById('lobbyMallBucks');
     if (el) el.textContent = meta.mallBucks;
     const mel = document.getElementById('lobbyModalBucks');
     if (mel) mel.textContent = meta.mallBucks;
+    pulseMallBucksWallet();
     return meta.mallBucks;
   }
 
@@ -1918,6 +2345,10 @@
         meta.mallBucks += ch.reward;
         if (typeof run !== 'undefined' && run) {
           run.mallBucksEarned = (run.mallBucksEarned || 0) + ch.reward;
+          if (!run.bucksBreakdown) {
+            run.bucksBreakdown = { kills: 0, bosses: 0, doors: 0, challenges: 0, tierBonus: 0 };
+          }
+          run.bucksBreakdown.challenges += ch.reward;
         }
         let subText = `Reward: +💵 ${ch.reward} Mall Bucks`;
         if (ch.unlockChar && !isSurvivorUnlocked(ch.unlockChar)) {
@@ -1933,6 +2364,9 @@
       saveMeta();
       const el = document.getElementById('lobbyMallBucks');
       if (el) el.textContent = meta.mallBucks;
+      const mel = document.getElementById('lobbyModalBucks');
+      if (mel) mel.textContent = meta.mallBucks;
+      pulseMallBucksWallet();
     }
     return anyNew;
   }
@@ -1991,6 +2425,7 @@
       SFX.crate();
     }
     if (typeof buildLobbyUI === 'function') buildLobbyUI();
+    pulseMallBucksWallet();
     return { ok: true, id, level: lv + 1, cost, mallBucks: meta.mallBucks };
   }
 
@@ -2084,7 +2519,10 @@
       [523, 659, 784, 1046].forEach((n, i) => setTimeout(() => this.tone(n, n * 1.03, 0.11, 'triangle', 0.075), i * 60));
     },
     hackjob() {
-      [392, 523, 659, 784, 1046, 1318].forEach((n, i) => setTimeout(() => this.tone(n, n * 1.05, 0.14, 'sawtooth', 0.08), i * 55));
+      [392, 523, 659, 784, 1046, 1318].forEach((n, i) => setTimeout(() => this.tone(n, n * 1.04, 0.16, 'sawtooth', 0.075), i * 50));
+      setTimeout(() => {
+        [523.25, 659.25, 783.99, 1046.5].forEach(n => this.tone(n, n * 1.01, 0.34, 'triangle', 0.068));
+      }, 280);
     },
     shrine() {
       [190, 145, 110, 82].forEach((n, i) => setTimeout(() => this.tone(n, n * 0.72, 0.22, 'sawtooth', 0.11), i * 85));
@@ -9864,11 +10302,24 @@
     }
   }
 
-  function makeWeaponEntry(weaponId, mult = 1.0) {
+  const RARITY_RANK = { common: 0, decent: 1, good: 2, nice: 3, ohwow: 4, hackjob: 5 };
+  function upgradeBestRarity(cur, next) {
+    return (RARITY_RANK[next] || 0) >= (RARITY_RANK[cur] || 0) ? next : (cur || 'common');
+  }
+  function rarityFromMult(mult = 1.0) {
+    if (mult >= 2.9) return 'ohwow';
+    if (mult >= 2.2) return 'nice';
+    if (mult >= 1.7) return 'good';
+    if (mult >= 1.3) return 'decent';
+    return 'common';
+  }
+
+  function makeWeaponEntry(weaponId, mult = 1.0, rarity = null) {
     const wDef = WEAPONS[weaponId];
     return {
       baseId: weaponId, data: wDef, evolved: false, evolvedId: null,
       level: 1,
+      bestRarity: rarity || rarityFromMult(mult),
       dmgBonus: 1 + (mult - 1) * 0.16,
       cdMult: Math.max(0.80, 1 - (mult - 1) * 0.04),
       sizeBonus: 1 + (mult - 1) * 0.06,
@@ -9922,7 +10373,9 @@
       orbitAngle: 0, backroomsCooldown: 0,
       elapsed: 0, totalElapsed: 0, level: 1, xp: 0, xpNext: 24, kills: 0, bossKills: 0, cratesOpened: 0,
       killCombo: 0, killComboTimer: 0,
-      mallBucksEarned: 0, splats2F: 0, segwaysParked: 0, hackjobsForged: 0,
+      mallBucksEarned: 0,
+      bucksBreakdown: { kills: 0, bosses: 0, doors: 0, challenges: 0, tierBonus: 0 },
+      splats2F: 0, segwaysParked: 0, hackjobsForged: 0,
       rerollsLeft: getStartingRerolls(),
       banishesLeft: getStartingBanishes(),
       banishedPool: new Set(),
@@ -9948,7 +10401,7 @@
       foodEaten: 0,
       stage1FoodEaten: 0,
       foodMealsRemaining: startFoodBudget,
-      weapons: [makeWeaponEntry(charObj.weapon, 1.0)],
+      weapons: [makeWeaponEntry(charObj.weapon, 1.0, 'common')],
       items: [],
       pickups: {},
       pickupTimers: { orbitTick: 0.20, popper: 4.5, trap: 5.5 },
@@ -9965,6 +10418,305 @@
     if (!el) return;
     el.textContent = msg;
     el.classList.remove('hidden');
+  }
+
+  // --- WAVE C: HAND-INKED COMIC-ARCADE VITALS & JUICY CEREMONIES STATE ---
+  const hudVitals = {
+    hpGhostPct: 100,
+    bossGhostPct: 100,
+    lastBossRef: null,
+    lastXp: 0,
+    lastLevel: 1,
+    lastRunRef: null
+  };
+  const uiCeremonies = {
+    hackjobTimer: 0,
+    hackjobLastName: '',
+    stageCardTimer: 0,
+    stageCardLastIdx: 0,
+    bucksRollRaf: 0
+  };
+  const STAGE_TITLE_CARDS = {
+    1: { title: 'STAGE 1 — WILLAMETTE PLAZA',           icon: 'biome_classic_mall', bg: '#ffcf33', kicker: 'NOW ENTERING STAGE 1' },
+    2: { title: 'STAGE 2 — BLACK FRIDAY NIGHT MALL',    icon: 'biome_black_friday', bg: '#ff4757', kicker: 'NOW ENTERING STAGE 2' },
+    3: { title: 'STAGE 3 — ABANDONED FLOODED MALL',     icon: 'biome_flooded_mall', bg: '#25ccf7', kicker: 'NOW ENTERING STAGE 3' },
+    4: { title: 'STAGE 4 — EMPLOYEES-ONLY BACKROOMS',   icon: 'biome_backrooms',    bg: '#eab308', kicker: 'FINAL STAGE · SHIFT SHOWDOWN' }
+  };
+
+  function dismissActiveCeremonies({ hideToasts = true } = {}) {
+    uiCeremonies.hackjobTimer = 0;
+    uiCeremonies.stageCardTimer = 0;
+    const hc = document.getElementById('hackjobCeremony');
+    if (hc) hc.classList.add('hidden');
+    const sc = document.getElementById('stageTitleCard');
+    if (sc) sc.classList.add('hidden');
+    if (hideToasts) {
+      unlockToastTimer = 0;
+      const ut = document.getElementById('unlockToast');
+      if (ut) ut.classList.add('hidden');
+      const bb = document.getElementById('bannerBox');
+      if (bb) bb.classList.add('hidden');
+      if (typeof run !== 'undefined' && run) run.bannerTimer = 0;
+    }
+  }
+
+  function triggerHackJobCeremony(nameOrRec = null, dur = 2.2) {
+    let rec = null;
+    if (nameOrRec && typeof nameOrRec === 'object' && nameOrRec.resultId) {
+      rec = nameOrRec;
+    } else if (typeof nameOrRec === 'string' && nameOrRec.trim()) {
+      const q = nameOrRec.trim().toLowerCase();
+      rec = HACKJOBS.find(r => {
+        const rd = getHackjobResultDef(r);
+        return r.id === q || r.resultId === q || r.weapon === q || (rd && rd.name.toLowerCase().includes(q));
+      }) || null;
+    } else {
+      rec = HACKJOBS[0];
+    }
+    const resDef = rec ? getHackjobResultDef(rec) : null;
+    const displayName = resDef ? resDef.name : (typeof nameOrRec === 'string' && nameOrRec.trim() ? nameOrRec.trim() : "Dragon's Breath Shotgun");
+    const iconId = resDef ? resDef.icon : 'dragons_breath';
+    const wDef = rec ? WEAPONS[rec.weapon] : null;
+    const cDef = rec ? getItemDef(rec.catalyst) : null;
+    const subText = (wDef && cDef)
+      ? `${wDef.name.toUpperCase()} + ${cDef.name.toUpperCase()}`
+      : 'EVOLVED HACKJOB FORGED!';
+
+    const wrap = document.getElementById('hackjobCeremony');
+    const iconEl = document.getElementById('hackjobCeremonyIcon');
+    const titleEl = document.getElementById('hackjobCeremonyTitle');
+    const subEl = document.getElementById('hackjobCeremonySub');
+    if (iconEl) iconEl.innerHTML = iconHtml(iconId, 'w-12 h-12');
+    if (titleEl) titleEl.textContent = displayName.toUpperCase();
+    if (subEl) subEl.textContent = subText;
+    const bossWrap = document.getElementById('bossBarWrap');
+    const bossVisible = !!(bossWrap && !bossWrap.classList.contains('hidden'));
+    const bb = document.getElementById('bannerBox');
+    if (bb) bb.classList.add('hidden');
+    if (typeof run !== 'undefined' && run) run.bannerTimer = 0;
+    if (wrap) {
+      wrap.style.top = bossVisible ? '114px' : '16px';
+      wrap.classList.add('hidden');
+      void wrap.offsetWidth;
+      wrap.classList.remove('hidden');
+    }
+    uiCeremonies.hackjobTimer = Math.max(0.4, Number(dur) || 2.2);
+    uiCeremonies.hackjobLastName = displayName;
+    if (typeof SFX !== 'undefined' && SFX && SFX.hackjob) {
+      SFX.unlock();
+      SFX.hackjob();
+    }
+    if (run && typeof spawnParticles === 'function') {
+      spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.80, 0.16], 24, 12.5);
+    }
+    return { active: true, name: displayName, iconId, subText, bossOffset: bossVisible, duration: uiCeremonies.hackjobTimer };
+  }
+
+  function showStageTitleCard(stageIdx = 2, dur = 1.8) {
+    const idx = Math.max(1, Math.min(STAGE_BIOMES.length, (Number(stageIdx) | 0) || 2));
+    const biome = getStageBiome(idx);
+    const metaCard = STAGE_TITLE_CARDS[idx] || STAGE_TITLE_CARDS[2];
+    const wrap = document.getElementById('stageTitleCard');
+    const band = document.getElementById('stageTitleCardBand');
+    const badge = document.getElementById('stageTitleBiomeBadge');
+    const kicker = document.getElementById('stageTitleKicker');
+    const headline = document.getElementById('stageTitleHeadline');
+    const sub = document.getElementById('stageTitleSub');
+    if (band) band.style.backgroundColor = metaCard.bg;
+    if (badge) badge.innerHTML = iconHtml(metaCard.icon, 'w-12 h-12');
+    if (kicker) kicker.textContent = metaCard.kicker;
+    if (headline) headline.textContent = metaCard.title;
+    if (sub) {
+      sub.textContent = `${biome.subtitle} · SHUTTERS ${biome.shutterHp} HP`;
+      sub.style.color = idx === 2 ? '#fff6dc' : '#14121d';
+    }
+    if (wrap) {
+      wrap.classList.add('hidden');
+      void wrap.offsetWidth;
+      wrap.classList.remove('hidden');
+    }
+    uiCeremonies.stageCardTimer = Math.max(0.4, Number(dur) || 1.8);
+    uiCeremonies.stageCardLastIdx = idx;
+    return {
+      active: true,
+      stageIndex: idx,
+      title: metaCard.title,
+      subtitle: `${biome.subtitle} · SHUTTERS ${biome.shutterHp} HP`,
+      duration: uiCeremonies.stageCardTimer
+    };
+  }
+
+  function renderRunSummaryModal({ isVictory = false, titleText = 'OVERRUN!', subtitleText = '', totalRunSec = 0, activeTier = 1 } = {}) {
+    if (!run) return;
+    const minsS = String(Math.floor(totalRunSec / 60)).padStart(2, '0');
+    const secsS = String(Math.floor(totalRunSec % 60)).padStart(2, '0');
+    const headerBand = document.getElementById('gameOverHeaderBand');
+    if (headerBand) {
+      headerBand.style.backgroundColor = isVictory ? '#ffcf33' : '#ff4757';
+    }
+    const titleEl = document.getElementById('gameOverTitle');
+    if (titleEl) {
+      titleEl.textContent = titleText;
+      titleEl.className = `sticker-tilt-l text-4xl sm:text-5xl font-black ${isVictory ? 'text-[#fff6dc]' : 'text-[#ffcf33]'} comic-title mb-1.5 tracking-tight uppercase leading-none`;
+    }
+    const subEl = document.getElementById('gameOverSubtitle');
+    if (subEl) {
+      if (subtitleText) {
+        subEl.textContent = subtitleText;
+        subEl.classList.remove('hidden');
+      } else {
+        subEl.classList.add('hidden');
+      }
+    }
+
+    // 1) Core Run Stats Row
+    const statsEl = document.getElementById('gameOverStats');
+    if (statsEl) {
+      statsEl.innerHTML = `
+        <div class="bg-white rounded-2xl p-2.5 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]">
+          <div class="text-[9px] text-[#14121d]/65 font-black tracking-wider uppercase">TIME · T${activeTier}</div>
+          <div class="text-lg font-black text-[#14121d] tabular-nums leading-tight">${minsS}:${secsS}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-2.5 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]">
+          <div class="text-[9px] text-[#14121d]/65 font-black tracking-wider uppercase">KILLS</div>
+          <div class="text-lg font-black text-[#ff4757] tabular-nums leading-tight">☠ ${run.kills}</div>
+        </div>
+        <div class="bg-white rounded-2xl p-2.5 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]">
+          <div class="text-[9px] text-[#14121d]/65 font-black tracking-wider uppercase">${isVictory ? 'CLEARED' : 'STAGE · LV'}</div>
+          <div class="text-lg font-black text-[#4cd137] tabular-nums leading-tight">${isVictory ? `4/4 · LV ${run.level}` : `S${run.stageIndex || 1}/4 · LV ${run.level}`}</div>
+        </div>
+      `;
+    }
+
+    // 2) Animated Mall Bucks Breakdown Count-Up Roll-Up
+    const totalBucks = Math.max(0, Math.round(run.mallBucksEarned || 0));
+    const bd = run.bucksBreakdown || { kills: 0, bosses: 0, doors: 0, challenges: 0, tierBonus: 0 };
+    const knownSum = (bd.kills || 0) + (bd.bosses || 0) + (bd.doors || 0) + (bd.challenges || 0) + (bd.tierBonus || 0);
+    const killsAmt = Math.max(0, (bd.kills || 0) + Math.max(0, totalBucks - knownSum));
+    const bossesAmt = Math.max(0, bd.bosses || 0);
+    const doorsAmt = Math.max(0, bd.doors || 0);
+    const chAmt = Math.max(0, bd.challenges || 0);
+    const tierAmt = Math.max(0, bd.tierBonus || 0);
+    const tierMultStr = (1 + Math.max(0, activeTier - 1) * 0.30).toFixed(1);
+
+    const bucksBox = document.getElementById('gameOverBucksBreakdown');
+    if (bucksBox) {
+      bucksBox.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-2 pb-1.5 border-b-[2.5px] border-[#14121d]/25">
+          <span class="sticker-tilt-l inline-block px-2 py-0.5 rounded-lg bg-[#14121d] text-[#ffcf33] text-[10px] font-black tracking-wider uppercase">SHIFT PAYOUT BREAKDOWN</span>
+          <span id="gameOverBucksTotalRoll" class="sticker-tilt-r inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-[#4cd137] border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] text-base font-black text-[#14121d] tabular-nums">💵 +${totalBucks}</span>
+        </div>
+        <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] font-black text-[#14121d]">
+          <div class="flex items-center justify-between bg-[#fff6dc] rounded-lg px-2 py-1 border-[2px] border-[#14121d]">
+            <span class="text-[#14121d]/70 text-[10px]">KILLS</span><span class="tabular-nums">+$${killsAmt}</span>
+          </div>
+          <div class="flex items-center justify-between bg-[#fff6dc] rounded-lg px-2 py-1 border-[2px] border-[#14121d]">
+            <span class="text-[#14121d]/70 text-[10px]">BOSSES</span><span class="tabular-nums text-[#ff4757]">+$${bossesAmt}</span>
+          </div>
+          <div class="flex items-center justify-between bg-[#fff6dc] rounded-lg px-2 py-1 border-[2px] border-[#14121d]">
+            <span class="text-[#14121d]/70 text-[10px]">DOORS</span><span class="tabular-nums text-[#0284c7]">+$${doorsAmt}</span>
+          </div>
+          <div class="flex items-center justify-between bg-[#fff6dc] rounded-lg px-2 py-1 border-[2px] border-[#14121d]">
+            <span class="text-[#14121d]/70 text-[10px]">TIER ×${tierMultStr}</span><span class="tabular-nums text-[#d97706]">+$${tierAmt}</span>
+          </div>
+          <div class="flex items-center justify-between bg-[#fff6dc] rounded-lg px-2 py-1 border-[2px] border-[#14121d] sm:col-span-2">
+            <span class="text-[#14121d]/70 text-[10px]">CHALLENGES</span><span class="tabular-nums text-[#16a34a]">+$${chAmt}</span>
+          </div>
+        </div>
+      `;
+      if (uiCeremonies.bucksRollRaf) cancelAnimationFrame(uiCeremonies.bucksRollRaf);
+      const rollEl = document.getElementById('gameOverBucksTotalRoll');
+      if (rollEl && totalBucks > 0) {
+        const startT = performance.now();
+        const rollDur = 720;
+        const stepRoll = (nowT) => {
+          const p = Math.min(1, (nowT - startT) / rollDur);
+          const eased = 1 - Math.pow(1 - p, 3);
+          const curVal = Math.round(totalBucks * eased);
+          rollEl.textContent = `💵 +${curVal}`;
+          if (p < 1) {
+            uiCeremonies.bucksRollRaf = requestAnimationFrame(stepRoll);
+          } else {
+            rollEl.textContent = `💵 +${totalBucks}`;
+            uiCeremonies.bucksRollRaf = 0;
+          }
+        };
+        uiCeremonies.bucksRollRaf = requestAnimationFrame(stepRoll);
+      }
+    }
+
+    // 3) Equipped Loadout Strip (2 Weapons + 4 Items + Top Pickups)
+    const stripEl = document.getElementById('gameOverLoadoutStrip');
+    if (stripEl) {
+      const weaponBadges = [];
+      for (let i = 0; i < MAX_WEAPONS; i++) {
+        const w = run.weapons[i];
+        if (w) {
+          const rar = w.evolved ? 'hackjob' : (w.bestRarity || 'common');
+          const rim = w.evolved ? '#ffcf33' : (RARITY[rar]?.hex || w.data.hex || '#94a3b8');
+          const sparkCls = w.evolved ? 'slot-hackjob-spark' : (rar === 'ohwow' ? 'slot-rarity-ohwow' : (rar === 'nice' ? 'slot-rarity-nice' : ''));
+          weaponBadges.push(`
+            <div class="relative w-12 h-12 rounded-xl comic-slot ${sparkCls} flex items-center justify-center p-1" style="background:${w.evolved ? '#ffe885' : '#fff6dc'};box-shadow:inset 0 0 0 2.5px ${rim}, 0 3px 0 #14121d" title="${w.data.name} Lv.${w.level}">
+              ${(rar === 'nice' || rar === 'ohwow') ? rarityBurstSvg(rim) : ''}
+              ${iconHtml(w.data.icon, 'w-8 h-8')}
+              <span class="absolute -bottom-1.5 -right-1.5 px-1 rounded bg-[#14121d] text-[#ffcf33] text-[8px] font-black leading-tight border border-[#14121d]">LV.${w.level}</span>
+            </div>
+          `);
+        } else {
+          weaponBadges.push(`<div class="w-12 h-12 rounded-xl comic-socket flex items-center justify-center text-white/15 font-black text-sm">·</div>`);
+        }
+      }
+      const itemBadges = [];
+      for (let i = 0; i < MAX_ITEMS; i++) {
+        const eq = run.items[i];
+        if (eq) {
+          const it = getItemDef(eq.id);
+          const isHJ = !!eq.isHackJob;
+          const rar = isHJ ? 'hackjob' : (eq.bestRarity || it?.rarity || 'common');
+          const rim = isHJ ? '#ffcf33' : (RARITY[rar]?.hex || '#94a3b8');
+          const sparkCls = isHJ ? 'slot-hackjob-spark' : (rar === 'ohwow' ? 'slot-rarity-ohwow' : (rar === 'nice' ? 'slot-rarity-nice' : ''));
+          itemBadges.push(`
+            <div class="relative w-10 h-10 rounded-xl comic-slot ${sparkCls} flex items-center justify-center p-1" style="background:${isHJ ? '#ffe885' : '#fff6dc'};box-shadow:inset 0 0 0 2.5px ${rim}, 0 3px 0 #14121d" title="${it ? it.name : eq.id} Lv.${eq.level}">
+              ${(rar === 'nice' || rar === 'ohwow') ? rarityBurstSvg(rim) : ''}
+              ${iconHtml(it ? it.icon : 'tome', 'w-7 h-7')}
+              <span class="absolute -bottom-1.5 -right-1.5 px-1 rounded bg-[#14121d] text-white text-[8px] font-black leading-tight border border-[#14121d]">LV.${eq.level}</span>
+            </div>
+          `);
+        } else {
+          itemBadges.push(`<div class="w-10 h-10 rounded-xl comic-socket flex items-center justify-center text-white/15 font-black text-xs">·</div>`);
+        }
+      }
+      const topPickups = Object.entries(run.pickups || {})
+        .filter(([, cnt]) => cnt > 0)
+        .sort((a, b) => b[1] - a[1])
+        .slice(0, 6);
+      const pickupsRow = topPickups.length > 0
+        ? `<div class="mt-2 pt-2 border-t-[2px] border-[#14121d]/15 flex flex-wrap items-center gap-1.5">
+            ${topPickups.map(([pid, cnt]) => {
+              const pk = getPickupDef(pid);
+              if (!pk) return '';
+              return `<span class="px-2 py-0.5 rounded-full bg-[#fff6dc] border-[2px] border-[#14121d] text-[10px] font-black inline-flex items-center gap-1" title="${pk.name}">${iconHtml(pk.icon, 'w-3.5 h-3.5')}<span>×${cnt}</span></span>`;
+            }).join('')}
+          </div>`
+        : '';
+
+      const hjCount = run.hackjobsForged || 0;
+      stripEl.innerHTML = `
+        <div class="flex items-center justify-between gap-2 mb-2">
+          <span class="text-[10px] font-black tracking-wider uppercase text-[#14121d]/75">EQUIPPED LOADOUT · ${run.char ? run.char.name.toUpperCase() : 'SURVIVOR'}</span>
+          <span class="text-[10px] font-black uppercase text-[#ff4757]">${hjCount} ${hjCount === 1 ? 'HACKJOB' : 'HACKJOBS'}</span>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <div class="flex items-center gap-1.5">${weaponBadges.join('')}</div>
+          <span class="text-[#14121d]/30 font-black">|</span>
+          <div class="flex items-center gap-1.5">${itemBadges.join('')}</div>
+        </div>
+        ${pickupsRow}
+      `;
+    }
+
+    dismissActiveCeremonies();
+    document.getElementById('gameOverOverlay').classList.remove('hidden');
   }
 
   function triggerAllDoorsBanner() {
@@ -10471,29 +11223,17 @@
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
     });
-    const minsS = String(Math.floor(totalRunSec / 60)).padStart(2, '0');
-    const secsS = String(Math.floor(totalRunSec % 60)).padStart(2, '0');
-    const titleEl = document.getElementById('gameOverTitle');
-    if (titleEl) {
-      titleEl.textContent = dailyShiftActive ? 'DAILY SHIFT COMPLETE!' : 'SHIFT COMPLETE!';
-      titleEl.className = 'text-4xl sm:text-5xl font-black text-[#ffcf33] comic-title mb-2 tracking-tight uppercase leading-none';
-    }
-    const subEl = document.getElementById('gameOverSubtitle');
-    if (subEl) {
-      const dailyTxt = (dailyRes && dailyRes.isNewBest) ? ` · NEW DAILY PB (${dailyRes.record.score})` : '';
-      subEl.textContent = unlockedNewTier
-        ? `SHIFT TIER ${meta.maxUnlockedShiftTier} UNLOCKED! (+$${victoryBonus} BONUS)${dailyTxt}`
-        : `TIER ${activeTier} CLEARED! (+$${victoryBonus} BONUS)${dailyTxt}`;
-      subEl.classList.remove('hidden');
-    }
-    const bucksEarned = run.mallBucksEarned || 0;
-    document.getElementById('gameOverStats').innerHTML = `
-      <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">TOTAL TIME · T${activeTier}</div><div class="text-xl font-black text-[#14121d] tabular-nums">${minsS}:${secsS}</div></div>
-      <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">KILLS</div><div class="text-xl font-black text-[#ff4757] tabular-nums">☠ ${run.kills}</div></div>
-      <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">STAGES CLEARED</div><div class="text-xl font-black text-[#4cd137] tabular-nums">4/4 · LV ${run.level}</div></div>
-      <div class="bg-[#ffe885] rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/70 font-black tracking-wider">MALL BUCKS</div><div class="text-xl font-black text-[#14121d] tabular-nums">💵 +${bucksEarned}</div></div>
-    `;
-    document.getElementById('gameOverOverlay').classList.remove('hidden');
+    const dailyTxt = (dailyRes && dailyRes.isNewBest) ? ` · NEW DAILY PB (${dailyRes.record.score})` : '';
+    const subTxt = unlockedNewTier
+      ? `SHIFT TIER ${meta.maxUnlockedShiftTier} UNLOCKED! (+$${victoryBonus} BONUS)${dailyTxt}`
+      : `TIER ${activeTier} CLEARED! (+$${victoryBonus} BONUS)${dailyTxt}`;
+    renderRunSummaryModal({
+      isVictory: true,
+      titleText: dailyShiftActive ? 'DAILY SHIFT COMPLETE!' : 'SHIFT COMPLETE!',
+      subtitleText: subTxt,
+      totalRunSec,
+      activeTier
+    });
   }
 
   function advanceToStage(targetStage = null) {
@@ -10607,7 +11347,7 @@
     updateDynamicCamera(0.016, true);
     refreshHudInventory();
     SFX.exitUnlocked();
-    showBanner(`STAGE ${nextIdx}: ${biome.name.toUpperCase()} — SHUTTERS ${biome.shutterHp} HP!`, 2.2);
+    showStageTitleCard(nextIdx, 1.8);
     return debugGetStageState();
   }
 
@@ -10789,6 +11529,7 @@
   }
 
   function bootIntoControlRoomLobby(forcedLayout = null) {
+    dismissActiveCeremonies();
     initMallWorldAndRun({ inControlRoom: true, forcedLayout });
   }
 
@@ -11071,7 +11812,7 @@
       zObj.kx = -door.dirX * 2.4; zObj.kz = -door.dirZ * 2.4;
     }
     run.breachSurgeTimer = Math.min(run.breachSurgeTimer, 10.0);
-    awardMallBucks(20, true);
+    awardMallBucks(20, true, { source: 'doors' });
     if (run.doorsBreached > (meta.doorsBreachedMax || 0)) {
       meta.doorsBreachedMax = run.doorsBreached;
       saveMeta();
@@ -12621,6 +13362,7 @@
       removeEquippedItem(rec.catalyst); // Catalyst consumed — frees 1 item slot!
       ew.evolved = true;
       ew.evolvedId = rec.resultId;
+      ew.bestRarity = 'hackjob';
       ew.data = EVOLVED_WEAPONS[rec.resultId];
       ew.level = 1; // Always starts at Lv.1 with evolved HackJob base stats!
       ew.dmgBonus = 1.0;
@@ -12628,14 +13370,13 @@
       ew.sizeBonus = 1.0;
       ew.bonusProj = 0;
       ew.bonusBounce = 0;
-      SFX.hackjob();
       triggerHitstop(0.045);
       triggerScreenFlash('rgba(255, 215, 64, 0.30)', 0.19);
       run.hackjobsForged = (run.hackjobsForged || 0) + 1;
       recordHackJobCodex(rec);
       run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.42));
       spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.78, 0.16], 28, 13);
-      showBanner(`HACKJOB: ${ew.data.name.toUpperCase()}!`, 1.8);
+      triggerHackJobCeremony(rec, 2.2);
       refreshHudInventory();
       return true;
     } else {
@@ -12646,17 +13387,16 @@
       removeEquippedItem(rec.catalyst); // Frees 1 item slot!
       if (!getEquippedItem(rec.resultId)) {
         if (run.items.length >= MAX_ITEMS) run.items.pop();
-        run.items.push({ id: rec.resultId, level: 1, isHackJob: true });
+        run.items.push({ id: rec.resultId, level: 1, isHackJob: true, bestRarity: 'hackjob' });
         applyItemStats(rec.resultId, 1.0, true);
       }
-      SFX.hackjob();
       triggerHitstop(0.045);
       triggerScreenFlash('rgba(255, 215, 64, 0.30)', 0.19);
       run.hackjobsForged = (run.hackjobsForged || 0) + 1;
       recordHackJobCodex(rec);
       run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.42));
       spawnParticles(run.x, run.y + 1.4, run.z, [1.0, 0.65, 0.18], 28, 13);
-      showBanner(`HACKJOB: ${resDef.name.toUpperCase()}!`, 1.8);
+      triggerHackJobCeremony(rec, 2.2);
       refreshHudInventory();
       return true;
     }
@@ -12982,6 +13722,7 @@
     mouseLeftDown = false;
     draggingCam = false;
     setPlayingCursorLocked(false);
+    dismissActiveCeremonies();
     const bp = document.getElementById('breachPromptWrap');
     if (bp) bp.classList.add('hidden');
     const sp = document.getElementById('segwayPromptWrap');
@@ -13239,20 +13980,26 @@
     activeChoices.forEach((c, idx) => {
       const rInfo = RARITY[c.rarity] || RARITY.common;
       const isHack = c.kind === 'hackjob';
+      const isHighRarity = c.rarity === 'nice' || c.rarity === 'ohwow' || isHack;
       const btn = document.createElement('button');
-      btn.className = `comic-card ${isHack ? 'hackjob-card' : ''} cursor-pointer text-center rounded-3xl p-5 flex flex-col items-center justify-between min-h-[260px]`;
+      btn.className = `comic-card comic-paper-card ${isHack ? 'hackjob-card' : ''} relative cursor-pointer text-center rounded-3xl p-5 flex flex-col items-center justify-between min-h-[268px] overflow-hidden`;
       btn.style.backgroundColor = rInfo.bg;
       btn.style.border = `5px solid ${rInfo.border}`;
-      btn.style.boxShadow = '0 0 0 4px #14121d, 0 8px 0 3px #14121d';
+      const glowTail = c.rarity === 'ohwow'
+        ? ', 0 0 22px rgba(255,127,36,0.52)'
+        : (c.rarity === 'nice' ? ', 0 0 18px rgba(168,85,247,0.48)' : (isHack ? ', 0 0 24px rgba(255,207,51,0.65)' : ''));
+      btn.style.boxShadow = `inset 0 0 0 2px rgba(255,255,255,0.48), 0 0 0 4px #14121d, 0 8px 0 3px #14121d${glowTail}`;
       const cleanName = c.title.replace(/\s*\(Slot \d+\/\d+\)/, '');
       btn.innerHTML = `
-        <div class="w-full flex items-center justify-between mb-3">
-          <span class="px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border-[3px] border-[#14121d]" style="background:${rInfo.pillBg};color:${rInfo.pillText}">
+        ${cornerRivetsHtml()}
+        <div class="w-full comic-halftone -mt-1.5 mb-2.5 px-2 py-1.5 rounded-2xl border-[2.5px] border-[#14121d] flex items-center justify-between" style="background-color:${isHack ? '#ffcf33' : (c.rarity === 'ohwow' ? '#ffedd5' : (c.rarity === 'nice' ? '#f3e8ff' : '#f4ecd4'))}">
+          <span class="sticker-tilt-badge inline-block px-2.5 py-0.5 rounded-full text-[11px] font-black tracking-wider uppercase border-[3px] border-[#14121d] shadow-[0_2px_0_#14121d]" style="background:${rInfo.pillBg};color:${rInfo.pillText}">
             ${rInfo.name}
           </span>
-          <span class="w-7 h-7 rounded-full bg-[#14121d] text-[#ffcf33] text-xs font-black flex items-center justify-center">${idx + 1}</span>
+          <span class="w-7 h-7 rounded-full bg-[#14121d] text-[#ffcf33] text-xs font-black flex items-center justify-center border-[2px] border-[#14121d]">${idx + 1}</span>
         </div>
-        <div class="w-20 h-20 rounded-2xl bg-white border-[4px] border-[#14121d] shadow-[0_4px_0_#14121d] p-2 flex items-center justify-center mb-3">
+        <div class="relative w-20 h-20 rounded-2xl bg-white border-[4px] border-[#14121d] shadow-[0_4px_0_#14121d] p-2 flex items-center justify-center mb-3 ${isHack ? 'slot-hackjob-spark' : ''}">
+          ${isHighRarity ? rarityBurstSvg(rInfo.hex) : ''}
           ${iconHtml(c.icon, 'w-14 h-14')}
         </div>
         <div class="text-xl font-black text-[#14121d] leading-tight mb-2">${cleanName}</div>
@@ -13278,13 +14025,14 @@
       if (rec) executeHackjob(rec, { force: false });
     } else if (c.kind === 'newWeapon') {
       if (run.weapons.length < MAX_WEAPONS && !getEquippedWeapon(c.weaponId)) {
-        run.weapons.push(makeWeaponEntry(c.weaponId, m));
+        run.weapons.push(makeWeaponEntry(c.weaponId, m, c.rarity));
       }
       if (c.rarity === 'ohwow' && WEAPONS[c.weaponId]) recordWeaponMastery(c.weaponId);
     } else if (c.kind === 'upgWeapon') {
       const ew = getEquippedWeapon(c.weaponId);
       if (ew) {
         ew.level++;
+        ew.bestRarity = upgradeBestRarity(ew.bestRarity, c.rarity);
         const rarityPower = 1 + (m - 1) * 0.65; // Common +13%, Decent +16%, Good +19%, Nice +24%, OhWow +30%
         ew.dmgBonus += 0.13 * rarityPower;
         ew.cdMult = Math.max(0.36, ew.cdMult * (1 - 0.042 * Math.min(rarityPower, 2.0)));
@@ -13294,13 +14042,14 @@
       if (c.rarity === 'ohwow' && WEAPONS[c.weaponId]) recordWeaponMastery(c.weaponId);
     } else if (c.kind === 'newItem') {
       if (run.items.length < MAX_ITEMS && !getEquippedItem(c.itemId)) {
-        run.items.push({ id: c.itemId, level: 1, isHackJob: false });
+        run.items.push({ id: c.itemId, level: 1, isHackJob: false, bestRarity: c.rarity });
         applyItemStats(c.itemId, m, true);
       }
     } else if (c.kind === 'upgItem') {
       const eq = getEquippedItem(c.itemId);
       if (eq) {
         eq.level++;
+        eq.bestRarity = upgradeBestRarity(eq.bestRarity, c.rarity);
         applyItemStats(eq.id, m, false);
       }
     }
@@ -13320,12 +14069,17 @@
         const reqCatLv = rec ? (rec.reqCatalystLv || HACKJOB_REQUIREMENTS.minCatalystLevel) : HACKJOB_REQUIREMENTS.minCatalystLevel;
         const hasCat = !!rec && catLv >= reqCatLv && !(rec.resultType === 'item' && getEquippedItem(rec.resultId));
         const ready = hasCat && w.level >= (rec.reqWeaponLv || HACKJOB_REQUIREMENTS.minWeaponLevel);
-        const rimCol = w.evolved ? '#ffcf33' : (ready ? '#4cd137' : (w.data.hex || '#fff6dc'));
+        const rar = w.evolved ? 'hackjob' : (w.bestRarity || 'common');
+        const isHighRar = !w.evolved && (rar === 'nice' || rar === 'ohwow');
+        const rarHex = RARITY[rar]?.hex || w.data.hex || '#fff6dc';
+        const rimCol = w.evolved ? '#ffcf33' : (ready ? '#4cd137' : (isHighRar ? rarHex : (w.data.hex || '#fff6dc')));
         const bgCol = w.evolved ? '#ffe885' : '#fff6dc';
+        const extraCls = w.evolved ? 'slot-hackjob-spark' : (rar === 'ohwow' ? 'slot-rarity-ohwow' : (rar === 'nice' ? 'slot-rarity-nice' : ''));
         return `
-          <div class="relative w-[56px] h-[56px] rounded-2xl comic-slot flex items-center justify-center p-1.5" style="background:${bgCol};box-shadow:inset 0 0 0 3px ${rimCol}, 0 4px 0 #14121d" title="${w.data.name} Lv.${w.level}">
+          <div class="relative w-[56px] h-[56px] rounded-2xl comic-slot ${extraCls} flex items-center justify-center p-1.5" style="background:${bgCol};box-shadow:inset 0 0 0 3px ${rimCol}, 0 4px 0 #14121d" title="${w.data.name} Lv.${w.level}">
+            ${isHighRar ? rarityBurstSvg(rarHex) : (w.evolved ? rarityBurstSvg('#ffcf33') : '')}
             ${iconHtml(w.data.icon, 'w-9 h-9')}
-            <span class="absolute -bottom-1.5 -right-1.5 px-1.5 py-0.2 rounded-md bg-[#14121d] text-[#ffcf33] text-[10px] font-black leading-tight border-2 border-[#14121d]">LV.${w.level}</span>
+            <span class="sticker-tilt-r absolute -bottom-1.5 -right-1.5 px-1.5 py-0.2 rounded-md bg-[#14121d] text-[#ffcf33] text-[10px] font-black leading-tight border-2 border-[#14121d]">LV.${w.level}</span>
             ${w.evolved ? '<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#ff4757] text-white text-[9px] font-black flex items-center justify-center border-2 border-[#14121d]">★</span>' :
               (ready ? '<span class="absolute -top-1.5 -right-1.5 w-4 h-4 rounded-full bg-[#4cd137] text-[#14121d] text-[9px] font-black flex items-center justify-center border-2 border-[#14121d]">⚡</span>' : '')}
           </div>
@@ -13344,10 +14098,15 @@
         const it = getItemDef(eq.id);
         const isHJ = eq.isHackJob;
         const inReady = readyRecs.some(r => r.catalyst === eq.id);
-        const col = isHJ ? '#ffcf33' : (inReady ? '#4cd137' : (RARITY[it.rarity]?.hex || '#94a3b8'));
+        const rar = isHJ ? 'hackjob' : (eq.bestRarity || it.rarity || 'common');
+        const isHighRar = !isHJ && (rar === 'nice' || rar === 'ohwow');
+        const rarHex = RARITY[rar]?.hex || '#94a3b8';
+        const col = isHJ ? '#ffcf33' : (inReady ? '#4cd137' : rarHex);
         const bgCol = isHJ ? '#ffe885' : '#fff6dc';
+        const extraCls = isHJ ? 'slot-hackjob-spark' : (rar === 'ohwow' ? 'slot-rarity-ohwow' : (rar === 'nice' ? 'slot-rarity-nice' : ''));
         return `
-          <div class="relative w-[44px] h-[44px] rounded-xl comic-slot flex items-center justify-center p-1" style="background:${bgCol};box-shadow:inset 0 0 0 3px ${col}, 0 4px 0 #14121d" title="${it.name} Lv.${eq.level}">
+          <div class="relative w-[44px] h-[44px] rounded-xl comic-slot ${extraCls} flex items-center justify-center p-1" style="background:${bgCol};box-shadow:inset 0 0 0 3px ${col}, 0 4px 0 #14121d" title="${it.name} Lv.${eq.level}">
+            ${isHighRar ? rarityBurstSvg(rarHex) : (isHJ ? rarityBurstSvg('#ffcf33') : '')}
             ${iconHtml(it.icon, 'w-7 h-7')}
             <span class="absolute -bottom-1.5 -right-1.5 px-1 rounded bg-[#14121d] text-white text-[9px] font-black leading-tight border-2 border-[#14121d]">LV.${eq.level}</span>
             ${(isHJ || inReady) ? `<span class="absolute -top-1.5 -right-1.5 w-3.5 h-3.5 rounded-full ${isHJ ? 'bg-[#ff4757] text-white' : 'bg-[#4cd137] text-[#14121d]'} text-[8px] font-black flex items-center justify-center border-2 border-[#14121d]">${isHJ ? '★' : '⚡'}</span>` : ''}
@@ -14954,32 +15713,19 @@
       if (sp) sp.classList.add('hidden');
       const ep = document.getElementById('exitPromptWrap');
       if (ep) ep.classList.add('hidden');
-      const titleEl = document.getElementById('gameOverTitle');
-      if (titleEl) {
-        titleEl.textContent = dailyShiftActive ? 'DAILY SHIFT OVER!' : 'OVERRUN!';
-        titleEl.className = 'text-4xl sm:text-5xl font-black text-[#ff4757] comic-title mb-2 tracking-tight uppercase leading-none';
+      let subTxt = '';
+      if (dailyRes && dailyRes.record) {
+        subTxt = dailyRes.isNewBest
+          ? `NEW DAILY PB (#${dailyRes.record.dateKey}): SCORE ${dailyRes.record.score}`
+          : `DAILY #${dailyRes.record.dateKey} · BEST SCORE ${dailyRes.record.score}`;
       }
-      const subEl = document.getElementById('gameOverSubtitle');
-      if (subEl) {
-        if (dailyRes && dailyRes.record) {
-          subEl.textContent = dailyRes.isNewBest
-            ? `NEW DAILY PB (#${dailyRes.record.dateKey}): SCORE ${dailyRes.record.score}`
-            : `DAILY #${dailyRes.record.dateKey} · BEST SCORE ${dailyRes.record.score}`;
-          subEl.classList.remove('hidden');
-        } else {
-          subEl.classList.add('hidden');
-        }
-      }
-      const minsS = String(Math.floor(totalRunSec / 60)).padStart(2, '0');
-      const secsS = String(Math.floor(totalRunSec % 60)).padStart(2, '0');
-      const bucksEarned = run.mallBucksEarned || 0;
-      document.getElementById('gameOverStats').innerHTML = `
-        <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">TIME (STAGE ${run.stageIndex || 1}/4)</div><div class="text-xl font-black text-[#14121d] tabular-nums">${minsS}:${secsS}</div></div>
-        <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">KILLS</div><div class="text-xl font-black text-[#ff4757] tabular-nums">☠ ${run.kills}</div></div>
-        <div class="bg-white rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/60 font-black tracking-wider">LEVEL</div><div class="text-xl font-black text-[#4cd137] tabular-nums">LV ${run.level}</div></div>
-        <div class="bg-[#ffe885] rounded-2xl p-3 border-[3px] border-[#14121d] shadow-[0_4px_0_#14121d]"><div class="text-[10px] text-[#14121d]/70 font-black tracking-wider">MALL BUCKS</div><div class="text-xl font-black text-[#14121d] tabular-nums">💵 +${bucksEarned}</div></div>
-      `;
-      document.getElementById('gameOverOverlay').classList.remove('hidden');
+      renderRunSummaryModal({
+        isVictory: false,
+        titleText: dailyShiftActive ? 'DAILY SHIFT OVER!' : 'OVERRUN!',
+        subtitleText: subTxt,
+        totalRunSec,
+        activeTier: run.shiftTier || getActiveShiftTier()
+      });
     }
   }
 
@@ -17725,10 +18471,39 @@
   }
 
   function updateHudAndMinimap() {
+    const hpPct = Math.max(0, Math.min(100, (run.hp / Math.max(1, run.maxHp)) * 100));
+    if (hudVitals.lastRunRef !== run) {
+      hudVitals.lastRunRef = run;
+      hudVitals.hpGhostPct = hpPct;
+      hudVitals.lastXp = run.xp;
+      hudVitals.lastLevel = run.level;
+    } else {
+      if (hpPct >= hudVitals.hpGhostPct) {
+        hudVitals.hpGhostPct = hpPct;
+      } else {
+        hudVitals.hpGhostPct = Math.max(hpPct, hudVitals.hpGhostPct - 0.52);
+      }
+    }
+
     const lvEl = document.getElementById('hudLevel');
-    if (lvEl) lvEl.textContent = `LV ${run.level}`;
+    if (lvEl) {
+      lvEl.textContent = `LV ${run.level}`;
+      if (run.level > hudVitals.lastLevel) {
+        lvEl.classList.remove('lv-badge-pop');
+        void lvEl.offsetWidth;
+        lvEl.classList.add('lv-badge-pop');
+      }
+    }
+    hudVitals.lastLevel = run.level;
+
+    const hpBarWrap = document.getElementById('hudHpBarWrap');
+    if (hpBarWrap) {
+      hpBarWrap.classList.toggle('hp-low-pulse', hpPct > 0 && hpPct < 25);
+    }
+    const hpGhost = document.getElementById('hudHpGhost');
+    if (hpGhost) hpGhost.style.width = `${hudVitals.hpGhostPct.toFixed(2)}%`;
     const hpFill = document.getElementById('hudHpFill');
-    if (hpFill) hpFill.style.width = `${Math.max(0, Math.min(100, (run.hp / run.maxHp) * 100))}%`;
+    if (hpFill) hpFill.style.width = `${hpPct.toFixed(2)}%`;
 
     // Contextual NanoTech Shield Strip (ONLY shown when shield > 0)
     const shWrap = document.getElementById('hudShieldWrap');
@@ -17748,7 +18523,14 @@
     }
 
     const xpFill = document.getElementById('hudXpFill');
-    if (xpFill) xpFill.style.width = `${Math.min(100, (run.xp / run.xpNext) * 100)}%`;
+    const xpWrap = document.getElementById('hudXpBarWrap');
+    if (xpFill) xpFill.style.width = `${Math.min(100, (run.xp / Math.max(1, run.xpNext)) * 100)}%`;
+    if (run.xp > hudVitals.lastXp && xpWrap) {
+      xpWrap.classList.remove('xp-coin-flash');
+      void xpWrap.offsetWidth;
+      xpWrap.classList.add('xp-coin-flash');
+    }
+    hudVitals.lastXp = run.xp;
 
     // Contextual Mounted Mall Cop Segway Battery Pill (hidden when unmounted)
     const segWrap = document.getElementById('hudSegwayWrap');
@@ -17848,15 +18630,27 @@
 
     const loc = mall.getLocationInfo(run.x, run.y, run.z);
 
-    // Contextual Top-Center Miniboss HP Bar
+    // Contextual Top-Center Miniboss HP Bar (with crimson halftone + trailing damage ghost bar!)
     const bossWrap = document.getElementById('bossBarWrap');
     if (bossWrap) {
       if (activeBoss && activeBoss.hp > 0) {
+        const bPct = Math.max(0, Math.min(100, (activeBoss.hp / Math.max(1, activeBoss.maxHp)) * 100));
+        if (hudVitals.lastBossRef !== activeBoss) {
+          hudVitals.lastBossRef = activeBoss;
+          hudVitals.bossGhostPct = bPct;
+        } else if (bPct >= hudVitals.bossGhostPct) {
+          hudVitals.bossGhostPct = bPct;
+        } else {
+          hudVitals.bossGhostPct = Math.max(bPct, hudVitals.bossGhostPct - 0.55);
+        }
         bossWrap.classList.remove('hidden');
         document.getElementById('bossName').textContent = activeBoss.name;
         document.getElementById('bossHpText').textContent = `${Math.ceil(activeBoss.hp)} HP`;
-        document.getElementById('bossHpFill').style.width = `${Math.max(0, (activeBoss.hp / activeBoss.maxHp) * 100)}%`;
+        const bGhost = document.getElementById('bossHpGhost');
+        if (bGhost) bGhost.style.width = `${hudVitals.bossGhostPct.toFixed(2)}%`;
+        document.getElementById('bossHpFill').style.width = `${bPct.toFixed(2)}%`;
       } else {
+        hudVitals.lastBossRef = null;
         bossWrap.classList.add('hidden');
       }
     }
@@ -18433,23 +19227,23 @@
         const card = document.createElement('div');
         card.dataset.charId = c.id;
         card.dataset.unlocked = unlocked ? 'true' : 'false';
-        card.className = `comic-card text-left rounded-3xl overflow-hidden flex flex-col justify-between ${
+        card.className = `comic-card comic-paper-card text-left rounded-3xl overflow-hidden flex flex-col justify-between ${
           selected ? 'bg-[#ffe885] cursor-pointer' : (unlocked ? 'bg-[#fff6dc] cursor-pointer' : 'bg-[#e6dfd0]')
         }`;
         if (selected) {
-          card.style.boxShadow = '0 0 0 4px #ffcf33, 0 8px 0 2px #14121d';
+          card.style.boxShadow = 'inset 0 0 0 2px rgba(255,255,255,0.55), 0 0 0 4px #ffcf33, 0 8px 0 2px #14121d';
         }
         card.innerHTML = `
           <div>
-            <div class="h-2 border-b-[4px] border-[#14121d]" style="background:${unlocked ? c.accentHex : '#64748b'}"></div>
-            <div class="p-2">
-              <div class="relative w-full rounded-2xl overflow-hidden border-[3.5px] border-[#14121d] shadow-[0_3px_0_#14121d] bg-[#14121d] mb-1.5" style="height:76px">
+            <div class="h-3 comic-halftone border-b-[4px] border-[#14121d]" style="background-color:${unlocked ? c.accentHex : '#64748b'}"></div>
+            <div class="p-2.5">
+              <div class="relative w-full rounded-2xl overflow-hidden border-[3.5px] border-[#14121d] shadow-[0_3px_0_#14121d] bg-[#14121d] mb-1.5" style="height:78px">
                 <img src="${portraitUri}" alt="${c.name}" class="char-portrait w-full h-full object-cover block" style="object-position:center 18%;${unlocked ? '' : 'filter:grayscale(0.88) brightness(0.55);'}" />
-                ${selected ? '<span class="absolute px-2 py-0.5 rounded-full bg-[#ff4757] text-white text-[9px] font-black border-[2px] border-[#14121d] shadow-[0_2px_0_#14121d] tracking-wider" style="top:5px;right:5px;">READY</span>' : ''}
-                ${!unlocked ? '<span class="absolute px-2 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] text-[9px] font-black border-[2px] border-[#ffcf33] tracking-wider" style="top:5px;right:5px;">🔒 LOCKED</span>' : ''}
+                ${selected ? '<span class="sticker-tilt-stamp absolute px-2 py-0.5 rounded-full bg-[#ff4757] text-white text-[9px] font-black border-[2px] border-[#14121d] shadow-[0_2px_0_#14121d] tracking-wider" style="top:5px;right:5px;">★ READY</span>' : ''}
+                ${!unlocked ? '<span class="sticker-tilt-stamp absolute px-2 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] text-[9px] font-black border-[2px] border-[#ffcf33] tracking-wider" style="top:5px;right:5px;">🔒 LOCKED</span>' : ''}
               </div>
               <div class="text-sm font-black text-[#14121d] leading-tight mb-1">${c.name}</div>
-              <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-white border-[2px] border-[#14121d] mb-1">
+              <div class="inline-flex items-center gap-1 px-1.5 py-0.5 rounded-lg bg-white border-[2px] border-[#14121d] shadow-[0_2px_0_#14121d] mb-1">
                 ${iconHtml(w.icon, 'w-3.5 h-3.5')}
                 <span class="font-black text-[10px] text-[#14121d] leading-tight whitespace-nowrap">${w.name}</span>
               </div>
@@ -18494,7 +19288,7 @@
       });
     }
 
-    // 2) STOREFRONTS: 8 Permanent Rentals Upgrade Cards (Lv.0-5)
+    // 2) STOREFRONTS: 8 Permanent Rentals Upgrade Cards (Custom Awning Shop SVGs + 5-Pip Deluxe Star Meters!)
     const sfGrid = document.getElementById('storefrontGrid');
     if (sfGrid) {
       sfGrid.innerHTML = '';
@@ -18504,27 +19298,32 @@
         const cost = maxed ? 0 : STOREFRONT_COSTS[lv];
         const canAfford = !maxed && meta.mallBucks >= cost;
         const tierLabel = STOREFRONT_TIERS[lv] || 'BOARDED';
-        const pipsHtml = Array.from({ length: 5 }, (_, pi) => {
-          const filled = pi < lv;
-          return `<span class="inline-block w-3.5 h-2.5 rounded-sm border-[2px] border-[#14121d]" style="background:${filled ? st.accentHex : '#d6d0c0'}"></span>`;
-        }).join('');
+        const starsHtml = starMeterHtml(lv, 5, st.accentHex);
+        const shopSvgId = `shop_${st.id}`;
         const card = document.createElement('div');
-        card.className = 'comic-box rounded-2xl overflow-hidden bg-[#fff6dc] flex flex-col justify-between';
+        card.className = 'comic-box comic-paper-card rounded-2xl overflow-hidden flex flex-col justify-between';
         card.innerHTML = `
           <div>
-            <div class="px-2.5 py-1.5 border-b-[4px] border-[#14121d] flex items-center justify-between gap-1" style="background:${st.accentHex}">
-              <span class="font-black text-xs text-[#14121d] uppercase tracking-wide truncate">${st.emoji} ${st.name}</span>
-              <span class="px-1.5 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] text-[9px] font-black tracking-wider shrink-0">${tierLabel} · ${lv}/5</span>
+            <!-- Striped Comic Shop Awning Header + Custom Awning Shop SVG -->
+            <div class="awning-stripes px-2.5 py-2 border-b-[4px] border-[#14121d] flex items-center justify-between gap-2" style="background-color:${st.accentHex}">
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="w-10 h-10 rounded-xl bg-[#fff6dc] border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] p-0.5 flex items-center justify-center shrink-0 sticker-tilt-l">
+                  ${iconHtml(shopSvgId, 'w-8 h-8')}
+                </span>
+                <span class="font-black text-xs text-[#14121d] uppercase tracking-wide leading-tight truncate">${st.name}</span>
+              </div>
+              <span class="sticker-tilt-r px-2 py-0.5 rounded-full bg-[#14121d] text-[#ffcf33] border-[2px] border-[#14121d] text-[9px] font-black tracking-wider shrink-0">${tierLabel}</span>
             </div>
             <div class="p-2.5">
-              <div class="flex items-center justify-between gap-1 mb-1">
-                <div class="text-[11px] font-black text-[#14121d] leading-tight">${st.effectText(lv)}</div>
-                <div class="flex items-center gap-0.5 shrink-0">${pipsHtml}</div>
+              <div class="flex items-center justify-between gap-1 mb-1.5">
+                <div class="flex items-center gap-0.5 shrink-0" title="Level ${lv}/5">${starsHtml}</div>
+                <span class="text-[10px] font-black text-[#14121d]/70 tabular-nums">LV ${lv}/5</span>
               </div>
-              <div class="text-[10px] font-bold text-[#14121d]/70 mb-2 leading-tight">${st.shortPerk}</div>
+              <div class="text-[11px] font-black text-[#14121d] leading-tight mb-0.5">${st.effectText(lv)}</div>
+              <div class="text-[10px] font-bold text-[#14121d]/70 mb-2.5 leading-tight">${st.shortPerk}</div>
               <button type="button" data-buy-storefront="${st.id}" class="comic-btn w-full py-1.5 rounded-xl font-black text-xs tracking-wide uppercase ${
                 maxed
-                  ? 'bg-[#ffe885] text-[#14121d] cursor-default'
+                  ? 'bg-[#ffe885] comic-halftone text-[#14121d] cursor-default'
                   : (canAfford ? 'bg-[#4cd137] text-[#14121d] cursor-pointer' : 'bg-[#d6d0c0] text-[#14121d]/55 cursor-not-allowed')
               }">
                 ${maxed ? 'FLAGSHIP MAXED ★' : `UPGRADE · 💵 ${cost}`}
@@ -18552,62 +19351,68 @@
     const critPill = document.getElementById('codexCritBonusPill');
     if (critPill) critPill.textContent = `+${wmCritPct}% CRIT DMG`;
 
-    // Tab 1: HackJob Codex (0/9)
+    // Tab 1: HackJob Codex (0/9) — Pinned Evidence Cards on Corkboard!
     const codexBadge = document.getElementById('codexCountBadge');
     if (codexBadge) codexBadge.textContent = `${meta.codexHackJobs.length}/${HACKJOBS.length}`;
     const codexGrid = document.getElementById('codexHackjobGrid');
     if (codexGrid) {
       codexGrid.innerHTML = '';
-      HACKJOBS.forEach(rec => {
+      HACKJOBS.forEach((rec, idx) => {
         const unlocked = meta.codexHackJobs.includes(rec.resultId);
         const resDef = getHackjobResultDef(rec);
         const wDef = WEAPONS[rec.weapon];
-        const cDef = ITEMS[rec.catalyst];
+        const cDef = getItemDef(rec.catalyst);
+        const tilt = idx % 2 === 0 ? '-0.6deg' : '0.6deg';
         const cell = document.createElement('div');
-        cell.className = `rounded-2xl border-[3px] border-[#14121d] p-2.5 flex items-center gap-2.5 ${
-          unlocked ? 'bg-[#ffe885] shadow-[0_3px_0_#14121d]' : 'bg-[#e6dfd0]'
+        cell.style.transform = `rotate(${tilt})`;
+        cell.className = `relative rounded-2xl border-[3px] border-[#14121d] p-2.5 flex items-center gap-2.5 shadow-[0_4px_0_#14121d] ${
+          unlocked ? 'bg-[#ffe885] comic-halftone' : 'bg-[#fff6dc]'
         }`;
         cell.innerHTML = `
+          <span class="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#ff4757] border-[2px] border-[#14121d]"></span>
           <div class="w-10 h-10 rounded-xl border-[2.5px] border-[#14121d] bg-white p-1 flex items-center justify-center shrink-0" style="${unlocked ? '' : 'filter:brightness(0.22);'}">
             ${iconHtml(resDef ? resDef.icon : 'tome', 'w-7 h-7')}
           </div>
           <div class="min-w-0">
             <div class="text-xs font-black text-[#14121d] leading-tight truncate">${unlocked ? (resDef ? resDef.name : rec.resultId) : '???'}</div>
-            <div class="text-[10px] font-extrabold text-[#14121d]/70 truncate">${wDef ? wDef.name : rec.weapon} + ${cDef ? cDef.name : rec.catalyst}</div>
-            <div class="text-[9px] font-bold text-[#14121d]/55 uppercase">${unlocked ? 'MASTERED · +1.5% DMG' : 'FORGE TO DISCOVER'}</div>
+            <div class="text-[10px] font-extrabold text-[#14121d]/75 truncate">${wDef ? wDef.name : rec.weapon} + ${cDef ? cDef.name : rec.catalyst}</div>
+            <div class="text-[9px] font-bold text-[#14121d]/60 uppercase">${unlocked ? '★ MASTERED · +1.5% DMG' : 'FORGE TO DISCOVER'}</div>
           </div>
         `;
         codexGrid.appendChild(cell);
       });
     }
 
-    // Tab 2: Weapon Mastery (0/9)
+    // Tab 2: Weapon Mastery (0/9) — Pinned Evidence Cards on Corkboard!
     const wmBadge = document.getElementById('weaponMasteryBadge');
     const allBaseWeapons = Object.values(WEAPONS);
     if (wmBadge) wmBadge.textContent = `${(meta.masteredWeapons || []).length}/${allBaseWeapons.length}`;
     const wmGrid = document.getElementById('codexWeaponGrid');
     if (wmGrid) {
       wmGrid.innerHTML = '';
-      allBaseWeapons.forEach(w => {
+      allBaseWeapons.forEach((w, idx) => {
         const mastered = (meta.masteredWeapons || []).includes(w.id);
+        const tilt = idx % 2 === 0 ? '0.6deg' : '-0.6deg';
         const cell = document.createElement('div');
-        cell.className = `rounded-2xl border-[3px] border-[#14121d] p-2.5 flex items-center gap-2.5 ${
-          mastered ? 'bg-[#ffe885] shadow-[0_3px_0_#14121d]' : 'bg-[#e6dfd0]'
+        cell.style.transform = `rotate(${tilt})`;
+        cell.className = `relative rounded-2xl border-[3px] border-[#14121d] p-2.5 flex items-center gap-2.5 shadow-[0_4px_0_#14121d] ${
+          mastered ? 'bg-[#ffe885] comic-halftone' : 'bg-[#fff6dc]'
         }`;
         cell.innerHTML = `
+          <span class="pointer-events-none absolute -top-1.5 left-1/2 -translate-x-1/2 w-3 h-3 rounded-full bg-[#ff4757] border-[2px] border-[#14121d]"></span>
           <div class="w-10 h-10 rounded-xl border-[2.5px] border-[#14121d] bg-white p-1 flex items-center justify-center shrink-0" style="${mastered ? '' : 'filter:grayscale(0.75) opacity(0.75);'}">
             ${iconHtml(w.icon, 'w-7 h-7')}
           </div>
           <div class="min-w-0">
             <div class="text-xs font-black text-[#14121d] leading-tight truncate">${w.name} ${mastered ? '★' : ''}</div>
-            <div class="text-[10px] font-extrabold ${mastered ? 'text-[#ea580c]' : 'text-[#14121d]/60'} truncate">${mastered ? 'OH WOW. MASTERED (+2% CRIT DMG)' : 'Roll Orange "Oh wow." upgrade'}</div>
+            <div class="text-[10px] font-extrabold ${mastered ? 'text-[#ea580c]' : 'text-[#14121d]/65'} truncate">${mastered ? 'OH WOW. MASTERED (+2% CRIT DMG)' : 'Roll Orange "Oh wow." upgrade'}</div>
           </div>
         `;
         wmGrid.appendChild(cell);
       });
     }
 
-    // Tab 3: Shift Checklist (0/12) + Career & Daily PB Stats
+    // Tab 3: Shift Checklist (0/12) + Career & Daily PB Stats — Pinned on Corkboard!
     const chkBadge = document.getElementById('checklistCountBadge');
     if (chkBadge) chkBadge.textContent = `${meta.completedChallenges.length}/${SHIFT_CHALLENGES.length}`;
     const chkList = document.getElementById('shiftChecklistList');
@@ -18618,13 +19423,13 @@
         const cur = Math.min(ch.target, ch.stat(meta));
         const unlockCharObj = ch.unlockChar ? CHARACTERS.find(c => c.id === ch.unlockChar) : null;
         const row = document.createElement('div');
-        row.className = `rounded-xl border-[3px] border-[#14121d] px-2.5 py-1.5 flex items-center justify-between gap-2 ${
-          done ? 'bg-[#c7f9cc]' : 'bg-white'
+        row.className = `rounded-xl border-[3px] border-[#14121d] shadow-[0_3px_0_#14121d] px-2.5 py-1.5 flex items-center justify-between gap-2 ${
+          done ? 'bg-[#c7f9cc]' : 'bg-[#fff6dc]'
         }`;
         row.innerHTML = `
           <div class="min-w-0">
             <div class="text-xs font-black text-[#14121d] leading-tight">${done ? '✓ ' : ''}${ch.name}</div>
-            <div class="text-[10px] font-bold text-[#14121d]/70">${ch.desc} (${cur}/${ch.target})${unlockCharObj ? ` · Unlocks ${unlockCharObj.name}` : ''}</div>
+            <div class="text-[10px] font-bold text-[#14121d]/75">${ch.desc} (${cur}/${ch.target})${unlockCharObj ? ` · Unlocks ${unlockCharObj.name}` : ''}</div>
           </div>
           <span class="px-2 py-0.5 rounded-full border-[2px] border-[#14121d] text-[10px] font-black shrink-0 ${
             done ? 'bg-[#4cd137] text-[#14121d]' : 'bg-[#ffcf33] text-[#14121d]'
@@ -18641,10 +19446,10 @@
       const dk = getDailyShiftDateKey();
       const dpb = meta.dailyBests && meta.dailyBests[dk];
       statsEl.innerHTML = `
-        <div class="rounded-xl border-[2.5px] border-[#14121d] bg-white py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/60">KILLS</div><div class="text-sm font-black tabular-nums">${meta.totalKills || 0}</div></div>
-        <div class="rounded-xl border-[2.5px] border-[#14121d] bg-white py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/60">RUNS · TIER</div><div class="text-sm font-black tabular-nums">${meta.totalRuns || 0} · T${maxTier}</div></div>
-        <div class="rounded-xl border-[2.5px] border-[#14121d] bg-white py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/60">BEST TIME</div><div class="text-sm font-black tabular-nums">${bm}:${bs}</div></div>
-        <div class="rounded-xl border-[2.5px] border-[#14121d] bg-[#e0f2fe] py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/70">DAILY PB</div><div class="text-sm font-black tabular-nums">${dpb ? `S${dpb.stage} · ${dpb.score}` : 'NONE'}</div></div>
+        <div class="rounded-xl border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] bg-[#fff6dc] py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/65">KILLS</div><div class="text-sm font-black tabular-nums">${meta.totalKills || 0}</div></div>
+        <div class="rounded-xl border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] bg-[#fff6dc] py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/65">RUNS · TIER</div><div class="text-sm font-black tabular-nums">${meta.totalRuns || 0} · T${maxTier}</div></div>
+        <div class="rounded-xl border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] bg-[#fff6dc] py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/65">BEST TIME</div><div class="text-sm font-black tabular-nums">${bm}:${bs}</div></div>
+        <div class="rounded-xl border-[2.5px] border-[#14121d] shadow-[0_3px_0_#14121d] bg-[#e0f2fe] py-1 px-2"><div class="text-[9px] font-black text-[#14121d]/70">DAILY PB</div><div class="text-sm font-black tabular-nums">${dpb ? `S${dpb.stage} · ${dpb.score}` : 'NONE'}</div></div>
       `;
     }
     setCodexSubTab(activeCodexSubTab);
@@ -18819,6 +19624,7 @@
     draggingCam = false;
     for (const k in keys) keys[k] = false;
     setPlayingCursorLocked(false);
+    dismissActiveCeremonies();
     const bp = document.getElementById('breachPromptWrap');
     if (bp) bp.classList.add('hidden');
     const sp = document.getElementById('segwayPromptWrap');
@@ -18841,6 +19647,7 @@
 
   function returnToMenu() {
     closeSettingsModal({ skipRestorePause: true });
+    dismissActiveCeremonies();
     SFX.updateSegwayHum(false, 0);
     mouseLeftDown = false;
     draggingCam = false;
@@ -19079,6 +19886,20 @@
         if (ut) ut.classList.add('hidden');
       }
     }
+    if (uiCeremonies.hackjobTimer > 0) {
+      uiCeremonies.hackjobTimer = Math.max(0, uiCeremonies.hackjobTimer - dt);
+      if (uiCeremonies.hackjobTimer <= 0) {
+        const hc = document.getElementById('hackjobCeremony');
+        if (hc) hc.classList.add('hidden');
+      }
+    }
+    if (uiCeremonies.stageCardTimer > 0) {
+      uiCeremonies.stageCardTimer = Math.max(0, uiCeremonies.stageCardTimer - dt);
+      if (uiCeremonies.stageCardTimer <= 0) {
+        const sc = document.getElementById('stageTitleCard');
+        if (sc) sc.classList.add('hidden');
+      }
+    }
     if (screenFlash && screenFlash.timer > 0) {
       screenFlash.timer = Math.max(0, screenFlash.timer - dt);
     }
@@ -19112,13 +19933,15 @@
         id: w.evolved ? w.data.id : w.baseId,
         name: w.data.name,
         level: w.level,
-        evolved: !!w.evolved
+        evolved: !!w.evolved,
+        bestRarity: w.bestRarity || 'common'
       })),
       items: run.items.map(eq => ({
         id: eq.id,
         name: getItemDef(eq.id)?.name || eq.id,
         level: eq.level,
-        isHackJob: !!eq.isHackJob
+        isHackJob: !!eq.isHackJob,
+        bestRarity: eq.bestRarity || (eq.isHackJob ? 'hackjob' : 'common')
       })),
       pickups: Object.entries(run.pickups || {}).map(([id, count]) => ({
         id,
@@ -19144,7 +19967,7 @@
     if (!run || !WEAPONS[id]) return null;
     let ew = getEquippedWeapon(id);
     if (!ew) {
-      ew = makeWeaponEntry(id, 1.0);
+      ew = makeWeaponEntry(id, 1.0, (opts && opts.rarity) || 'common');
       if (run.weapons.length < MAX_WEAPONS) {
         run.weapons.push(ew);
       } else if (opts && opts.replaceSlot !== undefined) {
@@ -19152,6 +19975,9 @@
       } else {
         return null;
       }
+    }
+    if (opts && opts.rarity) {
+      ew.bestRarity = upgradeBestRarity(ew.bestRarity, opts.rarity);
     }
     const targetLv = Math.max(1, level | 0);
     while (ew.level < targetLv) {
@@ -19165,16 +19991,19 @@
     return ew;
   }
 
-  function debugGrantItem(id, level = 1, mult = 1.0) {
+  function debugGrantItem(id, level = 1, mult = 1.0, rarity = null) {
     const def = getItemDef(id);
     if (!run || !def) return null;
     let eq = getEquippedItem(id);
     const targetLv = Math.max(1, level | 0);
+    const effRar = rarity || (def.isHackJob ? 'hackjob' : rarityFromMult(mult));
     if (!eq) {
       if (run.items.length >= MAX_ITEMS) return null;
-      eq = { id, level: 1, isHackJob: !!def.isHackJob };
+      eq = { id, level: 1, isHackJob: !!def.isHackJob, bestRarity: effRar };
       run.items.push(eq);
       applyItemStats(id, mult, true);
+    } else if (rarity || mult > 1.0) {
+      eq.bestRarity = upgradeBestRarity(eq.bestRarity, effRar);
     }
     while (eq.level < targetLv) {
       eq.level++;
@@ -19802,12 +20631,38 @@
     };
   }
 
+  function debugGetUIStyleState() {
+    const storefrontAwningKeys = STOREFRONT_DEFS.filter(s => !!ICONS[`shop_${s.id}`]);
+    return {
+      comicHalftone: true,
+      damageGhostBar: true,
+      stageTitleCards: true,
+      runSummaryLoadout: true,
+      hackJobCeremony: true,
+      corkboardCodex: true,
+      storefrontAwningSvgs: storefrontAwningKeys.length,
+      iconCount: Object.keys(ICONS).length,
+      hpGhostPct: +hudVitals.hpGhostPct.toFixed(2),
+      bossGhostPct: +hudVitals.bossGhostPct.toFixed(2),
+      hackjobCeremonyActive: uiCeremonies.hackjobTimer > 0,
+      stageTitleCardActive: uiCeremonies.stageCardTimer > 0
+    };
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
     mall,
     getRun: () => run,
     getRCState: debugGetRCState,
+    getUIStyleState: debugGetUIStyleState,
+    triggerHackJobCeremony,
+    showStageTitleCard,
+    dismissActiveCeremonies,
+    renderRunSummaryModal,
+    triggerShiftVictory,
+    pulseMallBucksWallet,
+    ICONS,
     unlockAllSurvivors,
     unlockSurvivor,
     selectSurvivor,

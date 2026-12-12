@@ -111,6 +111,35 @@ namespace LetThemEat.Core
         public bool LastRunWasDailyRecord { get; private set; }
         public int LastDailyScore { get; private set; }
 
+        // Wave C Comic-Arcade UI Ceremonies & Breakdown (Spec 028)
+        public const float HackJobBannerDuration = 2.2f;
+        public const float StageTitleCardDuration = 1.8f;
+
+        public string HackJobBannerName { get; private set; } = "";
+        public string HackJobBannerSubtitle { get; private set; } = "";
+        public WeaponId HackJobBannerWeaponId { get; private set; }
+        public ItemId HackJobBannerItemId { get; private set; }
+        public bool HackJobBannerIsItem { get; private set; }
+        public Color HackJobBannerColor { get; private set; } = new Color(1.00f, 0.51f, 0.15f);
+        public float HackJobBannerTimer { get; private set; }
+
+        public int StageTitleCardStage { get; private set; } = 1;
+        public string StageTitleCardHeadline { get; private set; } = "";
+        public string StageTitleCardSubtitle { get; private set; } = "";
+        public MallBiomeType StageTitleCardBiome { get; private set; } = MallBiomeType.ClassicMall;
+        public Color StageTitleCardAccent { get; private set; } = new Color(0.145f, 0.800f, 0.969f);
+        public float StageTitleCardTimer { get; private set; }
+
+        public float WalletFlashTimer { get; private set; }
+        public bool WalletFlashWasSpend { get; private set; }
+        public int WalletFlashDelta { get; private set; }
+        private int _lastObservedMallBucks = -1;
+
+        private RunBucksBreakdown _runBucks;
+        public RunBucksBreakdown RunBucks => _runBucks;
+        private readonly Dictionary<WeaponId, Rarity> _weaponDisplayRarities = new Dictionary<WeaponId, Rarity>();
+        private readonly Dictionary<ItemId, Rarity> _itemDisplayRarities = new Dictionary<ItemId, Rarity>();
+
         private Camera _mainCam;
         private bool _wasMountedOnSegway;
         private bool _liveMallReady;
@@ -119,6 +148,110 @@ namespace LetThemEat.Core
         private bool _lastDraftIsCrate;
         private bool _lastDraftIsBossCrate;
         private int _lastBrokenWindowCount;
+
+        public Rarity GetWeaponDisplayRarity(WeaponId id)
+        {
+            return _weaponDisplayRarities.TryGetValue(id, out var rar) ? rar : Rarity.Common;
+        }
+
+        public Rarity GetItemDisplayRarity(ItemId id, Rarity fallback = Rarity.Common)
+        {
+            if (_itemDisplayRarities.TryGetValue(id, out var rar))
+            {
+                return rar > fallback ? rar : fallback;
+            }
+            return fallback;
+        }
+
+        private void RecordWeaponDisplayRarity(WeaponId id, Rarity rar)
+        {
+            if (!_weaponDisplayRarities.TryGetValue(id, out var cur) || rar > cur)
+            {
+                _weaponDisplayRarities[id] = rar;
+            }
+        }
+
+        private void RecordItemDisplayRarity(ItemId id, Rarity rar)
+        {
+            if (!_itemDisplayRarities.TryGetValue(id, out var cur) || rar > cur)
+            {
+                _itemDisplayRarities[id] = rar;
+            }
+        }
+
+        private void ResetRunBucksBreakdown()
+        {
+            int tier = Stats != null ? Stats.ShiftTier : (Meta != null ? Meta.SelectedShiftTier : 1);
+            _runBucks = new RunBucksBreakdown
+            {
+                ShiftTier = tier,
+                ShiftTierMultiplier = MetaProgression.GetShiftTierBucksMult(tier),
+                SecurityDeskMultiplier = Meta != null ? (1f + Meta.SecurityDeskBucksBonusMult) : 1f
+            };
+        }
+
+        private void SyncRunBucksTotal()
+        {
+            int sum = _runBucks.KillsBucks + _runBucks.BossBountiesBucks + _runBucks.BreachedDoorsBucks +
+                      _runBucks.StageBonusBucks + _runBucks.ChallengesBucks;
+            int statsTotal = Stats != null ? Stats.MallBucksEarned : 0;
+            _runBucks.TotalBucks = Mathf.Max(sum, statsTotal);
+        }
+
+        private void ObserveWalletChange()
+        {
+            if (Meta == null) return;
+            if (_lastObservedMallBucks >= 0 && Meta.MallBucks != _lastObservedMallBucks)
+            {
+                int delta = Meta.MallBucks - _lastObservedMallBucks;
+                WalletFlashDelta = delta;
+                WalletFlashWasSpend = delta < 0;
+                WalletFlashTimer = 0.85f;
+            }
+            _lastObservedMallBucks = Meta.MallBucks;
+        }
+
+        public void TriggerHackJobForgeBanner(HackJobRecipe recipe)
+        {
+            if (recipe == null) return;
+            HackJobBannerName = (recipe.resultName ?? "HACKJOB").ToUpperInvariant();
+            HackJobBannerSubtitle = recipe.resultKind == HackJobResultKind.Item
+                ? "EVOLVED ITEM FORGED! (+1 WEAPON SLOT)"
+                : "EVOLVED WEAPON FORGED! (+1 ITEM SLOT)";
+            HackJobBannerWeaponId = recipe.weaponId;
+            HackJobBannerItemId = recipe.resultKind == HackJobResultKind.Item ? recipe.resultItemId : recipe.catalystItemId;
+            HackJobBannerIsItem = recipe.resultKind == HackJobResultKind.Item;
+            HackJobBannerColor = recipe.resultColor;
+            HackJobBannerTimer = HackJobBannerDuration;
+            AudioSynth.Instance?.PlayUnlockFanfare();
+        }
+
+        public void TriggerStageTitleCard(int stageIndex, StageBiomeConfig biome)
+        {
+            StageTitleCardStage = Mathf.Clamp(stageIndex, 1, 4);
+            StageTitleCardBiome = biome != null ? biome.biomeType : MallBiomeType.ClassicMall;
+            StageTitleCardAccent = biome != null ? biome.accentColor : new Color(0.145f, 0.800f, 0.969f);
+            switch (StageTitleCardStage)
+            {
+                case 2:
+                    StageTitleCardHeadline = "STAGE 2 \u2014 BLACK FRIDAY NIGHT MALL";
+                    StageTitleCardSubtitle = biome != null ? biome.subtitle.ToUpperInvariant() : "DOORBUSTER MIDNIGHT CHAOS";
+                    break;
+                case 3:
+                    StageTitleCardHeadline = "STAGE 3 \u2014 ABANDONED FLOODED MALL";
+                    StageTitleCardSubtitle = biome != null ? biome.subtitle.ToUpperInvariant() : "SUNKEN CONCOURSE";
+                    break;
+                case 4:
+                    StageTitleCardHeadline = "STAGE 4 \u2014 EMPLOYEES-ONLY BACKROOMS";
+                    StageTitleCardSubtitle = biome != null ? biome.subtitle.ToUpperInvariant() : "SERVICE CORRIDORS";
+                    break;
+                default:
+                    StageTitleCardHeadline = "STAGE 1 \u2014 WILLAMETTE PLAZA";
+                    StageTitleCardSubtitle = biome != null ? biome.subtitle.ToUpperInvariant() : "CLASSIC 90S MALL";
+                    break;
+            }
+            StageTitleCardTimer = StageTitleCardDuration;
+        }
 
         public void WireSystems(Camera cam, MallGenerator mall, PlayerController player,
             HordeManager horde, WeaponSystem weapons, LootManager loot, SegwayManager segways = null,
@@ -140,7 +273,12 @@ namespace LetThemEat.Core
             Lobby = lobby != null ? lobby : new GameObject("SecurityRoomLobby").AddComponent<SecurityRoomLobby>();
             Meta = new MetaProgression();
             Meta.Load();
-            Meta.OnChanged += () => Lobby?.RefreshMetaVisuals(Meta, Database);
+            _lastObservedMallBucks = Meta.MallBucks;
+            Meta.OnChanged += () =>
+            {
+                ObserveWalletChange();
+                Lobby?.RefreshMetaVisuals(Meta, Database);
+            };
 
             LoadControlSettings();
             ApplyPersistedSettingsToSystems();
@@ -157,6 +295,17 @@ namespace LetThemEat.Core
                     int tier = Stats != null ? Stats.ShiftTier : Meta.SelectedShiftTier;
                     Meta.RecordKill(isBoss, out int bucks, tier);
                     if (Stats != null) Stats.MallBucksEarned += bucks;
+                    if (isBoss)
+                    {
+                        _runBucks.BossBountiesBucks += bucks;
+                        _runBucks.BossKillsCount++;
+                    }
+                    else
+                    {
+                        _runBucks.KillsBucks += bucks;
+                    }
+                    SyncRunBucksTotal();
+                    ObserveWalletChange();
                     SetShiftChallengeProgress("kill_500_total", Meta.TotalKills);
                     SetShiftChallengeProgress("kill_2500_total", Meta.TotalKills);
                 }
@@ -173,6 +322,9 @@ namespace LetThemEat.Core
                     int tier = Stats != null ? Stats.ShiftTier : Meta.SelectedShiftTier;
                     int bucks = Meta.AwardDoorBreachBucks(tier);
                     if (Stats != null) Stats.MallBucksEarned += bucks;
+                    _runBucks.BreachedDoorsBucks += bucks;
+                    _runBucks.BreachedDoorsCount = Mathf.Max(_runBucks.BreachedDoorsCount, breached);
+                    SyncRunBucksTotal();
                 }
                 SetShiftChallengeProgress("breach_all_4", breached);
                 if (total > 0 && breached >= total)
@@ -256,6 +408,9 @@ namespace LetThemEat.Core
             {
                 int bossBucks = Meta.RecordStageBossKillBucks(stageIdx, tier);
                 if (Stats != null) Stats.MallBucksEarned += bossBucks;
+                _runBucks.BossBountiesBucks += bossBucks;
+                _runBucks.BossKillsCount++;
+                SyncRunBucksTotal();
             }
 
             if (stageIdx == 1 && Stats != null && Stats.Stage1MealsEaten == 0)
@@ -278,6 +433,8 @@ namespace LetThemEat.Core
                     VictoryPayoutBucks = Meta.RecordStageVictory(4, out bool unlockedTier, tier);
                     UnlockedNewShiftTierThisRun = unlockedTier;
                     if (Stats != null) Stats.MallBucksEarned += VictoryPayoutBucks;
+                    _runBucks.StageBonusBucks += VictoryPayoutBucks;
+                    SyncRunBucksTotal();
                 }
                 AdvanceShiftChallenge("beat_stage_4", 1);
                 RecordDailyShiftIfActive();
@@ -530,6 +687,11 @@ namespace LetThemEat.Core
             Stats.Initialize(ch, Database, Meta);
             Stats.IsDailyShift = DailyShiftActive;
             Stats.DailyShiftDate = DailyShiftActive ? MetaProgression.GetTodayUtcDateKey() : "";
+            ResetRunBucksBreakdown();
+            _weaponDisplayRarities.Clear();
+            _itemDisplayRarities.Clear();
+            HackJobBannerTimer = 0f;
+            StageTitleCardTimer = 0f;
             ExitDoorState = StageExitState.Ready;
             IsNearStageExitDoor = false;
             UnlockedNewShiftTierThisRun = false;
@@ -635,6 +797,8 @@ namespace LetThemEat.Core
             {
                 int stageBonus = Meta.RecordStageVictory(Stats.CurrentStageIndex, out _, Stats.ShiftTier);
                 Stats.MallBucksEarned += stageBonus;
+                _runBucks.StageBonusBucks += stageBonus;
+                SyncRunBucksTotal();
                 Stats.StagesCleared = Mathf.Max(Stats.StagesCleared, Stats.CurrentStageIndex);
                 if (Stats.CurrentStageIndex == 1 && Stats.Stage1MealsEaten == 0)
                 {
@@ -687,6 +851,10 @@ namespace LetThemEat.Core
             State = GameState.Playing;
             LockGameplayCursor();
             AudioSynth.Instance?.PlayStageAdvance();
+            if (nextStage >= 2)
+            {
+                TriggerStageTitleCard(nextStage, nextBiome);
+            }
             ShowBanner($"STAGE {nextStage}/4: {nextBiome.displayName.ToUpper()} — {nextBiome.subtitle.ToUpper()}!", 4.2f);
             return true;
         }
@@ -721,6 +889,8 @@ namespace LetThemEat.Core
             ActiveLobbyModal = LobbyStationKind.None;
             SettingsModalOpen = false;
             BanishModeActive = false;
+            HackJobBannerTimer = 0f;
+            StageTitleCardTimer = 0f;
             Mall?.SetControlRoomDoorOpen(false);
             Player?.SetVisualActive(false);
             AudioSynth.Instance?.StopSegwayHum();
@@ -921,6 +1091,9 @@ namespace LetThemEat.Core
             if (Meta.AdvanceChallenge(challengeId, delta, Database, out string title, out int reward, out bool unlockedChar, out CharacterId unlockedCharId))
             {
                 if (Stats != null) Stats.MallBucksEarned += reward;
+                _runBucks.ChallengesBucks += reward;
+                _runBucks.CompletedChallengesCount++;
+                SyncRunBucksTotal();
                 AudioSynth.Instance?.PlayUnlockFanfare();
                 if (unlockedChar)
                 {
@@ -941,6 +1114,9 @@ namespace LetThemEat.Core
             if (Meta.SetChallengeProgress(challengeId, value, Database, out string title, out int reward, out bool unlockedChar, out CharacterId unlockedCharId))
             {
                 if (Stats != null) Stats.MallBucksEarned += reward;
+                _runBucks.ChallengesBucks += reward;
+                _runBucks.CompletedChallengesCount++;
+                SyncRunBucksTotal();
                 AudioSynth.Instance?.PlayUnlockFanfare();
                 if (unlockedChar)
                 {
@@ -994,6 +1170,7 @@ namespace LetThemEat.Core
         {
             if (Database == null) return;
             Stats.AddOrUpgradeWeapon(Database.GetWeapon(id), rarity);
+            RecordWeaponDisplayRarity(id, rarity);
             RecordWeaponRarityMastery(id, rarity);
             Player?.SyncArmRigIfNeeded();
         }
@@ -1002,6 +1179,7 @@ namespace LetThemEat.Core
         {
             if (Database == null) return;
             Stats.AddOrUpgradeItem(Database.GetItem(id), rarity, Database);
+            RecordItemDisplayRarity(id, rarity);
             Player?.SyncArmRigIfNeeded();
         }
 
@@ -1026,6 +1204,7 @@ namespace LetThemEat.Core
             {
                 TriggerHitstop(0.045f);
                 RecordHackJobForgedMeta(recipe);
+                TriggerHackJobForgeBanner(recipe);
                 Player?.SyncArmRigIfNeeded();
             }
             return ok;
@@ -1502,6 +1681,19 @@ namespace LetThemEat.Core
             };
         }
 
+        // --- Spec 028 Comic-Arcade UI Style Debug / Parity Helper ---
+        public UIStyleDebugState DebugGetUIStyleState()
+        {
+            return new UIStyleDebugState
+            {
+                ComicHalftone = true,
+                DamageGhostBar = true,
+                StageTitleCards = true,
+                RunSummaryLoadout = true,
+                IconCount = LetThemEat.UI.IconGenerator.TotalProceduralIconCount
+            };
+        }
+
         public SegwayDynamicsDebugState DebugGetSegwayDynamics()
         {
             if (Player != null)
@@ -1799,6 +1991,9 @@ namespace LetThemEat.Core
             if (LastPickupToastTimer > 0f) LastPickupToastTimer = Mathf.Max(0f, LastPickupToastTimer - Time.unscaledDeltaTime);
             if (ControlToastTimer > 0f) ControlToastTimer = Mathf.Max(0f, ControlToastTimer - Time.unscaledDeltaTime);
             if (LobbyStatusToastTimer > 0f) LobbyStatusToastTimer = Mathf.Max(0f, LobbyStatusToastTimer - Time.unscaledDeltaTime);
+            if (HackJobBannerTimer > 0f) HackJobBannerTimer = Mathf.Max(0f, HackJobBannerTimer - Time.unscaledDeltaTime);
+            if (StageTitleCardTimer > 0f) StageTitleCardTimer = Mathf.Max(0f, StageTitleCardTimer - Time.unscaledDeltaTime);
+            if (WalletFlashTimer > 0f) WalletFlashTimer = Mathf.Max(0f, WalletFlashTimer - Time.unscaledDeltaTime);
 
             if (ControlInput.ToggleMusicDown) ToggleMusic(showToast: true);
             UpdateDynamicSoundtrack(rawUdt);
@@ -2019,7 +2214,7 @@ namespace LetThemEat.Core
                 AccentColor = recipe.resultColor,
                 WeaponId = recipe.weaponId,
                 ItemId = isItemResult ? recipe.resultItemId : recipe.catalystItemId,
-                HasItemIcon = true
+                HasItemIcon = isItemResult
             };
         }
 
@@ -2160,7 +2355,7 @@ namespace LetThemEat.Core
             BanishModeActive = false;
             UnlockCursor();
             DraftHeader = crate.IsBossCrate
-                ? "MINIBOSS SUPPLY CRATE — ORDER UP!"
+                ? "MINIBOSS SUPPLY CRATE — PICK YOUR GEAR!"
                 : $"STORE CHEST ({crate.Label.ToUpper()}) — RARE DRAFT!";
             float luckBoost = Stats.Luck + (crate.IsBossCrate ? 0.55f : 0.25f);
             _lastDraftLuckBonus = luckBoost;
@@ -2494,6 +2689,11 @@ namespace LetThemEat.Core
                     {
                         TriggerHitstop(0.045f);
                         RecordHackJobForgedMeta(recipe);
+                        TriggerHackJobForgeBanner(recipe);
+                        if (recipe.resultKind == HackJobResultKind.Item)
+                            RecordItemDisplayRarity(recipe.resultItemId, Rarity.OhWow);
+                        else
+                            RecordWeaponDisplayRarity(recipe.weaponId, Rarity.OhWow);
                         string slotNote = recipe.resultKind == HackJobResultKind.Item
                             ? "(+1 FREE WEAPON SLOT!)"
                             : "(+1 FREE ITEM SLOT!)";
@@ -2504,6 +2704,7 @@ namespace LetThemEat.Core
                 case DraftCardKind.NewWeapon:
                 case DraftCardKind.UpgradeWeapon:
                     Stats.AddOrUpgradeWeapon(Database.GetWeapon(c.WeaponId), c.Rarity);
+                    RecordWeaponDisplayRarity(c.WeaponId, c.Rarity);
                     RecordWeaponRarityMastery(c.WeaponId, c.Rarity);
                     Player?.SyncArmRigIfNeeded();
                     break;
@@ -2516,6 +2717,7 @@ namespace LetThemEat.Core
                     int babiesBefore = Stats.GodsGiftBabyCount;
                     if (Stats.AddOrUpgradeItem(item, c.Rarity, Database))
                     {
+                        RecordItemDisplayRarity(c.ItemId, c.Rarity);
                         if (item.id == ItemId.VipMallPass)
                         {
                             Stats.Level += 2;

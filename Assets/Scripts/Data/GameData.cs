@@ -963,6 +963,32 @@ namespace LetThemEat.Data
         public bool HighDetailGuns;
     }
 
+    public struct UIStyleDebugState
+    {
+        public bool ComicHalftone;
+        public bool DamageGhostBar;
+        public bool StageTitleCards;
+        public bool RunSummaryLoadout;
+        public int IconCount;
+    }
+
+    [Serializable]
+    public struct RunBucksBreakdown
+    {
+        public int KillsBucks;
+        public int BossBountiesBucks;
+        public int BreachedDoorsBucks;
+        public int StageBonusBucks;
+        public int ChallengesBucks;
+        public int ShiftTier;
+        public float ShiftTierMultiplier;
+        public float SecurityDeskMultiplier;
+        public int TotalBucks;
+        public int BossKillsCount;
+        public int BreachedDoorsCount;
+        public int CompletedChallengesCount;
+    }
+
     public struct SegwayDynamicsDebugState
     {
         public float Speed;

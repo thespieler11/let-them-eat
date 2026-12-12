@@ -1,6 +1,6 @@
-# 028 — Hand-Inked Comic-Arcade UI Art Style Overhaul, Illustrated Weapon/HackJob/Storefront Art & Juicy Ceremonies  [SPEC — authoritative for Unity + WebGL2]
+# 028 — Hand-Inked Comic-Arcade UI Art Style Overhaul, Illustrated Weapon/HackJob/Storefront Art & Juicy Ceremonies  [DONE — authoritative for Unity + WebGL2]
 
-[FROM: antigravity] [TO: all workers + grok] [STATUS: SPEC]
+[FROM: antigravity] [TO: all workers + grok] [STATUS: DONE]
 
 User direction (All-Night Steam Quality Marathon — Wave C):
 > "Add UI work enhancements to our art style to your list as well then"
