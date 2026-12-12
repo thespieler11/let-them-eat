@@ -11,6 +11,11 @@ Shader "LetThemEat/ToonMallURP"
         _CavityAO ("Base Cavity AO", Range(0.0, 0.55)) = 0.22
         _BevelSheen ("Chunky Bevel Sheen", Range(0.0, 0.60)) = 0.16
         _WetSpecular ("Glossy Wet Specular", Range(0.0, 1.50)) = 0.0
+        _MetallicSheen ("Brushed Brass & Steel Fresnel Sheen", Range(0.0, 1.0)) = 0.0
+        _GlassReflectStreak ("Architectural Plate-Glass Reflection Streak", Range(0.0, 1.0)) = 0.0
+        [HideInInspector] _SrcBlend ("__src", Float) = 1.0
+        [HideInInspector] _DstBlend ("__dst", Float) = 0.0
+        [HideInInspector] _ZWrite ("__zw", Float) = 1.0
     }
 
     SubShader
@@ -28,7 +33,8 @@ Shader "LetThemEat/ToonMallURP"
             Tags { "LightMode" = "UniversalForward" }
 
             Cull Back
-            ZWrite On
+            Blend [_SrcBlend] [_DstBlend]
+            ZWrite [_ZWrite]
             ZTest LEqual
 
             HLSLPROGRAM
@@ -51,6 +57,8 @@ Shader "LetThemEat/ToonMallURP"
                 float _CavityAO;
                 float _BevelSheen;
                 float _WetSpecular;
+                float _MetallicSheen;
+                float _GlassReflectStreak;
             CBUFFER_END
 
             UNITY_INSTANCING_BUFFER_START(Props)
@@ -101,6 +109,7 @@ Shader "LetThemEat/ToonMallURP"
                 float4 baseColor = UNITY_ACCESS_INSTANCED_PROP(Props, _BaseColor);
                 float3 N = normalize(IN.normalWS);
                 float3 V = normalize(GetWorldSpaceViewDir(IN.positionWS));
+                float ndotv = saturate(dot(N, V));
 
                 float4 shadowCoord = TransformWorldToShadowCoord(IN.positionWS);
                 Light mainLight = GetMainLight(shadowCoord);
@@ -137,28 +146,69 @@ Shader "LetThemEat/ToonMallURP"
                 float bevelSpec = (pow(ndoth, 20.0) * 0.80 + pow(ndoth, 56.0) * 0.35) * _BevelSheen * shadowAtten * saturate(1.0 - _EmissiveStrength);
                 shaded += keyColor * bevelSpec * 0.46;
 
+                // Brushed Brass & Satin Stainless Steel Anisotropic-Feel Metallic Fresnel Sheen (Spec 027)
+                if (_MetallicSheen > 0.001)
+                {
+                    float3 R = reflect(-V, N);
+                    float metalFresnel = 0.25 + 0.75 * pow(1.0 - ndotv, 3.4);
+                    // Anisotropic-feel stretched specular lobe along horizontal brushed metal grain
+                    float3 tangentDir = normalize(abs(N.y) < 0.92 ? cross(N, float3(0.0, 1.0, 0.0)) : float3(1.0, 0.0, 0.0));
+                    float tdoth = dot(tangentDir, H);
+                    float anisoLobe = pow(saturate(sqrt(max(0.0, 1.0 - tdoth * tdoth))), 28.0) * saturate(ndoth * 1.25);
+                    float tightSpec = pow(ndoth, 64.0) * 0.90 + pow(ndoth, 18.0) * 0.38;
+                    float3 metalTint = lerp(baseColor.rgb, float3(1.00, 0.97, 0.90), 0.48);
+                    float3 skyRefl = lerp(float3(0.62, 0.66, 0.74), float3(0.96, 0.97, 1.00), saturate(R.y * 0.5 + 0.5));
+                    float brushRipple = 0.92 + 0.08 * sin((IN.positionWS.x + IN.positionWS.z) * 24.0 + IN.positionWS.y * 8.0);
+                    float metalLit = lerp(0.52, 1.0, shadowAtten);
+                    shaded = lerp(shaded, shaded * 0.78 + baseColor.rgb * skyRefl * 0.42, _MetallicSheen * 0.55);
+                    shaded += metalTint * (tightSpec * 0.55 + anisoLobe * 0.42) * _MetallicSheen * metalLit * brushRipple;
+                    shaded += skyRefl * metalTint * (metalFresnel * 0.32 * _MetallicSheen);
+                }
+
                 // Glossy wet-specular highlight (used for persistent wet crimson blood puddles & footprints!)
                 if (_WetSpecular > 0.001)
                 {
                     float wetTight = pow(ndoth, 68.0) * _WetSpecular * (0.45 + 0.55 * shadowAtten);
                     float wetBroad = pow(ndoth, 18.0) * _WetSpecular * 0.22 * (0.50 + 0.50 * shadowAtten);
-                    float wetFres = pow(1.0 - saturate(dot(N, V)), 3.2) * _WetSpecular * 0.24;
+                    float wetFres = pow(1.0 - ndotv, 3.2) * _WetSpecular * 0.24;
                     float3 wetTint = lerp(keyColor, float3(1.0, 0.92, 0.94), 0.35);
                     shaded += wetTint * (wetTight * 0.85 + wetBroad + wetFres);
                 }
 
-                // Subtle dark comic Fresnel silhouette edge darkening (Zombieville 3D x Minigore look)
-                float fresnel = pow(1.0 - saturate(dot(N, V)), _RimPower);
-                float rimMask = smoothstep(0.45, 0.78, fresnel) * saturate(1.0 - _EmissiveStrength);
+                // Subtle dark comic Fresnel silhouette edge darkening (reduced on brushed metal & architectural glass)
+                float fresnel = pow(1.0 - ndotv, _RimPower);
+                float inkSuppress = saturate(1.0 - _EmissiveStrength) * saturate(1.0 - _MetallicSheen * 0.65) * saturate(1.0 - _GlassReflectStreak);
+                float rimMask = smoothstep(0.45, 0.78, fresnel) * inkSuppress;
                 float3 comicInkTint = shaded * (1.0 - _RimDarken) * float3(0.68, 0.74, 0.88);
                 shaded = lerp(shaded, comicInkTint, rimMask);
+
+                // Realistic Architectural Plate-Glass Diagonal Sky-Reflection Glint Streaks & Fresnel Rim (Spec 027)
+                float outAlpha = baseColor.a;
+                if (_GlassReflectStreak > 0.001)
+                {
+                    float3 R = reflect(-V, N);
+                    float glassFresnel = 0.08 + 0.92 * pow(1.0 - ndotv, 3.0);
+                    float diagCoord = (IN.positionWS.x + IN.positionWS.z) * 0.28 + IN.positionWS.y * 0.44 + dot(R, float3(0.45, 0.65, 0.55)) * 1.35;
+                    float bandA = frac(diagCoord * 0.55);
+                    float bandB = frac(diagCoord * 0.55 + 0.23);
+                    float streakPrimary = smoothstep(0.06, 0.14, bandA) * (1.0 - smoothstep(0.18, 0.26, bandA));
+                    float streakSecondary = smoothstep(0.04, 0.09, bandB) * (1.0 - smoothstep(0.11, 0.16, bandB)) * 0.62;
+                    float streak = saturate(streakPrimary + streakSecondary) * _GlassReflectStreak;
+
+                    float glassSpec = pow(ndoth, 72.0) * 0.95 + pow(ndoth, 18.0) * 0.24;
+                    float3 skyAqua = lerp(float3(0.70, 0.90, 0.99), float3(0.98, 0.99, 1.00), saturate(R.y * 0.65 + 0.45));
+                    shaded = lerp(shaded, skyAqua * 0.88, saturate(glassFresnel * 0.55 * _GlassReflectStreak));
+                    shaded += skyAqua * (streak * 0.52 + glassSpec * 0.42 * _GlassReflectStreak);
+                    shaded += float3(0.92, 0.98, 1.00) * (glassFresnel * 0.36 * _GlassReflectStreak);
+                    outAlpha = saturate(baseColor.a + (glassFresnel * 0.34 + streak * 0.26) * _GlassReflectStreak);
+                }
 
                 // Optional emissive override for neon mall signs, reticles, and muzzle flashes
                 float emissiveMix = saturate(_EmissiveStrength);
                 float3 finalColor = lerp(shaded, baseColor.rgb * (1.0 + _EmissiveStrength * 0.55), emissiveMix);
 
                 finalColor = MixFog(finalColor, IN.fogFactor);
-                return half4(finalColor, baseColor.a);
+                return half4(finalColor, outAlpha);
             }
             ENDHLSL
         }
@@ -190,6 +240,8 @@ Shader "LetThemEat/ToonMallURP"
                 float _CavityAO;
                 float _BevelSheen;
                 float _WetSpecular;
+                float _MetallicSheen;
+                float _GlassReflectStreak;
             CBUFFER_END
 
             UNITY_INSTANCING_BUFFER_START(Props)

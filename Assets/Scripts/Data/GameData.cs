@@ -1036,6 +1036,19 @@ namespace LetThemEat.Data
         public Dictionary<string, int> Counts;
     }
 
+    public struct MallBeautyDebugState
+    {
+        public bool SkyboxEnabled;
+        public bool TerrazzoMaterials;
+        public bool WoodPlankMaterials;
+        public int SkylightArchCount;
+        public int ChandelierCount;
+        public int KioskCount;
+        public int DirectoryCount;
+        public int PlanterCount;
+        public int StairLedCount;
+    }
+
     public struct BalanceSimulationDebugState
     {
         public float EarlyShamblerHp;
@@ -1272,7 +1285,8 @@ namespace LetThemEat.Data
         Torso = 1,
         Head = 2,
         Cylinder = 3,
-        Boot = 4
+        Boot = 4,
+        Sphere = 5
     }
 
     public static class ProceduralOrganicMesh
@@ -1282,6 +1296,7 @@ namespace LetThemEat.Data
         private static Mesh _headMesh;
         private static Mesh _cylinderMesh;
         private static Mesh _bootMesh;
+        private static Mesh _sphereMesh;
 
         public static Mesh GetMesh(OrganicMeshKind kind)
         {
@@ -1299,6 +1314,9 @@ namespace LetThemEat.Data
                 case OrganicMeshKind.Boot:
                     if (_bootMesh == null) _bootMesh = CreateChunkyBootMesh();
                     return _bootMesh;
+                case OrganicMeshKind.Sphere:
+                    if (_sphereMesh == null) _sphereMesh = CreateSphereMesh();
+                    return _sphereMesh;
                 default:
                     if (_capsuleMesh == null) _capsuleMesh = CreateCapsuleMesh();
                     return _capsuleMesh;
@@ -1555,6 +1573,25 @@ namespace LetThemEat.Data
                     st * rx[r],
                     py[r],
                     ct * (rz[r] + toeBulge) + cz[r]);
+            });
+        }
+
+        /// <summary>
+        /// Smooth 16-segment unit sphere (radius 0.5, diameter 1.0) with analytical smooth outward normals.
+        /// Used for frosted-glass chandelier globes, sculpted Christmas ornaments/boughs, curved palm frond crowns, and ficus shrubs.
+        /// </summary>
+        public static Mesh CreateSphereMesh(string meshName = "Organic_Sphere", int radialSegments = 16, int latitudeRings = 12)
+        {
+            int segs = Mathf.Max(10, radialSegments);
+            int rings = Mathf.Max(8, latitudeRings);
+            const float rad = 0.5f;
+
+            return BuildLatheSurface(meshName, segs, rings, (r, theta) =>
+            {
+                float phi = -Mathf.PI * 0.5f + (r / (float)(rings - 1)) * Mathf.PI;
+                float rr = Mathf.Cos(phi) * rad;
+                float yy = Mathf.Sin(phi) * rad;
+                return new Vector3(Mathf.Sin(theta) * rr, yy, Mathf.Cos(theta) * rr);
             });
         }
     }

@@ -1630,6 +1630,18 @@ namespace LetThemEat.Core
             };
         }
 
+        public MallBeautyDebugState DebugGetMallBeautyStats()
+        {
+            if (Mall != null)
+            {
+                return Mall.BuildMallBeautyDebugState();
+            }
+            return new MallBeautyDebugState
+            {
+                SkyboxEnabled = RenderSettings.skybox != null || Shader.Find("LetThemEat/MallSkyboxURP") != null
+            };
+        }
+
         public BalanceSimulationDebugState DebugRunBalanceSimulation()
         {
             var db = Database ?? GameDatabase.EnsureLoaded();

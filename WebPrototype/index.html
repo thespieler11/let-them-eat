@@ -2470,12 +2470,14 @@
   const MAT_UNLIT = -1.0;        // Emissive / unlit / flat translucent (-1.5 < a < 0)
   const MAT_GLASS = -2.0;        // Reflective architectural glass (subtract desired alpha, e.g. MAT_GLASS - 0.30)
   const MAT_TOON = 1.0;          // Megabonk x Zombieville 3D stylized characters, zombies & crates
-  const MAT_GLOSSY_TILE = 2.0;   // Realistic glossy porcelain / terrazzo mall tiles (bright white)
+  const MAT_GLOSSY_TILE = 2.0;   // Extruded pillowed medium-gloss white ceramic concourse tiles
   const MAT_ARCH_WALL = 3.0;     // Neutral realistic stone walls & architectural columns
-  const MAT_WARM_TILE = 4.0;     // Realistic glossy warm travertine / wood-tile store floors
-  const MAT_METAL = 5.0;         // Brushed stainless steel & polished dark granite baseboards
+  const MAT_WARM_TILE = 4.0;     // Realistic glossy warm travertine store & food-court floors
+  const MAT_METAL = 5.0;         // Warm brushed brass, satin stainless steel & polished dark granite baseboards
   const MAT_MATTE_FLOOR = 6.0;   // Satin/matte carpet plazas & exterior twilight asphalt
   const MAT_WET_BLOOD = 7.0;     // Glossy wet-specular dark-crimson blood puddles & footprints catching skylight highlights!
+  const MAT_TERRAZZO = 8.0;      // Polished speckled granite/quartz terrazzo & subtle dark marble veining with crisp reflection!
+  const MAT_WOOD_PLANK = 9.0;    // Warm architectural hardwood planks & walnut paneling with realistic plank seams & wood grain!
 
   // 10 DISTINCT PROCEDURAL MALL STORE THEMES (Bookstore, Gun Store, SEARS Anchor, Clothing, Shoe, Sports, Games, Music, Toy, Pharmacy!)
   const STORE_THEME_KEYS = [
@@ -2487,12 +2489,12 @@
     {
       name: 'PAGES & CHAPTERS', archetype: 'bookstore', lightProfile: 'warm_white',
       marqueeCol: [0.96, 0.78, 0.30], awningCol: [0.16, 0.42, 0.28],
-      wallCol: [0.86, 0.80, 0.70], floorCol: [0.54, 0.36, 0.22], floorMat: MAT_WARM_TILE
+      wallCol: [0.86, 0.80, 0.70], floorCol: [0.56, 0.37, 0.22], floorMat: MAT_WOOD_PLANK
     },
     {
       name: 'URBAN THREADS', archetype: 'clothing', lightProfile: 'warm_white',
       marqueeCol: [1.00, 0.54, 0.72], awningCol: [0.90, 0.34, 0.52],
-      wallCol: [0.93, 0.88, 0.81], floorCol: [0.76, 0.62, 0.44], floorMat: MAT_WARM_TILE
+      wallCol: [0.93, 0.88, 0.81], floorCol: [0.74, 0.58, 0.40], floorMat: MAT_WOOD_PLANK
     },
     {
       name: 'SNEAKER VAULT', archetype: 'shoe_store', lightProfile: 'bright_white',
@@ -2512,7 +2514,7 @@
     {
       name: 'VINYL VAULT', archetype: 'music', lightProfile: 'warm_white',
       marqueeCol: [1.00, 0.68, 0.16], awningCol: [0.54, 0.22, 0.82],
-      wallCol: [0.36, 0.28, 0.44], floorCol: [0.28, 0.24, 0.34], floorMat: MAT_MATTE_FLOOR
+      wallCol: [0.36, 0.28, 0.44], floorCol: [0.46, 0.31, 0.20], floorMat: MAT_WOOD_PLANK
     },
     {
       name: 'TOY KINGDOM', archetype: 'toy', lightProfile: 'warm_white',
@@ -2528,12 +2530,12 @@
     {
       name: 'BOOK NOOK', archetype: 'bookstore', lightProfile: 'warm_white',
       marqueeCol: [0.96, 0.82, 0.44], awningCol: [0.58, 0.16, 0.24],
-      wallCol: [0.86, 0.80, 0.72], floorCol: [0.56, 0.38, 0.24], floorMat: MAT_WARM_TILE
+      wallCol: [0.86, 0.80, 0.72], floorCol: [0.58, 0.39, 0.24], floorMat: MAT_WOOD_PLANK
     },
     {
       name: 'MALL COUTURE', archetype: 'clothing', lightProfile: 'warm_white',
       marqueeCol: [0.34, 0.68, 1.00], awningCol: [0.20, 0.38, 0.68],
-      wallCol: [0.90, 0.86, 0.78], floorCol: [0.72, 0.58, 0.42], floorMat: MAT_WARM_TILE
+      wallCol: [0.90, 0.86, 0.78], floorCol: [0.70, 0.54, 0.38], floorMat: MAT_WOOD_PLANK
     },
     {
       name: 'SOLE STATION', archetype: 'shoe_store', lightProfile: 'bright_white',
@@ -2553,7 +2555,7 @@
     {
       name: 'SHRED & SOUND', archetype: 'music', lightProfile: 'warm_white',
       marqueeCol: [0.84, 0.44, 1.00], awningCol: [0.92, 0.52, 0.14],
-      wallCol: [0.34, 0.26, 0.42], floorCol: [0.26, 0.22, 0.32], floorMat: MAT_MATTE_FLOOR
+      wallCol: [0.34, 0.26, 0.42], floorCol: [0.44, 0.29, 0.19], floorMat: MAT_WOOD_PLANK
     },
     {
       name: 'TOY PLANET', archetype: 'toy', lightProfile: 'warm_white',
@@ -2607,9 +2609,18 @@
   const MALL_WALL_LIGHT = [0.88, 0.89, 0.91];   // #e0e3e8 crisp bright architectural stone
   const MALL_WALL_MID   = [0.80, 0.82, 0.85];   // #ccd1d9 secondary neutral stone
   const GRANITE_BASE    = [0.165, 0.18, 0.21];  // #2a2e36 polished dark granite baseboard
-  const BRUSHED_STEEL   = [0.74, 0.78, 0.83];   // Brushed stainless-steel escalator & railing trim
+  const BRUSHED_STEEL   = [0.74, 0.78, 0.83];   // Satin brushed stainless steel trim
+  const BRUSHED_BRASS   = [0.88, 0.72, 0.34];   // Warm architectural brushed brass (railings, newel caps, chandeliers, fountain jets!)
+  const DARK_BRONZE     = [0.24, 0.20, 0.17];   // Architectural dark-bronze storefront mullions & cornice trim
   const CEIL_BRIGHT_COL = [0.96, 0.99, 1.00];   // ~6000K bright-white mall ceiling tube
   const CEIL_WARM_COL   = [1.00, 0.88, 0.68];   // ~2900K warm-white shop ceiling tube
+  const GLOBE_WARM_COL  = [1.00, 0.93, 0.76];   // Warm frosted-glass chandelier globe glow
+  const CONCOURSE_KIOSK_CATALOG = [
+    { name: 'SHADES & WATCHES', accent: [0.18, 0.86, 0.98], woodCol: [0.46, 0.30, 0.18], merchCols: [[0.14, 0.18, 0.24], [0.96, 0.78, 0.22], [0.92, 0.26, 0.36]] },
+    { name: 'CELL ZONE',        accent: [0.26, 0.94, 0.56], woodCol: [0.34, 0.36, 0.42], merchCols: [[0.16, 0.88, 1.00], [0.96, 0.96, 1.00], [0.32, 0.56, 0.98]] },
+    { name: 'PRETZEL CART',     accent: [1.00, 0.76, 0.18], woodCol: [0.62, 0.38, 0.20], merchCols: [[0.84, 0.54, 0.20], [1.00, 0.86, 0.32], [0.94, 0.24, 0.24]] },
+    { name: 'JEWELRY BAR',      accent: [1.00, 0.46, 0.78], woodCol: [0.36, 0.22, 0.16], merchCols: [[0.98, 0.84, 0.28], [0.76, 0.94, 1.00], [0.96, 0.38, 0.62]] }
+  ];
 
   const VOID_BLACK = [0.0, 0.0, 0.0];
 
@@ -2625,8 +2636,8 @@
       this.mezOuter = MALL_SCALE_CONFIG.mezOuter;
       this.wingHalfW = MALL_SCALE_CONFIG.wingHalfW;
       this.walls = [];       // { minX, maxX, minZ, maxZ, minY, maxY, col, floor, cutawayStoreId? }
-      this.visuals = [];     // static opaque/emissive boxes { x,y,z, sx,sy,sz, ry, rz, col, unlit, mat, escalatorId?, floor2OcclGroup?, cutawayStoreId?, cutawayAlways? }
-      this.glassVisuals = [];// static translucent architectural glass boxes drawn in transparent pass
+      this.visuals = [];     // static opaque/emissive primitives { x,y,z, sx,sy,sz, ry, rz, rx?, col, unlit, mat, bevel?, shape?, escalatorId?, floor2OcclGroup?, cutawayStoreId?, cutawayAlways? }
+      this.glassVisuals = [];// static translucent architectural glass primitives drawn in transparent pass
       this.cc0Props = [];    // real KayKit/Quaternius CC0 prop instances placed in stores, Food Courts & concourses!
       this.ramps = [];       // { minX, maxX, minZ, maxZ, lowY, highY, dir } dir: 'flat'|'x+'|'x-'|'z+'|'z-'
       this.escalators = [];  // { id, minX, maxX, minZ, maxZ, lowY, highY, dir } for dynamic sightline occlusion
@@ -2652,6 +2663,10 @@
       this.shutters = [];    // { store, minX, maxX, minZ, maxZ, cx, cz, axis, width, hp, maxHp, broken, flash, recentHitTimer, wallRef, doorSide }
       this.storefrontWindows = []; // { id, storeId, storeName, minX, maxX, minZ, maxZ, cx, cz, axis, span, height, hp, maxHp, broken, flash, wallRef, glassVisRef }
       this.kiosks2F = [];    // { name, x, y, z, col }
+      this.concourseKiosks = []; // Center-aisle 1F retail mall kiosks ({ name, x, z, accent })
+      this.directories = []; // Illuminated "YOU ARE HERE" Mall Directory Map Totems
+      this.wingSigns = [];   // Hanging overhead directional wing signs
+      this.beautyStats = { skylightArchCount: 0, chandelierCount: 0, kioskCount: 0, directoryCount: 0, planterCount: 0, stairLedCount: 0 };
       this.shrines = [];     // { id, name, x, y, z, triggered }
       this.glassDoors = [];  // 4 Full-Width 34u Dead-End Commercial Glass Entrance Banks + light-tight daytime parking vestibules + one-way player blockers
       this.backroomsDoor = null; // { x, y, z }
@@ -2677,6 +2692,151 @@
 
     addVoidBackCap(x, y, z, sx, sy, sz, ry = 0) {
       this.visuals.push({ x, y, z, sx, sy, sz, ry, rz: 0, col: this.getBackCapCol(), mat: MAT_ARCH_WALL });
+    }
+
+    // Smooth sculpted multi-frond architectural palm & rounded ficus foliage (cylinder trunk + continuous seamlessly-chained arching curved botanical palm blades!)
+    addSculptedPalm(px, py, pz, height = 3.8, leafColA = [0.18, 0.56, 0.26], leafColB = [0.26, 0.68, 0.32], group = null) {
+      const opt = group ? { floor2OcclGroup: group } : {};
+      // Gently curved 3-segment organic cylindrical palm trunk
+      const segH = height / 3.0;
+      const leanDir = ((px * 0.37 + pz * 0.53) % (Math.PI * 2));
+      const lx = Math.cos(leanDir) * 0.14, lz = Math.sin(leanDir) * 0.14;
+      this.visuals.push({ x: px, y: py + segH * 0.5, z: pz, sx: 0.42, sy: segH + 0.08, sz: 0.42, ry: 0, rz: 0.04, col: [0.44, 0.29, 0.16], mat: MAT_WOOD_PLANK, shape: 'cylinder', ...opt });
+      this.visuals.push({ x: px + lx * 0.5, y: py + segH * 1.48, z: pz + lz * 0.5, sx: 0.34, sy: segH + 0.08, sz: 0.34, ry: 0.5, rz: -0.03, col: [0.50, 0.34, 0.19], mat: MAT_WOOD_PLANK, shape: 'cylinder', ...opt });
+      this.visuals.push({ x: px + lx, y: py + segH * 2.45, z: pz + lz, sx: 0.26, sy: segH + 0.06, sz: 0.26, ry: 1.0, rz: 0.02, col: [0.54, 0.38, 0.22], mat: MAT_WOOD_PLANK, shape: 'cylinder', ...opt });
+      // Lush crown heart + continuous 3-segment gracefully arching curved palm blades (negative rz tilts local +Y outward along (+cA, +sA) with 0.28u overlap at every joint!)
+      const crownX = px + lx, crownY = py + height - 0.06, crownZ = pz + lz;
+      this.visuals.push({ x: crownX, y: crownY, z: crownZ, sx: 0.72, sy: 0.56, sz: 0.72, ry: 0, rz: 0, col: leafColA, mat: MAT_TOON, shape: 'sphere', ...opt });
+      const frondCount = group ? 6 : 8;
+      for (let fi = 0; fi < frondCount; fi++) {
+        const fa = (fi / frondCount) * Math.PI * 2 + (px + pz) * 0.11;
+        const cA = Math.cos(fa), sA = Math.sin(fa);
+        const colF = fi % 2 === 0 ? leafColA : leafColB;
+        const yStag = (fi % 2 === 0) ? 0.08 : -0.04;
+        const baseY = crownY + yStag;
+        // Seg 1: starts tucked inside crown heart (r=0.06), rises outward at rz=-0.92 (dirY = +0.796 radial, +0.605 up)
+        this.visuals.push({
+          x: crownX + cA * 0.52, y: baseY + 0.35, z: crownZ + sA * 0.52,
+          sx: 0.14, sy: 1.18, sz: 0.62, ry: -fa, rz: -0.92, col: colF, mat: MAT_TOON, shape: 'capsule', ...opt
+        });
+        // Seg 2: overlaps Seg 1 tip by 0.28u, sweeps smoothly outward horizontally at rz=-1.52
+        this.visuals.push({
+          x: crownX + cA * 1.34, y: baseY + 0.64, z: crownZ + sA * 1.34,
+          sx: 0.12, sy: 1.18, sz: 0.54, ry: -fa, rz: -1.52, col: colF, mat: MAT_TOON, shape: 'capsule', ...opt
+        });
+        // Seg 3: overlaps Seg 2 tip by 0.28u, tapers and droops gracefully downward at rz=-2.18
+        this.visuals.push({
+          x: crownX + cA * 2.12, y: baseY + 0.34, z: crownZ + sA * 2.12,
+          sx: 0.10, sy: 1.04, sz: 0.34, ry: -fa, rz: -2.18, col: leafColB, mat: MAT_TOON, shape: 'capsule', ...opt
+        });
+      }
+    }
+
+    // Warm frosted-glass globe pendant chandelier (gleaming brass canopy + stem + warm glowing globe sphere!)
+    addGlobeChandelier(x, yTop, dropLen, z, globeRadius = 0.72, group = null, isGrand = false) {
+      const opt = group ? { floor2OcclGroup: group } : {};
+      // Brass ceiling canopy & slender suspension rod
+      this.visuals.push({ x, y: yTop - 0.10, z, sx: isGrand ? 1.45 : 0.62, sy: 0.20, sz: isGrand ? 1.45 : 0.62, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', ...opt });
+      this.visuals.push({ x, y: yTop - dropLen * 0.5, z, sx: 0.14, sy: dropLen, sz: 0.14, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', ...opt });
+      const gy = yTop - dropLen;
+      if (isGrand) {
+        // Grand multi-globe architectural brass ring chandelier (central lantern + 6 radial warm frosted globes!)
+        const ringR = globeRadius * 3.1;
+        this.visuals.push({ x, y: gy + 0.25, z, sx: ringR * 2.05, sy: 0.22, sz: 0.24, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, ...opt });
+        this.visuals.push({ x, y: gy + 0.25, z, sx: 0.24, sy: 0.22, sz: ringR * 2.05, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, ...opt });
+        this.visuals.push({ x, y: gy + 0.25, z, sx: ringR * 2.05, sy: 0.22, sz: 0.24, ry: Math.PI * 0.25, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, ...opt });
+        this.visuals.push({ x, y: gy + 0.25, z, sx: ringR * 2.05, sy: 0.22, sz: 0.24, ry: -Math.PI * 0.25, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, ...opt });
+        this.visuals.push({ x, y: gy - 0.18, z, sx: globeRadius * 1.45, sy: globeRadius * 1.45, sz: globeRadius * 1.45, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'sphere', ...opt });
+        for (let gi = 0; gi < 6; gi++) {
+          const ga = (gi / 6) * Math.PI * 2;
+          const gx = x + Math.cos(ga) * ringR, gz = z + Math.sin(ga) * ringR;
+          this.visuals.push({ x: gx, y: gy + 0.08, z: gz, sx: 0.26, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', ...opt });
+          this.visuals.push({ x: gx, y: gy - 0.30, z: gz, sx: globeRadius * 1.15, sy: globeRadius * 1.15, sz: globeRadius * 1.15, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'sphere', ...opt });
+        }
+        this.glassVisuals.push({ x, y: gy - 0.18, z, sx: globeRadius * 3.4, sy: globeRadius * 2.2, sz: globeRadius * 3.4, ry: 0, rz: 0, col: [1.0, 0.90, 0.65], mat: -0.14, shape: 'sphere', ...opt });
+      } else {
+        // Single elegant frosted-glass globe pendant chandelier with brass collar & soft warm halo
+        this.visuals.push({ x, y: gy + globeRadius * 0.56, z, sx: globeRadius * 0.46, sy: 0.22, sz: globeRadius * 0.46, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', ...opt });
+        this.visuals.push({ x, y: gy, z, sx: globeRadius * 1.35, sy: globeRadius * 1.35, sz: globeRadius * 1.35, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'sphere', ...opt });
+        this.glassVisuals.push({ x, y: gy, z, sx: globeRadius * 2.15, sy: globeRadius * 2.15, sz: globeRadius * 2.15, ry: 0, rz: 0, col: [1.0, 0.90, 0.66], mat: -0.14, shape: 'sphere', ...opt });
+      }
+      this.beautyStats.chandelierCount++;
+    }
+
+    // Illuminated "YOU ARE HERE" Mall Directory Map Totem (backlit multi-zone floorplan + brass bezel + red YOU ARE HERE star!)
+    addDirectoryTotem(x, z, alongX = true) {
+      const sX = alongX ? 0.56 : 1.72;
+      const sZ = alongX ? 1.72 : 0.56;
+      // Dark-granite & brass architectural pedestal monolith
+      this.visuals.push({ x, y: 0.16, z, sx: sX + 0.24, sy: 0.32, sz: sZ + 0.24, ry: 0, rz: 0, col: [0.34, 0.38, 0.44], mat: MAT_TERRAZZO, bevel: true });
+      this.visuals.push({ x, y: 1.48, z, sx: sX, sy: 2.68, sz: sZ, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
+      this.visuals.push({ x, y: 2.86, z, sx: sX + 0.14, sy: 0.16, sz: sZ + 0.14, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
+      // Backlit mall floorplan display panel (both faces!)
+      this.visuals.push({ x, y: 1.56, z, sx: alongX ? 0.64 : 1.44, sy: 1.62, sz: alongX ? 1.44 : 0.64, ry: 0, rz: 0, col: [0.10, 0.19, 0.30], mat: MAT_METAL });
+      this.visuals.push({ x, y: 1.56, z, sx: alongX ? 0.68 : 1.28, sy: 1.42, sz: alongX ? 1.28 : 0.68, ry: 0, rz: 0, col: [0.18, 0.84, 0.96], mat: MAT_UNLIT });
+      // Colorful mall wings & department blocks on the map screen
+      const mapOff = alongX ? 0 : 0.34;
+      const mapOffX = alongX ? 0.34 : 0;
+      for (const side of [-1, 1]) {
+        const fx = x + side * mapOffX, fz = z + side * mapOff;
+        this.visuals.push({ x: fx, y: 1.78, z: fz + (alongX ? -0.34 : 0), sx: alongX ? 0.05 : 0.40, sy: 0.34, sz: alongX ? 0.40 : 0.05, ry: 0, rz: 0, col: [0.98, 0.78, 0.24], mat: MAT_UNLIT });
+        this.visuals.push({ x: fx, y: 1.34, z: fz + (alongX ?  0.34 : 0), sx: alongX ? 0.05 : 0.40, sy: 0.34, sz: alongX ? 0.40 : 0.05, ry: 0, rz: 0, col: [0.32, 0.92, 0.56], mat: MAT_UNLIT });
+        // Bright red "YOU ARE HERE" pin dot dead center on map!
+        this.visuals.push({ x: fx, y: 1.56, z: fz, sx: 0.14, sy: 0.14, sz: 0.14, ry: 0, rz: 0, col: [1.0, 0.16, 0.22], mat: MAT_UNLIT, shape: 'sphere' });
+      }
+      // Illuminated golden DIRECTORY crown header
+      this.visuals.push({ x, y: 2.54, z, sx: alongX ? 0.66 : 1.50, sy: 0.30, sz: alongX ? 1.50 : 0.66, ry: 0, rz: 0, col: [1.00, 0.84, 0.24], mat: MAT_UNLIT });
+      this.directories.push({ x, z, label: 'MALL DIRECTORY • YOU ARE HERE' });
+      this.beautyStats.directoryCount++;
+    }
+
+    // Wall-mounted ATM Alcove + Red Fire-Alarm Pull Station & Strobe Box
+    addWallAtmAndAlarm(x, z, normX, normZ) {
+      const alongZ = Math.abs(normX) > 0.5;
+      const sx = alongZ ? 0.52 : 1.35;
+      const sz = alongZ ? 1.35 : 0.52;
+      const ax = x + normX * 0.26, az = z + normZ * 0.26;
+      // Brushed-steel ATM housing + glowing blue-green bank screen + dark keypad + glowing green ATM crown
+      this.visuals.push({ x: ax, y: 1.25, z: az, sx, sy: 2.35, sz, ry: 0, rz: 0, col: [0.22, 0.26, 0.32], mat: MAT_METAL, bevel: true });
+      this.visuals.push({ x: ax + normX * 0.24, y: 1.54, z: az + normZ * 0.24, sx: alongZ ? 0.08 : 0.84, sy: 0.62, sz: alongZ ? 0.84 : 0.08, ry: 0, rz: 0, col: [0.26, 0.92, 1.00], mat: MAT_UNLIT });
+      this.visuals.push({ x: ax + normX * 0.24, y: 1.06, z: az + normZ * 0.24, sx: alongZ ? 0.12 : 0.72, sy: 0.22, sz: alongZ ? 0.72 : 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
+      this.visuals.push({ x: ax + normX * 0.24, y: 2.18, z: az + normZ * 0.24, sx: alongZ ? 0.10 : 1.05, sy: 0.28, sz: alongZ ? 1.05 : 0.10, ry: 0, rz: 0, col: [0.22, 0.94, 0.48], mat: MAT_UNLIT });
+      // Red Fire-Alarm Pull Station + Strobe Light mounted neatly beside the ATM!
+      const latX = -normZ, latZ = normX;
+      const fx = x + normX * 0.14 + latX * 1.35;
+      const fz = z + normZ * 0.14 + latZ * 1.35;
+      this.visuals.push({ x: fx, y: 1.38, z: fz, sx: alongZ ? 0.16 : 0.28, sy: 0.36, sz: alongZ ? 0.28 : 0.16, ry: 0, rz: 0, col: [0.92, 0.12, 0.14], mat: MAT_TOON, bevel: true });
+      this.visuals.push({ x: fx + normX * 0.08, y: 1.38, z: fz + normZ * 0.08, sx: alongZ ? 0.06 : 0.16, sy: 0.12, sz: alongZ ? 0.16 : 0.06, ry: 0, rz: 0, col: [0.98, 0.98, 0.98], mat: MAT_UNLIT });
+      this.visuals.push({ x: fx, y: 2.35, z: fz, sx: alongZ ? 0.16 : 0.24, sy: 0.28, sz: alongZ ? 0.24 : 0.16, ry: 0, rz: 0, col: [0.90, 0.14, 0.16], mat: MAT_TOON });
+      this.visuals.push({ x: fx + normX * 0.08, y: 2.38, z: fz + normZ * 0.08, sx: 0.12, sy: 0.12, sz: 0.12, ry: 0, rz: 0, col: [1.0, 0.94, 0.72], mat: MAT_UNLIT, shape: 'sphere' });
+    }
+
+    // Decorative Potted Fern flanking store doorways & café nooks (curved stone pot + rounded layered fern cluster!)
+    addPottedFern(x, y, z, scale = 1.0, group = null) {
+      const opt = group ? { floor2OcclGroup: group } : {};
+      this.visuals.push({ x, y: y + 0.34 * scale, z, sx: 0.72 * scale, sy: 0.68 * scale, sz: 0.72 * scale, ry: 0, rz: 0, col: [0.76, 0.62, 0.48], mat: MAT_TERRAZZO, shape: 'cylinder', ...opt });
+      this.visuals.push({ x, y: y + 0.66 * scale, z, sx: 0.80 * scale, sy: 0.10 * scale, sz: 0.80 * scale, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', ...opt });
+      this.visuals.push({ x, y: y + 0.96 * scale, z, sx: 0.95 * scale, sy: 0.64 * scale, sz: 0.95 * scale, ry: 0.4, rz: 0, col: [0.18, 0.56, 0.26], mat: MAT_TOON, shape: 'sphere', ...opt });
+      this.visuals.push({ x, y: y + 1.18 * scale, z, sx: 0.72 * scale, sy: 0.52 * scale, sz: 0.72 * scale, ry: 1.1, rz: 0, col: [0.28, 0.68, 0.34], mat: MAT_TOON, shape: 'sphere', ...opt });
+    }
+
+    // Cozy 2F Mezzanine Café Seating Nook (round hardwood bistro table + brass stem + tabletop warm lantern + 2 sculpted chairs!)
+    addCafeSeatingNook(x, y, z, rotY = 0, group = null) {
+      const opt = group ? { floor2OcclGroup: group } : {};
+      // Round architectural wood-plank café table on brushed-brass pedestal
+      this.visuals.push({ x, y: y + 0.06, z, sx: 0.74, sy: 0.12, sz: 0.74, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, shape: 'cylinder', ...opt });
+      this.visuals.push({ x, y: y + 0.46, z, sx: 0.16, sy: 0.76, sz: 0.16, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', ...opt });
+      this.visuals.push({ x, y: y + 0.86, z, sx: 1.56, sy: 0.10, sz: 1.56, ry: rotY, rz: 0, col: [0.60, 0.38, 0.22], mat: MAT_WOOD_PLANK, shape: 'cylinder', ...opt });
+      // Warm glowing café table candle lantern
+      this.visuals.push({ x, y: y + 1.02, z, sx: 0.18, sy: 0.22, sz: 0.18, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'sphere', ...opt });
+      // 2 flanking sculpted bistro chairs
+      const cR = Math.cos(rotY), sR = Math.sin(rotY);
+      for (const side of [-1, 1]) {
+        const cx = x + cR * side * 1.18, cz = z + sR * side * 1.18;
+        this.visuals.push({ x: cx, y: y + 0.24, z: cz, sx: 0.14, sy: 0.46, sz: 0.14, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', ...opt });
+        this.visuals.push({ x: cx, y: y + 0.50, z: cz, sx: 0.62, sy: 0.10, sz: 0.62, ry: rotY, rz: 0, col: [0.74, 0.26, 0.28], mat: MAT_TOON, shape: 'cylinder', ...opt });
+        this.visuals.push({ x: cx + cR * side * 0.26, y: y + 0.82, z: cz + sR * side * 0.26, sx: 0.12, sy: 0.54, sz: 0.56, ry: -rotY, rz: 0, col: [0.60, 0.38, 0.22], mat: MAT_WOOD_PLANK, bevel: true, ...opt });
+      }
     }
 
     generate(seed, forcedLayout = null, stageIndex = 1) {
@@ -2717,6 +2877,10 @@
       this.shutters = [];
       this.storefrontWindows = [];
       this.kiosks2F = [];
+      this.concourseKiosks = [];
+      this.directories = [];
+      this.wingSigns = [];
+      this.beautyStats = { skylightArchCount: 0, chandelierCount: 0, kioskCount: 0, directoryCount: 0, planterCount: 0, stairLedCount: 0 };
       this.shrines = [];
       this.glassDoors = [];
       this.backroomsDoor = null;
@@ -2747,33 +2911,37 @@
         : (this.stageIndex === 4 ? [0.88, 0.76, 0.34] : [0.90, 0.80, 0.56]));
       this.visuals.push({ x: 0, y: -0.5, z: 0, sx: mezOuter * 2 + 2.4, sy: 1.0, sz: mezOuter * 2 + 2.4, ry: 0, rz: 0, col: tileBaseCol, mat: MAT_GLOSSY_TILE });
       this.visuals.push({ x: 0, y: 0.012, z: 0, sx: mezOuter * 2, sy: 0.024, sz: mezOuter * 2, ry: 0, rz: 0, col: this.stageIndex === 1 ? [0.95, 0.95, 0.93] : tileBaseCol, mat: MAT_GLOSSY_TILE });
-      // Terrazzo Floor Compass Medallion harmonizing with extruded pillowed white ceramic tiles!
-      this.visuals.push({ x: 0, y: 0.020, z: 0, sx: 22.0, sy: 0.022, sz: 22.0, ry: 0.785, rz: 0, col: gcInlayOuter, mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: 0, y: 0.024, z: 0, sx: 18.2, sy: 0.022, sz: 18.2, ry: 0, rz: 0, col: tileBaseCol, mat: MAT_GLOSSY_TILE });
+      // Polished Speckled Terrazzo Compass Medallion & Circular Brass Inlay Rings harmonizing with extruded pillowed white ceramic tiles!
+      this.visuals.push({ x: 0, y: 0.015, z: 0, sx: 24.4, sy: 0.010, sz: 24.4, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_TERRAZZO, shape: 'cylinder' });
+      this.visuals.push({ x: 0, y: 0.020, z: 0, sx: 22.8, sy: 0.010, sz: 22.8, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+      this.visuals.push({ x: 0, y: 0.025, z: 0, sx: 21.8, sy: 0.010, sz: 21.8, ry: 0, rz: 0, col: tileBaseCol, mat: MAT_GLOSSY_TILE, shape: 'cylinder' });
       for (let ci = 0; ci < 4; ci++) {
         const ca = ci * (Math.PI * 0.25);
-        this.visuals.push({ x: 0, y: 0.029, z: 0, sx: ci % 2 === 0 ? 19.6 : 16.4, sy: 0.020, sz: ci % 2 === 0 ? 1.55 : 1.05, ry: ca, rz: 0, col: ci % 2 === 0 ? gcInlayInner : gcInlayOuter, mat: MAT_GLOSSY_TILE });
+        this.visuals.push({ x: 0, y: 0.030 + (ci % 2) * 0.003, z: 0, sx: ci % 2 === 0 ? 21.0 : 17.6, sy: 0.010, sz: ci % 2 === 0 ? 1.55 : 1.05, ry: ca, rz: 0, col: ci % 2 === 0 ? gcInlayInner : gcInlayOuter, mat: MAT_TERRAZZO });
       }
-      this.visuals.push({ x: 0, y: 0.032, z: 0, sx: 11.4, sy: 0.024, sz: 11.4, ry: 0.785, rz: 0, col: gcInlayInner, mat: MAT_GLOSSY_TILE });
-      // Brass compass ring border bars around Grand Court perimeter
+      this.visuals.push({ x: 0, y: 0.036, z: 0, sx: 13.4, sy: 0.010, sz: 13.4, ry: 0, rz: 0, col: gcInlayInner, mat: MAT_TERRAZZO, shape: 'cylinder' });
+      // Terrazzo & brushed-brass perimeter border runner framing the Grand Court well!
       for (const s of [-1, 1]) {
-        this.visuals.push({ x: 0, y: 0.024, z: s * (wellHalf + 1.6), sx: wellHalf * 2 + 3.6, sy: 0.020, sz: 0.55, ry: 0, rz: 0, col: gcInlayInner, mat: MAT_METAL });
-        this.visuals.push({ x: s * (wellHalf + 1.6), y: 0.024, z: 0, sx: 0.55, sy: 0.020, sz: wellHalf * 2 + 3.6, ry: 0, rz: 0, col: gcInlayInner, mat: MAT_METAL });
+        this.visuals.push({ x: 0, y: 0.018, z: s * (wellHalf + 1.8), sx: wellHalf * 2 + 5.6, sy: 0.010, sz: 1.85, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_TERRAZZO });
+        this.visuals.push({ x: s * (wellHalf + 1.8), y: 0.018, z: 0, sx: 1.85, sy: 0.010, sz: wellHalf * 2 + 5.6, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_TERRAZZO });
+        this.visuals.push({ x: 0, y: 0.024, z: s * (wellHalf + 1.0), sx: wellHalf * 2 + 3.6, sy: 0.010, sz: 0.34, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
+        this.visuals.push({ x: s * (wellHalf + 1.0), y: 0.024, z: 0, sx: 0.34, sy: 0.010, sz: wellHalf * 2 + 3.6, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
       }
       this.walkableZones.push({ minX: -mezOuter, maxX: mezOuter, minZ: -mezOuter, maxZ: mezOuter });
       this.corridorRects.push({ minX: -mezOuter, maxX: mezOuter, minZ: -mezOuter, maxZ: mezOuter, axis: 'atrium' });
 
-      // Grand Court Centerpiece (Stage 1 Sculpted Multi-Tier Stone Fountain | Stage 2 Giant Lit Christmas Tree w/ hoppable 0.85u rim | Stage 3 Mossy Basin | Stage 4 Sodium Plinth!)
+      // Grand Court Centerpiece (Stage 1/3/4 Curved Multi-Tier Marble & Bronze Fountain | Stage 2 Sculpted Giant Christmas Tree w/ hoppable 0.85u rim!)
       this.addGrandCourtFountain();
 
-      // 4 Tall Fluted Chunky Beveled Grand Court Atrium Columns w/ Stepped Stone Plinths, Brushed-Steel Capitals & Vaulted Cathedral Skylight Truss Ribs!
+      // 4 Tall Fluted Chunky Beveled Grand Court Atrium Columns w/ Terrazzo Plinths, Brushed-Brass Collar Rings & Skylight Capitals!
       const colTopY = FLOOR2_Y + 13.5; // 28.0u
       for (const sx of [-wellHalf, wellHalf]) {
         for (const sz of [-wellHalf, wellHalf]) {
           this.addWall(sx - 1.25, sx + 1.25, sz - 1.25, sz + 1.25, 0, colTopY, wallLightCol, 0);
-          // Stepped architectural granite & travertine beveled plinth base
-          this.visuals.push({ x: sx, y: 0.44, z: sz, sx: 3.24, sy: 0.88, sz: 3.24, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
-          this.visuals.push({ x: sx, y: 1.08, z: sz, sx: 2.92, sy: 0.46, sz: 2.92, ry: 0, rz: 0, col: wallMidCol, mat: MAT_ARCH_WALL, bevel: true });
+          // Stepped architectural terrazzo & dark-granite beveled plinth base + brass collar ring
+          this.visuals.push({ x: sx, y: 0.44, z: sz, sx: 3.30, sy: 0.88, sz: 3.30, ry: 0, rz: 0, col: [0.22, 0.25, 0.30], mat: MAT_TERRAZZO, bevel: true });
+          this.visuals.push({ x: sx, y: 0.94, z: sz, sx: 3.10, sy: 0.14, sz: 3.10, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
+          this.visuals.push({ x: sx, y: 1.22, z: sz, sx: 2.92, sy: 0.44, sz: 2.92, ry: 0, rz: 0, col: wallMidCol, mat: MAT_ARCH_WALL, bevel: true });
           // Vertical architectural fluting ribs on all 4 faces
           for (const fOff of [-0.72, 0.0, 0.72]) {
             this.visuals.push({ x: sx + fOff, y: colTopY * 0.5, z: sz + 1.28, sx: 0.26, sy: colTopY - 2.6, sz: 0.18, ry: 0, rz: 0, col: wallMidCol, mat: MAT_ARCH_WALL, bevel: true });
@@ -2781,17 +2949,20 @@
             this.visuals.push({ x: sx + 1.28, y: colTopY * 0.5, z: sz + fOff, sx: 0.18, sy: colTopY - 2.6, sz: 0.26, ry: 0, rz: 0, col: wallMidCol, mat: MAT_ARCH_WALL, bevel: true });
             this.visuals.push({ x: sx - 1.28, y: colTopY * 0.5, z: sz + fOff, sx: 0.18, sy: colTopY - 2.6, sz: 0.26, ry: 0, rz: 0, col: wallMidCol, mat: MAT_ARCH_WALL, bevel: true });
           }
-          // Mid-level brushed-steel collar & glowing architectural capital crown
-          this.visuals.push({ x: sx, y: FLOOR2_Y - 0.16, z: sz, sx: 3.04, sy: 0.68, sz: 3.04, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
-          this.visuals.push({ x: sx, y: FLOOR2_Y + 0.30, z: sz, sx: 2.82, sy: 0.18, sz: 2.82, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT });
-          this.visuals.push({ x: sx, y: colTopY - 0.55, z: sz, sx: 3.22, sy: 0.70, sz: 3.22, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
+          // Mid-level brushed-brass collar ring & glowing architectural capital crown
+          this.visuals.push({ x: sx, y: FLOOR2_Y - 0.16, z: sz, sx: 3.08, sy: 0.68, sz: 3.08, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
+          this.visuals.push({ x: sx, y: FLOOR2_Y + 0.30, z: sz, sx: 2.86, sy: 0.18, sz: 2.86, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT });
+          this.visuals.push({ x: sx, y: colTopY - 0.55, z: sz, sx: 3.24, sy: 0.70, sz: 3.24, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
           this.visuals.push({ x: sx, y: colTopY + 0.16, z: sz, sx: 3.55, sy: 0.48, sz: 3.55, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT });
         }
       }
-      // Vaulted Cathedral Skylight Arch Trusses & Coffered Beams spanning the Grand Court Atrium at y=27.0..30.6!
+      // Soaring Barrel-Vault Cathedral Skylight Arch Trusses, Translucent Skylight Panes, Hanging Fabric Atrium Banners & Warm Frosted-Glass Globe Chandeliers!
       const trussY = colTopY - 0.35;
       const trussSpan = wellHalf * 2 + 2.8;
-      for (const tz of [-wellHalf, -12.5, 0, 12.5, wellHalf]) {
+      const gcBannerCols = [[0.92, 0.24, 0.34], [0.16, 0.66, 0.88], [0.96, 0.68, 0.16], [0.54, 0.32, 0.86]];
+      const trussZs = [-wellHalf, -12.5, 0, 12.5, wellHalf];
+      trussZs.forEach((tz, ti) => {
+        this.beautyStats.skylightArchCount++;
         // Chunky horizontal lower tie-beam + 4-segment vaulted arch rafters + coffered skylight trim
         this.visuals.push({ x: 0, y: trussY, z: tz, sx: trussSpan, sy: 0.56, sz: 0.62, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
         this.visuals.push({ x: -wellHalf * 0.74, y: trussY + 1.05, z: tz, sx: wellHalf * 0.58, sy: 0.48, sz: 0.54, ry: 0, rz:  0.19, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
@@ -2799,10 +2970,39 @@
         this.visuals.push({ x:  wellHalf * 0.25, y: trussY + 2.45, z: tz, sx: wellHalf * 0.54, sy: 0.48, sz: 0.54, ry: 0, rz: -0.08, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
         this.visuals.push({ x:  wellHalf * 0.74, y: trussY + 1.05, z: tz, sx: wellHalf * 0.58, sy: 0.48, sz: 0.54, ry: 0, rz: -0.19, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
         // Vertical king-post & quarter-post web struts connecting tie-beam to vaulted arch
-        this.visuals.push({ x: 0, y: trussY + 1.48, z: tz, sx: 0.36, sy: 2.85, sz: 0.36, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
+        this.visuals.push({ x: 0, y: trussY + 1.48, z: tz, sx: 0.36, sy: 2.85, sz: 0.36, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
         this.visuals.push({ x: -wellHalf * 0.5, y: trussY + 1.05, z: tz, sx: 0.30, sy: 1.95, sz: 0.30, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
         this.visuals.push({ x:  wellHalf * 0.5, y: trussY + 1.05, z: tz, sx: 0.30, sy: 1.95, sz: 0.30, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
         this.visuals.push({ x: 0, y: trussY - 0.34, z: tz, sx: trussSpan - 3.6, sy: 0.18, sz: 0.24, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT });
+        // Translucent sunlit skylight glass panes spanning between vaulted arches
+        if (ti < trussZs.length - 1) {
+          const midZ = (tz + trussZs[ti + 1]) * 0.5;
+          const bayZ = Math.abs(trussZs[ti + 1] - tz) - 0.65;
+          this.glassVisuals.push({ x: -wellHalf * 0.52, y: trussY + 1.85, z: midZ, sx: wellHalf * 0.96, sy: 0.10, sz: bayZ, ry: 0, rz:  0.14, col: [0.76, 0.92, 0.98], mat: MAT_GLASS - 0.18 });
+          this.glassVisuals.push({ x:  wellHalf * 0.52, y: trussY + 1.85, z: midZ, sx: wellHalf * 0.96, sy: 0.10, sz: bayZ, ry: 0, rz: -0.14, col: [0.76, 0.92, 0.98], mat: MAT_GLASS - 0.18 });
+        }
+        // Colorful hanging fabric vertical atrium banners suspended at y=17.4..23.2 (dramatic framing above 14.5u 2F walkways!)
+        if (Math.abs(tz) === 12.5) {
+          for (const side of [-1, 1]) {
+            const bCol = gcBannerCols[(ti + (side > 0 ? 1 : 0)) % gcBannerCols.length];
+            const bx = side * 14.2;
+            this.visuals.push({ x: bx, y: trussY - 2.3, z: tz, sx: 0.10, sy: 4.4, sz: 0.10, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+            this.visuals.push({ x: bx, y: 23.2, z: tz, sx: 2.45, sy: 0.20, sz: 0.24, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
+            this.visuals.push({ x: bx, y: 20.3, z: tz, sx: 2.25, sy: 5.5, sz: 0.14, ry: 0, rz: 0, col: bCol, mat: MAT_TOON, bevel: true });
+            this.visuals.push({ x: bx, y: 20.3, z: tz, sx: 0.48, sy: 4.7, sz: 0.18, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT });
+            this.visuals.push({ x: bx, y: 17.4, z: tz, sx: 2.45, sy: 0.22, sz: 0.24, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
+          }
+        }
+      });
+      // Grand central multi-globe brass chandelier ring over the fountain (y ~ 16.9u) + 8 warm frosted-glass globe pendant chandeliers (y ~ 17.6–18.4u) framing the Grand Court!
+      this.addGlobeChandelier(0, trussY, 10.6, 0, 0.92, null, true);
+      for (const gx of [-12.5, 12.5]) {
+        for (const gz of [-12.5, 12.5]) {
+          this.addGlobeChandelier(gx, trussY, 9.8, gz, 0.84, null, false);
+        }
+      }
+      for (const [gx, gz] of [[0, -18.5], [0, 18.5], [-18.5, 0], [18.5, 0]]) {
+        this.addGlobeChandelier(gx, trussY, 9.2, gz, 0.78, null, false);
       }
       // Longitudinal cathedral skylight ridge purlins + coffered side beams
       this.visuals.push({ x: 0, y: trussY + 2.95, z: 0, sx: 0.76, sy: 0.68, sz: trussSpan, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
@@ -2810,20 +3010,21 @@
       this.visuals.push({ x:  wellHalf * 0.5, y: trussY + 1.95, z: 0, sx: 0.46, sy: 0.44, sz: trussSpan, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
       this.visuals.push({ x: -wellHalf, y: trussY, z: 0, sx: 0.64, sy: 0.62, sz: trussSpan, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
       this.visuals.push({ x:  wellHalf, y: trussY, z: 0, sx: 0.64, sy: 0.62, sz: trussSpan, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
-      // Decorative Grand Court corner stone planters + lush multi-frond potted palms flanking the fountain (cleanly clear of 13u grand stairs!)
-      for (const px of [-7.4, 7.4]) {
-        for (const pz of [-7.4, 7.4]) {
-          this.visuals.push({ x: px, y: 0.42, z: pz, sx: 1.92, sy: 0.84, sz: 1.92, ry: 0.785, rz: 0, col: wallMidCol, mat: MAT_ARCH_WALL, bevel: true });
-          this.visuals.push({ x: px, y: 0.86, z: pz, sx: 2.04, sy: 0.12, sz: 2.04, ry: 0.785, rz: 0, col: wallLightCol, mat: MAT_GLOSSY_TILE, bevel: true });
-          this.visuals.push({ x: px, y: 0.90, z: pz, sx: 1.56, sy: 0.08, sz: 1.56, ry: 0.785, rz: 0, col: [0.24, 0.17, 0.12], mat: MAT_MATTE_FLOOR });
-          this.visuals.push({ x: px, y: 1.90, z: pz, sx: 0.36, sy: 2.0, sz: 0.36, ry: 0.2, rz: 0.04, col: [0.46, 0.31, 0.18], mat: MAT_TOON, bevel: true });
-          this.visuals.push({ x: px + 0.06, y: 3.65, z: pz, sx: 0.28, sy: 1.8, sz: 0.28, ry: 0.6, rz: -0.04, col: [0.52, 0.36, 0.21], mat: MAT_TOON, bevel: true });
-          for (let fi = 0; fi < 8; fi++) {
-            const fa = (fi / 8) * Math.PI * 2 + (px * pz > 0 ? 0.3 : -0.2);
-            this.visuals.push({ x: px + Math.cos(fa) * 1.12, y: 4.55, z: pz + Math.sin(fa) * 1.12, sx: 2.05, sy: 0.14, sz: 0.54, ry: -fa, rz: -0.24, col: fi % 2 === 0 ? [0.18, 0.58, 0.26] : [0.26, 0.68, 0.32], mat: MAT_TOON, bevel: true });
-            this.visuals.push({ x: px + Math.cos(fa) * 2.15, y: 4.18, z: pz + Math.sin(fa) * 2.15, sx: 1.25, sy: 0.11, sz: 0.40, ry: -fa, rz: -0.52, col: [0.24, 0.64, 0.30], mat: MAT_TOON, bevel: true });
-          }
-          this.cc0Props.push({ key: 'cactus_medium_A', x: px + Math.sign(px) * 0.45, y: 0.88, z: pz + Math.sign(pz) * 0.45, sx: 0.88, sy: 0.96, sz: 0.88, ry: (px * pz > 0) ? 0.5 : -0.7, tint: [0.35, 0.78, 0.36], tintMix: 0.14 });
+      // Decorative Grand Court curved terrazzo corner planters + smooth sculpted palms & warm uplights flanking the fountain!
+      const gcLeafA = this.stageIndex === 2 ? [0.12, 0.48, 0.22] : [0.18, 0.56, 0.26];
+      const gcLeafB = this.stageIndex === 2 ? [0.92, 0.18, 0.24] : [0.28, 0.68, 0.34];
+      for (const px of [-7.6, 7.6]) {
+        for (const pz of [-7.6, 7.6]) {
+          this.visuals.push({ x: px, y: 0.12, z: pz, sx: 2.38, sy: 0.24, sz: 2.38, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, shape: 'cylinder' });
+          this.visuals.push({ x: px, y: 0.48, z: pz, sx: 2.22, sy: 0.72, sz: 2.22, ry: 0, rz: 0, col: wallMidCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+          this.visuals.push({ x: px, y: 0.86, z: pz, sx: 2.38, sy: 0.14, sz: 2.38, ry: 0, rz: 0, col: wallLightCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+          this.visuals.push({ x: px, y: 0.90, z: pz, sx: 1.88, sy: 0.08, sz: 1.88, ry: 0, rz: 0, col: [0.24, 0.17, 0.12], mat: MAT_MATTE_FLOOR, shape: 'cylinder' });
+          // Warm decorative planter uplight + lush rounded ficus bushes + smooth curved-frond sculpted palm!
+          this.visuals.push({ x: px + Math.sign(px) * 0.55, y: 0.96, z: pz, sx: 0.34, sy: 0.08, sz: 0.34, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'cylinder' });
+          this.visuals.push({ x: px - Math.sign(px) * 0.45, y: 1.24, z: pz - Math.sign(pz) * 0.35, sx: 0.95, sy: 0.72, sz: 0.95, ry: 0, rz: 0, col: gcLeafA, mat: MAT_TOON, shape: 'sphere' });
+          this.visuals.push({ x: px + Math.sign(px) * 0.38, y: 1.18, z: pz + Math.sign(pz) * 0.42, sx: 0.82, sy: 0.62, sz: 0.82, ry: 0, rz: 0, col: gcLeafB, mat: MAT_TOON, shape: 'sphere' });
+          this.addSculptedPalm(px, 0.90, pz, 4.0, gcLeafA, gcLeafB);
+          this.beautyStats.planterCount++;
         }
       }
 
@@ -2846,22 +3047,37 @@
       addMezDeck( wellHalf, mezOuter, -wellHalf,  wellHalf, 'east');
       addMezDeck(-mezOuter, -wellHalf,-wellHalf,  wellHalf, 'west');
 
-      // Decorative 2F terrazzo runner bands around the widened Grand Court mezzanine
+      // Decorative 2F Polished Terrazzo Runner Bands + Warm Recessed 2F Balcony Soffit Downlights casting cozy light beneath!
       const mezBandR = (wellHalf + mezOuter) * 0.5; // 37.5u
-      this.visuals.push({ x: 0, y: FLOOR2_Y + 0.015, z:  mezBandR, sx: mezBandR * 2 + 2.0, sy: 0.020, sz: 3.6, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_GLOSSY_TILE, floor2OcclGroup: 'north' });
-      this.visuals.push({ x: 0, y: FLOOR2_Y + 0.015, z: -mezBandR, sx: mezBandR * 2 + 2.0, sy: 0.020, sz: 3.6, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_GLOSSY_TILE, floor2OcclGroup: 'south' });
-      this.visuals.push({ x:  mezBandR, y: FLOOR2_Y + 0.015, z: 0, sx: 3.6, sy: 0.020, sz: wellHalf * 2, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_GLOSSY_TILE, floor2OcclGroup: 'east' });
-      this.visuals.push({ x: -mezBandR, y: FLOOR2_Y + 0.015, z: 0, sx: 3.6, sy: 0.020, sz: wellHalf * 2, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_GLOSSY_TILE, floor2OcclGroup: 'west' });
+      this.visuals.push({ x: 0, y: FLOOR2_Y + 0.015, z:  mezBandR, sx: mezBandR * 2 + 2.0, sy: 0.020, sz: 3.6, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_TERRAZZO, floor2OcclGroup: 'north' });
+      this.visuals.push({ x: 0, y: FLOOR2_Y + 0.015, z: -mezBandR, sx: mezBandR * 2 + 2.0, sy: 0.020, sz: 3.6, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_TERRAZZO, floor2OcclGroup: 'south' });
+      this.visuals.push({ x:  mezBandR, y: FLOOR2_Y + 0.015, z: 0, sx: 3.6, sy: 0.020, sz: wellHalf * 2, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_TERRAZZO, floor2OcclGroup: 'east' });
+      this.visuals.push({ x: -mezBandR, y: FLOOR2_Y + 0.015, z: 0, sx: 3.6, sy: 0.020, sz: wellHalf * 2, ry: 0, rz: 0, col: gcInlayOuter, mat: MAT_TERRAZZO, floor2OcclGroup: 'west' });
+      // Warm recessed balcony soffit downlights underneath all 4 Grand Court mezzanine overhangs (y = FLOOR2_Y - 0.69)
+      for (const pos of [-34, -17, 0, 17, 34]) {
+        for (const side of [-1, 1]) {
+          const grpZ = side > 0 ? 'north' : 'south';
+          this.visuals.push({ x: pos, y: FLOOR2_Y - 0.69, z: side * mezBandR, sx: 1.25, sy: 0.08, sz: 1.25, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grpZ });
+          this.visuals.push({ x: pos, y: FLOOR2_Y - 0.72, z: side * mezBandR, sx: 0.92, sy: 0.06, sz: 0.92, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'cylinder', floor2OcclGroup: grpZ });
+        }
+      }
+      for (const pos of [-14, 0, 14]) {
+        for (const side of [-1, 1]) {
+          const grpX = side > 0 ? 'east' : 'west';
+          this.visuals.push({ x: side * mezBandR, y: FLOOR2_Y - 0.69, z: pos, sx: 1.25, sy: 0.08, sz: 1.25, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grpX });
+          this.visuals.push({ x: side * mezBandR, y: FLOOR2_Y - 0.72, z: pos, sx: 0.92, sy: 0.06, sz: 0.92, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'cylinder', floor2OcclGroup: grpX });
+        }
+      }
 
-      // Brushed stainless fascia + recessed architectural LED cove strips around inner 2F atrium overlook edge
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.28, z:  wellHalf, sx: wellHalf * 2, sy: 0.42, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: 'north', bevel: true });
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.28, z: -wellHalf, sx: wellHalf * 2, sy: 0.42, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: 'south', bevel: true });
-      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.28, z: 0, sx: 0.28, sy: 0.42, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: 'east', bevel: true });
-      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.28, z: 0, sx: 0.28, sy: 0.42, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: 'west', bevel: true });
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.56, z:  wellHalf - 0.05, sx: wellHalf * 2 - 2.6, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT, floor2OcclGroup: 'north' });
-      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.56, z: -wellHalf + 0.05, sx: wellHalf * 2 - 2.6, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT, floor2OcclGroup: 'south' });
-      this.visuals.push({ x:  wellHalf - 0.05, y: FLOOR2_Y - 0.56, z: 0, sx: 0.22, sy: 0.18, sz: wellHalf * 2 - 2.6, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT, floor2OcclGroup: 'east' });
-      this.visuals.push({ x: -wellHalf + 0.05, y: FLOOR2_Y - 0.56, z: 0, sx: 0.22, sy: 0.18, sz: wellHalf * 2 - 2.6, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT, floor2OcclGroup: 'west' });
+      // Brushed brass & stainless fascia + recessed architectural LED cove strips around inner 2F atrium overlook edge
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.28, z:  wellHalf, sx: wellHalf * 2, sy: 0.42, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: 'north', bevel: true });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.28, z: -wellHalf, sx: wellHalf * 2, sy: 0.42, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: 'south', bevel: true });
+      this.visuals.push({ x:  wellHalf, y: FLOOR2_Y - 0.28, z: 0, sx: 0.28, sy: 0.42, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: 'east', bevel: true });
+      this.visuals.push({ x: -wellHalf, y: FLOOR2_Y - 0.28, z: 0, sx: 0.28, sy: 0.42, sz: wellHalf * 2, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: 'west', bevel: true });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.56, z:  wellHalf - 0.05, sx: wellHalf * 2 - 2.6, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, floor2OcclGroup: 'north' });
+      this.visuals.push({ x: 0, y: FLOOR2_Y - 0.56, z: -wellHalf + 0.05, sx: wellHalf * 2 - 2.6, sy: 0.18, sz: 0.22, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, floor2OcclGroup: 'south' });
+      this.visuals.push({ x:  wellHalf - 0.05, y: FLOOR2_Y - 0.56, z: 0, sx: 0.22, sy: 0.18, sz: wellHalf * 2 - 2.6, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, floor2OcclGroup: 'east' });
+      this.visuals.push({ x: -wellHalf + 0.05, y: FLOOR2_Y - 0.56, z: 0, sx: 0.22, sy: 0.18, sz: wellHalf * 2 - 2.6, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, floor2OcclGroup: 'west' });
 
       // 2F Outer Guard Walls (with wide 13.0u portals bridging seamlessly into 2F Corridor Perimeter Balcony Walkways!)
       const wall2H = 4.6;
@@ -2921,7 +3137,7 @@
       this.addEscalator('esc_east',    1.5,  wellHalf, -23.4, -10.4, 'x+', [0.92, 0.62, 0.18]);
       this.addEscalator('esc_west',  -wellHalf, -1.5,   10.4,  23.4, 'x-', [0.86, 0.58, 0.22]);
 
-      // 4) 2F OVERLOOK SPECIALTY MINI-BOUTIQUES, KIOSKS, BENCHES, POTTED PALMS & CHESTS on the widened 50u Mezzanine!
+      // 4) 2F OVERLOOK SPECIALTY MINI-BOUTIQUES, KIOSKS, WOOD BENCHES, CAFÉ NOOKS, SCULPTED PALMS & CHESTS on the widened 50u Mezzanine!
       const kioskPos = [
         { x:  37.5, z:  37.5, col: [0.22, 0.92, 1.00], grp: 'north' },
         { x: -37.5, z:  37.5, col: [1.00, 0.44, 0.76], grp: 'north' },
@@ -2930,38 +3146,37 @@
       ];
       kioskPos.forEach((kp, idx) => {
         const kName = KIOSK_NAMES[idx % KIOSK_NAMES.length];
-        // Chunky beveled specialty kiosk counter + showcase vitrine + illuminated canopy + corner posts
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.52, z: kp.z, sx: 5.4, sy: 1.04, sz: 5.4, ry: 0.785, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, floor2OcclGroup: kp.grp, bevel: true });
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.08, z: kp.z, sx: 5.65, sy: 0.14, sz: 5.65, ry: 0.785, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: kp.grp, bevel: true });
-        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.56, z: kp.z, sx: 3.4, sy: 0.82, sz: 3.4, ry: 0.785, rz: 0, col: [0.92, 0.88, 0.82], mat: MAT_ARCH_WALL, floor2OcclGroup: kp.grp, bevel: true });
+        // Chunky walnut-and-brass specialty kiosk counter + showcase glass vitrine + illuminated canopy!
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.52, z: kp.z, sx: 5.4, sy: 1.04, sz: 5.4, ry: 0.785, rz: 0, col: [0.46, 0.30, 0.18], mat: MAT_WOOD_PLANK, floor2OcclGroup: kp.grp, bevel: true });
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.08, z: kp.z, sx: 5.65, sy: 0.14, sz: 5.65, ry: 0.785, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: kp.grp, bevel: true });
+        this.glassVisuals.push({ x: kp.x, y: FLOOR2_Y + 1.54, z: kp.z, sx: 4.5, sy: 0.78, sz: 4.5, ry: 0.785, rz: 0, col: [0.68, 0.90, 0.98], mat: MAT_GLASS - 0.28, floor2OcclGroup: kp.grp });
+        this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.44, z: kp.z, sx: 3.1, sy: 0.58, sz: 3.1, ry: 0.785, rz: 0, col: [0.92, 0.88, 0.82], mat: MAT_TERRAZZO, floor2OcclGroup: kp.grp, bevel: true });
         for (const [pxo, pzo] of [[-2.1, 0], [2.1, 0], [0, -2.1], [0, 2.1]]) {
-          this.visuals.push({ x: kp.x + pxo, y: FLOOR2_Y + 2.0, z: kp.z + pzo, sx: 0.24, sy: 2.0, sz: 0.24, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: kp.grp });
+          this.visuals.push({ x: kp.x + pxo, y: FLOOR2_Y + 2.0, z: kp.z + pzo, sx: 0.22, sy: 2.0, sz: 0.22, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: kp.grp });
         }
         this.visuals.push({ x: kp.x, y: FLOOR2_Y + 3.05, z: kp.z, sx: 5.9, sy: 0.48, sz: 5.9, ry: 0.785, rz: 0, col: kp.col, mat: MAT_UNLIT, floor2OcclGroup: kp.grp });
         this.visuals.push({ x: kp.x, y: FLOOR2_Y + 3.38, z: kp.z, sx: 6.1, sy: 0.20, sz: 6.1, ry: 0.785, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, floor2OcclGroup: kp.grp, bevel: true });
         const cx = kp.x - Math.sign(kp.x) * 4.2;
         const cz = kp.z - Math.sign(kp.z) * 4.2;
         this.kiosks2F.push({ name: kName, x: cx, y: FLOOR2_Y, z: cz, col: kp.col });
+        this.beautyStats.kioskCount++;
       });
 
-      // Upper-level cushioned wooden-slat benches & chunky potted palms populating the widened 2F Grand Court mezzanine!
+      // Upper-level hardwood-slat benches, cozy 2F café seating nooks & smooth sculpted potted palms on the 2F Grand Court mezzanine!
       const addMez2FBench = (bx, bz, rotY, grp) => {
         this.visuals.push({ x: bx, y: FLOOR2_Y + 0.24, z: bz, sx: 3.6, sy: 0.44, sz: 1.15, ry: rotY, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
-        this.visuals.push({ x: bx, y: FLOOR2_Y + 0.54, z: bz, sx: 3.8, sy: 0.16, sz: 1.28, ry: rotY, rz: 0, col: [0.64, 0.42, 0.22], mat: MAT_WARM_TILE, floor2OcclGroup: grp, bevel: true });
-        this.visuals.push({ x: bx, y: FLOOR2_Y + 0.96, z: bz, sx: 3.6, sy: 0.56, sz: 0.16, ry: rotY, rz: 0, col: [0.64, 0.42, 0.22], mat: MAT_WARM_TILE, floor2OcclGroup: grp, bevel: true });
+        this.visuals.push({ x: bx, y: FLOOR2_Y + 0.54, z: bz, sx: 3.8, sy: 0.16, sz: 1.28, ry: rotY, rz: 0, col: [0.60, 0.38, 0.20], mat: MAT_WOOD_PLANK, floor2OcclGroup: grp, bevel: true });
+        this.visuals.push({ x: bx, y: FLOOR2_Y + 0.96, z: bz, sx: 3.6, sy: 0.56, sz: 0.16, ry: rotY, rz: 0, col: [0.60, 0.38, 0.20], mat: MAT_WOOD_PLANK, floor2OcclGroup: grp, bevel: true });
         const cR = Math.cos(rotY), sR = Math.sin(rotY);
         for (const s of [-1.72, 1.72]) {
-          this.visuals.push({ x: bx + cR * s, y: FLOOR2_Y + 0.72, z: bz - sR * s, sx: 0.16, sy: 0.36, sz: 1.24, ry: rotY, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
+          this.visuals.push({ x: bx + cR * s, y: FLOOR2_Y + 0.72, z: bz - sR * s, sx: 0.16, sy: 0.36, sz: 1.24, ry: rotY, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
         }
       };
       const addMez2FPalm = (px, pz, grp) => {
-        this.visuals.push({ x: px, y: FLOOR2_Y + 0.42, z: pz, sx: 1.85, sy: 0.84, sz: 1.85, ry: 0.785, rz: 0, col: wallMidCol, mat: MAT_ARCH_WALL, floor2OcclGroup: grp, bevel: true });
-        this.visuals.push({ x: px, y: FLOOR2_Y + 0.86, z: pz, sx: 1.98, sy: 0.12, sz: 1.98, ry: 0.785, rz: 0, col: wallLightCol, mat: MAT_GLOSSY_TILE, floor2OcclGroup: grp, bevel: true });
-        this.visuals.push({ x: px, y: FLOOR2_Y + 2.1, z: pz, sx: 0.32, sy: 2.5, sz: 0.32, ry: 0.3, rz: 0.04, col: [0.48, 0.32, 0.18], mat: MAT_TOON, floor2OcclGroup: grp, bevel: true });
-        for (let fi = 0; fi < 6; fi++) {
-          const fa = (fi / 6) * Math.PI * 2 + 0.4;
-          this.visuals.push({ x: px + Math.cos(fa) * 1.05, y: FLOOR2_Y + 3.45, z: pz + Math.sin(fa) * 1.05, sx: 1.95, sy: 0.12, sz: 0.50, ry: -fa, rz: -0.26, col: fi % 2 === 0 ? [0.20, 0.58, 0.28] : [0.28, 0.68, 0.34], mat: MAT_TOON, floor2OcclGroup: grp, bevel: true });
-        }
+        this.visuals.push({ x: px, y: FLOOR2_Y + 0.42, z: pz, sx: 1.92, sy: 0.84, sz: 1.92, ry: 0, rz: 0, col: wallMidCol, mat: MAT_TERRAZZO, shape: 'cylinder', floor2OcclGroup: grp });
+        this.visuals.push({ x: px, y: FLOOR2_Y + 0.86, z: pz, sx: 2.04, sy: 0.12, sz: 2.04, ry: 0, rz: 0, col: wallLightCol, mat: MAT_TERRAZZO, shape: 'cylinder', floor2OcclGroup: grp });
+        this.addSculptedPalm(px, FLOOR2_Y + 0.88, pz, 2.85, [0.18, 0.56, 0.26], [0.28, 0.68, 0.34], grp);
+        this.beautyStats.planterCount++;
       };
       addMez2FBench(-20.0,  46.5, 0, 'north');
       addMez2FBench( 20.0,  46.5, 0, 'north');
@@ -2969,6 +3184,11 @@
       addMez2FBench( 20.0, -46.5, 0, 'south');
       addMez2FBench(-46.5, -14.0, Math.PI * 0.5, 'west');
       addMez2FBench(-46.5,  14.0, Math.PI * 0.5, 'west');
+      // Cozy 2F Mezzanine Café Seating Nooks overlooking the Grand Court atrium!
+      this.addCafeSeatingNook(-10.0, FLOOR2_Y,  32.0, 0.2, 'north');
+      this.addCafeSeatingNook( 10.0, FLOOR2_Y, -32.0, -0.3, 'south');
+      this.addCafeSeatingNook(-32.0, FLOOR2_Y, -10.0, 1.4, 'west');
+      this.addCafeSeatingNook(-32.0, FLOOR2_Y,   6.0, 1.7, 'west');
       addMez2FPalm(-27.0,  45.5, 'north');
       addMez2FPalm( 27.0,  45.5, 'north');
       addMez2FPalm(-27.0, -45.5, 'south');
@@ -2977,6 +3197,14 @@
       addMez2FPalm(-45.5, -24.0, 'west');
       addMez2FPalm( 45.5,  24.0, 'east');
       addMez2FPalm( 45.5, -24.0, 'east');
+
+      // Illuminated "YOU ARE HERE" Mall Directory Map Totems + Wall ATM Alcoves & Red Fire-Alarm Pull Stations around Grand Court 1F!
+      this.addDirectoryTotem(-22.5,  29.5, false);
+      this.addDirectoryTotem( 22.5, -29.5, false);
+      this.addWallAtmAndAlarm( 42.0,  mezOuter - 0.15,  0, -1);
+      this.addWallAtmAndAlarm(-42.0, -mezOuter + 0.15,  0,  1);
+      this.addWallAtmAndAlarm(-mezOuter + 0.15,  32.0,  1,  0);
+      this.addWallAtmAndAlarm( mezOuter - 0.15, -32.0, -1,  0);
 
       // 4b) PHYSICALLY ATTACHED SECURITY / CONTROL ROOM off NW Grand Court Perimeter (frontZ = mezOuter = 50.0, PATROL Door at (-29, 50)!)
       const ctrlDoorX = -29.0;
@@ -3118,13 +3346,27 @@
         this.corridorRects.push({ minX, maxX, minZ, maxZ, axis });
         this.walkableZones.push({ minX, maxX, minZ, maxZ });
         const cx = (minX + maxX) * 0.5, cz = (minZ + maxZ) * 0.5;
+        const wX = maxX - minX, wZ = maxZ - minZ;
         // Full extruded pillowed ceramic floor tiles strictly under playable concourse!
-        this.visuals.push({ x: cx, y: -0.5, z: cz, sx: maxX - minX + 1.0, sy: 1.0, sz: maxZ - minZ + 1.0, ry: 0, rz: 0, col: tileBaseCol, mat: MAT_GLOSSY_TILE });
-        const runCol = b.runnerCol || [0.87, 0.89, 0.92];
+        this.visuals.push({ x: cx, y: -0.5, z: cz, sx: wX + 1.0, sy: 1.0, sz: wZ + 1.0, ry: 0, rz: 0, col: tileBaseCol, mat: MAT_GLOSSY_TILE });
+        const runCol = b.runnerCol || [0.76, 0.80, 0.85];
+        const borderCol = this.stageIndex === 2 ? [0.62, 0.28, 0.30] : (this.stageIndex === 3 ? [0.46, 0.58, 0.56] : [0.56, 0.68, 0.76]);
         if (axis === 'z') {
-          this.visuals.push({ x: cx, y: 0.010, z: cz, sx: 7.4, sy: 0.020, sz: maxZ - minZ, ry: 0, rz: 0, col: runCol, mat: MAT_GLOSSY_TILE });
+          this.visuals.push({ x: cx, y: 0.010, z: cz, sx: 6.4, sy: 0.020, sz: wZ, ry: 0, rz: 0, col: runCol, mat: MAT_TERRAZZO });
+          if (wX >= 22.0) {
+            for (const s of [-1, 1]) {
+              this.visuals.push({ x: cx + s * (wX * 0.5 - 2.2), y: 0.012, z: cz, sx: 1.6, sy: 0.020, sz: wZ, ry: 0, rz: 0, col: borderCol, mat: MAT_TERRAZZO });
+              this.visuals.push({ x: cx + s * 3.35, y: 0.016, z: cz, sx: 0.24, sy: 0.020, sz: wZ, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
+            }
+          }
         } else {
-          this.visuals.push({ x: cx, y: 0.010, z: cz, sx: maxX - minX, sy: 0.020, sz: 7.4, ry: 0, rz: 0, col: runCol, mat: MAT_GLOSSY_TILE });
+          this.visuals.push({ x: cx, y: 0.010, z: cz, sx: wX, sy: 0.020, sz: 6.4, ry: 0, rz: 0, col: runCol, mat: MAT_TERRAZZO });
+          if (wZ >= 22.0) {
+            for (const s of [-1, 1]) {
+              this.visuals.push({ x: cx, y: 0.012, z: cz + s * (wZ * 0.5 - 2.2), sx: wX, sy: 0.020, sz: 1.6, ry: 0, rz: 0, col: borderCol, mat: MAT_TERRAZZO });
+              this.visuals.push({ x: cx, y: 0.016, z: cz + s * 3.35, sx: wX, sy: 0.020, sz: 0.24, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
+            }
+          }
         }
       };
 
@@ -3589,20 +3831,24 @@
       const alongX = sx >= sz;
       const span = alongX ? sx : sz;
       this.visuals.push({ x: cx, y: FLOOR2_Y + 0.08, z: cz, sx: alongX ? sx : 0.24, sy: 0.16, sz: alongX ? 0.24 : sz, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, floor2OcclGroup: group });
-      this.visuals.push({ x: cx, y: FLOOR2_Y + 0.89, z: cz, sx: alongX ? sx : 0.16, sy: 0.10, sz: alongX ? 0.16 : sz, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: group });
+      // Gleaming warm brushed-brass top handrail bar
+      this.visuals.push({ x: cx, y: FLOOR2_Y + 0.89, z: cz, sx: alongX ? sx : 0.16, sy: 0.11, sz: alongX ? 0.16 : sz, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: group, bevel: true });
       const posts = Math.max(2, Math.round(span / 4.2) + 1);
       for (let p = 0; p < posts; p++) {
         const f = posts > 1 ? p / (posts - 1) : 0.5;
         const px = alongX ? (minX + 0.10 + (sx - 0.20) * f) : cx;
         const pz = alongX ? cz : (minZ + 0.10 + (sz - 0.20) * f);
-        this.visuals.push({ x: px, y: FLOOR2_Y + 0.48, z: pz, sx: 0.12, sy: 0.78, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: group });
+        this.visuals.push({ x: px, y: FLOOR2_Y + 0.48, z: pz, sx: 0.13, sy: 0.78, sz: 0.13, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: group });
+        if (p === 0 || p === posts - 1) {
+          this.visuals.push({ x: px, y: FLOOR2_Y + 0.96, z: pz, sx: 0.20, sy: 0.20, sz: 0.20, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'sphere', floor2OcclGroup: group });
+        }
       }
       this.glassVisuals.push({
         x: cx, y: FLOOR2_Y + 0.50, z: cz,
         sx: alongX ? Math.max(0.1, sx - 0.12) : 0.07,
         sy: 0.68,
         sz: alongX ? 0.07 : Math.max(0.1, sz - 0.12),
-        ry: 0, rz: 0, col: [0.64, 0.85, 0.96], mat: MAT_GLASS - 0.30,
+        ry: 0, rz: 0, col: [0.64, 0.86, 0.96], mat: MAT_GLASS - 0.30,
         floor2OcclGroup: group
       });
     }
@@ -3642,8 +3888,9 @@
         : (isBack ? [0.68, 0.62, 0.38] : [0.88, 0.86, 0.82]));
       const capCol = isBF ? [0.96, 0.82, 0.30]
         : (isFlood ? [0.66, 0.74, 0.64]
-        : (isBack ? [0.84, 0.76, 0.44] : [0.95, 0.94, 0.90]));
+        : (isBack ? [0.84, 0.76, 0.44] : [0.95, 0.93, 0.89]));
 
+      // Keep exact hoppable 0.85u stone outer rim collision & ramps!
       const rims = [
         { minX: -half,  maxX:  half,  minZ:  inner, maxZ:  half  },
         { minX: -half,  maxX:  half,  minZ: -half,  maxZ: -inner },
@@ -3660,52 +3907,81 @@
           isLowObstacle: true, isFountainRim: true
         });
         this.ramps.push({ minX: r.minX, maxX: r.maxX, minZ: r.minZ, maxZ: r.maxZ, lowY: rimH, highY: rimH, dir: 'flat' });
-        this.visuals.push({ x: cx, y: rimH * 0.5, z: cz, sx, sy: rimH, sz, ry: 0, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL, bevel: true });
-        this.visuals.push({ x: cx, y: 0.12, z: cz, sx: sx + 0.12, sy: 0.24, sz: sz + 0.12, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
-        this.visuals.push({ x: cx, y: rimH - 0.04, z: cz, sx: sx + 0.16, sy: 0.12, sz: sz + 0.16, ry: 0, rz: 0, col: capCol, mat: MAT_GLOSSY_TILE, bevel: true });
+        this.visuals.push({ x: cx, y: rimH * 0.5, z: cz, sx, sy: rimH, sz, ry: 0, rz: 0, col: stoneCol, mat: MAT_TERRAZZO, bevel: true });
+        this.visuals.push({ x: cx, y: 0.12, z: cz, sx: sx + 0.14, sy: 0.24, sz: sz + 0.14, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
+        this.visuals.push({ x: cx, y: rimH - 0.04, z: cz, sx: sx + 0.18, sy: 0.13, sz: sz + 0.18, ry: 0, rz: 0, col: capCol, mat: MAT_TERRAZZO, bevel: true });
+        // Encircling architectural wooden-slat seating ledges with brass armrests tucked along each outer rim face!
+        const alongX = sx > sz;
+        const outSign = alongX ? Math.sign(cz) : Math.sign(cx);
+        const seatOff = 0.54;
+        const bx = alongX ? cx : (cx + outSign * seatOff);
+        const bz = alongX ? (cz + outSign * seatOff) : cz;
+        const bLen = (alongX ? sx : sz) - 2.6;
+        if (bLen > 2.2) {
+          this.visuals.push({ x: bx, y: 0.48, z: bz, sx: alongX ? bLen : 0.44, sy: 0.12, sz: alongX ? 0.44 : bLen, ry: 0, rz: 0, col: [0.60, 0.38, 0.20], mat: MAT_WOOD_PLANK, bevel: true });
+          for (const endS of [-bLen * 0.42, bLen * 0.42]) {
+            const ax = alongX ? (bx + endS) : bx;
+            const az = alongX ? bz : (bz + endS);
+            this.visuals.push({ x: ax, y: 0.32, z: az, sx: 0.16, sy: 0.46, sz: 0.16, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+          }
+        }
       }
 
+      // Rounded stone & brushed-brass corner bollards framing the 0.85u basin rim
       for (const sx of [-1, 1]) {
         for (const sz of [-1, 1]) {
           const cx = sx * (half - rimT * 0.5);
           const cz = sz * (half - rimT * 0.5);
-          this.visuals.push({ x: cx, y: rimH * 0.5 + 0.02, z: cz, sx: 0.92, sy: rimH + 0.06, sz: 0.92, ry: 0, rz: 0, col: capCol, mat: MAT_ARCH_WALL, bevel: true });
-          this.visuals.push({ x: cx, y: rimH + 0.08, z: cz, sx: 0.56, sy: 0.14, sz: 0.56, ry: 0.785, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
+          this.visuals.push({ x: cx, y: rimH * 0.5 + 0.02, z: cz, sx: 1.04, sy: rimH + 0.08, sz: 1.04, ry: 0, rz: 0, col: capCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+          this.visuals.push({ x: cx, y: rimH + 0.10, z: cz, sx: 0.54, sy: 0.24, sz: 0.54, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'sphere' });
         }
       }
 
       this.ramps.push({ minX: -inner, maxX: inner, minZ: -inner, maxZ: inner, lowY: 0.10, highY: 0.10, dir: 'flat' });
 
       if (isBF) {
-        // STAGE 2 (BLACK FRIDAY): GIANT LIT CHRISTMAS TREE inside the hoppable 0.85u stone base rim!
+        // STAGE 2 (BLACK FRIDAY): SCULPTED ROUNDED GIANT LIT CHRISTMAS TREE inside the hoppable 0.85u stone base rim!
         this.visuals.push({ x: 0, y: 0.12, z: 0, sx: inner * 2 + 0.04, sy: 0.24, sz: inner * 2 + 0.04, ry: 0, rz: 0, col: [0.84, 0.12, 0.16], mat: MAT_MATTE_FLOOR });
-        // Solid central trunk (player can still freely hop on the 0.85u rim & run around the gifts!)
+        this.visuals.push({ x: 0, y: 0.16, z: 0, sx: inner * 1.92, sy: 0.10, sz: inner * 1.92, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+        // Solid central cylindrical trunk (player can still freely hop on the 0.85u rim & run around the gifts!)
         this.addWall(-1.0, 1.0, -1.0, 1.0, 0, 13.5, [0.36, 0.22, 0.12], 1);
-        this.visuals.push({ x: 0, y: 1.5, z: 0, sx: 1.45, sy: 3.0, sz: 1.45, ry: 0.35, rz: 0, col: [0.38, 0.22, 0.12], mat: MAT_TOON, bevel: true });
-        // 6 towering layered pine bough tiers with twinkling ornaments & golden star topper!
+        this.visuals.push({ x: 0, y: 1.65, z: 0, sx: 1.48, sy: 3.3, sz: 1.48, ry: 0, rz: 0, col: [0.38, 0.22, 0.12], mat: MAT_WOOD_PLANK, shape: 'cylinder' });
+        // 6 smooth sculpted circular conical pine bough tiers (cylinders + ruffled spherical bough clusters + spherical glass ornaments!)
         const tiers = [
-          { y: 2.6,  w: 6.4, h: 2.1, ry: 0.00, col: [0.08, 0.42, 0.18] },
-          { y: 4.5,  w: 5.5, h: 2.0, ry: 0.78, col: [0.10, 0.48, 0.20] },
-          { y: 6.3,  w: 4.6, h: 1.9, ry: 0.32, col: [0.12, 0.52, 0.22] },
-          { y: 8.0,  w: 3.7, h: 1.8, ry: 1.10, col: [0.14, 0.56, 0.24] },
-          { y: 9.6,  w: 2.7, h: 1.6, ry: 0.55, col: [0.16, 0.60, 0.26] },
-          { y: 11.0, w: 1.7, h: 1.4, ry: 0.00, col: [0.18, 0.64, 0.28] }
+          { y: 2.55, d: 6.8, h: 1.65, col: [0.07, 0.40, 0.17], boughs: 10 },
+          { y: 4.35, d: 5.8, h: 1.60, col: [0.09, 0.46, 0.19], boughs: 9 },
+          { y: 6.10, d: 4.8, h: 1.55, col: [0.11, 0.50, 0.21], boughs: 8 },
+          { y: 7.75, d: 3.8, h: 1.45, col: [0.13, 0.55, 0.23], boughs: 7 },
+          { y: 9.30, d: 2.8, h: 1.35, col: [0.15, 0.60, 0.25], boughs: 6 },
+          { y: 10.75, d: 1.75, h: 1.25, col: [0.17, 0.65, 0.28], boughs: 5 }
         ];
         const ornCols = [[1.0, 0.18, 0.24], [1.0, 0.84, 0.16], [0.22, 0.90, 1.0], [1.0, 0.45, 0.82]];
         tiers.forEach((tr, ti) => {
-          this.visuals.push({ x: 0, y: tr.y, z: 0, sx: tr.w, sy: tr.h, sz: tr.w, ry: tr.ry, rz: 0, col: tr.col, mat: MAT_TOON, bevel: true });
-          const r = tr.w * 0.50;
-          for (let oi = 0; oi < 4; oi++) {
-            const a = tr.ry + oi * (Math.PI * 0.5) + 0.35;
+          // Smooth sculpted rounded cylindrical pine tier core + tapered cap
+          this.visuals.push({ x: 0, y: tr.y, z: 0, sx: tr.d * 0.86, sy: tr.h, sz: tr.d * 0.86, ry: ti * 0.4, rz: 0, col: tr.col, mat: MAT_TOON, shape: 'cylinder' });
+          this.visuals.push({ x: 0, y: tr.y + tr.h * 0.36, z: 0, sx: tr.d * 0.72, sy: tr.h * 0.72, sz: tr.d * 0.72, ry: 0, rz: 0, col: tr.col, mat: MAT_TOON, shape: 'sphere' });
+          // Sculpted rounded pine bough puffs encircling each tier (zero harsh square corners!)
+          const rBough = tr.d * 0.38;
+          for (let bi = 0; bi < tr.boughs; bi++) {
+            const ba = (bi / tr.boughs) * Math.PI * 2 + ti * 0.42;
+            const bSize = 1.15 + (5 - ti) * 0.14;
+            this.visuals.push({ x: Math.cos(ba) * rBough, y: tr.y - 0.15, z: Math.sin(ba) * rBough, sx: bSize, sy: bSize * 0.72, sz: bSize, ry: ba, rz: 0, col: bi % 2 === 0 ? tr.col : [tr.col[0] + 0.04, tr.col[1] + 0.06, tr.col[2] + 0.04], mat: MAT_TOON, shape: 'sphere' });
+          }
+          // Glowing spherical glass ornaments & brass tinsel baubles around each tier
+          const rOrn = tr.d * 0.49;
+          const ornCount = Math.max(4, 7 - Math.floor(ti * 0.5));
+          for (let oi = 0; oi < ornCount; oi++) {
+            const a = (oi / ornCount) * Math.PI * 2 + ti * 0.55;
             const oc = ornCols[(ti + oi) % ornCols.length];
-            const ox = Math.cos(a) * r, oz = Math.sin(a) * r;
-            this.visuals.push({ x: ox, y: tr.y - 0.15, z: oz, sx: 0.46, sy: 0.46, sz: 0.46, ry: a, rz: 0, col: oc, mat: MAT_UNLIT });
+            const ox = Math.cos(a) * rOrn, oz = Math.sin(a) * rOrn;
+            this.visuals.push({ x: ox, y: tr.y - 0.12, z: oz, sx: 0.48, sy: 0.48, sz: 0.48, ry: 0, rz: 0, col: oc, mat: MAT_UNLIT, shape: 'sphere' });
             this.stringLights.push({ x: ox * 1.04, y: tr.y + 0.25, z: oz * 1.04, col: oc, phase: ti * 1.3 + oi * 1.7 });
           }
         });
-        // Glowing golden star topper at y=12.4
-        this.visuals.push({ x: 0, y: 12.4, z: 0, sx: 1.45, sy: 1.45, sz: 0.34, ry: 0.785, rz: 0.785, col: [1.0, 0.88, 0.20], mat: MAT_UNLIT });
-        this.visuals.push({ x: 0, y: 12.4, z: 0, sx: 0.34, sy: 1.45, sz: 1.45, ry: 0.785, rz: 0.785, col: [1.0, 0.94, 0.42], mat: MAT_UNLIT });
+        // Sculpted glowing golden star & radiant core sphere topper at y=12.3
+        this.visuals.push({ x: 0, y: 12.25, z: 0, sx: 0.92, sy: 0.92, sz: 0.92, ry: 0, rz: 0, col: [1.0, 0.94, 0.46], mat: MAT_UNLIT, shape: 'sphere' });
+        this.visuals.push({ x: 0, y: 12.25, z: 0, sx: 1.65, sy: 1.65, sz: 0.30, ry: 0.785, rz: 0.785, col: [1.0, 0.88, 0.20], mat: MAT_UNLIT });
+        this.visuals.push({ x: 0, y: 12.25, z: 0, sx: 0.30, sy: 1.65, sz: 1.65, ry: 0.785, rz: 0.785, col: [1.0, 0.94, 0.42], mat: MAT_UNLIT });
         // Festive wrapped gift boxes tucked inside the hoppable base rim
         const gifts = [
           { x: -2.1, z:  1.9, s: 1.0, col: [0.95, 0.20, 0.24], rib: [1.0, 0.86, 0.18] },
@@ -3718,44 +3994,56 @@
           this.visuals.push({ x: g.x, y: 0.24 + g.s * 0.5, z: g.z, sx: g.s + 0.06, sy: g.s + 0.06, sz: 0.18, ry: 0.4, rz: 0, col: g.rib, mat: MAT_UNLIT });
         }
         this.fountain = { cx: 0, cz: 0, half, inner, rimH, waterY, isChristmasTree: true };
-      } else if (isBack) {
-        // STAGE 4 (BACKROOMS WING): Sodium-lit industrial utility junction plinth inside hoppable 0.85u curb
-        this.visuals.push({ x: 0, y: 0.08, z: 0, sx: inner * 2 + 0.04, sy: 0.16, sz: inner * 2 + 0.04, ry: 0, rz: 0, col: [0.36, 0.34, 0.22], mat: MAT_MATTE_FLOOR });
-        this.visuals.push({ x: 0, y: 0.55, z: 0, sx: 2.2, sy: 0.90, sz: 2.2, ry: 0, rz: 0, col: [0.30, 0.32, 0.36], mat: MAT_METAL, bevel: true });
-        this.visuals.push({ x: 0, y: 1.05, z: 0, sx: 2.35, sy: 0.18, sz: 2.35, ry: 0, rz: 0, col: [1.0, 0.86, 0.26], mat: MAT_UNLIT });
-        this.fountain = { cx: 0, cz: 0, half, inner, rimH, waterY };
       } else {
-        // STAGE 1 (CLASSIC MALL) & STAGE 3 (FLOODED DEAD MALL): Sculpted Multi-Tier Stone Fountain!
+        // STAGE 1 / 3 / 4: ARCHITECTURAL MULTI-TIER CURVED MARBLE & BRONZE FOUNTAIN (curved cylinder/sphere bowls + gleaming brass spouts + shimmering turquoise water!)
+        const waterBaseCol = isBack ? [0.16, 0.46, 0.48] : (isFlood ? [0.08, 0.30, 0.28] : [0.10, 0.38, 0.54]);
+        const waterGlowCol = isBack ? [0.26, 0.78, 0.74] : (isFlood ? [0.16, 0.58, 0.50] : [0.18, 0.76, 0.94]);
+        const waterGlassCol = isBack ? [0.22, 0.74, 0.76] : (isFlood ? [0.14, 0.60, 0.54] : [0.18, 0.80, 1.00]);
         this.visuals.push({
           x: 0, y: 0.055, z: 0, sx: inner * 2 + 0.08, sy: 0.11, sz: inner * 2 + 0.08,
-          ry: 0, rz: 0, col: isFlood ? [0.08, 0.28, 0.26] : [0.11, 0.36, 0.50], mat: MAT_GLOSSY_TILE
+          ry: 0, rz: 0, col: waterBaseCol, mat: MAT_TERRAZZO
         });
+        // Circular underwater turquoise uplight pool floor ring
         this.visuals.push({
-          x: 0, y: 0.14, z: 0, sx: inner * 2 - 0.45, sy: 0.04, sz: inner * 2 - 0.45,
-          ry: 0, rz: 0, col: isFlood ? [0.14, 0.52, 0.46] : [0.18, 0.68, 0.88], mat: MAT_UNLIT
+          x: 0, y: 0.14, z: 0, sx: inner * 1.82, sy: 0.04, sz: inner * 1.82,
+          ry: 0, rz: 0, col: waterGlowCol, mat: MAT_UNLIT, shape: 'cylinder'
         });
-        // Multi-tier sculpted beveled stone pedestal + lower wide bowl + upper carved stone bowl + brass finial nozzle!
-        this.visuals.push({ x: 0, y: 0.36, z: 0, sx: 2.35, sy: 0.56, sz: 2.35, ry: 0.785, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL, bevel: true });
-        this.visuals.push({ x: 0, y: 0.86, z: 0, sx: 1.38, sy: 0.62, sz: 1.38, ry: 0, rz: 0, col: capCol, mat: MAT_ARCH_WALL, bevel: true });
-        // Lower sculpted fountain bowl (y = 1.24) + shimmering cyan bowl pool
-        this.visuals.push({ x: 0, y: 1.24, z: 0, sx: 3.15, sy: 0.34, sz: 3.15, ry: 0.785, rz: 0, col: capCol, mat: MAT_ARCH_WALL, bevel: true });
-        this.visuals.push({ x: 0, y: 1.24, z: 0, sx: 3.15, sy: 0.34, sz: 3.15, ry: 0, rz: 0, col: capCol, mat: MAT_ARCH_WALL, bevel: true });
-        this.glassVisuals.push({ x: 0, y: 1.43, z: 0, sx: 2.65, sy: 0.08, sz: 2.65, ry: 0.39, rz: 0, col: isFlood ? [0.14, 0.58, 0.54] : [0.24, 0.82, 1.00], mat: MAT_GLASS - 0.46 });
-        // Upper carved stone stem & top fountain basin (y = 2.08) + brass crown spout
-        this.visuals.push({ x: 0, y: 1.72, z: 0, sx: 0.82, sy: 0.66, sz: 0.82, ry: 0.785, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL, bevel: true });
-        this.visuals.push({ x: 0, y: 2.08, z: 0, sx: 1.82, sy: 0.28, sz: 1.82, ry: 0.785, rz: 0, col: capCol, mat: MAT_ARCH_WALL, bevel: true });
-        this.visuals.push({ x: 0, y: 2.08, z: 0, sx: 1.82, sy: 0.28, sz: 1.82, ry: 0, rz: 0, col: capCol, mat: MAT_ARCH_WALL, bevel: true });
-        this.visuals.push({ x: 0, y: 2.38, z: 0, sx: 0.44, sy: 0.38, sz: 0.44, ry: 0, rz: 0, col: [0.88, 0.74, 0.32], mat: MAT_METAL, bevel: true });
+        // Curved sculpted circular terrazzo & marble tiered fountain bowls + brass collar rings!
+        this.visuals.push({ x: 0, y: 0.34, z: 0, sx: 2.85, sy: 0.52, sz: 2.85, ry: 0, rz: 0, col: stoneCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+        this.visuals.push({ x: 0, y: 0.64, z: 0, sx: 2.10, sy: 0.14, sz: 2.10, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+        this.visuals.push({ x: 0, y: 0.90, z: 0, sx: 1.48, sy: 0.56, sz: 1.48, ry: 0, rz: 0, col: capCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+        // Wide curved lower marble basin (rounded underside sphere + cylindrical sculpted lip + brass rim + shimmering circular turquoise bowl water!)
+        this.visuals.push({ x: 0, y: 1.14, z: 0, sx: 3.35, sy: 0.56, sz: 3.35, ry: 0, rz: 0, col: stoneCol, mat: MAT_TERRAZZO, shape: 'sphere' });
+        this.visuals.push({ x: 0, y: 1.32, z: 0, sx: 3.68, sy: 0.28, sz: 3.68, ry: 0, rz: 0, col: capCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+        this.visuals.push({ x: 0, y: 1.44, z: 0, sx: 3.74, sy: 0.08, sz: 3.74, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+        this.glassVisuals.push({ x: 0, y: 1.45, z: 0, sx: 3.22, sy: 0.08, sz: 3.22, ry: 0, rz: 0, col: waterGlassCol, mat: MAT_GLASS - 0.46, shape: 'cylinder' });
+        // Upper sculpted marble pedestal & curved upper bowl (y = 2.18) + gleaming brass crown finial & 4 angled brass water spouts!
+        this.visuals.push({ x: 0, y: 1.78, z: 0, sx: 0.92, sy: 0.68, sz: 0.92, ry: 0, rz: 0, col: stoneCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+        this.visuals.push({ x: 0, y: 2.08, z: 0, sx: 2.04, sy: 0.44, sz: 2.04, ry: 0, rz: 0, col: stoneCol, mat: MAT_TERRAZZO, shape: 'sphere' });
+        this.visuals.push({ x: 0, y: 2.22, z: 0, sx: 2.24, sy: 0.22, sz: 2.24, ry: 0, rz: 0, col: capCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+        this.visuals.push({ x: 0, y: 2.31, z: 0, sx: 2.30, sy: 0.07, sz: 2.30, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+        this.glassVisuals.push({ x: 0, y: 2.32, z: 0, sx: 1.88, sy: 0.06, sz: 1.88, ry: 0, rz: 0, col: waterGlassCol, mat: MAT_GLASS - 0.48, shape: 'cylinder' });
+        // Central gleaming bronze/brass fountain finial & nozzle
+        this.visuals.push({ x: 0, y: 2.52, z: 0, sx: 0.56, sy: 0.42, sz: 0.56, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'sphere' });
+        this.visuals.push({ x: 0, y: 2.74, z: 0, sx: 0.28, sy: 0.34, sz: 0.28, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+        // 4 gleaming angled brass water spouts radiating from upper pedestal
+        for (let si = 0; si < 4; si++) {
+          const sa = si * (Math.PI * 0.5) + Math.PI * 0.25;
+          this.visuals.push({
+            x: Math.cos(sa) * 0.72, y: 2.22, z: Math.sin(sa) * 0.72,
+            sx: 0.14, sy: 0.62, sz: 0.14, ry: -sa, rz: 1.15, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'capsule'
+          });
+        }
         if (isFlood) {
-          // Mossy overgrown clumps clinging to the dead mall fountain pedestal
-          this.visuals.push({ x: 0.8, y: 1.44, z: 0.6, sx: 0.95, sy: 0.52, sz: 0.95, ry: 0.4, rz: 0, col: [0.16, 0.46, 0.24], mat: MAT_TOON, bevel: true });
-          this.visuals.push({ x: -0.9, y: 0.80, z: -0.7, sx: 0.85, sy: 0.46, sz: 0.85, ry: 1.1, rz: 0, col: [0.22, 0.54, 0.28], mat: MAT_TOON, bevel: true });
+          // Rounded mossy overgrown clumps clinging to the dead mall fountain pedestal
+          this.visuals.push({ x: 0.95, y: 1.48, z: 0.72, sx: 1.05, sy: 0.56, sz: 1.05, ry: 0.4, rz: 0, col: [0.16, 0.46, 0.24], mat: MAT_TOON, shape: 'sphere' });
+          this.visuals.push({ x: -1.05, y: 0.84, z: -0.82, sx: 0.95, sy: 0.48, sz: 0.95, ry: 1.1, rz: 0, col: [0.22, 0.54, 0.28], mat: MAT_TOON, shape: 'sphere' });
         }
         this.glassVisuals.push({
           x: 0, y: waterY, z: 0, sx: inner * 2 + 0.04, sy: 0.14, sz: inner * 2 + 0.04,
-          ry: 0, rz: 0, col: isFlood ? [0.14, 0.58, 0.54] : [0.18, 0.76, 0.98], mat: MAT_GLASS - 0.46
+          ry: 0, rz: 0, col: waterGlassCol, mat: MAT_GLASS - 0.44
         });
-        this.fountain = { cx: 0, cz: 0, half, inner, rimH, waterY, topSpoutY: 2.55 };
+        this.fountain = { cx: 0, cz: 0, half, inner, rimH, waterY, topSpoutY: 2.86 };
       }
     }
 
@@ -3766,14 +4054,26 @@
       const isBack = this.stageIndex === 4;
       const stoneCol = isBF ? [0.76, 0.22, 0.26] : (isFlood ? [0.58, 0.66, 0.58] : (isBack ? [0.72, 0.66, 0.42] : [0.86, 0.84, 0.80]));
       const capCol = isBF ? [0.96, 0.82, 0.28] : (isFlood ? [0.66, 0.74, 0.64] : (isBack ? [0.84, 0.76, 0.44] : [0.93, 0.92, 0.88]));
-      const woodCol = isBack ? [0.44, 0.42, 0.36] : [0.60, 0.39, 0.22];
+      const woodCol = isBack ? [0.44, 0.42, 0.36] : [0.60, 0.38, 0.20];
       const soilCol = [0.24, 0.17, 0.12];
       const leafColA = isBF ? [0.12, 0.48, 0.22] : (isFlood ? [0.14, 0.44, 0.24] : [0.20, 0.56, 0.28]);
       const leafColB = isBF ? [0.92, 0.16, 0.22] : (isFlood ? [0.24, 0.58, 0.30] : [0.28, 0.68, 0.34]);
 
-      // Dynamically place well-spaced low hoppable planters & benches down every active corridor (leaving >= 9.5u clear on BOTH sides!)
+      // Helper for twin stainless-steel mall trash & recycling bins (dark trash band + blue recycling band!)
+      const addTwinMallBins = (bx, bz, alongX) => {
+        for (const side of [-0.46, 0.46]) {
+          const ox = alongX ? 0 : side, oz = alongX ? side : 0;
+          const isRecycle = side > 0;
+          this.visuals.push({ x: bx + ox, y: 0.48, z: bz + oz, sx: 0.62, sy: 0.96, sz: 0.62, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, shape: 'cylinder' });
+          this.visuals.push({ x: bx + ox, y: 0.96, z: bz + oz, sx: 0.66, sy: 0.14, sz: 0.66, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, shape: 'cylinder' });
+          this.visuals.push({ x: bx + ox, y: 0.72, z: bz + oz, sx: 0.65, sy: 0.14, sz: 0.65, ry: 0, rz: 0, col: isRecycle ? [0.16, 0.58, 0.96] : [0.22, 0.25, 0.30], mat: MAT_TOON, shape: 'cylinder' });
+        }
+      };
+
+      // Dynamically place well-spaced living concourse islands: Curved Planters, Center-Aisle Retail Kiosks, and Bench+Directory Lounges (>= 14.5u clear on BOTH sides!)
       const specs = [];
       let pIdx = 0;
+      let kioskSeq = 0;
       const nearAnyDoorOrRotunda = (px, pz) => {
         for (let i = 0; i < this.glassDoors.length; i++) {
           const d = this.glassDoors[i];
@@ -3781,11 +4081,11 @@
         }
         for (let i = 0; i < this.rotundas.length; i++) {
           const r = this.rotundas[i];
-          if (Math.hypot(px - r.x, pz - r.z) < r.radius + 6.5) return true;
+          if (Math.hypot(px - r.x, pz - r.z) < r.radius + 7.0) return true;
         }
         for (let i = 0; i < this.escalators.length; i++) {
           const e = this.escalators[i];
-          if (px >= e.minX - 4.0 && px <= e.maxX + 4.0 && pz >= e.minZ - 4.0 && pz <= e.maxZ + 4.0) return true;
+          if (px >= e.minX - 4.5 && px <= e.maxX + 4.5 && pz >= e.minZ - 4.5 && pz <= e.maxZ + 4.5) return true;
         }
         return false;
       };
@@ -3794,124 +4094,153 @@
         const cx = (cr.minX + cr.maxX) * 0.5;
         const cz = (cr.minZ + cr.maxZ) * 0.5;
         if (cr.axis === 'z') {
-          if (cr.maxX - cr.minX < 18.0) continue; // skip narrow branch stub
-          for (let z = cr.minZ + 16; z <= cr.maxZ - 16; z += 30) {
-            if (this.layoutType === 'H_MALL' && Math.abs(z) < 26) continue;
+          if (cr.maxX - cr.minX < 22.0) continue; // skip narrow branch stub
+          for (let z = cr.minZ + 16; z <= cr.maxZ - 16; z += 28) {
+            if (this.layoutType === 'H_MALL' && Math.abs(z) < 28) continue;
             if (nearAnyDoorOrRotunda(cx, z)) continue;
-            const k = (pIdx++ % 2 === 0) ? 'planter' : 'bench';
-            specs.push({ x: cx, z, sx: 4.2, sz: 2.2, kind: k, name: `CONCOURSE ${k.toUpperCase()} ${pIdx}` });
+            const mod = pIdx++ % 3;
+            const k = mod === 0 ? 'planter' : (mod === 1 ? 'kiosk' : 'bench');
+            const sx = k === 'kiosk' ? 3.8 : 4.2;
+            const sz = k === 'kiosk' ? 6.2 : 2.3;
+            specs.push({ x: cx, z, sx, sz, kind: k, axis: 'z', name: `CONCOURSE ${k.toUpperCase()} ${pIdx}` });
           }
         } else if (cr.axis === 'x') {
-          for (let x = cr.minX + 16; x <= cr.maxX - 16; x += 30) {
+          if (cr.maxZ - cr.minZ < 22.0) continue;
+          for (let x = cr.minX + 16; x <= cr.maxX - 16; x += 28) {
             if (nearAnyDoorOrRotunda(x, cz)) continue;
-            const k = (pIdx++ % 2 === 0) ? 'bench' : 'planter';
-            specs.push({ x, z: cz, sx: 2.2, sz: 4.2, kind: k, name: `CONCOURSE ${k.toUpperCase()} ${pIdx}` });
+            const mod = pIdx++ % 3;
+            const k = mod === 0 ? 'planter' : (mod === 1 ? 'kiosk' : 'bench');
+            const sx = k === 'kiosk' ? 6.2 : 2.3;
+            const sz = k === 'kiosk' ? 3.8 : 4.2;
+            specs.push({ x, z: cz, sx, sz, kind: k, axis: 'x', name: `CONCOURSE ${k.toUpperCase()} ${pIdx}` });
           }
         }
       }
 
       for (const sp of specs) {
+        const isKiosk = sp.kind === 'kiosk';
+        const obsH = isKiosk ? 0.85 : h;
         const minX = sp.x - sp.sx * 0.5, maxX = sp.x + sp.sx * 0.5;
         const minZ = sp.z - sp.sz * 0.5, maxZ = sp.z + sp.sz * 0.5;
         this.walls.push({
-          minX, maxX, minZ, maxZ, minY: 0, maxY: h,
-          col: stoneCol, floor: 1, isLowObstacle: true, isPlanter: true
+          minX, maxX, minZ, maxZ, minY: 0, maxY: obsH,
+          col: stoneCol, floor: 1, isLowObstacle: true, isPlanter: !isKiosk, isKiosk
         });
-        this.ramps.push({ minX, maxX, minZ, maxZ, lowY: h, highY: h, dir: 'flat' });
-        this.planters.push({ ...sp, minX, maxX, minZ, maxZ, maxY: h });
+        this.ramps.push({ minX, maxX, minZ, maxZ, lowY: obsH, highY: obsH, dir: 'flat' });
+        this.planters.push({ ...sp, minX, maxX, minZ, maxZ, maxY: obsH });
 
-        this.visuals.push({ x: sp.x, y: 0.11, z: sp.z, sx: sp.sx + 0.12, sy: 0.22, sz: sp.sz + 0.12, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
-        if (sp.kind === 'planter' && !isBack) {
-          this.visuals.push({ x: sp.x, y: h * 0.5, z: sp.z, sx: sp.sx, sy: h, sz: sp.sz, ry: 0, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL, bevel: true });
-          this.visuals.push({ x: sp.x, y: h - 0.04, z: sp.z, sx: sp.sx + 0.16, sy: 0.12, sz: sp.sz + 0.16, ry: 0, rz: 0, col: capCol, mat: MAT_GLOSSY_TILE, bevel: true });
+        if (isKiosk) {
+          // Center-Aisle Glass-and-Wood Retail Mall Kiosk (SHADES & WATCHES, CELL ZONE, PRETZEL CART, JEWELRY BAR — >= 15u clear on BOTH sides!)
+          const kSpec = CONCOURSE_KIOSK_CATALOG[kioskSeq++ % CONCOURSE_KIOSK_CATALOG.length];
+          const alongX = sp.sx >= sp.sz;
+          // Terrazzo plinth + warm architectural hardwood counter paneling + brass kickplate
+          this.visuals.push({ x: sp.x, y: 0.10, z: sp.z, sx: sp.sx + 0.22, sy: 0.20, sz: sp.sz + 0.22, ry: 0, rz: 0, col: [0.30, 0.34, 0.40], mat: MAT_TERRAZZO, bevel: true });
+          this.visuals.push({ x: sp.x, y: 0.48, z: sp.z, sx: sp.sx, sy: 0.72, sz: sp.sz, ry: 0, rz: 0, col: kSpec.woodCol, mat: MAT_WOOD_PLANK, bevel: true });
+          this.visuals.push({ x: sp.x, y: 0.86, z: sp.z, sx: sp.sx + 0.14, sy: 0.10, sz: sp.sz + 0.14, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
+          // Glass display vitrine showcase rising above counter with glowing warm interior deck & colorful merchandise!
+          this.visuals.push({ x: sp.x, y: 0.94, z: sp.z, sx: sp.sx - 0.50, sy: 0.06, sz: sp.sz - 0.50, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT });
+          this.glassVisuals.push({ x: sp.x, y: 1.24, z: sp.z, sx: sp.sx - 0.36, sy: 0.64, sz: sp.sz - 0.36, ry: 0, rz: 0, col: [0.68, 0.90, 0.98], mat: MAT_GLASS - 0.28 });
+          // Colorful merchandise display stands inside the glass vitrine
+          for (let mi = -1; mi <= 1; mi++) {
+            const mo = mi * 1.45;
+            const mx = sp.x + (alongX ? mo : 0), mz = sp.z + (alongX ? 0 : mo);
+            const mc = kSpec.merchCols[(mi + 3) % kSpec.merchCols.length];
+            this.visuals.push({ x: mx, y: 1.18, z: mz, sx: 0.58, sy: 0.42, sz: 0.58, ry: mi * 0.35, rz: 0, col: mc, mat: MAT_TOON, bevel: true });
+            this.visuals.push({ x: mx, y: 1.44, z: mz, sx: 0.26, sy: 0.22, sz: 0.26, ry: 0, rz: 0, col: kSpec.accent, mat: MAT_UNLIT, shape: 'sphere' });
+          }
+          // 4 gleaming cylindrical brushed-brass canopy posts + dimensional illuminated retail kiosk header canopy!
+          const pxO = sp.sx * 0.5 - 0.30, pzO = sp.sz * 0.5 - 0.30;
+          for (const sxS of [-1, 1]) {
+            for (const szS of [-1, 1]) {
+              this.visuals.push({ x: sp.x + sxS * pxO, y: 2.15, z: sp.z + szS * pzO, sx: 0.16, sy: 2.55, sz: 0.16, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+            }
+          }
+          this.visuals.push({ x: sp.x, y: 3.45, z: sp.z, sx: sp.sx + 0.55, sy: 0.42, sz: sp.sz + 0.55, ry: 0, rz: 0, col: DARK_BRONZE, mat: MAT_METAL, bevel: true });
+          this.visuals.push({ x: sp.x, y: 3.45, z: sp.z, sx: sp.sx + 0.62, sy: 0.22, sz: sp.sz + 0.62, ry: 0, rz: 0, col: kSpec.accent, mat: MAT_UNLIT });
+          this.visuals.push({ x: sp.x, y: 3.22, z: sp.z, sx: sp.sx - 0.30, sy: 0.08, sz: sp.sz - 0.30, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT });
+          this.concourseKiosks.push({ name: kSpec.name, x: sp.x, z: sp.z, accent: kSpec.accent });
+          this.beautyStats.kioskCount++;
+        } else if (sp.kind === 'planter' && !isBack) {
+          // Curved Architectural Terrazzo Planter Island w/ Rounded Endcaps, Warm Uplights, Sculpted Curved-Frond Palm, Layered Ficus & Wrap-Around Wood Bench!
+          const alongX = sp.sx >= sp.sz;
+          const endOff = alongX ? (sp.sx * 0.5 - sp.sz * 0.42) : (sp.sz * 0.5 - sp.sx * 0.42);
+          const endDia = Math.min(sp.sx, sp.sz);
+          this.visuals.push({ x: sp.x, y: 0.11, z: sp.z, sx: sp.sx + 0.12, sy: 0.22, sz: sp.sz + 0.12, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
+          this.visuals.push({ x: sp.x, y: h * 0.5, z: sp.z, sx: alongX ? (sp.sx - endDia * 0.45) : sp.sx, sy: h, sz: alongX ? sp.sz : (sp.sz - endDia * 0.45), ry: 0, rz: 0, col: stoneCol, mat: MAT_TERRAZZO, bevel: true });
+          this.visuals.push({ x: sp.x, y: h - 0.04, z: sp.z, sx: sp.sx + 0.16, sy: 0.12, sz: sp.sz + 0.16, ry: 0, rz: 0, col: capCol, mat: MAT_TERRAZZO, bevel: true });
+          // Rounded curved cylindrical stone planter endcaps + brass trim ring!
+          for (const s of [-1, 1]) {
+            const ex = sp.x + (alongX ? s * endOff : 0), ez = sp.z + (alongX ? 0 : s * endOff);
+            this.visuals.push({ x: ex, y: h * 0.5, z: ez, sx: endDia, sy: h, sz: endDia, ry: 0, rz: 0, col: stoneCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+            this.visuals.push({ x: ex, y: h - 0.04, z: ez, sx: endDia + 0.16, sy: 0.12, sz: endDia + 0.16, ry: 0, rz: 0, col: capCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+          }
+          // Warm dark-mulch soil bed + warm golden planter uplights
           this.visuals.push({ x: sp.x, y: h + 0.01, z: sp.z, sx: sp.sx - 0.36, sy: 0.05, sz: sp.sz - 0.36, ry: 0, rz: 0, col: soilCol, mat: MAT_MATTE_FLOOR });
-          const alongX = sp.sx >= sp.sz;
-          const bOffs = alongX ? [[-1.15, 0], [0, 0], [1.15, 0]] : [[0, -1.10], [0, 0], [0, 1.10]];
+          for (const s of [-0.72, 0.72]) {
+            this.visuals.push({ x: sp.x + (alongX ? s : 0), y: h + 0.06, z: sp.z + (alongX ? 0 : s), sx: 0.28, sy: 0.08, sz: 0.28, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'cylinder' });
+          }
+          // Layered rounded spherical ficus shrubs flanking the palm!
+          const bOffs = alongX ? [[-1.25, 0], [1.25, 0]] : [[0, -1.25], [0, 1.25]];
           bOffs.forEach(([ox, oz], idx) => {
-            const bushH = (isFlood ? 0.64 : 0.42) * (idx === 1 ? 1.0 : 0.78);
-            const bushW = isFlood ? 1.12 : 0.80;
+            const bushH = isFlood ? 0.92 : 0.72;
+            const bushW = isFlood ? 1.22 : 1.02;
             this.visuals.push({
-              x: sp.x + ox, y: h + bushH * 0.5, z: sp.z + oz,
-              sx: bushW, sy: bushH, sz: bushW, ry: idx === 1 ? 0.785 : 0.22, rz: 0,
-              col: idx === 1 ? leafColB : leafColA, mat: MAT_TOON, bevel: true
+              x: sp.x + ox, y: h + bushH * 0.45, z: sp.z + oz,
+              sx: bushW, sy: bushH, sz: bushW, ry: idx * 0.8, rz: 0,
+              col: idx % 2 === 0 ? leafColA : leafColB, mat: MAT_TOON, shape: 'sphere'
             });
           });
-          // Iconic Lush Multi-Frond 90s Mall Potted Palm Tree rising gracefully from beveled stone planter!
-          const palmH = 4.3;
-          this.visuals.push({ x: sp.x, y: h + 0.85, z: sp.z, sx: 0.42, sy: 1.75, sz: 0.42, ry: 0.2, rz: 0.05, col: [0.46, 0.31, 0.17], mat: MAT_TOON, bevel: true });
-          this.visuals.push({ x: sp.x + 0.07, y: h + 2.40, z: sp.z, sx: 0.34, sy: 1.65, sz: 0.34, ry: 0.6, rz: -0.04, col: [0.52, 0.36, 0.20], mat: MAT_TOON, bevel: true });
-          this.visuals.push({ x: sp.x + 0.04, y: h + 3.65, z: sp.z, sx: 0.28, sy: 1.25, sz: 0.28, ry: 1.0, rz: 0.03, col: [0.56, 0.40, 0.23], mat: MAT_TOON, bevel: true });
-          for (let fi = 0; fi < 8; fi++) {
-            const fa = (fi / 8) * Math.PI * 2 + (sp.x + sp.z) * 0.1;
-            const cA = Math.cos(fa), sA = Math.sin(fa);
-            const colF = fi % 2 === 0 ? leafColA : leafColB;
-            this.visuals.push({
-              x: sp.x + cA * 1.05, y: h + palmH - 0.12, z: sp.z + sA * 1.05,
-              sx: 2.05, sy: 0.14, sz: 0.56, ry: -fa, rz: -0.22, col: colF, mat: MAT_TOON, bevel: true
-            });
-            this.visuals.push({
-              x: sp.x + cA * 2.08, y: h + palmH - 0.50, z: sp.z + sA * 2.08,
-              sx: 1.25, sy: 0.11, sz: 0.40, ry: -fa, rz: -0.54, col: leafColB, mat: MAT_TOON, bevel: true
-            });
+          // Smooth Sculpted Curved-Frond Mall Palm Tree (cylinder trunk + arching capsule fronds!)
+          this.addSculptedPalm(sp.x, h, sp.z, 4.2, leafColA, leafColB);
+          // Wrap-around wooden-slat bench ledge with brass armrests along both sides of planter!
+          for (const side of [-1, 1]) {
+            const bx = sp.x + (alongX ? 0 : side * (sp.sx * 0.5 + 0.34));
+            const bz = sp.z + (alongX ? side * (sp.sz * 0.5 + 0.34) : 0);
+            const bLen = Math.max(sp.sx, sp.sz) - 1.2;
+            this.visuals.push({ x: bx, y: 0.48, z: bz, sx: alongX ? bLen : 0.48, sy: 0.12, sz: alongX ? 0.48 : bLen, ry: 0, rz: 0, col: woodCol, mat: MAT_WOOD_PLANK, bevel: true });
+            for (const armS of [-bLen * 0.44, bLen * 0.44]) {
+              this.visuals.push({ x: bx + (alongX ? armS : 0), y: 0.34, z: bz + (alongX ? 0 : armS), sx: 0.12, sy: 0.52, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+            }
           }
-          this.cc0Props.push({
-            key: 'cactus_medium_A',
-            x: sp.x + (alongX ? 1.25 : 0), y: h, z: sp.z + (alongX ? 0 : 1.25),
-            sx: 0.95, sy: 1.05, sz: 0.95, ry: (sp.x + sp.z) * 0.3,
-            tint: leafColB, tintMix: 0.15
-          });
-          if (isFlood) {
-            this.visuals.push({ x: sp.x + (alongX ? 0.4 : sp.sx * 0.46), y: h * 0.52, z: sp.z + (alongX ? sp.sz * 0.46 : 0.4), sx: 0.85, sy: 0.55, sz: 0.22, ry: 0, rz: 0.12, col: [0.16, 0.46, 0.24], mat: MAT_TOON, bevel: true });
-            this.visuals.push({ x: sp.x - (alongX ? 0.6 : sp.sx * 0.46), y: h * 0.46, z: sp.z - (alongX ? sp.sz * 0.46 : 0.6), sx: 0.75, sy: 0.48, sz: 0.22, ry: 0, rz: -0.14, col: [0.22, 0.56, 0.28], mat: MAT_TOON, bevel: true });
-          }
+          // Twin stainless-steel trash & recycling bins tucked neatly at one end of the planter island!
+          const tbx = sp.x + (alongX ? (sp.sx * 0.5 + 0.95) : 0);
+          const tbz = sp.z + (alongX ? 0 : (sp.sz * 0.5 + 0.95));
+          addTwinMallBins(tbx, tbz, alongX);
+          this.beautyStats.planterCount++;
         } else {
-          // Chunky Wooden-Slat Mall Bench with Steel Armrests, Center Backrest + Glowing Mall Directory Kiosk / Lounge!
+          // Architectural Hardwood-Slat Mall Bench with Brushed-Brass Armrests + Twin Stainless Bins + Illuminated "YOU ARE HERE" Mall Directory Map Totem!
           const alongX = sp.sx >= sp.sz;
-          const bRot = alongX ? 0 : Math.PI * 0.5;
           const bLen = Math.max(sp.sx, sp.sz);
-          this.visuals.push({ x: sp.x, y: 0.34, z: sp.z, sx: sp.sx - 0.22, sy: 0.52, sz: sp.sz - 0.26, ry: 0, rz: 0, col: stoneCol, mat: MAT_ARCH_WALL, bevel: true });
-          // Individual wooden seat slats (beveled!)
+          this.visuals.push({ x: sp.x, y: 0.11, z: sp.z, sx: sp.sx + 0.12, sy: 0.22, sz: sp.sz + 0.12, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
+          this.visuals.push({ x: sp.x, y: 0.34, z: sp.z, sx: sp.sx - 0.22, sy: 0.52, sz: sp.sz - 0.26, ry: 0, rz: 0, col: stoneCol, mat: MAT_TERRAZZO, bevel: true });
+          // Individual warm hardwood seat slats (MAT_WOOD_PLANK!)
           for (const slOff of [-0.62, -0.20, 0.20, 0.62]) {
             const ox = alongX ? 0 : slOff, oz = alongX ? slOff : 0;
-            this.visuals.push({ x: sp.x + ox, y: h - 0.06, z: sp.z + oz, sx: alongX ? bLen : 0.34, sy: 0.14, sz: alongX ? 0.34 : bLen, ry: 0, rz: 0, col: woodCol, mat: MAT_WARM_TILE, bevel: true });
+            this.visuals.push({ x: sp.x + ox, y: h - 0.06, z: sp.z + oz, sx: alongX ? bLen : 0.34, sy: 0.14, sz: alongX ? 0.34 : bLen, ry: 0, rz: 0, col: woodCol, mat: MAT_WOOD_PLANK, bevel: true });
           }
-          // Chunky brushed-steel center divider & curved end armrests
-          this.visuals.push({ x: sp.x, y: h + 0.16, z: sp.z, sx: alongX ? bLen - 0.2 : 0.16, sy: 0.24, sz: alongX ? 0.16 : bLen - 0.2, ry: 0, rz: 0, col: isBack ? [0.96, 0.80, 0.18] : BRUSHED_STEEL, mat: isBack ? MAT_UNLIT : MAT_METAL, bevel: true });
+          // Gleaming brushed-brass center divider & curved end armrests
+          this.visuals.push({ x: sp.x, y: h + 0.16, z: sp.z, sx: alongX ? bLen - 0.2 : 0.16, sy: 0.24, sz: alongX ? 0.16 : bLen - 0.2, ry: 0, rz: 0, col: isBack ? [0.96, 0.80, 0.18] : BRUSHED_BRASS, mat: isBack ? MAT_UNLIT : MAT_METAL, bevel: true });
           for (const armS of [-bLen * 0.46, 0, bLen * 0.46]) {
             const ax = sp.x + (alongX ? armS : 0);
             const az = sp.z + (alongX ? 0 : armS);
-            this.visuals.push({ x: ax, y: h + 0.18, z: az, sx: alongX ? 0.16 : (sp.sx - 0.12), sy: 0.30, sz: alongX ? (sp.sz - 0.12) : 0.16, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
+            this.visuals.push({ x: ax, y: h + 0.18, z: az, sx: alongX ? 0.16 : (sp.sx - 0.12), sy: 0.30, sz: alongX ? (sp.sz - 0.12) : 0.16, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
           }
-          // Decorative stainless-steel trash bin tucked at one end + Glowing Mall Directory Map Kiosk at alternating islands!
-          const bx = sp.x + (alongX ? (sp.sx * 0.5 + 0.65) : 0);
-          const bz = sp.z + (alongX ? 0 : (sp.sz * 0.5 + 0.65));
-          this.visuals.push({ x: bx, y: 0.52, z: bz, sx: 0.72, sy: 1.04, sz: 0.72, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
-          this.visuals.push({ x: bx, y: 1.08, z: bz, sx: 0.78, sy: 0.14, sz: 0.78, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
-          const isDirKiosk = (Math.abs(Math.round(sp.x + sp.z)) % 2 === 0);
+          // Twin stainless-steel trash & recycling bins at one end + Illuminated "YOU ARE HERE" Directory Totem at the other end!
+          const bx = sp.x + (alongX ? (sp.sx * 0.5 + 0.85) : 0);
+          const bz = sp.z + (alongX ? 0 : (sp.sz * 0.5 + 0.85));
+          addTwinMallBins(bx, bz, alongX);
           const lx = sp.x - (alongX ? (sp.sx * 0.5 + 1.05) : 0);
           const lz = sp.z - (alongX ? 0 : (sp.sz * 0.5 + 1.05));
-          if (isDirKiosk) {
-            // Glowing Mall Directory Map Kiosk (chunky dark-granite monolith + illuminated floorplan screen + cyan DIRECTORY crown!)
-            this.visuals.push({ x: lx, y: 1.32, z: lz, sx: alongX ? 0.58 : 1.56, sy: 2.64, sz: alongX ? 1.56 : 0.58, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
-            this.visuals.push({ x: lx, y: 1.48, z: lz, sx: alongX ? 0.64 : 1.24, sy: 1.54, sz: alongX ? 1.24 : 0.64, ry: 0, rz: 0, col: [0.14, 0.24, 0.36], mat: MAT_METAL });
-            this.visuals.push({ x: lx, y: 1.48, z: lz, sx: alongX ? 0.68 : 1.06, sy: 1.32, sz: alongX ? 1.06 : 0.68, ry: 0, rz: 0, col: [0.20, 0.88, 1.00], mat: MAT_UNLIT });
-            this.visuals.push({ x: lx, y: 2.46, z: lz, sx: alongX ? 0.66 : 1.38, sy: 0.28, sz: alongX ? 1.38 : 0.66, ry: 0, rz: 0, col: [1.00, 0.82, 0.18], mat: MAT_UNLIT });
-          } else {
-            this.cc0Props.push({
-              key: 'couch',
-              x: lx, y: 0, z: lz,
-              sx: 1.65, sy: 1.65, sz: 1.65, ry: bRot + Math.PI * 0.5,
-              tint: isBF ? [0.85, 0.20, 0.24] : [0.22, 0.48, 0.68], tintMix: 0.28
-            });
-          }
+          this.addDirectoryTotem(lx, lz, alongX);
         }
       }
 
-      // === MALL-WIDE ARCHITECTURAL RICHNESS: Vaulted Corridor Skylight Arch Trusses, Coffered Beams & Hanging Department Banners! ===
+      // === MALL-WIDE ARCHITECTURAL RICHNESS: Vaulted Corridor Skylight Arch Trusses, Translucent Skylight Panes, Warm Globe Chandeliers, Hanging Banners & Directional Wing Signs! ===
       const ceilTubeCol = (this.biome && this.biome.ceilCol) || CEIL_BRIGHT_COL;
       const archY = FLOOR2_Y + 7.2; // 21.7u — high vaulted concourse skylight ribs cleanly above 2F walkways!
-      const dirSignY = 12.2;        // 12.2u — hanging directional directory signs comfortably clear of 1F players & camera!
+      const dirSignY = 12.2;        // 12.2u — hanging directional wing signs comfortably clear of 1F players & camera!
       const bannerCols = [[0.92, 0.24, 0.34], [0.16, 0.66, 0.88], [0.96, 0.68, 0.16], [0.54, 0.32, 0.86]];
+      const wingSignLabels = ['GRAND COURT  •  FOOD COURT', 'ANCHOR DEPT  •  RESTROOMS', 'BOUTIQUES  •  2F MEZZANINE', 'PLAZA ENTRANCE  •  ATM'];
       for (const cr of this.corridorRects) {
         if (cr.axis === 'atrium') continue;
         const cx = (cr.minX + cr.maxX) * 0.5;
@@ -3922,23 +4251,35 @@
           let ribIdx = 0;
           for (let z = cr.minZ + 14; z <= cr.maxZ - 14; z += 26) {
             if (this.layoutType === 'H_MALL' && Math.abs(z) < 28) continue;
-            // Vaulted skylight steel truss arch rib + coffered cross-beam spanning corridor width
+            this.beautyStats.skylightArchCount++;
+            // Barrel-vault skylight steel truss arch rib + coffered cross-beam spanning corridor width
             this.visuals.push({ x: cx, y: archY, z, sx: spanX - 1.2, sy: 0.44, sz: 0.50, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
             this.visuals.push({ x: cx - spanX * 0.25, y: archY + 1.35, z, sx: spanX * 0.52, sy: 0.40, sz: 0.44, ry: 0, rz:  0.15, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
             this.visuals.push({ x: cx + spanX * 0.25, y: archY + 1.35, z, sx: spanX * 0.52, sy: 0.40, sz: 0.44, ry: 0, rz: -0.15, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
             this.visuals.push({ x: cx, y: archY - 0.26, z, sx: spanX - 4.0, sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT });
-            // Hanging Directional Mall Directory Sign & Twin Vertical Department Banners
+            // Translucent sunlit skylight glass bay panels overhead
+            if (z + 26 <= cr.maxZ - 14) {
+              this.glassVisuals.push({ x: cx - spanX * 0.22, y: archY + 1.50, z: z + 13, sx: spanX * 0.46, sy: 0.08, sz: 24.8, ry: 0, rz:  0.14, col: [0.76, 0.92, 0.98], mat: MAT_GLASS - 0.16 });
+              this.glassVisuals.push({ x: cx + spanX * 0.22, y: archY + 1.50, z: z + 13, sx: spanX * 0.46, sy: 0.08, sz: 24.8, ry: 0, rz: -0.14, col: [0.76, 0.92, 0.98], mat: MAT_GLASS - 0.16 });
+            }
+            // Warm frosted-glass globe pendant chandelier suspended down the open concourse skylight well!
+            if (!nearAnyDoorOrRotunda(cx, z)) {
+              this.addGlobeChandelier(cx, archY, 4.4, z, 0.68, null, false);
+            }
+            // Hanging Overhead Directional Wing Sign & Twin Vertical Department Banners
             if (ribIdx % 2 === 0 && !nearAnyDoorOrRotunda(cx, z)) {
               const bc = bannerCols[ribIdx % bannerCols.length];
-              this.visuals.push({ x: cx - 3.6, y: dirSignY + 1.35, z, sx: 0.12, sy: 2.2, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-              this.visuals.push({ x: cx + 3.6, y: dirSignY + 1.35, z, sx: 0.12, sy: 2.2, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-              this.visuals.push({ x: cx, y: dirSignY, z, sx: 8.6, sy: 1.34, sz: 0.34, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
-              this.visuals.push({ x: cx, y: dirSignY + 0.24, z, sx: 7.8, sy: 0.28, sz: 0.38, ry: 0, rz: 0, col: [0.18, 0.90, 1.00], mat: MAT_UNLIT });
-              this.visuals.push({ x: cx, y: dirSignY - 0.24, z, sx: 7.2, sy: 0.22, sz: 0.38, ry: 0, rz: 0, col: [1.00, 0.84, 0.22], mat: MAT_UNLIT });
-              // Hanging vertical fabric corridor banners flanking the overhead truss (high at y=16.8 in open central well!)
+              this.visuals.push({ x: cx - 3.6, y: dirSignY + 1.35, z, sx: 0.12, sy: 2.2, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+              this.visuals.push({ x: cx + 3.6, y: dirSignY + 1.35, z, sx: 0.12, sy: 2.2, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+              this.visuals.push({ x: cx, y: dirSignY, z, sx: 8.8, sy: 1.38, sz: 0.36, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
+              this.visuals.push({ x: cx, y: dirSignY + 0.68, z, sx: 9.0, sy: 0.10, sz: 0.42, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
+              this.visuals.push({ x: cx, y: dirSignY + 0.24, z, sx: 7.8, sy: 0.28, sz: 0.40, ry: 0, rz: 0, col: [0.18, 0.90, 1.00], mat: MAT_UNLIT });
+              this.visuals.push({ x: cx, y: dirSignY - 0.24, z, sx: 7.2, sy: 0.22, sz: 0.40, ry: 0, rz: 0, col: [1.00, 0.84, 0.22], mat: MAT_UNLIT });
+              this.wingSigns.push({ x: cx, y: dirSignY, z, text: wingSignLabels[ribIdx % wingSignLabels.length] });
+              // Hanging vertical fabric corridor banners flanking the overhead truss (high in open central well!)
               for (const s of [-1, 1]) {
-                this.visuals.push({ x: cx + s * 2.8, y: archY - 2.6, z, sx: 1.55, sy: 3.4, sz: 0.12, ry: 0, rz: 0, col: bc, mat: MAT_TOON, bevel: true });
-                this.visuals.push({ x: cx + s * 2.8, y: archY - 4.2, z, sx: 1.72, sy: 0.22, sz: 0.18, ry: 0, rz: 0, col: [0.96, 0.80, 0.24], mat: MAT_METAL });
+                this.visuals.push({ x: cx + s * 3.1, y: archY - 2.6, z, sx: 1.55, sy: 3.4, sz: 0.12, ry: 0, rz: 0, col: bc, mat: MAT_TOON, bevel: true });
+                this.visuals.push({ x: cx + s * 3.1, y: archY - 4.2, z, sx: 1.72, sy: 0.22, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
               }
             }
             ribIdx++;
@@ -3946,20 +4287,30 @@
         } else if (cr.axis === 'x' && spanZ >= 22.0) {
           let ribIdx = 0;
           for (let x = cr.minX + 14; x <= cr.maxX - 14; x += 26) {
+            this.beautyStats.skylightArchCount++;
             this.visuals.push({ x, y: archY, z: cz, sx: 0.50, sy: 0.44, sz: spanZ - 1.2, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
             this.visuals.push({ x, y: archY + 1.35, z: cz - spanZ * 0.25, sx: 0.44, sy: 0.40, sz: spanZ * 0.52, ry: Math.PI * 0.5, rz:  0.15, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
             this.visuals.push({ x, y: archY + 1.35, z: cz + spanZ * 0.25, sx: 0.44, sy: 0.40, sz: spanZ * 0.52, ry: Math.PI * 0.5, rz: -0.15, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
             this.visuals.push({ x, y: archY - 0.26, z: cz, sx: 0.20, sy: 0.16, sz: spanZ - 4.0, ry: 0, rz: 0, col: ceilTubeCol, mat: MAT_UNLIT });
+            if (x + 26 <= cr.maxX - 14) {
+              this.glassVisuals.push({ x: x + 13, y: archY + 1.50, z: cz - spanZ * 0.22, sx: 24.8, sy: 0.08, sz: spanZ * 0.46, ry: 0, rz: 0, rx: -0.14, col: [0.76, 0.92, 0.98], mat: MAT_GLASS - 0.16 });
+              this.glassVisuals.push({ x: x + 13, y: archY + 1.50, z: cz + spanZ * 0.22, sx: 24.8, sy: 0.08, sz: spanZ * 0.46, ry: 0, rz: 0, rx:  0.14, col: [0.76, 0.92, 0.98], mat: MAT_GLASS - 0.16 });
+            }
+            if (!nearAnyDoorOrRotunda(x, cz)) {
+              this.addGlobeChandelier(x, archY, 4.4, cz, 0.68, null, false);
+            }
             if (ribIdx % 2 === 0 && !nearAnyDoorOrRotunda(x, cz)) {
               const bc = bannerCols[ribIdx % bannerCols.length];
-              this.visuals.push({ x, y: dirSignY + 1.35, z: cz - 3.6, sx: 0.12, sy: 2.2, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-              this.visuals.push({ x, y: dirSignY + 1.35, z: cz + 3.6, sx: 0.12, sy: 2.2, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-              this.visuals.push({ x, y: dirSignY, z: cz, sx: 0.34, sy: 1.34, sz: 8.6, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
-              this.visuals.push({ x, y: dirSignY + 0.24, z: cz, sx: 0.38, sy: 0.28, sz: 7.8, ry: 0, rz: 0, col: [0.18, 0.90, 1.00], mat: MAT_UNLIT });
-              this.visuals.push({ x, y: dirSignY - 0.24, z: cz, sx: 0.38, sy: 0.22, sz: 7.2, ry: 0, rz: 0, col: [1.00, 0.84, 0.22], mat: MAT_UNLIT });
+              this.visuals.push({ x, y: dirSignY + 1.35, z: cz - 3.6, sx: 0.12, sy: 2.2, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+              this.visuals.push({ x, y: dirSignY + 1.35, z: cz + 3.6, sx: 0.12, sy: 2.2, sz: 0.12, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+              this.visuals.push({ x, y: dirSignY, z: cz, sx: 0.36, sy: 1.38, sz: 8.8, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, bevel: true });
+              this.visuals.push({ x, y: dirSignY + 0.68, z: cz, sx: 0.42, sy: 0.10, sz: 9.0, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
+              this.visuals.push({ x, y: dirSignY + 0.24, z: cz, sx: 0.40, sy: 0.28, sz: 7.8, ry: 0, rz: 0, col: [0.18, 0.90, 1.00], mat: MAT_UNLIT });
+              this.visuals.push({ x, y: dirSignY - 0.24, z: cz, sx: 0.40, sy: 0.22, sz: 7.2, ry: 0, rz: 0, col: [1.00, 0.84, 0.22], mat: MAT_UNLIT });
+              this.wingSigns.push({ x, y: dirSignY, z: cz, text: wingSignLabels[ribIdx % wingSignLabels.length] });
               for (const s of [-1, 1]) {
-                this.visuals.push({ x, y: archY - 2.6, z: cz + s * 2.8, sx: 0.12, sy: 3.4, sz: 1.55, ry: 0, rz: 0, col: bc, mat: MAT_TOON, bevel: true });
-                this.visuals.push({ x, y: archY - 4.2, z: cz + s * 2.8, sx: 0.18, sy: 0.22, sz: 1.72, ry: 0, rz: 0, col: [0.96, 0.80, 0.24], mat: MAT_METAL });
+                this.visuals.push({ x, y: archY - 2.6, z: cz + s * 3.1, sx: 0.12, sy: 3.4, sz: 1.55, ry: 0, rz: 0, col: bc, mat: MAT_TOON, bevel: true });
+                this.visuals.push({ x, y: archY - 4.2, z: cz + s * 3.1, sx: 0.18, sy: 0.22, sz: 1.72, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
               }
             }
             ribIdx++;
@@ -4016,12 +4367,28 @@
           }
         }
       } else if (this.stageIndex === 3) {
-        // STAGE 3 (ABANDONED / FLOODED DEAD MALL): Shallow reflective water puddles across Grand Court & concourses!
+        // STAGE 3 (ABANDONED / FLOODED DEAD MALL): Organic multi-lobe curved reflective water puddles across Grand Court & concourses!
         const addPuddle = (px, pz, sx, sz, ry = 0) => {
           this.puddles.push({ x: px, z: pz, rx: sx * 0.5, rz: sz * 0.5 });
+          const cR = Math.cos(ry), sR = Math.sin(ry);
+          // Main organic oval water lobe + 2 offset organic side lobes + inner bright skylight sheen lobe (ZERO square boxes!)
           this.glassVisuals.push({
-            x: px, y: 0.044, z: pz, sx, sy: 0.032, sz, ry, rz: 0,
-            col: [0.16, 0.58, 0.62], mat: MAT_GLASS - 0.36
+            x: px, y: 0.042, z: pz, sx: sx * 0.96, sy: 0.022, sz: sz * 0.88, ry, rz: 0,
+            col: [0.16, 0.58, 0.62], mat: MAT_GLASS - 0.36, shape: 'cylinder'
+          });
+          this.glassVisuals.push({
+            x: px + cR * (sx * 0.24) - sR * (sz * 0.14), y: 0.044, z: pz + sR * (sx * 0.24) + cR * (sz * 0.14),
+            sx: sx * 0.62, sy: 0.020, sz: sz * 0.66, ry: ry + 0.55, rz: 0,
+            col: [0.15, 0.55, 0.60], mat: MAT_GLASS - 0.32, shape: 'cylinder'
+          });
+          this.glassVisuals.push({
+            x: px - cR * (sx * 0.22) + sR * (sz * 0.18), y: 0.045, z: pz - sR * (sx * 0.22) - cR * (sz * 0.18),
+            sx: sx * 0.54, sy: 0.018, sz: sz * 0.58, ry: ry - 0.62, rz: 0,
+            col: [0.18, 0.62, 0.66], mat: MAT_GLASS - 0.28, shape: 'cylinder'
+          });
+          this.glassVisuals.push({
+            x: px, y: 0.047, z: pz, sx: sx * 0.52, sy: 0.014, sz: sz * 0.48, ry: ry + 0.25, rz: 0,
+            col: [0.46, 0.82, 0.88], mat: MAT_GLASS - 0.20, shape: 'cylinder'
           });
         };
         addPuddle(-12, 10, 11.5, 8.2, 0.28);
@@ -4154,64 +4521,78 @@
             sx: alongX ? stepRun : (width - 0.50), sy: stepRise * 0.92, sz: alongX ? (width - 0.50) : stepRun,
             ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, escalatorId: id
           });
-          // Chunky beveled terrazzo stone tread cap
+          // Chunky beveled terrazzo stone tread cap (MAT_TERRAZZO!)
           this.visuals.push({
             x: sxP, y: yTop - 0.08, z: szP,
             sx: sLenX, sy: 0.16, sz: sLenZ,
-            ry: 0, rz: 0, col: treadCol, mat: MAT_GLOSSY_TILE, escalatorId: id, bevel: true
+            ry: 0, rz: 0, col: treadCol, mat: MAT_TERRAZZO, escalatorId: id, bevel: true
           });
-          // Subtle brass/steel anti-slip step nosing at front lip of every other step
-          const [nxP, nzP] = worldAt(dStart + si * stepRun + 0.05, 0);
+          // Gleaming brushed-brass anti-slip step nosing + warm recessed UNDER-TREAD LED strip light along every single step!
+          const [nxP, nzP] = worldAt(dStart + si * stepRun + 0.04, 0);
           this.visuals.push({
             x: nxP, y: yTop - 0.01, z: nzP,
             sx: alongX ? 0.10 : (width - 0.60), sy: 0.04, sz: alongX ? (width - 0.60) : 0.10,
-            ry: 0, rz: 0, col: (si % 2 === 0) ? brassTrim : BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id
+            ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, escalatorId: id
           });
+          const [ledX, ledZ] = worldAt(dStart + si * stepRun + 0.01, 0);
+          this.visuals.push({
+            x: ledX, y: yTop - 0.17, z: ledZ,
+            sx: alongX ? 0.09 : (width - 0.84), sy: 0.075, sz: alongX ? (width - 0.84) : 0.09,
+            ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, escalatorId: id
+          });
+          this.beautyStats.stairLedCount++;
         }
-        // Thick brushed-steel & glass balustrades + warm handrail strip lights on BOTH outer edges!
+        // Thick brushed-brass & glass balustrades + warm handrail strip lights on BOTH outer edges!
         for (const s of [-1, 1]) {
           const [bx, bz] = worldAt(dMid, s * sideOff);
           this.visuals.push({ x: bx, y: yMid + 0.12, z: bz, sx: hyp + 0.15, sy: 0.36, sz: 0.34, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id, bevel: true });
           this.glassVisuals.push({ x: bx, y: yMid + 0.58, z: bz, sx: hyp - 0.10, sy: 0.62, sz: 0.09, ry, rz, col: [0.68, 0.88, 0.98], mat: MAT_GLASS - 0.28, escalatorId: id });
-          this.visuals.push({ x: bx, y: yMid + 0.92, z: bz, sx: hyp + 0.12, sy: 0.14, sz: 0.26, ry, rz, col: BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id, bevel: true });
+          this.visuals.push({ x: bx, y: yMid + 0.92, z: bz, sx: hyp + 0.12, sy: 0.14, sz: 0.26, ry, rz, col: BRUSHED_BRASS, mat: MAT_METAL, escalatorId: id, bevel: true });
           this.visuals.push({ x: bx, y: yMid + 0.84, z: bz, sx: hyp - 0.10, sy: 0.08, sz: 0.30, ry, rz, col: accent || warmHandrail, mat: MAT_UNLIT, escalatorId: id });
+          // Brass-capped cylindrical newel posts at bottom & top of each flight!
+          for (const [nd, ny] of [[dStart + 0.12, yStart], [dStart + flightLen - 0.12, yEnd]]) {
+            const [npx, npz] = worldAt(nd, s * sideOff);
+            this.visuals.push({ x: npx, y: ny + 0.54, z: npz, sx: 0.30, sy: 1.08, sz: 0.30, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, shape: 'cylinder', escalatorId: id });
+            this.visuals.push({ x: npx, y: ny + 1.12, z: npz, sx: 0.38, sy: 0.34, sz: 0.38, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'sphere', escalatorId: id });
+          }
         }
       };
 
       buildFlight(0, 0, midY);
       buildFlight(flightLen + landLen, midY, FLOOR2_Y);
 
-      // Spacious Flat Mid-Level Landing Platform (y = 7.25u, ~6.5u deep x 13.0u wide) with brass trim, balustrades & glowing cove!
+      // Spacious Flat Mid-Level Landing Platform (y = 7.25u, ~6.5u deep x 13.0u wide) with polished terrazzo deck, brass trim, balustrades & glowing cove!
       const landMidD = flightLen + landLen * 0.5;
       const [lx, lz] = worldAt(landMidD, 0);
       const lSX = alongX ? landLen : width;
       const lSZ = alongX ? width : landLen;
-      // Chunky beveled terrazzo landing deck + brass/steel perimeter fascia + under-lip LED strip
-      this.visuals.push({ x: lx, y: midY - 0.34, z: lz, sx: lSX + 0.20, sy: 0.68, sz: lSZ + 0.10, ry: 0, rz: 0, col: treadCol, mat: MAT_GLOSSY_TILE, escalatorId: id, bevel: true });
-      this.visuals.push({ x: lx, y: midY - 0.28, z: lz, sx: lSX + 0.26, sy: 0.22, sz: lSZ + 0.18, ry: 0, rz: 0, col: brassTrim, mat: MAT_METAL, escalatorId: id, bevel: true });
-      this.visuals.push({ x: lx, y: midY - 0.66, z: lz, sx: lSX - 0.30, sy: 0.14, sz: lSZ - 0.30, ry: 0, rz: 0, col: warmHandrail, mat: MAT_UNLIT, escalatorId: id });
+      // Chunky beveled terrazzo landing deck + brushed-brass perimeter fascia + under-lip LED strip
+      this.visuals.push({ x: lx, y: midY - 0.34, z: lz, sx: lSX + 0.20, sy: 0.68, sz: lSZ + 0.10, ry: 0, rz: 0, col: treadCol, mat: MAT_TERRAZZO, escalatorId: id, bevel: true });
+      this.visuals.push({ x: lx, y: midY - 0.28, z: lz, sx: lSX + 0.26, sy: 0.22, sz: lSZ + 0.18, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, escalatorId: id, bevel: true });
+      this.visuals.push({ x: lx, y: midY - 0.66, z: lz, sx: lSX - 0.30, sy: 0.14, sz: lSZ - 0.30, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, escalatorId: id });
       // Decorative center terrazzo accent band across landing
       this.visuals.push({
         x: lx, y: midY + 0.012, z: lz,
         sx: alongX ? (landLen * 0.42) : (width - 1.2), sy: 0.022, sz: alongX ? (width - 1.2) : (landLen * 0.42),
-        ry: 0, rz: 0, col: [0.64, 0.74, 0.80], mat: MAT_GLOSSY_TILE, escalatorId: id
+        ry: 0, rz: 0, col: [0.58, 0.70, 0.78], mat: MAT_TERRAZZO, escalatorId: id
       });
-      // Outer landing balustrades + decorative corner stone planters (tucked neatly against outer edges, leaving 10.5u center wide open!)
+      // Outer landing balustrades + decorative curved stone planters (tucked neatly against outer edges, leaving 10.5u center wide open!)
       for (const s of [-1, 1]) {
         const [bx, bz] = worldAt(landMidD, s * sideOff);
         this.visuals.push({ x: bx, y: midY + 0.14, z: bz, sx: alongX ? landLen : 0.34, sy: 0.28, sz: alongX ? 0.34 : landLen, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, escalatorId: id, bevel: true });
         this.glassVisuals.push({ x: bx, y: midY + 0.56, z: bz, sx: alongX ? (landLen - 0.2) : 0.09, sy: 0.64, sz: alongX ? 0.09 : (landLen - 0.2), ry: 0, rz: 0, col: [0.68, 0.88, 0.98], mat: MAT_GLASS - 0.28, escalatorId: id });
-        this.visuals.push({ x: bx, y: midY + 0.92, z: bz, sx: alongX ? (landLen + 0.16) : 0.26, sy: 0.14, sz: alongX ? 0.26 : (landLen + 0.16), ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id, bevel: true });
+        this.visuals.push({ x: bx, y: midY + 0.92, z: bz, sx: alongX ? (landLen + 0.16) : 0.26, sy: 0.14, sz: alongX ? 0.26 : (landLen + 0.16), ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, escalatorId: id, bevel: true });
         this.visuals.push({ x: bx, y: midY + 0.84, z: bz, sx: alongX ? (landLen - 0.1) : 0.30, sy: 0.08, sz: alongX ? 0.30 : (landLen - 0.1), ry: 0, rz: 0, col: accent || warmHandrail, mat: MAT_UNLIT, escalatorId: id });
-        // Newel posts + low ornamental stone accent planter tucked inside outer landing edge
+        // Curved terrazzo accent planter + rounded ficus tucked inside outer landing edge
         const [px, pz] = worldAt(landMidD, s * (sideOff - 0.78));
-        this.visuals.push({ x: px, y: midY + 0.38, z: pz, sx: 1.05, sy: 0.76, sz: 1.05, ry: 0, rz: 0, col: [0.88, 0.86, 0.82], mat: MAT_ARCH_WALL, escalatorId: id, bevel: true });
-        this.visuals.push({ x: px, y: midY + 0.92, z: pz, sx: 0.82, sy: 0.44, sz: 0.82, ry: 0.785, rz: 0, col: [0.22, 0.62, 0.30], mat: MAT_TOON, escalatorId: id, bevel: true });
+        this.visuals.push({ x: px, y: midY + 0.38, z: pz, sx: 1.08, sy: 0.76, sz: 1.08, ry: 0, rz: 0, col: [0.88, 0.86, 0.82], mat: MAT_TERRAZZO, shape: 'cylinder', escalatorId: id });
+        this.visuals.push({ x: px, y: midY + 0.98, z: pz, sx: 1.04, sy: 0.68, sz: 1.04, ry: 0.785, rz: 0, col: [0.22, 0.62, 0.30], mat: MAT_TOON, shape: 'sphere', escalatorId: id });
       }
-      // Structural steel support columns beneath the mid-level landing down to Floor 1
+      // Structural steel support columns w/ brass collar rings beneath the mid-level landing down to Floor 1
       for (const s of [-1, 1]) {
         const [cxP, czP] = worldAt(landMidD, s * (sideOff - 0.25));
-        this.visuals.push({ x: cxP, y: midY * 0.5 - 0.15, z: czP, sx: 0.64, sy: midY - 0.3, sz: 0.64, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, escalatorId: id, bevel: true });
+        this.visuals.push({ x: cxP, y: midY * 0.5 - 0.15, z: czP, sx: 0.64, sy: midY - 0.3, sz: 0.64, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, shape: 'cylinder', escalatorId: id });
+        this.visuals.push({ x: cxP, y: 0.24, z: czP, sx: 0.86, sy: 0.48, sz: 0.86, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', escalatorId: id });
       }
 
       if (dir === 'z+') {
@@ -5068,14 +5449,17 @@
         addStoreWall(winU1, u1, vFront, vFront + t, 0, h, wallCol, 'front', true);
         addCutawayVisual(midU, vFront + t * 0.5, (glassTop + h) * 0.5, span, h - glassTop, t, wallCol, MAT_ARCH_WALL, 'front', true);
 
-        // Slim brushed-aluminum perimeter frame & mullions (visual only so shattered window is 100% walkable!)
-        addCutawayVisual(winMidU, vFront + 0.24, 0.09, winSpan, 0.18, 0.28, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
-        addCutawayVisual(winMidU, vFront + 0.24, glassTop - 0.10, winSpan, 0.20, 0.30, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
-        addCutawayVisual(winU0 + 0.08, vFront + 0.24, glassTop * 0.5, 0.16, glassTop, 0.26, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
-        addCutawayVisual(winU1 - 0.08, vFront + 0.24, glassTop * 0.5, 0.16, glassTop, 0.26, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
+        // Commercial dark-bronze perimeter frame & mullions + recessed illuminated showcase ceiling spotlight (visual only so shattered window is 100% walkable!)
+        addCutawayVisual(winMidU, vFront + 0.24, 0.09, winSpan, 0.18, 0.30, DARK_BRONZE, MAT_METAL, 'mullion', true);
+        addCutawayVisual(winMidU, vFront + 0.24, glassTop - 0.10, winSpan, 0.22, 0.34, DARK_BRONZE, MAT_METAL, 'mullion', true);
+        addCutawayVisual(winU0 + 0.08, vFront + 0.24, glassTop * 0.5, 0.18, glassTop, 0.28, DARK_BRONZE, MAT_METAL, 'mullion', true);
+        addCutawayVisual(winU1 - 0.08, vFront + 0.24, glassTop * 0.5, 0.18, glassTop, 0.28, DARK_BRONZE, MAT_METAL, 'mullion', true);
         if (winSpan >= 5.4) {
-          addCutawayVisual(winMidU, vFront + 0.24, glassTop * 0.5, 0.12, glassTop, 0.20, BRUSHED_STEEL, MAT_METAL, 'mullion', true);
+          addCutawayVisual(winMidU, vFront + 0.24, glassTop * 0.5, 0.14, glassTop, 0.22, DARK_BRONZE, MAT_METAL, 'mullion', true);
         }
+        // Recessed illuminated showcase window ceiling soffit & spotlight strip illuminating the display plinth right behind the glass!
+        addCutawayVisual(winMidU, vFront + 1.05, glassTop - 0.08, winSpan - 0.24, 0.18, 1.45, GRANITE_BASE, MAT_METAL, 'mullion', true);
+        addCutawayVisual(winMidU, vFront + 1.05, glassTop - 0.20, Math.max(0.8, winSpan - 1.1), 0.10, 0.36, GLOBE_WARM_COL, MAT_UNLIT, 'mullion', true);
 
         // Collidable plate-glass barrier (solid to players & zombies until player breaks it!)
         const [wx0, wx1, wz0, wz1] = localBounds(winU0, winU1, vFront + 0.04, vFront + 0.48);
@@ -5310,25 +5694,33 @@
         }
       }
 
-      // === CHUNKY LAYERED STOREFRONT FACADE: Molded Pilasters, Recessed Illuminated Soffits & Ribbed Dimensional Awnings! ===
+      // === CHUNKY LAYERED STOREFRONT FACADE: Molded Pilasters, Multi-Tiered Cornice Trim, Recessed Illuminated Soffits & Potted Entry Ferns! ===
       const sideU = Math.max(3.6, inHS - 0.62);
       const wallMidV = Math.min(depthLen * 0.48, shape === 'l_shape' ? depthLen * 0.34 : depthLen * 0.50);
       const wallRun = Math.min(7.6, Math.max(3.6, (shape === 'l_shape' ? depthLen * 0.55 : depthLen) - 6.2));
-      // Thick Molded Pilasters framing both sides of every storefront (granite plinth + fluted stone shaft + brushed-steel capital crown!)
+      // Thick Molded Pilasters framing both sides of every storefront (terrazzo plinth + fluted stone shaft + brushed-brass capital crown!)
       for (const pSign of [-1, 1]) {
         const pu = pSign * (hs - 0.16);
-        addCutawayVisual(pu, -0.30, 0.36, 0.88, 0.72, 0.84, GRANITE_BASE, MAT_METAL, 'front', true);
+        addCutawayVisual(pu, -0.30, 0.36, 0.90, 0.72, 0.86, [0.22, 0.25, 0.30], MAT_TERRAZZO, 'front', true);
         addCutawayVisual(pu, -0.26, h * 0.5, 0.70, h - 0.4, 0.68, [0.91, 0.88, 0.83], MAT_ARCH_WALL, 'front', true);
-        addCutawayVisual(pu, -0.34, h - 0.32, 0.96, 0.56, 0.90, BRUSHED_STEEL, MAT_METAL, 'front', true);
+        addCutawayVisual(pu, -0.34, h - 0.32, 0.98, 0.56, 0.92, BRUSHED_BRASS, MAT_METAL, 'front', true);
+        // Decorative potted fern tucked neatly beside each store pilaster (strictly visual, clear of doorway!)
+        if (!isGated) {
+          const [fx, fz] = localToWorld(pSign * Math.min(hs - 0.8, doorW * 0.5 + 0.65), -0.68);
+          this.addPottedFern(fx, 0, fz, 0.82);
+        }
       }
+      // Dimensional multi-tiered cornice molding + brass fascia accent strip crowning storefront facade!
+      addCutawayVisual(0, -0.28, h + 1.18, spanLen + 0.28, 0.34, 0.66, [0.92, 0.90, 0.86], MAT_ARCH_WALL, 'awning', true);
+      addCutawayVisual(0, -0.44, h + 1.00, spanLen + 0.14, 0.12, 0.34, BRUSHED_BRASS, MAT_METAL, 'awning', true);
       // Recessed Illuminated Storefront Soffit + Glowing Downlight Strip
-      addCutawayVisual(0, vEntry - 0.14, h - 0.68, spanLen - 0.6, 0.28, 0.56, GRANITE_BASE, MAT_METAL, 'awning', true);
+      addCutawayVisual(0, vEntry - 0.14, h - 0.68, spanLen - 0.6, 0.28, 0.56, DARK_BRONZE, MAT_METAL, 'awning', true);
       addCutawayVisual(0, vEntry - 0.28, h - 0.84, spanLen - 1.4, 0.12, 0.22, fixtureCol, MAT_UNLIT, 'awning', true);
       // Ribbed Dimensional Awning Ribs & Chunky Front Valance Lip
       const awningRibs = Math.max(4, Math.min(9, Math.round(spanLen / 3.0)));
       for (let ri = 0; ri < awningRibs; ri++) {
         const ru = -hs + 1.0 + (ri / Math.max(1, awningRibs - 1)) * (spanLen - 2.0);
-        addCutawayVisual(ru, -0.58, h - 0.32, 0.16, 0.38, 1.08, ri % 2 === 0 ? [0.96, 0.94, 0.90] : GRANITE_BASE, MAT_METAL, 'awning', true);
+        addCutawayVisual(ru, -0.58, h - 0.32, 0.16, 0.38, 1.08, ri % 2 === 0 ? [0.96, 0.94, 0.90] : DARK_BRONZE, MAT_METAL, 'awning', true);
       }
       addCutawayVisual(0, -1.04, h - 0.44, spanLen - 0.5, 0.24, 0.18, awningCol, MAT_TOON, 'awning', true);
       // Upper architectural bulkhead fascia sealing flush from store marquee (y=h) up to 2F balcony soffit (y=FLOOR2_Y)!
@@ -5336,10 +5728,10 @@
       addCutawayVisual(0, 0.22, h + upperBulkH * 0.5, spanLen + 0.35, upperBulkH, 0.72, wallCol, MAT_ARCH_WALL, 'front', true);
 
       if (archetype === 'bookstore') {
-        // Walnut wainscoting + tall multi-tier filled bookshelves w/ colorful book rows + rolling wooden ladder + KayKit cabinets!
+        // Rich architectural walnut wainscoting (MAT_WOOD_PLANK) + tall multi-tier filled bookshelves w/ colorful book rows + rolling wooden ladder + KayKit cabinets!
         for (const side of [-1, 1]) {
-          propBox(side * (inHS - 0.08), wallMidV, 0.65, 0.14, 1.30, wallRun + 1.2, [0.34, 0.20, 0.11], MAT_WARM_TILE);
-          propBox(side * sideU, wallMidV, 1.48, 0.72, 2.92, wallRun, [0.38, 0.22, 0.12], MAT_WARM_TILE);
+          propBox(side * (inHS - 0.08), wallMidV, 0.65, 0.14, 1.30, wallRun + 1.2, [0.38, 0.23, 0.13], MAT_WOOD_PLANK);
+          propBox(side * sideU, wallMidV, 1.48, 0.72, 2.92, wallRun, [0.42, 0.25, 0.14], MAT_WOOD_PLANK);
           for (let ti = 0; ti < 4; ti++) {
             const ty = 0.55 + ti * 0.62;
             const segs = 4;
@@ -5696,7 +6088,7 @@
 
       this.walkableZones.push({ minX, maxX, minZ, maxZ });
       this.visuals.push({ x: midX, y: -0.5, z: midZ, sx: storeW + 0.4, sy: 1.0, sz: storeD + 0.4, ry: 0, rz: 0, col: [0.95, 0.96, 0.97], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: midX, y: 0.015, z: midZ, sx: storeW - 0.5, sy: 0.03, sz: storeD - 0.5, ry: 0, rz: 0, col: [0.80, 0.82, 0.86], mat: MAT_GLOSSY_TILE });
+      this.visuals.push({ x: midX, y: 0.015, z: midZ, sx: storeW - 0.5, sy: 0.03, sz: storeD - 0.5, ry: 0, rz: 0, col: [0.76, 0.80, 0.85], mat: MAT_TERRAZZO });
 
       addNookWall(-hs, -hs + t, 0, depthLen, 'side');
       addNookWall(hs - t, hs, 0, depthLen, 'side');
@@ -5705,6 +6097,7 @@
       this.addVoidBackCap((bx0 + bx1) * 0.5, h * 0.5, (bz0 + bz1) * 0.5, (bx1 - bx0) + 0.2, h + 0.8, (bz1 - bz0) + 0.2);
       propUV(0, 0.1, h - 0.25, spanLen - 0.2, 0.52, 0.55, GRANITE_BASE, MAT_METAL, true);
       propUV(0, -0.15, h + 0.22, spanLen - 1.6, 0.42, 0.22, [0.98, 0.68, 0.18], MAT_UNLIT, true);
+      propUV(0, depthLen * 0.45, h - 0.55, spanLen - 2.0, 0.14, 0.55, GLOBE_WARM_COL, MAT_UNLIT, true);
 
       const vmCols = [
         { body: [0.88, 0.16, 0.20], glow: [1.00, 0.88, 0.82] },
@@ -5719,7 +6112,12 @@
         propUV(vu - 0.15, backV - 0.64, 1.56, 1.18, 1.48, 0.08, vm.glow, MAT_UNLIT);
         propUV(vu + 0.58, backV - 0.64, 1.35, 0.28, 0.64, 0.10, GRANITE_BASE, MAT_METAL);
         propUV(vu, backV - 0.64, 0.42, 1.25, 0.42, 0.10, [0.10, 0.12, 0.15], MAT_METAL);
+        const [gx, gz] = toW(vu - 0.15, backV - 0.70);
+        this.glassVisuals.push({ x: gx, y: 1.56, z: gz, sx: frontAlongZ ? 0.06 : 1.20, sy: 1.50, sz: frontAlongZ ? 1.20 : 0.06, ry: 0, rz: 0, col: [0.70, 0.92, 1.0], mat: MAT_GLASS - 0.24 });
       });
+      // Mount an ATM & red fire-alarm pull box neatly on the side wall of every vending alcove!
+      const [atmX, atmZ] = toW(-hs + t + 0.08, depthLen * 0.46);
+      this.addWallAtmAndAlarm(atmX, atmZ, latX, latZ);
 
       this.storeOccluders.push({ storeId: nookId, minX, maxX, minZ, maxZ, isSmall: true, pieces: occlPieces });
       this.vendingNooks.push({ id: nookId, name: 'VENDING NOOK', minX, maxX, minZ, maxZ, doorX, doorZ });
@@ -6241,30 +6639,32 @@
       // Register exact circular floor zone (radial stalls & boutiques register their own exact OBB walkable zones below!)
       this.walkableZones.push({ isCircle: true, cx, cz, r: R - 0.15 });
 
-      // 1) Circular Recessed Glossy Floor Disc + Terrazzo Compass Medallion + Decorative Outer Inlay Ring!
+      // 1) Circular Recessed Glossy Floor Disc + Polished Terrazzo Compass Medallion + Decorative Outer Inlay Ring!
       const floorCol = isFoodCourt ? [0.95, 0.92, 0.86] : [0.95, 0.96, 0.98];
       const ringCol  = isFoodCourt ? [0.80, 0.54, 0.34] : [0.56, 0.72, 0.82];
       const medCol   = isFoodCourt ? [0.92, 0.82, 0.62] : [0.90, 0.82, 0.58];
       for (let i = 0; i < 8; i++) {
         const a = (i / 8) * Math.PI;
-        this.visuals.push({ x: cx, y: -0.5, z: cz, sx: R * 2.04, sy: 1.0, sz: chordLen * 1.18, ry: a, rz: 0, col: [0.95, 0.96, 0.97], mat: MAT_GLOSSY_TILE });
-        this.visuals.push({ x: cx, y: 0.011, z: cz, sx: R * 2.02, sy: 0.022, sz: chordLen * 1.15, ry: a, rz: 0, col: floorCol, mat: MAT_GLOSSY_TILE });
-        this.visuals.push({ x: cx, y: 0.021, z: cz, sx: R * 1.24, sy: 0.022, sz: chordLen * 0.68, ry: a, rz: 0, col: medCol, mat: MAT_GLOSSY_TILE });
+        this.visuals.push({ x: cx, y: -0.5, z: cz, sx: R * 2.04, sy: 1.0, sz: chordLen * 1.18, ry: a, rz: 0, col: floorCol, mat: MAT_GLOSSY_TILE });
       }
-      // 8-point terrazzo & brass compass star medallion centered in rotunda
+      // Circular Terrazzo Rotunda Medallion & Brass Ring Inlay (strictly bounded spokes + clean Y separation!)
+      this.visuals.push({ x: cx, y: 0.015, z: cz, sx: R * 1.32, sy: 0.010, sz: R * 1.32, ry: 0, rz: 0, col: ringCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+      this.visuals.push({ x: cx, y: 0.021, z: cz, sx: R * 1.24, sy: 0.010, sz: R * 1.24, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+      this.visuals.push({ x: cx, y: 0.027, z: cz, sx: R * 1.18, sy: 0.010, sz: R * 1.18, ry: 0, rz: 0, col: medCol, mat: MAT_TERRAZZO, shape: 'cylinder' });
+      // 8-point terrazzo & brass compass star medallion strictly inside the R*1.18 medallion ring!
       for (let ci = 0; ci < 4; ci++) {
         const ca = ci * (Math.PI * 0.25);
-        this.visuals.push({ x: cx, y: 0.028, z: cz, sx: ci % 2 === 0 ? (R * 1.38) : (R * 1.12), sy: 0.020, sz: ci % 2 === 0 ? 1.35 : 0.90, ry: ca, rz: 0, col: ci % 2 === 0 ? ringCol : [0.88, 0.76, 0.36], mat: MAT_GLOSSY_TILE });
+        this.visuals.push({ x: cx, y: 0.033 + (ci % 2) * 0.003, z: cz, sx: ci % 2 === 0 ? (R * 1.14) : (R * 1.00), sy: 0.010, sz: ci % 2 === 0 ? 1.25 : 0.85, ry: ca, rz: 0, col: ci % 2 === 0 ? ringCol : [0.88, 0.76, 0.36], mat: MAT_TERRAZZO });
       }
-      // Circular outer inlaid accent ring + overhead circular skylight/cove ring
+      // Circular outer inlaid terrazzo ring + overhead circular skylight/cove ring
       for (let k = 0; k < facets; k++) {
         const am = (k + 0.5) * step;
         const ox = Math.cos(am), oz = Math.sin(am);
         const ry = -am;
         const grp = `${id}_f2_${k >> 1}`;
         this.visuals.push({
-          x: cx + ox * (R - 1.8), y: 0.026, z: cz + oz * (R - 1.8),
-          sx: 1.05, sy: 0.022, sz: chordLen * 0.96, ry, rz: 0, col: ringCol, mat: MAT_GLOSSY_TILE
+          x: cx + ox * (R - 1.8), y: 0.018, z: cz + oz * (R - 1.8),
+          sx: 1.05, sy: 0.010, sz: chordLen * 0.96, ry, rz: 0, col: ringCol, mat: MAT_TERRAZZO
         });
         const skyR = R - 4.4;
         const skyChord = 2 * skyR * Math.sin(step * 0.5) + 0.45;
@@ -6274,16 +6674,19 @@
         });
         this.visuals.push({
           x: cx + ox * (skyR - 0.34), y: FLOOR2_Y + 7.36, z: cz + oz * (skyR - 0.34),
-          sx: 0.24, sy: 0.18, sz: skyChord - 0.2, ry, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: grp
+          sx: 0.24, sy: 0.18, sz: skyChord - 0.2, ry, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, floor2OcclGroup: grp
         });
       }
       for (let s = 0; s < 4; s++) {
+        this.beautyStats.skylightArchCount++;
         this.visuals.push({
           x: cx, y: FLOOR2_Y + 7.92, z: cz,
           sx: (R - 3.8) * 2, sy: 0.28, sz: 0.46, ry: (s / 4) * Math.PI, rz: 0,
           col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: `${id}_f2_0`
         });
       }
+      // Grand multi-globe brass chandelier suspended high in the center of the Circular Rotunda skylight dome!
+      this.addGlobeChandelier(cx, FLOOR2_Y + 7.8, 5.8, cz, 0.78, null, true);
 
       const openAngles = {
         east: 0, north: Math.PI * 0.5, west: Math.PI, south: -Math.PI * 0.5
@@ -6307,19 +6710,16 @@
         id: `${id}_ring2f`, kind: 'rotunda_ring',
         cx, cz, radius: R, ringW, minX: cx - R, maxX: cx + R, minZ: cz - R, maxZ: cz + R
       });
-      // Populate widened 12.5u 2F circular rotunda balcony with benches & potted palms on closed facets!
+      // Populate widened 12.5u 2F circular rotunda balcony with smooth sculpted potted palms & café seating on closed facets!
       for (let pk = 0; pk < facets; pk += 4) {
         const amP = (pk + 0.5) * step;
         if (isOpening(amP, 0.85)) continue;
         const oxP = Math.cos(amP), ozP = Math.sin(amP);
         const pxP = cx + oxP * (R - 2.6), pzP = cz + ozP * (R - 2.6);
         const grpP = `${id}_f2_${pk >> 1}`;
-        this.visuals.push({ x: pxP, y: FLOOR2_Y + 0.40, z: pzP, sx: 1.55, sy: 0.80, sz: 1.55, ry: -amP, rz: 0, col: [0.86, 0.84, 0.80], mat: MAT_ARCH_WALL, floor2OcclGroup: grpP, bevel: true });
-        this.visuals.push({ x: pxP, y: FLOOR2_Y + 1.85, z: pzP, sx: 0.28, sy: 2.1, sz: 0.28, ry: 0.2, rz: 0, col: [0.48, 0.32, 0.18], mat: MAT_TOON, floor2OcclGroup: grpP, bevel: true });
-        for (let fi = 0; fi < 5; fi++) {
-          const fa = (fi / 5) * Math.PI * 2 + amP;
-          this.visuals.push({ x: pxP + Math.cos(fa) * 0.90, y: FLOOR2_Y + 2.95, z: pzP + Math.sin(fa) * 0.90, sx: 1.65, sy: 0.11, sz: 0.44, ry: -fa, rz: -0.25, col: [0.22, 0.62, 0.30], mat: MAT_TOON, floor2OcclGroup: grpP, bevel: true });
-        }
+        this.visuals.push({ x: pxP, y: FLOOR2_Y + 0.40, z: pzP, sx: 1.65, sy: 0.80, sz: 1.65, ry: 0, rz: 0, col: [0.86, 0.84, 0.80], mat: MAT_TERRAZZO, shape: 'cylinder', floor2OcclGroup: grpP });
+        this.addSculptedPalm(pxP, FLOOR2_Y + 0.80, pzP, 2.55, [0.18, 0.56, 0.26], [0.28, 0.68, 0.34], grpP);
+        this.beautyStats.planterCount++;
       }
 
       for (let k = 0; k < facets; k++) {
@@ -6335,14 +6735,18 @@
           sx: ringW + 0.50, sy: 0.62, sz: ringChord, ry, rz: 0,
           col: [0.93, 0.95, 0.97], mat: MAT_GLOSSY_TILE, floor2OcclGroup: grp
         });
+        if (k % 2 === 0) {
+          this.visuals.push({ x: dxDeck, y: FLOOR2_Y - 0.65, z: dzDeck, sx: 1.05, sy: 0.08, sz: 1.05, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grp });
+          this.visuals.push({ x: dxDeck, y: FLOOR2_Y - 0.68, z: dzDeck, sx: 0.78, sy: 0.06, sz: 0.78, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'cylinder', floor2OcclGroup: grp });
+        }
         const ix = cx + ox * innerR, iz = cz + oz * innerR;
         this.visuals.push({
           x: ix, y: FLOOR2_Y - 0.24, z: iz,
-          sx: 0.22, sy: 0.34, sz: innerChord, ry, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp
+          sx: 0.22, sy: 0.34, sz: innerChord, ry, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp
         });
         this.visuals.push({
           x: cx + ox * (innerR - 0.08), y: FLOOR2_Y - 0.50, z: cz + oz * (innerR - 0.08),
-          sx: 0.20, sy: 0.16, sz: innerChord - 0.3, ry, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: grp
+          sx: 0.20, sy: 0.16, sz: innerChord - 0.3, ry, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, floor2OcclGroup: grp
         });
         const ocPad = ringChord * 0.55;
         this.floor2Occluders.push({
@@ -6352,10 +6756,10 @@
           minY: FLOOR2_Y - 0.70, maxY: FLOOR2_Y + 4.4
         });
 
-        // Inner Open-Well Hoppable 0.92u GLASS Balcony Railing
+        // Inner Open-Well Hoppable 0.92u GLASS Balcony Railing w/ Brushed-Brass Handrail
         this.visuals.push({ x: ix, y: FLOOR2_Y + 0.08, z: iz, sx: 0.24, sy: 0.16, sz: innerChord, ry, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, floor2OcclGroup: grp });
-        this.visuals.push({ x: ix, y: FLOOR2_Y + 0.89, z: iz, sx: 0.16, sy: 0.10, sz: innerChord, ry, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp });
-        this.visuals.push({ x: ix + lx * (innerChord * 0.44), y: FLOOR2_Y + 0.48, z: iz + lz * (innerChord * 0.44), sx: 0.12, sy: 0.78, sz: 0.12, ry, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp });
+        this.visuals.push({ x: ix, y: FLOOR2_Y + 0.89, z: iz, sx: 0.16, sy: 0.11, sz: innerChord, ry, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp });
+        this.visuals.push({ x: ix + lx * (innerChord * 0.44), y: FLOOR2_Y + 0.48, z: iz + lz * (innerChord * 0.44), sx: 0.13, sy: 0.78, sz: 0.13, ry, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grp });
         this.glassVisuals.push({ x: ix, y: FLOOR2_Y + 0.50, z: iz, sx: 0.07, sy: 0.68, sz: innerChord - 0.14, ry, rz: 0, col: [0.64, 0.85, 0.96], mat: MAT_GLASS - 0.30, floor2OcclGroup: grp });
         for (const frac of [-0.26, 0.26]) {
           const rx = ix + lx * (innerChord * frac);
@@ -6765,12 +7169,15 @@
             x: midX, y: FLOOR2_Y - 0.32, z: midZ,
             sx, sy: 0.62, sz, ry: 0, rz: 0, col: mezCol, mat: MAT_GLOSSY_TILE, floor2OcclGroup: grp
           });
-          // Decorative terrazzo runner strip down the center of each widened 13.0u 2F balcony!
+          // Decorative polished terrazzo runner strip down the center of each widened 13.0u 2F balcony!
           this.visuals.push({
             x: midX, y: FLOOR2_Y + 0.012, z: midZ,
             sx: axis === 'x' ? sx : 2.6, sy: 0.020, sz: axis === 'x' ? 2.6 : sz,
-            ry: 0, rz: 0, col: [0.82, 0.86, 0.90], mat: MAT_GLOSSY_TILE, floor2OcclGroup: grp
+            ry: 0, rz: 0, col: [0.74, 0.80, 0.86], mat: MAT_TERRAZZO, floor2OcclGroup: grp
           });
+          // Warm recessed 2F balcony soffit downlight casting cozy glow onto Floor 1 concourse underneath!
+          this.visuals.push({ x: midX, y: FLOOR2_Y - 0.65, z: midZ, sx: 1.15, sy: 0.08, sz: 1.15, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grp });
+          this.visuals.push({ x: midX, y: FLOOR2_Y - 0.68, z: midZ, sx: 0.84, sy: 0.06, sz: 0.84, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, shape: 'cylinder', floor2OcclGroup: grp });
           this.floor2Occluders.push({
             group: grp, minX: cMinX, maxX: cMaxX, minZ: cMinZ, maxZ: cMaxZ,
             minY: FLOOR2_Y - 0.70, maxY: FLOOR2_Y + wall2H + 0.1
@@ -6780,39 +7187,42 @@
           const outerEdge = innerSideSign > 0 ? latMin : latMax;
           const outerDecorLat = outerEdge + innerSideSign * 2.15; // Tucked neatly near outer wall, leaving > 8.5u wide open walkway!
           if (axis === 'x') {
-            this.visuals.push({ x: midX, y: FLOOR2_Y - 0.24, z: innerEdge, sx, sy: 0.36, sz: 0.24, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
-            this.visuals.push({ x: midX, y: FLOOR2_Y - 0.50, z: innerEdge + innerSideSign * 0.06, sx: sx - 0.4, sy: 0.16, sz: 0.18, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: grp });
+            this.visuals.push({ x: midX, y: FLOOR2_Y - 0.24, z: innerEdge, sx, sy: 0.36, sz: 0.24, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
+            this.visuals.push({ x: midX, y: FLOOR2_Y - 0.50, z: innerEdge + innerSideSign * 0.06, sx: sx - 0.4, sy: 0.16, sz: 0.18, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, floor2OcclGroup: grp });
             this.addGlassRail2F(s0, s1, innerEdge - 0.22, innerEdge + 0.22, grp);
             const wZ0 = outerEdge - 0.32, wZ1 = outerEdge + 0.32;
             this.walls.push({ minX: s0, maxX: s1, minZ: wZ0, maxZ: wZ1, minY: FLOOR2_Y, maxY: FLOOR2_Y + wall2H, col: MALL_WALL_MID, floor: 2 });
             this.visuals.push({ x: midX, y: FLOOR2_Y + wall2H * 0.5, z: outerEdge, sx, sy: wall2H, sz: 0.64, ry: 0, rz: 0, col: MALL_WALL_MID, mat: MAT_ARCH_WALL, floor2OcclGroup: grp });
             this.visuals.push({ x: midX, y: FLOOR2_Y + wall2H * 0.5, z: outerEdge - innerSideSign * 0.46, sx: sx + 0.4, sy: wall2H + 0.6, sz: 0.28, ry: 0, rz: 0, col: this.getBackCapCol(), mat: MAT_ARCH_WALL, floor2OcclGroup: grp });
             this.visuals.push({ x: midX, y: FLOOR2_Y + wall2H - 0.22, z: outerEdge + innerSideSign * 0.36, sx: Math.max(0.4, sx - 0.6), sy: 0.16, sz: 0.20, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: grp });
-            // Populate spacious 13.0u 2F corridor balconies with upper-level mini-boutiques, cushioned benches & potted palms!
+            // Populate spacious 13.0u 2F corridor balconies with mini-boutiques, cozy café seating nooks, hardwood benches & sculpted potted palms!
             if (segSpan >= 14.0) {
               const kCol = f2KioskCols[(walkSeq + ci) % f2KioskCols.length];
-              if ((walkSeq + ci) % 2 === 0) {
-                // Upper-level mini-boutique kiosk tucked cleanly along outer 2F wall
-                this.visuals.push({ x: midX, y: FLOOR2_Y + 0.52, z: outerDecorLat, sx: 4.8, sy: 1.02, sz: 2.2, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
-                this.visuals.push({ x: midX, y: FLOOR2_Y + 1.08, z: outerDecorLat, sx: 5.0, sy: 0.12, sz: 2.35, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
+              const mode2F = (walkSeq + ci) % 3;
+              if (mode2F === 0) {
+                // Upper-level walnut-and-brass mini-boutique kiosk tucked cleanly along outer 2F wall
+                this.visuals.push({ x: midX, y: FLOOR2_Y + 0.52, z: outerDecorLat, sx: 4.8, sy: 1.02, sz: 2.2, ry: 0, rz: 0, col: [0.46, 0.30, 0.18], mat: MAT_WOOD_PLANK, floor2OcclGroup: grp, bevel: true });
+                this.visuals.push({ x: midX, y: FLOOR2_Y + 1.08, z: outerDecorLat, sx: 5.0, sy: 0.12, sz: 2.35, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
                 this.visuals.push({ x: midX, y: FLOOR2_Y + 2.85, z: outerDecorLat, sx: 5.2, sy: 0.42, sz: 2.5, ry: 0, rz: 0, col: kCol, mat: MAT_UNLIT, floor2OcclGroup: grp });
-                this.visuals.push({ x: midX - 2.1, y: FLOOR2_Y + 1.95, z: outerDecorLat, sx: 0.20, sy: 1.85, sz: 0.20, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp });
-                this.visuals.push({ x: midX + 2.1, y: FLOOR2_Y + 1.95, z: outerDecorLat, sx: 0.20, sy: 1.85, sz: 0.20, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp });
+                this.visuals.push({ x: midX - 2.1, y: FLOOR2_Y + 1.95, z: outerDecorLat, sx: 0.18, sy: 1.85, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grp });
+                this.visuals.push({ x: midX + 2.1, y: FLOOR2_Y + 1.95, z: outerDecorLat, sx: 0.18, sy: 1.85, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grp });
+                this.beautyStats.kioskCount++;
+              } else if (mode2F === 1) {
+                // Cozy 2F Mezzanine Café Seating Nook + Potted Fern!
+                this.addCafeSeatingNook(midX - 1.6, FLOOR2_Y, outerDecorLat, 0.1, grp);
+                this.addPottedFern(midX + 2.2, FLOOR2_Y, outerDecorLat, 0.92, grp);
               } else {
-                // Wooden-slat bench + flanking stone potted palm!
-                this.visuals.push({ x: midX - 2.0, y: FLOOR2_Y + 0.34, z: outerDecorLat, sx: 3.4, sy: 0.52, sz: 1.25, ry: 0, rz: 0, col: [0.62, 0.40, 0.22], mat: MAT_WARM_TILE, floor2OcclGroup: grp, bevel: true });
-                this.visuals.push({ x: midX - 2.0, y: FLOOR2_Y + 0.72, z: outerDecorLat, sx: 3.5, sy: 0.20, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
-                this.visuals.push({ x: midX + 2.6, y: FLOOR2_Y + 0.40, z: outerDecorLat, sx: 1.55, sy: 0.80, sz: 1.55, ry: 0.785, rz: 0, col: [0.86, 0.84, 0.80], mat: MAT_ARCH_WALL, floor2OcclGroup: grp, bevel: true });
-                this.visuals.push({ x: midX + 2.6, y: FLOOR2_Y + 1.75, z: outerDecorLat, sx: 0.26, sy: 1.9, sz: 0.26, ry: 0.2, rz: 0, col: [0.48, 0.32, 0.18], mat: MAT_TOON, floor2OcclGroup: grp, bevel: true });
-                for (let fi = 0; fi < 5; fi++) {
-                  const fa = (fi / 5) * Math.PI * 2;
-                  this.visuals.push({ x: midX + 2.6 + Math.cos(fa) * 0.85, y: FLOOR2_Y + 2.80, z: outerDecorLat + Math.sin(fa) * 0.85, sx: 1.55, sy: 0.11, sz: 0.42, ry: -fa, rz: -0.25, col: [0.22, 0.62, 0.30], mat: MAT_TOON, floor2OcclGroup: grp, bevel: true });
-                }
+                // Hardwood-slat bench + smooth sculpted potted palm!
+                this.visuals.push({ x: midX - 2.0, y: FLOOR2_Y + 0.34, z: outerDecorLat, sx: 3.4, sy: 0.52, sz: 1.25, ry: 0, rz: 0, col: [0.60, 0.38, 0.20], mat: MAT_WOOD_PLANK, floor2OcclGroup: grp, bevel: true });
+                this.visuals.push({ x: midX - 2.0, y: FLOOR2_Y + 0.72, z: outerDecorLat, sx: 3.5, sy: 0.20, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
+                this.visuals.push({ x: midX + 2.6, y: FLOOR2_Y + 0.40, z: outerDecorLat, sx: 1.62, sy: 0.80, sz: 1.62, ry: 0, rz: 0, col: [0.86, 0.84, 0.80], mat: MAT_TERRAZZO, shape: 'cylinder', floor2OcclGroup: grp });
+                this.addSculptedPalm(midX + 2.6, FLOOR2_Y + 0.80, outerDecorLat, 2.55, [0.18, 0.56, 0.26], [0.28, 0.68, 0.34], grp);
+                this.beautyStats.planterCount++;
               }
             }
           } else {
-            this.visuals.push({ x: innerEdge, y: FLOOR2_Y - 0.24, z: midZ, sx: 0.24, sy: 0.36, sz, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
-            this.visuals.push({ x: innerEdge + innerSideSign * 0.06, y: FLOOR2_Y - 0.50, z: midZ, sx: 0.18, sy: 0.16, sz: sz - 0.4, ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: grp });
+            this.visuals.push({ x: innerEdge, y: FLOOR2_Y - 0.24, z: midZ, sx: 0.24, sy: 0.36, sz, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
+            this.visuals.push({ x: innerEdge + innerSideSign * 0.06, y: FLOOR2_Y - 0.50, z: midZ, sx: 0.18, sy: 0.16, sz: sz - 0.4, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT, floor2OcclGroup: grp });
             this.addGlassRail2F(innerEdge - 0.22, innerEdge + 0.22, s0, s1, grp);
             const wX0 = outerEdge - 0.32, wX1 = outerEdge + 0.32;
             this.walls.push({ minX: wX0, maxX: wX1, minZ: s0, maxZ: s1, minY: FLOOR2_Y, maxY: FLOOR2_Y + wall2H, col: MALL_WALL_MID, floor: 2 });
@@ -6821,21 +7231,23 @@
             this.visuals.push({ x: outerEdge + innerSideSign * 0.36, y: FLOOR2_Y + wall2H - 0.22, z: midZ, sx: 0.20, sy: 0.16, sz: Math.max(0.4, sz - 0.6), ry: 0, rz: 0, col: CEIL_BRIGHT_COL, mat: MAT_UNLIT, floor2OcclGroup: grp });
             if (segSpan >= 14.0) {
               const kCol = f2KioskCols[(walkSeq + ci) % f2KioskCols.length];
-              if ((walkSeq + ci) % 2 === 0) {
-                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 0.52, z: midZ, sx: 2.2, sy: 1.02, sz: 4.8, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
-                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 1.08, z: midZ, sx: 2.35, sy: 0.12, sz: 5.0, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
+              const mode2F = (walkSeq + ci) % 3;
+              if (mode2F === 0) {
+                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 0.52, z: midZ, sx: 2.2, sy: 1.02, sz: 4.8, ry: 0, rz: 0, col: [0.46, 0.30, 0.18], mat: MAT_WOOD_PLANK, floor2OcclGroup: grp, bevel: true });
+                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 1.08, z: midZ, sx: 2.35, sy: 0.12, sz: 5.0, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
                 this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 2.85, z: midZ, sx: 2.5, sy: 0.42, sz: 5.2, ry: 0, rz: 0, col: kCol, mat: MAT_UNLIT, floor2OcclGroup: grp });
-                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 1.95, z: midZ - 2.1, sx: 0.20, sy: 1.85, sz: 0.20, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp });
-                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 1.95, z: midZ + 2.1, sx: 0.20, sy: 1.85, sz: 0.20, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp });
+                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 1.95, z: midZ - 2.1, sx: 0.18, sy: 1.85, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grp });
+                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 1.95, z: midZ + 2.1, sx: 0.18, sy: 1.85, sz: 0.18, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: grp });
+                this.beautyStats.kioskCount++;
+              } else if (mode2F === 1) {
+                this.addCafeSeatingNook(outerDecorLat, FLOOR2_Y, midZ - 1.6, Math.PI * 0.5 + 0.1, grp);
+                this.addPottedFern(outerDecorLat, FLOOR2_Y, midZ + 2.2, 0.92, grp);
               } else {
-                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 0.34, z: midZ - 2.0, sx: 1.25, sy: 0.52, sz: 3.4, ry: 0, rz: 0, col: [0.62, 0.40, 0.22], mat: MAT_WARM_TILE, floor2OcclGroup: grp, bevel: true });
-                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 0.72, z: midZ - 2.0, sx: 0.18, sy: 0.20, sz: 3.5, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
-                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 0.40, z: midZ + 2.6, sx: 1.55, sy: 0.80, sz: 1.55, ry: 0.785, rz: 0, col: [0.86, 0.84, 0.80], mat: MAT_ARCH_WALL, floor2OcclGroup: grp, bevel: true });
-                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 1.75, z: midZ + 2.6, sx: 0.26, sy: 1.9, sz: 0.26, ry: 0.2, rz: 0, col: [0.48, 0.32, 0.18], mat: MAT_TOON, floor2OcclGroup: grp, bevel: true });
-                for (let fi = 0; fi < 5; fi++) {
-                  const fa = (fi / 5) * Math.PI * 2;
-                  this.visuals.push({ x: outerDecorLat + Math.cos(fa) * 0.85, y: FLOOR2_Y + 2.80, z: midZ + 2.6 + Math.sin(fa) * 0.85, sx: 1.55, sy: 0.11, sz: 0.42, ry: -fa, rz: -0.25, col: [0.22, 0.62, 0.30], mat: MAT_TOON, floor2OcclGroup: grp, bevel: true });
-                }
+                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 0.34, z: midZ - 2.0, sx: 1.25, sy: 0.52, sz: 3.4, ry: 0, rz: 0, col: [0.60, 0.38, 0.20], mat: MAT_WOOD_PLANK, floor2OcclGroup: grp, bevel: true });
+                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 0.72, z: midZ - 2.0, sx: 0.18, sy: 0.20, sz: 3.5, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: grp, bevel: true });
+                this.visuals.push({ x: outerDecorLat, y: FLOOR2_Y + 0.40, z: midZ + 2.6, sx: 1.62, sy: 0.80, sz: 1.62, ry: 0, rz: 0, col: [0.86, 0.84, 0.80], mat: MAT_TERRAZZO, shape: 'cylinder', floor2OcclGroup: grp });
+                this.addSculptedPalm(outerDecorLat, FLOOR2_Y + 0.80, midZ + 2.6, 2.55, [0.18, 0.56, 0.26], [0.28, 0.68, 0.34], grp);
+                this.beautyStats.planterCount++;
               }
             }
           }
@@ -7244,16 +7656,22 @@
       float ndv = clamp(dot(n, viewDir), 0.0, 1.0);
       float shadowVal = sampleShadowPCF(vShadowCoord, n);
 
-      // 2) Reflective Architectural Glass (a <= -1.5: 2F balcony railings, Commercial Glass Doors & Stage 3 Puddles!)
+      // 2) Realistic Architectural Plate Glass (a <= -1.5: Storefront display windows, 2F railings, skylights, 4x 34u entrances & Stage 3 Puddles!)
       if (matCode <= -1.5) {
         float alpha = clamp(-matCode - 2.0, 0.08, 0.92);
-        float fresnel = 0.08 + 0.92 * fastPow3(1.0 - ndv);
+        float fresnel = 0.10 + 0.90 * fastPow3(1.0 - ndv);
         const vec3 glassKey = vec3(0.282, 0.927, 0.242);
         vec3 hVec = normalize(glassKey + viewDir);
         float spec = fastPow32(max(0.0, dot(n, hVec))) * (0.45 + 0.55 * shadowVal);
-        float streak = smoothstep(0.66, 0.97, sin(vWorldPos.x * 0.85 + vWorldPos.z * 0.85 + vWorldPos.y * 1.35) * 0.5 + 0.5) * 0.16;
-        vec3 col = baseCol * 0.95 + mix(vec3(0.96, 0.985, 1.0), uBiomeSky.rgb, step(0.5, biomeMode) * 0.45) * (fresnel * 0.46 + spec * 0.58 + streak);
-        alpha = clamp(alpha + fresnel * 0.22 + spec * 0.18, 0.08, 0.82);
+        // Diagonal sky-reflection specular glint streaks gliding across plate glass!
+        float diagCoord = (vWorldPos.x + vWorldPos.z) * 0.58 + vWorldPos.y * 1.18 + dot(viewDir.xz, vec2(1.4, -1.1));
+        float streakWide = smoothstep(0.76, 0.98, sin(diagCoord * 1.35) * 0.5 + 0.5) * 0.22;
+        float streakFine = smoothstep(0.90, 0.995, sin(diagCoord * 3.10 + 1.2) * 0.5 + 0.5) * 0.30;
+        float edgeRim = smoothstep(0.55, 0.98, 1.0 - ndv);
+        vec3 aquaGlass = mix(baseCol, vec3(0.68, 0.90, 0.97), 0.24);
+        vec3 skyReflCol = mix(vec3(0.95, 0.985, 1.0), uBiomeSky.rgb, step(0.5, biomeMode) * 0.48 + 0.18);
+        vec3 col = aquaGlass * 0.88 + skyReflCol * (fresnel * 0.56 + spec * 0.68 + streakWide + streakFine) + vec3(0.74, 0.95, 1.0) * (edgeRim * 0.16);
+        alpha = clamp(alpha + fresnel * 0.24 + spec * 0.20 + streakFine * 0.18, 0.08, 0.84);
         outColor = vec4(mix(col, fogCol, fog * 0.55), alpha);
         return;
       }
@@ -7293,13 +7711,27 @@
         bayFlicker = 0.96 + 0.04 * sin(shaderTime * 38.0 + floor(vWorldPos.x * 0.08) * 3.1);
       }
       vec3 concourseLight = uBiomeLight.rgb * bayFlicker;
-      vec3 warmStoreLight = mix(vec3(1.02, 0.86, 0.64), uBiomeLight.rgb, biomeMode >= 2.5 ? 0.45 : 0.0);
+      vec3 warmStoreLight = mix(vec3(1.04, 0.86, 0.60), uBiomeLight.rgb, biomeMode >= 2.5 ? 0.45 : 0.0);
       vec3 coolStoreLight = mix(vec3(0.92, 0.98, 1.05), uBiomeLight.rgb, biomeMode >= 1.5 ? 0.50 : 0.0);
       vec3 daylightSun = biomeMode < 0.5 ? vec3(1.10, 1.07, 1.00) : mix(uBiomeSky.rgb * 1.15, vec3(0.95, 0.95, 1.0), 0.25);
       vec3 storeTintTarget = totalStore > 0.001
         ? (warmStoreLight * warmClamped + coolStoreLight * coolClamped) / totalStore
         : concourseLight;
       vec3 localLightCol = mix(mix(concourseLight, storeTintTarget, min(totalStore * 0.95, 1.0)), daylightSun, outsideMask);
+
+      // Warm Architectural Sunlit Skylight Pools projected softly onto concourse tiles beneath Grand Court & corridor skylight bays!
+      float gcWell = (1.0 - smoothstep(18.0, 27.0, abs(vWorldPos.x))) * (1.0 - smoothstep(18.0, 27.0, abs(vWorldPos.z)));
+      float gcBayWave = 0.72 + 0.28 * cos(vWorldPos.z * 0.502);
+      float nsWell = (1.0 - smoothstep(5.5, 11.5, abs(vWorldPos.x))) * smoothstep(24.0, 32.0, abs(vWorldPos.z));
+      float ewWell = (1.0 - smoothstep(5.5, 11.5, abs(vWorldPos.z))) * smoothstep(24.0, 32.0, abs(vWorldPos.x));
+      float hLegWell = (1.0 - smoothstep(5.5, 11.5, abs(abs(vWorldPos.x) - 120.0)));
+      float corrBayZ = 0.52 + 0.48 * cos(vWorldPos.z * 0.2416);
+      float corrBayX = 0.52 + 0.48 * cos(vWorldPos.x * 0.2416);
+      float skylightPool = max(gcWell * gcBayWave, max(max(nsWell * corrBayZ, hLegWell * corrBayZ), ewWell * corrBayX));
+      skylightPool *= (1.0 - outsideMask) * (0.45 + 0.55 * shadowVal);
+      vec3 skyPoolTint = biomeMode < 0.5
+        ? vec3(1.08, 0.99, 0.83)
+        : (biomeMode < 1.5 ? vec3(0.76, 0.82, 1.04) : (biomeMode < 2.5 ? vec3(0.84, 0.96, 0.96) : vec3(1.06, 0.96, 0.62)));
 
       vec3 col = baseCol;
       const vec3 keyDir = vec3(0.321, 0.904, 0.281);
@@ -7331,7 +7763,7 @@
         float rimStrength = n.y > 0.92 ? 0.10 : 0.34;
         col *= mix(1.0 - rimStrength, 1.0, smoothstep(0.08, 0.38, ndv));
       }
-      // 4) Extruded Pillowed Medium-Gloss White Ceramic Mall Floor Tiles (2.0) & Warm Travertine/Wood Store Floors (4.0)
+      // 4) Extruded Pillowed Medium-Gloss White Ceramic Mall Floor Tiles (2.0) & Warm Travertine Store Floors (4.0)
       else if (matCode <= 2.5 || (matCode > 3.5 && matCode <= 4.5)) {
         bool isWarmMat = matCode > 3.5;
         if (n.y > 0.7) {
@@ -7397,12 +7829,15 @@
             tileAlbedo *= mix(vec3(1.0), vec3(0.84, 0.90, 0.87), damp * 0.45 * tileFade);
           }
 
-          float storeLift = 1.0 + warmClamped * 0.12 + coolClamped * 0.13;
-          col = tileAlbedo * localLightCol * (isWarmMat ? 0.88 : 0.92) * storeLift * shTint;
+          float storeLift = 1.0 + warmClamped * 0.14 + coolClamped * 0.13;
+          vec3 floorEnv = localLightCol * mix(vec3(1.0), skyPoolTint * 1.14, skylightPool * (isWarmMat ? 0.20 : 0.48));
+          col = tileAlbedo * floorEnv * (isWarmMat ? 0.88 : 0.91) * storeLift * shTint;
+          // Warm golden boutique spill-light glowing onto glossy concourse tiles outside open storefronts!
+          col += tileAlbedo * (vec3(1.06, 0.82, 0.48) * warmClamped * 0.12 + vec3(0.84, 0.94, 1.06) * coolClamped * 0.06) * (1.0 - grout * 0.55);
 
           float reflFade = (1.0 - smoothstep(38.0, 104.0, dist)) * (1.0 - outsideMask);
           float glossMask = (1.0 - grout * 0.94 * tileFade) * (0.94 + 0.06 * tHash);
-          vec3 reflLight = isWarmMat ? mix(warmStoreLight, localLightCol, 0.50) : localLightCol;
+          vec3 reflLight = isWarmMat ? mix(warmStoreLight, localLightCol, 0.50) : mix(localLightCol, skyPoolTint, skylightPool * 0.45);
           if (reflFade > 0.01) {
             vec3 reflDir = reflect(-viewDir, tileN);
             float ceilH = (vWorldPos.y > 12.5) ? 28.0 : 14.5;
@@ -7456,18 +7891,23 @@
         col = baseCol * panelVar * ao * (ambient * 0.72 + diff) * (1.0 + totalStore * 0.08) + localLightCol * satinSpec;
         flashSpecBoost = 0.22;
       }
-      // 6) Brushed Stainless Steel, Gold Coins & Polished Dark Granite Baseboards (4.5 < a <= 5.5)
+      // 6) Warm Brushed Brass, Satin Stainless Steel & Polished Dark Granite (4.5 < a <= 5.5)
       else if (matCode <= 5.5) {
         float ndl = max(0.0, dot(n, keyDir)) * shadowVal;
         float fill = max(0.0, dot(n, fillDir));
-        float fresnel = 0.16 + 0.84 * fastPow4(1.0 - ndv);
-        float spec = fastPow32(max(0.0, dot(n, halfKey))) * (0.25 + 0.75 * shadowVal);
-        float brush = 0.96 + 0.04 * sin((vWorldPos.x + vWorldPos.z) * 28.0 + vWorldPos.y * 18.0);
-        vec3 envRefl = localLightCol * (0.14 + fresnel * 0.42) * (0.55 + 0.45 * shadowVal);
-        col = baseCol * brush * localLightCol * (0.48 + 0.44 * ndl + 0.14 * fill)
-            + envRefl * (0.45 + 0.55 * length(baseCol) * 0.58)
-            + localLightCol * spec * 0.64;
-        flashSpecBoost = 0.65;
+        float fresnel = 0.18 + 0.82 * fastPow4(1.0 - ndv);
+        float isBrass = smoothstep(0.14, 0.36, baseCol.r - baseCol.b);
+        // Fine anisotropic-feel directional brushing grain
+        float anisoCoord = (abs(n.y) > 0.7) ? (vWorldPos.x * 36.0 + vWorldPos.z * 14.0) : ((vWorldPos.x + vWorldPos.z) * 32.0 + vWorldPos.y * 12.0);
+        float brush = 0.94 + 0.06 * sin(anisoCoord) * cos(vWorldPos.y * 19.0 + vWorldPos.x * 9.0);
+        float specSharp = fastPow32(max(0.0, dot(n, halfKey))) * (0.30 + 0.70 * shadowVal);
+        float specBroad = fastPow4(max(0.0, dot(n, halfKey))) * 0.22 * (0.40 + 0.60 * shadowVal);
+        vec3 metalSpecTint = mix(mix(localLightCol, vec3(0.95, 0.98, 1.0), 0.35), vec3(1.08, 0.90, 0.52), isBrass);
+        vec3 envRefl = mix(localLightCol, metalSpecTint, 0.55) * (0.16 + fresnel * 0.54) * (0.55 + 0.45 * shadowVal);
+        col = baseCol * brush * localLightCol * (0.46 + 0.46 * ndl + 0.16 * fill)
+            + envRefl * (0.42 + 0.58 * length(baseCol) * 0.62)
+            + metalSpecTint * (specSharp * 0.82 + specBroad);
+        flashSpecBoost = 0.80;
       }
       // 7) Satin / Matte Floor Surfaces (5.5 < a <= 6.5: Store Carpets, Concrete, Shrine Carpet & Sunlit Daytime Parking Lot Asphalt!)
       else if (matCode <= 6.5) {
@@ -7476,8 +7916,8 @@
         vec3 lightEnv = mix(localLightCol, vec3(1.12, 1.09, 1.02), outsideMask);
         col = baseCol * grain * lightEnv * (0.74 + 0.28 * ndl) * mix(vec3(0.68, 0.72, 0.80), vec3(1.0), shadowVal);
       }
-      // 8) Realistic Glossy Wet Blood Puddles & Footprints (a > 6.5: rich dark-crimson arterial liquid catching overhead skylight highlights!)
-      else {
+      // 8) Realistic Glossy Wet Blood Puddles & Footprints (6.5 < a <= 7.5: rich dark-crimson arterial liquid catching overhead skylight highlights!)
+      else if (matCode <= 7.5) {
         float wetRipple = sin(vWorldPos.x * 5.2 + vWorldPos.z * 4.7) * cos(vWorldPos.x * 3.1 - vWorldPos.z * 6.3);
         vec3 wetN = normalize(vec3(wetRipple * 0.06, 1.0, -wetRipple * 0.06));
         float ndvWet = clamp(dot(wetN, viewDir), 0.0, 1.0);
@@ -7488,6 +7928,73 @@
         vec3 skySheen = mix(vec3(0.95, 0.98, 1.0), uBiomeSky.rgb, 0.55) * (fresnelWet * 0.32 + wetSpecSharp * 0.78 + wetSpecBroad * 0.22);
         col = crimsonDeep * localLightCol + skySheen;
         flashSpecBoost = 1.15;
+      }
+      // 9) Polished Speckled Granite/Quartz Terrazzo & Dark Marble Veining (7.5 < a <= 8.5: Grand Court compass, rotundas, stair landings, border runners!)
+      else if (matCode <= 8.5) {
+        float tzFade = 1.0 - smoothstep(28.0, 92.0, dist);
+        vec2 uv = (abs(n.y) > 0.7) ? vWorldPos.xz : vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y);
+        // Subtle organic marble veining + fine 3-octave granite/quartz mineral aggregate flecks
+        float veinWave = sin(uv.x * 0.58 + uv.y * 0.44 + sin(uv.x * 1.12 - uv.y * 0.88) * 1.65);
+        float marbleVein = smoothstep(0.86, 0.995, abs(veinWave)) * 0.14 * tzFade;
+        vec3 chipTint = baseCol;
+        if (tzFade > 0.02) {
+          float chipA = hash21(floor(uv * 16.5));
+          float chipB = hash21(floor(uv * 34.0) + vec2(17.3, 9.7));
+          float chipC = hash21(floor(uv * 24.5) + vec2(3.1, 29.4));
+          float darkChip = step(0.84, chipA) * tzFade;
+          float lightChip = step(0.87, chipB) * tzFade;
+          float goldChip = step(0.93, chipC) * tzFade;
+          chipTint = mix(chipTint, baseCol * 0.66, darkChip * 0.48);
+          chipTint = mix(chipTint, min(vec3(1.0), baseCol * 1.18 + vec3(0.08)), lightChip * 0.46);
+          chipTint = mix(chipTint, vec3(0.92, 0.82, 0.58), goldChip * 0.36);
+          chipTint *= (1.0 - marbleVein);
+        }
+        // Thin architectural brass terrazzo divider joint grid
+        vec2 divUV = abs(fract(uv * 0.16) - 0.5);
+        float brassJoint = max(smoothstep(0.493, 0.498, divUV.x), smoothstep(0.493, 0.498, divUV.y)) * tzFade * step(0.7, abs(n.y));
+        vec3 tzAlbedo = mix(chipTint, vec3(0.88, 0.74, 0.38), brassJoint * 0.68);
+        float ndl = max(0.0, dot(n, keyDir)) * shadowVal;
+        vec3 tzEnv = localLightCol * mix(vec3(1.0), skyPoolTint * 1.16, skylightPool * 0.52);
+        col = tzAlbedo * tzEnv * (0.78 + 0.22 * ndl) * (1.0 + warmClamped * 0.12 + coolClamped * 0.10) * shTint;
+        // Crisp medium-gloss polished terrazzo reflection + skylight sheen
+        float fresnelTz = 0.08 + 0.36 * fastPow3(1.0 - ndv);
+        float specTz = fastPow32(max(0.0, dot(n, halfKey))) * (0.30 + 0.70 * shadowVal);
+        vec3 skySheenTz = mix(vec3(0.96, 0.98, 1.0), uBiomeSky.rgb, 0.35) * (fresnelTz * 0.26 + specTz * 0.42);
+        col += skySheenTz * (1.0 - outsideMask * 0.4) * (0.55 + 0.45 * shadowVal);
+        flashSpecBoost = 0.85;
+      }
+      // 10) Warm Architectural Hardwood Planks & Walnut Paneling (a > 8.5: Bookstores, Clothing, Music shops, benches, café tables & kiosks!)
+      else {
+        float wdFade = 1.0 - smoothstep(28.0, 88.0, dist);
+        vec2 wUV = (abs(n.y) > 0.7) ? vWorldPos.xz : vec2(vWorldPos.x + vWorldPos.z, vWorldPos.y * 1.15);
+        // Staggered elongated architectural wood planks
+        vec2 pScale = vec2(0.32, 1.55);
+        vec2 pCoord = wUV * pScale;
+        float rowIdx = floor(pCoord.y);
+        pCoord.x += mod(rowIdx, 2.0) * 0.5 + hash21(vec2(rowIdx, 3.7)) * 0.35;
+        vec2 plankUV = fract(pCoord);
+        vec2 plankId = floor(pCoord);
+        float pHash = hash21(plankId);
+        float seamX = 1.0 - smoothstep(0.008, 0.024, min(plankUV.x, 1.0 - plankUV.x));
+        float seamY = 1.0 - smoothstep(0.025, 0.068, min(plankUV.y, 1.0 - plankUV.y));
+        float plankSeam = max(seamX * 0.75, seamY) * wdFade;
+        // Subtle procedural longitudinal wood-grain streaks + warm per-plank tone shift
+        float grainWave = sin(wUV.x * 2.2 + pHash * 14.0 + sin(wUV.y * 15.0 + pHash * 9.0) * 0.55);
+        float fineGrain = sin(wUV.y * 34.0 + grainWave * 2.2) * 0.5 + 0.5;
+        float plankVar = 0.88 + pHash * 0.24;
+        vec3 woodCol = baseCol * plankVar * mix(vec3(0.90, 0.86, 0.82), vec3(1.08, 1.04, 0.98), fineGrain * wdFade + 0.5 * (1.0 - wdFade));
+        woodCol = mix(woodCol, baseCol * 0.36, plankSeam * 0.82);
+        // Gentle micro-bevel normal along plank edges
+        float bzW = (1.0 - smoothstep(0.04, 0.14, min(plankUV.y, 1.0 - plankUV.y))) * (plankUV.y < 0.5 ? -1.0 : 1.0) * wdFade * step(0.7, abs(n.y));
+        vec3 woodN = normalize(n + vec3(0.0, 0.0, bzW * 0.18));
+        float ndl = max(0.0, dot(woodN, keyDir)) * shadowVal;
+        float fill = max(0.0, dot(woodN, fillDir));
+        float fresnelW = 0.05 + 0.22 * fastPow3(1.0 - clamp(dot(woodN, viewDir), 0.0, 1.0));
+        float specW = fastPow24(max(0.0, dot(woodN, halfKey))) * (1.0 - plankSeam) * (0.28 + 0.72 * shadowVal);
+        vec3 woodEnv = mix(localLightCol, warmStoreLight, 0.25) * mix(vec3(1.0), skyPoolTint * 1.10, skylightPool * 0.30);
+        col = woodCol * woodEnv * (0.68 + 0.32 * ndl + 0.10 * fill) * (1.0 + warmClamped * 0.14) * shTint
+            + warmStoreLight * (specW * 0.26 + fresnelW * 0.12) * (1.0 - plankSeam * 0.8);
+        flashSpecBoost = 0.48;
       }
 
       // Dynamic Muzzle / Fire Light Glow (warm orange Zombieville 3D arcade punch + glossy floor & wet blood flash!)
@@ -8147,13 +8654,13 @@
   const FLOATS_PER_INST = 20;
   const instData = new Float32Array(MAX_INSTANCES * FLOATS_PER_INST);
   let instCount = 0;
-  const MAX_BEVEL_INSTANCES = 24000;
+  const MAX_BEVEL_INSTANCES = 28000;
   const bevelInstData = new Float32Array(MAX_BEVEL_INSTANCES * FLOATS_PER_INST);
   let bevelInstCount = 0;
-  const MAX_SPHERE_INSTANCES = 8192;
+  const MAX_SPHERE_INSTANCES = 12288;
   const sphereInstData = new Float32Array(MAX_SPHERE_INSTANCES * FLOATS_PER_INST);
   let sphereInstCount = 0;
-  const MAX_CAPSULE_INSTANCES = 12288;
+  const MAX_CAPSULE_INSTANCES = 16384;
   const capsuleInstData = new Float32Array(MAX_CAPSULE_INSTANCES * FLOATS_PER_INST);
   let capsuleInstCount = 0;
   const MAX_TORSO_INSTANCES = 4096;
@@ -8162,15 +8669,21 @@
   const MAX_HEAD_INSTANCES = 4096;
   const headInstData = new Float32Array(MAX_HEAD_INSTANCES * FLOATS_PER_INST);
   let headInstCount = 0;
-  const MAX_CYLINDER_INSTANCES = 6144;
+  const MAX_CYLINDER_INSTANCES = 10240;
   const cylinderInstData = new Float32Array(MAX_CYLINDER_INSTANCES * FLOATS_PER_INST);
   let cylinderInstCount = 0;
   const MAX_BOOT_INSTANCES = 4096;
   const bootInstData = new Float32Array(MAX_BOOT_INSTANCES * FLOATS_PER_INST);
   let bootInstCount = 0;
-  const MAX_ALPHA_INSTANCES = 8192;
+  const MAX_ALPHA_INSTANCES = 10240;
   const alphaInstData = new Float32Array(MAX_ALPHA_INSTANCES * FLOATS_PER_INST);
   let alphaInstCount = 0;
+  const MAX_ALPHA_SPHERES = 1024;
+  const alphaSphereData = new Float32Array(MAX_ALPHA_SPHERES * FLOATS_PER_INST);
+  let alphaSphereCount = 0;
+  const MAX_ALPHA_CYLS = 1024;
+  const alphaCylData = new Float32Array(MAX_ALPHA_CYLS * FLOATS_PER_INST);
+  let alphaCylCount = 0;
 
   function createInstancedGeoVao(vertData, maxInst) {
     const gVao = gl.createVertexArray();
@@ -8310,6 +8823,13 @@
 
   function pushSphere(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
     if (!isBoxVisible(x, y, z, sx, sy, sz)) return;
+    const isTranslucent = (a < 0.0 && a > -0.999) || a <= -1.5;
+    if (isTranslucent) {
+      if (alphaSphereCount >= MAX_ALPHA_SPHERES) return;
+      writeInstMatrix(alphaSphereData, alphaSphereCount * FLOATS_PER_INST, x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+      alphaSphereCount++;
+      return;
+    }
     if (sphereInstCount >= MAX_SPHERE_INSTANCES) {
       pushBevelBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
       return;
@@ -8350,6 +8870,13 @@
 
   function pushCylinder(x, y, z, sx, sy, sz, ry, rz, r, g, b, a = 1.0, rx = 0) {
     if (!isBoxVisible(x, y, z, sx, sy, sz)) return;
+    const isTranslucent = (a < 0.0 && a > -0.999) || a <= -1.5;
+    if (isTranslucent) {
+      if (alphaCylCount >= MAX_ALPHA_CYLS) return;
+      writeInstMatrix(alphaCylData, alphaCylCount * FLOATS_PER_INST, x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
+      alphaCylCount++;
+      return;
+    }
     if (cylinderInstCount >= MAX_CYLINDER_INSTANCES) {
       pushBevelBox(x, y, z, sx, sy, sz, ry, rz, r, g, b, a, rx);
       return;
@@ -11135,11 +11662,11 @@
       };
 
       if (p.kind === 'table') {
-        // Pedestal base, brushed steel column & chunky food court tabletop!
+        // Pedestal base, brushed steel column & chunky hardwood-plank food court tabletop (zero grout lines or Z-fighting!)
         part(0, -0.37, 0, 0.84, 0.12, 0.84, GRANITE_BASE, MAT_METAL);
         part(0, -0.02, 0, 0.22, 0.68, 0.22, BRUSHED_STEEL, MAT_METAL);
-        part(0,  0.37, 0, 1.66, 0.12, 1.66, p.color, MAT_WARM_TILE);
-        part(0,  0.37, 0, 1.72, 0.08, 1.72, p.accentCol, MAT_TOON);
+        part(0,  0.345, 0, 1.72, 0.08, 1.72, p.accentCol, MAT_METAL);
+        part(0,  0.385, 0, 1.66, 0.08, 1.66, p.color, MAT_WOOD_PLANK);
       } else if (p.kind === 'chair') {
         // Colorful plastic dining chair (4 slender steel legs + molded seat + backrest!)
         part(0, 0.02, 0, 0.62, 0.09, 0.62, p.color, MAT_TOON);
@@ -15309,6 +15836,8 @@
     cylinderInstCount = 0;
     bootInstCount = 0;
     alphaInstCount = 0;
+    alphaSphereCount = 0;
+    alphaCylCount = 0;
     resetCC0Batches();
 
     // 1a) Physically Attached Control Room Interior FIRST (Early-Z occludes mall geometry behind Control Room walls!)
@@ -15327,15 +15856,22 @@
       if (v.escalatorId && camState.hiddenEscalators.has(v.escalatorId)) continue;
       if (v.floor2OcclGroup && camState.hiddenFloor2Groups.has(v.floor2OcclGroup)) continue;
       if (isCutawayHidden(v)) continue;
-      if (v.y <= 0.1 && v.sy <= 1.2 && (v.sx * v.sz) > 120) {
+      if (!v.shape && v.y <= 0.1 && v.sy <= 1.2 && (v.sx * v.sz) > 120) {
         deferredFloors.push(v);
         continue;
       }
       const mat = v.mat !== undefined ? v.mat : (v.unlit ? MAT_UNLIT : MAT_ARCH_WALL);
-      if (v.bevel) {
-        pushBevelBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat);
+      const rx = v.rx || 0;
+      if (v.shape === 'cylinder') {
+        pushCylinder(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat, rx);
+      } else if (v.shape === 'sphere') {
+        pushSphere(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat, rx);
+      } else if (v.shape === 'capsule') {
+        pushCapsule(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat, rx);
+      } else if (v.bevel) {
+        pushBevelBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat, rx);
       } else {
-        pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat);
+        pushBox(v.x, v.y, v.z, v.sx, v.sy, v.sz, v.ry, v.rz, v.col[0], v.col[1], v.col[2], mat, rx);
       }
     }
 
@@ -16313,7 +16849,7 @@
       for (let i = 0; i < bloodDecals.length; i++) {
         const bd = bloodDecals[i];
         const r = bd.rad;
-        const y = bd.y + 0.043;
+        const y = bd.y + 0.052;
         const c = bd.col;
         const wet = bd.wetness || 0.45;
         const st = bd.stretch || 1.12;
@@ -16339,8 +16875,8 @@
         const s = fp.scale || 1.0;
         const fx = Math.sin(fp.yaw), fz = Math.cos(fp.yaw);
         const matFp = fp.alpha > 0.55 ? MAT_WET_BLOOD : -fp.alpha;
-        pushBevelBox(fp.x + fx * 0.08 * s, fp.y + 0.042, fp.z + fz * 0.08 * s, 0.17 * s, 0.018, 0.23 * s, fp.yaw, 0, 0.48, 0.018, 0.035, matFp);
-        pushBevelBox(fp.x - fx * 0.10 * s, fp.y + 0.042, fp.z - fz * 0.10 * s, 0.14 * s, 0.018, 0.13 * s, fp.yaw, 0, 0.42, 0.015, 0.030, matFp);
+        pushBevelBox(fp.x + fx * 0.08 * s, fp.y + 0.054, fp.z + fz * 0.08 * s, 0.17 * s, 0.018, 0.23 * s, fp.yaw, 0, 0.48, 0.018, 0.035, matFp);
+        pushBevelBox(fp.x - fx * 0.10 * s, fp.y + 0.054, fp.z - fz * 0.10 * s, 0.14 * s, 0.018, 0.13 * s, fp.yaw, 0, 0.42, 0.015, 0.030, matFp);
       }
       // 6c) Flat Olive-Green Cartoon Floor 1 Splat Decals (~7s fade, 2F railing dives!)
       for (let i = 0; i < splatDecals.length; i++) {
@@ -16456,23 +16992,53 @@
         pushBox(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, r, g, b, gv.mat - fl * 0.25);
         continue;
       }
-      pushBox(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, gv.col[0], gv.col[1], gv.col[2], gv.mat);
+      if (gv.shape === 'cylinder') {
+        pushCylinder(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, gv.col[0], gv.col[1], gv.col[2], gv.mat, gv.rx || 0);
+      } else if (gv.shape === 'sphere') {
+        pushSphere(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, gv.col[0], gv.col[1], gv.col[2], gv.mat, gv.rx || 0);
+      } else {
+        pushBox(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, gv.col[0], gv.col[1], gv.col[2], gv.mat, gv.rx || 0);
+      }
     }
     if (mall.fountain && !mall.fountain.isChristmasTree) {
       const fn = mall.fountain;
-      const topY = fn.topSpoutY || 1.25;
-      const ripA = 2.55 + Math.sin(nowSec * 3.1) * 0.65;
-      const ripB = 4.35 + Math.cos(nowSec * 2.4) * 0.58;
-      pushBox(fn.cx, fn.waterY + 0.075, fn.cz, ripA, 0.025, ripA, nowSec * 0.25, 0, 0.56, 0.92, 1.0, -0.32);
-      pushBox(fn.cx, fn.waterY + 0.065, fn.cz, ripB, 0.020, ripB, -nowSec * 0.18, 0, 0.40, 0.86, 1.0, -0.22);
-      const jetH = 1.15 + Math.sin(nowSec * 8.5) * 0.18;
-      pushBox(fn.cx, topY + jetH * 0.45, fn.cz, 0.26, jetH, 0.26, nowSec * 2.2, 0, 0.72, 0.96, 1.0, -0.62);
-      for (let d = 0; d < 6; d++) {
-        const a = nowSec * 2.1 + d * (Math.PI / 3);
-        const dropT = (nowSec * 2.0 + d * 0.167) % 1.0;
-        const dr = 0.25 + dropT * 2.35;
-        const dy = topY + 0.88 - dropT * dropT * (topY + 0.60);
-        pushBox(fn.cx + Math.cos(a) * dr, Math.max(fn.waterY + 0.1, dy), fn.cz + Math.sin(a) * dr, 0.16, 0.16, 0.16, a, 0, 0.80, 0.97, 1.0, -0.74);
+      const topY = fn.topSpoutY || 2.65;
+      // 3 expanding concentric circular turquoise ripple rings across the lower marble basin
+      for (let ri = 0; ri < 3; ri++) {
+        const phase = (nowSec * 0.55 + ri * 0.333) % 1.0;
+        const rad = 2.0 + phase * 4.55;
+        const alphaR = (1.0 - phase) * 0.34;
+        pushCylinder(fn.cx, fn.waterY + 0.085 + ri * 0.004, fn.cz, rad, 0.022, rad, nowSec * 0.12 * (ri % 2 === 0 ? 1 : -1), 0, 0.72, 0.96, 1.0, -alphaR);
+      }
+      // Shimmering curved lower bowl water ripple
+      const bowlRip = 2.65 + Math.sin(nowSec * 3.4) * 0.24;
+      pushCylinder(fn.cx, 1.46, fn.cz, bowlRip, 0.025, bowlRip, nowSec * 0.22, 0, 0.68, 0.95, 1.0, -0.34);
+      // Rising animated white foam central water jet column + bubbly foam crown!
+      const jetH = 1.55 + Math.sin(nowSec * 9.2) * 0.22;
+      pushCylinder(fn.cx, topY + jetH * 0.45, fn.cz, 0.34, jetH, 0.34, nowSec * 2.5, 0, 0.84, 0.98, 1.0, -0.72);
+      pushCylinder(fn.cx, topY + jetH * 0.48, fn.cz, 0.18, jetH * 1.05, 0.18, -nowSec * 3.2, 0, 0.96, 0.99, 1.0, -0.84);
+      const crownS = 0.62 + Math.sin(nowSec * 11.0) * 0.10;
+      pushSphere(fn.cx, topY + jetH + 0.06, fn.cz, crownS, crownS * 0.75, crownS, nowSec * 2.0, 0, 0.95, 0.99, 1.0, -0.76);
+      // 4 graceful parabolic water arcs streaming from the 4 gleaming brass spouts + falling foam spray & mist droplets!
+      for (let d = 0; d < 4; d++) {
+        const spA = d * (Math.PI * 0.5) + Math.PI * 0.25;
+        const cA = Math.cos(spA), sA = Math.sin(spA);
+        for (let k = 0; k < 4; k++) {
+          const tArc = ((nowSec * 1.65 + k * 0.25 + d * 0.11) % 1.0);
+          const rArc = 0.65 + tArc * 2.25;
+          const yArc = 2.18 + tArc * 0.65 - tArc * tArc * 2.55;
+          const sz = 0.17 + (1.0 - tArc) * 0.08;
+          pushSphere(fn.cx + cA * rArc, Math.max(fn.waterY + 0.08, yArc), fn.cz + sA * rArc, sz, sz * 1.15, sz, spA, 0, 0.88, 0.98, 1.0, -0.74);
+        }
+      }
+      // Rising/falling gentle white mist droplets shimmering in the skylight above the fountain!
+      for (let m = 0; m < 8; m++) {
+        const ma = nowSec * 1.15 + m * (Math.PI * 0.25);
+        const mT = (nowSec * 1.25 + m * 0.125) % 1.0;
+        const mr = 0.28 + mT * 2.45;
+        const my = topY + 1.25 - mT * mT * (topY + 0.75);
+        const mSz = 0.16 + Math.sin(mT * Math.PI) * 0.14;
+        pushSphere(fn.cx + Math.cos(ma) * mr, Math.max(fn.waterY + 0.12, my), fn.cz + Math.sin(ma) * mr, mSz, mSz, mSz, ma, 0, 0.92, 0.99, 1.0, -(0.62 * (1.0 - mT * 0.65)));
       }
     }
     for (const d of mall.glassDoors) {
@@ -16738,16 +17304,30 @@
     gl.disable(gl.CULL_FACE);
     flushCC0Meshes(renderCamX, renderCamY, renderCamZ, lightCount);
 
-    // Pass 3: Translucent Glowing Pads, Shrine Beams, Water Ripples & Reflective Architectural Glass
-    if (alphaInstCount > 0) {
+    // Pass 3: Translucent Glowing Pads, Shrine Beams, Curved Water Ripples/Jets/Mist & Reflective Architectural Glass
+    if (alphaInstCount > 0 || alphaCylCount > 0 || alphaSphereCount > 0) {
       gl.enable(gl.BLEND);
       gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
       gl.depthMask(false);
       gl.useProgram(prog);
-      gl.bindVertexArray(vao);
-      gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
-      gl.bufferSubData(gl.ARRAY_BUFFER, 0, alphaInstData.subarray(0, alphaInstCount * FLOATS_PER_INST));
-      gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, alphaInstCount);
+      if (alphaInstCount > 0) {
+        gl.bindVertexArray(vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, instBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, alphaInstData.subarray(0, alphaInstCount * FLOATS_PER_INST));
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, 36, alphaInstCount);
+      }
+      if (alphaCylCount > 0) {
+        gl.bindVertexArray(cylinderGeo.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, cylinderGeo.instBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, alphaCylData.subarray(0, alphaCylCount * FLOATS_PER_INST));
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, CYLINDER_VERT_COUNT, alphaCylCount);
+      }
+      if (alphaSphereCount > 0) {
+        gl.bindVertexArray(sphereGeo.vao);
+        gl.bindBuffer(gl.ARRAY_BUFFER, sphereGeo.instBuf);
+        gl.bufferSubData(gl.ARRAY_BUFFER, 0, alphaSphereData.subarray(0, alphaSphereCount * FLOATS_PER_INST));
+        gl.drawArraysInstanced(gl.TRIANGLES, 0, SPHERE_VERT_COUNT, alphaSphereCount);
+      }
       gl.depthMask(true);
     }
     gl.bindVertexArray(null);
@@ -16888,6 +17468,40 @@
         fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 10, tw, 15);
         fxCtx.fillStyle = '#c4b5fd';
         fxCtx.fillText(k.name, pt[0], pt[1] + 1);
+      }
+
+      // 1F Center-Aisle Retail Kiosk & "YOU ARE HERE" Directory Totem Signage (Floor 1 ONLY — never bleeds through 2F mezzanine!)
+      if (run.y < FLOOR2_THRESH) {
+        if (mall.concourseKiosks) {
+          fxCtx.font = '900 10px system-ui, sans-serif';
+          for (const ck of mall.concourseKiosks) {
+            if (Math.hypot(ck.x - run.x, ck.z - run.z) > 28) continue;
+            const pt = projectToScreen(ck.x, 3.85, ck.z);
+            if (!pt || pt[1] < 40 || pt[1] > fxCanvas.height - 40) continue;
+            const tw = fxCtx.measureText(ck.name).width + 12;
+            fxCtx.fillStyle = 'rgba(18,22,32,0.86)';
+            fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 10, tw, 16);
+            fxCtx.strokeStyle = 'rgba(234,179,8,0.82)';
+            fxCtx.lineWidth = 1.2;
+            fxCtx.strokeRect(pt[0] - tw / 2, pt[1] - 10, tw, 16);
+            fxCtx.fillStyle = '#fef3c7';
+            fxCtx.fillText(ck.name, pt[0], pt[1] + 2);
+          }
+        }
+        if (mall.directories) {
+          fxCtx.font = '800 9px system-ui, sans-serif';
+          for (const dr of mall.directories) {
+            if (Math.hypot(dr.x - run.x, dr.z - run.z) > 22) continue;
+            const pt = projectToScreen(dr.x, 3.08, dr.z);
+            if (!pt || pt[1] < 40 || pt[1] > fxCanvas.height - 40) continue;
+            const lbl = '★ YOU ARE HERE';
+            const tw = fxCtx.measureText(lbl).width + 10;
+            fxCtx.fillStyle = 'rgba(12,24,42,0.86)';
+            fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 9, tw, 14);
+            fxCtx.fillStyle = '#7dd3fc';
+            fxCtx.fillText(lbl, pt[0], pt[1] + 1);
+          }
+        }
       }
 
       // Crimson Anchor Risk Shrine Labels
@@ -18821,6 +19435,21 @@
     };
   }
 
+  function debugGetMallBeautyStats() {
+    const bs = (mall && mall.beautyStats) || {};
+    return {
+      skyboxEnabled: !!SKYBOX_ENABLED,
+      terrazzoMaterials: true,
+      woodPlankMaterials: true,
+      skylightArchCount: bs.skylightArchCount || 0,
+      chandelierCount: bs.chandelierCount || 0,
+      kioskCount: bs.kioskCount || 0,
+      directoryCount: bs.directoryCount || 0,
+      planterCount: bs.planterCount || 0,
+      stairLedCount: bs.stairLedCount || 0
+    };
+  }
+
   function debugGetStorefrontWindows() {
     const wins = mall.storefrontWindows || [];
     let intact = 0, broken = 0;
@@ -19198,6 +19827,7 @@
     getMinimapConfig: debugGetMinimapConfig,
     getFloor2Stats: debugGetFloor2Stats,
     getVisualQualityState: debugGetVisualQualityState,
+    getMallBeautyStats: debugGetMallBeautyStats,
     getSegwayDynamics,
     getStorefrontWindows: debugGetStorefrontWindows,
     breakNearestWindow: debugBreakNearestWindow,
