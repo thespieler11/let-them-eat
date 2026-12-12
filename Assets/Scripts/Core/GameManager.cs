@@ -62,6 +62,7 @@ namespace LetThemEat.Core
         public MetaProgression Meta { get; private set; } = new MetaProgression();
 
         public MallGenerator Mall { get; private set; }
+        public MallAtmosphereController Atmosphere => Mall != null ? Mall.Atmosphere : null;
         public PlayerController Player { get; private set; }
         public CoopPartnerController CoopPartner { get; private set; }
         public HordeManager Horde { get; private set; }
@@ -2520,6 +2521,80 @@ namespace LetThemEat.Core
             {
                 SkyboxEnabled = RenderSettings.skybox != null || Shader.Find("LetThemEat/MallSkyboxURP") != null
             };
+        }
+
+        public MallArchitectureDebugState DebugGetMallArchitectureState()
+        {
+            if (Mall != null)
+            {
+                return Mall.BuildMallArchitectureDebugState();
+            }
+            return new MallArchitectureDebugState
+            {
+                AnchorThemes = new string[0],
+                StageIndex = CurrentStageIndex,
+                BiomeName = CurrentBiome != null ? CurrentBiome.displayName : "ClassicMall",
+                CeramicTilesPreserved = true
+            };
+        }
+
+        /// <summary>
+        /// Rebuilds the active mall into Stage 1..4 with its skybox, biome palette, 4 Anchor Megastore themes,
+        /// and living MallAtmosphereController FX so all 4 stages can be inspected cleanly in one run (Spec 033).
+        /// </summary>
+        public MallArchitectureDebugState DebugSetStageForInspection(int stageIdx)
+        {
+            int clampedStage = Mathf.Clamp(stageIdx, 1, 4);
+            var db = Database ?? GameDatabase.EnsureLoaded();
+            Database = db;
+            if (Stats == null) Stats = new RunStats();
+
+            if (State == GameState.Playing && Mall != null && Player != null && Horde != null && Weapons != null && Loot != null)
+            {
+                AdvanceToStage(clampedStage);
+                return DebugGetMallArchitectureState();
+            }
+
+            Stats.CurrentStageIndex = clampedStage;
+            var biome = db.GetStageBiome(clampedStage);
+            if (Mall != null)
+            {
+                int inspectSeed = MallSeed > 0 ? (MallSeed + clampedStage * 101) : (1998 + clampedStage * 101);
+                Mall.Generate(inspectSeed, db.MallScale, null, biome);
+                Mall.SetStageExitDoorState(StageExitState.Ready);
+                Lobby?.AttachToMall(Mall);
+            }
+            MallGenerator.ApplyBiomeSkyboxAndFog(biome, _mainCam);
+            return DebugGetMallArchitectureState();
+        }
+
+        /// <summary>
+        /// Teleports Player 1 cleanly right in front of Anchor Megastore `anchorIndex` for close-up inspection (Spec 033).
+        /// </summary>
+        public bool DebugTeleportToAnchor(int anchorIndex)
+        {
+            if (Mall == null || Player == null) return false;
+            var anchors = new List<StoreRoomInfo>(4);
+            for (int i = 0; i < Mall.Stores.Count; i++)
+            {
+                if (Mall.Stores[i].IsAnchorDepartmentStore) anchors.Add(Mall.Stores[i]);
+            }
+            if (anchors.Count == 0) return false;
+
+            int idx = Mathf.Clamp(anchorIndex, 0, anchors.Count - 1);
+            var target = anchors[idx];
+            Vector3 center = new Vector3(target.BoundsXZ.center.x, 0f, target.BoundsXZ.center.y);
+            Vector3 outward = (target.DoorwayPosition - center);
+            outward.y = 0f;
+            if (outward.sqrMagnitude < 0.01f) outward = Vector3.back;
+            outward.Normalize();
+
+            Vector3 standPos = target.DoorwayPosition + outward * 7.5f;
+            Vector2 safeXZ = Mall.ResolvePlayerWallsXZ(standPos.x, standPos.z, 0.85f, 0f);
+            float floorY = Mall.SampleFloorHeight(safeXZ.x, safeXZ.y, out _, 0f);
+            Player.transform.position = new Vector3(safeXZ.x, floorY, safeXZ.y);
+            Player.transform.rotation = Quaternion.LookRotation(-outward, Vector3.up);
+            return true;
         }
 
         public BalanceSimulationDebugState DebugRunBalanceSimulation()

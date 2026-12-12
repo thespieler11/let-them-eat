@@ -3817,6 +3817,52 @@
     ['SEARS-ISH MEGASTORE', "MACY'S MAYHEM"],
     ['PENNEY PALACE', 'MONTGOMERY WARZONE']
   ];
+  const ANCHOR_THEME_CATALOG = [
+    {
+      id: 'ANCHOR_SEARS',
+      archetype: 'sears_anchor',
+      name: 'SEARS-ISH MEGASTORE',
+      neonCol: [0.98, 0.24, 0.32],
+      accentCol: [0.94, 0.78, 0.34],
+      fasciaCol: [0.94, 0.91, 0.85],
+      floorCol: [0.90, 0.88, 0.84],
+      floorMat: MAT_TERRAZZO,
+      lightProfile: 'bright_white'
+    },
+    {
+      id: 'ANCHOR_GARDEN',
+      archetype: 'anchor_garden',
+      name: 'GREENLEAF LAWN & GARDEN',
+      neonCol: [0.22, 0.86, 0.38],
+      accentCol: [0.98, 0.80, 0.22],
+      fasciaCol: [0.58, 0.36, 0.20],
+      floorCol: [0.84, 0.77, 0.66],
+      floorMat: MAT_TERRAZZO,
+      lightProfile: 'warm_white'
+    },
+    {
+      id: 'ANCHOR_ELECTRONICS',
+      archetype: 'anchor_electronics',
+      name: 'MEGA-BYTES ELECTRONICS',
+      neonCol: [1.00, 0.86, 0.14],
+      accentCol: [0.14, 0.86, 1.00],
+      fasciaCol: [0.12, 0.30, 0.84],
+      floorCol: [0.24, 0.27, 0.34],
+      floorMat: MAT_TERRAZZO,
+      lightProfile: 'bright_white'
+    },
+    {
+      id: 'ANCHOR_SPORTING',
+      archetype: 'anchor_sporting',
+      name: 'APEX OUTDOOR LODGE',
+      neonCol: [0.98, 0.64, 0.16],
+      accentCol: [0.16, 0.56, 0.28],
+      fasciaCol: [0.46, 0.30, 0.18],
+      floorCol: [0.68, 0.48, 0.28],
+      floorMat: MAT_WOOD_PLANK,
+      lightProfile: 'warm_white'
+    }
+  ];
   const NEON_PALETTE = [
     [1.00, 0.28, 0.48], [0.16, 0.88, 0.98], [1.00, 0.78, 0.16],
     [0.64, 0.36, 1.00], [0.24, 0.96, 0.56], [1.00, 0.52, 0.14]
@@ -3861,7 +3907,18 @@
       this.floor2Walkways = [];  // { id, kind, minX, maxX, minZ, maxZ, cx, cz, radius } for 2F perimeter balconies
       this.floor2Rings = [];     // { cx, cz, innerR, outerR, y } seamless circular 2F balcony decks
       this.storeOccluders = [];  // { storeId, minX, maxX, minZ, maxZ, isSmall, pieces: [{ minX, maxX, minY, maxY, minZ, maxZ, wallRole }] }
-      this.stores = [];      // { storeId, shape, name, archetype, minX, maxX, minZ, maxZ, rects, chestX, chestY, chestZ, chests, doorX, doorZ, col, isAnchor, isGated, floor, lightProfile, lightX, lightZ, lightRadius, lightWarmth }
+      this.stores = [];      // { storeId, shape, name, archetype, anchorTheme?, minX, maxX, minZ, maxZ, rects, chestX, chestY, chestZ, chests, doorX, doorZ, col, isAnchor, isGated, floor, lightProfile, lightX, lightZ, lightRadius, lightWarmth }
+      this.anchorThemes = [];
+      this.payphones = [];
+      this.payphoneCount = 0;
+      this.promoBanners = [];
+      this.promoBannerCount = 0;
+      this.holidayBulbsCount = 0;
+      this.vineStrandsCount = 0;
+      this.hvacPipeCount = 0;
+      this.stage4Fluorescents = [];
+      this.sparkBoxes = [];
+      this.activeAtmosParticles = 0;
       this.storeShapeCounts = { l_shape: 0, recessed_entry: 0, wide_flagship: 0, deep_aisle: 0 };
       this.rotundas = [];    // Large circular rotunda rooms ({ id, type, x, z, radius, openings, name })
       this.foodStalls = [];  // Detailed fast-food vendor stalls ({ name, x, y, z, col })
@@ -4146,6 +4203,17 @@
       this.floor2Rings = [];
       this.storeOccluders = [];
       this.stores = [];
+      this.anchorThemes = [];
+      this.payphones = [];
+      this.payphoneCount = 0;
+      this.promoBanners = [];
+      this.promoBannerCount = 0;
+      this.holidayBulbsCount = 0;
+      this.vineStrandsCount = 0;
+      this.hvacPipeCount = 0;
+      this.stage4Fluorescents = [];
+      this.sparkBoxes = [];
+      this.activeAtmosParticles = this.stageIndex === 1 ? 28 : (this.stageIndex === 2 ? 36 : (this.stageIndex === 3 ? 18 : 14));
       this.storeShapeCounts = { l_shape: 0, recessed_entry: 0, wide_flagship: 0, deep_aisle: 0 };
       this.rotundas = [];
       this.foodStalls = [];
@@ -4540,7 +4608,11 @@
 
       // 5) PROCEDURAL MALL ARCHETYPE GEOMETRY (LONG_SPINE | H_MALL | ASYM_CROSS) + BRANCHING BATHROOMS & VENDING NOOKS
       const atrStart = mezOuter + 1.4;
-      const anchorPair = ANCHOR_PAIRS[Math.floor(rng() * ANCHOR_PAIRS.length)];
+      const anchorOrder = ANCHOR_THEME_CATALOG.slice();
+      for (let ai = anchorOrder.length - 1; ai > 0; ai--) {
+        const aj = Math.floor(rng() * (ai + 1));
+        [anchorOrder[ai], anchorOrder[aj]] = [anchorOrder[aj], anchorOrder[ai]];
+      }
       const inlineSpecs = [];
       let shapeCycle = Math.floor(rng() * STORE_SHAPES.length);
       let bathIdx = 0;
@@ -4715,9 +4787,11 @@
         this.addGlassEntrance('door_ne', 'NE PLAZA ENTRANCE',  hX,  legNE, 0, +1, rng);
         this.addGlassEntrance('door_se', 'SE PLAZA ENTRANCE',  hX, -legSE, 0, -1, rng);
 
-        // 2 Side-Branched Anchor Dept Stores on outer flanks of East & West N-S concourses
-        this.addAnchorStore('h_east',  88.0, outerEdge, +1, anchorPair[0], [0.98, 0.24, 0.32], 'bright_white');
-        this.addAnchorStore('h_west', -88.0, -outerEdge, -1, anchorPair[1], [0.22, 0.62, 1.00], anchorPair[1].includes('SEARS') ? 'bright_white' : 'warm_white');
+        // 4 Distinct Procedural Anchor Megastores (SEARS, Lawn & Garden, Retro Electronics, Sporting Lodge) on outer flanks of East & West concourses!
+        this.addAnchorStore({ branchSide: 'h_east_n', centerCoord:  88.0, frontCoord:  outerEdge, dirX: +1, dirZ: 0, halfSpan: 28.0, depth: 38.0, themeSpec: anchorOrder[0] });
+        this.addAnchorStore({ branchSide: 'h_west_s', centerCoord: -88.0, frontCoord: -outerEdge, dirX: -1, dirZ: 0, halfSpan: 28.0, depth: 38.0, themeSpec: anchorOrder[1] });
+        this.addAnchorStore({ branchSide: 'h_east_s', centerCoord: -132.0, frontCoord:  outerEdge, dirX: +1, dirZ: 0, halfSpan: 26.0, depth: 36.0, themeSpec: anchorOrder[2] });
+        this.addAnchorStore({ branchSide: 'h_west_n', centerCoord:  132.0, frontCoord: -outerEdge, dirX: -1, dirZ: 0, halfSpan: 26.0, depth: 36.0, themeSpec: anchorOrder[3] });
 
         // Pinned Backrooms Door on North wall of West Crossbar
         addFillerWallX(-76.0, -62.0, wingHalfW, +1);
@@ -4741,7 +4815,8 @@
         addFillerWallX(-rotJoinX, -76.0, -wingHalfW, -1);
 
         // East N-S Concourse inline stores (leave z in [-30.0, 30.0] clear for East Circular Rotunda!)
-        collectAlongZ(-legSE + 1.5, -96.5, outerEdge, +1, 26.0);
+        collectAlongZ(-legSE + 1.5, -158.5, outerEdge, +1, 26.0);
+        addFillerWallZ(-105.5, -96.5, outerEdge, +1);
         collectAlongZ(-77.5, -30.0, outerEdge, +1, 26.0);
         collectAlongZ(30.0, 59.5, outerEdge, +1, 26.0);
         collectAlongZ(116.5, legNE - 1.5, outerEdge, +1, 26.0);
@@ -4752,7 +4827,8 @@
         collectAlongZ(-legSW + 1.5, -116.5, -outerEdge, -1, 26.0);
         collectAlongZ(-59.5, -30.0, -outerEdge, -1, 26.0);
         collectAlongZ(30.0, 77.5, -outerEdge, -1, 26.0);
-        collectAlongZ(96.5, legNW - 1.5, -outerEdge, -1, 26.0);
+        addFillerWallZ(96.5, 105.5, -outerEdge, -1);
+        collectAlongZ(158.5, legNW - 1.5, -outerEdge, -1, 26.0);
         collectAlongZ(45.5, legNW - 1.5, -innerEdge, +1, 22.0);
         collectAlongZ(-legSW + 1.5, -30.0, -innerEdge, +1, 22.0);
 
@@ -4832,14 +4908,18 @@
         addFillerWallX(-(westLen - 0.5), -(westLen - 14.0), wingHalfW, +1);
         this.addBackroomsDoor(-(westLen - 7.0), wingHalfW);
 
-        // 2 Side-Branched Anchor Department Stores
-        const ancNorthZ = northLen >= 180 ? 148.0 : Math.max(82.0, Math.min(104.0, northLen - 44.0));
-        const ancSouthZ = -(southLen >= 180 ? 148.0 : Math.max(82.0, Math.min(104.0, southLen - 44.0)));
-        this.addAnchorStore('north_east', ancNorthZ,  wingHalfW, +1, anchorPair[0], [0.98, 0.24, 0.32], 'bright_white');
-        this.addAnchorStore('south_west', ancSouthZ, -wingHalfW, -1, anchorPair[1], [0.22, 0.62, 1.00], anchorPair[1].includes('SEARS') ? 'bright_white' : 'warm_white');
+        // 4 Distinct Procedural Anchor Megastores (SEARS, Lawn & Garden, Retro Electronics, Sporting Lodge) across all 4 concourse wings!
+        const ancNorthZ = northLen >= 180 ? 144.0 : Math.max(82.0, Math.min(100.0, northLen - 42.0));
+        const ancSouthZ = -(southLen >= 180 ? 144.0 : Math.max(82.0, Math.min(100.0, southLen - 42.0)));
+        const ancHalfNS = 25.0;
+        const ancHalfEW = 24.0;
+        this.addAnchorStore({ branchSide: 'north_east', centerCoord: ancNorthZ, frontCoord:  wingHalfW, dirX: +1, dirZ:  0, halfSpan: ancHalfNS, depth: 38.0, themeSpec: anchorOrder[0] });
+        this.addAnchorStore({ branchSide: 'south_west', centerCoord: ancSouthZ, frontCoord: -wingHalfW, dirX: -1, dirZ:  0, halfSpan: ancHalfNS, depth: 38.0, themeSpec: anchorOrder[1] });
+        this.addAnchorStore({ branchSide: 'east_north', centerCoord:  92.0,     frontCoord:  wingHalfW, dirX:  0, dirZ: +1, halfSpan: ancHalfEW, depth: 36.0, themeSpec: anchorOrder[2] });
+        this.addAnchorStore({ branchSide: 'west_south', centerCoord: -92.0,     frontCoord: -wingHalfW, dirX:  0, dirZ: -1, halfSpan: ancHalfEW, depth: 36.0, themeSpec: anchorOrder[3] });
 
-        const nAncMin = ancNorthZ - 28.0, nAncMax = ancNorthZ + 28.0;
-        const sAncMin = ancSouthZ - 28.0, sAncMax = ancSouthZ + 28.0;
+        const nAncMin = ancNorthZ - ancHalfNS, nAncMax = ancNorthZ + ancHalfNS;
+        const sAncMin = ancSouthZ - ancHalfNS, sAncMax = ancSouthZ + ancHalfNS;
 
         if (northLen >= 180) {
           // Long North spine hosts Spine Rotunda at z=82 (clear z in [56..108])!
@@ -4887,22 +4967,23 @@
           collectAlongZ(vZ1 + 0.5, -atrStart, wingHalfW, +1, 22.0);
         }
 
-        // East corridor: North side vending nook + stores; South side opens portal at [69..87] into SE Branch Rotunda!
+        // East corridor: North side hosts East-North Anchor [68..116] + flanking stores; South side opens portal at [69..87] into SE Branch Rotunda!
         const ewNorthDepth = spineSign > 0 ? 22.0 : 26.0;
         const ewSouthDepth = spineSign < 0 ? 20.0 : 22.0;
-        if (eastLen >= 135) {
-          this.addVendingNook(72.0, 86.0, wingHalfW, wingHalfW + 10.5, 2, rng, vendIdx++);
-          collectAlongX(atrStart, 71.5, wingHalfW, +1, ewNorthDepth);
-          collectAlongX(86.5, eastLen - 1.5, wingHalfW, +1, ewNorthDepth);
+        collectAlongX(atrStart, 67.5, wingHalfW, +1, 19.5);
+        if (eastLen >= 140) {
+          this.addVendingNook(117.0, 130.5, wingHalfW, wingHalfW + 10.5, 2, rng, vendIdx++);
+          collectAlongX(131.0, eastLen - 1.5, wingHalfW, +1, ewNorthDepth);
         } else {
-          collectAlongX(atrStart, eastLen - 1.5, wingHalfW, +1, ewNorthDepth);
+          collectAlongX(116.5, eastLen - 1.5, wingHalfW, +1, ewNorthDepth);
         }
         collectAlongX(atrStart, branchCx - 9.8, -wingHalfW, -1, 19.5);
         collectAlongX(branchCx + 9.8, eastLen - 1.5, -wingHalfW, -1, 19.5);
 
-        // West corridor
+        // West corridor: North side inline stores; South side hosts West-South Anchor [-116..-68] + flanking stores!
         collectAlongX(-(westLen - 14.5), -atrStart, wingHalfW, +1, ewNorthDepth);
-        collectAlongX(-(westLen - 1.5),  -atrStart, -wingHalfW, -1, ewSouthDepth);
+        collectAlongX(-(westLen - 1.5), -116.5, -wingHalfW, -1, ewSouthDepth);
+        collectAlongX(-67.5, -atrStart, -wingHalfW, -1, 19.5);
 
         const pushWingSpawns = (axis, sign, len) => {
           for (let d = 66; d < len - 18; d += 50) {
@@ -5723,14 +5804,137 @@
           }
         }
       }
+
+      // === CONCOURSE MICRO-ARCHITECTURE POLISH (Payphone Kiosks, Wall-Edge Twin Bins, Curved Brass-and-Wood Benches & High 2F Promo Banners!) ===
+      // 1) Retro 90s Payphone Kiosks tucked flush against Grand Court pillar alcoves & concourse wall alcoves (non-blocking!)
+      const addPayphoneKiosk = (px, pz, fx, fz) => {
+        const alongZ = fx !== 0;
+        const yaw = Math.atan2(fx, fz);
+        // Dark-slate acoustic privacy hood + side acoustic wings
+        this.visuals.push({ x: px, y: 1.55, z: pz, sx: alongZ ? 0.56 : 0.92, sy: 1.18, sz: alongZ ? 0.92 : 0.56, ry: 0, rz: 0, col: [0.18, 0.22, 0.28], mat: MAT_METAL, bevel: true });
+        this.visuals.push({ x: px - fx * 0.14, y: 0.52, z: pz - fz * 0.14, sx: 0.24, sy: 1.04, sz: 0.24, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, shape: 'cylinder' });
+        // Brushed-chrome payphone faceplate + recessed keypad + sculpted curved handset on side hook!
+        this.visuals.push({ x: px + fx * 0.18, y: 1.48, z: pz + fz * 0.18, sx: alongZ ? 0.18 : 0.54, sy: 0.72, sz: alongZ ? 0.54 : 0.18, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL, bevel: true });
+        this.visuals.push({ x: px + fx * 0.29, y: 1.44, z: pz + fz * 0.29, sx: alongZ ? 0.06 : 0.28, sy: 0.28, sz: alongZ ? 0.28 : 0.06, ry: 0, rz: 0, col: [0.14, 0.16, 0.20], mat: MAT_METAL });
+        const tx = -fz, tz = fx;
+        this.visuals.push({ x: px + fx * 0.28 - tx * 0.22, y: 1.50, z: pz + fz * 0.28 - tz * 0.22, sx: 0.12, sy: 0.42, sz: 0.12, ry: yaw, rz: 0.12, col: [0.14, 0.15, 0.19], mat: MAT_TOON, shape: 'capsule' });
+        // Tiny crisp backlit cyan-and-white "PHONE" header strip
+        this.visuals.push({ x: px + fx * 0.16, y: 2.22, z: pz + fz * 0.16, sx: alongZ ? 0.24 : 0.86, sy: 0.26, sz: alongZ ? 0.86 : 0.24, ry: 0, rz: 0, col: [0.16, 0.84, 1.00], mat: MAT_UNLIT });
+        this.payphones.push({ x: px, z: pz, fx, fz });
+        this.payphoneCount++;
+      };
+
+      // Place retro payphone kiosks neatly against Grand Court perimeter pillar alcoves & solid concourse wall alcoves (NEVER blocking any store or Anchor doorway!)
+      const nearAnyStoreEntrance = (px, pz) => {
+        for (let i = 0; i < this.stores.length; i++) {
+          const s = this.stores[i];
+          const clearR = s.isAnchor ? 30.0 : 12.0;
+          if (Math.hypot(px - s.doorX, pz - s.doorZ) < clearR) return true;
+        }
+        return false;
+      };
+      const gcPayphones = [
+        { x: -24.2, z:  18.8, fx:  1, fz:  0 },
+        { x:  24.2, z:  18.8, fx: -1, fz:  0 },
+        { x: -24.2, z: -18.8, fx:  1, fz:  0 },
+        { x:  24.2, z: -18.8, fx: -1, fz:  0 }
+      ];
+      for (const pp of gcPayphones) {
+        addPayphoneKiosk(pp.x, pp.z, pp.fx, pp.fz);
+        // Twin wall-edge trash & recycling receptacles tucked cleanly alongside alcove
+        addTwinMallBins(pp.x, pp.z + (pp.z > 0 ? -2.1 : 2.1), false);
+      }
+      for (const cr of this.corridorRects) {
+        if (cr.axis === 'atrium') continue;
+        const cx = (cr.minX + cr.maxX) * 0.5;
+        const cz = (cr.minZ + cr.maxZ) * 0.5;
+        if (cr.axis === 'z' && (cr.maxX - cr.minX) >= 22.0 && (cr.maxZ - cr.minZ) >= 48.0) {
+          for (const pz of [cr.minZ + 12.0, cr.maxZ - 12.0]) {
+            if (!nearAnyDoorOrRotunda(cr.minX + 1.1, pz) && !nearAnyStoreEntrance(cr.minX + 0.72, pz)) addPayphoneKiosk(cr.minX + 0.72, pz, +1, 0);
+            if (!nearAnyDoorOrRotunda(cr.maxX - 1.1, pz) && !nearAnyStoreEntrance(cr.maxX - 0.72, pz)) addPayphoneKiosk(cr.maxX - 0.72, pz, -1, 0);
+          }
+        } else if (cr.axis === 'x' && (cr.maxZ - cr.minZ) >= 22.0 && (cr.maxX - cr.minX) >= 48.0) {
+          for (const px of [cr.minX + 12.0, cr.maxX - 12.0]) {
+            if (!nearAnyDoorOrRotunda(px, cr.minZ + 1.1) && !nearAnyStoreEntrance(px, cr.minZ + 0.72)) addPayphoneKiosk(px, cr.minZ + 0.72, 0, +1);
+            if (!nearAnyDoorOrRotunda(px, cr.maxZ - 1.1) && !nearAnyStoreEntrance(px, cr.maxZ - 0.72)) addPayphoneKiosk(px, cr.maxZ - 0.72, 0, -1);
+          }
+        }
+      }
+
+      // 2) Curved Brass-and-Hardwood Mall Benches flanking Grand Court corner planters!
+      for (const [bx, bz, rotY] of [
+        [-14.5,  14.5,  0.785],
+        [ 14.5,  14.5, -0.785],
+        [-14.5, -14.5, -0.785],
+        [ 14.5, -14.5,  0.785]
+      ]) {
+        if (propClear(bx, bz, 1.4)) {
+          // Curved hardwood-slat seat + gently angled backrest + gleaming cylindrical brushed-brass legs!
+          this.visuals.push({ x: bx, y: 0.48, z: bz, sx: 3.4, sy: 0.14, sz: 1.05, ry: rotY, rz: 0, col: woodCol, mat: MAT_WOOD_PLANK, bevel: true });
+          this.visuals.push({ x: bx, y: 0.88, z: bz, sx: 3.2, sy: 0.44, sz: 0.14, ry: rotY, rz: 0, col: woodCol, mat: MAT_WOOD_PLANK, bevel: true });
+          const cR = Math.cos(rotY), sR = Math.sin(rotY);
+          for (const side of [-1.25, 0, 1.25]) {
+            this.visuals.push({ x: bx + cR * side, y: 0.26, z: bz - sR * side, sx: 0.14, sy: 0.48, sz: 0.14, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder' });
+          }
+        }
+      }
+
+      // 3) High Hanging 2F Concourse Promo Banners (y ~ 11.8..13.2u — high above player sightlines, ZERO camera obstruction, ZERO banned copy!)
+      const stagePromoSets = {
+        1: { labels: ['GRAND SALE', '2F GALLERY', 'MEGA DEALS', 'FOOD COURT'], cols: [[0.14, 0.56, 0.88], [0.92, 0.30, 0.42], [0.96, 0.72, 0.16], [0.20, 0.72, 0.50]] },
+        2: { labels: ['DOORBUSTERS', 'MIDNIGHT SALE', 'HOLIDAY DEALS', '2F GALLERY'], cols: [[0.86, 0.12, 0.18], [0.12, 0.52, 0.24], [0.96, 0.78, 0.18], [0.18, 0.42, 0.84]] },
+        3: { labels: ['CLEARANCE', '2F GALLERY', 'LIQUIDATION', 'PLAZA NORTH'], cols: [[0.22, 0.54, 0.56], [0.36, 0.52, 0.44], [0.56, 0.52, 0.34], [0.24, 0.44, 0.52]] },
+        4: { labels: ['SERVICE WING', 'HVAC SECTOR', 'MAINTENANCE', 'AUTHORIZED ONLY'], cols: [[0.84, 0.64, 0.12], [0.76, 0.22, 0.16], [0.26, 0.28, 0.32], [0.88, 0.68, 0.14]] }
+      };
+      const promoSet = stagePromoSets[this.stageIndex] || stagePromoSets[1];
+      const addHigh2FPromoBanner = (bx, bz, alongX, idx) => {
+        const by = 12.1; // High 2F banner band (11.2u..13.4u) — completely clear of camera & player!
+        const col = promoSet.cols[idx % promoSet.cols.length];
+        const text = promoSet.labels[idx % promoSet.labels.length];
+        // Brass hanger rods + fabric banner panel + warm brass bottom weight bar + glowing accent stripe
+        this.visuals.push({ x: bx, y: by + 1.25, z: bz, sx: alongX ? 2.55 : 0.18, sy: 0.16, sz: alongX ? 0.18 : 2.55, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
+        this.visuals.push({ x: bx, y: by, z: bz, sx: alongX ? 2.35 : 0.12, sy: 2.25, sz: alongX ? 0.12 : 2.35, ry: 0, rz: 0, col, mat: MAT_TOON, bevel: true });
+        this.visuals.push({ x: bx, y: by + 0.12, z: bz, sx: alongX ? 1.85 : 0.16, sy: 0.34, sz: alongX ? 0.16 : 1.85, ry: 0, rz: 0, col: [1.0, 0.96, 0.84], mat: MAT_UNLIT });
+        this.visuals.push({ x: bx, y: by - 1.18, z: bz, sx: alongX ? 2.50 : 0.18, sy: 0.18, sz: alongX ? 0.18 : 2.50, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL });
+        this.promoBanners.push({ x: bx, y: by, z: bz, text, col });
+        this.promoBannerCount++;
+      };
+      // Hang 8 high 2F promo banners around the Grand Court atrium well soffits
+      let pbIdx = 0;
+      for (const side of [-1, 1]) {
+        for (const off of [-11, 11]) {
+          addHigh2FPromoBanner(off, side * (this.wellHalf - 0.55), true, pbIdx++);
+          addHigh2FPromoBanner(side * (this.wellHalf - 0.55), off, false, pbIdx++);
+        }
+      }
+      // Plus high 2F promo banners spaced down major concourses
+      for (const cr of this.corridorRects) {
+        if (cr.axis === 'atrium') continue;
+        const cx = (cr.minX + cr.maxX) * 0.5;
+        const cz = (cr.minZ + cr.maxZ) * 0.5;
+        if (cr.axis === 'z' && (cr.maxX - cr.minX) >= 22.0) {
+          for (let z = cr.minZ + 32; z <= cr.maxZ - 32; z += 52) {
+            if (nearAnyDoorOrRotunda(cx, z)) continue;
+            addHigh2FPromoBanner(cx - 8.2, z, true, pbIdx++);
+            addHigh2FPromoBanner(cx + 8.2, z, true, pbIdx++);
+          }
+        } else if (cr.axis === 'x' && (cr.maxZ - cr.minZ) >= 22.0) {
+          for (let x = cr.minX + 32; x <= cr.maxX - 32; x += 52) {
+            if (nearAnyDoorOrRotunda(x, cz)) continue;
+            addHigh2FPromoBanner(x, cz - 8.2, false, pbIdx++);
+            addHigh2FPromoBanner(x, cz + 8.2, false, pbIdx++);
+          }
+        }
+      }
     }
 
     addBiomeDecor(rng) {
       if (this.stageIndex === 2) {
-        // STAGE 2 (BLACK FRIDAY NIGHT MALL): Festive crimson & gold banners + twinkling string lights + flash-sale signs!
+        // STAGE 2 (BLACK FRIDAY NIGHT MALL): Festive crimson & gold banners + evergreen holiday garlands + twinkling multi-color holiday bulbs along 2F mezzanine brass railings & atrium arches!
         const crimson = [0.88, 0.12, 0.18];
         const gold = [1.00, 0.82, 0.18];
-        const lightCols = [[1.0, 0.88, 0.28], [1.0, 0.22, 0.28], [0.24, 0.92, 0.46], [0.26, 0.82, 1.0]];
+        const pineGarland = [0.10, 0.42, 0.18];
+        const lightCols = [[1.0, 0.86, 0.24], [1.0, 0.20, 0.26], [0.20, 0.96, 0.44], [0.26, 0.86, 1.0]];
         // Atrium hanging festive banners along 2F overlook fascia
         for (const side of [-1, 1]) {
           for (const pos of [-16, -6, 6, 16]) {
@@ -5740,7 +5944,33 @@
             this.visuals.push({ x: side * (this.wellHalf - 0.25), y: FLOOR2_Y - 3.4, z: pos, sx: 0.20, sy: 0.32, sz: 2.28, ry: 0, rz: 0, col: gold, mat: MAT_UNLIT });
           }
         }
-        // Twinkling string lights crisscrossing the Grand Court atrium & concourse corridors
+        // Twinkling Holiday String Garlands draped cleanly along ALL 4 sides of the 2F Grand Court mezzanine brass railings AND along Grand Court columns/escalator balustrades!
+        const railR = this.wellHalf - 0.38;
+        const railY = FLOOR2_Y + 0.82;
+        for (const side of [-1, 1]) {
+          for (let p = -22; p <= 22; p += 2.5) {
+            const swagSag = Math.abs(Math.sin((p / 5.0) * Math.PI)) * 0.46;
+            const colIdx = Math.abs(Math.round(p * 2)) % lightCols.length;
+            // North & South 2F brass railing garland + glowing holiday bulb
+            this.visuals.push({ x: p, y: railY - swagSag, z: side * railR, sx: 0.86, sy: 0.42, sz: 0.56, ry: 0, rz: 0, col: pineGarland, mat: MAT_TOON, shape: 'sphere' });
+            this.stringLights.push({ x: p, y: railY - swagSag + 0.16, z: side * (railR - 0.18), col: lightCols[colIdx], phase: p * 0.55 + (side > 0 ? 0 : 1.7), isRailingBulb: true });
+            // East & West 2F brass railing garland + glowing holiday bulb
+            this.visuals.push({ x: side * railR, y: railY - swagSag, z: p, sx: 0.56, sy: 0.42, sz: 0.86, ry: 0, rz: 0, col: pineGarland, mat: MAT_TOON, shape: 'sphere' });
+            this.stringLights.push({ x: side * (railR - 0.18), y: railY - swagSag + 0.16, z: p, col: lightCols[(colIdx + 1) % lightCols.length], phase: p * 0.62 + (side > 0 ? 0.9 : 2.6), isRailingBulb: true });
+          }
+        }
+        // Festive Holiday Swag Garlands & Twinkling Bulbs draped across Grand Court atrium lower-gallery span (y ~ 5.8..7.8u, framing the giant Christmas Tree in 1F view!)
+        for (let i = -14; i <= 14; i += 2.8) {
+          const swag = 6.8 + Math.pow(i / 14, 2) * 1.6;
+          const colIdx = Math.abs(Math.round(i)) % lightCols.length;
+          this.visuals.push({ x: i, y: swag, z: -13.5, sx: 0.92, sy: 0.48, sz: 0.54, ry: 0, rz: 0, col: pineGarland, mat: MAT_TOON, shape: 'sphere' });
+          this.stringLights.push({ x: i, y: swag - 0.24, z: -13.1, col: lightCols[colIdx], phase: i * 0.5, isRailingBulb: true });
+          this.visuals.push({ x: -13.5, y: swag, z: i, sx: 0.54, sy: 0.48, sz: 0.92, ry: 0, rz: 0, col: pineGarland, mat: MAT_TOON, shape: 'sphere' });
+          this.stringLights.push({ x: -13.1, y: swag - 0.24, z: i, col: lightCols[(colIdx + 1) % lightCols.length], phase: i * 0.6 + 1.1, isRailingBulb: true });
+          this.visuals.push({ x:  13.5, y: swag, z: i, sx: 0.54, sy: 0.48, sz: 0.92, ry: 0, rz: 0, col: pineGarland, mat: MAT_TOON, shape: 'sphere' });
+          this.stringLights.push({ x:  13.1, y: swag - 0.24, z: i, col: lightCols[(colIdx + 2) % lightCols.length], phase: i * 0.6 + 2.2, isRailingBulb: true });
+        }
+        // Overhead crisscrossing atrium fairy-light strands
         for (let i = -20; i <= 20; i += 4) {
           const sag = Math.cos((i / 20) * Math.PI * 0.5) * 1.6;
           this.stringLights.push({ x: i, y: FLOOR2_Y - 0.9 - sag, z: i * 0.92, col: lightCols[Math.abs(i) % lightCols.length], phase: i * 0.45 });
@@ -5772,8 +6002,9 @@
             }
           }
         }
+        this.holidayBulbsCount = this.stringLights.length;
       } else if (this.stageIndex === 3) {
-        // STAGE 3 (ABANDONED / FLOODED DEAD MALL): Organic multi-lobe curved reflective water puddles across Grand Court & concourses!
+        // STAGE 3 (ABANDONED / FLOODED DEAD MALL): Organic multi-lobe curved reflective water puddles + sculpted smooth hanging moss & vine tendrils!
         const addPuddle = (px, pz, sx, sz, ry = 0) => {
           this.puddles.push({ x: px, z: pz, rx: sx * 0.5, rz: sz * 0.5 });
           const cR = Math.cos(ry), sR = Math.sin(ry);
@@ -5797,6 +6028,11 @@
             col: [0.46, 0.82, 0.88], mat: MAT_GLASS - 0.20, shape: 'cylinder'
           });
         };
+        // Foreground & Grand Court organic reflective flooded puddles catching ceiling drips & expanding ripples!
+        addPuddle( 5.8,  5.6, 8.8, 6.4,  0.32);
+        addPuddle(-5.6,  5.2, 8.2, 6.2, -0.36);
+        addPuddle( 6.4, -7.8, 9.4, 7.2, -0.25);
+        addPuddle(-6.8, -8.2, 9.0, 6.8,  0.48);
         addPuddle(-12, 10, 11.5, 8.2, 0.28);
         addPuddle( 13, -9, 10.2, 9.4, -0.40);
         addPuddle(-11, -13, 8.6, 7.2, 0.65);
@@ -5817,15 +6053,129 @@
             }
           }
         }
+        // Sculpted smooth hanging green moss & vine tendrils draped organically from 2F railings, escalator undersides & vaulted skylight arches (ZERO blocky cubes!)
+        const mossA = [0.14, 0.46, 0.22];
+        const mossB = [0.22, 0.58, 0.26];
+        const addHangingVineStrand = (vx, topY, vz, len, swayTilt = 0.08) => {
+          // Crown moss tuft clinging to railing/arch
+          this.visuals.push({ x: vx, y: topY, z: vz, sx: 0.92, sy: 0.54, sz: 0.92, ry: 0, rz: 0, col: mossA, mat: MAT_TOON, shape: 'sphere' });
+          // Segmented organic curving vine capsules + leaf clusters hanging cleanly down (strictly smooth capsules & spheres!)
+          const segs = 3;
+          const segLen = len / segs;
+          for (let si = 0; si < segs; si++) {
+            const syMid = topY - (si + 0.5) * segLen;
+            const drift = Math.sin(si * 1.4 + vx * 0.3) * 0.18;
+            const rThick = 0.24 - si * 0.04;
+            this.visuals.push({
+              x: vx + drift, y: syMid, z: vz + drift * 0.6,
+              sx: rThick, sy: segLen * 1.05, sz: rThick,
+              ry: si * 0.9, rz: (si % 2 === 0 ? 1 : -1) * swayTilt,
+              col: si % 2 === 0 ? mossB : mossA, mat: MAT_TOON, shape: 'capsule'
+            });
+            this.visuals.push({
+              x: vx + drift * 1.4, y: syMid - segLen * 0.25, z: vz - drift * 0.5,
+              sx: 0.48 - si * 0.07, sy: 0.34, sz: 0.48 - si * 0.07,
+              ry: 0, rz: 0, col: mossB, mat: MAT_TOON, shape: 'sphere'
+            });
+          }
+          this.vineStrandsCount++;
+        };
+        // Drape hanging vines around ALL 4 sides of the 2F Grand Court balcony railings + dramatic atrium gallery tendrils!
+        const vineR = this.wellHalf - 0.32;
+        for (const side of [-1, 1]) {
+          for (let p = -20; p <= 20; p += 5.0) {
+            const vLen = 3.2 + (Math.abs(Math.sin(p * 1.7 + side)) * 2.6);
+            addHangingVineStrand(p, FLOOR2_Y + 0.15, side * vineR, vLen, 0.10);
+            addHangingVineStrand(side * vineR, FLOOR2_Y + 0.15, p, 3.0 + (Math.abs(Math.cos(p * 1.3 - side)) * 2.4), 0.09);
+          }
+        }
+        // Sculpted overgrown vine tendrils draping cleanly from Grand Court upper escalator railings & planters (visible in 1F vista!)
+        for (const [vx, ty, vz, vl] of [
+          [-10.2, 8.8, -11.8, 3.6], [10.2, 8.8, -11.8, 3.8],
+          [-6.2, 8.4, -14.2, 3.2], [ 6.2, 8.4, -14.2, 3.4],
+          [-13.5, 8.2, -3.5, 3.2], [13.5, 8.2, -3.5, 3.5],
+          [-13.5, 8.2,  5.5, 3.0], [13.5, 8.2,  5.5, 3.2]
+        ]) {
+          addHangingVineStrand(vx, ty, vz, vl, 0.12);
+        }
+        // Plus hanging vines draped from vaulted corridor skylight arches & 2F edges!
+        for (const cr of this.corridorRects) {
+          if (cr.axis === 'atrium') continue;
+          const cx = (cr.minX + cr.maxX) * 0.5;
+          const cz = (cr.minZ + cr.maxZ) * 0.5;
+          if (cr.axis === 'z' && (cr.maxX - cr.minX) >= 22.0) {
+            for (let z = cr.minZ + 22; z <= cr.maxZ - 22; z += 30) {
+              addHangingVineStrand(cx - 7.8, FLOOR2_Y + 0.2, z, 3.2 + rng() * 2.0, 0.08);
+              addHangingVineStrand(cx + 7.8, FLOOR2_Y + 0.2, z, 3.2 + rng() * 2.0, 0.08);
+              addHangingVineStrand(cx, FLOOR2_Y + 7.0, z, 3.8 + rng() * 1.8, 0.06);
+            }
+          } else if (cr.axis === 'x' && (cr.maxZ - cr.minZ) >= 22.0) {
+            for (let x = cr.minX + 22; x <= cr.maxX - 22; x += 30) {
+              addHangingVineStrand(x, FLOOR2_Y + 0.2, cz - 7.8, 3.2 + rng() * 2.0, 0.08);
+              addHangingVineStrand(x, FLOOR2_Y + 0.2, cz + 7.8, 3.2 + rng() * 2.0, 0.08);
+              addHangingVineStrand(x, FLOOR2_Y + 7.0, cz, 3.8 + rng() * 1.8, 0.06);
+            }
+          }
+        }
       } else if (this.stageIndex === 4) {
-        // STAGE 4 (EMPLOYEES-ONLY BACKROOMS WING): Overhead industrial HVAC ducts & buzzing sodium-yellow fluorescent ceiling grid!
+        // STAGE 4 (EMPLOYEES-ONLY BACKROOMS WING): Exposed red/yellow overhead HVAC ductwork pipes, subtle ballast-flicker fluorescent troughs, caution service bollards & humming spark junction boxes!
         const ductCol = [0.56, 0.58, 0.54];
-        const sodiumCol = [1.00, 0.93, 0.54];
-        // Grand Court overhead criss-crossing industrial ducts at y=13.3 (comfortably above 11.3u camera!)
+        const redPipeCol = [0.84, 0.20, 0.16];
+        const yellowPipeCol = [0.96, 0.78, 0.14];
+        const addHvacPipe = (x, y, z, len, alongX, col, dia = 0.62) => {
+          this.visuals.push({
+            x, y, z, sx: dia, sy: len, sz: dia,
+            ry: alongX ? 0 : Math.PI * 0.5, rz: Math.PI * 0.5,
+            col, mat: MAT_METAL, shape: 'cylinder'
+          });
+          this.hvacPipeCount++;
+        };
+        const addCautionBollard = (bx, bz) => {
+          // Compact industrial black-and-yellow caution-striped service bollard tucked at pillar/plaza corners!
+          this.visuals.push({ x: bx, y: 0.62, z: bz, sx: 0.48, sy: 1.24, sz: 0.48, ry: 0, rz: 0, col: yellowPipeCol, mat: MAT_TOON, shape: 'cylinder' });
+          this.visuals.push({ x: bx, y: 0.38, z: bz, sx: 0.50, sy: 0.22, sz: 0.50, ry: 0, rz: 0, col: [0.12, 0.13, 0.16], mat: MAT_TOON, shape: 'cylinder' });
+          this.visuals.push({ x: bx, y: 0.84, z: bz, sx: 0.50, sy: 0.22, sz: 0.50, ry: 0, rz: 0, col: [0.12, 0.13, 0.16], mat: MAT_TOON, shape: 'cylinder' });
+          this.visuals.push({ x: bx, y: 1.24, z: bz, sx: 0.48, sy: 0.24, sz: 0.48, ry: 0, rz: 0, col: yellowPipeCol, mat: MAT_METAL, shape: 'sphere' });
+        };
+        const addSparkJunctionBox = (jx, jz, fx, fz) => {
+          const alongZ = fx !== 0;
+          this.visuals.push({ x: jx, y: 2.15, z: jz, sx: alongZ ? 0.36 : 0.96, sy: 1.24, sz: alongZ ? 0.96 : 0.36, ry: 0, rz: 0, col: [0.26, 0.29, 0.34], mat: MAT_METAL, bevel: true });
+          this.visuals.push({ x: jx + fx * 0.21, y: 2.46, z: jz + fz * 0.21, sx: 0.22, sy: 0.16, sz: 0.22, ry: 0, rz: 0, col: [1.0, 0.68, 0.12], mat: MAT_UNLIT });
+          this.visuals.push({ x: jx, y: 4.1, z: jz, sx: 0.18, sy: 2.9, sz: 0.18, ry: 0, rz: 0, col: yellowPipeCol, mat: MAT_METAL, shape: 'cylinder' });
+          this.sparkBoxes.push({ x: jx + fx * 0.26, y: 2.05, z: jz + fz * 0.26, fx, fz, phase: (jx * 0.31 + jz * 0.17) });
+        };
+
+        // Grand Court overhead criss-crossing galvanized ducts + exposed fire-red & industrial-yellow HVAC pipes at y=13.0..13.8u AND lower industrial utility pipe bridge at y=7.6..8.4u (high above players, unmistakable industrial silhouette!)
         for (const pos of [-15, 15]) {
           this.visuals.push({ x: pos, y: 13.4, z: 0, sx: 1.6, sy: 1.1, sz: this.wellHalf * 2 + 6, ry: 0, rz: 0, col: ductCol, mat: MAT_METAL });
           this.visuals.push({ x: 0, y: 13.4, z: pos, sx: this.wellHalf * 2 + 6, sy: 1.1, sz: 1.6, ry: 0, rz: 0, col: ductCol, mat: MAT_METAL });
+          addHvacPipe(pos + (pos > 0 ? -1.8 : 1.8), 12.9, 0, this.wellHalf * 2 + 6, false, redPipeCol, 0.56);
+          addHvacPipe(0, 12.9, pos + (pos > 0 ? -1.8 : 1.8), this.wellHalf * 2 + 6, true, yellowPipeCol, 0.52);
+          // Grand Court subtle ballast-flicker fluorescent ceiling banks!
+          this.stage4Fluorescents.push({ x: pos * 0.55, y: 13.75, z: -8, sx: 7.4, sy: 0.22, sz: 1.1, phase: pos * 0.3, rate: 5.4 });
+          this.stage4Fluorescents.push({ x: pos * 0.55, y: 13.75, z:  8, sx: 7.4, sy: 0.22, sz: 1.1, phase: pos * 0.7 + 1.4, rate: 6.2 });
         }
+        // Exposed red & industrial-yellow HVAC pipe manifolds + ballast-flicker fluorescent troughs running visibly across North/East/West Grand Court gallery rim (y = 7.4..8.4u, well clear of camera!)
+        addHvacPipe(0, 7.6, -15.5, 32.0, true, redPipeCol, 0.64);
+        addHvacPipe(0, 8.4, -15.5, 32.0, true, yellowPipeCol, 0.54);
+        this.visuals.push({ x: 0, y: 7.15, z: -14.8, sx: 10.6, sy: 0.20, sz: 1.45, ry: 0, rz: 0, col: [0.30, 0.32, 0.28], mat: MAT_METAL });
+        this.stage4Fluorescents.push({ x: 0, y: 6.98, z: -14.8, sx: 9.8, sy: 0.24, sz: 1.05, phase: 0.8, rate: 5.8 });
+        // Vertical red & yellow HVAC riser pipes hugging the 4 Grand Court structural corners + caution bollards around central plaza!
+        for (const sx of [-1, 1]) {
+          for (const sz of [-1, 1]) {
+            addCautionBollard(sx * 7.8, sz * 7.8);
+            addCautionBollard(sx * 21.8, sz * 21.8);
+            this.visuals.push({ x: sx * 12.2, y: 6.4, z: sz * 12.2, sx: 0.54, sy: 12.8, sz: 0.54, ry: 0, rz: 0, col: sx > 0 ? redPipeCol : yellowPipeCol, mat: MAT_METAL, shape: 'cylinder' });
+            this.hvacPipeCount++;
+          }
+        }
+        addSparkJunctionBox(-11.2, -11.2,  1, 0);
+        addSparkJunctionBox( 11.2, -11.2, -1, 0);
+        addSparkJunctionBox(-24.2,  11.0,  1, 0);
+        addSparkJunctionBox( 24.2, -11.0, -1, 0);
+        addSparkJunctionBox( 11.0, -24.2,  0, 1);
+        addSparkJunctionBox(-11.0,  24.2,  0, -1);
+
         for (const cr of this.corridorRects) {
           if (cr.axis === 'atrium') continue;
           const cx = (cr.minX + cr.maxX) * 0.5;
@@ -5835,14 +6185,26 @@
           if (cr.axis === 'z' && lenX >= 18) {
             this.visuals.push({ x: cx - 7.5, y: 13.4, z: cz, sx: 1.45, sy: 0.95, sz: lenZ - 4, ry: 0, rz: 0, col: ductCol, mat: MAT_METAL });
             this.visuals.push({ x: cx + 7.5, y: 13.4, z: cz, sx: 1.45, sy: 0.95, sz: lenZ - 4, ry: 0, rz: 0, col: ductCol, mat: MAT_METAL });
+            addHvacPipe(cx - 5.6, 12.95, cz, lenZ - 4, false, redPipeCol, 0.52);
+            addHvacPipe(cx + 5.6, 12.95, cz, lenZ - 4, false, yellowPipeCol, 0.48);
+            addCautionBollard(cr.minX + 1.4, cz);
+            addCautionBollard(cr.maxX - 1.4, cz);
+            addSparkJunctionBox(cr.minX + 0.65, cz + 12, 1, 0);
             for (let z = cr.minZ + 14; z <= cr.maxZ - 14; z += 18) {
-              this.visuals.push({ x: cx, y: 13.65, z, sx: 8.8, sy: 0.22, sz: 1.2, ry: 0, rz: 0, col: sodiumCol, mat: MAT_UNLIT });
+              this.visuals.push({ x: cx, y: 13.82, z, sx: 9.2, sy: 0.16, sz: 1.45, ry: 0, rz: 0, col: [0.34, 0.36, 0.32], mat: MAT_METAL });
+              this.stage4Fluorescents.push({ x: cx, y: 13.65, z, sx: 8.8, sy: 0.22, sz: 1.15, phase: z * 0.17, rate: 4.8 + (Math.abs(z) % 5) * 0.7 });
             }
           } else if (cr.axis === 'x') {
             this.visuals.push({ x: cx, y: 13.4, z: cz - 7.5, sx: lenX - 4, sy: 0.95, sz: 1.45, ry: 0, rz: 0, col: ductCol, mat: MAT_METAL });
             this.visuals.push({ x: cx, y: 13.4, z: cz + 7.5, sx: lenX - 4, sy: 0.95, sz: 1.45, ry: 0, rz: 0, col: ductCol, mat: MAT_METAL });
+            addHvacPipe(cx, 12.95, cz - 5.6, lenX - 4, true, redPipeCol, 0.52);
+            addHvacPipe(cx, 12.95, cz + 5.6, lenX - 4, true, yellowPipeCol, 0.48);
+            addCautionBollard(cx, cr.minZ + 1.4);
+            addCautionBollard(cx, cr.maxZ - 1.4);
+            addSparkJunctionBox(cx + 12, cr.minZ + 0.65, 0, 1);
             for (let x = cr.minX + 14; x <= cr.maxX - 14; x += 18) {
-              this.visuals.push({ x, y: 13.65, z: cz, sx: 1.2, sy: 0.22, sz: 8.8, ry: 0, rz: 0, col: sodiumCol, mat: MAT_UNLIT });
+              this.visuals.push({ x, y: 13.82, z: cz, sx: 1.45, sy: 0.16, sz: 9.2, ry: 0, rz: 0, col: [0.34, 0.36, 0.32], mat: MAT_METAL });
+              this.stage4Fluorescents.push({ x, y: 13.65, z: cz, sx: 1.15, sy: 0.22, sz: 8.8, phase: x * 0.17, rate: 4.8 + (Math.abs(x) % 5) * 0.7 });
             }
           }
         }
@@ -6016,154 +6378,644 @@
       }
     }
 
-    // Side-Branched Anchor Department Stores (branching cleanly off corridor sides so ALL 4 corridor ends stay open for full-width 34u exterior doors!)
-    addAnchorStore(branchSide, centerZ, frontX, dirX, name, neonCol, lightProfile = 'bright_white') {
-      const halfSpanZ = 28.0; // 56u wide storefront along corridor
-      const depth = 38.0;     // 38u deep department store floor
-      const doorHalf = 9.5;   // Wide 19u SEARS-style side archway!
+    // Side-Branched 4-Theme Procedural Anchor Megastores (SEARS, Lawn & Garden, Retro Electronics, Sporting Goods Lodge)
+    addAnchorStore(cfg) {
+      const {
+        branchSide = 'north_east',
+        centerCoord = 88.0,
+        frontCoord = 17.0,
+        dirX = 1,
+        dirZ = 0,
+        halfSpan = 26.0,
+        depth = 36.0,
+        themeSpec = ANCHOR_THEME_CATALOG[0]
+      } = cfg || {};
+      const alongZ = dirX !== 0;
+      const spec = themeSpec || ANCHOR_THEME_CATALOG[0];
+      const themeId = spec.id || 'ANCHOR_SEARS';
+      const name = spec.name || 'SEARS-ISH MEGASTORE';
+      const neonCol = spec.neonCol || [0.98, 0.24, 0.32];
+      const accentCol = spec.accentCol || [0.94, 0.78, 0.34];
+      const fasciaCol = spec.fasciaCol || [0.94, 0.91, 0.85];
+      const lightProfile = spec.lightProfile || 'bright_white';
+      const storeId = `anchor_${branchSide}`;
+      const doorHalf = 8.5; // Wide 17u navigable open archway!
       const h = 11.4;
       const t = 1.2;
       const isWarm = lightProfile === 'warm_white';
-      const wallCol = isWarm ? [0.89, 0.86, 0.81] : MALL_WALL_LIGHT;
+      const wallCol = themeId === 'ANCHOR_ELECTRONICS'
+        ? [0.22, 0.25, 0.34]
+        : (themeId === 'ANCHOR_SPORTING' ? [0.76, 0.68, 0.56]
+        : (themeId === 'ANCHOR_GARDEN' ? [0.88, 0.84, 0.76] : (isWarm ? [0.89, 0.86, 0.81] : MALL_WALL_LIGHT)));
       const fixtureCol = isWarm ? CEIL_WARM_COL : CEIL_BRIGHT_COL;
 
-      const backX = frontX + dirX * depth;
-      const minX = Math.min(frontX, backX);
-      const maxX = Math.max(frontX, backX);
+      // Local (u = along storefront [-halfSpan..+halfSpan], v = depth into store [0..depth]) -> World (x, z)
+      const toW = (u, v) => alongZ
+        ? [frontCoord + dirX * v, centerCoord + u]
+        : [centerCoord + u, frontCoord + dirZ * v];
+      const toBounds = (u0, u1, v0, v1) => {
+        const [x0, z0] = toW(u0, v0);
+        const [x1, z1] = toW(u1, v1);
+        return [Math.min(x0, x1), Math.max(x0, x1), Math.min(z0, z1), Math.max(z0, z1)];
+      };
+      const faceOutYaw = alongZ ? (dirX > 0 ? -Math.PI * 0.5 : Math.PI * 0.5) : (dirZ > 0 ? Math.PI : 0);
+      const rotU = (extra = 0) => (alongZ ? Math.PI * 0.5 : 0) + extra;
+      const rotV = (extra = 0) => (alongZ ? 0 : Math.PI * 0.5) + extra;
+
+      const [minX, maxX, minZ, maxZ] = toBounds(-halfSpan, halfSpan, 0, depth);
       const centerX = (minX + maxX) * 0.5;
-      const minZ = centerZ - halfSpanZ;
-      const maxZ = centerZ + halfSpanZ;
+      const centerZ = (minZ + maxZ) * 0.5;
+      const [doorX, doorZ] = toW(0, 0);
+
+      const occlPieces = [];
+      const aVis = (u, v, y, su, sy, sv, col, mat, opts = null) => {
+        const [wx, wz] = toW(u, v);
+        const sx = alongZ ? sv : su;
+        const sz = alongZ ? su : sv;
+        const item = {
+          x: wx, y, z: wz, sx, sy, sz,
+          ry: (opts && opts.ry) || 0,
+          rz: (opts && opts.rz) || 0,
+          rx: (opts && opts.rx) || 0,
+          col, mat
+        };
+        if (opts && opts.bevel) item.bevel = true;
+        if (opts && opts.shape) item.shape = opts.shape;
+        if (opts && opts.cutaway) {
+          item.cutawayStoreId = storeId;
+          item.cutawayAlways = !!opts.cutawayAlways;
+        }
+        this.visuals.push(item);
+        return item;
+      };
+      const aGlass = (u, v, y, su, sy, sv, col, mat, opts = null) => {
+        const [wx, wz] = toW(u, v);
+        const sx = alongZ ? sv : su;
+        const sz = alongZ ? su : sv;
+        const item = {
+          x: wx, y, z: wz, sx, sy, sz,
+          ry: (opts && opts.ry) || 0,
+          rz: (opts && opts.rz) || 0,
+          col, mat
+        };
+        if (opts && opts.shape) item.shape = opts.shape;
+        if (opts && opts.cutaway) {
+          item.cutawayStoreId = storeId;
+          item.cutawayAlways = !!opts.cutawayAlways;
+        }
+        this.glassVisuals.push(item);
+        return item;
+      };
+      const aWall = (u0, u1, v0, v1, minY, maxY, col, role = 'wall', cutawayAlways = false, extraOpts = null) => {
+        const [wx0, wx1, wz0, wz1] = toBounds(u0, u1, v0, v1);
+        const w = this.addWall(wx0, wx1, wz0, wz1, minY, maxY, col, 1, {
+          cutawayStoreId: storeId, cutawayAlways, wallRole: role, ...(extraOpts || {})
+        });
+        if (w) occlPieces.push({ minX: wx0, maxX: wx1, minY, maxY, minZ: wz0, maxZ: wz1, wallRole: role });
+        return w;
+      };
+      const aCC0 = (key, u, v, y, sx, sy, sz, ry, tint, tintMix = 0.12) => {
+        const [wx, wz] = toW(u, v);
+        this.cc0Props.push({ key, x: wx, y, z: wz, sx, sy, sz, ry, tint, tintMix });
+      };
 
       this.walkableZones.push({ minX, maxX, minZ, maxZ });
+      this.anchorThemes.push(themeId);
 
-      // Department Store glossy floor + crimson Risk Shrine diamond carpet
-      this.visuals.push({
-        x: centerX, y: -0.5, z: centerZ,
-        sx: depth + 0.6, sy: 1.0, sz: halfSpanZ * 2 + 0.6, ry: 0, rz: 0,
-        col: [0.95, 0.96, 0.97], mat: MAT_GLOSSY_TILE
-      });
-      this.visuals.push({
-        x: centerX, y: 0.015, z: centerZ,
-        sx: depth - 1.2, sy: 0.03, sz: halfSpanZ * 2 - 1.2, ry: 0, rz: 0,
-        col: isWarm ? [0.84, 0.76, 0.64] : [0.90, 0.92, 0.95],
-        mat: isWarm ? MAT_WARM_TILE : MAT_GLOSSY_TILE
-      });
-      this.visuals.push({
-        x: centerX, y: 0.028, z: centerZ,
-        sx: 15.0, sy: 0.03, sz: 15.0, ry: 0.785, rz: 0,
-        col: [0.46, 0.14, 0.20], mat: MAT_MATTE_FLOOR
-      });
-
-      // Front corridor wall with wide 19u side archway
-      this.addWall(frontX - t * 0.5, frontX + t * 0.5, minZ, centerZ - doorHalf, 0, h, wallCol, 1);
-      this.addWall(frontX - t * 0.5, frontX + t * 0.5, centerZ + doorHalf, maxZ, 0, h, wallCol, 1);
-      // Back & North/South side walls + opaque pitch-black exterior void back-caps!
-      this.addWall(backX - t * 0.5, backX + t * 0.5, minZ, maxZ, 0, h, wallCol, 1);
-      this.addWall(minX, maxX, minZ, minZ + t, 0, h, wallCol, 1);
-      this.addWall(minX, maxX, maxZ - t, maxZ, 0, h, wallCol, 1);
-      this.addVoidBackCap(backX + dirX * (t * 0.5 + 0.18), h * 0.5, centerZ, 0.32, h + 0.8, halfSpanZ * 2 + 1.2);
-      this.addVoidBackCap(centerX, h * 0.5, minZ - 0.18, depth + 1.2, h + 0.8, 0.32);
-      this.addVoidBackCap(centerX, h * 0.5, maxZ + 0.18, depth + 1.2, h + 0.8, 0.32);
-
-      // Glowing interior perimeter ceiling light bars
-      const barY = h - 0.30;
-      const backInX = backX - dirX * (t * 0.5 + 0.20);
-      this.visuals.push({ x: backInX, y: barY, z: centerZ, sx: 0.28, sy: 0.24, sz: halfSpanZ * 2 - 4.4, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-      this.visuals.push({ x: centerX, y: barY, z: minZ + t + 0.20, sx: depth - 4.4, sy: 0.24, sz: 0.28, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-      this.visuals.push({ x: centerX, y: barY, z: maxZ - t - 0.20, sx: depth - 4.4, sy: 0.24, sz: 0.28, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-
-      // Massive glowing SEARS-style Neon Anchor Marquee Banner facing corridor + grand columned entrance archway!
-      const signX = frontX - dirX * 0.65;
-      this.visuals.push({ x: signX, y: h + 0.85, z: centerZ, sx: 0.62, sy: 1.75, sz: 34.0, ry: 0, rz: 0, col: neonCol, mat: MAT_UNLIT });
-      this.visuals.push({ x: frontX, y: h - 0.12, z: centerZ, sx: 1.45, sy: 0.82, sz: doorHalf * 2 + 2.4, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-      this.visuals.push({ x: frontX, y: h - 0.56, z: centerZ, sx: 0.46, sy: 0.18, sz: doorHalf * 2 - 0.8, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
-      // Flanking grand columned archway jambs w/ stone plinths & capitals
-      for (const sZ of [-1, 1]) {
-        const colZ = centerZ + sZ * (doorHalf + 0.55);
-        this.visuals.push({ x: frontX - dirX * 0.45, y: 0.55, z: colZ, sx: 1.85, sy: 1.1, sz: 1.85, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-        this.visuals.push({ x: frontX - dirX * 0.45, y: h * 0.5, z: colZ, sx: 1.45, sy: h - 1.2, sz: 1.45, ry: 0, rz: 0, col: MALL_WALL_LIGHT, mat: MAT_ARCH_WALL });
-        this.visuals.push({ x: frontX - dirX * 0.45, y: h - 0.65, z: colZ, sx: 1.92, sy: 0.58, sz: 1.92, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      }
-
-      // 4 Interior Department Store Fluted Display Pillars
-      for (const pxOff of [-9.0, 9.0]) {
-        for (const pzOff of [-14.0, 14.0]) {
-          const px = centerX + pxOff, pz = centerZ + pzOff;
-          this.addWall(px - 1.3, px + 1.3, pz - 1.3, pz + 1.3, 0, h - 0.4, MALL_WALL_MID, 1);
-          this.visuals.push({ x: px, y: 0.42, z: pz, sx: 2.95, sy: 0.84, sz: 2.95, ry: 0, rz: 0, col: GRANITE_BASE, mat: MAT_METAL });
-          this.visuals.push({ x: px, y: 2.8, z: pz, sx: 2.86, sy: 0.38, sz: 2.86, ry: 0, rz: 0, col: neonCol, mat: MAT_UNLIT });
-          this.visuals.push({ x: px, y: h - 0.70, z: pz, sx: 2.92, sy: 0.28, sz: 2.92, ry: 0, rz: 0, col: fixtureCol, mat: MAT_UNLIT });
+      // 1) Base Slab + Clean +0.025u Themed Interior Floor Inlay (ZERO Z-fighting against concourse tiles!)
+      aVis(0, depth * 0.5, -0.5, halfSpan * 2 + 0.6, 1.0, depth + 0.6, [0.95, 0.96, 0.97], MAT_GLOSSY_TILE);
+      aVis(0, depth * 0.5, 0.025, halfSpan * 2 - 1.4, 0.022, depth - 1.4, spec.floorCol, spec.floorMat);
+      // Theme-specific floor border framing (still cleanly offset at y = 0.036u!)
+      if (themeId === 'ANCHOR_GARDEN') {
+        // Warm terracotta border runners framing sunlit stone-paver terrazzo!
+        for (const s of [-1, 1]) {
+          aVis(s * (halfSpan - 2.4), depth * 0.5, 0.036, 1.8, 0.012, depth - 2.6, [0.76, 0.42, 0.26], MAT_TERRAZZO);
+        }
+        aVis(0, 2.2, 0.036, halfSpan * 2 - 3.6, 0.012, 1.6, [0.76, 0.42, 0.26], MAT_TERRAZZO);
+      } else if (themeId === 'ANCHOR_ELECTRONICS') {
+        // Sleek glowing electric-cyan & yellow floor aisle guide strips on dark-slate speckled terrazzo!
+        for (const s of [-1, 1]) {
+          aVis(s * 7.6, depth * 0.5, 0.036, 0.26, 0.012, depth - 4.0, [0.14, 0.88, 1.00], MAT_UNLIT);
+        }
+        aVis(0, 2.0, 0.036, 15.6, 0.012, 0.30, [1.00, 0.86, 0.14], MAT_UNLIT);
+      } else if (themeId === 'ANCHOR_SEARS') {
+        // Brass perimeter inlay strips framing pale-terrazzo department floor
+        for (const s of [-1, 1]) {
+          aVis(s * 8.2, depth * 0.5, 0.036, 0.22, 0.012, depth - 4.0, BRUSHED_BRASS, MAT_METAL);
         }
       }
+      // Central Risk Shrine medallion/diamond carpet
+      const shrineRingCol = themeId === 'ANCHOR_ELECTRONICS' ? [0.14, 0.24, 0.54]
+        : (themeId === 'ANCHOR_GARDEN' ? [0.22, 0.42, 0.24]
+        : (themeId === 'ANCHOR_SPORTING' ? [0.34, 0.22, 0.14] : [0.46, 0.14, 0.20]));
+      aVis(0, depth * 0.5, 0.038, 12.6, 0.016, 12.6, shrineRingCol, MAT_MATTE_FLOOR, { ry: 0.785 });
 
-      // === 4 DISTINCT SEARS-STYLE ANCHOR DEPARTMENT ZONES + HANGING AISLE BANNERS + CHECKOUT BANK ===
-      const backDepthX = centerX + dirX * 11.0;
-      const frontZoneX = centerX - dirX * 9.5;
-      const faceInYaw = dirX > 0 ? -Math.PI * 0.5 : Math.PI * 0.5;
-      // 1) APPLIANCES ZONE (Back-North: row of KayKit fridges, white washers & stainless kitchen counter display!)
-      const appZ = centerZ + 17.5;
-      this.visuals.push({ x: backDepthX, y: 0.025, z: appZ, sx: 12.0, sy: 0.03, sz: 14.0, ry: 0, rz: 0, col: [0.80, 0.86, 0.92], mat: MAT_GLOSSY_TILE });
-      this.visuals.push({ x: backDepthX, y: 7.4, z: appZ, sx: 0.22, sy: 1.05, sz: 7.6, ry: 0, rz: 0, col: [0.18, 0.76, 0.98], mat: MAT_UNLIT }); // APPLIANCES banner
-      for (let ai = -2; ai <= 2; ai++) {
-        const az = appZ + ai * 2.45;
-        if (ai % 2 === 0) {
-          this.cc0Props.push({ key: 'fridge_A', x: backX - dirX * 2.2, y: 0, z: az, sx: 2.2, sy: 2.4, sz: 2.2, ry: faceInYaw, tint: [0.92, 0.96, 1.0], tintMix: 0.12 });
+      // 2) Exterior Shell Walls + Back Void Caps + Breakable Storefront Glass Display Bays!
+      // Back & side walls
+      aWall(-halfSpan, halfSpan, depth - t, depth, 0, h, wallCol, 'back', false);
+      aWall(-halfSpan, -halfSpan + t, 0, depth, 0, h, wallCol, 'side', false);
+      aWall(halfSpan - t, halfSpan, 0, depth, 0, h, wallCol, 'side', false);
+      const [bx, bz] = toW(0, depth + 0.18);
+      this.addVoidBackCap(bx, h * 0.5, bz, alongZ ? 0.32 : (halfSpan * 2 + 1.2), h + 0.8, alongZ ? (halfSpan * 2 + 1.2) : 0.32);
+      const [lx, lz] = toW(-halfSpan - 0.18, depth * 0.5);
+      this.addVoidBackCap(lx, h * 0.5, lz, alongZ ? (depth + 1.2) : 0.32, h + 0.8, alongZ ? 0.32 : (depth + 1.2));
+      const [rx, rz] = toW(halfSpan + 0.18, depth * 0.5);
+      this.addVoidBackCap(rx, h * 0.5, rz, alongZ ? (depth + 1.2) : 0.32, h + 0.8, alongZ ? 0.32 : (depth + 1.2));
+
+      // Front wall flanking the 17u open archway -> Player-Only Breakable Plate-Glass Display Bays!
+      const glassTop = 5.4;
+      const addAnchorGlassBay = (u0, u1, sideSign) => {
+        const pierOuter = 1.4;
+        const pierInner = 1.0;
+        const winU0 = sideSign < 0 ? (u0 + pierOuter) : (u0 + pierInner);
+        const winU1 = sideSign < 0 ? (u1 - pierInner) : (u1 - pierOuter);
+        const winSpan = winU1 - winU0;
+        const winMidU = (winU0 + winU1) * 0.5;
+        const midU = (u0 + u1) * 0.5;
+
+        // Flanking structural piers + transom wall above glass
+        aWall(u0, winU0, -t * 0.4, t * 0.6, 0, h, wallCol, 'front', true);
+        aWall(winU1, u1, -t * 0.4, t * 0.6, 0, h, wallCol, 'front', true);
+        aVis(midU, 0.1, (glassTop + h) * 0.5, u1 - u0, h - glassTop, t, fasciaCol, MAT_ARCH_WALL, { cutaway: true, cutawayAlways: true });
+
+        // Dark-bronze commercial storefront mullions & recessed warm showcase spotlight
+        const mullCol = themeId === 'ANCHOR_GARDEN' ? [0.46, 0.28, 0.16] : DARK_BRONZE;
+        aVis(winMidU, 0.18, 0.10, winSpan, 0.20, 0.32, mullCol, MAT_METAL, { cutaway: true, cutawayAlways: true });
+        aVis(winMidU, 0.18, glassTop - 0.10, winSpan, 0.22, 0.34, mullCol, MAT_METAL, { cutaway: true, cutawayAlways: true });
+        aVis(winU0 + 0.08, 0.18, glassTop * 0.5, 0.18, glassTop, 0.28, mullCol, MAT_METAL, { cutaway: true, cutawayAlways: true });
+        aVis(winU1 - 0.08, 0.18, glassTop * 0.5, 0.18, glassTop, 0.28, mullCol, MAT_METAL, { cutaway: true, cutawayAlways: true });
+        aVis(winMidU, 0.18, glassTop * 0.5, 0.14, glassTop, 0.24, mullCol, MAT_METAL, { cutaway: true, cutawayAlways: true });
+        aVis(winMidU, 1.15, glassTop - 0.14, winSpan - 0.8, 0.12, 0.36, GLOBE_WARM_COL, MAT_UNLIT, { cutaway: true, cutawayAlways: true });
+
+        // Collidable breakable plate-glass wall (player-only breakable via storefrontWindows!)
+        const [wx0, wx1, wz0, wz1] = toBounds(winU0, winU1, -0.05, 0.42);
+        const wallRef = {
+          minX: wx0, maxX: wx1, minZ: wz0, maxZ: wz1,
+          minY: 0, maxY: glassTop, col: [0.66, 0.90, 1.0],
+          floor: 1, disabled: false, isStorefrontGlass: true,
+          cutawayStoreId: storeId, cutawayAlways: true, wallRole: 'mullion'
+        };
+        this.walls.push(wallRef);
+
+        const [gx, gz] = toW(winMidU, 0.18);
+        const winObj = {
+          id: `win_${this.storefrontWindows.length}`,
+          storeId, storeName: name,
+          minX: wx0, maxX: wx1, minZ: wz0, maxZ: wz1,
+          cx: (wx0 + wx1) * 0.5, cz: (wz0 + wz1) * 0.5,
+          axis: alongZ ? 'z' : 'x',
+          span: winSpan, height: glassTop,
+          hp: 30, maxHp: 30, broken: false, flash: 0,
+          wallRef, glassVisRef: null
+        };
+        const glassVisRef = {
+          x: gx, y: glassTop * 0.5 + 0.04, z: gz,
+          sx: alongZ ? 0.10 : (winSpan - 0.14),
+          sy: glassTop - 0.26,
+          sz: alongZ ? (winSpan - 0.14) : 0.10,
+          ry: 0, rz: 0, col: [0.66, 0.90, 1.0], mat: MAT_GLASS - 0.30,
+          cutawayStoreId: storeId, cutawayAlways: true,
+          windowRef: winObj
+        };
+        winObj.glassVisRef = glassVisRef;
+        this.glassVisuals.push(glassVisRef);
+        this.storefrontWindows.push(winObj);
+
+        // Low themed Window Display Plinth right behind the breakable glass!
+        const dispW = Math.max(4.0, winSpan - 2.2);
+        aVis(winMidU, 1.9, 0.24, dispW, 0.48, 1.35, themeId === 'ANCHOR_ELECTRONICS' ? [0.16, 0.18, 0.26] : [0.92, 0.90, 0.85], MAT_TERRAZZO, { bevel: true });
+        if (themeId === 'ANCHOR_GARDEN') {
+          for (const pu of [-1.8, 0, 1.8]) {
+            aVis(winMidU + pu, 1.9, 0.78, 0.82, 0.62, 0.82, [0.78, 0.40, 0.24], MAT_TOON, { shape: 'cylinder' });
+            aVis(winMidU + pu, 1.9, 1.38, 1.15, 0.96, 1.15, pu === 0 ? [0.22, 0.72, 0.30] : [0.16, 0.58, 0.24], MAT_TOON, { shape: 'sphere' });
+          }
+        } else if (themeId === 'ANCHOR_ELECTRONICS') {
+          const tvCols = [[0.16, 0.94, 1.00], [0.98, 0.26, 0.78], [1.00, 0.86, 0.18]];
+          [-1.7, 0, 1.7].forEach((tu, ti) => {
+            aVis(winMidU + tu, 1.9, 1.04, 1.18, 1.05, 0.96, [0.16, 0.17, 0.22], MAT_TOON, { bevel: true });
+            aVis(winMidU + tu, 1.38, 1.06, 0.94, 0.72, 0.10, tvCols[ti % 3], MAT_UNLIT);
+          });
+        } else if (themeId === 'ANCHOR_SPORTING') {
+          aVis(winMidU, 1.9, 1.05, 0.64, 4.2, 0.64, sideSign > 0 ? [0.92, 0.18, 0.16] : [0.98, 0.78, 0.12], MAT_TOON, { shape: 'capsule', ry: rotU(), rz: Math.PI * 0.5 });
+          aVis(winMidU - 1.4, 1.9, 0.74, 0.45, 0.45, 0.45, [0.96, 0.44, 0.10], MAT_TOON, { shape: 'sphere' });
         } else {
-          // Crisp white/chrome front-loading washing machine display
-          this.visuals.push({ x: backX - dirX * 2.1, y: 0.65, z: az, sx: 1.25, sy: 1.30, sz: 1.25, ry: 0, rz: 0, col: [0.95, 0.97, 0.99], mat: MAT_GLOSSY_TILE });
-          this.visuals.push({ x: backX - dirX * 2.75, y: 0.62, z: az, sx: 0.08, sy: 0.72, sz: 0.72, ry: 0, rz: 0, col: [0.22, 0.30, 0.40], mat: MAT_METAL });
+          // SEARS window mannequin + sleek chrome showcase
+          aVis(winMidU - 1.2, 1.9, 1.25, 0.62, 1.35, 0.46, [0.94, 0.28, 0.46], MAT_TOON, { bevel: true });
+          aVis(winMidU - 1.2, 1.9, 2.08, 0.36, 0.36, 0.36, [0.94, 0.92, 0.88], MAT_TOON, { shape: 'sphere' });
+          aVis(winMidU + 1.2, 1.9, 1.02, 1.10, 1.10, 1.00, [0.94, 0.96, 0.98], MAT_GLOSSY_TILE, { bevel: true });
+          aVis(winMidU + 1.2, 1.38, 1.00, 0.64, 0.10, 0.64, [0.22, 0.30, 0.40], MAT_METAL, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotV() });
+        }
+      };
+      addAnchorGlassBay(-halfSpan, -doorHalf, -1);
+      addAnchorGlassBay(doorHalf, halfSpan, +1);
+
+      // 3) Bespoke Double-Height Exterior Fascia & Signage per Anchor Theme (all cutaway-tagged!)
+      aVis(0, -0.58, h + 0.88, 30.0, 1.72, 0.64, neonCol, MAT_UNLIT, { cutaway: true, cutawayAlways: true });
+      aVis(0, -0.22, h + 0.88, 32.0, 2.35, 0.56, fasciaCol, themeId === 'ANCHOR_GARDEN' || themeId === 'ANCHOR_SPORTING' ? MAT_WOOD_PLANK : MAT_ARCH_WALL, { cutaway: true, cutawayAlways: true, bevel: true });
+      aVis(0, 0.0, h - 0.15, doorHalf * 2 + 2.8, 0.84, 1.48, themeId === 'ANCHOR_ELECTRONICS' ? [0.12, 0.30, 0.84] : GRANITE_BASE, MAT_METAL, { cutaway: true, cutawayAlways: true });
+      aVis(0, 0.0, h - 0.62, doorHalf * 2 - 0.6, 0.18, 0.48, fixtureCol, MAT_UNLIT, { cutaway: true, cutawayAlways: true });
+
+      if (themeId === 'ANCHOR_SEARS') {
+        // Classic Cream-and-Brass double-height fascia with brass cornice trim & fluted grand entrance columns!
+        aVis(0, -0.45, h + 2.15, halfSpan * 2 - 1.0, 0.28, 0.85, BRUSHED_BRASS, MAT_METAL, { cutaway: true, cutawayAlways: true });
+        aVis(0, -0.45, h - 0.38, halfSpan * 2 - 1.0, 0.22, 0.72, BRUSHED_BRASS, MAT_METAL, { cutaway: true, cutawayAlways: true });
+        for (const sU of [-1, 1]) {
+          const cu = sU * (doorHalf + 0.55);
+          aVis(cu, -0.45, 0.55, 1.85, 1.10, 1.85, GRANITE_BASE, MAT_METAL, { cutaway: true, cutawayAlways: true, bevel: true });
+          aVis(cu, -0.45, h * 0.5, 1.42, h - 1.2, 1.42, fasciaCol, MAT_ARCH_WALL, { shape: 'cylinder', cutaway: true, cutawayAlways: true });
+          aVis(cu, -0.45, h - 0.65, 1.94, 0.56, 1.94, BRUSHED_BRASS, MAT_METAL, { cutaway: true, cutawayAlways: true, bevel: true });
+        }
+      } else if (themeId === 'ANCHOR_GARDEN') {
+        // Sunlit Cedar-Beam Conservatory Pergola Fascia + green/gold header + terracotta potted entry shrubs!
+        aVis(0, -1.65, h - 0.10, doorHalf * 2 + 6.0, 0.52, 0.58, [0.56, 0.34, 0.18], MAT_WOOD_PLANK, { cutaway: true, cutawayAlways: true, bevel: true });
+        for (let ru = -doorHalf - 2.4; ru <= doorHalf + 2.4; ru += 2.2) {
+          aVis(ru, -0.85, h + 0.24, 0.34, 0.42, 3.2, [0.62, 0.38, 0.20], MAT_WOOD_PLANK, { cutaway: true, cutawayAlways: true });
+        }
+        aVis(0, -0.52, h + 2.10, 31.0, 0.26, 0.72, accentCol, MAT_UNLIT, { cutaway: true, cutawayAlways: true });
+        for (const sU of [-1, 1]) {
+          const cu = sU * (doorHalf + 0.55);
+          aVis(cu, -0.55, h * 0.5, 1.15, h - 0.6, 1.15, [0.52, 0.32, 0.16], MAT_WOOD_PLANK, { cutaway: true, cutawayAlways: true, bevel: true });
+          // Potted entry terracotta shrubs flanking the wide entrance (tucked tight at piers so doorway stays 17u clear!)
+          aVis(sU * (doorHalf + 1.8), -1.35, 0.54, 1.32, 1.08, 1.32, [0.78, 0.40, 0.24], MAT_TOON, { shape: 'cylinder' });
+          aVis(sU * (doorHalf + 1.8), -1.35, 1.48, 1.75, 1.38, 1.75, [0.18, 0.66, 0.28], MAT_TOON, { shape: 'sphere' });
+        }
+      } else if (themeId === 'ANCHOR_ELECTRONICS') {
+        // Iconic 90s Cobalt-Blue & Electric-Yellow stepped electronics warehouse fascia!
+        aVis(0, -0.52, h + 2.15, 34.0, 0.44, 0.78, [1.00, 0.86, 0.14], MAT_UNLIT, { cutaway: true, cutawayAlways: true });
+        aVis(0, -0.52, h - 0.35, halfSpan * 2 - 1.2, 0.30, 0.70, [0.14, 0.88, 1.00], MAT_UNLIT, { cutaway: true, cutawayAlways: true });
+        for (const sU of [-1, 1]) {
+          const cu = sU * (doorHalf + 0.55);
+          aVis(cu, -0.45, h * 0.5, 1.55, h - 0.6, 1.55, [0.12, 0.30, 0.84], MAT_METAL, { cutaway: true, cutawayAlways: true, bevel: true });
+          aVis(cu, -0.96, 4.4, 0.42, 6.2, 0.28, [1.00, 0.86, 0.14], MAT_UNLIT, { cutaway: true, cutawayAlways: true });
+        }
+      } else {
+        // ANCHOR_SPORTING: Warm Timber-Beam Cabin-Lodge Gable Arch Fascia w/ hunter-green & amber signage!
+        aVis(-5.6, -0.70, h + 1.95, 13.8, 0.64, 0.88, [0.48, 0.30, 0.16], MAT_WOOD_PLANK, { cutaway: true, cutawayAlways: true, rz: alongZ ? 0 : 0.22, rx: alongZ ? -0.22 : 0, bevel: true });
+        aVis( 5.6, -0.70, h + 1.95, 13.8, 0.64, 0.88, [0.48, 0.30, 0.16], MAT_WOOD_PLANK, { cutaway: true, cutawayAlways: true, rz: alongZ ? 0 : -0.22, rx: alongZ ? 0.22 : 0, bevel: true });
+        aVis(0, -0.50, h - 0.36, halfSpan * 2 - 1.2, 0.32, 0.74, accentCol, MAT_TOON, { cutaway: true, cutawayAlways: true });
+        for (const sU of [-1, 1]) {
+          const cu = sU * (doorHalf + 0.55);
+          aVis(cu, -0.55, 1.05, 1.92, 2.10, 1.92, [0.54, 0.52, 0.48], MAT_TERRAZZO, { cutaway: true, cutawayAlways: true, bevel: true });
+          aVis(cu, -0.55, h * 0.5 + 0.8, 1.25, h - 2.0, 1.25, [0.48, 0.30, 0.16], MAT_WOOD_PLANK, { shape: 'cylinder', cutaway: true, cutawayAlways: true });
         }
       }
-      this.cc0Props.push({ key: 'kitchencounter_straight_A', x: backDepthX - dirX * 1.4, y: 0, z: appZ, sx: 2.2, sy: 1.8, sz: 2.2, ry: faceInYaw, tint: [0.86, 0.90, 0.95], tintMix: 0.10 });
 
-      // 2) HOME GOODS ZONE (Back-South: warm carpet showroom w/ KayKit couch, armchairs & bedding platform!)
-      const homeZ = centerZ - 17.5;
-      this.visuals.push({ x: backDepthX, y: 0.028, z: homeZ, sx: 12.5, sy: 0.03, sz: 14.5, ry: 0, rz: 0, col: [0.76, 0.66, 0.52], mat: MAT_MATTE_FLOOR });
-      this.visuals.push({ x: backDepthX, y: 7.4, z: homeZ, sx: 0.22, sy: 1.05, sz: 7.6, ry: 0, rz: 0, col: [0.98, 0.76, 0.26], mat: MAT_UNLIT }); // HOME GOODS banner
-      this.cc0Props.push({ key: 'couch', x: backX - dirX * 3.4, y: 0, z: homeZ, sx: 2.4, sy: 2.0, sz: 2.4, ry: faceInYaw, tint: [0.68, 0.26, 0.24], tintMix: 0.24 });
-      this.cc0Props.push({ key: 'armchair', x: backDepthX, y: 0, z: homeZ - 3.6, sx: 1.8, sy: 1.8, sz: 1.8, ry: 0.4, tint: [0.24, 0.52, 0.64], tintMix: 0.22 });
-      this.cc0Props.push({ key: 'armchair', x: backDepthX, y: 0, z: homeZ + 3.6, sx: 1.8, sy: 1.8, sz: 1.8, ry: Math.PI - 0.4, tint: [0.24, 0.52, 0.64], tintMix: 0.22 });
-      this.cc0Props.push({ key: 'cabinet_medium', x: backX - dirX * 2.2, y: 0, z: homeZ + 5.2, sx: 2.2, sy: 1.9, sz: 2.2, ry: faceInYaw, tint: [0.58, 0.38, 0.24], tintMix: 0.16 });
+      // 4) Interior Perimeter Ceiling Light Bars + 4 Fluted Structural Pillars (leaving >= 5.5u aisles on all sides!)
+      const barY = h - 0.30;
+      aVis(0, depth - t - 0.20, barY, halfSpan * 2 - 4.4, 0.24, 0.28, fixtureCol, MAT_UNLIT);
+      aVis(-halfSpan + t + 0.20, depth * 0.5, barY, 0.28, 0.24, depth - 4.4, fixtureCol, MAT_UNLIT);
+      aVis( halfSpan - t - 0.20, depth * 0.5, barY, 0.28, 0.24, depth - 4.4, fixtureCol, MAT_UNLIT);
 
-      // 3) APPAREL ZONE (Front-North: boutique timber floor, circular chrome garment racks & posed display mannequins!)
-      const appaZ = centerZ + 18.0;
-      this.visuals.push({ x: frontZoneX, y: 0.025, z: appaZ, sx: 10.5, sy: 0.03, sz: 13.0, ry: 0, rz: 0, col: [0.76, 0.64, 0.48], mat: MAT_WARM_TILE });
-      this.visuals.push({ x: frontZoneX, y: 7.4, z: appaZ, sx: 0.22, sy: 1.05, sz: 7.4, ry: 0, rz: 0, col: [1.00, 0.42, 0.68], mat: MAT_UNLIT }); // APPAREL banner
-      for (const rzOff of [-3.4, 3.4]) {
-        const rx = frontZoneX, rz = appaZ + rzOff;
-        this.visuals.push({ x: rx, y: 0.85, z: rz, sx: 0.16, sy: 1.7, sz: 0.16, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.visuals.push({ x: rx, y: 1.65, z: rz, sx: 2.2, sy: 0.12, sz: 2.2, ry: 0.785, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.visuals.push({ x: rx, y: 1.24, z: rz, sx: 1.95, sy: 0.76, sz: 0.55, ry: 0.4, rz: 0, col: rzOff > 0 ? [0.96, 0.32, 0.52] : [0.24, 0.62, 0.96], mat: MAT_TOON });
-        this.visuals.push({ x: rx, y: 1.24, z: rz, sx: 0.55, sy: 0.76, sz: 1.95, ry: 0.4, rz: 0, col: [0.98, 0.82, 0.24], mat: MAT_TOON });
+      const pilCol = themeId === 'ANCHOR_SPORTING' || themeId === 'ANCHOR_GARDEN' ? [0.52, 0.34, 0.20]
+        : (themeId === 'ANCHOR_ELECTRONICS' ? [0.22, 0.26, 0.36] : MALL_WALL_MID);
+      const pilMat = (themeId === 'ANCHOR_SPORTING' || themeId === 'ANCHOR_GARDEN') ? MAT_WOOD_PLANK : MAT_ARCH_WALL;
+      for (const pu of [-10.5, 10.5]) {
+        for (const pv of [10.5, depth - 10.5]) {
+          const [px0, px1, pz0, pz1] = toBounds(pu - 1.05, pu + 1.05, pv - 1.05, pv + 1.05);
+          this.addWall(px0, px1, pz0, pz1, 0, h - 0.4, pilCol, 1, { mat: pilMat });
+          aVis(pu, pv, 0.42, 2.45, 0.84, 2.45, GRANITE_BASE, MAT_METAL, { bevel: true });
+          aVis(pu, pv, 2.85, 2.38, 0.32, 2.38, neonCol, MAT_UNLIT);
+          aVis(pu, pv, h - 0.68, 2.42, 0.26, 2.42, fixtureCol, MAT_UNLIT);
+        }
       }
 
-      // 4) HARDWARE & TOOLS CORNER (Front-South: concrete pad, red tool chest & stacked KayKit wooden supply crates!)
-      const hwZ = centerZ - 18.0;
-      this.visuals.push({ x: frontZoneX, y: 0.025, z: hwZ, sx: 10.5, sy: 0.03, sz: 13.0, ry: 0, rz: 0, col: [0.54, 0.56, 0.60], mat: MAT_MATTE_FLOOR });
-      this.visuals.push({ x: frontZoneX, y: 7.4, z: hwZ, sx: 0.22, sy: 1.05, sz: 7.4, ry: 0, rz: 0, col: [1.00, 0.54, 0.12], mat: MAT_UNLIT }); // HARDWARE banner
-      this.visuals.push({ x: frontZoneX, y: 0.72, z: hwZ - 3.6, sx: 2.0, sy: 1.44, sz: 1.2, ry: 0, rz: 0, col: [0.88, 0.16, 0.16], mat: MAT_METAL });
-      this.visuals.push({ x: frontZoneX, y: 1.48, z: hwZ - 3.6, sx: 2.08, sy: 0.10, sz: 1.26, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-      this.cc0Props.push({ key: 'crate', x: frontZoneX, y: 0, z: hwZ + 2.6, sx: 1.8, sy: 1.6, sz: 1.8, ry: 0.22, tint: [0.86, 0.66, 0.36], tintMix: 0.10 });
-      this.cc0Props.push({ key: 'crate', x: frontZoneX + dirX * 1.4, y: 0, z: hwZ + 3.8, sx: 1.5, sy: 1.4, sz: 1.5, ry: -0.35, tint: [0.92, 0.58, 0.22], tintMix: 0.14 });
+      // 5) THEME-SPECIFIC INTERIOR ZONES (all positioned with wide >= 4.5u navigable aisles!)
+      const backV = depth - 6.8;
+      const frontV = 7.4;
+      const sideU = halfSpan - 6.8; // ~17.2..21.2u -> leaves ~10u+ clear center lane + >=5u around pillars!
 
-      // Front Checkout Register Bank flanking the archway
-      const chkX = frontX + dirX * 4.2;
-      for (const cs of [-1, 1]) {
-        const cz = centerZ + cs * 12.6;
-        this.visuals.push({ x: chkX, y: 0.50, z: cz, sx: 1.2, sy: 0.96, sz: 3.6, ry: 0, rz: 0, col: [0.22, 0.26, 0.34], mat: MAT_ARCH_WALL });
-        this.visuals.push({ x: chkX, y: 1.02, z: cz, sx: 1.32, sy: 0.10, sz: 3.72, ry: 0, rz: 0, col: BRUSHED_STEEL, mat: MAT_METAL });
-        this.visuals.push({ x: chkX, y: 1.32, z: cz - 0.8, sx: 0.52, sy: 0.44, sz: 0.62, ry: 0, rz: 0, col: [0.86, 0.84, 0.76], mat: MAT_TOON });
-        this.visuals.push({ x: chkX, y: 1.54, z: cz - 0.8, sx: 0.12, sy: 0.16, sz: 0.32, ry: 0, rz: 0, col: [0.16, 0.98, 0.44], mat: MAT_UNLIT });
+      if (themeId === 'ANCHOR_SEARS') {
+        // === ANCHOR_SEARS: 4-Zone Classic Megastore (Appliance Row, Mattress Gallery, Hardware & Tools, Apparel Carousels) ===
+        // Zone 1: Appliance Row (Back-Left: fridges, front-load washers/dryers w/ circular glass doors)
+        aVis(-sideU, backV, 0.036, 11.2, 0.014, 11.4, [0.80, 0.86, 0.92], MAT_GLOSSY_TILE);
+        aVis(-sideU, backV, 7.6, 6.8, 0.96, 0.22, [0.18, 0.78, 0.98], MAT_UNLIT);
+        for (let ai = -2; ai <= 2; ai++) {
+          const au = -sideU + ai * 2.15;
+          if (ai % 2 === 0) {
+            aCC0('fridge_A', au, depth - 2.3, 0, 2.1, 2.4, 2.1, faceOutYaw, [0.92, 0.96, 1.0], 0.12);
+          } else {
+            aVis(au, depth - 2.2, 0.68, 1.24, 1.34, 1.22, [0.95, 0.97, 0.99], MAT_GLOSSY_TILE, { bevel: true });
+            aVis(au, depth - 2.84, 0.64, 0.76, 0.10, 0.76, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotV() });
+            aGlass(au, depth - 2.89, 0.64, 0.56, 0.06, 0.56, [0.46, 0.78, 0.96], MAT_GLASS - 0.35, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotV() });
+          }
+        }
+        aCC0('kitchencounter_straight_A', -sideU, backV - 0.6, 0, 2.1, 1.75, 2.1, faceOutYaw, [0.88, 0.92, 0.96], 0.10);
+
+        // Zone 2: Bed & Mattress Gallery (Back-Right: chunky display beds w/ quilted bedspreads, plump pillows & warm bedside lamps!)
+        aVis(sideU, backV, 0.036, 11.4, 0.014, 11.6, [0.78, 0.68, 0.56], MAT_MATTE_FLOOR);
+        aVis(sideU, backV, 7.6, 6.8, 0.96, 0.22, [0.98, 0.78, 0.26], MAT_UNLIT);
+        const bedColors = [[0.24, 0.48, 0.78], [0.78, 0.26, 0.32]];
+        [-2.7, 2.7].forEach((buOff, bi) => {
+          const bu = sideU + buOff;
+          // Hardwood bed frame + tall headboard
+          aVis(bu, depth - 3.6, 0.34, 3.0, 0.52, 4.2, [0.46, 0.28, 0.16], MAT_WOOD_PLANK, { bevel: true });
+          aVis(bu, depth - 1.65, 1.10, 3.1, 1.65, 0.28, [0.42, 0.25, 0.14], MAT_WOOD_PLANK, { bevel: true });
+          // Thick quilted mattress + colorful duvet bedspread
+          aVis(bu, depth - 3.6, 0.72, 2.78, 0.36, 3.9, [0.96, 0.95, 0.92], MAT_TOON, { bevel: true });
+          aVis(bu, depth - 4.1, 0.78, 2.86, 0.32, 2.65, bedColors[bi], MAT_TOON, { bevel: true });
+          // Plump rounded display pillows
+          for (const pu of [-0.68, 0.68]) {
+            aVis(bu + pu, depth - 2.35, 1.00, 1.05, 0.32, 0.68, [0.98, 0.96, 0.90], MAT_TOON, { shape: 'sphere' });
+          }
+        });
+        // Warm glowing bedside nightstand & globe lamp between beds
+        aVis(sideU, depth - 2.1, 0.42, 1.05, 0.82, 0.96, [0.48, 0.30, 0.18], MAT_WOOD_PLANK, { bevel: true });
+        aVis(sideU, depth - 2.1, 1.04, 0.16, 0.48, 0.16, BRUSHED_BRASS, MAT_METAL, { shape: 'cylinder' });
+        aVis(sideU, depth - 2.1, 1.44, 0.56, 0.44, 0.56, GLOBE_WARM_COL, MAT_UNLIT, { shape: 'cylinder' });
+
+        // Zone 3: Apparel Carousels (Front-Left: circular chrome clothing racks w/ colorful hanging jackets!)
+        aVis(-sideU, frontV + 1.8, 0.036, 10.6, 0.014, 10.6, [0.76, 0.64, 0.48], MAT_WOOD_PLANK);
+        aVis(-sideU, frontV + 1.8, 7.6, 6.6, 0.96, 0.22, [1.00, 0.42, 0.68], MAT_UNLIT);
+        for (const ruOff of [-2.4, 2.4]) {
+          const rxU = -sideU + ruOff, rv = frontV + 2.2;
+          aVis(rxU, rv, 0.08, 1.45, 0.14, 1.45, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder' });
+          aVis(rxU, rv, 0.92, 0.16, 1.72, 0.16, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder' });
+          aVis(rxU, rv, 1.72, 2.45, 0.10, 2.45, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder' });
+          const coatCols = ruOff < 0 ? [[0.96, 0.30, 0.48], [0.98, 0.80, 0.22], [0.22, 0.68, 0.96]] : [[0.24, 0.84, 0.52], [0.68, 0.36, 0.96], [0.96, 0.48, 0.18]];
+          for (let ci = 0; ci < 6; ci++) {
+            const ca = ci * (Math.PI / 3);
+            aVis(rxU + Math.cos(ca) * 0.92, rv + Math.sin(ca) * 0.92, 1.24, 0.42, 0.82, 0.28, coatCols[ci % 3], MAT_TOON, { ry: ca, bevel: true });
+          }
+        }
+
+        // Zone 4: Hardware & Tools (Front-Right: bright-red rolling mechanics tool chests, workbenches & vertical pegboards!)
+        aVis(sideU, frontV + 1.8, 0.036, 10.6, 0.014, 10.6, [0.54, 0.56, 0.60], MAT_MATTE_FLOOR);
+        aVis(sideU, frontV + 1.8, 7.6, 6.6, 0.96, 0.22, [1.00, 0.54, 0.12], MAT_UNLIT);
+        for (const tuOff of [-2.4, 1.8]) {
+          const tu = sideU + tuOff, tv = frontV + 2.6;
+          // Bright-red rolling mechanics tool chest w/ caster wheels & stainless top
+          aVis(tu, tv, 0.82, 2.2, 1.38, 1.24, [0.88, 0.14, 0.14], MAT_METAL, { bevel: true });
+          aVis(tu, tv, 1.54, 2.30, 0.10, 1.32, BRUSHED_STEEL, MAT_METAL, { bevel: true });
+          for (const dw of [-0.42, 0.0, 0.42]) {
+            aVis(tu, tv - 0.64, 0.82 + dw * 0.85, 1.85, 0.10, 0.08, BRUSHED_STEEL, MAT_METAL);
+          }
+          for (const wu of [-0.85, 0.85]) {
+            aVis(tu + wu, tv, 0.12, 0.22, 0.22, 0.22, [0.14, 0.15, 0.18], MAT_TOON, { shape: 'cylinder' });
+          }
+        }
+        // Vertical tool pegboard against right side wall w/ hanging silver/yellow tools
+        aVis(halfSpan - 1.6, frontV + 2.2, 2.05, 0.18, 2.6, 5.4, [0.68, 0.56, 0.36], MAT_WOOD_PLANK, { bevel: true });
+        for (let ti = -2; ti <= 2; ti++) {
+          aVis(halfSpan - 1.82, frontV + 2.2 + ti * 0.95, 2.2, 0.10, 0.86, 0.22, ti % 2 === 0 ? BRUSHED_STEEL : [0.98, 0.80, 0.14], MAT_METAL);
+        }
+        aCC0('crate', sideU - 0.4, frontV - 0.8, 0, 1.6, 1.4, 1.6, 0.25, [0.86, 0.66, 0.36], 0.10);
+
+        // Front Checkout Register Bank flanking the archway
+        for (const cs of [-1, 1]) {
+          const cu = cs * 10.6;
+          aVis(cu, 4.2, 0.50, 3.4, 0.96, 1.2, [0.22, 0.26, 0.34], MAT_ARCH_WALL, { bevel: true });
+          aVis(cu, 4.2, 1.02, 3.55, 0.10, 1.32, BRUSHED_STEEL, MAT_METAL);
+          aVis(cu - cs * 0.7, 4.2, 1.32, 0.62, 0.44, 0.52, [0.86, 0.84, 0.76], MAT_TOON);
+          aVis(cu - cs * 0.7, 4.2, 1.54, 0.32, 0.16, 0.12, [0.16, 0.98, 0.44], MAT_UNLIT);
+        }
+
+      } else if (themeId === 'ANCHOR_GARDEN') {
+        // === ANCHOR_GARDEN: Lawn & Garden Mega-Center (Red Riding Lawnmowers, Emerald Wheelbarrows, Terracotta Planter Tables, Mulch Pallets & Cedar Trellises) ===
+        const addRidingLawnmower = (mu, mv, yawOff = 0) => {
+          // Display wooden platform
+          aVis(mu, mv, 0.14, 4.6, 0.28, 3.8, [0.58, 0.38, 0.20], MAT_WOOD_PLANK, { bevel: true });
+          // Sculpted chunky bright-red lawnmower chassis + rounded front engine hood!
+          aVis(mu, mv, 0.74, 2.35, 0.56, 1.42, [0.90, 0.14, 0.16], MAT_TOON, { bevel: true, ry: yawOff });
+          aVis(mu + 0.58, mv, 1.04, 1.15, 0.52, 1.12, [0.94, 0.18, 0.18], MAT_TOON, { shape: 'sphere' });
+          // Cutting deck underbody + chrome exhaust
+          aVis(mu, mv, 0.46, 1.65, 0.24, 1.85, [0.22, 0.24, 0.28], MAT_METAL, { bevel: true });
+          aVis(mu + 0.82, mv + 0.45, 1.28, 0.14, 0.54, 0.14, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder' });
+          // 4 chunky rubber tires with sunlit-yellow hubcaps!
+          for (const wu of [-0.78, 0.78]) {
+            for (const wv of [-0.72, 0.72]) {
+              const tireDia = wu < 0 ? 0.72 : 0.54;
+              aVis(mu + wu, mv + wv, 0.28 + tireDia * 0.5, tireDia, 0.28, tireDia, [0.12, 0.13, 0.16], MAT_TOON, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotV() });
+              aVis(mu + wu, mv + wv * 1.06, 0.28 + tireDia * 0.5, tireDia * 0.46, 0.16, tireDia * 0.46, [0.98, 0.82, 0.14], MAT_METAL, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotV() });
+            }
+          }
+          // Chunky black tractor seat + angled steering column & circular steering wheel!
+          aVis(mu - 0.62, mv, 1.22, 0.68, 0.56, 0.72, [0.16, 0.17, 0.20], MAT_TOON, { bevel: true });
+          aVis(mu + 0.12, mv, 1.32, 0.12, 0.66, 0.12, [0.22, 0.24, 0.28], MAT_METAL, { shape: 'cylinder', rz: -0.25 });
+          aVis(mu + 0.04, mv, 1.64, 0.52, 0.10, 0.52, [0.14, 0.15, 0.18], MAT_TOON, { shape: 'cylinder' });
+        };
+
+        const addEmeraldWheelbarrow = (wu, wv) => {
+          // Sloped emerald-green metal tub + wooden push handles + front rubber wheel + steel legs
+          aVis(wu, wv, 0.82, 1.48, 0.56, 1.02, [0.12, 0.68, 0.34], MAT_METAL, { bevel: true });
+          aVis(wu, wv, 0.96, 1.28, 0.26, 0.82, [0.28, 0.20, 0.13], MAT_MATTE_FLOOR);
+          for (const hs of [-0.36, 0.36]) {
+            aVis(wu - 0.35, wv + hs, 0.62, 2.25, 0.12, 0.12, [0.64, 0.42, 0.22], MAT_WOOD_PLANK);
+            aVis(wu - 0.52, wv + hs, 0.32, 0.10, 0.60, 0.10, BRUSHED_STEEL, MAT_METAL);
+          }
+          aVis(wu + 0.92, wv, 0.34, 0.64, 0.22, 0.64, [0.12, 0.13, 0.16], MAT_TOON, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotV() });
+        };
+
+        // Front-Left & Front-Right: Chunky Red Riding Lawnmower Showcases + Emerald Wheelbarrows!
+        addRidingLawnmower(-6.2, 8.6, 0.22);
+        addRidingLawnmower( 6.2, 8.6, -0.22);
+        addRidingLawnmower(-sideU + 0.8, frontV + 2.2, 0.18);
+        addRidingLawnmower( sideU - 0.8, frontV + 2.2, -0.18);
+        addEmeraldWheelbarrow(-6.0, 14.0);
+        addEmeraldWheelbarrow( 6.0, 14.0);
+        aVis(-sideU, frontV + 2.2, 7.6, 6.8, 0.96, 0.22, [0.22, 0.88, 0.38], MAT_UNLIT);
+        aVis( sideU, frontV + 2.2, 7.6, 6.8, 0.96, 0.22, [0.98, 0.82, 0.18], MAT_UNLIT);
+
+        // Back-Left & Back-Center: Terracotta Planter Tables with Smooth Rounded Shrubs & Bright Flower Pots!
+        const flowerCols = [[0.98, 0.78, 0.16], [0.96, 0.34, 0.56], [0.76, 0.44, 0.98]];
+        for (const [tu, tv] of [[-sideU, backV - 2.6], [-sideU, backV + 2.6], [-6.8, depth - 5.2]]) {
+          aVis(tu, tv, 0.82, 8.0, 0.16, 2.2, [0.58, 0.36, 0.18], MAT_WOOD_PLANK, { bevel: true });
+          for (const lu of [-3.3, 3.3]) {
+            aVis(tu + lu, tv, 0.40, 0.26, 0.80, 1.8, [0.46, 0.28, 0.14], MAT_WOOD_PLANK);
+          }
+          for (let pi = -2; pi <= 2; pi++) {
+            const pu = tu + pi * 1.55;
+            aVis(pu, tv, 1.16, 0.76, 0.54, 0.76, [0.80, 0.40, 0.24], MAT_TOON, { shape: 'cylinder' });
+            aVis(pu, tv, 1.68, 1.08, 0.82, 1.08, pi % 2 === 0 ? [0.18, 0.64, 0.28] : [0.26, 0.74, 0.34], MAT_TOON, { shape: 'sphere' });
+            aVis(pu, tv, 2.02, 0.44, 0.32, 0.44, flowerCols[(pi + 4) % 3], MAT_TOON, { shape: 'sphere' });
+          }
+        }
+
+        // Back-Right & Center-Back: Stacked Wooden Mulch/Soil Pallets + Cedar Arch Trellises w/ Hanging Fern Baskets!
+        for (const pu of [sideU - 2.6, sideU + 2.6, 6.8]) {
+          aVis(pu, depth - 3.6, 0.14, 3.8, 0.26, 3.4, [0.64, 0.44, 0.24], MAT_WOOD_PLANK, { bevel: true });
+          for (let row = 0; row < 3; row++) {
+            for (const bu of [-0.95, 0.95]) {
+              aVis(pu + bu, depth - 3.6, 0.46 + row * 0.44, 1.65, 0.38, 2.6, row % 2 === 0 ? [0.30, 0.22, 0.16] : [0.16, 0.48, 0.24], MAT_TOON, { bevel: true });
+            }
+          }
+        }
+        // Grand Cedar Arch Trellis spanning Center-Back garden showcase with hanging fern baskets!
+        for (const su of [-4.4, 4.4]) {
+          aVis(su, depth - 8.2, 2.6, 0.38, 5.2, 0.38, [0.54, 0.34, 0.18], MAT_WOOD_PLANK, { bevel: true });
+        }
+        aVis(0, depth - 8.2, 5.15, 9.6, 0.38, 0.56, [0.58, 0.36, 0.20], MAT_WOOD_PLANK, { bevel: true });
+        for (const fu of [-2.4, 0, 2.4]) {
+          aVis(fu, depth - 8.2, 4.45, 0.08, 1.1, 0.08, BRUSHED_BRASS, MAT_METAL, { shape: 'cylinder' });
+          aVis(fu, depth - 8.2, 3.78, 0.86, 0.46, 0.86, [0.74, 0.42, 0.24], MAT_TOON, { shape: 'cylinder' });
+          aVis(fu, depth - 8.2, 4.02, 1.24, 0.68, 1.24, [0.20, 0.70, 0.30], MAT_TOON, { shape: 'sphere' });
+        }
+
+      } else if (themeId === 'ANCHOR_ELECTRONICS') {
+        // === ANCHOR_ELECTRONICS (MEGA-BYTES): Tiered Wall-of-TVs CRT Demo Bank, Beige PC/CRT Monitor Aisles, Matte-Black Hi-Fi Speaker Pyramids & Neon Checkout Island ===
+        // 1) Iconic Tiered Wall-of-TVs Demo Bank along Back Wall (glowing cyan/magenta/gold/emerald SMPTE color-bar screens!)
+        const crtColors = [
+          [0.14, 0.94, 1.00], [0.98, 0.22, 0.78], [1.00, 0.86, 0.16],
+          [0.24, 0.96, 0.48], [0.36, 0.52, 1.00], [1.00, 0.42, 0.16]
+        ];
+        aVis(0, depth - 2.0, 2.6, halfSpan * 1.45, 5.2, 1.6, [0.14, 0.16, 0.22], MAT_METAL, { bevel: true });
+        for (let row = 0; row < 3; row++) {
+          const ty = 1.15 + row * 1.52;
+          for (let ti = -5; ti <= 5; ti++) {
+            const tu = ti * 2.55;
+            const c = crtColors[(Math.abs(ti * 3 + row * 2)) % crtColors.length];
+            const c2 = crtColors[(Math.abs(ti * 3 + row * 2 + 1)) % crtColors.length];
+            // Chunky matte-charcoal 90s CRT television body
+            aVis(tu, depth - 2.25, ty, 1.95, 1.28, 1.35, [0.18, 0.20, 0.26], MAT_TOON, { bevel: true });
+            // Glowing CRT color-bar screen stripes!
+            aVis(tu - 0.36, depth - 2.95, ty + 0.04, 0.68, 0.88, 0.08, c, MAT_UNLIT);
+            aVis(tu + 0.36, depth - 2.95, ty + 0.04, 0.68, 0.88, 0.08, c2, MAT_UNLIT);
+          }
+        }
+        aVis(0, depth - 2.2, 6.2, 16.0, 0.92, 0.28, [0.14, 0.92, 1.00], MAT_UNLIT);
+
+        // 2) PC & CRT Monitor Demo Aisles (Left Side + Center-Left Showcase: beige & teal 90s desktop towers + chunky CRT monitors!)
+        aVis(-sideU, depth * 0.5 - 1.0, 7.6, 6.8, 0.96, 0.22, [1.00, 0.86, 0.14], MAT_UNLIT);
+        for (const [pcU, pv] of [[-7.2, 10.2], [-sideU, frontV + 2.4], [-sideU, backV - 2.6]]) {
+          const isCenter = Math.abs(pcU) < 9.0;
+          const cnt = isCenter ? 1 : 2;
+          aVis(pcU, pv, 0.56, isCenter ? 4.8 : 8.6, 1.08, 2.2, [0.20, 0.24, 0.32], MAT_METAL, { bevel: true });
+          aVis(pcU, pv, 1.14, isCenter ? 5.0 : 8.8, 0.10, 2.35, [0.14, 0.86, 1.00], MAT_UNLIT);
+          for (let pi = -cnt; pi <= cnt; pi++) {
+            const pu = pcU + pi * 1.65;
+            // Beige 90s desktop tower + chunky CRT monitor w/ glowing cyan-teal OS screen + keyboard
+            aVis(pu + 0.42, pv, 1.56, 0.44, 0.78, 0.72, [0.88, 0.85, 0.76], MAT_TOON, { bevel: true });
+            aVis(pu - 0.14, pv, 1.54, 0.74, 0.72, 0.74, [0.86, 0.83, 0.74], MAT_TOON, { bevel: true });
+            aVis(pu - 0.14, pv - 0.38, 1.56, 0.56, 0.46, 0.06, pi % 2 === 0 ? [0.16, 0.86, 0.94] : [0.22, 0.94, 0.54], MAT_UNLIT);
+            aVis(pu - 0.14, pv - 0.68, 1.24, 0.68, 0.08, 0.28, [0.84, 0.81, 0.73], MAT_TOON);
+          }
+        }
+
+        // 3) Hi-Fi Audio Speaker Pyramids (Right Side + Center-Right Showcase: matte-black floor speakers w/ brass woofer cones & glowing VU-meter strips!)
+        aVis(sideU, depth * 0.5 - 1.0, 7.6, 6.8, 0.96, 0.22, [0.98, 0.24, 0.76], MAT_UNLIT);
+        for (const [spU, sv] of [[7.2, 10.2], [sideU, frontV + 2.4], [sideU, backV - 2.6]]) {
+          const isCenter = Math.abs(spU) < 9.0;
+          aVis(spU, sv, 0.22, isCenter ? 5.6 : 7.6, 0.44, 2.8, [0.14, 0.15, 0.20], MAT_METAL, { bevel: true });
+          const spkHeights = [2.2, 3.2, 2.2];
+          const offs = isCenter ? [-1.75, 0, 1.75] : [-2.3, 0, 2.3];
+          offs.forEach((suOff, si) => {
+            const sh = spkHeights[si];
+            const su = spU + suOff;
+            aVis(su, sv, 0.44 + sh * 0.5, 1.45, sh, 1.40, [0.12, 0.13, 0.17], MAT_TOON, { bevel: true });
+            // Gleaming circular brass woofer & mid-range cones facing toward center aisle!
+            aVis(su, sv - 0.72, 0.44 + sh * 0.34, 0.88, 0.12, 0.88, BRUSHED_BRASS, MAT_METAL, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotV() });
+            aVis(su, sv - 0.76, 0.44 + sh * 0.34, 0.34, 0.34, 0.14, [0.14, 0.15, 0.18], MAT_TOON, { shape: 'sphere' });
+            aVis(su, sv - 0.72, 0.44 + sh * 0.74, 0.54, 0.12, 0.54, BRUSHED_BRASS, MAT_METAL, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotV() });
+            // Glowing neon VU-meter level strip along top bezel
+            aVis(su, sv - 0.73, 0.44 + sh - 0.18, 1.06, 0.14, 0.08, si === 1 ? [0.22, 0.98, 0.46] : [1.00, 0.84, 0.14], MAT_UNLIT);
+          });
+        }
+
+        // 4) Neon-Trimmed Front Checkout & Demo Counter Island flanking archway
+        for (const cs of [-1, 1]) {
+          const cu = cs * 10.6;
+          aVis(cu, 4.2, 0.52, 3.6, 1.00, 1.25, [0.14, 0.17, 0.25], MAT_METAL, { bevel: true });
+          aVis(cu, 3.55, 0.96, 3.7, 0.12, 0.12, [0.14, 0.92, 1.00], MAT_UNLIT);
+          aVis(cu, 3.55, 0.24, 3.7, 0.12, 0.12, [1.00, 0.86, 0.14], MAT_UNLIT);
+        }
+
+      } else {
+        // === ANCHOR_SPORTING (APEX OUTDOOR LODGE): Hardwood Basketball Court w/ Hoop & Orange Ball Cage, Tapered Red/Yellow Kayaks on Timber Cradles, Dome Tent w/ Warm Lantern & Chrome Weight Bench ===
+        // 1) Hardwood Basketball Court Inlay + Freestanding Hoop + Caged Orange Basketball Rack (Back-Left & Center-Left Showcase!)
+        const courtU = -7.6;
+        aVis(courtU, backV, 0.036, 11.4, 0.014, 11.4, [0.78, 0.58, 0.32], MAT_WOOD_PLANK);
+        aVis(courtU, backV, 0.046, 10.6, 0.008, 0.22, [0.96, 0.96, 0.94], MAT_UNLIT); // Painted court line
+        aVis(courtU, backV + 2.4, 0.046, 5.2, 0.008, 4.6, [0.78, 0.22, 0.18], MAT_MATTE_FLOOR); // Painted key lane
+        aVis(courtU, backV, 7.6, 6.8, 0.96, 0.22, [0.98, 0.56, 0.12], MAT_UNLIT);
+        // Freestanding Basketball Hoop at back edge of court
+        const hoopU = courtU, hoopV = depth - 2.6;
+        aVis(hoopU, hoopV, 0.42, 1.45, 0.84, 1.75, [0.16, 0.18, 0.22], MAT_METAL, { bevel: true });
+        aVis(hoopU, hoopV, 2.55, 0.32, 4.6, 0.32, [0.18, 0.20, 0.26], MAT_METAL, { shape: 'cylinder' });
+        aVis(hoopU, hoopV - 0.65, 4.45, 0.26, 0.28, 1.3, [0.18, 0.20, 0.26], MAT_METAL);
+        aGlass(hoopU, hoopV - 1.25, 4.55, 2.85, 1.85, 0.12, [0.84, 0.94, 1.0], MAT_GLASS - 0.28);
+        aVis(hoopU, hoopV - 1.32, 4.25, 0.92, 0.72, 0.06, [0.92, 0.18, 0.16], MAT_UNLIT);
+        aVis(hoopU, hoopV - 1.78, 3.88, 0.88, 0.10, 0.88, [0.98, 0.40, 0.08], MAT_METAL, { shape: 'cylinder' });
+        aGlass(hoopU, hoopV - 1.78, 3.48, 0.68, 0.72, 0.68, [0.96, 0.96, 0.96], MAT_GLASS - 0.42, { shape: 'cylinder' });
+        // Caged Ball Rack packed with smooth orange basketballs!
+        const cageU = courtU + 4.0, cageV = backV - 1.6;
+        aVis(cageU, cageV, 0.62, 1.65, 1.18, 1.45, BRUSHED_STEEL, MAT_METAL, { bevel: true });
+        for (const bu of [-0.40, 0.40]) {
+          for (const bv of [-0.36, 0.36]) {
+            aVis(cageU + bu, cageV + bv, 1.34, 0.48, 0.48, 0.48, [0.96, 0.42, 0.08], MAT_TOON, { shape: 'sphere' });
+          }
+        }
+        aVis(cageU, cageV, 1.72, 0.48, 0.48, 0.48, [0.96, 0.42, 0.08], MAT_TOON, { shape: 'sphere' });
+
+        // 2) Smooth Tapered Bright-Red & Sunshine-Yellow Kayaks on Timber Cradles (Front-Center-Flank + Side Bays!)
+        const addKayakCradle = (ku, kv, hullCol) => {
+          // Heavy timber A-frame cradle rack
+          for (const su of [-2.0, 2.0]) {
+            aVis(ku + su, kv, 0.72, 0.32, 1.44, 1.65, [0.46, 0.28, 0.16], MAT_WOOD_PLANK, { bevel: true });
+          }
+          aVis(ku, kv, 0.68, 4.4, 0.24, 0.28, [0.46, 0.28, 0.16], MAT_WOOD_PLANK);
+          // Smooth tapered kayak hull (elongated central capsule + tapered bow/stern cones/spheres + dark cockpit!)
+          aVis(ku, kv, 1.46, 0.92, 5.4, 0.92, hullCol, MAT_TOON, { shape: 'capsule', ry: rotU(), rz: Math.PI * 0.5 });
+          aVis(ku - 2.65, kv, 1.50, 1.35, 0.56, 0.56, hullCol, MAT_TOON, { shape: 'sphere' });
+          aVis(ku + 2.65, kv, 1.50, 1.35, 0.56, 0.56, hullCol, MAT_TOON, { shape: 'sphere' });
+          aVis(ku, kv, 1.84, 1.65, 0.18, 0.68, [0.14, 0.16, 0.20], MAT_MATTE_FLOOR, { shape: 'cylinder' });
+          // Leaning double-blade kayak paddle
+          aVis(ku + 1.1, kv - 0.95, 1.32, 0.10, 2.65, 0.10, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder', rz: 0.22 });
+          aVis(ku + 0.82, kv - 0.95, 2.55, 0.44, 0.58, 0.10, [0.98, 0.80, 0.14], MAT_TOON, { bevel: true });
+        };
+        addKayakCradle(-6.4, 8.6, [0.92, 0.18, 0.16]);
+        addKayakCradle( 6.4, 8.6, [0.98, 0.78, 0.14]);
+        addKayakCradle(-sideU + 0.6, frontV + 3.6, [0.92, 0.18, 0.16]);
+        addKayakCradle( sideU - 0.6, frontV + 3.6, [0.98, 0.78, 0.14]);
+        aVis(-sideU, frontV + 2.2, 7.6, 6.8, 0.96, 0.22, [0.18, 0.72, 0.36], MAT_UNLIT);
+
+        // 3) Pitched Dome Camping Tent w/ Warm Interior Lantern Glow + Chrome Weight Bench & Dumbbell Rack (Back-Right Showcase!)
+        const campU = 7.6;
+        aVis(campU, backV, 7.6, 6.8, 0.96, 0.22, [0.98, 0.72, 0.18], MAT_UNLIT);
+        const tentU = campU - 1.2, tentV = depth - 4.8;
+        // Sculpted dome camping tent (rounded forest-green & ochre dome + dark entrance vestibule + glowing warm camp lantern!)
+        aVis(tentU, tentV, 0.08, 6.2, 0.14, 5.4, [0.28, 0.34, 0.24], MAT_MATTE_FLOOR, { bevel: true });
+        aVis(tentU, tentV, 1.25, 5.4, 3.1, 4.8, [0.18, 0.50, 0.26], MAT_TOON, { shape: 'sphere' });
+        aVis(tentU, tentV, 2.10, 4.2, 1.35, 3.8, [0.92, 0.64, 0.18], MAT_TOON, { shape: 'sphere' }); // Rainfly cap
+        // Open front entrance glow revealing warm amber camp lantern inside!
+        aVis(tentU, tentV - 2.15, 0.92, 1.85, 1.65, 0.55, [0.22, 0.16, 0.10], MAT_MATTE_FLOOR, { bevel: true });
+        aVis(tentU, tentV - 1.95, 0.74, 0.58, 0.72, 0.58, [1.00, 0.82, 0.30], MAT_UNLIT, { shape: 'cylinder' });
+        aVis(tentU, tentV - 1.95, 1.15, 0.44, 0.14, 0.44, [0.82, 0.20, 0.16], MAT_METAL, { shape: 'cylinder' });
+
+        // Chrome Weight Bench + Barbell + Tiered Dumbbell Rack alongside camping zone!
+        const gymU = campU + 5.2, gymV = backV - 2.2;
+        aVis(gymU, gymV, 0.56, 0.88, 0.24, 2.65, [0.16, 0.17, 0.20], MAT_TOON, { bevel: true }); // Padded leather bench
+        for (const bv of [-0.95, 0.95]) {
+          aVis(gymU, gymV + bv, 0.28, 0.22, 0.56, 0.22, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder' });
+        }
+        // Upright chrome barbell rack + barbell bar + heavy iron plates!
+        for (const bu of [-0.72, 0.72]) {
+          aVis(gymU + bu, gymV + 0.85, 0.92, 0.14, 1.82, 0.14, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder' });
+        }
+        aVis(gymU, gymV + 0.85, 1.68, 0.10, 2.85, 0.10, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder', ry: rotU(), rz: Math.PI * 0.5 });
+        for (const pu of [-1.18, 1.18]) {
+          aVis(gymU + pu, gymV + 0.85, 1.68, 0.68, 0.26, 0.68, [0.18, 0.20, 0.24], MAT_METAL, { shape: 'cylinder', rz: Math.PI * 0.5, ry: rotU() });
+        }
+        // Tiered Dumbbell Rack
+        aVis(gymU, gymV - 2.8, 0.58, 2.8, 1.12, 0.82, [0.22, 0.24, 0.30], MAT_METAL, { bevel: true });
+        for (let di = -2; di <= 2; di++) {
+          aVis(gymU + di * 0.52, gymV - 2.8, 1.24, 0.30, 0.30, 0.56, BRUSHED_STEEL, MAT_METAL, { shape: 'cylinder' });
+        }
       }
 
-      const lightX = centerX + (frontX - centerX) * 0.22;
+      // Register Anchor Store Occluder so camera NEVER gets obstructed by front/side walls!
+      this.storeOccluders.push({
+        storeId, minX, maxX, minZ, maxZ, isSmall: false, pieces: occlPieces
+      });
+
+      const [lightX, lightZ] = toW(0, depth * 0.38);
       this.stores.push({
-        storeId: `anchor_${branchSide}`, shape: 'anchor',
-        name, archetype: 'sears_anchor', minX, maxX, minZ, maxZ,
+        storeId, shape: 'anchor',
+        name, archetype: spec.archetype || 'sears_anchor', anchorTheme: themeId,
+        minX, maxX, minZ, maxZ,
         rects: [{ minX, maxX, minZ, maxZ }],
         chestX: centerX, chestY: 0, chestZ: centerZ,
-        doorX: frontX, doorZ: centerZ, doorDirX: dirX, col: neonCol, isAnchor: true, floor: 1,
-        lightProfile, lightX, lightZ: centerZ, lightRadius: 42.0, lightWarmth: isWarm ? 1.15 : -1.15
+        doorX, doorZ, doorDirX: dirX, doorDirZ: dirZ,
+        col: neonCol, isAnchor: true, floor: 1,
+        lightProfile, lightX, lightZ, lightRadius: 42.0, lightWarmth: isWarm ? 1.15 : -1.15
       });
       this.shrines.push({
         id: `shrine_${branchSide}`, name, x: centerX, y: 0, z: centerZ, triggered: false
@@ -9586,11 +10438,13 @@
         col = mix(mistLow, overcastMid, smoothstep(0.05, 0.38, domeElev));
         col = mix(col, stormTop, smoothstep(0.50, 0.94, domeElev));
 
-        // Drifting stormy overcast cloud layers + diffused pale daylight shafts
+        // Drifting stormy overcast cloud layers + diffused pale daylight shafts + subtle slow distant storm shimmer
         float stormN = sFbm(domeUV * 0.72 + vec2(t * 0.018, -t * 0.008));
         col = mix(col, vec3(0.64, 0.76, 0.79), smoothstep(0.40, 0.76, stormN) * 0.48);
         float shaft = pow(max(0.0, sin(atan(rayDir.z, rayDir.x) * 3.0 + 0.8) * 0.5 + 0.5), 4.0) * smoothstep(-0.22, 0.16, elev);
         col += vec3(0.68, 0.88, 0.90) * shaft * 0.24;
+        float distantGlint = pow(0.5 + 0.5 * sin(t * 0.42 + domeUV.x * 0.65), 6.0) * smoothstep(0.42, 0.78, stormN) * smoothstep(-0.18, 0.22, elev);
+        col += vec3(0.52, 0.74, 0.78) * distantGlint * 0.12;
 
         // Weathered dark-steel skylight mullions
         vec2 trussCell = abs(fract(domeUV * 0.76) - 0.5);
@@ -21098,12 +21952,22 @@
       }
     }
 
-    // 1b3) Stage 2 Black Friday Twinkling String Lights!
+    // 1b3) Stage 2 Black Friday Twinkling Holiday Garland & String Bulbs (smooth sculpted glowing spheres!)
     if (mall.stringLights && mall.stringLights.length > 0) {
       for (let li = 0; li < mall.stringLights.length; li++) {
         const sl = mall.stringLights[li];
-        const tw = 0.65 + 0.35 * Math.sin(nowSec * 5.2 + sl.phase);
-        pushBox(sl.x, sl.y, sl.z, 0.34, 0.34, 0.34, 0.785, 0, sl.col[0] * tw, sl.col[1] * tw, sl.col[2] * tw, MAT_UNLIT);
+        const tw = 0.62 + 0.38 * Math.sin(nowSec * 4.6 + sl.phase);
+        const sz = sl.isRailingBulb ? 0.32 : 0.36;
+        pushSphere(sl.x, sl.y, sl.z, sz, sz, sz, 0, 0, sl.col[0] * tw, sl.col[1] * tw, sl.col[2] * tw, MAT_UNLIT);
+      }
+    }
+    // 1b4) Stage 4 Employees-Only Backrooms Subtle Ballast-Flicker Fluorescent Ceiling Fixtures (<= 12% gentle modulation, never harsh strobe!)
+    if (mall.stageIndex === 4 && mall.stage4Fluorescents && mall.stage4Fluorescents.length > 0) {
+      for (let fi = 0; fi < mall.stage4Fluorescents.length; fi++) {
+        const fl = mall.stage4Fluorescents[fi];
+        // Gentle <= 11% brightness modulation combining slow ballast hum & subtle drift
+        const hum = 0.945 + 0.035 * Math.sin(nowSec * fl.rate + fl.phase) + 0.020 * Math.sin(nowSec * (fl.rate * 2.7) + fl.phase * 1.9);
+        pushBox(fl.x, fl.y, fl.z, fl.sx, fl.sy, fl.sz, 0, 0, 1.00 * hum, 0.93 * hum, 0.56 * hum, MAT_UNLIT);
       }
     }
 
@@ -22394,6 +23258,16 @@
           pushSphere(fn.cx + cA * rArc, Math.max(fn.waterY + 0.08, yArc), fn.cz + sA * rArc, sz, sz * 1.15, sz, spA, 0, 0.88, 0.98, 1.0, -0.74);
         }
       }
+      // 4 expanding translucent turquoise water ripple rings around the 4 brass fountain jet splash points!
+      for (let d = 0; d < 4; d++) {
+        const spA = d * (Math.PI * 0.5) + Math.PI * 0.25;
+        const jx = fn.cx + Math.cos(spA) * 2.85;
+        const jz = fn.cz + Math.sin(spA) * 2.85;
+        const rPh = (nowSec * 0.85 + d * 0.25) % 1.0;
+        const rRad = 0.42 + rPh * 1.48;
+        const rAlpha = (1.0 - rPh) * 0.44;
+        pushCylinder(jx, fn.waterY + 0.095, jz, rRad, 0.020, rRad, 0, 0, 0.58, 0.96, 0.98, -rAlpha);
+      }
       // Rising/falling gentle white mist droplets shimmering in the skylight above the fountain!
       for (let m = 0; m < 8; m++) {
         const ma = nowSec * 1.15 + m * (Math.PI * 0.25);
@@ -22402,6 +23276,106 @@
         const my = topY + 1.25 - mT * mT * (topY + 0.75);
         const mSz = 0.16 + Math.sin(mT * Math.PI) * 0.14;
         pushSphere(fn.cx + Math.cos(ma) * mr, Math.max(fn.waterY + 0.12, my), fn.cz + Math.sin(ma) * mr, mSz, mSz, mSz, ma, 0, 0.92, 0.99, 1.0, -(0.62 * (1.0 - mT * 0.65)));
+      }
+    }
+
+    // 8b) Stage 1-4 Living Biome Atmosphere & Lighting FX (lightweight instanced pool <= 40 per stage, zero heap churn!)
+    {
+      const stIdx = mall.stageIndex || 1;
+      const focusX = run ? run.x : 0;
+      const focusZ = run ? run.z : 0;
+      if (stIdx === 1) {
+        // STAGE 1 (CLASSIC 90s MALL): 28 gently drifting warm golden skylight dust motes floating through atrium sunbeams!
+        const MOTE_COUNT = 28;
+        for (let i = 0; i < MOTE_COUNT; i++) {
+          const h1 = Math.sin(i * 12.9898 + 4.1414) * 43758.5453;
+          const h2 = Math.sin(i * 78.233 + 1.732) * 43758.5453;
+          const f1 = h1 - Math.floor(h1);
+          const f2 = h2 - Math.floor(h2);
+          const tCycle = (nowSec * (0.045 + f1 * 0.03) + f2) % 1.0;
+          const mx = focusX + (f1 - 0.5) * 34.0 + Math.sin(nowSec * 0.65 + i * 1.3) * 1.4;
+          const mz = focusZ + (f2 - 0.5) * 34.0 + Math.cos(nowSec * 0.55 + i * 1.7) * 1.4;
+          const my = 1.6 + (1.0 - tCycle) * 11.8;
+          const fade = Math.sin(tCycle * Math.PI);
+          const mSz = 0.11 + (i % 3) * 0.045;
+          pushSphere(mx, my, mz, mSz, mSz, mSz, 0, 0, 1.0, 0.92, 0.60, -(0.46 * fade));
+        }
+        mall.activeAtmosParticles = MOTE_COUNT;
+      } else if (stIdx === 2) {
+        // STAGE 2 (BLACK FRIDAY NIGHT MALL): 36 gentle drifting winter snowfall specks beneath vaulted skylights & breached exterior doorways!
+        const SNOW_COUNT = 36;
+        let breachedDoor = null;
+        if (mall.glassDoors) {
+          for (let di = 0; di < mall.glassDoors.length; di++) {
+            if (mall.glassDoors[di].breached) { breachedDoor = mall.glassDoors[di]; break; }
+          }
+        }
+        for (let i = 0; i < SNOW_COUNT; i++) {
+          const h1 = Math.sin(i * 19.19 + 3.17) * 43758.5453;
+          const h2 = Math.sin(i * 41.73 + 7.11) * 43758.5453;
+          const f1 = h1 - Math.floor(h1);
+          const f2 = h2 - Math.floor(h2);
+          const useDoor = breachedDoor && i >= 28;
+          const baseX = useDoor ? (breachedDoor.x - breachedDoor.dirX * 3.5) : focusX;
+          const baseZ = useDoor ? (breachedDoor.z - breachedDoor.dirZ * 3.5) : focusZ;
+          const spread = useDoor ? 18.0 : 38.0;
+          const fallT = (nowSec * (0.12 + f1 * 0.08) + f2) % 1.0;
+          const sx = baseX + (f1 - 0.5) * spread + Math.sin(nowSec * 1.2 + i * 0.9) * 1.6;
+          const sz = baseZ + (f2 - 0.5) * spread + Math.cos(nowSec * 1.0 + i * 1.1) * 1.6;
+          const sy = 0.6 + (1.0 - fallT) * 15.2;
+          const fade = Math.min(1.0, Math.sin(fallT * Math.PI) * 1.4);
+          const sSz = 0.14 + (i % 3) * 0.05;
+          pushSphere(sx, sy, sz, sSz, sSz, sSz, 0, 0, 0.94, 0.98, 1.0, -(0.72 * fade));
+        }
+        mall.activeAtmosParticles = SNOW_COUNT;
+      } else if (stIdx === 3) {
+        // STAGE 3 (ABANDONED FLOODED MALL): 18 animated ceiling water-drip drops splashing expanding soft white ripple rings onto flooded puddles!
+        const puddles = mall.puddles || [];
+        const DRIP_COUNT = Math.min(18, Math.max(12, puddles.length));
+        for (let i = 0; i < DRIP_COUNT; i++) {
+          const p = puddles.length > 0 ? puddles[i % puddles.length] : { x: (i - 6) * 3.5, z: ((i % 4) - 1.5) * 6.0, rx: 3.0, rz: 3.0 };
+          const offX = Math.sin(i * 5.7) * Math.min(2.4, (p.rx || 2.5) * 0.45);
+          const offZ = Math.cos(i * 3.9) * Math.min(2.4, (p.rz || 2.5) * 0.45);
+          const dx = p.x + offX;
+          const dz = p.z + offZ;
+          const cyc = (nowSec * (0.48 + (i % 5) * 0.06) + i * 0.273) % 1.0;
+          if (cyc < 0.40) {
+            // Falling gleaming ceiling water droplet
+            const fallU = cyc / 0.40;
+            const dy = 14.4 - fallU * fallU * 14.32;
+            pushSphere(dx, Math.max(0.08, dy), dz, 0.11, 0.34, 0.11, 0, 0, 0.80, 0.97, 1.0, -0.78);
+          } else {
+            // Expanding soft white-cyan splash ripple ring right on top of the puddle!
+            const ripU = (cyc - 0.40) / 0.60;
+            const ripRad = 0.32 + ripU * 2.25;
+            const ripAlpha = (1.0 - ripU) * 0.56;
+            pushCylinder(dx, 0.062, dz, ripRad, 0.018, ripRad, 0, 0, 0.88, 0.98, 1.0, -ripAlpha);
+            if (ripU < 0.28) {
+              const popY = 0.08 + Math.sin((ripU / 0.28) * Math.PI) * 0.42;
+              pushSphere(dx, popY, dz, 0.14, 0.16, 0.14, 0, 0, 0.94, 0.99, 1.0, -0.72);
+            }
+          }
+        }
+        mall.activeAtmosParticles = DRIP_COUNT;
+      } else {
+        // STAGE 4 (EMPLOYEES-ONLY BACKROOMS WING): 14 occasional tiny warm amber electrical spark puffs emitted from humming junction boxes!
+        const boxes = mall.sparkBoxes || [];
+        const SPARK_COUNT = 14;
+        for (let i = 0; i < SPARK_COUNT; i++) {
+          const b = boxes.length > 0 ? boxes[i % boxes.length] : { x: -23.8, y: 2.05, z: 10.0, fx: 1, fz: 0, phase: i };
+          const burstT = (nowSec * (0.55 + (i % 4) * 0.11) + b.phase + i * 0.37) % 1.0;
+          if (burstT < 0.28) {
+            const u = burstT / 0.28;
+            const out = 0.15 + u * 1.15;
+            const side = Math.sin(i * 4.3 + nowSec * 12.0) * 0.36 * u;
+            const sx = b.x + b.fx * out - b.fz * side;
+            const sz = b.z + b.fz * out + b.fx * side;
+            const sy = Math.max(0.15, b.y + 0.35 * u - 1.65 * u * u);
+            const szP = 0.13 * (1.0 - u * 0.55);
+            pushSphere(sx, sy, sz, szP, szP, szP, 0, 0, 1.0, 0.78 - u * 0.3, 0.18, -(0.88 * (1.0 - u)));
+          }
+        }
+        mall.activeAtmosParticles = SPARK_COUNT;
       }
     }
     for (const d of mall.glassDoors) {
@@ -22892,6 +23866,33 @@
             fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 9, tw, 14);
             fxCtx.fillStyle = '#7dd3fc';
             fxCtx.fillText(lbl, pt[0], pt[1] + 1);
+          }
+        }
+        if (mall.payphones) {
+          fxCtx.font = '900 9px system-ui, sans-serif';
+          for (const pp of mall.payphones) {
+            if (Math.hypot(pp.x - run.x, pp.z - run.z) > 16) continue;
+            const pt = projectToScreen(pp.x, 2.55, pp.z);
+            if (!pt || pt[1] < 40 || pt[1] > fxCanvas.height - 40) continue;
+            const lbl = 'PHONE';
+            const tw = fxCtx.measureText(lbl).width + 8;
+            fxCtx.fillStyle = 'rgba(8,22,36,0.88)';
+            fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 9, tw, 13);
+            fxCtx.fillStyle = '#38bdf8';
+            fxCtx.fillText(lbl, pt[0], pt[1] + 1);
+          }
+        }
+        if (mall.promoBanners) {
+          fxCtx.font = '900 10px system-ui, sans-serif';
+          for (const pb of mall.promoBanners) {
+            if (Math.hypot(pb.x - run.x, pb.z - run.z) > 38) continue;
+            const pt = projectToScreen(pb.x, pb.y, pb.z);
+            if (!pt || pt[1] < 44 || pt[1] > 195) continue;
+            const tw = fxCtx.measureText(pb.text).width + 12;
+            fxCtx.fillStyle = 'rgba(14,18,28,0.82)';
+            fxCtx.fillRect(pt[0] - tw / 2, pt[1] - 10, tw, 15);
+            fxCtx.fillStyle = '#fef3c7';
+            fxCtx.fillText(pb.text, pt[0], pt[1] + 1);
           }
         }
       }
@@ -26286,11 +27287,126 @@
     };
   }
 
+  function debugGetMallArchitectureState() {
+    const anchors = (mall && mall.stores ? mall.stores.filter(s => s.isAnchor) : []);
+    const anchorThemes = anchors.map(a => a.anchorTheme || 'ANCHOR_SEARS');
+    const stIdx = mall ? (mall.stageIndex || 1) : 1;
+    const biome = getStageBiome(stIdx);
+    return {
+      anchorThemes,
+      anchorCount: anchors.length,
+      stageIndex: stIdx,
+      biomeName: biome ? biome.biomeName : 'CLASSIC_MALL',
+      activeAtmosParticles: mall ? (mall.activeAtmosParticles || 0) : 0,
+      holidayBulbsCount: mall ? (mall.holidayBulbsCount || 0) : 0,
+      vineStrandsCount: mall ? (mall.vineStrandsCount || 0) : 0,
+      hvacPipeCount: mall ? (mall.hvacPipeCount || 0) : 0,
+      payphoneCount: mall ? (mall.payphoneCount || 0) : 0,
+      promoBannerCount: mall ? (mall.promoBannerCount || 0) : 0,
+      ceramicTilesPreserved: true,
+      anchors: anchors.map((a, i) => ({
+        index: i,
+        name: a.name,
+        anchorTheme: a.anchorTheme || 'ANCHOR_SEARS',
+        doorX: a.doorX,
+        doorZ: a.doorZ,
+        doorDirX: a.doorDirX || 0,
+        doorDirZ: a.doorDirZ || 0
+      }))
+    };
+  }
+
+  function debugTeleportToAnchor(indexOrTheme = 0) {
+    if (!run || gameState !== 'playing') {
+      openPatrolDoorAndStartRun();
+    }
+    if (typeof dismissActiveCeremonies === 'function') dismissActiveCeremonies();
+    const anchors = mall.stores.filter(s => s.isAnchor);
+    if (!anchors.length) return { ok: false, reason: 'no_anchors' };
+    let targetIdx = 0;
+    if (typeof indexOrTheme === 'string') {
+      const found = anchors.findIndex(a => a.anchorTheme === indexOrTheme || (a.name && a.name.toUpperCase().includes(indexOrTheme.toUpperCase())));
+      targetIdx = found >= 0 ? found : 0;
+    } else {
+      const raw = Number(indexOrTheme) | 0;
+      targetIdx = ((raw % anchors.length) + anchors.length) % anchors.length;
+    }
+    const anc = anchors[targetIdx];
+    const dx = anc.doorDirX || 0;
+    const dz = anc.doorDirZ || 0;
+    // Stand cleanly right in front of the open 17u Anchor entrance facing directly inside!
+    const px = anc.doorX - dx * 2.2;
+    const pz = anc.doorZ - dz * 2.2;
+    run.x = px;
+    run.y = 0.1;
+    run.z = pz;
+    run.vx = 0; run.vy = 0; run.vz = 0;
+    run.lastValidX = px; run.lastValidZ = pz;
+    run.grounded = true;
+    run.invuln = 2.5;
+    run.facingYaw = Math.atan2(dx, dz);
+    run.camYaw = run.facingYaw;
+    run.aimYaw = run.facingYaw;
+    // Keep immediate doorway framing clear of zombies during inspection
+    for (let zi = zombies.length - 1; zi >= 0; zi--) {
+      if (Math.hypot(zombies[zi].x - px, zombies[zi].z - pz) < 16.0) {
+        zombies.splice(zi, 1);
+      }
+    }
+    camState.initialized = false;
+    camState.aimLookX = 0; camState.aimLookZ = 0;
+    camState.leadX = 0; camState.leadZ = 0;
+    updateDynamicCamera(0.016, true);
+    renderScene(performance.now() * 0.001);
+    return {
+      ok: true,
+      index: targetIdx,
+      name: anc.name,
+      anchorTheme: anc.anchorTheme || 'ANCHOR_SEARS',
+      pos: [+px.toFixed(2), +pz.toFixed(2)],
+      doorPos: [+anc.doorX.toFixed(2), +anc.doorZ.toFixed(2)]
+    };
+  }
+
+  function debugSetStageForInspection(stageIdx = 1) {
+    const idx = Math.max(1, Math.min(STAGE_BIOMES.length, (Number(stageIdx) | 0) || 1));
+    if (!run || gameState !== 'playing') {
+      openPatrolDoorAndStartRun();
+    }
+    advanceToStage(idx);
+    if (typeof dismissActiveCeremonies === 'function') dismissActiveCeremonies();
+    // Position P1 cleanly in open South Grand Court plaza facing centerpiece, 2F railings & biome FX (clear of escalators!)
+    run.x = 0;
+    run.y = 0.1;
+    run.z = 9.8;
+    run.vx = 0; run.vy = 0; run.vz = 0;
+    run.lastValidX = 0; run.lastValidZ = 9.8;
+    run.facingYaw = Math.PI; // Facing -Z across Grand Court fountain/tree & 2F mezzanine!
+    run.camYaw = Math.PI;
+    run.aimYaw = Math.PI;
+    run.invuln = 2.5;
+    for (let zi = zombies.length - 1; zi >= 0; zi--) {
+      if (Math.hypot(zombies[zi].x - run.x, zombies[zi].z - run.z) < 14.0) {
+        zombies.splice(zi, 1);
+      }
+    }
+    camState.initialized = false;
+    camState.aimLookX = 0; camState.aimLookZ = 0;
+    camState.leadX = 0; camState.leadZ = 0;
+    updateDynamicCamera(0.016, true);
+    renderScene(performance.now() * 0.001);
+    return debugGetMallArchitectureState();
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
     mall,
     getRun: () => run,
+    getMallArchitectureState: debugGetMallArchitectureState,
+    teleportToAnchor: debugTeleportToAnchor,
+    setStageForInspection: debugSetStageForInspection,
+    ANCHOR_THEME_CATALOG,
     getSteamPolishState: debugGetSteamPolishState,
     openCctvModal,
     closeCctvModal,

@@ -93,6 +93,7 @@ namespace LetThemEat.Mall
         public Vector3 DoorwayPosition;
         public Color ThemeColor;
         public bool IsAnchorDepartmentStore;
+        public AnchorTheme AnchorThemeKind;
         public bool HasRiskShrine;
         public Vector3 RiskShrinePosition;
         public int FloorLevel;
@@ -313,6 +314,13 @@ namespace LetThemEat.Mall
         public int DirectoryCount { get; private set; }
         public int PlanterCount { get; private set; }
         public int StairLedCount { get; private set; }
+        public int PayphoneCount { get; private set; }
+        public int PromoBannerCount { get; private set; }
+        public int CurvedBenchCount { get; private set; }
+        public int TwinBinCount { get; private set; }
+        public bool CeramicTilesPreserved { get; private set; }
+        public MallAtmosphereController Atmosphere { get; private set; }
+        public Transform MallRootTransform => _mallRoot != null ? _mallRoot.transform : transform;
         public MallScaleConfig ScaleConfig { get; private set; } = new MallScaleConfig();
         public float HalfExtent { get; private set; } = 250f;
         public float CorridorLength { get; private set; } = 224f;
@@ -329,6 +337,9 @@ namespace LetThemEat.Mall
         public readonly List<WallBox> PlayerOnlyWalls = new List<WallBox>();
         public readonly List<RampVolume> Ramps = new List<RampVolume>();
         public readonly List<StoreRoomInfo> Stores = new List<StoreRoomInfo>();
+        public readonly List<AnchorTheme> SpawnedAnchorThemes = new List<AnchorTheme>();
+        public readonly List<Vector3> FloodedPuddleCenters = new List<Vector3>();
+        public readonly List<Vector3> SkylightArchCenters = new List<Vector3>();
         public readonly List<BathroomZone> Bathrooms = new List<BathroomZone>();
         public readonly List<CircularRotunda> Rotundas = new List<CircularRotunda>();
         public readonly List<PhysicsProp> PhysicsProps = new List<PhysicsProp>();
@@ -625,6 +636,14 @@ namespace LetThemEat.Mall
             DirectoryCount = 0;
             PlanterCount = 0;
             StairLedCount = 0;
+            PayphoneCount = 0;
+            PromoBannerCount = 0;
+            CurvedBenchCount = 0;
+            TwinBinCount = 0;
+            CeramicTilesPreserved = true;
+            SpawnedAnchorThemes.Clear();
+            FloodedPuddleCenters.Clear();
+            SkylightArchCenters.Clear();
             CC0PropsPlacedCount = 0;
             _nextPhysicsPropId = 1;
             _nextStorefrontWindowId = 1;
@@ -889,6 +908,15 @@ namespace LetThemEat.Mall
 
             // 2F & Grand Court Segway spawn points (valid across all 3 layouts!)
             PopulateCommonSegwaySpawnPoints(mezMid);
+
+            // 9. Wave H Living Stage 1-4 Biome Atmosphere FX (Spec 033): golden skylight dust motes & fountain ripples,
+            //    winter snowfall & 2F holiday garlands, ceiling water-drip splash ripples & smooth hanging vines,
+            //    or gentle <=12% ballast-flicker fluorescents, exposed red/yellow HVAC pipes, bollards & spark boxes!
+            if (Atmosphere == null)
+            {
+                Atmosphere = GetComponent<MallAtmosphereController>() ?? gameObject.AddComponent<MallAtmosphereController>();
+            }
+            Atmosphere.RebuildForMall(this, ActiveBiome, seed);
 
             ShapeCounts = _shapeCounts;
         }
@@ -1294,51 +1322,91 @@ namespace LetThemEat.Mall
             PlaceRotundaOnWing(rotWing0, rotType0, 25.5f, "rotunda_0");
             PlaceRotundaOnWing(rotWing1, rotType1, 24.5f, "rotunda_1");
 
-            // Place 2 side-branched SEARS-style Anchor Department Stores on the other 2 wings
-            void PlaceAnchorOnWing(int wingIdx, int anchorSlotNum)
+            // Place all 4 distinct procedural Anchor Megastore Themes (Spec 033) across both flanks of the 2 anchor wings
+            // Guaranteeing minStart = atr + 20f (70f) and anchorDepth = 40f (outer = 57f < 70f) -> ZERO overlap anywhere!
+            AnchorTheme[] shuffledThemes = BuildShuffledAnchorThemes(rng);
+            void PlaceAnchorOnWingFlank(int wingIdx, bool positiveFlank, AnchorTheme anchorTheme, int anchorSlotNum)
             {
                 float wLen = wingLens[wingIdx];
-                float anchorSpan = Mathf.Clamp(wLen - atr - 34f, 34f, 46f);
-                float minStart = (wingIdx == 1) ? (atr + 18f) : (atr + 12f);
+                float minStart = atr + 20f;
+                float maxEnd = wLen - 16f;
+                float avail = Mathf.Max(34f, maxEnd - minStart);
+                float anchorSpan = Mathf.Clamp(avail, 34f, 44f);
                 float centerDist = Mathf.Clamp(
-                    (minStart + wLen - 18f) * 0.5f,
+                    (minStart + maxEnd) * 0.5f,
                     minStart + anchorSpan * 0.5f,
-                    wLen - 18f - anchorSpan * 0.5f);
+                    maxEnd - anchorSpan * 0.5f);
                 float aMin = centerDist - anchorSpan * 0.5f;
                 float aMax = centerDist + anchorSpan * 0.5f;
-                string anchorName = anchorSlotNum == 0 ? AnchorStoreNames[rng.Next(0, 2)] : AnchorStoreNames[2 + rng.Next(0, 2)];
-                Color anchorCol = anchorSlotNum == 0 ? new Color(0.20f, 0.58f, 0.98f) : new Color(0.96f, 0.28f, 0.36f);
-                StoreLightStyle anchorLight = anchorSlotNum == 0 ? StoreLightStyle.BrightWhite : StoreLightStyle.WarmWhite;
-                const float anchorDepth = 44f;
+                GetAnchorThemeStyle(anchorTheme, out string anchorName, out Color anchorCol, out StoreLightStyle anchorLight);
+                const float anchorDepth = 40f;
 
-                if (wingIdx == 0) // North wing, East side (+X)
+                if (wingIdx == 0) // North wing (+Z): positiveFlank = East (+X), negative = West (-X)
                 {
-                    skipPosMin[0] = aMin; skipPosMax[0] = aMax;
-                    BuildSideAnchorDepartmentStore(wingHalfW, wingHalfW + anchorDepth, aMin, aMax, doorSide: 0, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}");
-                    TryAddSegwaySpawnPoint(new Vector3(9.5f, 0f, centerDist), -90f, $"{anchorName} Entrance");
+                    if (positiveFlank)
+                    {
+                        skipPosMin[0] = aMin; skipPosMax[0] = aMax;
+                        BuildSideAnchorDepartmentStore(wingHalfW, wingHalfW + anchorDepth, aMin, aMax, doorSide: 0, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}", anchorTheme);
+                        TryAddSegwaySpawnPoint(new Vector3(9.5f, 0f, centerDist), -90f, $"{anchorName} Entrance");
+                    }
+                    else
+                    {
+                        skipNegMin[0] = aMin; skipNegMax[0] = aMax;
+                        BuildSideAnchorDepartmentStore(-(wingHalfW + anchorDepth), -wingHalfW, aMin, aMax, doorSide: 1, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}", anchorTheme);
+                        TryAddSegwaySpawnPoint(new Vector3(-9.5f, 0f, centerDist), 90f, $"{anchorName} Entrance");
+                    }
                 }
-                else if (wingIdx == 1) // South wing, West side (-X)
+                else if (wingIdx == 1) // South wing (-Z): positiveFlank = East (+X), negative = West (-X)
                 {
-                    skipNegMin[1] = -aMax; skipNegMax[1] = -aMin;
-                    BuildSideAnchorDepartmentStore(-(wingHalfW + anchorDepth), -wingHalfW, -aMax, -aMin, doorSide: 1, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}");
-                    TryAddSegwaySpawnPoint(new Vector3(-9.5f, 0f, -centerDist), 90f, $"{anchorName} Entrance");
+                    if (positiveFlank)
+                    {
+                        skipPosMin[1] = -aMax; skipPosMax[1] = -aMin;
+                        BuildSideAnchorDepartmentStore(wingHalfW, wingHalfW + anchorDepth, -aMax, -aMin, doorSide: 0, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}", anchorTheme);
+                        TryAddSegwaySpawnPoint(new Vector3(9.5f, 0f, -centerDist), -90f, $"{anchorName} Entrance");
+                    }
+                    else
+                    {
+                        skipNegMin[1] = -aMax; skipNegMax[1] = -aMin;
+                        BuildSideAnchorDepartmentStore(-(wingHalfW + anchorDepth), -wingHalfW, -aMax, -aMin, doorSide: 1, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}", anchorTheme);
+                        TryAddSegwaySpawnPoint(new Vector3(-9.5f, 0f, -centerDist), 90f, $"{anchorName} Entrance");
+                    }
                 }
-                else if (wingIdx == 2) // East wing, North side (+Z)
+                else if (wingIdx == 2) // East wing (+X): positiveFlank = North (+Z), negative = South (-Z)
                 {
-                    skipPosMin[2] = aMin; skipPosMax[2] = aMax;
-                    BuildSideAnchorDepartmentStore(aMin, aMax, wingHalfW, wingHalfW + anchorDepth, doorSide: 2, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}");
-                    TryAddSegwaySpawnPoint(new Vector3(centerDist, 0f, 9.5f), 180f, $"{anchorName} Entrance");
+                    if (positiveFlank)
+                    {
+                        skipPosMin[2] = aMin; skipPosMax[2] = aMax;
+                        BuildSideAnchorDepartmentStore(aMin, aMax, wingHalfW, wingHalfW + anchorDepth, doorSide: 2, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}", anchorTheme);
+                        TryAddSegwaySpawnPoint(new Vector3(centerDist, 0f, 9.5f), 180f, $"{anchorName} Entrance");
+                    }
+                    else
+                    {
+                        skipNegMin[2] = aMin; skipNegMax[2] = aMax;
+                        BuildSideAnchorDepartmentStore(aMin, aMax, -(wingHalfW + anchorDepth), -wingHalfW, doorSide: 3, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}", anchorTheme);
+                        TryAddSegwaySpawnPoint(new Vector3(centerDist, 0f, -9.5f), 0f, $"{anchorName} Entrance");
+                    }
                 }
-                else // West wing, South side (-Z)
+                else // West wing (-X): positiveFlank = North (+Z), negative = South (-Z)
                 {
-                    skipNegMin[3] = -aMax; skipNegMax[3] = -aMin;
-                    BuildSideAnchorDepartmentStore(-aMax, -aMin, -(wingHalfW + anchorDepth), -wingHalfW, doorSide: 3, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}");
-                    TryAddSegwaySpawnPoint(new Vector3(-centerDist, 0f, -9.5f), 0f, $"{anchorName} Entrance");
+                    if (positiveFlank)
+                    {
+                        skipPosMin[3] = -aMax; skipPosMax[3] = -aMin;
+                        BuildSideAnchorDepartmentStore(-aMax, -aMin, wingHalfW, wingHalfW + anchorDepth, doorSide: 2, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}", anchorTheme);
+                        TryAddSegwaySpawnPoint(new Vector3(-centerDist, 0f, 9.5f), 180f, $"{anchorName} Entrance");
+                    }
+                    else
+                    {
+                        skipNegMin[3] = -aMax; skipNegMax[3] = -aMin;
+                        BuildSideAnchorDepartmentStore(-aMax, -aMin, -(wingHalfW + anchorDepth), -wingHalfW, doorSide: 3, anchorName, anchorCol, anchorLight, $"anchor_{anchorSlotNum}", anchorTheme);
+                        TryAddSegwaySpawnPoint(new Vector3(-centerDist, 0f, -9.5f), 0f, $"{anchorName} Entrance");
+                    }
                 }
             }
 
-            PlaceAnchorOnWing(anchorWingA, 0);
-            PlaceAnchorOnWing(anchorWingB, 1);
+            PlaceAnchorOnWingFlank(anchorWingA, positiveFlank: true,  shuffledThemes[0], 0);
+            PlaceAnchorOnWingFlank(anchorWingB, positiveFlank: false, shuffledThemes[1], 1);
+            PlaceAnchorOnWingFlank(anchorWingA, positiveFlank: false, shuffledThemes[2], 2);
+            PlaceAnchorOnWingFlank(anchorWingB, positiveFlank: true,  shuffledThemes[3], 3);
 
             // Hoppable Mall Planters/Benches spaced cleanly down all 4 corridors (skipping inside Circular Rotundas!)
             BuildCrossPlanters(northLen, southLen, eastLen, westLen);
@@ -1502,36 +1570,47 @@ namespace LetThemEat.Mall
             // 2ND-FLOOR PERIMETER BALCONY WALKWAYS along crossbar & both H-legs + secondary outer-edge escalators!
             BuildHMall2FWalkwaysAndEscalators(atr, legX, rotR, wingHalfW, eNorthLen, eSouthLen, wNorthLen, wSouthLen);
 
-            // 2 Side-Branched SEARS-style Anchor Department Stores on the outer flanks of the East & West H-legs!
+            // 4 Side-Branched Procedural Anchor Megastore Themes (Spec 033) on all 4 outer flanks of the East & West H-legs!
             float anchorE0 = 56f, anchorE1 = 104f;
             float anchorW0 = -104f, anchorW1 = -56f;
-            string anchorName0 = AnchorStoreNames[rng.Next(0, 2)];
-            string anchorName1 = AnchorStoreNames[2 + rng.Next(0, 2)];
+            float anchorES0 = -104f, anchorES1 = -56f;
+            float anchorWN0 = 56f, anchorWN1 = 104f;
+            AnchorTheme[] hThemes = BuildShuffledAnchorThemes(rng);
+            GetAnchorThemeStyle(hThemes[0], out string anchorName0, out Color anchorCol0, out StoreLightStyle anchorLight0);
+            GetAnchorThemeStyle(hThemes[1], out string anchorName1, out Color anchorCol1, out StoreLightStyle anchorLight1);
+            GetAnchorThemeStyle(hThemes[2], out string anchorName2, out Color anchorCol2, out StoreLightStyle anchorLight2);
+            GetAnchorThemeStyle(hThemes[3], out string anchorName3, out Color anchorCol3, out StoreLightStyle anchorLight3);
             const float anchorDepth = 44f;
             BuildSideAnchorDepartmentStore(
                 eastOuterX, eastOuterX + anchorDepth, anchorE0, anchorE1,
-                doorSide: 0, anchorName0, new Color(0.20f, 0.58f, 0.98f), StoreLightStyle.BrightWhite, "anchor_0");
+                doorSide: 0, anchorName0, anchorCol0, anchorLight0, "anchor_0", hThemes[0]);
             BuildSideAnchorDepartmentStore(
                 westOuterX - anchorDepth, westOuterX, anchorW0, anchorW1,
-                doorSide: 1, anchorName1, new Color(0.96f, 0.28f, 0.36f), StoreLightStyle.WarmWhite, "anchor_1");
+                doorSide: 1, anchorName1, anchorCol1, anchorLight1, "anchor_1", hThemes[1]);
+            BuildSideAnchorDepartmentStore(
+                eastOuterX, eastOuterX + anchorDepth, anchorES0, anchorES1,
+                doorSide: 0, anchorName2, anchorCol2, anchorLight2, "anchor_2", hThemes[2]);
+            BuildSideAnchorDepartmentStore(
+                westOuterX - anchorDepth, westOuterX, anchorWN0, anchorWN1,
+                doorSide: 1, anchorName3, anchorCol3, anchorLight3, "anchor_3", hThemes[3]);
 
-            // Collect inline store slots cleanly across all H-Mall flanks with zero overlap with rotundas:
+            // Collect inline store slots cleanly across all H-Mall flanks with zero overlap with rotundas or anchors:
             float cbSlotEnd = legX - rotR - 4.0f;
             CollectFlankSlotsX(atr + 4f, cbSlotEnd, wingHalfW, +1, 2, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 18);
             CollectFlankSlotsX(atr + 4f, cbSlotEnd, -wingHalfW, -1, 2, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 18);
             CollectFlankSlotsX(-cbSlotEnd, -(atr + 4f), wingHalfW, +1, 3, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 18);
             CollectFlankSlotsX(-cbSlotEnd, -(atr + 4f), -wingHalfW, -1, 3, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 9999f, maxDepthOverride: 18);
 
-            // East N-S concourse OUTER flank (skipping rotunda AND East Anchor)
+            // East N-S concourse OUTER flank (skipping rotunda AND both East Anchors)
             float rotSkipZ = rotR + 1.5f;
             CollectFlankSlotsZ(rotSkipZ, eNorthLen - 2f, eastOuterX, +1, 0, anchorE0, anchorE1, rng, inlineSlots, cornerSafeAbsMin: 0f);
-            CollectFlankSlotsZ(-(eSouthLen - 2f), -rotSkipZ, eastOuterX, +1, 0, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 0f);
+            CollectFlankSlotsZ(-(eSouthLen - 2f), -rotSkipZ, eastOuterX, +1, 0, anchorES0, anchorES1, rng, inlineSlots, cornerSafeAbsMin: 0f);
             // East N-S concourse INNER flank (stopping clear of crossbar/rotunda |z| >= 38f!)
             CollectFlankSlotsZ(38f, eNorthLen - 2f, eastInnerX, -1, 0, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 48f, maxDepthOverride: 19);
             CollectFlankSlotsZ(-(eSouthLen - 2f), -38f, eastInnerX, -1, 0, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 48f, maxDepthOverride: 19);
 
-            // West N-S concourse OUTER flank (skipping rotunda AND West Anchor)
-            CollectFlankSlotsZ(rotSkipZ, wNorthLen - 2f, westOuterX, -1, 1, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 0f);
+            // West N-S concourse OUTER flank (skipping rotunda AND both West Anchors)
+            CollectFlankSlotsZ(rotSkipZ, wNorthLen - 2f, westOuterX, -1, 1, anchorWN0, anchorWN1, rng, inlineSlots, cornerSafeAbsMin: 0f);
             CollectFlankSlotsZ(-(wSouthLen - 2f), -rotSkipZ, westOuterX, -1, 1, anchorW0, anchorW1, rng, inlineSlots, cornerSafeAbsMin: 0f);
             // West N-S concourse INNER flank (stopping clear of crossbar/rotunda |z| >= 38f!)
             CollectFlankSlotsZ(38f, wNorthLen - 2f, westInnerX, +1, 1, 9999f, -9999f, rng, inlineSlots, cornerSafeAbsMin: 48f, maxDepthOverride: 19);
@@ -1557,11 +1636,11 @@ namespace LetThemEat.Mall
             SealCorridorSideX(-(legX - rotR), -atr, -wingHalfW, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
 
             SealCorridorSideZ(rotSkipZ - 0.5f, eNorthLen, eastOuterX, +1, inlineSlots, anchorE0, anchorE1, sealT, sealH, wallCol);
-            SealCorridorSideZ(-eSouthLen, -(rotSkipZ - 0.5f), eastOuterX, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideZ(-eSouthLen, -(rotSkipZ - 0.5f), eastOuterX, +1, inlineSlots, anchorES0, anchorES1, sealT, sealH, wallCol);
             SealCorridorSideZ(rotSkipZ - 0.5f, eNorthLen, eastInnerX, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
             SealCorridorSideZ(-eSouthLen, -(rotSkipZ - 0.5f), eastInnerX, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
 
-            SealCorridorSideZ(rotSkipZ - 0.5f, wNorthLen, westOuterX, -1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
+            SealCorridorSideZ(rotSkipZ - 0.5f, wNorthLen, westOuterX, -1, inlineSlots, anchorWN0, anchorWN1, sealT, sealH, wallCol);
             SealCorridorSideZ(-wSouthLen, -(rotSkipZ - 0.5f), westOuterX, -1, inlineSlots, anchorW0, anchorW1, sealT, sealH, wallCol);
             SealCorridorSideZ(rotSkipZ - 0.5f, wNorthLen, westInnerX, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
             SealCorridorSideZ(-wSouthLen, -(rotSkipZ - 0.5f), westInnerX, +1, inlineSlots, 9999f, -9999f, sealT, sealH, wallCol);
@@ -1599,6 +1678,8 @@ namespace LetThemEat.Mall
             TryAddSegwaySpawnPoint(new Vector3(-legX + 9.5f, 0f, -(wSouthLen - 12f)), 5f, "SW Plaza Entrance Security");
             TryAddSegwaySpawnPoint(new Vector3(legX + 9.5f, 0f, (anchorE0 + anchorE1) * 0.5f), -90f, $"{anchorName0} Entrance");
             TryAddSegwaySpawnPoint(new Vector3(-legX - 9.5f, 0f, (anchorW0 + anchorW1) * 0.5f), 90f, $"{anchorName1} Entrance");
+            TryAddSegwaySpawnPoint(new Vector3(legX + 9.5f, 0f, (anchorES0 + anchorES1) * 0.5f), -90f, $"{anchorName2} Entrance");
+            TryAddSegwaySpawnPoint(new Vector3(-legX - 9.5f, 0f, (anchorWN0 + anchorWN1) * 0.5f), 90f, $"{anchorName3} Entrance");
         }
 
         private void PopulateSlotsWithRooms(List<InlineStoreSlot> inlineSlots, System.Random rng)
@@ -2600,15 +2681,184 @@ namespace LetThemEat.Mall
             }
         }
 
+        private static AnchorTheme[] BuildShuffledAnchorThemes(System.Random rng)
+        {
+            AnchorTheme[] themes =
+            {
+                AnchorTheme.SearsMegastore,
+                AnchorTheme.LawnAndGarden,
+                AnchorTheme.RetroElectronics,
+                AnchorTheme.SportingLodge
+            };
+            for (int i = themes.Length - 1; i > 0; i--)
+            {
+                int j = rng.Next(0, i + 1);
+                AnchorTheme tmp = themes[i];
+                themes[i] = themes[j];
+                themes[j] = tmp;
+            }
+            return themes;
+        }
+
+        private static void GetAnchorThemeStyle(AnchorTheme anchorTheme, out string displayName, out Color themeColor, out StoreLightStyle lightStyle)
+        {
+            displayName = AnchorThemeNames.GetDisplayName(anchorTheme);
+            switch (anchorTheme)
+            {
+                case AnchorTheme.LawnAndGarden:
+                    themeColor = new Color(0.20f, 0.68f, 0.34f); // Sunlit cedar & conservatory emerald
+                    lightStyle = StoreLightStyle.WarmWhite;
+                    break;
+                case AnchorTheme.RetroElectronics:
+                    themeColor = new Color(0.10f, 0.38f, 0.94f); // Cobalt-blue & electric-yellow MEGA-BYTES
+                    lightStyle = StoreLightStyle.BrightWhite;
+                    break;
+                case AnchorTheme.SportingLodge:
+                    themeColor = new Color(0.16f, 0.48f, 0.28f); // Hunter-green & amber APEX OUTDOOR lodge
+                    lightStyle = StoreLightStyle.WarmWhite;
+                    break;
+                default:
+                    themeColor = new Color(0.20f, 0.56f, 0.94f); // Classic cream, brass & royal-blue SEARS-ISH
+                    lightStyle = StoreLightStyle.BrightWhite;
+                    break;
+            }
+        }
+
+        private void BuildAnchorStorefrontWindow(
+            StoreFrame frame,
+            string storeId,
+            string storeName,
+            Rect storeBoundsXZ,
+            float u0,
+            float u1,
+            float t,
+            float winTopY,
+            Color mullionCol,
+            AnchorTheme anchorTheme)
+        {
+            float span = u1 - u0;
+            if (span < 2.2f) return;
+
+            float midU = (u0 + u1) * 0.5f;
+            frame.ToWorldRect(u0, u1, 0f, t, out float wx0, out float wx1, out float wz0, out float wz1);
+
+            int wallIdx = Walls.Count;
+            Walls.Add(new WallBox
+            {
+                MinX = wx0, MaxX = wx1, MinZ = wz0, MaxZ = wz1,
+                MinY = 0f, MaxY = winTopY,
+                IsStoreWall = true,
+                IsCutawayWall = true
+            });
+
+            int winId = _nextStorefrontWindowId++;
+            Vector3 winCenter = frame.ToWorld(midU, winTopY * 0.5f, t * 0.45f);
+            Vector3 outwardNormal = new Vector3(-frame.InX, 0f, -frame.InZ);
+
+            var glassRoot = new GameObject($"AnchorStorefrontWindow_{storeId}_{winId}");
+            glassRoot.transform.SetParent(_mallRoot.transform, false);
+            glassRoot.transform.position = Vector3.zero;
+
+            var glassRenderers = new List<MeshRenderer>(4);
+            Material paneMat = _sharedStorefrontGlassMat != null
+                ? new Material(_sharedStorefrontGlassMat)
+                : CreateGlassMaterial(new Color(0.72f, 0.92f, 1.00f, 0.28f), 0.92f);
+
+            var paneGo = CreateFrameLocalBox($"AnchorPlateGlass_{winId}", frame, midU, winTopY * 0.5f, t * 0.45f,
+                Mathf.Max(0.8f, span - 0.14f), winTopY - 0.18f, 0.10f, new Color(0.72f, 0.92f, 1.00f, 0.28f));
+            paneGo.transform.SetParent(glassRoot.transform, true);
+            var paneMr = paneGo.GetComponent<MeshRenderer>();
+            if (paneMr != null)
+            {
+                paneMr.sharedMaterial = paneMat;
+                glassRenderers.Add(paneMr);
+            }
+
+            var botTrack = CreateFrameLocalBox($"AnchorGlassBotTrack_{winId}", frame, midU, 0.12f, t * 0.45f, span, 0.24f, 0.26f, mullionCol, 0f, 0.76f, 0.80f);
+            var topTrack = CreateFrameLocalBox($"AnchorGlassTopTrack_{winId}", frame, midU, winTopY - 0.10f, t * 0.45f, span, 0.20f, 0.26f, mullionCol, 0f, 0.76f, 0.80f);
+            botTrack.transform.SetParent(glassRoot.transform, true);
+            topTrack.transform.SetParent(glassRoot.transform, true);
+
+            int mullions = span >= 5.5f ? 2 : 1;
+            for (int m = 1; m <= mullions; m++)
+            {
+                float mu = Mathf.Lerp(u0, u1, m / (float)(mullions + 1));
+                var mul = CreateFrameLocalBox($"AnchorGlassMullion_{winId}_{m}", frame, mu, winTopY * 0.5f, t * 0.45f, 0.16f, winTopY - 0.08f, 0.26f, mullionCol, 0f, 0.80f, 0.84f);
+                mul.transform.SetParent(glassRoot.transform, true);
+            }
+
+            RegisterStoreVisualOccluder(storeId, storeBoundsXZ, glassRoot, isFacadeOrSign: true, isSmallStore: false);
+
+            StorefrontWindows.Add(new StorefrontWindow
+            {
+                Id = winId,
+                StoreId = storeId,
+                StoreName = storeName,
+                MinX = wx0, MaxX = wx1, MinZ = wz0, MaxZ = wz1,
+                Center = winCenter,
+                OutwardNormal = outwardNormal,
+                Hp = DefaultStorefrontWindowHp,
+                MaxHp = DefaultStorefrontWindowHp,
+                Broken = false,
+                WallIndex = wallIdx,
+                GlassVisualRoot = glassRoot,
+                GlassRenderers = glassRenderers,
+                HitFlash = 0f
+            });
+
+            // Theme-matched showcase window vignette right behind the breakable plate glass!
+            var dispRoot = new GameObject($"AnchorWindowDisplay_{storeId}_{winId}").transform;
+            dispRoot.SetParent(_mallRoot.transform, false);
+            dispRoot.position = frame.ToWorld(midU, 0f, 1.95f);
+            dispRoot.rotation = Quaternion.LookRotation(new Vector3(frame.InX, 0f, frame.InZ), Vector3.up);
+
+            CreateLocalBox("WindowPlinth", dispRoot, new Vector3(0f, 0.22f, 0f), new Vector3(Mathf.Min(3.6f, span * 0.62f), 0.44f, 1.50f), new Color(0.92f, 0.90f, 0.86f), 0f, 0.52f);
+            if (anchorTheme == AnchorTheme.RetroElectronics)
+            {
+                // Glowing window CRT TV stack visible from the concourse!
+                Color[] crtCols = { new Color(0.16f, 0.92f, 1.00f), new Color(0.98f, 0.24f, 0.78f), new Color(1.00f, 0.86f, 0.16f) };
+                for (int tv = -1; tv <= 1; tv++)
+                {
+                    CreateLocalBox($"WinCrtBody_{tv}", dispRoot, new Vector3(tv * 0.95f, 0.78f, 0f), new Vector3(0.76f, 0.66f, 0.64f), new Color(0.16f, 0.18f, 0.22f), 0f, 0.42f);
+                    CreateLocalBox($"WinCrtScreen_{tv}", dispRoot, new Vector3(tv * 0.95f, 0.80f, -0.33f), new Vector3(0.58f, 0.46f, 0.04f), crtCols[(tv + 1) % crtCols.Length], 1.45f);
+                }
+            }
+            else if (anchorTheme == AnchorTheme.LawnAndGarden)
+            {
+                // Terracotta display pots w/ smooth rounded boxwood shrubs
+                for (int p = -1; p <= 1; p += 2)
+                {
+                    CreateOrganicPart($"WinGardenPot_{p}", OrganicMeshKind.Cylinder, dispRoot, new Vector3(p * 0.92f, 0.74f, 0f), new Vector3(0.70f, 0.60f, 0.70f), new Color(0.76f, 0.36f, 0.20f), smoothness: 0.30f);
+                    CreateOrganicPart($"WinGardenShrub_{p}", OrganicMeshKind.Sphere, dispRoot, new Vector3(p * 0.92f, 1.32f, 0f), new Vector3(0.95f, 0.86f, 0.95f), new Color(0.18f, 0.58f, 0.26f), smoothness: 0.24f);
+                }
+            }
+            else if (anchorTheme == AnchorTheme.SportingLodge)
+            {
+                // Timber pedestal w/ glowing camp lantern & stacked orange basketballs
+                CreateOrganicPart("WinBallA", OrganicMeshKind.Sphere, dispRoot, new Vector3(-0.75f, 0.74f, 0f), Vector3.one * 0.52f, new Color(0.96f, 0.44f, 0.10f), smoothness: 0.38f);
+                CreateOrganicPart("WinBallB", OrganicMeshKind.Sphere, dispRoot, new Vector3(0.75f, 0.74f, 0f), Vector3.one * 0.52f, new Color(0.96f, 0.44f, 0.10f), smoothness: 0.38f);
+                CreateOrganicPart("WinLanternGlow", OrganicMeshKind.Cylinder, dispRoot, new Vector3(0f, 0.76f, 0f), new Vector3(0.32f, 0.44f, 0.32f), new Color(1.00f, 0.84f, 0.36f), emissiveStrength: 1.55f);
+            }
+            else
+            {
+                // Classic Sears window showcase mannequin + colorful apparel
+                CreateOrganicPart("WinMannequinTorso", OrganicMeshKind.Torso, dispRoot, new Vector3(0f, 1.15f, 0f), new Vector3(0.56f, 0.92f, 0.38f), new Color(0.90f, 0.26f, 0.38f), smoothness: 0.38f);
+                CreateOrganicPart("WinMannequinHead", OrganicMeshKind.Head, dispRoot, new Vector3(0f, 1.78f, 0f), Vector3.one * 0.36f, new Color(0.96f, 0.92f, 0.86f), smoothness: 0.42f);
+            }
+        }
+
         private void BuildSideAnchorDepartmentStore(
             float minX, float maxX, float minZ, float maxZ,
-            int doorSide, string storeName, Color theme, StoreLightStyle lightStyle, string storeId = "anchor_0")
+            int doorSide, string storeName, Color theme, StoreLightStyle lightStyle, string storeId = "anchor_0",
+            AnchorTheme anchorTheme = AnchorTheme.SearsMegastore)
         {
+            SpawnedAnchorThemes.Add(anchorTheme);
+
             float t = 1.0f, h = 14.2f;
             var frame = StoreFrame.FromSlot(minX, maxX, minZ, maxZ, doorSide);
             float halfU = frame.SpanU * 0.5f;
             float depthV = frame.SpanV;
-            float doorW = Mathf.Min(15.5f, frame.SpanU - 6.0f);
+            float doorW = Mathf.Min(14.5f, frame.SpanU - 12.0f);
             float midX = (minX + maxX) * 0.5f, midZ = (minZ + maxZ) * 0.5f;
             Rect boundsXZ = new Rect(minX, minZ, maxX - minX, maxZ - minZ);
             InteriorZones.Add(boundsXZ);
@@ -2616,133 +2866,132 @@ namespace LetThemEat.Mall
             AddFrameVoidBackCap(frame, -halfU - 0.6f, halfU + 0.6f, depthV + 0.45f, h + 3f);
             AddFrameVoidSideCaps(frame, halfU + 0.45f, 0f, depthV + 0.6f, h + 3f);
 
-            Color wallCol = MallPlasterWallColor;
             Color lightColor = GetStoreLightColor(lightStyle);
-            Color baseTile = lightStyle == StoreLightStyle.WarmWhite
-                ? new Color(0.84f, 0.77f, 0.66f)
-                : new Color(0.92f, 0.94f, 0.96f);
-            Color groutCol = lightStyle == StoreLightStyle.WarmWhite
-                ? new Color(0.45f, 0.39f, 0.31f)
-                : new Color(0.36f, 0.39f, 0.44f);
-            Color anchorFloor = Color.Lerp(baseTile, theme, 0.06f);
+            Color wallCol = MallPlasterWallColor;
+            Color floorCol;
+            Color groutCol;
+            Color secondaryCol;
+            float floorSmooth = 0.76f;
+            int floorMode = 1; // Terrazzo / stone inlay
 
-            CreateFloorBox("AnchorFloor",
-                new Vector3(midX, 0.03f, midZ),
-                new Vector3(maxX - minX - 1f, 0.05f, maxZ - minZ - 1f),
-                anchorFloor, lightColor, smoothness: 0.91f, tileScale: 0.56f, ceilingStripIntensity: 0.80f, groutColor: groutCol);
+            switch (anchorTheme)
+            {
+                case AnchorTheme.LawnAndGarden:
+                    wallCol = new Color(0.86f, 0.82f, 0.74f); // Sunlit conservatory stucco
+                    floorCol = new Color(0.82f, 0.76f, 0.66f); // Warm sunlit stone-paver inlay
+                    groutCol = new Color(0.68f, 0.36f, 0.22f); // Terracotta-bordered seams
+                    secondaryCol = new Color(0.56f, 0.48f, 0.38f);
+                    floorSmooth = 0.54f;
+                    break;
+                case AnchorTheme.RetroElectronics:
+                    wallCol = new Color(0.20f, 0.24f, 0.32f); // Sleek dark-slate 90s warehouse walls
+                    floorCol = new Color(0.24f, 0.28f, 0.36f); // Dark-slate speckled terrazzo inlay
+                    groutCol = new Color(0.14f, 0.56f, 0.92f); // Electric cobalt inlay seam
+                    secondaryCol = new Color(0.62f, 0.74f, 0.88f);
+                    floorSmooth = 0.78f;
+                    break;
+                case AnchorTheme.SportingLodge:
+                    wallCol = new Color(0.68f, 0.54f, 0.38f); // Warm lodge timber-panel wall
+                    floorCol = new Color(0.56f, 0.52f, 0.46f); // Lodge stone perimeter floor
+                    groutCol = new Color(0.32f, 0.26f, 0.20f);
+                    secondaryCol = new Color(0.36f, 0.32f, 0.28f);
+                    floorSmooth = 0.58f;
+                    break;
+                default: // SearsMegastore
+                    wallCol = new Color(0.93f, 0.90f, 0.84f); // Classic cream department plaster
+                    floorCol = new Color(0.93f, 0.90f, 0.84f); // Warm pale-terrazzo inlay
+                    groutCol = new Color(0.76f, 0.64f, 0.34f); // Brushed brass terrazzo seams
+                    secondaryCol = new Color(0.54f, 0.48f, 0.40f);
+                    floorSmooth = 0.78f;
+                    break;
+            }
 
-            CreateStorePointLight($"{storeName}_AnchorLight", new Vector3(midX, 8.6f, midZ), lightColor, range: 44f, intensity: 2.25f);
+            // Interior floor inlay raised cleanly +0.025f above concourse slab (y=0.0 -> top = +0.025f, ZERO Z-fighting!)
+            CreateFloorBox($"AnchorFloor_{anchorTheme}",
+                new Vector3(midX, 0.00f, midZ),
+                new Vector3(maxX - minX - 0.8f, 0.05f, maxZ - minZ - 0.8f),
+                floorCol, lightColor, smoothness: floorSmooth, tileScale: 0.56f, ceilingStripIntensity: 0.72f,
+                groutColor: groutCol, surfaceMode: floorMode, secondaryColor: secondaryCol);
+
+            CreateStorePointLight($"{storeName}_AnchorLight", new Vector3(midX, 8.8f, midZ), lightColor, range: 46f, intensity: 2.30f);
             BuildStoreCeilingLightStrips(minX + t + 0.45f, maxX - t - 0.45f, minZ + t + 0.45f, maxZ - t - 0.45f, h - 0.65f, lightColor, isAnchor: true);
 
-            // Department Store interior fluted display pillars (wide walkable spacing around center)
-            float pLat = Mathf.Min(9.8f, halfU * 0.50f);
-            AddFrameWallBox(frame, storeId, boundsXZ, -pLat - 1.2f, -pLat + 1.2f, depthV * 0.46f, depthV * 0.46f + 2.4f, 0f, h - 0.4f, wallCol, isFacadeOrSign: false, isSmallStore: false);
-            AddFrameWallBox(frame, storeId, boundsXZ, pLat - 1.2f, pLat + 1.2f, depthV * 0.46f, depthV * 0.46f + 2.4f, 0f, h - 0.4f, wallCol, isFacadeOrSign: false, isSmallStore: false);
-            // Stepped plinths & capitals on anchor archway columns
-            Color stonePlinth = new Color(0.76f, 0.78f, 0.82f);
-            Color brushedSteel = new Color(0.78f, 0.82f, 0.88f);
+            // Wide zombie-navigable aisles (>= 4.5f everywhere!): interior fluted display pillars pushed wide at +/-pLat
+            float pLat = Mathf.Min(10.2f, halfU * 0.56f);
+            AddFrameWallBox(frame, storeId, boundsXZ, -pLat - 0.95f, -pLat + 0.95f, depthV * 0.47f, depthV * 0.47f + 1.9f, 0f, h - 0.4f, wallCol, isFacadeOrSign: false, isSmallStore: false);
+            AddFrameWallBox(frame, storeId, boundsXZ, pLat - 0.95f, pLat + 0.95f, depthV * 0.47f, depthV * 0.47f + 1.9f, 0f, h - 0.4f, wallCol, isFacadeOrSign: false, isSmallStore: false);
+
+            // Archway columns flanking the wide entrance opening
+            Color brassGold = new Color(0.90f, 0.74f, 0.30f);
+            Color cedarTimber = new Color(0.54f, 0.33f, 0.17f);
+            Color stonePlinth = new Color(0.76f, 0.74f, 0.70f);
+            Color archTrimCol = anchorTheme == AnchorTheme.SearsMegastore ? brassGold
+                : (anchorTheme == AnchorTheme.RetroElectronics ? new Color(1.00f, 0.88f, 0.14f)
+                : (anchorTheme == AnchorTheme.LawnAndGarden ? cedarTimber : new Color(0.46f, 0.28f, 0.14f)));
+
             for (int side = -1; side <= 1; side += 2)
             {
                 float archU = side * (doorW * 0.5f + 0.55f);
-                CreateFrameLocalBox("AnchorArchColPlinth", frame, archU, 0.45f, -0.25f, 1.35f, 0.90f, 1.35f, stonePlinth, 0f, 0.45f);
-                CreateFrameLocalBox("AnchorArchColShaft", frame, archU, h * 0.5f, -0.25f, 1.02f, h - 1.4f, 1.02f, Color.Lerp(wallCol, Color.white, 0.25f), 0f, 0.50f);
-                CreateFrameLocalBox("AnchorArchColCapital", frame, archU, h - 0.35f, -0.25f, 1.45f, 0.70f, 1.45f, brushedSteel, 0f, 0.78f, 0.75f);
+                CreateFrameLocalBox("AnchorArchColPlinth", frame, archU, 0.45f, -0.25f, 1.38f, 0.90f, 1.38f, stonePlinth, 0f, 0.46f);
+                CreateFrameLocalBox("AnchorArchColShaft", frame, archU, h * 0.5f, -0.25f, 1.04f, h - 1.4f, 1.04f, Color.Lerp(wallCol, Color.white, 0.18f), 0f, 0.48f);
+                CreateFrameLocalBox("AnchorArchColCapital", frame, archU, h - 0.35f, -0.25f, 1.48f, 0.70f, 1.48f, archTrimCol, 0f, 0.78f, 0.72f);
             }
 
-            // Free-standing department store checkout bank + center aisle gondola
-            BuildCheckoutCounterWithRegister(frame, -pLat * 0.82f, depthV * 0.22f, 4.4f, theme, faceCorridor: true);
-            BuildCheckoutCounterWithRegister(frame, pLat * 0.82f, depthV * 0.22f, 4.4f, theme, faceCorridor: true);
-            BuildFreeStandingGondolaShelf(frame, 0f, depthV * 0.48f, 1.3f, 6.2f, theme);
-
-            // --- 4 DISTINCT SEARS-STYLE INTERIOR DEPARTMENT ZONES (Spec 023) ---
-            var anchorRoot = new GameObject($"AnchorDepartments_{storeId}").transform;
+            // Build dedicated themed interior zones inside anchorRoot (local X = u, local Z = v)
+            var anchorRoot = new GameObject($"AnchorDepartments_{anchorTheme}_{storeId}").transform;
             anchorRoot.SetParent(_mallRoot.transform, false);
             anchorRoot.position = frame.ToWorld(0f, 0f, 0f);
             anchorRoot.rotation = Quaternion.LookRotation(new Vector3(frame.InX, 0f, frame.InZ), Vector3.up);
 
-            // Zone 1 (Front-Left): APPLIANCES — row of real KayKit fridge_A + white stainless washers!
-            Color applianceWhite = new Color(0.94f, 0.96f, 0.98f);
-            for (int a = 0; a < 3; a++)
+            switch (anchorTheme)
             {
-                float vz = depthV * 0.34f + a * 2.4f;
-                TryPlaceCC0Prop("fridge_A", anchorRoot, new Vector3(-halfU + 2.0f, 0f, vz), 90f, new Vector3(1.25f, 2.25f, 1.05f), applianceWhite, useRestaurantTex: true);
-                CreateLocalBox($"WasherUnit_{a}", anchorRoot, new Vector3(-halfU + 2.0f, 0.62f, vz + 1.15f), new Vector3(0.95f, 1.24f, 0.92f), applianceWhite, 0f, 0.72f);
-                CreateLocalBox($"WasherDrum_{a}", anchorRoot, new Vector3(-halfU + 2.49f, 0.68f, vz + 1.15f), new Vector3(0.06f, 0.56f, 0.56f), new Color(0.20f, 0.24f, 0.30f), 0f, 0.85f, 0.6f);
+                case AnchorTheme.LawnAndGarden:
+                    BuildLawnAndGardenInterior(frame, anchorRoot, halfU, depthV, theme);
+                    break;
+                case AnchorTheme.RetroElectronics:
+                    BuildRetroElectronicsInterior(frame, anchorRoot, halfU, depthV, theme);
+                    break;
+                case AnchorTheme.SportingLodge:
+                    BuildSportingLodgeInterior(frame, anchorRoot, halfU, depthV, midX, midZ, lightColor, theme);
+                    break;
+                default:
+                    BuildSearsMegastoreInterior(frame, anchorRoot, halfU, depthV, theme);
+                    break;
             }
 
-            // Zone 2 (Front-Right): HOME GOODS — warm area rug + KayKit couch, armchairs, book_set & cactus!
-            float homeU = halfU - 3.6f;
-            float homeV = depthV * 0.40f;
-            CreateLocalBox("HomeGoodsRug", anchorRoot, new Vector3(homeU, 0.05f, homeV), new Vector3(5.2f, 0.04f, 6.2f), new Color(0.68f, 0.26f, 0.24f), 0f, 0.15f);
-            TryPlaceCC0Prop("couch", anchorRoot, new Vector3(homeU + 1.2f, 0.05f, homeV), -90f, new Vector3(2.4f, 1.15f, 1.1f), new Color(0.32f, 0.44f, 0.58f), useRestaurantTex: false);
-            TryPlaceCC0Prop("armchair", anchorRoot, new Vector3(homeU - 0.8f, 0.05f, homeV - 1.8f), 35f, new Vector3(1.15f, 1.05f, 1.15f), new Color(0.76f, 0.44f, 0.22f), useRestaurantTex: false);
-            TryPlaceCC0Prop("armchair", anchorRoot, new Vector3(homeU - 0.8f, 0.05f, homeV + 1.8f), 145f, new Vector3(1.15f, 1.05f, 1.15f), new Color(0.76f, 0.44f, 0.22f), useRestaurantTex: false);
-            TryPlaceCC0Prop("book_set", anchorRoot, new Vector3(homeU - 0.2f, 0.42f, homeV), 15f, new Vector3(0.62f, 0.42f, 0.46f), new Color(0.28f, 0.54f, 0.78f), useRestaurantTex: false);
-            TryPlaceCC0Prop("cactus_medium_A", anchorRoot, new Vector3(homeU + 1.4f, 0.05f, homeV + 2.4f), 0f, new Vector3(0.85f, 1.35f, 0.85f), new Color(0.22f, 0.62f, 0.30f), useRestaurantTex: false);
+            // Front facade: corner piers + header lintel + flanking PLAYER-BREAKABLE plate-glass storefront display windows!
+            float winStart = doorW * 0.5f + 1.15f;
+            float winEnd = halfU - 1.45f;
+            float winTopY = 5.4f;
+            Color mullionCol = anchorTheme == AnchorTheme.RetroElectronics
+                ? new Color(0.14f, 0.42f, 0.96f)
+                : (anchorTheme == AnchorTheme.LawnAndGarden || anchorTheme == AnchorTheme.SportingLodge
+                    ? cedarTimber
+                    : brassGold);
 
-            // Zone 3 (Back-Left): APPAREL — circular chrome racks + posed boutique mannequins!
-            float appU = -halfU + 4.4f;
-            float appV = depthV * 0.72f;
-            Color[] apparelCols = { new Color(0.92f, 0.28f, 0.44f), new Color(0.22f, 0.56f, 0.90f), new Color(0.98f, 0.78f, 0.20f) };
-            for (int r = 0; r < 2; r++)
-            {
-                float rz = appV + (r == 0 ? -2.2f : 2.2f);
-                CreateLocalBox($"ApparelRackPole_{r}", anchorRoot, new Vector3(appU, 0.90f, rz), new Vector3(0.16f, 1.80f, 0.16f), brushedSteel, 0f, 0.85f, 0.85f);
-                CreateLocalBox($"ApparelRackRing_{r}", anchorRoot, new Vector3(appU, 1.65f, rz), new Vector3(1.65f, 0.12f, 1.65f), brushedSteel, 0f, 0.85f, 0.85f);
-                CreateLocalBox($"ApparelGarments_{r}", anchorRoot, new Vector3(appU, 1.18f, rz), new Vector3(1.50f, 0.84f, 1.50f), apparelCols[r % apparelCols.Length]);
-            }
-            // Posed department mannequin pedestal
-            CreateLocalBox("AnchorMannequinPlinth", anchorRoot, new Vector3(appU + 2.6f, 0.22f, appV), new Vector3(1.35f, 0.44f, 1.35f), new Color(0.95f, 0.94f, 0.90f));
-            CreateLocalBox("AnchorMannequinBody", anchorRoot, new Vector3(appU + 2.6f, 1.15f, appV), new Vector3(0.50f, 0.95f, 0.30f), apparelCols[2], 0.15f);
-            CreateLocalBox("AnchorMannequinHead", anchorRoot, new Vector3(appU + 2.6f, 1.80f, appV), new Vector3(0.28f, 0.30f, 0.28f), new Color(0.96f, 0.92f, 0.86f));
+            // Left & right front structural piers + transom wall above display windows (y = winTopY..h)
+            AddFrameWallBox(frame, storeId, boundsXZ, -halfU, -winEnd, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
+            AddFrameWallBox(frame, storeId, boundsXZ, -winStart, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
+            AddFrameWallBox(frame, storeId, boundsXZ, doorW * 0.5f, winStart, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
+            AddFrameWallBox(frame, storeId, boundsXZ, winEnd, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
+            AddFrameWallBox(frame, storeId, boundsXZ, -winEnd, -winStart, 0f, t, winTopY, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
+            AddFrameWallBox(frame, storeId, boundsXZ, winStart, winEnd, 0f, t, winTopY, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
 
-            // Zone 4 (Back-Right): HARDWARE CORNER — safety-orange steel racks + KayKit crates & cabinet!
-            float hwU = halfU - 2.2f;
-            float hwV = depthV * 0.72f;
-            Color safetyOrange = new Color(0.98f, 0.44f, 0.08f);
-            CreateLocalBox("HardwareRackShelfL", anchorRoot, new Vector3(hwU, 1.65f, hwV), new Vector3(1.10f, 3.30f, 6.2f), safetyOrange);
-            TryPlaceCC0Prop("crate", anchorRoot, new Vector3(hwU - 1.55f, 0f, hwV - 1.4f), 12f, new Vector3(1.15f, 0.92f, 1.15f), new Color(0.72f, 0.54f, 0.32f), useRestaurantTex: true);
-            TryPlaceCC0Prop("crate", anchorRoot, new Vector3(hwU - 1.55f, 0.92f, hwV - 1.4f), -18f, new Vector3(0.95f, 0.78f, 0.95f), new Color(0.68f, 0.50f, 0.28f), useRestaurantTex: true);
-            TryPlaceCC0Prop("cabinet_medium", anchorRoot, new Vector3(hwU - 1.55f, 0f, hwV + 1.5f), -90f, new Vector3(1.35f, 1.15f, 0.85f), new Color(0.32f, 0.36f, 0.42f), useRestaurantTex: false);
+            BuildAnchorStorefrontWindow(frame, storeId, storeName, boundsXZ, -winEnd, -winStart, t, winTopY, mullionCol, anchorTheme);
+            BuildAnchorStorefrontWindow(frame, storeId, storeName, boundsXZ, winStart, winEnd, t, winTopY, mullionCol, anchorTheme);
 
-            // 4 Hanging Colored Aisle Department Banners suspended cleanly high overhead (y = 8.4u)
-            Color[] bannerCols =
-            {
-                new Color(0.22f, 0.72f, 0.96f), // Appliances
-                new Color(0.86f, 0.38f, 0.26f), // Home Goods
-                new Color(0.94f, 0.32f, 0.62f), // Apparel
-                new Color(0.98f, 0.54f, 0.12f)  // Hardware
-            };
-            Vector3[] bannerCoords =
-            {
-                new Vector3(-halfU * 0.55f, 8.2f, depthV * 0.36f),
-                new Vector3(halfU * 0.55f, 8.2f, depthV * 0.36f),
-                new Vector3(-halfU * 0.55f, 8.2f, depthV * 0.72f),
-                new Vector3(halfU * 0.55f, 8.2f, depthV * 0.72f)
-            };
-            for (int b = 0; b < 4; b++)
-            {
-                CreateLocalBox($"DeptBanner_{b}", anchorRoot, bannerCoords[b], new Vector3(4.8f, 1.25f, 0.18f), bannerCols[b], 0.65f);
-                CreateLocalBox($"DeptBannerRodL_{b}", anchorRoot, bannerCoords[b] + new Vector3(-2.0f, 2.8f, 0f), new Vector3(0.08f, 4.6f, 0.08f), brushedSteel);
-                CreateLocalBox($"DeptBannerRodR_{b}", anchorRoot, bannerCoords[b] + new Vector3(2.0f, 2.8f, 0f), new Vector3(0.08f, 4.6f, 0.08f), brushedSteel);
-            }
-
-            // Front walls flanking wide archway + side walls + back wall (front walls & marquee cut away cleanly if blocking sightline!)
-            AddFrameWallBox(frame, storeId, boundsXZ, -halfU, -doorW * 0.5f, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
-            AddFrameWallBox(frame, storeId, boundsXZ, doorW * 0.5f, halfU, 0f, t, 0f, h, wallCol, isFacadeOrSign: true, isSmallStore: false);
+            // Side walls & back wall
             AddFrameWallBox(frame, storeId, boundsXZ, -halfU, halfU, depthV - t, depthV, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: false);
             AddFrameWallBox(frame, storeId, boundsXZ, -halfU, -halfU + t, 0f, depthV, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: false);
             AddFrameWallBox(frame, storeId, boundsXZ, halfU - t, halfU, 0f, depthV, 0f, h, wallCol, isFacadeOrSign: false, isSmallStore: false);
 
-            var fasciaGo = CreateFrameLocalBox("AnchorDimensionalFascia", frame, 0f, h + 0.25f, -0.35f, frame.SpanU + 0.6f, 1.2f, 0.85f, new Color(0.20f, 0.24f, 0.30f));
-            var signGo = CreateFrameLocalBox("AnchorNeonSign", frame, 0f, h + 0.95f, -0.52f, Mathf.Min(22f, frame.SpanU - 2f), 1.65f, 0.55f, theme, emissiveStrength: 0.95f);
-            RegisterStoreVisualOccluder(storeId, boundsXZ, fasciaGo, isFacadeOrSign: true, isSmallStore: false);
-            RegisterStoreVisualOccluder(storeId, boundsXZ, signGo, isFacadeOrSign: true, isSmallStore: false);
+            // Theme-distinct Double-Height Architectural Exterior Fascia & Signage (registered as camera cutaway occluders!)
+            BuildAnchorExteriorFascia(frame, storeId, boundsXZ, h, anchorTheme, theme);
 
             Vector3 doorwayPos = frame.ToWorld(0f, 0f, 0f);
             float lootLat = Mathf.Min(10.5f, halfU - 5.5f);
-            Vector3 chestPos = frame.ToWorld(-lootLat, 0f, depthV - 8.2f);
-            Vector3 shrinePos = frame.ToWorld(lootLat, 0f, depthV - 8.2f);
+            Vector3 chestPos = frame.ToWorld(-lootLat, 0f, depthV - 6.8f);
+            Vector3 shrinePos = frame.ToWorld(lootLat, 0f, depthV - 6.8f);
 
             Stores.Add(new StoreRoomInfo
             {
@@ -2755,11 +3004,571 @@ namespace LetThemEat.Mall
                 DoorwayPosition = doorwayPos,
                 ThemeColor = theme,
                 IsAnchorDepartmentStore = true,
+                AnchorThemeKind = anchorTheme,
                 HasRiskShrine = true,
                 RiskShrinePosition = shrinePos,
                 FloorLevel = 1,
                 LightStyle = lightStyle
             });
+        }
+
+        private void BuildAnchorExteriorFascia(StoreFrame frame, string storeId, Rect boundsXZ, float h, AnchorTheme anchorTheme, Color theme)
+        {
+            Color brassGold = new Color(0.92f, 0.76f, 0.30f);
+            Color cedarWood = new Color(0.56f, 0.34f, 0.16f);
+            Color timberDark = new Color(0.38f, 0.23f, 0.12f);
+
+            if (anchorTheme == AnchorTheme.LawnAndGarden)
+            {
+                // Sunlit cedar-beam conservatory pergola fascia + green-and-gold signage + potted entry shrubs
+                var fascia = CreateFrameLocalBox("GardenPergolaBeam", frame, 0f, h + 0.15f, -0.55f, frame.SpanU + 0.8f, 0.95f, 1.30f, cedarWood, 0f, 0.38f);
+                var signBg = CreateFrameLocalBox("GardenSignBack", frame, 0f, h + 1.05f, -0.78f, Mathf.Min(22f, frame.SpanU - 3f), 1.60f, 0.45f, new Color(0.12f, 0.44f, 0.22f), 0.55f);
+                var signTrim = CreateFrameLocalBox("GardenSignGoldTrim", frame, 0f, h + 1.88f, -0.82f, Mathf.Min(22.4f, frame.SpanU - 2.6f), 0.22f, 0.52f, brassGold, 0.85f, 0.80f, 0.80f);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, fascia, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, signBg, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, signTrim, isFacadeOrSign: true, isSmallStore: false);
+
+                // Slatted cedar conservatory rafters projecting over the concourse threshold
+                int rafters = 9;
+                for (int r = 0; r < rafters; r++)
+                {
+                    float ru = Mathf.Lerp(-frame.SpanU * 0.44f, frame.SpanU * 0.44f, r / (float)(rafters - 1));
+                    var raf = CreateFrameLocalBox($"GardenPergolaRafter_{r}", frame, ru, h - 0.25f, -1.25f, 0.34f, 0.42f, 2.35f, timberDark, 0f, 0.36f);
+                    RegisterStoreVisualOccluder(storeId, boundsXZ, raf, isFacadeOrSign: true, isSmallStore: false);
+                }
+
+                // Potted entry shrubs flanking the garden conservatory entrance
+                for (int side = -1; side <= 1; side += 2)
+                {
+                    Vector3 pPos = frame.ToWorld(side * 8.4f, 0f, -1.10f);
+                    CreateOrganicPart($"GardenEntryPot_{side}", OrganicMeshKind.Cylinder, _mallRoot.transform, pPos + Vector3.up * 0.48f, new Vector3(1.15f, 0.96f, 1.15f), new Color(0.76f, 0.38f, 0.22f), smoothness: 0.32f, worldSpace: true);
+                    CreateOrganicPart($"GardenEntryShrub_{side}", OrganicMeshKind.Sphere, _mallRoot.transform, pPos + Vector3.up * 1.42f, new Vector3(1.55f, 1.38f, 1.55f), new Color(0.20f, 0.62f, 0.28f), smoothness: 0.24f, worldSpace: true);
+                }
+            }
+            else if (anchorTheme == AnchorTheme.RetroElectronics)
+            {
+                // Iconic cobalt-blue & electric-yellow 90s MEGA-BYTES warehouse fascia!
+                Color cobaltBlue = new Color(0.08f, 0.26f, 0.78f);
+                Color electricYellow = new Color(1.00f, 0.88f, 0.12f);
+                Color cyanNeon = new Color(0.14f, 0.92f, 1.00f);
+                var fascia = CreateFrameLocalBox("MegaBytesCobaltFascia", frame, 0f, h + 0.30f, -0.45f, frame.SpanU + 0.8f, 1.65f, 0.95f, cobaltBlue, 0.35f, 0.62f);
+                var sign = CreateFrameLocalBox("MegaBytesYellowTag", frame, 0f, h + 0.95f, -0.78f, Mathf.Min(21f, frame.SpanU - 3f), 1.75f, 0.52f, electricYellow, 1.25f);
+                var neonBar = CreateFrameLocalBox("MegaBytesNeonStrip", frame, 0f, h - 0.52f, -0.68f, frame.SpanU - 1.0f, 0.24f, 0.24f, cyanNeon, 1.65f);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, fascia, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, sign, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, neonBar, isFacadeOrSign: true, isSmallStore: false);
+            }
+            else if (anchorTheme == AnchorTheme.SportingLodge)
+            {
+                // Warm timber-beam APEX OUTDOOR cabin-lodge gable arch fascia w/ hunter-green & amber signage
+                Color hunterGreen = new Color(0.11f, 0.36f, 0.20f);
+                Color amberGlow = new Color(0.98f, 0.66f, 0.14f);
+                var beam = CreateFrameLocalBox("LodgeTimberFascia", frame, 0f, h + 0.20f, -0.50f, frame.SpanU + 0.8f, 1.25f, 1.05f, timberDark, 0f, 0.34f);
+                var gableL = CreateFrameLocalBox("LodgeGableL", frame, -5.2f, h + 2.15f, -0.58f, 11.4f, 0.65f, 0.75f, cedarWood, 0f, 0.36f);
+                var gableR = CreateFrameLocalBox("LodgeGableR", frame, 5.2f, h + 2.15f, -0.58f, 11.4f, 0.65f, 0.75f, cedarWood, 0f, 0.36f);
+                // Gently angle cabin gable roof beams around the store's inward axis
+                Vector3 inAxis = new Vector3(frame.InX, 0f, frame.InZ);
+                gableL.transform.rotation = Quaternion.AngleAxis(16f, inAxis) * gableL.transform.rotation;
+                gableR.transform.rotation = Quaternion.AngleAxis(-16f, inAxis) * gableR.transform.rotation;
+                var signBg = CreateFrameLocalBox("ApexOutdoorSign", frame, 0f, h + 1.05f, -0.82f, Mathf.Min(20f, frame.SpanU - 4f), 1.55f, 0.45f, hunterGreen, 0.45f);
+                var amberBar = CreateFrameLocalBox("ApexAmberAccent", frame, 0f, h + 0.22f, -0.88f, Mathf.Min(18f, frame.SpanU - 5f), 0.26f, 0.26f, amberGlow, 1.35f);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, beam, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, gableL, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, gableR, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, signBg, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, amberBar, isFacadeOrSign: true, isSmallStore: false);
+            }
+            else
+            {
+                // Classic SEARS-ISH cream-and-brass double-height fascia with bold backlit sign
+                Color creamFascia = new Color(0.95f, 0.92f, 0.85f);
+                var fascia = CreateFrameLocalBox("SearsCreamFascia", frame, 0f, h + 0.25f, -0.40f, frame.SpanU + 0.8f, 1.40f, 0.90f, creamFascia, 0f, 0.48f);
+                var brassLip = CreateFrameLocalBox("SearsBrassCornice", frame, 0f, h - 0.42f, -0.58f, frame.SpanU + 1.0f, 0.24f, 0.36f, brassGold, 0.12f, 0.84f, 0.86f);
+                var sign = CreateFrameLocalBox("SearsBacklitSign", frame, 0f, h + 0.98f, -0.68f, Mathf.Min(22f, frame.SpanU - 2.5f), 1.70f, 0.52f, theme, 1.05f);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, fascia, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, brassLip, isFacadeOrSign: true, isSmallStore: false);
+                RegisterStoreVisualOccluder(storeId, boundsXZ, sign, isFacadeOrSign: true, isSmallStore: false);
+            }
+        }
+
+        // --- ANCHOR THEME 1: SEARS-ISH CLASSIC MEGASTORE (4 UPGRADED ZONES) ---
+        private void BuildSearsMegastoreInterior(StoreFrame frame, Transform anchorRoot, float halfU, float depthV, Color theme)
+        {
+            Color brushedSteel = new Color(0.80f, 0.84f, 0.90f);
+            Color brassGold = new Color(0.90f, 0.74f, 0.32f);
+            Color applianceWhite = new Color(0.95f, 0.97f, 0.99f);
+            Color toolRed = new Color(0.88f, 0.14f, 0.16f);
+            Color walnutWood = new Color(0.48f, 0.30f, 0.16f);
+            Color warmLampGlow = new Color(1.00f, 0.88f, 0.56f);
+
+            // Checkout counters flanking wide entrance aisle (central lane >= 8u wide!)
+            float chkU = Mathf.Min(9.4f, halfU * 0.54f);
+            BuildCheckoutCounterWithRegister(frame, -chkU, depthV * 0.18f, 4.2f, theme, faceCorridor: true);
+            BuildCheckoutCounterWithRegister(frame, chkU, depthV * 0.18f, 4.2f, theme, faceCorridor: true);
+
+            // Zone 1 (Front-Left): APPLIANCE ROW — refrigerators + front-load washers/dryers w/ circular glass doors!
+            float appX = -halfU + 2.2f;
+            for (int a = 0; a < 3; a++)
+            {
+                float vz = depthV * 0.30f + a * 3.1f;
+                TryPlaceCC0Prop("fridge_A", anchorRoot, new Vector3(appX, 0f, vz), 90f, new Vector3(1.25f, 2.30f, 1.08f), a == 1 ? brushedSteel : applianceWhite, useRestaurantTex: true);
+                // Front-load washer/dryer unit right beside fridge
+                CreateLocalBox($"SearsWasherBody_{a}", anchorRoot, new Vector3(appX, 0.64f, vz + 1.40f), new Vector3(1.02f, 1.28f, 0.98f), a == 2 ? brushedSteel : applianceWhite, 0f, 0.76f, a == 2 ? 0.45f : 0.08f);
+                CreateOrganicPart($"SearsWasherDoorRim_{a}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(appX + 0.52f, 0.68f, vz + 1.40f), new Vector3(0.66f, 0.09f, 0.66f), brushedSteel, Quaternion.Euler(0f, 0f, 90f), smoothness: 0.86f, metallic: 0.85f);
+                CreateOrganicPart($"SearsWasherGlass_{a}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(appX + 0.55f, 0.68f, vz + 1.40f), new Vector3(0.50f, 0.06f, 0.50f), new Color(0.14f, 0.22f, 0.30f), Quaternion.Euler(0f, 0f, 90f), smoothness: 0.92f, metallic: 0.40f);
+            }
+
+            // Zone 2 (Front-Right): BED & MATTRESS GALLERY — chunky framed display beds, quilted spreads, pillows & warm bedside lamps!
+            float bedU = halfU - 4.4f;
+            float bedBaseV = depthV * 0.34f;
+            Color[] quiltCols = { new Color(0.24f, 0.46f, 0.68f), new Color(0.76f, 0.30f, 0.32f) };
+            CreateLocalBox("MattressGalleryRug", anchorRoot, new Vector3(bedU, 0.045f, bedBaseV + 2.4f), new Vector3(6.4f, 0.04f, 10.2f), new Color(0.78f, 0.72f, 0.62f), 0f, 0.14f);
+            for (int b = 0; b < 2; b++)
+            {
+                float bz = bedBaseV + b * 4.9f;
+                CreateLocalBox($"DisplayBedFrame_{b}", anchorRoot, new Vector3(bedU + 0.4f, 0.26f, bz), new Vector3(3.2f, 0.44f, 2.35f), walnutWood, 0f, 0.42f);
+                CreateLocalBox($"DisplayBedHeadboard_{b}", anchorRoot, new Vector3(bedU + 1.95f, 0.92f, bz), new Vector3(0.24f, 1.56f, 2.48f), walnutWood, 0f, 0.45f);
+                CreateLocalBox($"DisplayMattress_{b}", anchorRoot, new Vector3(bedU + 0.35f, 0.64f, bz), new Vector3(3.0f, 0.42f, 2.20f), new Color(0.96f, 0.95f, 0.92f), 0f, 0.22f);
+                CreateLocalBox($"DisplayQuilt_{b}", anchorRoot, new Vector3(bedU - 0.15f, 0.70f, bz), new Vector3(2.05f, 0.36f, 2.24f), quiltCols[b], 0f, 0.20f);
+                // Sculpted plump pillows
+                CreateOrganicPart($"BedPillowL_{b}", OrganicMeshKind.Capsule, anchorRoot, new Vector3(bedU + 1.38f, 0.92f, bz - 0.54f), new Vector3(0.42f, 0.88f, 0.34f), Color.white, Quaternion.Euler(90f, 0f, 0f), smoothness: 0.20f);
+                CreateOrganicPart($"BedPillowR_{b}", OrganicMeshKind.Capsule, anchorRoot, new Vector3(bedU + 1.38f, 0.92f, bz + 0.54f), new Vector3(0.42f, 0.88f, 0.34f), Color.white, Quaternion.Euler(90f, 0f, 0f), smoothness: 0.20f);
+                // Nightstand + glowing warm bedside lamp
+                CreateLocalBox($"Nightstand_{b}", anchorRoot, new Vector3(bedU + 1.65f, 0.34f, bz + 1.58f), new Vector3(0.76f, 0.68f, 0.76f), walnutWood, 0f, 0.44f);
+                CreateOrganicPart($"BedLampBase_{b}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(bedU + 1.65f, 0.84f, bz + 1.58f), new Vector3(0.24f, 0.32f, 0.24f), brassGold, smoothness: 0.84f, metallic: 0.84f);
+                CreateOrganicPart($"BedLampShade_{b}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(bedU + 1.65f, 1.18f, bz + 1.58f), new Vector3(0.48f, 0.38f, 0.48f), warmLampGlow, emissiveStrength: 1.35f, smoothness: 0.30f);
+            }
+
+            // Zone 3 (Back-Left): HARDWARE & TOOLS — bright-red rolling mechanics tool chests, workbench & vertical pegboards!
+            float hwU = -halfU + 3.2f;
+            float hwV = depthV * 0.72f;
+            for (int tc = 0; tc < 3; tc++)
+            {
+                float tz = hwV - 3.0f + tc * 2.4f;
+                CreateLocalBox($"RedToolChestBody_{tc}", anchorRoot, new Vector3(hwU - 0.8f, 0.86f, tz), new Vector3(1.15f, 1.48f, 1.75f), toolRed, 0.05f, 0.68f, 0.42f);
+                for (int dr = 0; dr < 4; dr++)
+                {
+                    CreateLocalBox($"ToolChestPull_{tc}_{dr}", anchorRoot, new Vector3(hwU - 0.20f, 0.42f + dr * 0.30f, tz), new Vector3(0.08f, 0.06f, 1.35f), brushedSteel, 0f, 0.86f, 0.88f);
+                }
+                for (int wx = -1; wx <= 1; wx += 2)
+                {
+                    for (int wz = -1; wz <= 1; wz += 2)
+                    {
+                        CreateOrganicPart($"ToolCaster_{tc}_{wx}_{wz}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(hwU - 0.8f + wx * 0.42f, 0.11f, tz + wz * 0.68f), new Vector3(0.22f, 0.12f, 0.22f), new Color(0.12f, 0.13f, 0.15f), Quaternion.Euler(0f, 0f, 90f));
+                    }
+                }
+            }
+            // Heavy workbench + vertical tool pegboard behind it
+            CreateLocalBox("HardwareWorkbench", anchorRoot, new Vector3(hwU + 1.9f, 0.50f, hwV), new Vector3(1.35f, 1.00f, 5.4f), new Color(0.76f, 0.58f, 0.34f), 0f, 0.40f);
+            CreateLocalBox("HardwarePegboard", anchorRoot, new Vector3(hwU - 1.55f, 2.35f, hwV), new Vector3(0.18f, 2.60f, 7.6f), new Color(0.22f, 0.25f, 0.30f), 0f, 0.32f);
+            for (int tl = -3; tl <= 3; tl++)
+            {
+                CreateLocalBox($"PegboardTool_{tl}", anchorRoot, new Vector3(hwU - 1.42f, 2.35f + (tl % 2) * 0.35f, hwV + tl * 0.92f), new Vector3(0.08f, 0.72f, 0.22f), tl % 2 == 0 ? brushedSteel : new Color(0.96f, 0.64f, 0.12f), 0f, 0.72f, 0.70f);
+            }
+
+            // Zone 4 (Back-Right): CIRCULAR APPAREL CAROUSELS — circular chrome racks w/ colorful hanging garments + mannequin!
+            float appU = halfU - 4.8f;
+            float appV = depthV * 0.72f;
+            Color[] jacketCols = { new Color(0.90f, 0.24f, 0.38f), new Color(0.18f, 0.56f, 0.92f), new Color(0.98f, 0.76f, 0.18f), new Color(0.22f, 0.78f, 0.54f) };
+            for (int r = 0; r < 2; r++)
+            {
+                float rz = appV + (r == 0 ? -2.6f : 2.6f);
+                CreateOrganicPart($"ApparelCarouselBase_{r}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(appU, 0.08f, rz), new Vector3(1.35f, 0.16f, 1.35f), brushedSteel, smoothness: 0.86f, metallic: 0.88f);
+                CreateOrganicPart($"ApparelCarouselPole_{r}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(appU, 0.95f, rz), new Vector3(0.16f, 1.82f, 0.16f), brushedSteel, smoothness: 0.88f, metallic: 0.90f);
+                CreateOrganicPart($"ApparelCarouselRing_{r}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(appU, 1.76f, rz), new Vector3(2.20f, 0.10f, 2.20f), brushedSteel, smoothness: 0.88f, metallic: 0.90f);
+                for (int g = 0; g < 8; g++)
+                {
+                    float ang = (g / 8f) * Mathf.PI * 2f;
+                    Vector3 gp = new Vector3(appU + Mathf.Cos(ang) * 0.92f, 1.24f, rz + Mathf.Sin(ang) * 0.92f);
+                    CreateOrganicPart($"CarouselGarment_{r}_{g}", OrganicMeshKind.Capsule, anchorRoot, gp, new Vector3(0.36f, 0.92f, 0.24f), jacketCols[(g + r * 2) % jacketCols.Length], Quaternion.Euler(0f, -ang * Mathf.Rad2Deg, 0f), smoothness: 0.24f);
+                }
+            }
+            CreateOrganicPart("SearsMannequinPlinth", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(appU - 2.6f, 0.22f, appV), new Vector3(1.50f, 0.44f, 1.50f), new Color(0.96f, 0.95f, 0.92f), smoothness: 0.55f);
+            CreateOrganicPart("SearsMannequinTorso", OrganicMeshKind.Torso, anchorRoot, new Vector3(appU - 2.6f, 1.18f, appV), new Vector3(0.54f, 0.92f, 0.38f), jacketCols[0], smoothness: 0.34f);
+            CreateOrganicPart("SearsMannequinHead", OrganicMeshKind.Head, anchorRoot, new Vector3(appU - 2.6f, 1.82f, appV), Vector3.one * 0.34f, new Color(0.96f, 0.92f, 0.86f), smoothness: 0.40f);
+
+            BuildAnchorDeptBanners(anchorRoot, halfU, depthV, new Color[]
+            {
+                new Color(0.22f, 0.72f, 0.96f),
+                new Color(0.76f, 0.34f, 0.32f),
+                new Color(0.92f, 0.22f, 0.18f),
+                new Color(0.94f, 0.32f, 0.62f)
+            });
+        }
+
+        // --- ANCHOR THEME 2: LAWN & GARDEN MEGA-CENTER ---
+        private void BuildLawnAndGardenInterior(StoreFrame frame, Transform anchorRoot, float halfU, float depthV, Color theme)
+        {
+            Color cedarWood = new Color(0.58f, 0.36f, 0.18f);
+            Color mowerRed = new Color(0.88f, 0.14f, 0.14f);
+            Color emeraldGreen = new Color(0.14f, 0.62f, 0.28f);
+            Color tireRubber = new Color(0.12f, 0.13f, 0.15f);
+            Color chromeSteel = new Color(0.82f, 0.85f, 0.90f);
+            Color terracotta = new Color(0.78f, 0.38f, 0.20f);
+            Color shrubDark = new Color(0.14f, 0.48f, 0.22f);
+            Color shrubBright = new Color(0.26f, 0.68f, 0.30f);
+
+            float chkU = Mathf.Min(9.4f, halfU * 0.54f);
+            BuildCheckoutCounterWithRegister(frame, -chkU, depthV * 0.18f, 4.2f, cedarWood, faceCorridor: true);
+            BuildCheckoutCounterWithRegister(frame, chkU, depthV * 0.18f, 4.2f, cedarWood, faceCorridor: true);
+
+            // Zone 1 (Front-Left): RIDING LAWNMOWERS & EMERALD WHEELBARROWS ON STONE DISPLAY PLATFORMS
+            float mU = -halfU + 4.4f;
+            float mV = depthV * 0.36f;
+            CreateLocalBox("MowerDisplayPlatform", anchorRoot, new Vector3(mU, 0.14f, mV), new Vector3(5.6f, 0.28f, 8.8f), new Color(0.76f, 0.73f, 0.68f), 0f, 0.42f);
+            for (int m = 0; m < 2; m++)
+            {
+                float mz = mV + (m == 0 ? -2.2f : 2.2f);
+                var mwRoot = new GameObject($"RidingLawnmower_{m}").transform;
+                mwRoot.SetParent(anchorRoot, false);
+                mwRoot.localPosition = new Vector3(mU, 0.28f, mz);
+                mwRoot.localRotation = Quaternion.Euler(0f, m == 0 ? 78f : 102f, 0f);
+
+                // Sculpted rounded red hood + chassis + deck + contoured seat + steering wheel + 4 chunky rubber tires!
+                CreateLocalBox("MowerDeck", mwRoot, new Vector3(0f, 0.34f, 0f), new Vector3(1.18f, 0.24f, 1.95f), new Color(0.22f, 0.24f, 0.26f), 0f, 0.48f);
+                CreateOrganicPart("MowerRoundedHood", OrganicMeshKind.Capsule, mwRoot, new Vector3(0f, 0.72f, 0.46f), new Vector3(0.88f, 1.18f, 0.62f), mowerRed, Quaternion.Euler(90f, 0f, 0f), smoothness: 0.72f);
+                CreateLocalBox("MowerGrille", mwRoot, new Vector3(0f, 0.68f, 1.02f), new Vector3(0.68f, 0.36f, 0.08f), tireRubber, 0f, 0.40f);
+                CreateLocalBox("MowerSeatBase", mwRoot, new Vector3(0f, 0.82f, -0.52f), new Vector3(0.68f, 0.16f, 0.58f), tireRubber, 0f, 0.35f);
+                CreateLocalBox("MowerSeatBack", mwRoot, new Vector3(0f, 1.12f, -0.78f), new Vector3(0.68f, 0.56f, 0.14f), tireRubber, 0f, 0.35f);
+                CreateOrganicPart("MowerSteerCol", OrganicMeshKind.Cylinder, mwRoot, new Vector3(0f, 1.06f, 0.06f), new Vector3(0.08f, 0.62f, 0.08f), tireRubber, Quaternion.Euler(-22f, 0f, 0f));
+                CreateOrganicPart("MowerSteerWheel", OrganicMeshKind.Cylinder, mwRoot, new Vector3(0f, 1.32f, -0.04f), new Vector3(0.46f, 0.07f, 0.46f), tireRubber, Quaternion.Euler(22f, 0f, 0f));
+                // 4 Rubber tires with bright hubs
+                float[] tzOff = { 0.68f, -0.66f };
+                float[] tDia = { 0.48f, 0.68f };
+                for (int a = 0; a < 2; a++)
+                {
+                    for (int sx = -1; sx <= 1; sx += 2)
+                    {
+                        CreateOrganicPart($"MowerTire_{a}_{sx}", OrganicMeshKind.Cylinder, mwRoot, new Vector3(sx * 0.66f, tDia[a] * 0.5f, tzOff[a]), new Vector3(tDia[a], 0.24f, tDia[a]), tireRubber, Quaternion.Euler(0f, 0f, 90f), smoothness: 0.22f);
+                        CreateOrganicPart($"MowerHub_{a}_{sx}", OrganicMeshKind.Cylinder, mwRoot, new Vector3(sx * 0.72f, tDia[a] * 0.5f, tzOff[a]), new Vector3(tDia[a] * 0.45f, 0.16f, tDia[a] * 0.45f), chromeSteel, Quaternion.Euler(0f, 0f, 90f), smoothness: 0.84f, metallic: 0.85f);
+                    }
+                }
+            }
+            // 2 Emerald Wheelbarrows alongside the mower display
+            for (int wb = 0; wb < 2; wb++)
+            {
+                var wbRoot = new GameObject($"GardenWheelbarrow_{wb}").transform;
+                wbRoot.SetParent(anchorRoot, false);
+                wbRoot.localPosition = new Vector3(mU + 3.4f, 0f, mV + (wb == 0 ? -2.2f : 2.2f));
+                wbRoot.localRotation = Quaternion.Euler(0f, 65f + wb * 32f, 0f);
+                CreateLocalBox("WheelbarrowHopper", wbRoot, new Vector3(0f, 0.66f, 0.08f), new Vector3(0.84f, 0.44f, 1.15f), emeraldGreen, 0f, 0.62f, 0.28f);
+                CreateOrganicPart("WheelbarrowWheel", OrganicMeshKind.Cylinder, wbRoot, new Vector3(0f, 0.24f, 0.72f), new Vector3(0.46f, 0.16f, 0.46f), tireRubber, Quaternion.Euler(0f, 0f, 90f));
+                for (int sx = -1; sx <= 1; sx += 2)
+                {
+                    CreateOrganicPart($"WheelbarrowHandle_{sx}", OrganicMeshKind.Cylinder, wbRoot, new Vector3(sx * 0.34f, 0.58f, -0.58f), new Vector3(0.08f, 1.45f, 0.08f), cedarWood, Quaternion.Euler(84f, 0f, 0f));
+                    CreateLocalBox($"WheelbarrowLeg_{sx}", wbRoot, new Vector3(sx * 0.32f, 0.24f, -0.34f), new Vector3(0.08f, 0.48f, 0.10f), tireRubber);
+                }
+            }
+
+            // Zone 2 (Front-Right): TERRACOTTA PLANTER DISPLAY TABLES W/ SMOOTH ROUNDED LEAFY SHRUBS & FLOWERS
+            float ptU = halfU - 4.2f;
+            float ptV = depthV * 0.36f;
+            Color[] flowerCols = { new Color(0.98f, 0.34f, 0.48f), new Color(1.00f, 0.82f, 0.18f), new Color(0.72f, 0.38f, 0.98f) };
+            for (int tIdx = 0; tIdx < 2; tIdx++)
+            {
+                float tz = ptV + (tIdx == 0 ? -2.4f : 2.4f);
+                CreateLocalBox($"GardenTableTop_{tIdx}", anchorRoot, new Vector3(ptU, 0.84f, tz), new Vector3(3.6f, 0.14f, 2.2f), cedarWood, 0f, 0.38f);
+                for (int lx = -1; lx <= 1; lx += 2)
+                {
+                    for (int lz = -1; lz <= 1; lz += 2)
+                    {
+                        CreateLocalBox($"GardenTableLeg_{tIdx}_{lx}_{lz}", anchorRoot, new Vector3(ptU + lx * 1.5f, 0.42f, tz + lz * 0.85f), new Vector3(0.16f, 0.84f, 0.16f), cedarWood, 0f, 0.36f);
+                    }
+                }
+                for (int p = -1; p <= 1; p++)
+                {
+                    float px = ptU + p * 1.08f;
+                    CreateOrganicPart($"TerracottaPot_{tIdx}_{p}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(px, 1.16f, tz), new Vector3(0.66f, 0.50f, 0.66f), terracotta, smoothness: 0.30f);
+                    CreateOrganicPart($"PlanterShrub_{tIdx}_{p}", OrganicMeshKind.Sphere, anchorRoot, new Vector3(px, 1.66f, tz), new Vector3(0.88f, 0.74f, 0.88f), p == 0 ? shrubBright : shrubDark, smoothness: 0.24f);
+                    CreateOrganicPart($"PlanterBlossom_{tIdx}_{p}", OrganicMeshKind.Sphere, anchorRoot, new Vector3(px + 0.16f, 1.98f, tz + 0.10f), Vector3.one * 0.28f, flowerCols[(tIdx + p + 3) % flowerCols.Length], emissiveStrength: 0.18f);
+                }
+            }
+
+            // Zone 3 (Back-Left): STACKED PALLETS OF MULCH & TOPSOIL BAGS
+            float mpU = -halfU + 4.0f;
+            float mpV = depthV * 0.72f;
+            Color[] bagCols = { new Color(0.32f, 0.22f, 0.14f), new Color(0.18f, 0.46f, 0.22f), new Color(0.84f, 0.62f, 0.18f) };
+            for (int pal = 0; pal < 2; pal++)
+            {
+                float pz = mpV + (pal == 0 ? -2.3f : 2.3f);
+                CreateLocalBox($"MulchPallet_{pal}", anchorRoot, new Vector3(mpU, 0.12f, pz), new Vector3(3.0f, 0.24f, 2.8f), new Color(0.68f, 0.52f, 0.32f), 0f, 0.28f);
+                for (int layer = 0; layer < 3; layer++)
+                {
+                    for (int bx = -1; bx <= 1; bx += 2)
+                    {
+                        for (int bz = -1; bz <= 1; bz += 2)
+                        {
+                            CreateOrganicPart($"MulchBag_{pal}_{layer}_{bx}_{bz}", OrganicMeshKind.Capsule, anchorRoot,
+                                new Vector3(mpU + bx * 0.65f, 0.38f + layer * 0.34f, pz + bz * 0.58f),
+                                new Vector3(0.42f, 1.12f, 0.76f),
+                                bagCols[(pal + layer) % bagCols.Length],
+                                Quaternion.Euler(0f, (layer % 2) * 90f, 90f),
+                                smoothness: 0.26f);
+                        }
+                    }
+                }
+            }
+
+            // Zone 4 (Back-Right): CEDAR ARCH TRELLIS WITH HANGING FERN BASKETS
+            float trU = halfU - 4.6f;
+            float trV = depthV * 0.72f;
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    CreateLocalBox($"TrellisPost_{sx}_{sz}", anchorRoot, new Vector3(trU + sx * 2.2f, 2.15f, trV + sz * 2.6f), new Vector3(0.26f, 4.30f, 0.26f), cedarWood, 0f, 0.36f);
+                }
+            }
+            for (int r = -2; r <= 2; r++)
+            {
+                CreateLocalBox($"TrellisRoofBeam_{r}", anchorRoot, new Vector3(trU, 4.32f, trV + r * 1.25f), new Vector3(5.2f, 0.22f, 0.22f), cedarWood, 0f, 0.38f);
+            }
+            for (int fb = -1; fb <= 1; fb++)
+            {
+                float fz = trV + fb * 1.85f;
+                CreateOrganicPart($"FernChain_{fb}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(trU, 3.65f, fz), new Vector3(0.05f, 1.25f, 0.05f), chromeSteel);
+                CreateOrganicPart($"FernBasket_{fb}", OrganicMeshKind.Sphere, anchorRoot, new Vector3(trU, 2.95f, fz), new Vector3(0.84f, 0.52f, 0.84f), terracotta, smoothness: 0.28f);
+                CreateOrganicPart($"FernBasketCrown_{fb}", OrganicMeshKind.Sphere, anchorRoot, new Vector3(trU, 3.18f, fz), new Vector3(1.18f, 0.72f, 1.18f), shrubBright, smoothness: 0.22f);
+            }
+
+            BuildAnchorDeptBanners(anchorRoot, halfU, depthV, new Color[]
+            {
+                mowerRed,
+                terracotta,
+                new Color(0.24f, 0.66f, 0.28f),
+                new Color(0.92f, 0.74f, 0.22f)
+            });
+        }
+
+        // --- ANCHOR THEME 3: RETRO 90S ELECTRONICS WAREHOUSE (MEGA-BYTES) ---
+        private void BuildRetroElectronicsInterior(StoreFrame frame, Transform anchorRoot, float halfU, float depthV, Color theme)
+        {
+            Color cobaltBlue = new Color(0.10f, 0.36f, 0.92f);
+            Color electricYellow = new Color(1.00f, 0.88f, 0.14f);
+            Color cyanGlow = new Color(0.16f, 0.94f, 1.00f);
+            Color magentaGlow = new Color(0.98f, 0.24f, 0.76f);
+            Color beigePc = new Color(0.84f, 0.80f, 0.70f);
+            Color speakerBlack = new Color(0.11f, 0.12f, 0.14f);
+            Color brassWoofer = new Color(0.88f, 0.70f, 0.26f);
+
+            // Neon-trimmed central checkout island (clear wide lanes on both sides!)
+            BuildCheckoutCounterWithRegister(frame, 0f, depthV * 0.20f, 5.2f, cobaltBlue, faceCorridor: true);
+            CreateLocalBox("MegaBytesCheckoutNeon", anchorRoot, new Vector3(0f, 0.16f, depthV * 0.20f - 0.62f), new Vector3(5.3f, 0.12f, 0.12f), electricYellow, 1.65f);
+
+            // Zone 1 (Front-Left): TIERED WALL-OF-TVs DEMO BANK — chunky 90s CRT TVs glowing cyan/magenta/gold color-bar screens!
+            float tvU = -halfU + 2.4f;
+            float tvV = depthV * 0.38f;
+            CreateLocalBox("WallOfTvsRack", anchorRoot, new Vector3(tvU, 2.25f, tvV), new Vector3(1.55f, 4.50f, 9.6f), new Color(0.16f, 0.18f, 0.24f), 0f, 0.45f, 0.55f);
+            Color[] barCols = { cyanGlow, magentaGlow, electricYellow, new Color(0.24f, 0.96f, 0.48f), cobaltBlue };
+            for (int tier = 0; tier < 3; tier++)
+            {
+                float ty = 0.88f + tier * 1.38f;
+                for (int col = -2; col <= 2; col++)
+                {
+                    float tz = tvV + col * 1.72f;
+                    CreateLocalBox($"CrtChassis_{tier}_{col}", anchorRoot, new Vector3(tvU + 0.25f, ty, tz), new Vector3(1.12f, 1.04f, 1.32f), speakerBlack, 0f, 0.42f);
+                    Color scrCol = barCols[(tier * 2 + col + 10) % barCols.Length];
+                    CreateLocalBox($"CrtScreen_{tier}_{col}", anchorRoot, new Vector3(tvU + 0.82f, ty + 0.04f, tz), new Vector3(0.06f, 0.76f, 1.02f), scrCol, 1.45f);
+                    // Vertical SMPTE test bar stripe accent
+                    Color bar2 = barCols[(tier + col + 11) % barCols.Length];
+                    CreateLocalBox($"CrtTestBar_{tier}_{col}", anchorRoot, new Vector3(tvU + 0.84f, ty + 0.04f, tz + 0.24f), new Vector3(0.05f, 0.74f, 0.30f), bar2, 1.50f);
+                }
+            }
+
+            // Zone 2 (Front-Right): BEIGE 90s PC & CRT MONITOR DEMO AISLES
+            float pcU = halfU - 4.4f;
+            float pcV = depthV * 0.36f;
+            for (int tbl = 0; tbl < 2; tbl++)
+            {
+                float tz = pcV + (tbl == 0 ? -2.6f : 2.6f);
+                CreateLocalBox($"PcDemoTable_{tbl}", anchorRoot, new Vector3(pcU, 0.86f, tz), new Vector3(4.2f, 0.16f, 1.85f), new Color(0.26f, 0.30f, 0.38f), 0f, 0.56f);
+                CreateLocalBox($"PcDemoTableTrim_{tbl}", anchorRoot, new Vector3(pcU, 0.86f, tz - 0.94f), new Vector3(4.24f, 0.10f, 0.08f), cobaltBlue, 0.85f);
+                CreateLocalBox($"PcDemoPedL_{tbl}", anchorRoot, new Vector3(pcU - 1.6f, 0.42f, tz), new Vector3(0.26f, 0.84f, 1.40f), speakerBlack);
+                CreateLocalBox($"PcDemoPedR_{tbl}", anchorRoot, new Vector3(pcU + 1.6f, 0.42f, tz), new Vector3(0.26f, 0.84f, 1.40f), speakerBlack);
+                for (int st = -1; st <= 1; st++)
+                {
+                    float sx = pcU + st * 1.28f;
+                    // Beige desktop PC tower + chunky CRT monitor + keyboard
+                    CreateLocalBox($"BeigeTower_{tbl}_{st}", anchorRoot, new Vector3(sx + 0.36f, 1.26f, tz + 0.18f), new Vector3(0.32f, 0.64f, 0.62f), beigePc, 0f, 0.38f);
+                    CreateLocalBox($"BeigeCrt_{tbl}_{st}", anchorRoot, new Vector3(sx - 0.12f, 1.24f, tz + 0.14f), new Vector3(0.56f, 0.52f, 0.54f), beigePc, 0f, 0.38f);
+                    CreateLocalBox($"BeigeCrtGlow_{tbl}_{st}", anchorRoot, new Vector3(sx - 0.12f, 1.26f, tz - 0.14f), new Vector3(0.42f, 0.36f, 0.04f), (st % 2 == 0) ? cyanGlow : new Color(0.28f, 0.92f, 0.64f), 1.35f);
+                    CreateLocalBox($"BeigeKeyboard_{tbl}_{st}", anchorRoot, new Vector3(sx - 0.08f, 0.98f, tz - 0.48f), new Vector3(0.58f, 0.07f, 0.24f), beigePc, 0f, 0.34f);
+                }
+            }
+
+            // Zone 3 (Back-Left): HI-FI AUDIO SPEAKER PYRAMIDS W/ BRASS WOOFER CONES & GLOWING VU METERS!
+            float hiU = -halfU + 4.4f;
+            float hiV = depthV * 0.72f;
+            for (int sp = -1; sp <= 1; sp++)
+            {
+                float sz = hiV + sp * 2.15f;
+                float spH = sp == 0 ? 3.20f : 2.35f;
+                CreateLocalBox($"HiFiTower_{sp}", anchorRoot, new Vector3(hiU, spH * 0.5f, sz), new Vector3(1.15f, spH, 1.25f), speakerBlack, 0f, 0.52f);
+                // Dual gleaming brass circular woofer cones + tweeter dome facing inward (+X)
+                CreateOrganicPart($"BrassWooferLow_{sp}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(hiU + 0.59f, 0.78f, sz), new Vector3(0.76f, 0.10f, 0.76f), brassWoofer, Quaternion.Euler(0f, 0f, 90f), smoothness: 0.86f, metallic: 0.88f);
+                CreateOrganicPart($"BrassWooferMid_{sp}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(hiU + 0.59f, 1.56f, sz), new Vector3(0.58f, 0.10f, 0.58f), brassWoofer, Quaternion.Euler(0f, 0f, 90f), smoothness: 0.86f, metallic: 0.88f);
+                CreateOrganicPart($"HiFiTweeter_{sp}", OrganicMeshKind.Sphere, anchorRoot, new Vector3(hiU + 0.58f, spH - 0.36f, sz), Vector3.one * 0.28f, brassWoofer, smoothness: 0.90f, metallic: 0.90f);
+                // Glowing green-amber VU-meter equalizer strip
+                CreateLocalBox($"HiFiVuMeter_{sp}", anchorRoot, new Vector3(hiU + 0.60f, spH - 0.76f, sz), new Vector3(0.05f, 0.14f, 0.74f), new Color(0.24f, 0.98f, 0.44f), 1.55f);
+            }
+
+            // Zone 4 (Back-Right): RETRO SOFTWARE & MEDIA GONDOLA AISLES
+            float swU = halfU - 4.4f;
+            float swV = depthV * 0.72f;
+            CreateLocalBox("SoftwareGondolaA", anchorRoot, new Vector3(swU, 1.15f, swV - 1.8f), new Vector3(4.4f, 2.30f, 0.95f), cobaltBlue, 0.12f, 0.50f);
+            CreateLocalBox("SoftwareGondolaB", anchorRoot, new Vector3(swU, 1.15f, swV + 1.8f), new Vector3(4.4f, 2.30f, 0.95f), cobaltBlue, 0.12f, 0.50f);
+            CreateLocalBox("SoftwareHeaderA", anchorRoot, new Vector3(swU, 2.42f, swV - 1.8f), new Vector3(4.5f, 0.26f, 1.02f), electricYellow, 1.25f);
+            CreateLocalBox("SoftwareHeaderB", anchorRoot, new Vector3(swU, 2.42f, swV + 1.8f), new Vector3(4.5f, 0.26f, 1.02f), cyanGlow, 1.25f);
+
+            BuildAnchorDeptBanners(anchorRoot, halfU, depthV, new Color[]
+            {
+                cyanGlow,
+                electricYellow,
+                magentaGlow,
+                cobaltBlue
+            });
+        }
+
+        // --- ANCHOR THEME 4: SPORTING GOODS LODGE (APEX OUTDOOR) ---
+        private void BuildSportingLodgeInterior(StoreFrame frame, Transform anchorRoot, float halfU, float depthV, float midX, float midZ, Color lightColor, Color theme)
+        {
+            Color timberDark = new Color(0.42f, 0.25f, 0.13f);
+            Color cedarWood = new Color(0.62f, 0.38f, 0.18f);
+            Color chromeSteel = new Color(0.84f, 0.87f, 0.92f);
+            Color basketOrange = new Color(0.96f, 0.42f, 0.08f);
+            Color kayakRed = new Color(0.90f, 0.16f, 0.18f);
+            Color kayakYellow = new Color(0.98f, 0.80f, 0.14f);
+            Color tentGreen = new Color(0.16f, 0.50f, 0.28f);
+            Color tentAmber = new Color(0.96f, 0.64f, 0.18f);
+            Color lanternGlow = new Color(1.00f, 0.86f, 0.42f);
+
+            float chkU = Mathf.Min(9.4f, halfU * 0.54f);
+            BuildCheckoutCounterWithRegister(frame, -chkU, depthV * 0.18f, 4.2f, timberDark, faceCorridor: true);
+
+            // Zone 1 (Front-Right): HARDWOOD COURT INLAY (MAT_WOOD_PLANK) W/ BASKETBALL HOOP & ORANGE BALL CAGE!
+            float courtU = halfU - 5.4f;
+            float courtV = depthV * 0.36f;
+            Vector3 courtWorld = frame.ToWorld(courtU, 0.025f, courtV);
+            bool swappedAxes = frame.DoorSide == 0 || frame.DoorSide == 1;
+            Vector3 courtScale = swappedAxes ? new Vector3(9.6f, 0.05f, 7.6f) : new Vector3(7.6f, 0.05f, 9.6f);
+            // Hardwood basketball court inlay raised cleanly +0.025f above Anchor stone floor (ZERO Z-fighting!)
+            CreateFloorBox("SportingHardwoodCourtInlay",
+                courtWorld,
+                courtScale,
+                new Color(0.84f, 0.64f, 0.36f), lightColor, smoothness: 0.72f, tileScale: 0.42f, ceilingStripIntensity: 0.68f,
+                groutColor: new Color(0.46f, 0.30f, 0.14f), surfaceMode: 2, secondaryColor: new Color(0.72f, 0.50f, 0.24f));
+
+            // Crisp white painted court key lines + freestanding basketball hoop
+            CreateLocalBox("CourtKeyLineF", anchorRoot, new Vector3(courtU, 0.062f, courtV - 3.6f), new Vector3(5.6f, 0.02f, 0.16f), Color.white);
+            CreateLocalBox("CourtKeyLineB", anchorRoot, new Vector3(courtU, 0.062f, courtV + 3.6f), new Vector3(5.6f, 0.02f, 0.16f), Color.white);
+            float hoopU = halfU - 2.1f;
+            CreateLocalBox("HoopBaseWeight", anchorRoot, new Vector3(hoopU, 0.32f, courtV), new Vector3(1.15f, 0.64f, 1.35f), new Color(0.14f, 0.15f, 0.18f), 0f, 0.45f);
+            CreateOrganicPart("HoopPole", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(hoopU, 2.25f, courtV), new Vector3(0.22f, 3.90f, 0.22f), new Color(0.16f, 0.18f, 0.22f), smoothness: 0.65f, metallic: 0.72f);
+            CreateLocalBox("HoopArm", anchorRoot, new Vector3(hoopU - 0.55f, 3.85f, courtV), new Vector3(1.15f, 0.20f, 0.20f), new Color(0.16f, 0.18f, 0.22f));
+            CreateLocalBox("HoopBackboard", anchorRoot, new Vector3(hoopU - 1.12f, 4.10f, courtV), new Vector3(0.12f, 1.55f, 2.25f), new Color(0.86f, 0.94f, 1.00f), 0.18f, 0.90f);
+            CreateOrganicPart("HoopOrangeRim", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(hoopU - 1.56f, 3.65f, courtV), new Vector3(0.76f, 0.08f, 0.76f), basketOrange, emissiveStrength: 0.20f);
+            CreateOrganicPart("HoopWhiteNet", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(hoopU - 1.56f, 3.30f, courtV), new Vector3(0.56f, 0.62f, 0.56f), Color.white, smoothness: 0.20f);
+
+            // Caged basketball rack filled with orange basketballs
+            float cageU = courtU - 2.6f;
+            float cageV = courtV + 3.4f;
+            CreateLocalBox("BallCageBase", anchorRoot, new Vector3(cageU, 0.16f, cageV), new Vector3(1.55f, 0.14f, 1.55f), chromeSteel, 0f, 0.80f, 0.82f);
+            for (int cx = -1; cx <= 1; cx += 2)
+            {
+                for (int cz = -1; cz <= 1; cz += 2)
+                {
+                    CreateOrganicPart($"BallCagePost_{cx}_{cz}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(cageU + cx * 0.72f, 0.84f, cageV + cz * 0.72f), new Vector3(0.08f, 1.38f, 0.08f), chromeSteel, smoothness: 0.84f, metallic: 0.85f);
+                }
+            }
+            for (int b = 0; b < 6; b++)
+            {
+                float bx = cageU + ((b % 2) == 0 ? -0.32f : 0.32f);
+                float bz = cageV + (((b / 2) % 2) == 0 ? -0.32f : 0.32f);
+                float by = 0.48f + (b / 4) * 0.50f;
+                CreateOrganicPart($"OrangeBasketball_{b}", OrganicMeshKind.Sphere, anchorRoot, new Vector3(bx, by, bz), Vector3.one * 0.52f, basketOrange, smoothness: 0.36f);
+            }
+
+            // Zone 2 (Front-Left): SMOOTH TAPERED KAYAKS ON TIMBER DISPLAY CRADLES
+            float kyU = -halfU + 4.4f;
+            float kyV = depthV * 0.38f;
+            Color[] kayakCols = { kayakRed, kayakYellow };
+            for (int k = 0; k < 2; k++)
+            {
+                float kz = kyV + (k == 0 ? -1.8f : 1.8f);
+                // Timber cradle A-frame uprights
+                for (int cx = -1; cx <= 1; cx += 2)
+                {
+                    CreateLocalBox($"KayakCradle_{k}_{cx}", anchorRoot, new Vector3(kyU + cx * 1.45f, 0.62f, kz), new Vector3(0.22f, 1.24f, 1.05f), cedarWood, 0f, 0.36f);
+                }
+                // Smooth tapered kayak hull (multi-capsule hull + recessed dark cockpit + paddle)
+                float kyY = 1.24f + k * 0.14f;
+                CreateOrganicPart($"KayakHullCenter_{k}", OrganicMeshKind.Capsule, anchorRoot, new Vector3(kyU, kyY, kz), new Vector3(0.86f, 4.4f, 0.54f), kayakCols[k], Quaternion.Euler(0f, 0f, 90f), smoothness: 0.76f);
+                CreateOrganicPart($"KayakBowTip_{k}", OrganicMeshKind.Capsule, anchorRoot, new Vector3(kyU + 2.15f, kyY + 0.05f, kz), new Vector3(0.50f, 1.65f, 0.34f), kayakCols[k], Quaternion.Euler(0f, 0f, 84f), smoothness: 0.76f);
+                CreateOrganicPart($"KayakSternTip_{k}", OrganicMeshKind.Capsule, anchorRoot, new Vector3(kyU - 2.15f, kyY + 0.05f, kz), new Vector3(0.50f, 1.65f, 0.34f), kayakCols[k], Quaternion.Euler(0f, 0f, -84f), smoothness: 0.76f);
+                CreateOrganicPart($"KayakCockpit_{k}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(kyU, kyY + 0.25f, kz), new Vector3(1.15f, 0.10f, 0.56f), new Color(0.14f, 0.16f, 0.18f));
+                CreateOrganicPart($"KayakPaddle_{k}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(kyU, kyY + 0.42f, kz), new Vector3(0.06f, 3.2f, 0.06f), chromeSteel, Quaternion.Euler(0f, 12f, 90f));
+            }
+
+            // Zone 3 (Back-Left): PITCHED DOME CAMPING TENT W/ WARM GLOWING INTERIOR LANTERN
+            float tnU = -halfU + 4.8f;
+            float tnV = depthV * 0.72f;
+            CreateLocalBox("CampTentFootprint", anchorRoot, new Vector3(tnU, 0.045f, tnV), new Vector3(5.6f, 0.04f, 5.6f), new Color(0.24f, 0.30f, 0.22f), 0f, 0.18f);
+            CreateOrganicPart("DomeTentCanopy", OrganicMeshKind.Sphere, anchorRoot, new Vector3(tnU, 0.85f, tnV), new Vector3(4.5f, 3.3f, 4.5f), tentGreen, smoothness: 0.28f);
+            CreateOrganicPart("DomeTentRainfly", OrganicMeshKind.Sphere, anchorRoot, new Vector3(tnU, 1.65f, tnV), new Vector3(3.6f, 1.85f, 3.6f), tentAmber, smoothness: 0.32f);
+            // Open tent entrance arch + warm glowing camp lantern inside!
+            CreateLocalBox("DomeTentDoorOpening", anchorRoot, new Vector3(tnU + 2.02f, 0.82f, tnV), new Vector3(0.32f, 1.48f, 1.45f), new Color(0.16f, 0.12f, 0.08f));
+            CreateOrganicPart("CampLanternGlow", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(tnU + 1.55f, 0.58f, tnV), new Vector3(0.36f, 0.52f, 0.36f), lanternGlow, emissiveStrength: 1.90f);
+            CreateStorePointLight("CampTentLanternLight", frame.ToWorld(tnU + 1.6f, 1.25f, tnV), lanternGlow, range: 11f, intensity: 1.55f);
+
+            // Zone 4 (Back-Right): CHROME WEIGHT BENCH, LOADED BARBELL & DUMBBELL RACK
+            float ftU = halfU - 4.4f;
+            float ftV = depthV * 0.72f;
+            CreateLocalBox("FitnessRubberMat", anchorRoot, new Vector3(ftU, 0.045f, ftV), new Vector3(5.4f, 0.04f, 6.2f), new Color(0.14f, 0.15f, 0.17f), 0f, 0.24f);
+            // Chrome weight bench + uprights + barbell w/ iron weight plates
+            CreateLocalBox("WeightBenchPad", anchorRoot, new Vector3(ftU - 0.6f, 0.58f, ftV - 1.2f), new Vector3(2.25f, 0.16f, 0.58f), new Color(0.12f, 0.13f, 0.15f), 0f, 0.42f);
+            CreateLocalBox("WeightBenchFrame", anchorRoot, new Vector3(ftU - 0.6f, 0.28f, ftV - 1.2f), new Vector3(1.85f, 0.54f, 0.16f), chromeSteel, 0f, 0.85f, 0.88f);
+            for (int sz = -1; sz <= 1; sz += 2)
+            {
+                CreateOrganicPart($"BenchRackUpright_{sz}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(ftU + 0.35f, 0.84f, ftV - 1.2f + sz * 0.62f), new Vector3(0.10f, 1.62f, 0.10f), chromeSteel, smoothness: 0.86f, metallic: 0.88f);
+                CreateOrganicPart($"BarbellPlate_{sz}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(ftU + 0.35f, 1.52f, ftV - 1.2f + sz * 1.12f), new Vector3(0.68f, 0.14f, 0.68f), new Color(0.18f, 0.20f, 0.22f), Quaternion.Euler(90f, 0f, 0f), smoothness: 0.52f, metallic: 0.72f);
+            }
+            CreateOrganicPart("BarbellBar", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(ftU + 0.35f, 1.52f, ftV - 1.2f), new Vector3(0.07f, 2.75f, 0.07f), chromeSteel, Quaternion.Euler(90f, 0f, 0f), smoothness: 0.90f, metallic: 0.92f);
+
+            // 2-tier steel dumbbell rack stocked with chrome dumbbells
+            CreateLocalBox("DumbbellRackFrame", anchorRoot, new Vector3(ftU + 1.45f, 0.56f, ftV + 1.6f), new Vector3(0.85f, 1.10f, 3.4f), new Color(0.22f, 0.24f, 0.28f), 0f, 0.60f, 0.72f);
+            for (int db = -2; db <= 2; db++)
+            {
+                float dz = ftV + 1.6f + db * 0.58f;
+                CreateOrganicPart($"DumbbellBar_{db}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(ftU + 1.38f, 1.14f, dz), new Vector3(0.06f, 0.44f, 0.06f), chromeSteel, Quaternion.Euler(0f, 0f, 90f));
+                CreateOrganicPart($"DumbbellEndL_{db}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(ftU + 1.18f, 1.14f, dz), new Vector3(0.24f, 0.12f, 0.24f), new Color(0.14f, 0.15f, 0.17f), Quaternion.Euler(0f, 0f, 90f));
+                CreateOrganicPart($"DumbbellEndR_{db}", OrganicMeshKind.Cylinder, anchorRoot, new Vector3(ftU + 1.58f, 1.14f, dz), new Vector3(0.24f, 0.12f, 0.24f), new Color(0.14f, 0.15f, 0.17f), Quaternion.Euler(0f, 0f, 90f));
+            }
+
+            BuildAnchorDeptBanners(anchorRoot, halfU, depthV, new Color[]
+            {
+                kayakRed,
+                basketOrange,
+                tentGreen,
+                tentAmber
+            });
+        }
+
+        private void BuildAnchorDeptBanners(Transform anchorRoot, float halfU, float depthV, Color[] bannerCols)
+        {
+            Color brushedSteel = new Color(0.80f, 0.84f, 0.90f);
+            Vector3[] bannerCoords =
+            {
+                new Vector3(-halfU * 0.55f, 8.4f, depthV * 0.36f),
+                new Vector3(halfU * 0.55f, 8.4f, depthV * 0.36f),
+                new Vector3(-halfU * 0.55f, 8.4f, depthV * 0.72f),
+                new Vector3(halfU * 0.55f, 8.4f, depthV * 0.72f)
+            };
+            for (int b = 0; b < 4; b++)
+            {
+                CreateLocalBox($"DeptBanner_{b}", anchorRoot, bannerCoords[b], new Vector3(4.8f, 1.25f, 0.18f), bannerCols[b % bannerCols.Length], 0.65f);
+                CreateLocalBox($"DeptBannerRodL_{b}", anchorRoot, bannerCoords[b] + new Vector3(-2.0f, 2.7f, 0f), new Vector3(0.08f, 4.4f, 0.08f), brushedSteel);
+                CreateLocalBox($"DeptBannerRodR_{b}", anchorRoot, bannerCoords[b] + new Vector3(2.0f, 2.7f, 0f), new Vector3(0.08f, 4.4f, 0.08f), brushedSteel);
+            }
         }
 
         private void BuildFullWidthCorridorEntrance(string doorName, Vector3 doorCenter, Vector3 inwardNormal, float doorWidth, System.Random rng)
@@ -7025,6 +7834,7 @@ namespace LetThemEat.Mall
                     var col = puddle.GetComponent<Collider>();
                     if (col != null) Destroy(col);
                     puddle.GetComponent<MeshRenderer>().sharedMaterial = puddleMat;
+                    FloodedPuddleCenters.Add(new Vector3(px, 0.045f, pz));
                 }
 
                 // Dim flickering cool-teal fluorescent bay lights around Grand Court & main wings
@@ -10539,6 +11349,7 @@ namespace LetThemEat.Mall
             {
                 SkylightArchCount++;
                 float z = r * 11.5f;
+                SkylightArchCenters.Add(new Vector3(0f, trussY - 2.35f, z));
                 // 4-segment vaulted arch rib spanning the Grand Court skylight atrium
                 float segLen = span * 0.27f;
                 var ribLL = CreateLocalBox($"SkylightArchLL_{r}", archRoot, new Vector3(-span * 0.37f, trussY - 0.9f, z), new Vector3(segLen, 0.58f, 0.58f), trussSteel, 0f, 0.74f, 0.68f);
@@ -10617,6 +11428,7 @@ namespace LetThemEat.Mall
                     Vector3 center = alongZ
                         ? new Vector3(door.DoorCenter.x, trussY - 1.1f, Mathf.Sign(dir.z) * dist)
                         : new Vector3(Mathf.Sign(dir.x) * dist, trussY - 1.1f, door.DoorCenter.z);
+                    SkylightArchCenters.Add(center + new Vector3(0f, -0.55f, 0f));
 
                     // Angled pair of vaulted corridor arch rafters + horizontal tension tie
                     float halfSeg = cSpan * 0.28f;
@@ -10955,6 +11767,7 @@ namespace LetThemEat.Mall
                     }
 
                     // Twin brushed-stainless mall trash & blue-ring recycling bins at the island endcap
+                    TwinBinCount++;
                     for (int b = 0; b < 2; b++)
                     {
                         float bx = (b == 0 ? -0.46f : 0.46f);
@@ -10963,6 +11776,219 @@ namespace LetThemEat.Mall
                         CreateOrganicPart($"IslandBinStripe_{b}", OrganicMeshKind.Cylinder, islandRoot, new Vector3(bx, 0.84f, 3.92f), new Vector3(0.67f, 0.14f, 0.67f), bandCol, emissiveStrength: b == 1 ? 0.28f : 0f, smoothness: 0.65f);
                         CreateOrganicPart($"IslandBinLid_{b}", OrganicMeshKind.Sphere, islandRoot, new Vector3(bx, 1.02f, 3.92f), new Vector3(0.62f, 0.34f, 0.62f), trussDark, smoothness: 0.72f);
                     }
+                }
+            }
+
+            // 7. CONCOURSE MICRO-ARCHITECTURE POLISH (Spec 033 / T-036):
+            //    Retro 90s Payphone Kiosks, Curved Brass-and-Hardwood Benches, Wall-Edge Twin Trash/Recycling Bins,
+            //    and High Hanging 2F Promo Banners (y ~ 11.2f..13.5f, zero camera obstruction, zero banned copy!)
+            BuildConcourseMicroArchitecture(archRoot, brassGold, brushedSteel, woodWalnut, woodLight, trussDark);
+        }
+
+        private void BuildConcourseMicroArchitecture(
+            Transform archRoot,
+            Color brassGold,
+            Color brushedSteel,
+            Color woodWalnut,
+            Color woodLight,
+            Color trussDark)
+        {
+            Color slateHood = new Color(0.18f, 0.21f, 0.26f);
+            Color phoneHeaderBlue = new Color(0.16f, 0.68f, 0.98f);
+            Color recycleBlue = new Color(0.14f, 0.56f, 0.94f);
+
+            // A. Retro 90s Payphone Kiosks mounted neatly against Grand Court support column alcoves & concourse piers
+            void SpawnPayphoneKiosk(string pName, Vector3 worldPos, Quaternion rot)
+            {
+                PayphoneCount++;
+                var pkRoot = new GameObject(pName).transform;
+                pkRoot.SetParent(archRoot, false);
+                pkRoot.position = worldPos;
+                pkRoot.rotation = rot;
+
+                // Acoustic dark-slate hood + stainless pedestal column + chrome faceplate + keypad + sculpted handset + backlit "PHONE" header
+                CreateLocalBox("PayphonePedestal", pkRoot, new Vector3(0f, 0.58f, 0.08f), new Vector3(0.32f, 1.16f, 0.24f), brushedSteel, 0f, 0.78f, 0.82f);
+                CreateLocalBox("PayphoneHoodBack", pkRoot, new Vector3(0f, 1.62f, 0.06f), new Vector3(0.92f, 1.12f, 0.14f), slateHood, 0f, 0.48f);
+                CreateLocalBox("PayphoneHoodTop", pkRoot, new Vector3(0f, 2.18f, 0.30f), new Vector3(0.96f, 0.12f, 0.58f), slateHood, 0f, 0.48f);
+                CreateLocalBox("PayphoneHoodSideL", pkRoot, new Vector3(-0.44f, 1.66f, 0.28f), new Vector3(0.09f, 0.96f, 0.52f), slateHood, 0f, 0.46f);
+                CreateLocalBox("PayphoneHoodSideR", pkRoot, new Vector3(0.44f, 1.66f, 0.28f), new Vector3(0.09f, 0.96f, 0.52f), slateHood, 0f, 0.46f);
+                CreateLocalBox("PayphoneChromePlate", pkRoot, new Vector3(0f, 1.56f, 0.17f), new Vector3(0.56f, 0.76f, 0.14f), brushedSteel, 0f, 0.84f, 0.86f);
+                CreateLocalBox("PayphoneKeypad", pkRoot, new Vector3(0.06f, 1.52f, 0.26f), new Vector3(0.24f, 0.28f, 0.04f), new Color(0.10f, 0.11f, 0.14f), 0f, 0.65f);
+                CreateLocalBox("PayphoneCoinSlot", pkRoot, new Vector3(0.06f, 1.78f, 0.26f), new Vector3(0.22f, 0.09f, 0.04f), brassGold, 0f, 0.82f, 0.84f);
+                CreateOrganicPart("PayphoneHandset", OrganicMeshKind.Capsule, pkRoot, new Vector3(-0.17f, 1.56f, 0.28f), new Vector3(0.12f, 0.46f, 0.12f), new Color(0.12f, 0.13f, 0.16f), smoothness: 0.55f);
+                CreateLocalBox("PayphoneHeaderSign", pkRoot, new Vector3(0f, 2.24f, 0.56f), new Vector3(0.84f, 0.22f, 0.08f), phoneHeaderBlue, 1.35f);
+            }
+
+            float colOff = WellHalf + 1.4f;
+            for (int c = 0; c < 4; c++)
+            {
+                float sx = (c % 2 == 0 ? -1f : 1f);
+                float sz = (c < 2 ? -1f : 1f);
+                // Mount flush on the inward-facing face of each Grand Court mezzanine column
+                Vector3 colFace = new Vector3(sx * (colOff - 1.32f), 0f, sz * colOff);
+                Quaternion rot = Quaternion.LookRotation(new Vector3(-sx, 0f, 0f), Vector3.up);
+                SpawnPayphoneKiosk($"GrandCourtPayphone_{c}", colFace, rot);
+            }
+
+            // Extra concourse payphone kiosks tucked near corridor portal piers
+            for (int d = 0; d < GlassDoors.Count; d++)
+            {
+                var door = GlassDoors[d];
+                Vector3 dir = -door.InwardNormal;
+                bool alongZ = Mathf.Abs(dir.z) > 0.5f;
+                float dist = MezOuter + 14.5f;
+                Vector3 sideOff = alongZ
+                    ? new Vector3(door.DoorCenter.x + (WingHalfW - 0.55f), 0f, Mathf.Sign(dir.z) * dist)
+                    : new Vector3(Mathf.Sign(dir.x) * dist, 0f, door.DoorCenter.z + (WingHalfW - 0.55f));
+                Vector3 faceDir = alongZ ? Vector3.left : Vector3.back;
+                if (IsPointInsideMallInterior(sideOff.x, sideOff.z, -0.2f))
+                {
+                    SpawnPayphoneKiosk($"ConcoursePayphone_{d}", sideOff, Quaternion.LookRotation(faceDir, Vector3.up));
+                }
+            }
+
+            // B. Curved Brass-and-Hardwood Mall Benches flanking Grand Court promenade & center concourses
+            void SpawnCurvedMallBench(string bName, Vector3 worldPos, float yawDeg)
+            {
+                CurvedBenchCount++;
+                var bRoot = new GameObject(bName).transform;
+                bRoot.SetParent(archRoot, false);
+                bRoot.position = worldPos;
+                bRoot.rotation = Quaternion.Euler(0f, yawDeg, 0f);
+
+                const int arcSegs = 5;
+                const float arcRad = 3.2f;
+                const float totalAngle = 56f;
+                for (int s = 0; s < arcSegs; s++)
+                {
+                    float frac = (s / (float)(arcSegs - 1)) - 0.5f;
+                    float angDeg = frac * totalAngle;
+                    float angRad = angDeg * Mathf.Deg2Rad;
+                    Vector3 segPos = new Vector3(Mathf.Sin(angRad) * arcRad, 0.46f, (Mathf.Cos(angRad) - 1f) * arcRad);
+                    Quaternion segRot = Quaternion.Euler(0f, angDeg, 0f);
+
+                    var seatPivot = new GameObject($"CurvedBenchSeg_{s}").transform;
+                    seatPivot.SetParent(bRoot, false);
+                    seatPivot.localPosition = segPos;
+                    seatPivot.localRotation = segRot;
+
+                    CreateLocalBox("SeatSlatFront", seatPivot, new Vector3(0f, 0f, 0.16f), new Vector3(0.76f, 0.08f, 0.15f), woodLight, 0f, 0.48f);
+                    CreateLocalBox("SeatSlatMid", seatPivot, new Vector3(0f, 0f, 0f), new Vector3(0.76f, 0.08f, 0.15f), woodWalnut, 0f, 0.46f);
+                    CreateLocalBox("SeatSlatBack", seatPivot, new Vector3(0f, 0f, -0.16f), new Vector3(0.76f, 0.08f, 0.15f), woodLight, 0f, 0.48f);
+                    CreateLocalBox("BackrestSlat", seatPivot, new Vector3(0f, 0.32f, -0.28f), new Vector3(0.74f, 0.24f, 0.08f), woodWalnut, 0f, 0.46f);
+                    if (s == 0 || s == 2 || s == arcSegs - 1)
+                    {
+                        CreateLocalBox("BrassLeg", seatPivot, new Vector3(0f, -0.23f, 0f), new Vector3(0.12f, 0.44f, 0.58f), brassGold, 0f, 0.84f, 0.86f);
+                        CreateLocalBox("BrassArm", seatPivot, new Vector3(0f, 0.18f, -0.02f), new Vector3(0.11f, 0.08f, 0.52f), brassGold, 0f, 0.84f, 0.86f);
+                    }
+                }
+            }
+
+            // 4 Curved Brass-and-Hardwood Benches framing the Grand Court outer promenade corners (clear of staircases!)
+            SpawnCurvedMallBench("GrandCourtCurvedBench_NE", new Vector3(16.8f, 0f, 16.8f), -135f);
+            SpawnCurvedMallBench("GrandCourtCurvedBench_NW", new Vector3(-16.8f, 0f, 16.8f), 135f);
+            SpawnCurvedMallBench("GrandCourtCurvedBench_SE", new Vector3(16.8f, 0f, -16.8f), -45f);
+            SpawnCurvedMallBench("GrandCourtCurvedBench_SW", new Vector3(-16.8f, 0f, -16.8f), 45f);
+
+            // C. Twin Trash & Recycling Receptacles placed along non-blocking concourse wall edges
+            for (int d = 0; d < GlassDoors.Count; d++)
+            {
+                var door = GlassDoors[d];
+                Vector3 dir = -door.InwardNormal;
+                bool alongZ = Mathf.Abs(dir.z) > 0.5f;
+                float dist = MezOuter + 44f;
+                Vector3 edgePos = alongZ
+                    ? new Vector3(door.DoorCenter.x - (WingHalfW - 1.15f), 0f, Mathf.Sign(dir.z) * dist)
+                    : new Vector3(Mathf.Sign(dir.x) * dist, 0f, door.DoorCenter.z - (WingHalfW - 1.15f));
+                if (!IsPointInsideMallInterior(edgePos.x, edgePos.z, -0.5f)) continue;
+
+                TwinBinCount++;
+                var binRoot = new GameObject($"WallEdgeTwinBin_{d}").transform;
+                binRoot.SetParent(archRoot, false);
+                binRoot.position = edgePos;
+                if (!alongZ) binRoot.rotation = Quaternion.Euler(0f, 90f, 0f);
+
+                for (int b = 0; b < 2; b++)
+                {
+                    float bz = (b == 0 ? -0.45f : 0.45f);
+                    Color bandCol = b == 0 ? trussDark : recycleBlue;
+                    CreateOrganicPart($"EdgeBinBody_{b}", OrganicMeshKind.Cylinder, binRoot, new Vector3(0f, 0.48f, bz), new Vector3(0.60f, 0.96f, 0.60f), brushedSteel, smoothness: 0.82f, metallic: 0.84f);
+                    CreateOrganicPart($"EdgeBinBand_{b}", OrganicMeshKind.Cylinder, binRoot, new Vector3(0f, 0.80f, bz), new Vector3(0.63f, 0.14f, 0.63f), bandCol, emissiveStrength: b == 1 ? 0.30f : 0f, smoothness: 0.66f);
+                    CreateOrganicPart($"EdgeBinHood_{b}", OrganicMeshKind.Sphere, binRoot, new Vector3(0f, 0.98f, bz), new Vector3(0.58f, 0.32f, 0.58f), trussDark, smoothness: 0.72f);
+                }
+            }
+
+            // D. High Hanging 2F Concourse Promo Banners (y ~ 11.2f..13.5f, strictly above player/camera sightlines!)
+            //    Stage-themed mall promotional graphics ("GRAND SALE", "2F GALLERY", "MEGA DEALS" — ZERO banned title copy!)
+            Color[] stagePromoCols;
+            Color stagePromoTrim;
+            if (BiomeType == MallBiomeType.BlackFriday)
+            {
+                stagePromoCols = new Color[] { new Color(0.86f, 0.12f, 0.18f), new Color(0.14f, 0.62f, 0.30f), new Color(0.96f, 0.74f, 0.14f) };
+                stagePromoTrim = brassGold;
+            }
+            else if (BiomeType == MallBiomeType.FloodedMall)
+            {
+                stagePromoCols = new Color[] { new Color(0.24f, 0.52f, 0.56f), new Color(0.32f, 0.48f, 0.38f), new Color(0.44f, 0.52f, 0.56f) };
+                stagePromoTrim = new Color(0.46f, 0.50f, 0.48f);
+            }
+            else if (BiomeType == MallBiomeType.BackroomsWing)
+            {
+                stagePromoCols = new Color[] { new Color(0.92f, 0.72f, 0.14f), new Color(0.76f, 0.24f, 0.18f), new Color(0.78f, 0.68f, 0.36f) };
+                stagePromoTrim = new Color(0.14f, 0.15f, 0.17f);
+            }
+            else
+            {
+                stagePromoCols = new Color[] { new Color(0.16f, 0.68f, 0.94f), new Color(0.96f, 0.36f, 0.48f), new Color(0.98f, 0.72f, 0.16f) };
+                stagePromoTrim = brassGold;
+            }
+
+            string[] promoTags = { "GRAND_SALE", "2F_GALLERY", "MEGA_DEALS" };
+            int promoIdx = 0;
+
+            void SpawnHigh2FPromoBanner(Vector3 pos, bool alongZ)
+            {
+                Color pCol = stagePromoCols[promoIdx % stagePromoCols.Length];
+                string tag = promoTags[promoIdx % promoTags.Length];
+                promoIdx++;
+                PromoBannerCount++;
+
+                // Centered at y = 12.25f, height = 2.0f -> spans y = 11.25f..13.25f (inside 11.2..13.5f safe band!)
+                var bRoot = new GameObject($"High2FPromoBanner_{tag}_{PromoBannerCount}").transform;
+                bRoot.SetParent(archRoot, false);
+                bRoot.position = new Vector3(pos.x, 12.25f, pos.z);
+                if (!alongZ) bRoot.rotation = Quaternion.Euler(0f, 90f, 0f);
+
+                CreateLocalBox("PromoFabricBody", bRoot, Vector3.zero, new Vector3(6.4f, 1.95f, 0.14f), pCol, 0.36f, 0.32f);
+                CreateLocalBox("PromoStripeAccent", bRoot, new Vector3(0f, 0.18f, 0f), new Vector3(5.6f, 0.44f, 0.18f), Color.white, 0.55f, 0.38f);
+                CreateLocalBox("PromoTopBar", bRoot, new Vector3(0f, 1.04f, 0f), new Vector3(6.7f, 0.18f, 0.20f), stagePromoTrim, 0.10f, 0.84f, 0.86f);
+                CreateLocalBox("PromoBotBar", bRoot, new Vector3(0f, -1.04f, 0f), new Vector3(6.7f, 0.18f, 0.20f), stagePromoTrim, 0.10f, 0.84f, 0.86f);
+                CreateOrganicPart("PromoHangerL", OrganicMeshKind.Cylinder, bRoot, new Vector3(-2.6f, 1.65f, 0f), new Vector3(0.06f, 1.15f, 0.06f), brushedSteel);
+                CreateOrganicPart("PromoHangerR", OrganicMeshKind.Cylinder, bRoot, new Vector3(2.6f, 1.65f, 0f), new Vector3(0.06f, 1.15f, 0.06f), brushedSteel);
+            }
+
+            // 4 High 2F Promo Banners framing the Grand Court mezzanine entrances (y = 11.25..13.25f!)
+            SpawnHigh2FPromoBanner(new Vector3(0f, 0f, WellHalf + 1.5f), alongZ: true);
+            SpawnHigh2FPromoBanner(new Vector3(0f, 0f, -(WellHalf + 1.5f)), alongZ: true);
+            SpawnHigh2FPromoBanner(new Vector3(WellHalf + 1.5f, 0f, 0f), alongZ: false);
+            SpawnHigh2FPromoBanner(new Vector3(-(WellHalf + 1.5f), 0f, 0f), alongZ: false);
+
+            // Concourse high hanging 2F promo banners spaced down each wing
+            for (int d = 0; d < GlassDoors.Count; d++)
+            {
+                var door = GlassDoors[d];
+                Vector3 dir = -door.InwardNormal;
+                bool alongZ = Mathf.Abs(dir.z) > 0.5f;
+                float corridorDist = Mathf.Abs(alongZ ? door.DoorCenter.z : door.DoorCenter.x);
+                float[] bannerStops = { MezOuter + 24f, MezOuter + 72f };
+                for (int k = 0; k < bannerStops.Length; k++)
+                {
+                    if (bannerStops[k] > corridorDist - 20f) continue;
+                    Vector3 bPos = alongZ
+                        ? new Vector3(door.DoorCenter.x, 0f, Mathf.Sign(dir.z) * bannerStops[k])
+                        : new Vector3(Mathf.Sign(dir.x) * bannerStops[k], 0f, door.DoorCenter.z);
+                    if (IsNearAnyRotunda(bPos.x, bPos.z, 8f)) continue;
+                    SpawnHigh2FPromoBanner(bPos, alongZ);
                 }
             }
         }
@@ -10981,6 +12007,35 @@ namespace LetThemEat.Mall
                 DirectoryCount = DirectoryCount,
                 PlanterCount = PlanterCount,
                 StairLedCount = StairLedCount
+            };
+        }
+
+        public MallArchitectureDebugState BuildMallArchitectureDebugState()
+        {
+            var themeCodes = new string[SpawnedAnchorThemes.Count];
+            var uniqueSet = new HashSet<AnchorTheme>();
+            for (int i = 0; i < SpawnedAnchorThemes.Count; i++)
+            {
+                themeCodes[i] = AnchorThemeNames.GetCode(SpawnedAnchorThemes[i]);
+                uniqueSet.Add(SpawnedAnchorThemes[i]);
+            }
+
+            return new MallArchitectureDebugState
+            {
+                AnchorThemes = themeCodes,
+                AnchorCount = SpawnedAnchorThemes.Count,
+                DistinctAnchorThemeCount = uniqueSet.Count,
+                StageIndex = StageIndex,
+                BiomeName = ActiveBiome != null ? ActiveBiome.displayName : BiomeType.ToString(),
+                ActiveAtmosParticles = Atmosphere != null ? Atmosphere.ActiveAtmosParticles : 0,
+                HolidayBulbsCount = Atmosphere != null ? Atmosphere.HolidayBulbsCount : 0,
+                VineStrandsCount = Atmosphere != null ? Atmosphere.VineStrandsCount : 0,
+                HvacPipeCount = Atmosphere != null ? Atmosphere.HvacPipeCount : 0,
+                PayphoneCount = PayphoneCount,
+                PromoBannerCount = PromoBannerCount,
+                CurvedBenchCount = CurvedBenchCount,
+                TwinBinCount = TwinBinCount,
+                CeramicTilesPreserved = CeramicTilesPreserved
             };
         }
 

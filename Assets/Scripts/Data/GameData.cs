@@ -413,6 +413,42 @@ namespace LetThemEat.Data
         DeepAisle = 3
     }
 
+    /// <summary>
+    /// 4 distinct procedural Anchor Megastore themes showcased across every mall layout (Spec 033 / T-036).
+    /// </summary>
+    public enum AnchorTheme
+    {
+        SearsMegastore = 0,
+        LawnAndGarden = 1,
+        RetroElectronics = 2,
+        SportingLodge = 3
+    }
+
+    public static class AnchorThemeNames
+    {
+        public static string GetCode(AnchorTheme theme)
+        {
+            switch (theme)
+            {
+                case AnchorTheme.LawnAndGarden:    return "ANCHOR_GARDEN";
+                case AnchorTheme.RetroElectronics: return "ANCHOR_ELECTRONICS";
+                case AnchorTheme.SportingLodge:    return "ANCHOR_SPORTING";
+                default:                           return "ANCHOR_SEARS";
+            }
+        }
+
+        public static string GetDisplayName(AnchorTheme theme)
+        {
+            switch (theme)
+            {
+                case AnchorTheme.LawnAndGarden:    return "LAWN & GARDEN MEGA-CENTER";
+                case AnchorTheme.RetroElectronics: return "MEGA-BYTES ELECTRONICS";
+                case AnchorTheme.SportingLodge:    return "APEX OUTDOOR LODGE";
+                default:                           return "SEARS-ISH MEGASTORE";
+            }
+        }
+    }
+
     [Serializable]
     public struct StoreShapeCounts
     {
@@ -1228,6 +1264,24 @@ namespace LetThemEat.Data
         public int DirectoryCount;
         public int PlanterCount;
         public int StairLedCount;
+    }
+
+    public struct MallArchitectureDebugState
+    {
+        public string[] AnchorThemes;
+        public int AnchorCount;
+        public int DistinctAnchorThemeCount;
+        public int StageIndex;
+        public string BiomeName;
+        public int ActiveAtmosParticles;
+        public int HolidayBulbsCount;
+        public int VineStrandsCount;
+        public int HvacPipeCount;
+        public int PayphoneCount;
+        public int PromoBannerCount;
+        public int CurvedBenchCount;
+        public int TwinBinCount;
+        public bool CeramicTilesPreserved;
     }
 
     public struct BalanceSimulationDebugState
