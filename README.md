@@ -8,7 +8,7 @@ Built for **Unity 6 (`6000.0.28f1`, URP)** alongside a zero-setup, 100% offline 
 
 ---
 
-## Highlights (Waves A–I Shipped)
+## Highlights (Waves A–J Shipped)
 
 ### Mega-Scale 2-Story Procedural Mall & 4 Distinct Biomes
 - **4 Escalating Stages & Biomes:** Battle through **Stage 1 — Classic 90s Mall**, **Stage 2 — Black Friday Night Mall**, **Stage 3 — Abandoned/Flooded Dead Mall**, and **Stage 4 — Employees-Only Backrooms Wing** across **3 procedural layouts** (`LONG_SPINE`, `H_MALL`, `ASYM_CROSS`), circular rotunda hubs, LED-lit `13.0u` grand staircases with mid-level landings, widened bustling 2nd-floor walkways (`13.0u` corridors / `12.5u` rotunda rings / `50u` mezzanine), branching Mall Bathrooms, and 100% airtight walkable-interior containment.
@@ -25,8 +25,9 @@ Pull the heavy steel **Stage Exit Door** lever at any time (best tackled near `1
 | **3** | Abandoned/Flooded Dead Mall | **`MAINTENANCE COLOSSUS`** | Towering bright-yellow hazmat jumpsuit with hazard stripes, respirator & headlamp hard-hat, rusted back boiler tank, giant red-handled pipe wrench — *`"CLEANUP ON ALL AISLES!"`* |
 | **4** | Employees-Only Backrooms Wing | **`THE SHIFT WARDEN`** | Dark-charcoal armored executive trenchcoat with gold epaulettes, glowing amber tactical visor helmet, crimson lanyard, twin crackling electric-blue stun batons — *`"OVERTIME FOREVER!"`* |
 
-### 9 Base Weapons + 9 Signature HackJob Evolutions (Unlimited Ammo)
+### 9 Base Weapons + 9 Signature HackJob Evolutions, Kill-Combo Streaks & 2F High-Ground Bonus
 - **Strict Loadout Caps & Zero Ammo Clutter:** Equip up to **2 Weapons (`2/2`)** and **4 Items (`4/4`)** with **unlimited ammo** on every weapon (paced purely by fire rate and cooldown), cheeky 5-tier rarities (**`Common`**, **`Decent`**, **`Good`**, **`Nice`**, **`Oh wow.`**), slot-free **Small Stackable Pickups** from Store Chests, and in-run **Draft Reroll (`[R]`) & Banish (`[B]`)**.
+- **Arcade Kill-Combo Streaks & Tactical Feel (Wave J):** Chain kills within a `3.8s` decay window (paused cleanly during drafts/pause/transitions) to ignite a tilted hand-inked comic combo sticker (`x5` → **`HOT!`** → **`SAVAGE!`** → **`MALL LEGEND!`**, hidden below `5` kills) with economic Mall Bucks milestones (`+3 / +5 / +8 / +10 💵` at `25 / 50 / 100 / 150 / 200+` kills) and `bestCombo` persistence in **`RUN LOG`**. Every one of the **9 base weapons** has its own synthesized audio signature and spring-damped 3D per-hand recoil kickback (plus alternating chunky jab/uppercut punch arcs for **Brass Knuckles**), while shooting from the 2nd-floor balcony down onto 1F zombies grants a **`+15%` 2F High-Ground bonus** tagged with a gold **`▲`** chevron!
 - **Stage-Paced HackJob Forging:** Raise a base weapon to **`Lv. 5+`** alongside its matching catalyst item at **`Lv. 3+`** (`Guns Goro`: `Brass Knuckles` `Lv. 5+` & `Guns Trikimbo` `Lv. 4+`) to forge a golden **HackJob** — targeting `0–1` HackJob in Stage 1 up to a full `3–4` HackJob endgame build by Stage 4. Forging a **`Weapon + Catalyst → ITEM`** HackJob consumes *both* the weapon and the catalyst, freeing your weapon slot!
 
 | Base Weapon (`Lv. 5+`) | Catalyst Item (`Lv. 3+`) | **HackJob Result (`Lv. 1`)** | Type | Signature Combat & VFX Payoff |
@@ -41,9 +42,9 @@ Pull the heavy steel **Stage Exit Door** lever at any time (best tackled near `1
 | **AR** | **Red Hat** | **GOD'S GIFT** | Item | Cute sculpted **crawling pistol baby** in a red cap firing comic muzzle puffs (lucky extras up to `~4`) |
 | **Brass Knuckles** | **Guns Trikimbo** (`Lv. 4+`) | **Guns Goro** | Item | Sprouts lower twin arms firing live duplicates of **both** equipped weapons from all 4 barrels! |
 
-### 8 Survivors, Walkable Control Room & Live 4-Cam CCTV Hub
+### 8 Survivors, Walkable Control Room, Evolving 5-Tier Storefront Diorama & Live 4-Cam CCTV Hub
 - **8 Sculpted Survivors:** 4 starters (**Chef Buck**, **Sgt. Slaw**, **Vex 'Sixer'**, **Skater Tina**) + 4 unlockables (**Officer Paul**, **Mop-Bucket Lou**, **Nyx**, **Boomer Bob** — unlockable via Shift Challenges or Mall Bucks), each with hand-inked cartoon portraits, signature quirks, and articulated non-blocky rigs.
-- **Physically Attached 3D Control Room:** Boot straight into the security room (zero blocking title wall) under **5 backlit enamel overhead signposts** (`SURVIVORS`, `MALL UPGRADES`, `CODEX & LOG`, `CCTV MONITORS`, glowing `ENTER MALL →`), complete with a **Live 4-Feed Animated CCTV Wall** & interactive quad/single-cam monitor console, **8 Permanent Storefront Rentals (`Lv. 0–5`)** upgrading live on a miniature diorama table, a **4-Tab Corkboard Codex** (HackJobs `0/9`, Weapon Mastery `0/9`, 12 Shift Challenges, and persistent 10-run **`RUN LOG`** Polaroid archive), endless **Shift Tier Ascension (`1 → ∞`)**, UTC **`DAILY SHIFT`** seeded challenges, and a physical **`PATROL` Security Door** that swings straight into Stage 1 and slams shut behind you.
+- **Physically Attached 3D Control Room & Evolving 5-Tier Storefront Diorama:** Boot straight into the security room (zero blocking title wall) under **5 backlit enamel overhead signposts** (`SURVIVORS`, `MALL UPGRADES`, `CODEX & LOG`, `CCTV MONITORS`, glowing `ENTER MALL →`), complete with a **Live 4-Feed Animated CCTV Wall** & interactive quad/single-cam monitor console, **8 Permanent Storefront Rentals (`Lv. 0–5`)** whose miniature 3D diorama bays visually evolve live in real time from **`Lv.0 SHUTTERED`** (`FOR LEASE`) → **`Lv.1 OPEN`** (striped awning + glow) → **`Lv.2 POPULAR`** (merch displays) → **`Lv.3 BOUTIQUE`** (emissive neon sign + brass pilasters) → **`Lv.4 FLAGSHIP`** (double-tier illuminated pedestals + spotlight) → **`Lv.5 ★ DELUXE ★`** (gold crown-trim cornice, chandelier globe & twinkling gold sparkles, paired with chunky tier badges in `MALL UPGRADES`), a **4-Tab Corkboard Codex** (HackJobs `0/9`, Weapon Mastery `0/9`, 12 Shift Challenges, and persistent 10-run **`RUN LOG`** Polaroid archive tracking `bestCombo`), endless **Shift Tier Ascension (`1 → ∞`)**, UTC **`DAILY SHIFT`** seeded challenges, and a physical **`PATROL` Security Door** that swings straight into Stage 1 and slams shut behind you.
 
 ### Local 2-Player Couch Co-op, Mall Elites, PA Flash Sales, Segways & Food Courts
 - **Local 2-Player Couch Co-op:** Toggle **`2P CO-OP: OFF / ON`** in the Control Room (or press `[F2]` / `Start`/`A` on Gamepad #2). P2 joins as a cyan-badged strict support partner sharing the team's `2/2` weapons, `4/4` items, HackJobs, and XP (all drafts & menus belong strictly to P1 Host, with a chunky **`30s` draft countdown bar** in Co-op; Solo stays untimed). Reviving a downed teammate costs **`120 + 60 × revives + 40 × (stage - 1)`** from persistent account Mall Bucks, backed by a dynamic shared camera with a `26u` soft leash and `+35%` spawn / `+25%` HP co-op horde scaling.
@@ -90,7 +91,7 @@ Pull the heavy steel **Stage Exit Door** lever at any time (best tackled near `1
 1. Open **Unity Hub** → **Add project from disk** → select the `LetThemEat` repository folder (Unity **`6000.0.28f1`**, URP 17).
 2. In the Unity top menu bar, click **`Let Them Eat > Create Playable MainMall Scene`** to generate `Assets/Scenes/MainMall.unity`.
 3. Press **Play** — `GameBootstrap` builds the attached Control Room, procedural 4-stage mall, shaders, GPU-instanced horde, procedural icons, synth audio, and HUD automatically with zero broken prefab references.
-4. **Run Automated QA & Rule Verification:** Click **`Let Them Eat > Run Balance & Rule Sanity Suite`** in the Unity menu bar (or open **Window → General → Test Runner → EditMode** to run [`Assets/Editor/BalanceSanityTests.cs`](Assets/Editor/BalanceSanityTests.cs)), which programmatically checks the 9-weapon / 9-HackJob roster & caps, rarity & Stage-4 HackJob gates, Co-op revive & economy formulas, clean UI copy invariants, and `RealisticMallFloorURP.shader` / `ToonMallURP.shader` ForwardLit ↔ ShadowCaster `UnityPerMaterial` CBUFFER parity!
+4. **Run Automated QA & Rule Verification:** Click **`Let Them Eat > Run Balance & Rule Sanity Suite`** in the Unity menu bar (or open **Window → General → Test Runner → EditMode** to run [`Assets/Editor/BalanceSanityTests.cs`](Assets/Editor/BalanceSanityTests.cs)), which programmatically checks the 9-weapon / 9-HackJob roster & caps, rarity & Stage-4 HackJob gates, Co-op revive & economy formulas, clean UI copy invariants, `RealisticMallFloorURP.shader` / `ToonMallURP.shader` ForwardLit ↔ ShadowCaster `UnityPerMaterial` CBUFFER parity, and Wave J Kill-Combo / `+15%` High-Ground / 9-weapon audio invariants!
 
 ---
 
@@ -100,7 +101,7 @@ Pull the heavy steel **Stage Exit Door** lever at any time (best tackled near `1
 LetThemEat/
 ├── README.md                                # Project overview, controls & quick start
 ├── AGENTS.md                                # Architecture guide, file map & coding invariants
-├── DESIGN_NOTES.md                          # Living Game Design Document (Waves A–I + Pinned Ideas)
+├── DESIGN_NOTES.md                          # Living Game Design Document (Waves A–J + Pinned Ideas)
 ├── META_PROGRESSION.md                      # Control Room hub, Storefront Rentals, Codex & Co-op spec
 ├── TASKS.md                                 # Steam Launch Roadmap & milestone tracker
 ├── WebPrototype/
@@ -109,7 +110,7 @@ LetThemEat/
 │   ├── PLAYTEST_CHECKLIST.md                # Crisp 15-minute human QA & playtest checklist
 │   ├── BOARD.md                             # Shared task board & changelog feed
 │   ├── PROTOCOL.md                          # Multi-agent collaboration rules
-│   └── HANDOFFS/                            # Complete milestone specs (001–034)
+│   └── HANDOFFS/                            # Complete milestone specs (001–035)
 └── Assets/
     ├── Editor/
     │   ├── SceneSetupUtility.cs             # Menu: Let Them Eat > Create Playable MainMall Scene
@@ -128,8 +129,8 @@ LetThemEat/
         ├── Player/                          # PlayerController (8 sculpted survivors) & CoopPartnerController (Local 2P)
         ├── Vehicles/                        # SegwayManager (momentum & wide-arc gyro physics)
         ├── Horde/                           # HordeManager & ZombieController (Romero horde, 3 Elites, 4 Stage Bosses, Masterminds)
-        ├── Combat/                          # WeaponSystem (9 weapons + 9 HackJobs + signature VFX) & LootManager
-        └── UI/                              # GameHUD (hand-inked comic-arcade UI) & IconGenerator
+        ├── Combat/                          # WeaponSystem (9 weapons + 9 HackJobs + signature VFX + 2F High-Ground) & LootManager
+        └── UI/                              # GameHUD (hand-inked comic-arcade UI & Kill-Combo sticker) & IconGenerator
 ```
 
 See [`AGENT_COMMS/PLAYTEST_CHECKLIST.md`](AGENT_COMMS/PLAYTEST_CHECKLIST.md) for a guided 15-minute verification walkthrough across both runtimes.

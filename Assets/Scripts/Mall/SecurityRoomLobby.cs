@@ -107,6 +107,11 @@ namespace LetThemEat.Mall
         private MeshRenderer _patrolSignRenderer;
         private MeshRenderer _enterMallMarqueeRenderer;
         private readonly List<Transform> _flagshipSpinners = new List<Transform>();
+        private readonly List<Transform> _deluxeSparkles = new List<Transform>();
+        private readonly List<Transform> _deluxeChandeliers = new List<Transform>();
+        private Texture2D _forLeaseTexture;
+        public int DioramaUpgradedBayCount { get; private set; }
+        public int DioramaDeluxeBayCount { get; private set; }
         private readonly Dictionary<LobbyStationKind, MeshRenderer> _stationRings = new Dictionary<LobbyStationKind, MeshRenderer>();
         private readonly List<Texture2D> _signpostTextures = new List<Texture2D>();
         private int _signpostCount;
@@ -304,11 +309,27 @@ namespace LetThemEat.Mall
                 if (m.HasProperty("_BaseColor")) m.SetColor("_BaseColor", marqueeTint);
             }
 
-            // Keep flagship spinners subtly alive while the room sits attached to the mall!
+            // Keep flagship/deluxe diorama accents subtly alive while the room sits attached to the mall!
+            float tNow = Time.unscaledTime;
             for (int i = 0; i < _flagshipSpinners.Count; i++)
             {
                 if (_flagshipSpinners[i] != null)
                     _flagshipSpinners[i].Rotate(0f, 90f * dt, 0f, Space.Self);
+            }
+            for (int i = 0; i < _deluxeChandeliers.Count; i++)
+            {
+                var ch = _deluxeChandeliers[i];
+                if (ch == null) continue;
+                float sway = Mathf.Sin(tNow * 2.4f + i * 1.15f) * 4.5f;
+                ch.localRotation = Quaternion.Euler(sway, tNow * 35f + i * 45f, sway * 0.5f);
+            }
+            for (int i = 0; i < _deluxeSparkles.Count; i++)
+            {
+                var sp = _deluxeSparkles[i];
+                if (sp == null) continue;
+                float twinkle = 0.52f + 0.58f * Mathf.Abs(Mathf.Sin(tNow * 4.6f + i * 1.37f));
+                sp.localScale = Vector3.one * (0.042f * twinkle);
+                sp.Rotate(0f, 130f * dt, 45f * dt, Space.Self);
             }
         }
 
@@ -1451,10 +1472,26 @@ namespace LetThemEat.Mall
         {
             if (_dioramaShopsRoot == null) return;
             _flagshipSpinners.Clear();
+            _deluxeSparkles.Clear();
+            _deluxeChandeliers.Clear();
+            DioramaUpgradedBayCount = 0;
+            DioramaDeluxeBayCount = 0;
+
             for (int i = _dioramaShopsRoot.childCount - 1; i >= 0; i--)
                 Destroy(_dioramaShopsRoot.GetChild(i).gameObject);
 
             Shader toon = ResolveToonShader();
+            Shader unlit = ResolveUnlitShader();
+            if (_forLeaseTexture == null)
+            {
+                _forLeaseTexture = BuildSignpostTexture(
+                    "FOR LEASE",
+                    new Color(0.84f, 0.14f, 0.18f),
+                    new Color(0.10f, 0.09f, 0.14f),
+                    new Color(1.00f, 0.96f, 0.88f));
+                _signpostTextures.Add(_forLeaseTexture);
+            }
+
             // 8 miniature storefront slots (2 rows of 4 across the Security Room diorama table!)
             Vector3[] slots =
             {
@@ -1468,11 +1505,18 @@ namespace LetThemEat.Mall
                 new Vector3( 1.02f, 0.97f, -0.56f)
             };
 
+            Color goldCol = new Color(1.00f, 0.82f, 0.22f);
+            Color brassCol = new Color(0.86f, 0.68f, 0.24f);
+            Color creamCol = new Color(0.98f, 0.95f, 0.86f);
+
             int count = Mathf.Min(slots.Length, db.Storefronts.Count);
             for (int i = 0; i < count; i++)
             {
                 var sf = db.Storefronts[i];
-                int lv = meta.GetStorefrontLevel(sf.id);
+                int lv = Mathf.Clamp(meta.GetStorefrontLevel(sf.id), 0, MetaProgression.MaxStorefrontLevel);
+                if (lv >= 1) DioramaUpgradedBayCount++;
+                if (lv >= MetaProgression.MaxStorefrontLevel) DioramaDeluxeBayCount++;
+
                 bool northRow = i < 4;
                 float faceSign = northRow ? -1f : 1f;
 
@@ -1480,56 +1524,159 @@ namespace LetThemEat.Mall
                 shop.SetParent(_dioramaShopsRoot, false);
                 shop.localPosition = slots[i];
 
-                float h = 0.34f + lv * 0.055f;
+                float h = 0.34f + lv * 0.052f;
                 Color bodyCol = lv == 0
-                    ? new Color(0.28f, 0.28f, 0.32f)
-                    : (lv >= 4 ? new Color(0.95f, 0.93f, 0.86f) : Color.Lerp(new Color(0.76f, 0.78f, 0.82f), sf.accentColor, 0.22f));
+                    ? new Color(0.30f, 0.31f, 0.36f)
+                    : (lv >= 4
+                        ? new Color(0.96f, 0.93f, 0.85f)
+                        : Color.Lerp(new Color(0.76f, 0.78f, 0.84f), sf.accentColor, 0.18f + lv * 0.04f));
 
                 // Core miniature storefront block
                 CreateBox("Body", new Vector3(0f, h * 0.5f, 0f), new Vector3(0.56f, h, 0.42f), bodyCol, toon, shop);
 
                 if (lv == 0)
                 {
-                    // Lv.0: Crossed wooden boarded-up planks
-                    var p1 = CreateBox("Board1", new Vector3(0f, h * 0.45f, faceSign * 0.22f), new Vector3(0.48f, 0.055f, 0.03f), new Color(0.56f, 0.38f, 0.20f), toon, shop);
-                    p1.transform.localRotation = Quaternion.Euler(0f, 0f, 16f);
-                    var p2 = CreateBox("Board2", new Vector3(0f, h * 0.45f, faceSign * 0.225f), new Vector3(0.48f, 0.055f, 0.03f), new Color(0.50f, 0.33f, 0.16f), toon, shop);
-                    p2.transform.localRotation = Quaternion.Euler(0f, 0f, -16f);
+                    // Lv.0 (SHUTTERED): Closed gray ribbed mini-shutter, dim unlit showcase, tiny "FOR LEASE" placard
+                    CreateBox("DimShowcaseBack", new Vector3(0f, h * 0.42f, faceSign * 0.212f), new Vector3(0.46f, h * 0.66f, 0.015f),
+                        new Color(0.16f, 0.17f, 0.21f), toon, shop);
+                    const int slats = 5;
+                    for (int s = 0; s < slats; s++)
+                    {
+                        float sy = h * (0.16f + s * 0.135f);
+                        Color slatCol = (s % 2 == 0) ? new Color(0.48f, 0.51f, 0.56f) : new Color(0.38f, 0.41f, 0.46f);
+                        CreateBox($"ShutterSlat_{s}", new Vector3(0f, sy, faceSign * 0.222f), new Vector3(0.44f, 0.036f, 0.022f), slatCol, toon, shop);
+                    }
+                    CreateBox("ShutterBottomBar", new Vector3(0f, 0.04f, faceSign * 0.226f), new Vector3(0.46f, 0.032f, 0.028f),
+                        new Color(0.28f, 0.30f, 0.35f), toon, shop);
+
+                    // Tiny "FOR LEASE" placard centered on the closed shutter
+                    CreateBox("ForLeaseBacking", new Vector3(0f, h * 0.48f, faceSign * 0.236f), new Vector3(0.30f, 0.105f, 0.014f),
+                        new Color(0.12f, 0.11f, 0.16f), toon, shop);
+                    var leaseQuad = GameObject.CreatePrimitive(PrimitiveType.Quad);
+                    leaseQuad.name = "ForLeasePlacard";
+                    leaseQuad.transform.SetParent(shop, false);
+                    leaseQuad.transform.localPosition = new Vector3(0f, h * 0.48f, faceSign * 0.246f);
+                    leaseQuad.transform.localRotation = faceSign < 0f ? Quaternion.identity : Quaternion.Euler(0f, 180f, 0f);
+                    leaseQuad.transform.localScale = new Vector3(0.28f, 0.088f, 1f);
+                    Destroy(leaseQuad.GetComponent<Collider>());
+                    var leaseMat = new Material(unlit);
+                    if (leaseMat.HasProperty("_BaseMap")) leaseMat.SetTexture("_BaseMap", _forLeaseTexture);
+                    if (leaseMat.HasProperty("_MainTex")) leaseMat.SetTexture("_MainTex", _forLeaseTexture);
+                    leaseMat.color = Color.white;
+                    if (leaseMat.HasProperty("_BaseColor")) leaseMat.SetColor("_BaseColor", Color.white);
+                    leaseQuad.GetComponent<MeshRenderer>().sharedMaterial = leaseMat;
                 }
                 else
                 {
-                    // Lv.1+: Open clean illuminated display window
-                    CreateBox("WindowGlow", new Vector3(0f, h * 0.42f, faceSign * 0.215f), new Vector3(0.42f, h * 0.48f, 0.03f),
-                        Color.Lerp(new Color(1.00f, 0.94f, 0.72f), sf.accentColor, lv >= 3 ? 0.35f : 0.10f), toon, shop, 0.65f + lv * 0.18f);
+                    // Lv.1 (OPEN): Raised shutter hood, warm interior display glow, signature-colored striped mini-awning
+                    CreateBox("RaisedShutterHood", new Vector3(0f, h * 0.80f, faceSign * 0.220f), new Vector3(0.48f, 0.055f, 0.045f),
+                        new Color(0.44f, 0.47f, 0.54f), toon, shop);
+                    Color glowCol = Color.Lerp(new Color(1.00f, 0.94f, 0.74f), sf.accentColor, lv >= 3 ? 0.26f : 0.08f);
+                    CreateBox("WindowGlow", new Vector3(0f, h * 0.40f, faceSign * 0.214f), new Vector3(0.44f, h * 0.54f, 0.028f),
+                        glowCol, toon, shop, 0.68f + lv * 0.16f);
+
+                    // Signature-colored striped mini-awning (5 alternating accent & cream stripes)
+                    var awningRoot = new GameObject("StripedAwning").transform;
+                    awningRoot.SetParent(shop, false);
+                    awningRoot.localPosition = new Vector3(0f, h * 0.72f, faceSign * 0.265f);
+                    awningRoot.localRotation = Quaternion.Euler(faceSign * 14f, 0f, 0f);
+                    const int stripes = 5;
+                    float stripeW = 0.52f / stripes;
+                    for (int st = 0; st < stripes; st++)
+                    {
+                        float sx = -0.26f + stripeW * (st + 0.5f);
+                        Color stCol = (st % 2 == 0) ? sf.accentColor : creamCol;
+                        CreateBox($"AwningStripe_{st}", new Vector3(sx, 0f, 0f), new Vector3(stripeW * 0.98f, 0.036f, 0.145f),
+                            stCol, toon, awningRoot, 0.22f);
+                    }
                 }
 
                 if (lv >= 2)
                 {
-                    // Lv.2+: Glowing neon storefront sign + awning
-                    CreateBox("NeonSign", new Vector3(0f, h + 0.06f, faceSign * 0.17f), new Vector3(0.50f, 0.095f, 0.07f),
-                        sf.accentColor, toon, shop, 1.45f);
-                    CreateBox("Awning", new Vector3(0f, h * 0.76f, faceSign * 0.26f), new Vector3(0.54f, 0.05f, 0.13f),
-                        sf.accentColor, toon, shop, 0.25f);
+                    // Lv.2 (POPULAR): Miniature glowing merchandise boxes/props arrayed in front display window
+                    CreateBox("DisplayLedge", new Vector3(0f, 0.055f, faceSign * 0.245f), new Vector3(0.46f, 0.032f, 0.085f),
+                        new Color(0.90f, 0.88f, 0.82f), toon, shop);
+                    Color[] merchCols =
+                    {
+                        sf.accentColor,
+                        new Color(1.00f, 0.80f, 0.24f),
+                        new Color(0.28f, 0.88f, 1.00f),
+                        Color.Lerp(sf.accentColor, Color.white, 0.42f)
+                    };
+                    for (int m = 0; m < 4; m++)
+                    {
+                        float mx = -0.15f + m * 0.10f;
+                        float mh = 0.055f + (m % 2) * 0.032f;
+                        CreateBox($"MerchProp_{m}", new Vector3(mx, 0.072f + mh * 0.5f, faceSign * 0.245f),
+                            new Vector3(0.068f, mh, 0.056f), merchCols[m], toon, shop, 0.55f);
+                    }
+                }
+
+                if (lv >= 3)
+                {
+                    // Lv.3 (BOUTIQUE): Bright emissive neon mini-sign along fascia + brass accent pilasters framing the bay
+                    CreateBox("NeonSignFrame", new Vector3(0f, h + 0.055f, faceSign * 0.185f), new Vector3(0.52f, 0.105f, 0.055f),
+                        new Color(0.14f, 0.13f, 0.19f), toon, shop);
+                    CreateBox("NeonSign", new Vector3(0f, h + 0.055f, faceSign * 0.212f), new Vector3(0.46f, 0.068f, 0.032f),
+                        sf.accentColor, toon, shop, 1.65f);
+                    CreateBox("BrassPilasterL", new Vector3(-0.265f, h * 0.5f, faceSign * 0.215f), new Vector3(0.048f, h, 0.048f),
+                        brassCol, toon, shop, 0.45f);
+                    CreateBox("BrassPilasterR", new Vector3(0.265f, h * 0.5f, faceSign * 0.215f), new Vector3(0.048f, h, 0.048f),
+                        brassCol, toon, shop, 0.45f);
                 }
 
                 if (lv >= 4)
                 {
-                    // Lv.4+: Deluxe marble & gold corner pillars
-                    Color gold = new Color(1.00f, 0.82f, 0.20f);
-                    CreateBox("GoldPillarL", new Vector3(-0.26f, h * 0.5f, faceSign * 0.21f), new Vector3(0.055f, h, 0.055f), gold, toon, shop, 0.8f);
-                    CreateBox("GoldPillarR", new Vector3(0.26f, h * 0.5f, faceSign * 0.21f), new Vector3(0.055f, h, 0.055f), gold, toon, shop, 0.8f);
-                    CreateBox("GoldCrownTrim", new Vector3(0f, h + 0.13f, 0f), new Vector3(0.58f, 0.04f, 0.44f), gold, toon, shop, 0.9f);
+                    // Lv.4 (FLAGSHIP): Double-tier illuminated display pedestals + warm boutique spotlight spill on diorama shelf
+                    CreateBox("FlagshipPedestalBaseL", new Vector3(-0.14f, 0.09f, faceSign * 0.295f), new Vector3(0.12f, 0.07f, 0.08f),
+                        creamCol, toon, shop, 0.35f);
+                    CreateBox("FlagshipPedestalTopL", new Vector3(-0.14f, 0.155f, faceSign * 0.295f), new Vector3(0.075f, 0.06f, 0.06f),
+                        sf.accentColor, toon, shop, 1.05f);
+                    CreateBox("FlagshipPedestalBaseR", new Vector3(0.14f, 0.09f, faceSign * 0.295f), new Vector3(0.12f, 0.07f, 0.08f),
+                        creamCol, toon, shop, 0.35f);
+                    CreateBox("FlagshipPedestalTopR", new Vector3(0.14f, 0.155f, faceSign * 0.295f), new Vector3(0.075f, 0.06f, 0.06f),
+                        goldCol, toon, shop, 1.05f);
+
+                    // Warm boutique spotlight spill pool on diorama table directly in front of the bay
+                    var spill = CreatePrim(PrimitiveType.Cylinder, "BoutiqueSpotlightSpill",
+                        new Vector3(0f, 0.008f, faceSign * 0.32f), new Vector3(0.52f, 0.008f, 0.28f),
+                        new Color(1.00f, 0.90f, 0.58f), toon, shop, 0.95f);
+                    spill.transform.localRotation = Quaternion.identity;
                 }
 
                 if (lv >= 5)
                 {
-                    // Lv.5 Flagship: spinning golden rooftop mascot emblem!
-                    var spinner = new GameObject("FlagshipMascotSpinner").transform;
-                    spinner.SetParent(shop, false);
-                    spinner.localPosition = new Vector3(0f, h + 0.26f, 0f);
-                    CreatePrim(PrimitiveType.Sphere, "MascotCore", Vector3.zero, new Vector3(0.16f, 0.16f, 0.16f), new Color(1.00f, 0.86f, 0.22f), toon, spinner, 1.6f);
-                    CreateBox("MascotRing", Vector3.zero, new Vector3(0.28f, 0.05f, 0.08f), sf.accentColor, toon, spinner, 1.6f);
-                    _flagshipSpinners.Add(spinner);
+                    // Lv.5 (★ DELUXE ★): Gleaming golden crown-trim cornice, miniature warm chandelier globe & twinkling gold sparkles!
+                    CreateBox("DeluxeCrownCornice", new Vector3(0f, h + 0.125f, 0f), new Vector3(0.60f, 0.044f, 0.46f),
+                        goldCol, toon, shop, 1.05f);
+                    CreateBox("DeluxeCrownCrest", new Vector3(0f, h + 0.165f, faceSign * 0.20f), new Vector3(0.24f, 0.052f, 0.052f),
+                        goldCol, toon, shop, 1.35f);
+
+                    // Miniature suspended warm chandelier globe (smooth organic sphere + gold cap ring)
+                    var chandelier = new GameObject("DeluxeChandelier").transform;
+                    chandelier.SetParent(shop, false);
+                    chandelier.localPosition = new Vector3(0f, h + 0.255f, faceSign * 0.06f);
+                    CreateBox("ChandelierStem", new Vector3(0f, -0.055f, 0f), new Vector3(0.022f, 0.10f, 0.022f), goldCol, toon, chandelier, 0.9f);
+                    CreateBox("ChandelierRing", Vector3.zero, new Vector3(0.18f, 0.026f, 0.18f), goldCol, toon, chandelier, 1.15f);
+                    var globeMat = CreateMaterial(toon, new Color(1.00f, 0.95f, 0.72f), 1.75f);
+                    ProceduralOrganicMesh.CreatePart("ChandelierGlobe", OrganicMeshKind.Sphere, chandelier,
+                        new Vector3(0f, 0.01f, 0f), new Vector3(0.135f, 0.135f, 0.135f), globeMat);
+                    _deluxeChandeliers.Add(chandelier);
+
+                    // 3 animated twinkling gold diamond sparkle accents around the cornice & chandelier
+                    Vector3[] sparklePos =
+                    {
+                        new Vector3(-0.27f, h + 0.20f, faceSign * 0.22f),
+                        new Vector3( 0.27f, h + 0.20f, faceSign * 0.22f),
+                        new Vector3( 0.00f, h + 0.36f, faceSign * 0.10f)
+                    };
+                    for (int spIdx = 0; spIdx < sparklePos.Length; spIdx++)
+                    {
+                        var spGo = CreateBox($"DeluxeSparkle_{spIdx}", sparklePos[spIdx], Vector3.one * 0.042f,
+                            new Color(1.00f, 0.92f, 0.36f), toon, shop, 1.95f);
+                        spGo.transform.localRotation = Quaternion.Euler(45f, 45f, 0f);
+                        _deluxeSparkles.Add(spGo.transform);
+                    }
                 }
             }
         }

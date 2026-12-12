@@ -151,6 +151,11 @@ namespace LetThemEat.Core
         public string BossIntroTagline { get; private set; } = "";
         public float BossIntroTimer { get; private set; }
 
+        // Wave J (Spec 035 / T-038): Arcade Kill-Combo sticker pop & milestone toast feedback
+        public float ComboPopTimer { get; private set; }
+        public string ComboMilestoneText { get; private set; } = "";
+        public float ComboMilestoneTimer { get; private set; }
+
         public float WalletFlashTimer { get; private set; }
         public bool WalletFlashWasSpend { get; private set; }
         public int WalletFlashDelta { get; private set; }
@@ -220,7 +225,7 @@ namespace LetThemEat.Core
         private void SyncRunBucksTotal()
         {
             int sum = _runBucks.KillsBucks + _runBucks.BossBountiesBucks + _runBucks.BreachedDoorsBucks +
-                      _runBucks.StageBonusBucks + _runBucks.ChallengesBucks;
+                      _runBucks.StageBonusBucks + _runBucks.ChallengesBucks + _runBucks.ComboBucks;
             int statsTotal = Stats != null ? Stats.MallBucksEarned : 0;
             _runBucks.TotalBucks = Mathf.Max(sum, statsTotal);
         }
@@ -337,6 +342,7 @@ namespace LetThemEat.Core
                     SetShiftChallengeProgress("kill_500_total", Meta.TotalKills);
                     SetShiftChallengeProgress("kill_2500_total", Meta.TotalKills);
                 }
+                RegisterRunComboKill(playMilestoneSfx: true);
             };
             Horde.OnEliteKilled += (pos, archetype, extraCoins) =>
             {
@@ -744,6 +750,9 @@ namespace LetThemEat.Core
             HackJobBannerTimer = 0f;
             StageTitleCardTimer = 0f;
             BossIntroTimer = 0f;
+            ComboPopTimer = 0f;
+            ComboMilestoneTimer = 0f;
+            ComboMilestoneText = "";
             ExitDoorState = StageExitState.Ready;
             IsNearStageExitDoor = false;
             UnlockedNewShiftTierThisRun = false;
@@ -1226,6 +1235,7 @@ namespace LetThemEat.Core
                 StageReached = Mathf.Clamp(Stats.CurrentStageIndex, 1, 4),
                 TimeSec = Mathf.Max(Stats.TotalRunElapsedTime, Stats.ElapsedTime),
                 Kills = Stats.Kills,
+                MaxCombo = Stats.MaxCombo,
                 MallBucksEarned = Mathf.Max(Stats.MallBucksEarned, _runBucks.TotalBucks),
                 Mode = mode,
                 ShiftTier = Mathf.Max(1, Stats.ShiftTier),
@@ -2688,6 +2698,90 @@ namespace LetThemEat.Core
             return DebugGetBossAndVfxState();
         }
 
+        private void RegisterRunComboKill(bool playMilestoneSfx = true)
+        {
+            if (Stats == null) return;
+            int bonusBucks = Stats.RegisterComboKill(out int milestoneHit);
+            ComboPopTimer = 0.24f;
+            if (Meta != null && Stats.MaxCombo > Meta.BestRun.BestCombo)
+            {
+                Meta.RecordBestCombo(Stats.MaxCombo, persist: false);
+            }
+            if (bonusBucks > 0)
+            {
+                Meta?.GrantMallBucks(bonusBucks, persist: false);
+                Stats.MallBucksEarned += bonusBucks;
+                _runBucks.ComboBucks += bonusBucks;
+                SyncRunBucksTotal();
+                ObserveWalletChange();
+                ComboMilestoneText = $"x{milestoneHit} COMBO!  +${bonusBucks}";
+                ComboMilestoneTimer = 1.65f;
+                if (playMilestoneSfx) AudioSynth.Instance?.PlayComboMilestone();
+            }
+        }
+
+        /// <summary>
+        /// Wave J (Spec 035 / T-038) debug parity hook returning live Kill-Combo state,
+        /// 2F High-Ground bonus (+15%), 9-weapon audio coverage, and 5-tier Control Room diorama bay levels.
+        /// </summary>
+        public ComboAndFeelDebugState DebugGetComboAndFeelState()
+        {
+            var db = Database ?? GameDatabase.EnsureLoaded();
+            var dioramaLevels = Meta != null
+                ? Meta.BuildStorefrontLevelsDictionary(db)
+                : new Dictionary<string, int>();
+            int upgradedBays = 0;
+            int deluxeBays = 0;
+            if (Meta != null) Meta.GetDioramaCounts(out upgradedBays, out deluxeBays);
+
+            int comboCount = Stats != null ? Stats.ComboCount : 0;
+            int maxCombo = Stats != null ? Stats.MaxCombo : 0;
+            int bestCombo = Meta != null ? Mathf.Max(Meta.BestRun.BestCombo, maxCombo) : maxCombo;
+
+            return new ComboAndFeelDebugState
+            {
+                ComboCount = comboCount,
+                MaxCombo = maxCombo,
+                ComboTier = RunStats.GetComboTierLabel(comboCount),
+                ComboTimer = Stats != null ? Stats.ComboTimer : 0f,
+                ComboBucksEarned = Stats != null ? Stats.ComboBucksEarned : 0,
+                HighGroundBonusPct = WeaponSystem.HighGroundBonusPct,
+                WeaponAudioProfiles = AudioSynth.WeaponAudioProfileCount,
+                DioramaLevels = dioramaLevels,
+                DioramaUpgradedBays = upgradedBays,
+                DioramaDeluxeBays = deluxeBays,
+                BestCombo = bestCombo
+            };
+        }
+
+        /// <summary>
+        /// Wave J (Spec 035 / T-038) debug hook simulating N sequential combo kills cleanly
+        /// to verify tier transitions (HOT!/SAVAGE!/MALL LEGEND!), milestone Mall Bucks payouts & MaxCombo tracking.
+        /// </summary>
+        public ComboAndFeelDebugState DebugSimulateComboKills(int count)
+        {
+            int n = Mathf.Clamp(count, 0, 500);
+            for (int i = 0; i < n; i++)
+            {
+                RegisterRunComboKill(playMilestoneSfx: i == n - 1);
+            }
+            return DebugGetComboAndFeelState();
+        }
+
+        /// <summary>
+        /// Wave J (Spec 035 / T-038) debug hook setting all 8 Control Room Storefront Diorama levels (0..5)
+        /// live and immediately refreshing the 3D miniature storefront bays.
+        /// </summary>
+        public ComboAndFeelDebugState DebugSetStorefrontDioramaLevels(int[] levels)
+        {
+            if (Meta != null && levels != null)
+            {
+                Meta.SetStorefrontLevelsForDebug(levels, persist: false);
+                Lobby?.RefreshMetaVisuals(Meta, Database ?? GameDatabase.EnsureLoaded());
+            }
+            return DebugGetComboAndFeelState();
+        }
+
         public BalanceSimulationDebugState DebugRunBalanceSimulation()
         {
             var db = Database ?? GameDatabase.EnsureLoaded();
@@ -2852,6 +2946,8 @@ namespace LetThemEat.Core
             if (HackJobBannerTimer > 0f) HackJobBannerTimer = Mathf.Max(0f, HackJobBannerTimer - Time.unscaledDeltaTime);
             if (StageTitleCardTimer > 0f) StageTitleCardTimer = Mathf.Max(0f, StageTitleCardTimer - Time.unscaledDeltaTime);
             if (BossIntroTimer > 0f) BossIntroTimer = Mathf.Max(0f, BossIntroTimer - Time.unscaledDeltaTime);
+            if (ComboPopTimer > 0f) ComboPopTimer = Mathf.Max(0f, ComboPopTimer - Time.unscaledDeltaTime);
+            if (ComboMilestoneTimer > 0f) ComboMilestoneTimer = Mathf.Max(0f, ComboMilestoneTimer - Time.unscaledDeltaTime);
             if (WalletFlashTimer > 0f) WalletFlashTimer = Mathf.Max(0f, WalletFlashTimer - Time.unscaledDeltaTime);
 
             if (ControlInput.ToggleMusicDown) ToggleMusic(showToast: true);
@@ -2985,6 +3081,10 @@ namespace LetThemEat.Core
             float dt = Mathf.Min(Time.deltaTime, 0.05f);
             Stats.ElapsedTime += dt;
             Stats.TotalRunElapsedTime += dt;
+            if (StageTitleCardTimer <= 0f)
+            {
+                Stats.TickCombo(dt);
+            }
 
             // Animate the physically attached Control Room PATROL door & SLAM IT SHUT once player exits into Grand Court!
             if (Lobby != null)

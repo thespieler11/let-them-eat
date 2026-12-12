@@ -60,6 +60,11 @@ namespace LetThemEat.Core
             }
         }
 
+        public const int WeaponAudioProfileCount = 9;
+        private readonly AudioClip[] _weaponShotClips = new AudioClip[WeaponAudioProfileCount];
+        private readonly float[] _lastWeaponShotTimes = new float[WeaponAudioProfileCount];
+        private AudioClip _comboMilestoneClip;
+
         private AudioClip _glassShatterClip;
         private AudioClip _killComboClip;
         private AudioClip _unlockFanfareClip;
@@ -152,6 +157,18 @@ namespace LetThemEat.Core
             _shieldClinkClip = MakeShieldClink(0.13f, 0.62f);
             _shieldShatterClip = MakeShieldShatter(0.42f, 0.90f);
             _cartSqueakClip = MakeCartSqueak(0.42f, 0.68f);
+
+            // Wave J (Spec 035 / T-038): 9 distinct procedural weapon audio signatures + ascending combo milestone arpeggio
+            _weaponShotClips[(int)WeaponId.Shotgun]         = MakeShotgunBoomChug(0.21f, 0.78f);
+            _weaponShotClips[(int)WeaponId.Pistol]          = MakePistolSnap(0.10f, 0.56f);
+            _weaponShotClips[(int)WeaponId.BrassKnuckles]   = MakeKnucklesPunch(0.14f, 0.70f);
+            _weaponShotClips[(int)WeaponId.Sniper]          = MakeSniperBoltCrack(0.26f, 0.86f);
+            _weaponShotClips[(int)WeaponId.AR]              = MakeArTacticalThump(0.11f, 0.54f);
+            _weaponShotClips[(int)WeaponId.SMG]             = MakeSmgZipChatter(0.068f, 0.44f);
+            _weaponShotClips[(int)WeaponId.GrenadeLauncher] = MakeGrenadeThoomp(0.24f, 0.78f);
+            _weaponShotClips[(int)WeaponId.FlameThrower]    = MakeFlameWhoosh(0.18f, 0.48f);
+            _weaponShotClips[(int)WeaponId.ChastityBelt]    = MakeChastityBeltZing(0.19f, 0.56f);
+            _comboMilestoneClip = MakeComboMilestoneArpeggio(0.36f, 0.72f);
 
             _segwayHumSource = gameObject.AddComponent<AudioSource>();
             _segwayHumSource.spatialBlend = 0f;
@@ -357,8 +374,89 @@ namespace LetThemEat.Core
 
         public void PlayShot(bool heavy = false)
         {
+            if (_source == null) return;
             _source.pitch = UnityEngine.Random.Range(0.92f, 1.12f);
             _source.PlayOneShot(heavy ? _shotgunClip : _shotClip, heavy ? 0.52f : 0.35f);
+        }
+
+        public static string GetWeaponAudioProfileName(WeaponId weaponId)
+        {
+            switch (weaponId)
+            {
+                case WeaponId.Shotgun:         return "shotgun_boom_chug";
+                case WeaponId.Pistol:          return "pistol_crisp_snap";
+                case WeaponId.BrassKnuckles:   return "knuckles_leather_thud";
+                case WeaponId.Sniper:          return "sniper_bolt_crack";
+                case WeaponId.AR:              return "ar_tactical_thump";
+                case WeaponId.SMG:             return "smg_zippy_chatter";
+                case WeaponId.GrenadeLauncher: return "grenade_hollow_thoomp";
+                case WeaponId.FlameThrower:    return "flame_gas_whoosh";
+                case WeaponId.ChastityBelt:    return "chastity_spring_zing";
+                default:                       return "generic_shot";
+            }
+        }
+
+        /// <summary>
+        /// Wave J (Spec 035 / T-038): Plays the distinct synthesized weapon audio profile for all 9 base weapons.
+        /// </summary>
+        public void PlayWeaponShot(WeaponId weaponId, bool isHackJob = false)
+        {
+            if (_source == null) return;
+            int idx = (int)weaponId;
+            if (idx < 0 || idx >= WeaponAudioProfileCount)
+            {
+                PlayShot(isHackJob);
+                return;
+            }
+
+            float minGap = weaponId == WeaponId.SMG ? 0.032f
+                : (weaponId == WeaponId.FlameThrower ? 0.085f
+                : (weaponId == WeaponId.AR ? 0.040f : 0.024f));
+            float now = Time.unscaledTime;
+            if (now - _lastWeaponShotTimes[idx] < minGap) return;
+            _lastWeaponShotTimes[idx] = now;
+
+            AudioClip clip = _weaponShotClips[idx];
+            if (clip == null)
+            {
+                PlayShot(isHackJob);
+                return;
+            }
+
+            float pitchMin = 0.94f;
+            float pitchMax = 1.08f;
+            float vol = 0.48f;
+            switch (weaponId)
+            {
+                case WeaponId.Shotgun:         pitchMin = 0.90f; pitchMax = 1.04f; vol = 0.62f; break;
+                case WeaponId.Pistol:          pitchMin = 0.96f; pitchMax = 1.12f; vol = 0.44f; break;
+                case WeaponId.BrassKnuckles:   pitchMin = 0.88f; pitchMax = 1.14f; vol = 0.56f; break;
+                case WeaponId.Sniper:          pitchMin = 0.94f; pitchMax = 1.04f; vol = 0.68f; break;
+                case WeaponId.AR:              pitchMin = 0.95f; pitchMax = 1.10f; vol = 0.44f; break;
+                case WeaponId.SMG:             pitchMin = 1.00f; pitchMax = 1.18f; vol = 0.34f; break;
+                case WeaponId.GrenadeLauncher: pitchMin = 0.92f; pitchMax = 1.05f; vol = 0.64f; break;
+                case WeaponId.FlameThrower:    pitchMin = 0.90f; pitchMax = 1.12f; vol = 0.36f; break;
+                case WeaponId.ChastityBelt:    pitchMin = 0.94f; pitchMax = 1.10f; vol = 0.46f; break;
+            }
+
+            float pitch = UnityEngine.Random.Range(pitchMin, pitchMax);
+            if (isHackJob)
+            {
+                pitch *= (weaponId == WeaponId.Pistol || weaponId == WeaponId.Shotgun) ? 0.92f : 1.05f;
+                vol = Mathf.Min(0.78f, vol * 1.14f);
+            }
+            _source.pitch = Mathf.Clamp(pitch, 0.72f, 1.35f);
+            _source.PlayOneShot(clip, vol);
+        }
+
+        /// <summary>
+        /// Wave J (Spec 035 / T-038): Ascending comic synth arpeggio when hitting 25/50/100/150/200+ kill-combo milestones.
+        /// </summary>
+        public void PlayComboMilestone()
+        {
+            if (_comboMilestoneClip == null || _source == null) return;
+            _source.pitch = UnityEngine.Random.Range(0.98f, 1.04f);
+            _source.PlayOneShot(_comboMilestoneClip, 0.76f);
         }
 
         public void PlaySplat()
@@ -2057,6 +2155,253 @@ namespace LetThemEat.Core
             }
 
             var clip = AudioClip.Create("cart_squeak", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        // =====================================================================
+        // WAVE J (Spec 035 / T-038): 9 TACTILE WEAPON SIGNATURES & COMBO MILESTONE
+        // =====================================================================
+
+        /// <summary>1. Shotgun: meaty low-mid boom-chug + slight chamber click.</summary>
+        private AudioClip MakeShotgunBoomChug(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pBoom = 0f, pClick = 0f, lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                pBoom += 2f * Mathf.PI * Mathf.Lerp(165f, 44f, Mathf.Pow(t, 0.55f)) / sr;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lp += 0.28f * (raw - lp);
+                float boomEnv = Mathf.Pow(1f - t, 1.85f);
+                float blast = (Mathf.Sin(pBoom) * 0.65f + lp * 0.72f + raw * 0.22f) * boomEnv;
+
+                // Subtle crisp pump/chamber click near tail
+                float clickEnv = (t > 0.62f && t < 0.84f) ? Mathf.Sin(((t - 0.62f) / 0.22f) * Mathf.PI) : 0f;
+                pClick += 2f * Mathf.PI * Mathf.Lerp(1850f, 1120f, Mathf.Clamp01((t - 0.62f) / 0.22f)) / sr;
+                float click = (Mathf.Sin(pClick) * 0.35f + raw * 0.25f) * clickEnv * 0.32f;
+                data[i] = Mathf.Clamp((blast + click) * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_shotgun", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>2. Pistol: crisp punchy mid-high snap.</summary>
+        private AudioClip MakePistolSnap(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float phase = 0f, prevRaw = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                phase += 2f * Mathf.PI * Mathf.Lerp(920f, 240f, Mathf.Pow(t, 0.65f)) / sr;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                float hp = raw - prevRaw * 0.70f;
+                prevRaw = raw;
+                float env = Mathf.Pow(1f - t, 2.35f);
+                float sig = (Mathf.Sign(Mathf.Sin(phase)) * 0.42f + Mathf.Sin(phase) * 0.32f + hp * 0.56f) * env;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_pistol", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>3. Brass Knuckles: heavy cushioned leather-thud punch whoosh.</summary>
+        private AudioClip MakeKnucklesPunch(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pThud = 0f, lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lp += 0.16f * (raw - lp);
+                // Air whoosh leading into meaty leather impact thud at t=0.22
+                float whooshEnv = t < 0.35f ? Mathf.Sin((t / 0.35f) * Mathf.PI) * 0.48f : 0f;
+                float hitT = Mathf.Clamp01((t - 0.14f) / 0.86f);
+                float hitEnv = t >= 0.14f ? Mathf.Pow(1f - hitT, 2.15f) : 0f;
+                pThud += 2f * Mathf.PI * Mathf.Lerp(155f, 52f, hitT) / sr;
+                float thud = (Mathf.Sin(pThud) * 0.78f + lp * 0.55f) * hitEnv;
+                data[i] = Mathf.Clamp((lp * whooshEnv + thud) * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_knuckles", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>4. Sniper: thunderous sharp high-caliber bolt crack.</summary>
+        private AudioClip MakeSniperBoltCrack(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pSub = 0f, pCrack = 0f, prevRaw = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                float hp = raw - prevRaw * 0.78f;
+                prevRaw = raw;
+                pSub += 2f * Mathf.PI * Mathf.Lerp(210f, 38f, Mathf.Pow(t, 0.50f)) / sr;
+                pCrack += 2f * Mathf.PI * Mathf.Lerp(2600f, 620f, Mathf.Pow(t, 0.40f)) / sr;
+                float crackEnv = Mathf.Pow(1f - t, 3.2f);
+                float tailEnv = Mathf.Pow(1f - t, 1.45f);
+                float sig = (hp * 0.82f + Mathf.Sin(pCrack) * 0.48f) * crackEnv
+                          + (Mathf.Sin(pSub) * 0.62f + raw * 0.28f) * tailEnv;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_sniper", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>5. AR: tight punchy tactical burst thump.</summary>
+        private AudioClip MakeArTacticalThump(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pMid = 0f, lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lp += 0.34f * (raw - lp);
+                pMid += 2f * Mathf.PI * Mathf.Lerp(540f, 145f, Mathf.Pow(t, 0.60f)) / sr;
+                float env = Mathf.Pow(1f - t, 2.2f);
+                float sig = (Mathf.Sin(pMid) * 0.58f + Mathf.Sign(Mathf.Sin(pMid * 1.5f)) * 0.22f + lp * 0.55f) * env;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_ar", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>6. SMG: rapid light zippy chatter.</summary>
+        private AudioClip MakeSmgZipChatter(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float phase = 0f, prevRaw = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                float hp = raw - prevRaw * 0.76f;
+                prevRaw = raw;
+                phase += 2f * Mathf.PI * Mathf.Lerp(1380f, 480f, t) / sr;
+                float env = Mathf.Pow(1f - t, 2.6f);
+                float sig = (Mathf.Sin(phase) * 0.44f + hp * 0.62f) * env;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_smg", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>7. Grenade Launcher: hollow metallic thoomp tube launch.</summary>
+        private AudioClip MakeGrenadeThoomp(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pTube = 0f, pRing = 0f, lp = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lp += 0.20f * (raw - lp);
+                pTube += 2f * Mathf.PI * Mathf.Lerp(260f, 78f, Mathf.Pow(t, 0.48f)) / sr;
+                pRing += 2f * Mathf.PI * Mathf.Lerp(620f, 410f, t) / sr;
+                float attack = Mathf.Clamp01(t / 0.03f);
+                float env = Mathf.Pow(1f - t, 1.75f) * attack;
+                float sig = (Mathf.Sin(pTube) * 0.74f + Mathf.Sin(pRing) * 0.28f + lp * 0.34f) * env;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_grenade", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>8. Flame Thrower: warm pressurized gas-whoosh crackle.</summary>
+        private AudioClip MakeFlameWhoosh(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float lp1 = 0f, lp2 = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float raw = UnityEngine.Random.value * 2f - 1f;
+                lp1 += 0.24f * (raw - lp1);
+                lp2 += 0.08f * (lp1 - lp2);
+                float bp = lp1 - lp2;
+                float env = Mathf.Sin(t * Mathf.PI);
+                float crackle = UnityEngine.Random.value > 0.965f ? (UnityEngine.Random.value * 2f - 1f) * 0.55f : 0f;
+                data[i] = Mathf.Clamp((bp * 1.15f + lp2 * 0.45f + crackle) * env * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_flame", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>9. Chastity Belt: metallic spring-zing electric hum.</summary>
+        private AudioClip MakeChastityBeltZing(float dur, float amp)
+        {
+            const int sr = 22050;
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            float pSpring = 0f, pHum = 0f;
+            for (int i = 0; i < n; i++)
+            {
+                float t = i / (float)n;
+                float wobble = Mathf.Sin(t * 26f * Mathf.PI) * 140f;
+                pSpring += 2f * Mathf.PI * (Mathf.Lerp(980f, 1620f, t) + wobble) / sr;
+                pHum += 2f * Mathf.PI * 240f / sr;
+                float env = Mathf.Pow(1f - t, 1.55f);
+                float sig = (Mathf.Sin(pSpring) * 0.54f + Mathf.Sin(pSpring * 2.15f) * 0.26f + Mathf.Sign(Mathf.Sin(pHum)) * 0.22f) * env;
+                data[i] = Mathf.Clamp(sig * amp, -1f, 1f);
+            }
+            var clip = AudioClip.Create("wep_chastity", n, 1, sr, false);
+            clip.SetData(data, 0);
+            return clip;
+        }
+
+        /// <summary>Ascending comic synth arpeggio chime for Kill-Combo milestones (25/50/100/150/200+).</summary>
+        private AudioClip MakeComboMilestoneArpeggio(float dur, float amp)
+        {
+            const int sr = 22050;
+            float[] notes = { 523.25f, 659.25f, 783.99f, 1046.50f, 1318.51f };
+            int n = Mathf.CeilToInt(sr * dur);
+            float[] data = new float[n];
+            int stepN = Mathf.Max(1, n / notes.Length);
+            for (int s = 0; s < notes.Length; s++)
+            {
+                float phase = 0f;
+                int start = s * stepN;
+                int end = (s == notes.Length - 1) ? n : Mathf.Min(n, start + stepN);
+                int len = Mathf.Max(1, end - start);
+                for (int i = 0; i < len; i++)
+                {
+                    float t = i / (float)len;
+                    phase += 2f * Mathf.PI * notes[s] / sr;
+                    float env = Mathf.Clamp01(t / 0.08f) * (1f - t * 0.62f);
+                    float tone = Mathf.Sin(phase) * 0.62f + Mathf.Sin(phase * 2f) * 0.26f + Mathf.Sin(phase * 3f) * 0.12f;
+                    data[start + i] = Mathf.Clamp(tone * env * amp, -1f, 1f);
+                }
+            }
+            var clip = AudioClip.Create("combo_milestone", n, 1, sr, false);
             clip.SetData(data, 0);
             return clip;
         }

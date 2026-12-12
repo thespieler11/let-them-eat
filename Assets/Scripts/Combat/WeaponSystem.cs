@@ -32,6 +32,7 @@ namespace LetThemEat.Combat
         public bool IsStar;
         public int LastHitIdx;
         public int LastShutterWallIdx;
+        public float ShooterY;
         public Color Color;
     }
 
@@ -153,6 +154,21 @@ namespace LetThemEat.Combat
         private readonly Vector4[] _ringColors = new Vector4[MaxExplosions * 2];
 
         public const int HackJobVfxCatalogCount = 7;
+
+        // Wave J (Spec 035 / T-038): +15% 2F High-Ground tactical bonus (shooter >= Floor2Y - 2f vs 1F zombie < Floor2Y - 4f)
+        public const float HighGroundDamageBonusMult = 1.15f;
+        public const int HighGroundBonusPct = 15;
+
+        public static bool IsHighGroundShot(float shooterY, float targetY, float floor2Y)
+        {
+            return shooterY >= (floor2Y - 2.0f) && targetY < (floor2Y - 4.0f);
+        }
+
+        public static float ApplyHighGroundBonus(float baseDamage, float shooterY, float targetY, float floor2Y, out bool isHighGround)
+        {
+            isHighGround = IsHighGroundShot(shooterY, targetY, floor2Y);
+            return isHighGround ? baseDamage * HighGroundDamageBonusMult : baseDamage;
+        }
 
         private float _orbitAngle;
         private float _auraFlash;
@@ -727,10 +743,10 @@ namespace LetThemEat.Combat
             }
         }
 
-        private void TriggerShooterArmFlash(bool isPartner, int armIndex, Color flashCol)
+        private void TriggerShooterArmFlash(bool isPartner, int armIndex, Color flashCol, WeaponId weaponId = WeaponId.Pistol, bool isHackJob = false, int comboStep = 0)
         {
-            if (isPartner && _coopPartner != null) _coopPartner.TriggerArmMuzzleFlash(armIndex, flashCol);
-            else _player?.TriggerArmMuzzleFlash(armIndex, flashCol);
+            if (isPartner && _coopPartner != null) _coopPartner.TriggerArmMuzzleFlash(armIndex, flashCol, weaponId, isHackJob, comboStep);
+            else _player?.TriggerArmMuzzleFlash(armIndex, flashCol, weaponId, isHackJob, comboStep);
         }
 
         private void FireWeapon(EquippedWeapon w, int armIndex, Vector3 fireDir, float damageScale = 1f, bool playSound = true, bool isPartner = false)
@@ -738,6 +754,7 @@ namespace LetThemEat.Combat
             bool useP2 = isPartner && _coopPartner != null;
             Vector3 origin = useP2 ? _coopPartner.GetArmBarrelWorldPosition(armIndex) : _player.GetArmBarrelWorldPosition(armIndex);
             Vector3 shooterPos = useP2 ? _coopPartner.transform.position : _player.transform.position;
+            float floor2Y = _mall != null ? _mall.Floor2Y : 14.5f;
             float dmg = w.Data.baseDamage * w.DamageBonus * damageScale;
             float size = w.Data.baseSize * w.SizeBonus * _stats.SizeMult;
             int count = Mathf.Max(1, w.Data.baseProjectiles + w.BonusProjectiles + _stats.BonusProjectiles);
@@ -757,10 +774,11 @@ namespace LetThemEat.Combat
                     // Chastity Belt: close-range damaging iron ring + heavy knockback of touchers
                     float radius = w.Data.baseRange * size;
                     _auraLastRadius = radius;
-                    _horde.DamageInRadius(shooterPos, radius, dmg, w.Data.baseKnockback, true, ZombieDamageFlags.Melee);
+                    _horde.DamageInRadius(shooterPos, radius, dmg, w.Data.baseKnockback, true, ZombieDamageFlags.Melee, shooterPos.y);
                     TryDamageShutter(shooterPos, radius, dmg);
                     _mall?.ApplyPhysicsPropImpulse(shooterPos, Vector3.forward * 10.5f, radius, verticalBoost: 4.5f, torqueScale: 1.35f, radial: true);
-                    TriggerShooterArmFlash(useP2, armIndex, col);
+                    TriggerShooterArmFlash(useP2, armIndex, col, w.Data.id, hj);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, hj);
                     if (!useP2) _auraFlash = 1f;
                     break;
                 }
@@ -769,7 +787,7 @@ namespace LetThemEat.Combat
                 {
                     // Base: 6-pellet buckshot cone | HackJob: Dragon's Breath Shotgun (bright golden-orange flame cone + trailing cinder sparks + floor scorch shimmer!)
                     Color flashCol = hj ? new Color(1.00f, 0.56f, 0.12f) : new Color(1.00f, 0.72f, 0.18f);
-                    TriggerShooterArmFlash(useP2, armIndex, flashCol);
+                    TriggerShooterArmFlash(useP2, armIndex, flashCol, w.Data.id, hj);
                     _player.TriggerCombatFlashLight(origin, flashCol, hj ? 7.2f : 5.2f, hj ? 14.5f : 12.0f, hj ? 0.13f : 0.095f);
                     EjectShellCasing(origin - aimDir * 0.25f, aimRight, isShotgunHull: true, isRifle: false);
                     SpawnVfxPuff(origin + aimDir * 0.28f, aimDir * 4.2f + Vector3.up * 0.8f, hj ? 0.62f : 0.38f, 0.16f, hj ? new Color(1.00f, 0.62f, 0.14f) : new Color(1.00f, 0.92f, 0.62f));
@@ -785,7 +803,7 @@ namespace LetThemEat.Combat
                                 f == 0 ? new Color(1.00f, 0.86f, 0.24f) : new Color(1.00f, 0.48f, 0.08f));
                         }
                     }
-                    if (playSound) AudioSynth.Instance?.PlayShot(true);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, hj);
                     int pellets = hj ? count + 2 : count;
                     float spread = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
@@ -802,7 +820,7 @@ namespace LetThemEat.Combat
                             (hj ? 0.42f : 0.25f) * size, life, 0, pierce,
                             isLobbed: false, isExplosive: false, expRad: 0f,
                             spawnsFire: hj, appliesBurn: hj, burnDps: w.Data.hackJobBurnDps, burnDur: w.Data.hackJobBurnDuration,
-                            starBurst: false, starCount: 0, isStar: false, col: pelletCol);
+                            starBurst: false, starCount: 0, isStar: false, col: pelletCol, shooterY: shooterPos.y);
                     }
                     break;
                 }
@@ -811,7 +829,7 @@ namespace LetThemEat.Combat
                 {
                     // Base: fast accurate single shot | HackJob: Pistol +PP (oversized pulsing magma-orange fireball + rising dark smoke rings!)
                     Color flashCol = hj ? new Color(1.00f, 0.44f, 0.08f) : new Color(1.00f, 0.80f, 0.22f);
-                    TriggerShooterArmFlash(useP2, armIndex, flashCol);
+                    TriggerShooterArmFlash(useP2, armIndex, flashCol, w.Data.id, hj);
                     if (hj)
                     {
                         _player.TriggerCombatFlashLight(origin, flashCol, 6.4f, 13.5f, 0.12f);
@@ -819,7 +837,7 @@ namespace LetThemEat.Combat
                         SpawnVfxPuff(origin + aimDir * 0.26f, aimDir * 2.2f + Vector3.up * 1.4f, 0.32f, 0.48f, new Color(0.24f, 0.22f, 0.26f, 0.85f), isSmoke: true, isEmber: false);
                     }
                     EjectShellCasing(origin - aimDir * 0.20f, aimRight, isShotgunHull: false, isRifle: false);
-                    if (playSound) AudioSynth.Instance?.PlayShot(hj);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, hj);
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
                     Color tracerCol = hj ? new Color(1.00f, 0.40f, 0.06f) : new Color(1.00f, 0.90f, 0.36f);
@@ -834,7 +852,7 @@ namespace LetThemEat.Combat
                             (hj ? 0.70f : 0.22f) * size, life, 0, w.Data.basePierce,
                             isLobbed: false, isExplosive: hj, expRad: hj ? w.Data.hackJobExplosionRadius * size * bobExpMult : 0f,
                             spawnsFire: hj, appliesBurn: hj, burnDps: w.Data.hackJobBurnDps, burnDur: w.Data.hackJobBurnDuration,
-                            starBurst: false, starCount: 0, isStar: false, col: tracerCol);
+                            starBurst: false, starCount: 0, isStar: false, col: tracerCol, shooterY: shooterPos.y);
                     }
                     break;
                 }
@@ -849,8 +867,8 @@ namespace LetThemEat.Combat
                     float reach = w.Data.baseRange * size * (isFinisher ? 1.15f : 1.0f);
                     float halfConeCos = Mathf.Cos(w.Data.spreadAngle * 0.5f * Mathf.Deg2Rad);
 
-                    TriggerShooterArmFlash(useP2, armIndex, col);
-                    if (playSound) AudioSynth.Instance?.PlayShot(isFinisher);
+                    TriggerShooterArmFlash(useP2, armIndex, col, w.Data.id, hj, w.BarrelToggle);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, isFinisher);
 
                     Vector3 pPos = shooterPos;
                     for (int zIdx = 0; zIdx < HordeManager.MaxZombies; zIdx++)
@@ -867,7 +885,8 @@ namespace LetThemEat.Combat
                         if (dSq < 1.1f * 1.1f || Vector3.Dot(toZ.normalized, aimDir) >= halfConeCos)
                         {
                             Vector3 kbVec = (dSq > 0.01f ? toZ.normalized : aimDir) * comboKb;
-                            _horde.DamageZombie(zIdx, comboDmg, kbVec, canProcItems: true, damageFlags: ZombieDamageFlags.Melee, impactOrigin: pPos);
+                            float effDmg = ApplyHighGroundBonus(comboDmg, pPos.y, zPos.y, floor2Y, out bool isHighGround);
+                            _horde.DamageZombie(zIdx, effDmg, kbVec, canProcItems: true, damageFlags: ZombieDamageFlags.Melee, impactOrigin: pPos, isHighGround: isHighGround);
                         }
                     }
 
@@ -899,7 +918,7 @@ namespace LetThemEat.Combat
                     }
 
                     Color flashCol = hj ? new Color(1.00f, 0.86f, 0.24f) : new Color(0.76f, 0.96f, 1.00f);
-                    TriggerShooterArmFlash(useP2, armIndex, flashCol);
+                    TriggerShooterArmFlash(useP2, armIndex, flashCol, w.Data.id, hj);
                     _player.TriggerCombatFlashLight(barrelOrigin, flashCol, hj ? 6.8f : 5.4f, hj ? 14.5f : 12.0f, 0.11f);
                     EjectShellCasing(barrelOrigin - aimDir * 0.35f, aimRight, isShotgunHull: false, isRifle: true);
                     SpawnVfxPuff(barrelOrigin + aimDir * 0.38f, aimDir * 6.4f, hj ? 0.56f : 0.38f, 0.16f, hj ? new Color(1.00f, 0.90f, 0.36f) : new Color(0.84f, 0.98f, 1.00f));
@@ -910,7 +929,7 @@ namespace LetThemEat.Combat
                     }
                     // Lingering wispy gunsmoke on high-caliber Sniper blast!
                     SpawnGunsmokeBurst(barrelOrigin + aimDir * 0.42f, aimDir, count: 3);
-                    if (playSound) AudioSynth.Instance?.PlayShot(true);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, hj);
 
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
@@ -925,7 +944,7 @@ namespace LetThemEat.Combat
                             (hj ? 0.42f : 0.28f) * size, life, 0, pierce,
                             isLobbed: false, isExplosive: false, expRad: 0f,
                             spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
-                            starBurst: false, starCount: 0, isStar: false, col: railCol);
+                            starBurst: false, starCount: 0, isStar: false, col: railCol, shooterY: shooterPos.y);
                     }
                     break;
                 }
@@ -933,9 +952,9 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.AutoRifle:
                 {
                     // AR: medium-rate steady full-auto
-                    TriggerShooterArmFlash(useP2, armIndex, new Color(1.00f, 0.80f, 0.22f));
+                    TriggerShooterArmFlash(useP2, armIndex, new Color(1.00f, 0.80f, 0.22f), w.Data.id, false);
                     EjectShellCasing(origin - aimDir * 0.26f, aimRight, isShotgunHull: false, isRifle: true);
-                    if (playSound) AudioSynth.Instance?.PlayShot(false);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, false);
                     float speed = w.Data.baseProjectileSpeed;
                     float life = w.Data.baseRange / Mathf.Max(1f, speed);
                     Color tracerCol = new Color(1.00f, 0.88f, 0.34f);
@@ -949,7 +968,7 @@ namespace LetThemEat.Combat
                             0.24f * size, life, 0, w.Data.basePierce,
                             isLobbed: false, isExplosive: false, expRad: 0f,
                             spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
-                            starBurst: false, starCount: 0, isStar: false, col: tracerCol);
+                            starBurst: false, starCount: 0, isStar: false, col: tracerCol, shooterY: shooterPos.y);
                     }
                     break;
                 }
@@ -957,9 +976,9 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.Smg:
                 {
                     // SMG: very fast, low dmg, wild spread
-                    TriggerShooterArmFlash(useP2, armIndex, new Color(1.00f, 0.86f, 0.28f));
+                    TriggerShooterArmFlash(useP2, armIndex, new Color(1.00f, 0.86f, 0.28f), w.Data.id, false);
                     EjectShellCasing(origin - aimDir * 0.20f, aimRight, isShotgunHull: false, isRifle: false);
-                    if (playSound) AudioSynth.Instance?.PlayShot(false);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, false);
                     float speed = w.Data.baseProjectileSpeed;
                     float life = w.Data.baseRange / Mathf.Max(1f, speed);
                     Color tracerCol = new Color(1.00f, 0.90f, 0.32f);
@@ -973,7 +992,7 @@ namespace LetThemEat.Combat
                             0.20f * size, life, 0, w.Data.basePierce,
                             isLobbed: false, isExplosive: false, expRad: 0f,
                             spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
-                            starBurst: false, starCount: 0, isStar: false, col: tracerCol);
+                            starBurst: false, starCount: 0, isStar: false, col: tracerCol, shooterY: shooterPos.y);
                     }
                     break;
                 }
@@ -983,11 +1002,11 @@ namespace LetThemEat.Combat
                     // Base: lobbed AoE grenade | HackJob: Metal of Honor (olive-green China Lake grenades -> spinning silver shuriken bursts!)
                     Color flashCol = hj ? new Color(1.00f, 0.82f, 0.24f) : new Color(1.00f, 0.62f, 0.14f);
                     Color grenadeCol = hj ? new Color(0.36f, 0.56f, 0.22f) : col;
-                    TriggerShooterArmFlash(useP2, armIndex, flashCol);
+                    TriggerShooterArmFlash(useP2, armIndex, flashCol, w.Data.id, hj);
                     _player.TriggerCombatFlashLight(origin, flashCol, 5.8f, 12.5f, 0.105f);
                     // Lingering wispy propellant smoke cloud on Grenade Launcher thump!
                     SpawnGunsmokeBurst(origin + aimDir * 0.35f, aimDir, count: 4);
-                    if (playSound) AudioSynth.Instance?.PlayShot(true);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, hj);
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float bobExpMult = (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob) ? 1.25f : 1f;
                     float expRad = (hj ? w.Data.hackJobExplosionRadius : w.Data.explosionRadius) * size * bobExpMult;
@@ -1001,7 +1020,7 @@ namespace LetThemEat.Combat
                             (hj ? 0.46f : 0.36f) * size, 1.35f, 0, 0,
                             isLobbed: true, isExplosive: true, expRad: expRad,
                             spawnsFire: false, appliesBurn: false, burnDps: 0f, burnDur: 0f,
-                            starBurst: hj, starCount: hj ? w.Data.hackJobStarBurstCount : 0, isStar: false, col: grenadeCol);
+                            starBurst: hj, starCount: hj ? w.Data.hackJobStarBurstCount : 0, isStar: false, col: grenadeCol, shooterY: shooterPos.y);
                     }
                     break;
                 }
@@ -1010,7 +1029,8 @@ namespace LetThemEat.Combat
                 {
                     // Base: short cone continuous burn DoT | HackJob: Horde Hoover (swirling blue-and-orange vortex suction ribbons!)
                     Color flashCol = hj ? new Color(0.28f, 0.86f, 1.00f) : new Color(1.00f, 0.52f, 0.12f);
-                    TriggerShooterArmFlash(useP2, armIndex, col);
+                    TriggerShooterArmFlash(useP2, armIndex, col, w.Data.id, hj);
+                    if (playSound) AudioSynth.Instance?.PlayWeaponShot(w.Data.id, hj);
                     _player.TriggerCombatFlashLight(origin + aimDir * 0.7f, flashCol, 5.4f, 12.2f, 0.10f);
                     float range = w.Data.baseRange * size * (hj ? w.Data.hackJobRangeMult : 1f);
                     float coneAngle = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
@@ -1035,7 +1055,8 @@ namespace LetThemEat.Combat
                         {
                             // Apply direct flame hit + continuous burn DoT
                             Vector3 kbVec = hj ? Vector3.zero : dirToZ * w.Data.baseKnockback;
-                            _horde.DamageZombie(zIdx, dmg, kbVec, canProcItems: true, damageFlags: ZombieDamageFlags.Flame, impactOrigin: pPos);
+                            float effDmg = ApplyHighGroundBonus(dmg, pPos.y, zPos.y, floor2Y, out bool isHighGround);
+                            _horde.DamageZombie(zIdx, effDmg, kbVec, canProcItems: true, damageFlags: ZombieDamageFlags.Flame, impactOrigin: pPos, isHighGround: isHighGround);
                             ApplyBurn(zIdx, burnDps, burnDur);
 
                             // Horde Hoover: PULL zombies toward player while torching them (stop short at ~2.2u so no cheap tele-hit)
@@ -1346,8 +1367,9 @@ namespace LetThemEat.Combat
         private void SpawnProj(WeaponId src, bool isHj, Vector3 pos, Vector3 vel, float dmg, float kb, float rad, float life,
             int bounces, int pierce, bool isLobbed, bool isExplosive, float expRad,
             bool spawnsFire, bool appliesBurn, float burnDps, float burnDur,
-            bool starBurst, int starCount, bool isStar, Color col)
+            bool starBurst, int starCount, bool isStar, Color col, float shooterY = float.NaN)
         {
+            float effShooterY = float.IsNaN(shooterY) ? Mathf.Max(0f, pos.y - 1.0f) : shooterY;
             for (int i = 0; i < MaxProjectiles; i++)
             {
                 if (_projs[i].Active) continue;
@@ -1376,6 +1398,7 @@ namespace LetThemEat.Combat
                     IsStar = isStar,
                     LastHitIdx = -1,
                     LastShutterWallIdx = -1,
+                    ShooterY = effShooterY,
                     Color = col
                 };
                 return;
@@ -1475,7 +1498,7 @@ namespace LetThemEat.Combat
         private void DetonateProjectile(ref Projectile p)
         {
             float rad = p.ExplosionRadius > 0.1f ? p.ExplosionRadius : 3.8f * _stats.SizeMult;
-            Explode(p.Position, rad, p.Damage, p.Knockback);
+            Explode(p.Position, rad, p.Damage, p.Knockback, p.ShooterY);
             if (p.SpawnsFireOnHit)
             {
                 SpawnFirePool(p.Position, Mathf.Max(2.4f, rad * 0.85f), p.Damage * 0.42f);
@@ -1675,7 +1698,10 @@ namespace LetThemEat.Combat
                     else if (p.Source == WeaponId.Shotgun && p.IsHackJob)
                         pFlags = ZombieDamageFlags.Flame;
                     Vector3 projImpactOrigin = p.Position - kbDir * 1.6f;
-                    _horde.DamageZombie(hit, p.Damage, kbDir * p.Knockback, canProcItems: true, damageFlags: pFlags, impactOrigin: projImpactOrigin);
+                    float floor2Y = _mall != null ? _mall.Floor2Y : 14.5f;
+                    float targetY = _horde.Zombies[hit].Position.y;
+                    float effDmg = ApplyHighGroundBonus(p.Damage, p.ShooterY, targetY, floor2Y, out bool isHighGround);
+                    _horde.DamageZombie(hit, effDmg, kbDir * p.Knockback, canProcItems: true, damageFlags: pFlags, impactOrigin: projImpactOrigin, isHighGround: isHighGround);
 
                     if (p.AppliesBurn && p.BurnDuration > 0f)
                     {
@@ -1883,7 +1909,7 @@ namespace LetThemEat.Combat
             }
         }
 
-        private void Explode(Vector3 pos, float rad, float dmg, float kb)
+        private void Explode(Vector3 pos, float rad, float dmg, float kb, float? shooterY = null)
         {
             AudioSynth.Instance?.PlayExplosion();
             _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.26f);
@@ -1893,7 +1919,7 @@ namespace LetThemEat.Combat
                 intensity: 9.2f,
                 range: Mathf.Max(14.0f, rad * 3.2f),
                 duration: 0.20f);
-            _horde.DamageInRadius(pos, rad, dmg, kb, false, ZombieDamageFlags.Explosive);
+            _horde.DamageInRadius(pos, rad, dmg, kb, false, ZombieDamageFlags.Explosive, shooterY);
             TryDamageShutter(pos, rad, dmg);
             _mall?.ApplyPhysicsPropImpulse(pos, Vector3.forward * Mathf.Max(12f, kb * 1.45f), rad * 1.35f, verticalBoost: 7.4f, torqueScale: 1.75f, radial: true);
 

@@ -94,6 +94,82 @@ namespace LetThemEat.Core
         public bool P1Downed = false;
         public bool P2Downed = false;
 
+        // Wave J (Spec 035 / T-038): Arcade Kill-Combo System (3.8s decay, economic Mall Bucks milestones)
+        public const float ComboDecayDuration = 3.8f;
+        public const int ComboVisibleMinCount = 5;
+        public int ComboCount = 0;
+        public float ComboTimer = 0f;
+        public int MaxCombo = 0;
+        public int ComboBucksEarned = 0;
+        public int LastComboMilestone = 0;
+
+        public static string GetComboTierLabel(int count)
+        {
+            if (count >= 70) return "MALL LEGEND!";
+            if (count >= 35) return "SAVAGE!";
+            if (count >= 15) return "HOT!";
+            if (count >= ComboVisibleMinCount) return "COMBO";
+            return "NONE";
+        }
+
+        public static string FormatComboStickerText(int count)
+        {
+            if (count < ComboVisibleMinCount) return "";
+            if (count >= 70) return $"x{count} \u00B7 MALL LEGEND!";
+            if (count >= 35) return $"x{count} \u00B7 SAVAGE!";
+            if (count >= 15) return $"x{count} \u00B7 HOT!";
+            return $"x{count}";
+        }
+
+        public static int GetComboMilestoneReward(int comboCount)
+        {
+            if (comboCount == 25) return 3;
+            if (comboCount == 50) return 5;
+            if (comboCount == 100) return 8;
+            if (comboCount == 150) return 10;
+            if (comboCount >= 200 && (comboCount % 50) == 0) return 10;
+            return 0;
+        }
+
+        public int RegisterComboKill(out int milestoneHit)
+        {
+            milestoneHit = 0;
+            ComboCount++;
+            ComboTimer = ComboDecayDuration;
+            if (ComboCount > MaxCombo) MaxCombo = ComboCount;
+
+            int reward = GetComboMilestoneReward(ComboCount);
+            if (reward > 0 && ComboCount > LastComboMilestone)
+            {
+                LastComboMilestone = ComboCount;
+                milestoneHit = ComboCount;
+                ComboBucksEarned += reward;
+                return reward;
+            }
+            return 0;
+        }
+
+        public void TickCombo(float dt)
+        {
+            if (ComboCount <= 0)
+            {
+                ComboTimer = 0f;
+                return;
+            }
+            ComboTimer -= dt;
+            if (ComboTimer <= 0f)
+            {
+                ResetCombo();
+            }
+        }
+
+        public void ResetCombo()
+        {
+            ComboCount = 0;
+            ComboTimer = 0f;
+            LastComboMilestone = 0;
+        }
+
         public int ComputeReviveCost()
         {
             return 120 + 60 * Mathf.Max(0, ReviveCount) + 40 * Mathf.Max(0, CurrentStageIndex - 1);
@@ -210,6 +286,12 @@ namespace LetThemEat.Core
             ReviveBucksSpent = 0;
             P1Downed = false;
             P2Downed = false;
+
+            ComboCount = 0;
+            ComboTimer = 0f;
+            MaxCombo = 0;
+            ComboBucksEarned = 0;
+            LastComboMilestone = 0;
 
             float metaHpBonus = meta != null ? meta.MaxHpBonus : 0f;
             float metaSpeedMult = meta != null ? (1f + meta.MoveSpeedBonusMult) : 1f;

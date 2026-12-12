@@ -711,6 +711,45 @@ Elevates Stage Boss silhouettes, earned HackJob visual payoffs, automated Unity 
 
 ---
 
+## Wave J — Arcade Kill-Combo System, Tactile 9-Weapon Recoil & Audio Polish, 2F High-Ground Bonus (`+15%`) & Evolving 5-Tier Control Room Storefront Diorama (`HANDOFFS/035`, Shipped in `T-038`)
+Elevates minute-to-minute combat addiction, weapon tactile punch, 2nd-floor verticality payoff, and Control Room meta-progression satisfaction across both **Unity 6 (`Core/RunStats.cs`, `Core/MetaProgression.cs`, `Core/GameManager.cs`, `Core/AudioSynth.cs`, `Combat/WeaponSystem.cs`, `Player/PlayerController.cs`, `Player/CoopPartnerController.cs`, `Mall/SecurityRoomLobby.cs`, `UI/GameHUD.cs`, `Data/GameData.cs`, `Assets/Editor/BalanceSanityTests.cs`)** and **WebGL2 (`WebPrototype/index.html`)** without violating any balance or UI minimalism invariant:
+
+- **1. Hand-Inked Arcade Kill-Combo System (`x5` → `MALL LEGEND!`):**
+  - **Mechanics & Decay Window:** Every zombie, elite, or boss kill increments `ComboCount` / `run.comboCount` and refreshes a **`3.8s` decay timer** (`ComboTimer` / `run.comboTimer`, cleanly frozen during level-up/crate drafts, Pause, and Stage Transitions so players never lose a streak while reading cards!). When `comboTimer` expires, `comboCount` resets cleanly to `0`, while `MaxCombo` / `run.maxCombo` tracks the run's peak streak, displays on Game Over & Victory summary cards, and persists into **`RUN LOG`** (`RunHistoryEntry.maxCombo` / `meta.runHistory` + `BestRunStats.BestCombo` / `meta.bestRun.bestCombo`).
+  - **Balanced Economic Milestone Rewards (Zero XP/Power-Curve Inflation!):** Reaching **`25`**, **`50`**, **`100`**, **`150`**, **`200`** (and every **`+50`** thereafter) awards **`+3`**, **`+5`**, **`+8`**, **`+10` Mall Bucks (`💵`)** into run earnings (`ComboBucksEarned` / `run.comboBucksEarned`) accompanied by a crisp comic pop and ascending synth arpeggio (`AudioSynth.PlayComboMilestone()` / `SFX.comboMilestone`).
+  - **Minimal Hand-Inked Comic Combo Sticker (`#hudComboSticker` / `GameHUD.cs`):** Completely **hidden** whenever `comboCount < 5` so quiet moments stay spotless. Positioned cleanly on the right edge tucked below the `172×172px` minimap and Flash-Sale pill (zero overlap with minimap, Flash-Sale pill, or bottom loadout dock!) with a razor-thin comic decay bar along its bottom edge and strictly **zero banned copy**:
+    - `5–14`: **`xN`** (Warm Gold sticker)
+    - `15–34`: **`xN · HOT!`** (Tangerine Orange sticker)
+    - `35–69`: **`xN · SAVAGE!`** (Hot Magenta sticker)
+    - `70+`: **`xN · MALL LEGEND!`** (Iridescent Gold-Cyan comic burst)
+- **2. Tactile 9-Weapon Audio Signatures, 3D Per-Hand Recoil Choreography & 2F High-Ground Bonus (`+15%`):**
+  - **9 Distinct Synthesized Weapon Audio Profiles (`AudioSynth.PlayWeaponShot(WeaponId)` / WebGL2 `SFX` — Unlimited Ammo Preserved!):**
+    1. **`Shotgun`** — meaty low-mid boom-chug + subtle chamber click
+    2. **`Pistol`** — crisp punchy mid-high snap
+    3. **`Brass Knuckles`** — heavy cushioned leather-thud punch whoosh
+    4. **`Sniper`** — thunderous sharp high-caliber bolt crack
+    5. **`AR`** — tight punchy tactical burst thump
+    6. **`SMG`** — rapid light zippy chatter
+    7. **`Grenade Launcher`** — hollow metallic *thoomp* tube launch
+    8. **`Flame Thrower`** — warm pressurized gas-whoosh crackle
+    9. **`Chastity Belt`** — metallic spring-zing electric hum
+  - **3D Per-Hand Recoil Kickback & Arm Choreography (`PlayerController.cs`, `CoopPartnerController.cs` & WebGL2):** Every equipped weapon slot across P1 L/R hands, `Guns Trikimbo` 3rd gut-arm, `Guns Goro` 4 arms, and P2 Co-op maintains an independent `recoilTimer` (`0..1`) driving snappy spring-damped backward kickback and subtle barrel pitch-up on fire — while **`Brass Knuckles`** executes an alternating left-right chunky forward jab/uppercut punch arc!
+  - **2F High-Ground Tactical Bonus (`+15%` Damage):** When a player standing on the 2nd-floor balcony/walkway (`player.y >= FLOOR2_Y - 2.0` / `Floor2Y - 2f`) damages a zombie on Floor 1 (`zombie.y < FLOOR2_Y - 4.0` / `Floor2Y - 4f`), deals **`+15%` HIGH GROUND** bonus damage and tags floating damage popups (when `showDamageNumbers` is ON) with a crisp gold upward chevron (**`▲`**).
+- **3. Visually Evolving 5-Tier Control Room 3D Storefront Diorama (`SecurityRoomLobby.cs`, `GameHUD.cs` & WebGL2):**
+  - Upgrades all **8 Miniature Storefront Bays** on the Control Room's Storefront Rentals Diorama table/wall to dynamically rebuild/update in real time whenever `meta.stores[id]` changes (`Lv.0`–`Lv.5`):
+    - **`Lv.0` (`SHUTTERED`):** Closed gray ribbed mini-shutter, dim unlit showcase, tiny `"FOR LEASE"` placard.
+    - **`Lv.1` (`OPEN`):** Shutter raised, signature-colored striped mini-awning extends out, warm interior display glow turns on.
+    - **`Lv.2` (`POPULAR`):** Miniature glowing merchandise boxes/props fill the front display window.
+    - **`Lv.3` (`BOUTIQUE`):** Bright emissive neon mini-sign lights up along the fascia + brass accent pilasters frame the bay.
+    - **`Lv.4` (`FLAGSHIP`):** Double-tier illuminated display pedestals + rich warm boutique spotlight pool spills onto the diorama shelf.
+    - **`Lv.5` (`★ DELUXE ★`):** Gleaming golden crown-trim cornice, miniature warm chandelier globe, and animated twinkling gold sparkle accents!
+  - Inside the **`MALL UPGRADES`** modal (`GameHUD.cs` & WebGL2), each storefront card displays a crisp chunky tier badge (**`SHUTTERED`** / **`OPEN`** / **`POPULAR`** / **`BOUTIQUE`** / **`FLAGSHIP`** / **`★ DELUXE ★`**) cleanly aligned beside its 5-pip level meter.
+- **4. Unity 6 & WebGL2 Debug & Sanity Suite Parity:**
+  - **WebGL2 (`window.__LTE_DEBUG__`):** `getComboAndFeelState()` (`{ comboCount, maxCombo, comboTier, comboTimer, comboBucksEarned, highGroundBonusPct: 15, weaponAudioProfiles: 9, dioramaLevels, dioramaUpgradedBays, dioramaDeluxeBays, bestCombo }`), `simulateComboKills(n)`, `setStorefrontDioramaLevelsForInspection(levelsMapOrArray)`.
+  - **Unity 6 (`Data/GameData.cs`, `Core/GameManager.cs`, `Assets/Editor/BalanceSanityTests.cs`):** `ComboAndFeelDebugState` struct, `DebugGetComboAndFeelState()`, `DebugSimulateComboKills(int count)`, `DebugSetStorefrontDioramaLevels(int[] levels)`, plus a new Wave J sanity check inside `Assets/Editor/BalanceSanityTests.cs` verifying combo milestones, tier thresholds, `+15%` High-Ground bonus, and 9-weapon audio profile coverage!
+
+---
+
 ## 7. Pinned Ideas — Secret Backrooms Area
 > **STATUS: PINNED / TEASER HOOK LIVE — DESIGN OPEN FOR `@human`, `@grok`, AND `@antigravity`**
 

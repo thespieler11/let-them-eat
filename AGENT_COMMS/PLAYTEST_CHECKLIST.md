@@ -1,25 +1,26 @@
 # 15-Minute Human Playtest & Release QA Checklist
 
 > **Targets:** [`WebPrototype/index.html`](../WebPrototype/index.html) (Instant Offline WebGL2) **and** Unity 6 (`6000.0.28f1`, URP).
-> **Goal:** Verify every core system across **Waves A–I** from cold boot to Stage 4 Victory and Unity Editor Sanity Tests in ~15 minutes.
+> **Goal:** Verify every core system across **Waves A–J** from cold boot to Stage 4 Victory and Unity Editor Sanity Tests in ~15 minutes.
 
 ---
 
-## 1. Control Room Lobby, Signposts & Live 4-Cam CCTV *(~2 min)*
+## 1. Control Room Lobby, Signposts, Evolving Storefront Diorama & Live 4-Cam CCTV *(~2 min)*
 - [ ] **Zero-Wall Boot:** Launch directly inside the physically attached 3D Control Room with the `PATROL` door closed, run timer paused (`00:00`), gameplay HUD hidden, and no blocking title overlay.
 - [ ] **5 Diegetic Overhead Signposts:** Confirm all 5 backlit enamel wall placards are crisp, readable, and free of Z-fighting or camera occlusion: `SURVIVORS`, `MALL UPGRADES`, `CODEX & LOG`, `CCTV MONITORS`, and the glowing `ENTER MALL →` marquee.
 - [ ] **Live 4-Cam CCTV Wall & Modal:** Watch the animated back-wall CRT feeds (`CAM 01` Grand Court, `CAM 02` Food Court, `CAM 03` Main Concourse, `CAM 04` Exterior Doors), then press `[F]` / `[X]` at the CCTV desk to open **SECURITY CCTV MONITOR**. Verify 2×2 quad view, single-cam zoom (`CAM 01`–`CAM 04`), clean copy, and `[ESC]` close.
-- [ ] **Lockers, Storefront Diorama & 4-Tab Codex:**
+- [ ] **Lockers, Evolving 5-Tier Storefront Diorama & 4-Tab Codex:**
   - [ ] `[F] LOCKERS`: Verify all **8 survivor portraits** (4 starters + 4 unlockables) and live sculpted survivor preview swap.
-  - [ ] `[F] UPGRADES`: Buy a storefront rental with starting Mall Bucks (`💵 150`) and watch the miniature diorama table visually upgrade.
-  - [ ] `[F] CODEX`: Flip through all **4 Corkboard tabs** (`HackJobs 0/9`, `Weapon Mastery 0/9`, `Shift Checklist 0/12`, and `RUN LOG`) and verify `SHIFT TIER` / `DAILY SHIFT` selectors work.
+  - [ ] `[F] UPGRADES` & **Evolving Diorama Bays (Wave J):** Verify chunky tier badges (`SHUTTERED` / `OPEN` / `POPULAR` / `BOUTIQUE` / `FLAGSHIP` / `★ DELUXE ★`) align cleanly on cards alongside level pips, buy upgrades with Mall Bucks (`💵`), and watch the 8 miniature 3D diorama bays visually evolve live (`Lv.0` gray mini-shutter + `FOR LEASE` → `Lv.1` striped awning + glow → `Lv.2` display merch props → `Lv.3` emissive neon sign + brass pilasters → `Lv.4` double-tier illuminated pedestals + spotlight → `Lv.5 ★ DELUXE ★` gold crown-trim cornice, miniature chandelier globe & twinkling gold sparkles — zero Z-fighting or floating parts).
+  - [ ] `[F] CODEX`: Flip through all **4 Corkboard tabs** (`HackJobs 0/9`, `Weapon Mastery 0/9`, `Shift Checklist 0/12`, and `RUN LOG` including `bestCombo` / `maxCombo`) and verify `SHIFT TIER` / `DAILY SHIFT` selectors work.
 
 ---
 
-## 2. Solo Run — Stages 1–4, 4 Anchor Megastores & Living Atmosphere *(~3 min)*
+## 2. Solo Run — Stages 1–4, Kill-Combo Streaks, 2F High-Ground `▲`, 4 Anchor Megastores & Living Atmosphere *(~3 min)*
 - [ ] **Seamless Mall Entry:** Press `[F]` at the `PATROL` Security Door — door swings open straight into Stage 1 Grand Court with zero teleport, gameplay HUD snaps in, and the door slams shut behind you once past the threshold.
-- [ ] **Clean 3rd-Person Mouse-Steer & Auto-Combat:** Confirm Pointer Lock hides the cursor (zero crosshair/aim reticle clutter), mouse X turns both player facing and camera yaw smoothly behind you, `WASD`/`LS` moves relative to facing, weapons auto-fire inside the `180°` forward cone with **unlimited ammo**, and holding `LMB`/`RT` shoots straight ahead.
-- [ ] **Visual Craft & 2F Verticality:** Verify extruded pillow-bevel white ceramic tiles, speckled terrazzo & wood-plank inlays, real-time directional soft shadows, warm biome skylight skybox, and player-only breakable storefront glass (`LMB`, slide, or Segway shatters glass; zombies cannot break it). Climb a `13.0u` LED-lit grand staircase to the widened 2nd floor, fight 2F zombies, and hop a `0.92u` 2F railing to verify fair capped fall damage (~`30 HP` max) and `~1/3` chasing zombies tumbling and SPLATting on Floor 1.
+- [ ] **Clean 3rd-Person Mouse-Steer, 9-Weapon Tactile Feel & Auto-Combat:** Confirm Pointer Lock hides the cursor (zero crosshair/aim reticle clutter), mouse X turns both player facing and camera yaw smoothly behind you, `WASD`/`LS` moves relative to facing, weapons auto-fire inside the `180°` forward cone with **unlimited ammo**, holding `LMB`/`RT` shoots straight ahead, each of the **9 base weapons** plays its distinct synthesized audio signature with snappy per-hand 3D recoil kickback, and **Brass Knuckles** swings alternating chunky left-right jab/uppercut punch arcs.
+- [ ] **Arcade Kill-Combo Comic Sticker (Wave J):** Confirm the tilted comic combo sticker is **strictly hidden** below `5` kills, pops cleanly below the minimap & Flash-Sale pill (zero overlap with minimap, Flash-Sale pill, or bottom loadout dock!) across `x5` → **`HOT!`** (`15+`) → **`SAVAGE!`** (`35+`) → **`MALL LEGEND!`** (`70+`) with a bottom `3.8s` decay bar (paused during drafts/pause/transitions), awards economic Mall Bucks milestones (`+3 / +5 / +8 / +10 💵` at `25 / 50 / 100 / 150 / 200+`) with ascending synth arpeggio, decays cleanly to hidden while preserving `maxCombo` on Game Over / Victory & `RUN LOG`, and contains zero banned slogans.
+- [ ] **Visual Craft, 2F High-Ground `▲` Bonus & 2F Verticality:** Verify extruded pillow-bevel white ceramic tiles, speckled terrazzo & wood-plank inlays, real-time directional soft shadows, warm biome skylight skybox, and player-only breakable storefront glass (`LMB`, slide, or Segway shatters glass; zombies cannot break it). Climb a `13.0u` LED-lit grand staircase to the widened 2nd floor, shoot down onto 1F zombies to verify the **`+15%` High-Ground bonus** tagging floating damage numbers with a gold **`▲`** chevron, fight 2F zombies, and hop a `0.92u` 2F railing to verify fair capped fall damage (~`30 HP` max) and `~1/3` chasing zombies tumbling and SPLATting on Floor 1.
 - [ ] **Airtight Containment & 4 Exterior Doors:** Breach a full-width `34u` exterior glass door (`[F]`) and confirm zombies walk in from the daytime parking lot while **you cannot exit the mall**. Breach all `4/4` exterior doors to verify the full-screen comic impact banner fires **only** at `4/4` (and zero banned slogan copy appears anywhere else).
 - [ ] **4 Anchor Megastore Themes & Stage 1–4 Atmosphere:** Visit Anchor Megastores across layouts (`Sears-ish Megastore`, `Lawn & Garden`, `MEGA-BYTES` Retro Electronics, `APEX OUTDOOR` Sporting Lodge) confirming `>= 4.5u` aisles, `+0.025u` zero-Z-fighting floor inlays, and store cutaway. Advance through Stages 1–4 verifying scaling shutters (`360 / 560 / 820 / 1,150 HP`), Stage Transition Comic Title Cards, and living biome FX:
   - [ ] **Stage 1:** Golden skylight dust motes & fountain water ripples.
@@ -88,9 +89,10 @@ Trigger the heavy steel **Stage Exit Door (`[F]`)** on each stage and verify the
 ## 9. Unity 6 URP Editor & Automated Sanity Test Suite *(~1 min)*
 - [ ] **Clean Import & Compilation:** Open the repository in **Unity `6000.0.28f1`** (URP) and confirm **zero compiler errors** and zero `System.Random` / `UnityEngine.Random` ambiguities.
 - [ ] **Zero-Setup Play Mode:** Click **`Let Them Eat > Create Playable MainMall Scene`**, press **Play**, and confirm the Control Room, shaders (`MallSkyboxURP`, `RealisticMallFloorURP`, `ToonMallURP`), sculpted rigs, and HUD initialize cleanly.
-- [ ] **Automated Balance & Rule Sanity Suite (`Assets/Editor/BalanceSanityTests.cs`):** Click **`Let Them Eat > Run Balance & Rule Sanity Suite`** (and optionally run EditMode tests in **Window → General → Test Runner**) and verify **ALL 5 checks pass**:
+- [ ] **Automated Balance & Rule Sanity Suite (`Assets/Editor/BalanceSanityTests.cs`):** Click **`Let Them Eat > Run Balance & Rule Sanity Suite`** (and optionally run EditMode tests in **Window → General → Test Runner**) and verify **ALL 6 checks pass**:
   1. Strict `9` Base Weapons & `9` HackJobs, `MaxWeaponSlots == 2`, `MaxItemSlots == 4`, `AR + Red Hat → GOD'S GIFT`, `HUNKY SUIT` sole passive HP regen item.
   2. Exact 5 cheeky rarities (`Common`, `Decent`, `Good`, `Nice`, `Oh wow.`) & Stage-4 HackJob level gates (`Lv. 5+` / `Lv. 3+`, `Guns Goro` `Lv. 5+` / `Lv. 4+`).
   3. Co-op revive cost formula (`120 + 60*revives + 40*(stage-1)`), `CoopChoiceTimerSec == 30f`, scaling shutter HP (`360/560/820/1150`), and Food Court zero-loot / non-respawning meal invariants.
   4. Clean UI copy scan across `Assets/Scripts/` confirming zero banned menu/title/PA slogan leaks.
   5. Exact 100% `ForwardLit` ↔ `ShadowCaster` `UnityPerMaterial` CBUFFER parity in both `RealisticMallFloorURP.shader` and `ToonMallURP.shader`.
+  6. Wave J Kill-Combo milestones (`25/50/100/150/200+`) & tier thresholds (`5/15/35/70+`), `+15%` 2F High-Ground bonus, and all `9` base weapon audio profile coverage.

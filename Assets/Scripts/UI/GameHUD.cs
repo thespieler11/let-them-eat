@@ -106,6 +106,7 @@ namespace LetThemEat.UI
             public Vector3 Velocity;
             public string Text;
             public bool IsCrit;
+            public bool IsHighGround;
             public float Age;
             public float Duration;
         }
@@ -132,9 +133,14 @@ namespace LetThemEat.UI
             if (Instance == this) Instance = null;
             if (_subscribedHorde != null)
             {
-                _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                _subscribedHorde.OnDamageDealtTagged -= HandleDamageDealtTagged;
                 _subscribedHorde.OnStageBossSpawned -= ShowBossIntroStrip;
                 _subscribedHorde = null;
+            }
+            if (_whiteTex != null)
+            {
+                Destroy(_whiteTex);
+                _whiteTex = null;
             }
         }
 
@@ -156,7 +162,7 @@ namespace LetThemEat.UI
             Instance = this;
             if (_subscribedHorde != null)
             {
-                _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                _subscribedHorde.OnDamageDealtTagged -= HandleDamageDealtTagged;
                 _subscribedHorde.OnStageBossSpawned -= ShowBossIntroStrip;
                 _subscribedHorde = null;
             }
@@ -192,28 +198,32 @@ namespace LetThemEat.UI
             if (_gm != null && _gm.Horde != null)
             {
                 _subscribedHorde = _gm.Horde;
-                _subscribedHorde.OnDamageDealt += HandleDamageDealt;
+                _subscribedHorde.OnDamageDealtTagged += HandleDamageDealtTagged;
                 _subscribedHorde.OnStageBossSpawned += ShowBossIntroStrip;
             }
             EnsureWhiteTex();
             PreloadCharacterPortraits();
         }
 
-        private void HandleDamageDealt(Vector3 worldPos, float dmg, bool isCrit)
+        private void HandleDamageDealtTagged(Vector3 worldPos, float dmg, bool isCrit, bool isHighGround)
         {
             if (_gm != null && _gm.Meta != null && !_gm.Meta.ShowDamageNumbers) return;
             if (dmg < 0.5f) return;
             int idx = _damagePopupCursor++ % MaxDamagePopups;
             int rounded = Mathf.Max(1, Mathf.RoundToInt(dmg));
+            string label = isHighGround
+                ? (isCrit ? $"\u25B2 {rounded}!" : $"\u25B2 {rounded}")
+                : (isCrit ? $"{rounded}!" : rounded.ToString());
             _damagePopups[idx] = new DamagePopup
             {
                 Active = true,
                 WorldPos = worldPos + new Vector3(UnityEngine.Random.Range(-0.35f, 0.35f), UnityEngine.Random.Range(0f, 0.25f), UnityEngine.Random.Range(-0.35f, 0.35f)),
-                Velocity = new Vector3(UnityEngine.Random.Range(-0.6f, 0.6f), isCrit ? 2.45f : 1.75f, UnityEngine.Random.Range(-0.6f, 0.6f)),
-                Text = isCrit ? $"{rounded}!" : rounded.ToString(),
+                Velocity = new Vector3(UnityEngine.Random.Range(-0.6f, 0.6f), (isCrit || isHighGround) ? 2.45f : 1.75f, UnityEngine.Random.Range(-0.6f, 0.6f)),
+                Text = label,
                 IsCrit = isCrit,
+                IsHighGround = isHighGround,
                 Age = 0f,
-                Duration = isCrit ? 0.78f : 0.55f
+                Duration = (isCrit || isHighGround) ? 0.78f : 0.55f
             };
         }
 
@@ -259,11 +269,11 @@ namespace LetThemEat.UI
             {
                 if (_subscribedHorde != null)
                 {
-                    _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
+                    _subscribedHorde.OnDamageDealtTagged -= HandleDamageDealtTagged;
                     _subscribedHorde.OnStageBossSpawned -= ShowBossIntroStrip;
                 }
                 _subscribedHorde = _gm.Horde;
-                _subscribedHorde.OnDamageDealt += HandleDamageDealt;
+                _subscribedHorde.OnDamageDealtTagged += HandleDamageDealtTagged;
                 _subscribedHorde.OnStageBossSpawned += ShowBossIntroStrip;
             }
 
@@ -440,20 +450,6 @@ namespace LetThemEat.UI
             if (_allDoorsBannerTimer > 0f)
             {
                 _allDoorsBannerTimer = Mathf.Max(0f, _allDoorsBannerTimer - Time.unscaledDeltaTime);
-            }
-        }
-
-        private void OnDestroy()
-        {
-            if (_subscribedHorde != null)
-            {
-                _subscribedHorde.OnDamageDealt -= HandleDamageDealt;
-                _subscribedHorde = null;
-            }
-            if (_whiteTex != null)
-            {
-                Destroy(_whiteTex);
-                _whiteTex = null;
             }
         }
 
@@ -1061,9 +1057,16 @@ namespace LetThemEat.UI
                 float infoW = Mathf.Max(80f, r.xMax - infoX - 8f);
                 DrawInkLabel(new Rect(infoX, r.y + 19f, infoW, 20f), sf.displayName.ToUpper(), _badgeStyle, ColInk);
 
-                Rect tierR = new Rect(infoX + (infoW - 72f) * 0.5f, r.y + 41f, 72f, 18f);
-                DrawTiltedStamp(tierR, -1.5f, lv > 0 ? sf.accentColor : ColSocket,
-                    MetaProgression.GetStorefrontTierLabel(lv), _microBadgeStyle, lv > 0 ? ColInk : ColCream, 2f, 2f);
+                float badgeW = Mathf.Min(infoW, 102f);
+                Rect tierR = new Rect(infoX + (infoW - badgeW) * 0.5f, r.y + 41f, badgeW, 18f);
+                Color tierBg = lv == 0 ? ColSocket
+                    : (lv == 1 ? sf.accentColor
+                    : (lv == 2 ? ColCyan
+                    : (lv == 3 ? ColOrange
+                    : (lv == 4 ? new Color(1.00f, 0.78f, 0.22f) : ColGold))));
+                Color tierTxtCol = lv == 0 ? ColCream : ColInk;
+                DrawTiltedStamp(tierR, -1.5f, tierBg,
+                    MetaProgression.GetStorefrontTierLabel(lv), _microBadgeStyle, tierTxtCol, 2f, 2f);
 
                 // 5-pip deluxe comic star meter!
                 float starSz = Mathf.Min(20f, (r.width - 42f) / 5f);
@@ -1088,8 +1091,8 @@ namespace LetThemEat.UI
                 Rect btnR = new Rect(r.x + 12f, r.yMax - 38f, r.width - 24f, 28f);
                 if (maxed)
                 {
-                    DrawChunkyBox(btnR, ColGreen, 3f, 2f);
-                    DrawInkLabel(btnR, "FLAGSHIP MAXED!", _microBadgeStyle, ColInk);
+                    DrawChunkyBox(btnR, ColGold, 3f, 2f);
+                    DrawInkLabel(btnR, "\u2605 DELUXE MAXED! \u2605", _microBadgeStyle, ColInk);
                 }
                 else
                 {
@@ -1358,11 +1361,12 @@ namespace LetThemEat.UI
                 "\u2605  ALL-TIME BEST SHIFT  \u2605", _microBadgeStyle, ColInk);
 
             float statY = bannerR.y + 22f;
-            float statW = (bannerR.width - 20f) / 4f;
+            float statW = (bannerR.width - 20f) / 5f;
             DrawInkLabel(new Rect(bannerR.x + 10f, statY, statW, 24f), $"BEST STAGE: {bestStageTxt}", _badgeStyle, ColInk);
             DrawInkLabel(new Rect(bannerR.x + 10f + statW, statY, statW, 24f), $"MOST KILLS: {best.BestKills}", _badgeStyle, ColRed);
-            DrawInkLabel(new Rect(bannerR.x + 10f + statW * 2f, statY, statW, 24f), $"LONGEST: {bestTimeTxt}", _badgeStyle, new Color(0.10f, 0.44f, 0.62f));
-            DrawInkLabel(new Rect(bannerR.x + 10f + statW * 3f, statY, statW, 24f), $"TOTAL RUNS: {Mathf.Max(meta.TotalRuns, history.Count)}", _badgeStyle, new Color(0.14f, 0.50f, 0.20f));
+            DrawInkLabel(new Rect(bannerR.x + 10f + statW * 2f, statY, statW, 24f), $"BEST COMBO: x{best.BestCombo}", _badgeStyle, ColOrange);
+            DrawInkLabel(new Rect(bannerR.x + 10f + statW * 3f, statY, statW, 24f), $"LONGEST: {bestTimeTxt}", _badgeStyle, new Color(0.10f, 0.44f, 0.62f));
+            DrawInkLabel(new Rect(bannerR.x + 10f + statW * 4f, statY, statW, 24f), $"TOTAL RUNS: {Mathf.Max(meta.TotalRuns, history.Count)}", _badgeStyle, new Color(0.14f, 0.50f, 0.20f));
 
             Rect listViewR = new Rect(corkInner.x + 10f, bannerR.yMax + 10f, corkInner.width - 20f, corkInner.yMax - bannerR.yMax - 18f);
 
@@ -1442,7 +1446,8 @@ namespace LetThemEat.UI
 
                 int rm = Mathf.FloorToInt(run.TimeSec / 60f);
                 int rs = Mathf.FloorToInt(run.TimeSec % 60f);
-                string statsLine = $"STAGE {Mathf.Clamp(run.StageReached, 1, 4)}/4  \u2022  {rm:00}:{rs:00}  \u2022  \u2620 {run.Kills}  \u2022  ${run.MallBucksEarned}";
+                string comboPart = run.MaxCombo > 0 ? $"  \u2022  x{run.MaxCombo}" : "";
+                string statsLine = $"STAGE {Mathf.Clamp(run.StageReached, 1, 4)}/4  \u2022  {rm:00}:{rs:00}  \u2022  \u2620 {run.Kills}{comboPart}  \u2022  ${run.MallBucksEarned}";
                 DrawInkLabel(new Rect(infoX, cardR.y + 60f, infoW, 22f), statsLine, _badgeStyle, ColInk);
 
                 // Right side: Final Equipped Loadout Icon Strip (2W + 4I w/ HackJob golden rim!)
@@ -1831,6 +1836,7 @@ namespace LetThemEat.UI
                 s.FoodMealsRemaining <= 0 ? Color.white : ColInk);
 
             // Spec 031: Compact gold Flash-Sale countdown pill tucked neatly under minimap edge when active!
+            float rightEdgeNextY = mealsRect.yMax + 6f;
             if (_gm.MallEvents != null && _gm.MallEvents.HasActiveFlashSale)
             {
                 float fsPulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 6.5f);
@@ -1839,10 +1845,14 @@ namespace LetThemEat.UI
                 Color fsFill = urgent
                     ? Color.Lerp(ColOrange, ColRed, fsPulse)
                     : Color.Lerp(ColGold, new Color(1.00f, 0.90f, 0.36f), fsPulse * 0.45f);
-                Rect fsRect = new Rect(mapRect.x, mealsRect.yMax + 6f, mapSize, 24f);
+                Rect fsRect = new Rect(mapRect.x, rightEdgeNextY, mapSize, 24f);
                 DrawChunkyBox(fsRect, fsFill, 3f, 3f, 0.98f, false);
                 DrawInkLabel(fsRect, $"FLASH SALE \u00B7 {fsSec}S", _microBadgeStyle, urgent ? Color.white : ColInk);
+                rightEdgeNextY = fsRect.yMax + 6f;
             }
+
+            // Wave J (Spec 035 / T-038): Tilted hand-inked Arcade Kill-Combo sticker (strictly hidden when ComboCount < 5!)
+            DrawComboSticker(s, mapRect.x, rightEdgeNextY + 2f, mapSize);
 
             // --- TOP-CENTER (Contextual ONLY): Boss HP Bar (Skull/Crown + Crimson Halftone + Ghost Bar), Active Shutter Bar, PA Banner, Brief Toast ---
             float centerTopY = 16f;
@@ -2400,6 +2410,82 @@ namespace LetThemEat.UI
                 "ALL 4 DOORS OPEN \u2014 MAX HORDE!", _megaSubStyle, ColCream, ColInk, 2, alpha);
         }
 
+        /// <summary>
+        /// Wave J (Spec 035 / T-038): Compact tilted hand-inked Arcade Kill-Combo sticker tucked cleanly
+        /// under the minimap & Flash-Sale pill. Strictly hidden when ComboCount < 5; zero banned copy!
+        /// </summary>
+        private void DrawComboSticker(RunStats s, float rightX, float topY, float width)
+        {
+            if (s == null || s.ComboCount < RunStats.ComboVisibleMinCount) return;
+
+            int count = s.ComboCount;
+            string text = RunStats.FormatComboStickerText(count);
+            if (string.IsNullOrEmpty(text)) return;
+
+            float pulse = 0.5f + 0.5f * Mathf.Sin(Time.unscaledTime * 7.5f);
+            Color fillCol;
+            Color txtCol = ColInk;
+            if (count >= 70)
+            {
+                fillCol = Color.Lerp(ColGold, ColCyan, pulse);
+            }
+            else if (count >= 35)
+            {
+                fillCol = new Color(0.95f, 0.22f, 0.64f); // Hot Magenta
+                txtCol = Color.white;
+            }
+            else if (count >= 15)
+            {
+                fillCol = ColOrange; // Tangerine Orange
+            }
+            else
+            {
+                fillCol = ColGold; // Warm Gold
+            }
+
+            float stickerW = Mathf.Max(width, count >= 70 ? 186f : 156f);
+            float stickerX = (rightX + width) - stickerW;
+            const float stickerH = 38f;
+            Rect r = new Rect(stickerX, topY, stickerW, stickerH);
+
+            float popFrac = _gm != null ? Mathf.Clamp01(_gm.ComboPopTimer / 0.24f) : 0f;
+            float popScale = 1f + Mathf.Sin(popFrac * Mathf.PI) * 0.14f;
+
+            Matrix4x4 prevMat = GUI.matrix;
+            GUIUtility.RotateAroundPivot(-2.4f, r.center);
+            GUIUtility.ScaleAroundPivot(new Vector2(popScale, popScale), r.center);
+
+            DrawChunkyBox(r, fillCol, 3f, 4f, 0.98f, false);
+            DrawHalftoneStrip(new Rect(r.x + 3f, r.y + 3f, r.width - 6f, 8f), Color.white, 0.20f);
+            Rect labelR = new Rect(r.x + 4f, r.y + 3f, r.width - 8f, r.height - 13f);
+            if (txtCol == Color.white)
+            {
+                DrawOutlinedLabel(labelR, text, _badgeStyle, Color.white, ColInk, 2);
+            }
+            else
+            {
+                DrawInkLabel(labelR, text, _badgeStyle, ColInk);
+            }
+
+            // Razor-thin comic decay bar along bottom edge of sticker
+            float decayFrac = Mathf.Clamp01(s.ComboTimer / RunStats.ComboDecayDuration);
+            Rect trackR = new Rect(r.x + 6f, r.yMax - 9f, r.width - 12f, 5f);
+            DrawRect(trackR, ColInk);
+            if (decayFrac > 0.01f)
+            {
+                Color barCol = decayFrac < 0.28f ? ColRed : (count >= 35 ? ColGold : ColCream);
+                DrawRect(new Rect(trackR.x + 1f, trackR.y + 1f, (trackR.width - 2f) * decayFrac, trackR.height - 2f), barCol);
+            }
+            GUI.matrix = prevMat;
+
+            // Brief comic Mall Bucks milestone pop badge directly below sticker
+            if (_gm != null && _gm.ComboMilestoneTimer > 0f && !string.IsNullOrEmpty(_gm.ComboMilestoneText))
+            {
+                Rect mRect = new Rect(stickerX + 8f, r.yMax + 5f, stickerW - 16f, 22f);
+                DrawTiltedStamp(mRect, 1.8f, ColBucks, _gm.ComboMilestoneText, _microBadgeStyle, ColInk, 2f, 2f);
+            }
+        }
+
         private void DrawFloatingDamagePopups()
         {
             if (_gm != null && _gm.Meta != null && !_gm.Meta.ShowDamageNumbers) return;
@@ -2419,10 +2505,14 @@ namespace LetThemEat.UI
 
                 float u = Mathf.Clamp01(p.Age / Mathf.Max(0.05f, p.Duration));
                 float alpha = u < 0.65f ? 1f : Mathf.Clamp01(1f - (u - 0.65f) / 0.35f);
-                Rect r = new Rect(gx - 42f, gy - 16f, 84f, 32f);
+                Rect r = new Rect(gx - 48f, gy - 16f, 96f, 32f);
                 if (p.IsCrit)
                 {
                     DrawOutlinedLabel(r, p.Text, _critPopupStyle, ColGold, ColInk, 2, alpha);
+                }
+                else if (p.IsHighGround)
+                {
+                    DrawOutlinedLabel(r, p.Text, _dmgPopupStyle, ColGold, ColInk, 2, alpha);
                 }
                 else
                 {
@@ -3356,14 +3446,16 @@ namespace LetThemEat.UI
                 curY += 30f;
             }
 
-            // Compact 4 chunky stat tiles (Time, Kills, Level, HackJobs)
-            float tileGap = 10f;
-            float tileW = (innerW - tileGap * 3f) * 0.25f;
+            // Compact 5 chunky stat tiles (Time, Kills, Max Combo, Level, HackJobs)
+            int maxCombo = s != null ? s.MaxCombo : 0;
+            float tileGap = 8f;
+            float tileW = (innerW - tileGap * 4f) * 0.20f;
             float tileH = 74f;
             DrawStatTile(new Rect(bx + pad, curY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
             DrawStatTile(new Rect(bx + pad + (tileW + tileGap), curY, tileW, tileH), "KILLS", $"{kills}", ColRed);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, curY, tileW, tileH), "LEVEL", $"LV {level}", ColGreen);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, curY, tileW, tileH), "HACKJOBS", $"{hjCount}", ColOrange);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, curY, tileW, tileH), "MAX COMBO", $"x{maxCombo}", ColGold);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, curY, tileW, tileH), "LEVEL", $"LV {level}", ColGreen);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 4f, curY, tileW, tileH), "HACKJOBS", $"{hjCount}", ColOrange);
             curY += tileH + 10f;
 
             // Animated Mall Bucks Count-Up Roll-Up Ledger
@@ -3403,6 +3495,7 @@ namespace LetThemEat.UI
             int mins = Mathf.FloorToInt(totalTime / 60f);
             int secs = Mathf.FloorToInt(totalTime % 60f);
             int kills = s != null ? s.Kills : 0;
+            int maxCombo = s != null ? s.MaxCombo : 0;
             int hjCount = s != null ? s.HackJobsForged : 0;
             int shiftTier = _gm.Meta != null ? _gm.Meta.SelectedShiftTier : 1;
             bool isDaily = s != null && s.IsDailyShift;
@@ -3443,14 +3536,15 @@ namespace LetThemEat.UI
                 curY += 28f;
             }
 
-            // 4 chunky stat tiles (Total Time, Kills, Stages, HackJobs)
-            float tileGap = 10f;
-            float tileW = (innerW - tileGap * 3f) * 0.25f;
+            // 5 chunky stat tiles (Total Time, Kills, Max Combo, Stages, HackJobs)
+            float tileGap = 8f;
+            float tileW = (innerW - tileGap * 4f) * 0.20f;
             float tileH = 74f;
             DrawStatTile(new Rect(bx + pad, curY, tileW, tileH), "TIME", $"{mins:00}:{secs:00}", ColCyan);
             DrawStatTile(new Rect(bx + pad + (tileW + tileGap), curY, tileW, tileH), "KILLS", $"{kills}", ColRed);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, curY, tileW, tileH), "STAGES", "4/4", ColGreen);
-            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, curY, tileW, tileH), "HACKJOBS", $"{hjCount}", ColOrange);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 2f, curY, tileW, tileH), "MAX COMBO", $"x{maxCombo}", ColGold);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 3f, curY, tileW, tileH), "STAGES", "4/4", ColGreen);
+            DrawStatTile(new Rect(bx + pad + (tileW + tileGap) * 4f, curY, tileW, tileH), "HACKJOBS", $"{hjCount}", ColOrange);
             curY += tileH + 10f;
 
             // Animated Mall Bucks Count-Up Roll-Up Ledger
@@ -3487,7 +3581,7 @@ namespace LetThemEat.UI
             float rawT = Mathf.Clamp01(_runSummaryTimer / 1.35f);
             float ease = 1f - Mathf.Pow(1f - rawT, 3f);
 
-            int showKills = Mathf.RoundToInt(bd.KillsBucks * ease);
+            int showKills = Mathf.RoundToInt((bd.KillsBucks + bd.ComboBucks) * ease);
             int showBoss = Mathf.RoundToInt((bd.BossBountiesBucks + bd.StageBonusBucks) * ease);
             int showDoors = Mathf.RoundToInt(bd.BreachedDoorsBucks * ease);
             int showChal = Mathf.RoundToInt(bd.ChallengesBucks * ease);
@@ -3504,14 +3598,16 @@ namespace LetThemEat.UI
             DrawInkLabel(new Rect(r.x + 10f, r.y + 5f, r.width - 20f, 20f),
                 $"MALL BUCKS PAYOUT BREAKDOWN  \u2022  {multNote}", _microBadgeStyle, ColInk);
 
-            // Left side: 4 crisp breakdown rows (Kills, Boss Bounties, Breached Doors, Challenges)
+            // Left side: 4 crisp breakdown rows (Kills & Combos, Boss Bounties, Breached Doors, Challenges)
             float leftX = r.x + 12f;
             float leftW = r.width * 0.60f;
             float rowY = r.y + 32f;
             const float rowH = 21f;
 
-            DrawBucksRow(new Rect(leftX, rowY, leftW, rowH),
-                $"KILLS BONUS ({(s != null ? s.Kills : 0)})", $"+${showKills}", ColCream);
+            string killsRowLbl = bd.ComboBucks > 0
+                ? $"KILLS ({(s != null ? s.Kills : 0)}) + COMBO (+${bd.ComboBucks})"
+                : $"KILLS BONUS ({(s != null ? s.Kills : 0)})";
+            DrawBucksRow(new Rect(leftX, rowY, leftW, rowH), killsRowLbl, $"+${showKills}", ColCream);
             DrawBucksRow(new Rect(leftX, rowY + rowH, leftW, rowH),
                 isVictory ? $"BOSSES & STAGE CLEAR ({bd.BossKillsCount})" : $"BOSS BOUNTIES ({bd.BossKillsCount})",
                 $"+${showBoss}", ColGold);

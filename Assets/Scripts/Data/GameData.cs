@@ -1102,6 +1102,7 @@ namespace LetThemEat.Data
         public int BreachedDoorsBucks;
         public int StageBonusBucks;
         public int ChallengesBucks;
+        public int ComboBucks;
         public int ShiftTier;
         public float ShiftTierMultiplier;
         public float SecurityDeskMultiplier;
@@ -1134,6 +1135,7 @@ namespace LetThemEat.Data
         public int StageReached = 1;
         public float TimeSec;
         public int Kills;
+        public int MaxCombo;
         public int MallBucksEarned;
         public string Mode = "SOLO";
         public int ShiftTier = 1;
@@ -1147,6 +1149,7 @@ namespace LetThemEat.Data
     {
         public int BestStage;
         public int BestKills;
+        public int BestCombo;
         public float BestTimeSec;
         public int BestBucks;
     }
@@ -1318,6 +1321,25 @@ namespace LetThemEat.Data
         public int ActiveBossStageIndex;
         public bool BossIntroVisible;
         public int HackJobVfxCatalog;
+    }
+
+    /// <summary>
+    /// Spec 035 / Wave J (T-038) debug parity struct for Arcade Kill-Combo,
+    /// 9-Weapon Audio/Recoil Polish, 2F High-Ground Bonus (+15%), and 5-Tier Evolving Storefront Diorama.
+    /// </summary>
+    public struct ComboAndFeelDebugState
+    {
+        public int ComboCount;
+        public int MaxCombo;
+        public string ComboTier;
+        public float ComboTimer;
+        public int ComboBucksEarned;
+        public int HighGroundBonusPct;
+        public int WeaponAudioProfiles;
+        public Dictionary<string, int> DioramaLevels;
+        public int DioramaUpgradedBays;
+        public int DioramaDeluxeBays;
+        public int BestCombo;
     }
 
     /// <summary>

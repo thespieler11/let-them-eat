@@ -353,6 +353,7 @@ namespace LetThemEat.Core
                 {
                     BestStage = Mathf.Max(0, payload.bestRun.BestStage),
                     BestKills = Mathf.Max(0, payload.bestRun.BestKills),
+                    BestCombo = Mathf.Max(0, payload.bestRun.BestCombo),
                     BestTimeSec = Mathf.Max(0f, payload.bestRun.BestTimeSec),
                     BestBucks = Mathf.Max(0, payload.bestRun.BestBucks)
                 };
@@ -591,9 +592,21 @@ namespace LetThemEat.Core
             var b = BestRun;
             if (entry.StageReached > b.BestStage) b.BestStage = entry.StageReached;
             if (entry.Kills > b.BestKills) b.BestKills = entry.Kills;
+            if (entry.MaxCombo > b.BestCombo) b.BestCombo = entry.MaxCombo;
             if (entry.TimeSec > b.BestTimeSec) b.BestTimeSec = entry.TimeSec;
             if (entry.MallBucksEarned > b.BestBucks) b.BestBucks = entry.MallBucksEarned;
             BestRun = b;
+        }
+
+        public bool RecordBestCombo(int combo, bool persist = false)
+        {
+            if (combo <= BestRun.BestCombo) return false;
+            var b = BestRun;
+            b.BestCombo = combo;
+            BestRun = b;
+            if (persist) Save();
+            OnChanged?.Invoke();
+            return true;
         }
 
         private void MergeBestRunFromHistory()
@@ -770,12 +783,35 @@ namespace LetThemEat.Core
         {
             switch (Mathf.Clamp(level, 0, MaxStorefrontLevel))
             {
-                case 0: return "BOARDED";
-                case 1: return "CLEANED";
-                case 2: return "NEON";
-                case 3: return "POLISHED";
-                case 4: return "DELUXE";
-                default: return "FLAGSHIP";
+                case 0: return "SHUTTERED";
+                case 1: return "OPEN";
+                case 2: return "POPULAR";
+                case 3: return "BOUTIQUE";
+                case 4: return "FLAGSHIP";
+                default: return "\u2605 DELUXE \u2605";
+            }
+        }
+
+        public void SetStorefrontLevelsForDebug(int[] levels, bool persist = false)
+        {
+            if (levels == null) return;
+            int n = Mathf.Min(StorefrontCount, levels.Length);
+            for (int i = 0; i < n; i++)
+            {
+                _storefrontLevels[i] = Mathf.Clamp(levels[i], 0, MaxStorefrontLevel);
+            }
+            if (persist) Save();
+            OnChanged?.Invoke();
+        }
+
+        public void GetDioramaCounts(out int upgradedBays, out int deluxeBays)
+        {
+            upgradedBays = 0;
+            deluxeBays = 0;
+            for (int i = 0; i < StorefrontCount; i++)
+            {
+                if (_storefrontLevels[i] >= 1) upgradedBays++;
+                if (_storefrontLevels[i] >= MaxStorefrontLevel) deluxeBays++;
             }
         }
 

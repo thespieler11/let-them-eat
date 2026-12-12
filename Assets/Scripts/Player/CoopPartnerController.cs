@@ -55,6 +55,11 @@ namespace LetThemEat.Player
         private readonly float[] _armRecoilOffsets = new float[ArmCount];
         private readonly float[] _armRecoilPitch = new float[ArmCount];
         private readonly float[] _armRecoilYaw = new float[ArmCount];
+        private readonly float[] _armRecoilTimer = new float[ArmCount];
+        private readonly float[] _armRecoilDuration = new float[ArmCount];
+        private readonly float[] _armRecoilStrength = new float[ArmCount];
+        private readonly bool[] _armIsMeleePunch = new bool[ArmCount];
+        private readonly int[] _armPunchComboStep = new int[ArmCount];
         private readonly int[] _armAltShotParity = new int[ArmCount];
         private readonly Transform[] _armLiveAccents = new Transform[ArmCount];
         private readonly Vector3?[] _armAimOverrides = new Vector3?[ArmCount];
@@ -158,6 +163,11 @@ namespace LetThemEat.Player
                 _armRecoilOffsets[i] = 0f;
                 _armRecoilPitch[i] = 0f;
                 _armRecoilYaw[i] = 0f;
+                _armRecoilTimer[i] = 0f;
+                _armRecoilDuration[i] = 0.18f;
+                _armRecoilStrength[i] = 1f;
+                _armIsMeleePunch[i] = false;
+                _armPunchComboStep[i] = 0;
                 _armAimOverrides[i] = null;
             }
 
@@ -345,13 +355,66 @@ namespace LetThemEat.Player
 
         public void TriggerArmMuzzleFlash(int armIndex, Color flashColor)
         {
-            if (armIndex < 0 || armIndex >= ArmCount) return;
-            _armRecoilOffsets[armIndex] = Mathf.Min(0.26f, _armRecoilOffsets[armIndex] + 0.17f);
-            _armRecoilPitch[armIndex] = Mathf.Min(22f, _armRecoilPitch[armIndex] + 14f);
-            _armAltShotParity[armIndex] = 1 - _armAltShotParity[armIndex];
-            _armRecoilYaw[armIndex] = (_armAltShotParity[armIndex] == 0 ? 1f : -1f) * 4.5f;
+            TriggerArmMuzzleFlash(armIndex, flashColor, WeaponId.Pistol, isHackJob: false, comboStep: 0);
+        }
 
-            HostPlayer?.TriggerCombatFlashLight(GetArmBarrelWorldPosition(armIndex), flashColor, intensity: 4.0f, range: 10.5f, duration: 0.08f);
+        public void TriggerArmMuzzleFlash(int armIndex, Color flashColor, WeaponId weaponId, bool isHackJob = false, int comboStep = 0)
+        {
+            if (armIndex < 0 || armIndex >= ArmCount) return;
+
+            bool isKnuckles = (weaponId == WeaponId.BrassKnuckles);
+            _armAltShotParity[armIndex] = 1 - _armAltShotParity[armIndex];
+            _armIsMeleePunch[armIndex] = isKnuckles;
+            _armPunchComboStep[armIndex] = comboStep;
+
+            if (isKnuckles)
+            {
+                bool isUppercut = (comboStep == 2);
+                _armRecoilTimer[armIndex] = 1f;
+                _armRecoilDuration[armIndex] = isUppercut ? 0.24f : 0.17f;
+                _armRecoilStrength[armIndex] = isUppercut ? 1.35f : 1.0f;
+                _armRecoilOffsets[armIndex] = isUppercut ? -0.46f : -0.36f;
+                _armRecoilPitch[armIndex] = isUppercut ? 34f : 10f;
+                _armRecoilYaw[armIndex] = (_armAltShotParity[armIndex] == 0 ? 1f : -1f) * (isUppercut ? 18f : 26f);
+
+                if (armIndex == PlayerController.ArmRightMain && Stats != null && Stats.Weapons.Count <= 1 && _armAltShotParity[armIndex] == 1)
+                {
+                    _armIsMeleePunch[PlayerController.ArmLeftMain] = true;
+                    _armPunchComboStep[PlayerController.ArmLeftMain] = comboStep;
+                    _armRecoilTimer[PlayerController.ArmLeftMain] = 1f;
+                    _armRecoilDuration[PlayerController.ArmLeftMain] = isUppercut ? 0.24f : 0.17f;
+                    _armRecoilStrength[PlayerController.ArmLeftMain] = isUppercut ? 1.35f : 1.0f;
+                    _armRecoilOffsets[PlayerController.ArmLeftMain] = isUppercut ? -0.46f : -0.36f;
+                    _armRecoilPitch[PlayerController.ArmLeftMain] = isUppercut ? 34f : 10f;
+                    _armRecoilYaw[PlayerController.ArmLeftMain] = -24f;
+                }
+            }
+            else
+            {
+                float strength;
+                float dur;
+                switch (weaponId)
+                {
+                    case WeaponId.Shotgun:         strength = 1.38f; dur = 0.22f; break;
+                    case WeaponId.Sniper:          strength = 1.48f; dur = 0.25f; break;
+                    case WeaponId.GrenadeLauncher: strength = 1.32f; dur = 0.24f; break;
+                    case WeaponId.AR:              strength = 0.92f; dur = 0.14f; break;
+                    case WeaponId.SMG:             strength = 0.64f; dur = 0.10f; break;
+                    case WeaponId.FlameThrower:    strength = 0.45f; dur = 0.12f; break;
+                    case WeaponId.ChastityBelt:    strength = 0.58f; dur = 0.18f; break;
+                    default:                       strength = 0.95f; dur = 0.15f; break;
+                }
+                if (isHackJob) strength *= 1.15f;
+
+                _armRecoilTimer[armIndex] = 1f;
+                _armRecoilDuration[armIndex] = dur;
+                _armRecoilStrength[armIndex] = strength;
+                _armRecoilOffsets[armIndex] = Mathf.Min(0.32f, 0.18f * strength);
+                _armRecoilPitch[armIndex] = Mathf.Min(28f, 15f * strength);
+                _armRecoilYaw[armIndex] = (_armAltShotParity[armIndex] == 0 ? 1f : -1f) * (4.2f * strength);
+            }
+
+            HostPlayer?.TriggerCombatFlashLight(GetArmBarrelWorldPosition(armIndex), flashColor, intensity: isKnuckles ? 2.8f : 4.0f, range: 10.5f, duration: 0.08f);
 
             var mf = _muzzleFlashes[armIndex];
             if (mf == null) return;
@@ -845,9 +908,28 @@ namespace LetThemEat.Player
                 var pivot = _armPivots[a];
                 if (pivot == null) continue;
 
-                _armRecoilOffsets[a] = _armRecoilOffsets[a] > 0.0005f ? Mathf.MoveTowards(_armRecoilOffsets[a], 0f, dt * 1.55f) : 0f;
-                _armRecoilPitch[a] = _armRecoilPitch[a] > 0.01f ? Mathf.MoveTowards(_armRecoilPitch[a], 0f, dt * 135f) : 0f;
-                _armRecoilYaw[a] = Mathf.Abs(_armRecoilYaw[a]) > 0.01f ? Mathf.MoveTowards(_armRecoilYaw[a], 0f, dt * 60f) : 0f;
+                float recoilSpring = 0f;
+                if (_armRecoilTimer[a] > 0f)
+                {
+                    float dur = Mathf.Max(0.06f, _armRecoilDuration[a]);
+                    _armRecoilTimer[a] = Mathf.Max(0f, _armRecoilTimer[a] - dt / dur);
+                    float u = _armRecoilTimer[a];
+                    recoilSpring = _armIsMeleePunch[a]
+                        ? Mathf.Sin(u * Mathf.PI)
+                        : (u * u * (1f + 0.14f * Mathf.Sin((1f - u) * Mathf.PI * 2f)));
+                }
+                else
+                {
+                    _armRecoilOffsets[a] = 0f;
+                    _armRecoilPitch[a] = 0f;
+                    _armRecoilYaw[a] = 0f;
+                    _armIsMeleePunch[a] = false;
+                }
+
+                float activeZOffset = _armRecoilOffsets[a] * recoilSpring;
+                float activePitch = _armRecoilPitch[a] * recoilSpring;
+                float activeYaw = _armRecoilYaw[a] * recoilSpring;
+                float activeYLift = (_armIsMeleePunch[a] && _armPunchComboStep[a] == 2) ? (0.28f * recoilSpring) : 0f;
 
                 if (_armLiveAccents[a] != null)
                 {
@@ -857,7 +939,7 @@ namespace LetThemEat.Player
 
                 bool isFreeEmptyLeftArm = (a == PlayerController.ArmLeftMain && Stats != null && Stats.Weapons.Count <= 1);
                 Quaternion desiredLocal;
-                if (isFreeEmptyLeftArm)
+                if (isFreeEmptyLeftArm && !(_armIsMeleePunch[a] && _armRecoilTimer[a] > 0.01f))
                 {
                     float swingX = IsSliding ? -34f : (!IsGrounded ? -24f : idleArmSwing);
                     desiredLocal = Quaternion.Euler(swingX, 0f, 6f);
@@ -877,12 +959,13 @@ namespace LetThemEat.Player
                     }
                     float bobPitch = Mathf.Sin(_animStridePhase * 2f + a * 0.8f) * 3.5f * runFrac;
                     float swayRoll = Mathf.Sin(_animIdlePhase * 1.9f + a) * 2.2f;
-                    desiredLocal = Quaternion.Euler(-_armRecoilPitch[a] + bobPitch, relYaw + _armRecoilYaw[a], swayRoll);
+                    float punchPitch = isFreeEmptyLeftArm ? (-76f * recoilSpring - activePitch) : (-activePitch + bobPitch);
+                    desiredLocal = Quaternion.Euler(punchPitch, relYaw + activeYaw, swayRoll);
                 }
 
-                pivot.localRotation = Quaternion.Slerp(pivot.localRotation, desiredLocal, Mathf.Clamp01(24f * dt));
+                pivot.localRotation = Quaternion.Slerp(pivot.localRotation, desiredLocal, Mathf.Clamp01(28f * dt));
                 Vector3 basePos = _armBaseLocalPos[a];
-                pivot.localPosition = new Vector3(basePos.x, basePos.y, basePos.z - _armRecoilOffsets[a]);
+                pivot.localPosition = new Vector3(basePos.x, basePos.y + activeYLift, basePos.z - activeZOffset);
             }
 
             if (_visualRoot != null)

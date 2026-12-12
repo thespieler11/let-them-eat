@@ -88,7 +88,8 @@ namespace LetThemEat.Editor
                 RunCheck("07. Dynamic PA Flash-Sale Non-Food-Court Invariant", VerifyFlashSaleNonFoodCourt),
                 RunCheck("08. Steam Accessibility Settings Persistence Round-Trip", VerifySteamAccessibilityRoundTrip),
                 RunCheck("09. Clean UI Copy Scan (Strict 4/4 Breach-Only Trigger)", VerifyCleanUiCopyScan),
-                RunCheck("10. URP Shader UnityPerMaterial CBUFFER Parity (ForwardLit == ShadowCaster)", VerifyUrpShaderCbufferParity)
+                RunCheck("10. URP Shader UnityPerMaterial CBUFFER Parity (ForwardLit == ShadowCaster)", VerifyUrpShaderCbufferParity),
+                RunCheck("11. Wave J Combo Milestones, Tiers, 2F High-Ground (+15%) & 9-Weapon Audio", VerifyWaveJComboFeelAndDiorama)
             };
         }
 
@@ -606,6 +607,95 @@ namespace LetThemEat.Editor
             }
             return string.Join("\n", normalized);
         }
+
+        // ---------------------------------------------------------------------
+        // CHECK 11: Wave J (Spec 035 / T-038) Kill-Combo Milestones, Tiers, 2F High-Ground & 9-Weapon Audio
+        // ---------------------------------------------------------------------
+        public static string VerifyWaveJComboFeelAndDiorama()
+        {
+            // 1. Combo decay timer & tier thresholds (strictly hidden < 5)
+            Require(Mathf.Approximately(RunStats.ComboDecayDuration, 3.8f),
+                $"Expected ComboDecayDuration == 3.8f, got {RunStats.ComboDecayDuration}.");
+            Require(RunStats.ComboVisibleMinCount == 5,
+                $"Expected ComboVisibleMinCount == 5, got {RunStats.ComboVisibleMinCount}.");
+
+            Require(RunStats.GetComboTierLabel(0) == "NONE" && RunStats.GetComboTierLabel(4) == "NONE",
+                "Combo counts < 5 must report tier NONE.");
+            Require(string.IsNullOrEmpty(RunStats.FormatComboStickerText(4)),
+                "Combo sticker text must be empty when ComboCount < 5.");
+            Require(RunStats.GetComboTierLabel(5) == "COMBO" && RunStats.FormatComboStickerText(14) == "x14",
+                "Combo 5..14 must use Warm Gold xN tier.");
+            Require(RunStats.GetComboTierLabel(15) == "HOT!" && RunStats.FormatComboStickerText(34) == "x34 \u00B7 HOT!",
+                "Combo 15..34 must use HOT! tier.");
+            Require(RunStats.GetComboTierLabel(35) == "SAVAGE!" && RunStats.FormatComboStickerText(69) == "x69 \u00B7 SAVAGE!",
+                "Combo 35..69 must use SAVAGE! tier.");
+            Require(RunStats.GetComboTierLabel(70) == "MALL LEGEND!" && RunStats.FormatComboStickerText(75) == "x75 \u00B7 MALL LEGEND!",
+                "Combo 70+ must use MALL LEGEND! tier.");
+
+            // 2. Balanced economic Mall Bucks milestones (25:+3, 50:+5, 100:+8, 150:+10, 200:+10, 250:+10)
+            Require(RunStats.GetComboMilestoneReward(25) == 3, "Milestone 25 must award +3 Mall Bucks.");
+            Require(RunStats.GetComboMilestoneReward(50) == 5, "Milestone 50 must award +5 Mall Bucks.");
+            Require(RunStats.GetComboMilestoneReward(75) == 0, "Non-milestone 75 must award 0 Mall Bucks.");
+            Require(RunStats.GetComboMilestoneReward(100) == 8, "Milestone 100 must award +8 Mall Bucks.");
+            Require(RunStats.GetComboMilestoneReward(150) == 10, "Milestone 150 must award +10 Mall Bucks.");
+            Require(RunStats.GetComboMilestoneReward(200) == 10, "Milestone 200 must award +10 Mall Bucks.");
+            Require(RunStats.GetComboMilestoneReward(250) == 10, "Milestone 250 (+50 cadence) must award +10 Mall Bucks.");
+
+            var stats = new RunStats();
+            int totalBucks = 0;
+            for (int k = 0; k < 200; k++)
+            {
+                totalBucks += stats.RegisterComboKill(out _);
+            }
+            Require(stats.ComboCount == 200 && stats.MaxCombo == 200,
+                $"Expected ComboCount/MaxCombo == 200 after 200 kills, got {stats.ComboCount}/{stats.MaxCombo}.");
+            Require(totalBucks == 36 && stats.ComboBucksEarned == 36,
+                $"Expected 200-kill combo streak to award 36 Mall Bucks (3+5+8+10+10), got {totalBucks}/{stats.ComboBucksEarned}.");
+            stats.TickCombo(4.0f);
+            Require(stats.ComboCount == 0 && stats.MaxCombo == 200,
+                $"Combo decay must reset ComboCount to 0 while preserving MaxCombo (got {stats.ComboCount}/{stats.MaxCombo}).");
+
+            // 3. +15% 2F High-Ground tactical bonus
+            Require(WeaponSystem.HighGroundBonusPct == 15 && Mathf.Approximately(WeaponSystem.HighGroundDamageBonusMult, 1.15f),
+                $"Expected +15% High-Ground bonus (1.15x), got {WeaponSystem.HighGroundBonusPct}% / {WeaponSystem.HighGroundDamageBonusMult}.");
+            float hgDmg = WeaponSystem.ApplyHighGroundBonus(100f, 14.5f, 0.0f, 14.5f, out bool isHg);
+            Require(isHg && Mathf.Approximately(hgDmg, 115f),
+                $"2F shooter vs 1F zombie must deal +15% High-Ground damage (got {hgDmg}, isHg={isHg}).");
+            float flatDmg = WeaponSystem.ApplyHighGroundBonus(100f, 14.5f, 14.5f, 14.5f, out bool isHgSameFloor);
+            Require(!isHgSameFloor && Mathf.Approximately(flatDmg, 100f),
+                $"Same-floor 2F vs 2F must NOT grant High-Ground bonus (got {flatDmg}, isHg={isHgSameFloor}).");
+            float lowDmg = WeaponSystem.ApplyHighGroundBonus(100f, 0.0f, 14.5f, 14.5f, out bool isHgLow);
+            Require(!isHgLow && Mathf.Approximately(lowDmg, 100f),
+                $"1F shooter vs 2F zombie must NOT grant High-Ground bonus (got {lowDmg}, isHg={isHgLow}).");
+
+            // 4. All 9 base weapons have distinct procedural audio profiles
+            var allWeapons = (WeaponId[])Enum.GetValues(typeof(WeaponId));
+            Require(allWeapons.Length == 9 && AudioSynth.WeaponAudioProfileCount == 9,
+                $"Expected 9 base weapon audio profiles, got enum={allWeapons.Length}, synth={AudioSynth.WeaponAudioProfileCount}.");
+            var seenProfiles = new HashSet<string>(StringComparer.Ordinal);
+            for (int i = 0; i < allWeapons.Length; i++)
+            {
+                string prof = AudioSynth.GetWeaponAudioProfileName(allWeapons[i]);
+                Require(!string.IsNullOrEmpty(prof) && prof != "generic_shot",
+                    $"Weapon {allWeapons[i]} missing bespoke audio profile (got \"{prof}\").");
+                Require(seenProfiles.Add(prof),
+                    $"Duplicate weapon audio profile \"{prof}\" on {allWeapons[i]}.");
+            }
+            string synthSrc = File.ReadAllText(Path.Combine(GetProjectRoot(), "Assets/Scripts/Core/AudioSynth.cs"));
+            Require(synthSrc.Contains("PlayWeaponShot(") && synthSrc.Contains("PlayComboMilestone("),
+                "AudioSynth.cs must implement PlayWeaponShot(WeaponId) and PlayComboMilestone().");
+
+            // 5. Evolving 5-Tier Control Room Storefront Diorama badges (Lv.0..Lv.5)
+            string[] expectedTiers = { "SHUTTERED", "OPEN", "POPULAR", "BOUTIQUE", "FLAGSHIP", "\u2605 DELUXE \u2605" };
+            for (int lv = 0; lv < expectedTiers.Length; lv++)
+            {
+                string actual = MetaProgression.GetStorefrontTierLabel(lv);
+                Require(string.Equals(actual, expectedTiers[lv], StringComparison.Ordinal),
+                    $"Storefront Lv.{lv} tier badge mismatch: expected \"{expectedTiers[lv]}\", got \"{actual}\".");
+            }
+
+            return "Wave J verified: 3.8s combo + 25/50/100/150/200+ milestones (+36$), 4 tiers, +15% 2F High-Ground, 9 distinct weapon audio profiles, Lv.0..Lv.5 Deluxe diorama tiers.";
+        }
     }
 
 #if UNITY_INCLUDE_TESTS
@@ -622,6 +712,7 @@ namespace LetThemEat.Editor
         [Test] public void Test08_SteamAccessibilityRoundTrip() => Assert.DoesNotThrow(() => BalanceSanitySuite.VerifySteamAccessibilityRoundTrip());
         [Test] public void Test09_CleanUiCopyScan() => Assert.DoesNotThrow(() => BalanceSanitySuite.VerifyCleanUiCopyScan());
         [Test] public void Test10_UrpShaderCbufferParity() => Assert.DoesNotThrow(() => BalanceSanitySuite.VerifyUrpShaderCbufferParity());
+        [Test] public void Test11_WaveJComboFeelAndDiorama() => Assert.DoesNotThrow(() => BalanceSanitySuite.VerifyWaveJComboFeelAndDiorama());
     }
 #endif
 }

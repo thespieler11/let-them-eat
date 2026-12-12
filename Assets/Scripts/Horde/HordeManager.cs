@@ -308,6 +308,7 @@ namespace LetThemEat.Horde
         public event Action<Vector3, int, bool> OnZombieKilled; // pos, xpValue, isBoss
         public event Action<Vector3, ZombieArchetype, int> OnEliteKilled; // pos, archetype, extraXpCoinDrops
         public event Action<Vector3, float, bool> OnDamageDealt; // hitPos, damage, isCrit
+        public event Action<Vector3, float, bool, bool> OnDamageDealtTagged; // hitPos, damage, isCrit, isHighGround
         public event Action<Vector3, string> OnBossCrateDropped;
         public event Action<int, string, string> OnStageBossSpawned; // stageIndex, bossName, tagline
         public event Action<Vector3, string, int> OnStageBossDefeated; // pos, bossName, stageIndex
@@ -3565,9 +3566,11 @@ namespace LetThemEat.Horde
             float baseDmg,
             float knockback,
             bool canProcItems = true,
-            ZombieDamageFlags damageFlags = ZombieDamageFlags.None)
+            ZombieDamageFlags damageFlags = ZombieDamageFlags.None,
+            float? highGroundShooterY = null)
         {
             float rSq = radius * radius;
+            float floor2Y = _mall != null ? _mall.Floor2Y : 14.5f;
             for (int i = 0; i < MaxZombies; i++)
             {
                 if (!Zombies[i].Alive) continue;
@@ -3575,8 +3578,12 @@ namespace LetThemEat.Horde
                 float dz = Zombies[i].Position.z - center.z;
                 if (dx * dx + dz * dz <= rSq)
                 {
+                    bool isHighGround = highGroundShooterY.HasValue &&
+                        highGroundShooterY.Value >= (floor2Y - 2.0f) &&
+                        Zombies[i].Position.y < (floor2Y - 4.0f);
+                    float effDmg = isHighGround ? baseDmg * 1.15f : baseDmg;
                     Vector3 kb = new Vector3(dx, 0f, dz).normalized * knockback;
-                    DamageZombie(i, baseDmg, kb, canProcItems, damageFlags, center);
+                    DamageZombie(i, effDmg, kb, canProcItems, damageFlags, center, isHighGround);
                 }
             }
         }
@@ -3587,7 +3594,8 @@ namespace LetThemEat.Horde
             Vector3 knockImpulse,
             bool canProcItems = true,
             ZombieDamageFlags damageFlags = ZombieDamageFlags.Bullet,
-            Vector3? impactOrigin = null)
+            Vector3? impactOrigin = null,
+            bool isHighGround = false)
         {
             if (idx < 0 || idx >= MaxZombies || !Zombies[idx].Alive) return false;
             ref var z = ref Zombies[idx];
@@ -3661,7 +3669,9 @@ namespace LetThemEat.Horde
             }
 
             // Directional juicy crimson blood droplet burst & directional floor splatter streak behind the zombie!
-            OnDamageDealt?.Invoke(hitOrigin + Vector3.up * 0.55f, dmg, isCrit);
+            Vector3 dmgPopupPos = hitOrigin + Vector3.up * 0.55f;
+            OnDamageDealt?.Invoke(dmgPopupPos, dmg, isCrit);
+            OnDamageDealtTagged?.Invoke(dmgPopupPos, dmg, isCrit, isHighGround);
             SpawnBloodBurst(hitOrigin, impactDir * Mathf.Max(5.5f, knockImpulse.magnitude), isCrit ? 9 : 5);
             if (UnityEngine.Random.value < 0.46f)
             {
