@@ -1694,6 +1694,35 @@ namespace LetThemEat.Core
             };
         }
 
+        // --- Spec 029 Combat Juice, Destructible Props, Muzzle Lighting & 4-Biome Music Debug / Parity Helpers ---
+        public JuiceDebugState DebugGetJuiceState()
+        {
+            string track = AudioSynth.Instance != null
+                ? AudioSynth.Instance.CurrentBiomeMusicTrackName
+                : (CurrentBiome != null && !string.IsNullOrEmpty(CurrentBiome.biomeKey) ? CurrentBiome.biomeKey : "CLASSIC_MALL");
+            return new JuiceDebugState
+            {
+                DestructiblePropCount = Mall != null ? Mall.DestructiblePropCount : 0,
+                ActiveFlyingAccessories = Horde != null ? Horde.ActiveFlyingAccessoriesCount : 0,
+                MuzzleLightActive = Player != null && Player.IsMuzzleLightActive,
+                BiomeMusicTrack = track,
+                BossTelegraphsActive = Horde != null ? Horde.ActiveBossTelegraphsCount : 0
+            };
+        }
+
+        public bool DebugTriggerVendingDispense()
+        {
+            if (Mall == null) return false;
+            Vector3 origin = Player != null ? Player.transform.position : Vector3.zero;
+            return Mall.DebugTriggerVendingDispense(origin);
+        }
+
+        public bool DebugTriggerBossTelegraph()
+        {
+            if (Horde == null) return false;
+            return Horde.DebugTriggerBossTelegraph();
+        }
+
         public SegwayDynamicsDebugState DebugGetSegwayDynamics()
         {
             if (Player != null)
@@ -1956,14 +1985,18 @@ namespace LetThemEat.Core
         private void UpdateDynamicSoundtrack(float udt)
         {
             if (AudioSynth.Instance == null) return;
+            MallBiomeType biome = Mall != null
+                ? Mall.BiomeType
+                : (CurrentBiome != null ? CurrentBiome.biomeType : MallBiomeType.ClassicMall);
+
             if (State == GameState.CharacterSelect || State == GameState.GameOver || State == GameState.Victory)
             {
-                AudioSynth.Instance.UpdateMusic(0f, inLobby: true, udt);
+                AudioSynth.Instance.UpdateMusic(0f, inLobby: true, udt, MallBiomeType.ClassicMall);
                 return;
             }
             if (State == GameState.Paused || State == GameState.Drafting)
             {
-                AudioSynth.Instance.UpdateMusic(0.15f, inLobby: false, udt);
+                AudioSynth.Instance.UpdateMusic(0.15f, inLobby: false, udt, biome);
                 return;
             }
 
@@ -1979,7 +2012,7 @@ namespace LetThemEat.Core
                 if (Horde.IsStageBossAlive) tension = Mathf.Max(tension, 0.94f);
                 if (Horde.IsOvertime || Horde.ActiveMastermindCount > 0) tension = 1.0f;
             }
-            AudioSynth.Instance.UpdateMusic(tension, inLobby: false, udt);
+            AudioSynth.Instance.UpdateMusic(tension, inLobby: false, udt, biome);
         }
 
         private void Update()
@@ -2168,7 +2201,11 @@ namespace LetThemEat.Core
 
             Horde.Tick(dt, interactConsumed);
             Weapons.Tick(dt);
-            Mall?.TickPhysicsProps(dt);
+            if (Mall != null)
+            {
+                if (Player != null) Mall.TickPhysicsProps(dt, Player.transform.position);
+                else Mall.TickPhysicsProps(dt);
+            }
             Loot.Tick(dt);
 
             // Track broken storefront display windows for Shift Checklist ("Window Shopper" 0/25)

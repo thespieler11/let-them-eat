@@ -268,16 +268,20 @@ namespace LetThemEat.Vehicles
                     _lowBatBeepTimer = 0f;
                 }
 
-                // Segway ramming launches Food Court physics tables, chairs & garbage cans tumbling!
+                // Segway ramming launches destructible mall props (cones, standees, tables, chairs, ferns, glass cases & sparking vending machines)!
                 if (_mall != null && _mall.PhysicsProps.Count > 0 && horizSpeed > 0.8f)
                 {
-                    _mall.ApplyPhysicsPropPushFromMover(
+                    int propHits = _mall.ApplyPhysicsPropPushFromMover(
                         seg.Position,
                         flatVel,
-                        Mathf.Max(0.95f, Config.rammingRadius),
-                        1.85f,
-                        1.55f,
+                        Mathf.Max(1.05f, Config.rammingRadius),
+                        1.95f,
+                        1.65f,
                         playAudio: true);
+                    if (propHits > 0 && horizSpeed >= Config.rammingMinSpeed * 0.70f)
+                    {
+                        _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.11f);
+                    }
                 }
 
                 // Segway ramming smashes player-breakable Storefront Glass Display Windows (Spec 022)!

@@ -648,7 +648,13 @@ namespace LetThemEat.Data
     {
         Table = 0,
         Chair = 1,
-        TrashCan = 2
+        TrashCan = 2,
+        WetFloorCone = 3,
+        CardboardStandee = 4,
+        SodaCan = 5,
+        GlassDisplayCase = 6,
+        PottedFern = 7,
+        VendingMachine = 8
     }
 
     public struct RotundaDebugInfo
@@ -970,6 +976,15 @@ namespace LetThemEat.Data
         public bool StageTitleCards;
         public bool RunSummaryLoadout;
         public int IconCount;
+    }
+
+    public struct JuiceDebugState
+    {
+        public int DestructiblePropCount;
+        public int ActiveFlyingAccessories;
+        public bool MuzzleLightActive;
+        public string BiomeMusicTrack;
+        public int BossTelegraphsActive;
     }
 
     [Serializable]

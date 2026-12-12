@@ -128,6 +128,14 @@ namespace LetThemEat.Player
         private int _lastRigSignature = int.MinValue;
         private Camera _cam;
 
+        // Wave D Dynamic Transient Muzzle & Explosion Point Light (Spec 029)
+        public Light MuzzleFlashLight { get; private set; }
+        public bool IsMuzzleLightActive => MuzzleFlashLight != null && MuzzleFlashLight.enabled && _muzzleLightTimer > 0f;
+        private float _muzzleLightTimer;
+        private float _muzzleLightMaxDur = 0.085f;
+        private float _muzzleLightPeakIntensity = 4.6f;
+        private Vector3 _muzzleLightWorldPos;
+
         // Clean 3rd-Person Mouse-Steer Camera state (Spec 023)
         private float _userPitchDeg = 30f;
         private float _camCurrentPitch = 30f;
@@ -225,6 +233,13 @@ namespace LetThemEat.Player
             }
 
             BuildCharacterVisual(stats.Character);
+            EnsureMuzzleFlashLight();
+            _muzzleLightTimer = 0f;
+            if (MuzzleFlashLight != null)
+            {
+                MuzzleFlashLight.intensity = 0f;
+                MuzzleFlashLight.enabled = false;
+            }
             SyncArmRigIfNeeded();
             HideAimVisuals();
             if (!preserveCurrentCameraPos)
@@ -1274,6 +1289,46 @@ namespace LetThemEat.Player
             return transform.position + Vector3.up * 1.15f;
         }
 
+        private void EnsureMuzzleFlashLight()
+        {
+            if (MuzzleFlashLight != null) return;
+            var go = new GameObject("MuzzleFlashLight");
+            go.transform.SetParent(transform, false);
+            go.transform.localPosition = new Vector3(0f, 1.35f, 0.75f);
+            MuzzleFlashLight = go.AddComponent<Light>();
+            MuzzleFlashLight.type = LightType.Point;
+            MuzzleFlashLight.shadows = LightShadows.None;
+            MuzzleFlashLight.color = new Color(1.00f, 0.76f, 0.28f);
+            MuzzleFlashLight.range = 12.0f;
+            MuzzleFlashLight.intensity = 0f;
+            MuzzleFlashLight.enabled = false;
+        }
+
+        public void TriggerCombatFlashLight(Vector3 worldPos, Color color, float intensity = 4.6f, float range = 12.0f, float duration = 0.09f)
+        {
+            EnsureMuzzleFlashLight();
+            if (MuzzleFlashLight == null) return;
+
+            float currentLive = (_muzzleLightTimer > 0f && _muzzleLightMaxDur > 0.001f)
+                ? (_muzzleLightPeakIntensity * Mathf.Pow(Mathf.Clamp01(_muzzleLightTimer / _muzzleLightMaxDur), 1.45f))
+                : 0f;
+            if (currentLive > 0.1f && intensity < currentLive * 0.72f)
+            {
+                return;
+            }
+
+            _muzzleLightWorldPos = worldPos + Vector3.up * 0.28f;
+            _muzzleLightPeakIntensity = Mathf.Clamp(intensity, 1.2f, 14.0f);
+            _muzzleLightMaxDur = Mathf.Max(0.04f, duration);
+            _muzzleLightTimer = _muzzleLightMaxDur;
+
+            MuzzleFlashLight.transform.position = _muzzleLightWorldPos;
+            MuzzleFlashLight.color = color;
+            MuzzleFlashLight.range = Mathf.Clamp(range, 6.0f, 24.0f);
+            MuzzleFlashLight.intensity = _muzzleLightPeakIntensity;
+            MuzzleFlashLight.enabled = true;
+        }
+
         public void TriggerArmMuzzleFlash(int armIndex, Color flashColor)
         {
             if (armIndex < 0 || armIndex >= ArmCount) return;
@@ -1282,6 +1337,9 @@ namespace LetThemEat.Player
             _armRecoilPitch[armIndex] = Mathf.Min(22f, _armRecoilPitch[armIndex] + 14f);
             _armAltShotParity[armIndex] = 1 - _armAltShotParity[armIndex];
             _armRecoilYaw[armIndex] = (_armAltShotParity[armIndex] == 0 ? 1f : -1f) * 4.5f;
+
+            // Wave D: Transient dynamic Point Light illuminating ceramic tiles & nearby zombies on every shot!
+            TriggerCombatFlashLight(GetArmBarrelWorldPosition(armIndex), flashColor, intensity: 4.5f, range: 11.5f, duration: 0.085f);
 
             var mf = _muzzleFlashes[armIndex];
             if (mf == null) return;
@@ -1469,6 +1527,23 @@ namespace LetThemEat.Player
                 else if (mf.gameObject.activeSelf)
                 {
                     mf.gameObject.SetActive(false);
+                }
+            }
+
+            // Decay transient dynamic muzzle / explosion Point Light smoothly across ceramic floor tiles!
+            if (MuzzleFlashLight != null && _muzzleLightTimer > 0f)
+            {
+                _muzzleLightTimer = Mathf.Max(0f, _muzzleLightTimer - dt);
+                if (_muzzleLightTimer <= 0f)
+                {
+                    MuzzleFlashLight.intensity = 0f;
+                    MuzzleFlashLight.enabled = false;
+                }
+                else
+                {
+                    float frac = Mathf.Clamp01(_muzzleLightTimer / Mathf.Max(0.01f, _muzzleLightMaxDur));
+                    MuzzleFlashLight.transform.position = _muzzleLightWorldPos;
+                    MuzzleFlashLight.intensity = _muzzleLightPeakIntensity * Mathf.Pow(frac, 1.45f);
                 }
             }
 

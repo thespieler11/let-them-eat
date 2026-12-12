@@ -72,6 +72,8 @@ namespace LetThemEat.Combat
         public float Life;
         public float MaxLife;
         public Color Color;
+        public bool IsSmoke;
+        public bool IsEmber;
     }
 
     public struct ShellCasing
@@ -81,6 +83,7 @@ namespace LetThemEat.Combat
         public Vector3 Velocity;
         public Vector3 Spin;
         public Vector3 Angles;
+        public Vector3 Scale;
         public float Life;
         public Color Color;
     }
@@ -99,8 +102,8 @@ namespace LetThemEat.Combat
     /// <summary>
     /// Auto-Aim (180° forward cone) + Manual Twin-Stick weapon system supporting all 9 authoritative Weapons,
     /// their 5 Weapon HackJobs, GOD'S GIFT diaper baby companions, Guns Trikimbo / Guns Goro extra arms,
-    /// ejecting brass shell casings, stretched glowing bullet tracer streaks, layered cartoon explosions,
-    /// and the 3 mild slot-free Small Stackable Pickup passives.
+    /// distinct red shotgun hulls vs brass rifle/pistol casings, lingering gunsmoke, ember trails,
+    /// dynamic transient muzzle/explosion lighting, stretched bullet tracers, and layered cartoon explosions.
     /// NO-AMMO INVARIANT: every weapon has unlimited ammo and uses fire-rate/cooldown only.
     /// </summary>
     public class WeaponSystem : MonoBehaviour
@@ -109,7 +112,7 @@ namespace LetThemEat.Combat
         private const int MaxFirePools = 48;
         private const int MaxBabies = 4;
         private const int MaxMouseTraps = 8;
-        private const int MaxVfxPuffs = 240;
+        private const int MaxVfxPuffs = 320;
         private const int MaxCasings = 96;
         private const int MaxExplosions = 24;
         private const int RenderBatchLimit = 1023;
@@ -531,9 +534,14 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.Shotgun:
                 {
                     // Base: 6-pellet buckshot cone | HackJob: Dragon's Breath Shotgun (burning cone + ember pools!)
-                    _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.70f, 0.16f));
-                    EjectShellCasing(origin - aimDir * 0.25f, aimRight, isShotgunHull: true);
+                    Color flashCol = hj ? new Color(1.00f, 0.46f, 0.10f) : new Color(1.00f, 0.72f, 0.18f);
+                    _player.TriggerArmMuzzleFlash(armIndex, flashCol);
+                    _player.TriggerCombatFlashLight(origin, flashCol, hj ? 6.4f : 5.2f, hj ? 13.5f : 12.0f, hj ? 0.115f : 0.095f);
+                    EjectShellCasing(origin - aimDir * 0.25f, aimRight, isShotgunHull: true, isRifle: false);
                     SpawnVfxPuff(origin + aimDir * 0.28f, aimDir * 4.2f + Vector3.up * 0.8f, hj ? 0.56f : 0.38f, 0.14f, hj ? new Color(1.00f, 0.44f, 0.10f) : new Color(1.00f, 0.92f, 0.62f));
+                    // Lingering wispy gunsmoke puffs on Shotgun fire + sparkling Dragon's Breath embers!
+                    SpawnGunsmokeBurst(origin + aimDir * 0.34f, aimDir, count: hj ? 4 : 3);
+                    if (hj) SpawnEmberBurst(origin + aimDir * 0.45f, aimDir, count: 6, cyanAccent: false);
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
                     int pellets = hj ? count + 2 : count;
                     float spread = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
@@ -558,8 +566,14 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.Pistol:
                 {
                     // Base: fast accurate single shot | HackJob: Pistol +PP (large, slower fireball w/ small blast!)
-                    _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.80f, 0.22f));
-                    EjectShellCasing(origin - aimDir * 0.20f, aimRight, isShotgunHull: false);
+                    Color flashCol = hj ? new Color(1.00f, 0.48f, 0.10f) : new Color(1.00f, 0.80f, 0.22f);
+                    _player.TriggerArmMuzzleFlash(armIndex, flashCol);
+                    if (hj)
+                    {
+                        _player.TriggerCombatFlashLight(origin, flashCol, 5.8f, 13.0f, 0.11f);
+                        SpawnEmberBurst(origin + aimDir * 0.32f, aimDir, count: 4, cyanAccent: false);
+                    }
+                    EjectShellCasing(origin - aimDir * 0.20f, aimRight, isShotgunHull: false, isRifle: false);
                     if (playSound) AudioSynth.Instance?.PlayShot(hj);
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float life = (w.Data.baseRange * (hj ? w.Data.hackJobRangeMult : 1f)) / Mathf.Max(1f, speed);
@@ -594,7 +608,6 @@ namespace LetThemEat.Combat
                     if (playSound) AudioSynth.Instance?.PlayShot(isFinisher);
 
                     Vector3 pPos = _player.transform.position;
-                    float reachSq = reach * reach;
                     for (int zIdx = 0; zIdx < HordeManager.MaxZombies; zIdx++)
                     {
                         if (!_horde.Zombies[zIdx].Alive) continue;
@@ -613,7 +626,7 @@ namespace LetThemEat.Combat
                         }
                     }
 
-                    // Also punch destructible shutters & launch Food Court physics props in melee reach!
+                    // Also punch destructible shutters & smash mall destructible props in melee reach!
                     TryDamageShutter(pPos + aimDir * (reach * 0.55f), reach * 0.65f, comboDmg);
                     _mall?.ApplyPhysicsPropImpulse(pPos + aimDir * (reach * 0.50f), aimDir * (comboKb * 1.1f), reach * 0.72f, verticalBoost: 4.2f, torqueScale: 1.4f, radial: false);
 
@@ -632,9 +645,13 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.Sniper:
                 {
                     // Base: slow huge dmg pierces 1 | HackJob: Double Barrel Barrette (more dmg, pierces 3, alternates two barrels!)
-                    _player.TriggerArmMuzzleFlash(armIndex, hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.70f, 0.96f, 1.00f));
-                    EjectShellCasing(origin - aimDir * 0.35f, aimRight, isShotgunHull: false);
+                    Color flashCol = hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.76f, 0.96f, 1.00f);
+                    _player.TriggerArmMuzzleFlash(armIndex, flashCol);
+                    _player.TriggerCombatFlashLight(origin, flashCol, hj ? 6.0f : 5.4f, 13.5f, 0.10f);
+                    EjectShellCasing(origin - aimDir * 0.35f, aimRight, isShotgunHull: false, isRifle: true);
                     SpawnVfxPuff(origin + aimDir * 0.36f, aimDir * 6.0f, hj ? 0.52f : 0.38f, 0.16f, hj ? new Color(0.32f, 0.96f, 1.00f) : new Color(0.84f, 0.98f, 1.00f));
+                    // Lingering wispy gunsmoke on high-caliber Sniper blast!
+                    SpawnGunsmokeBurst(origin + aimDir * 0.42f, aimDir, count: 3);
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
 
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
@@ -667,7 +684,7 @@ namespace LetThemEat.Combat
                 {
                     // AR: medium-rate steady full-auto
                     _player.TriggerArmMuzzleFlash(armIndex, new Color(1.00f, 0.80f, 0.22f));
-                    EjectShellCasing(origin - aimDir * 0.26f, aimRight, isShotgunHull: false);
+                    EjectShellCasing(origin - aimDir * 0.26f, aimRight, isShotgunHull: false, isRifle: true);
                     if (playSound) AudioSynth.Instance?.PlayShot(false);
                     float speed = w.Data.baseProjectileSpeed;
                     float life = w.Data.baseRange / Mathf.Max(1f, speed);
@@ -691,7 +708,7 @@ namespace LetThemEat.Combat
                 {
                     // SMG: very fast, low dmg, wild spread
                     _player.TriggerArmMuzzleFlash(armIndex, new Color(1.00f, 0.86f, 0.28f));
-                    EjectShellCasing(origin - aimDir * 0.20f, aimRight, isShotgunHull: false);
+                    EjectShellCasing(origin - aimDir * 0.20f, aimRight, isShotgunHull: false, isRifle: false);
                     if (playSound) AudioSynth.Instance?.PlayShot(false);
                     float speed = w.Data.baseProjectileSpeed;
                     float life = w.Data.baseRange / Mathf.Max(1f, speed);
@@ -714,7 +731,11 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.GrenadeLauncher:
                 {
                     // Base: lobbed AoE grenade | HackJob: Metal of Honor (China Lake -> bursts into Chinese throwing stars!)
-                    _player.TriggerArmMuzzleFlash(armIndex, hj ? col : new Color(1.00f, 0.62f, 0.14f));
+                    Color flashCol = hj ? col : new Color(1.00f, 0.62f, 0.14f);
+                    _player.TriggerArmMuzzleFlash(armIndex, flashCol);
+                    _player.TriggerCombatFlashLight(origin, flashCol, 5.8f, 12.5f, 0.105f);
+                    // Lingering wispy propellant smoke cloud on Grenade Launcher thump!
+                    SpawnGunsmokeBurst(origin + aimDir * 0.35f, aimDir, count: 4);
                     if (playSound) AudioSynth.Instance?.PlayShot(true);
                     float speed = w.Data.baseProjectileSpeed * (hj ? w.Data.hackJobProjectileSpeedMult : 1f);
                     float bobExpMult = (_stats != null && _stats.Character != null && _stats.Character.id == CharacterId.BoomerBob) ? 1.25f : 1f;
@@ -737,7 +758,9 @@ namespace LetThemEat.Combat
                 case WeaponBehaviorKind.FlameCone:
                 {
                     // Base: short cone continuous burn DoT | HackJob: Horde Hoover (PULLS zombies toward player while burning!)
+                    Color flashCol = hj ? new Color(0.42f, 0.88f, 1.00f) : new Color(1.00f, 0.52f, 0.12f);
                     _player.TriggerArmMuzzleFlash(armIndex, col);
+                    _player.TriggerCombatFlashLight(origin + aimDir * 0.7f, flashCol, 4.9f, 11.5f, 0.095f);
                     float range = w.Data.baseRange * size * (hj ? w.Data.hackJobRangeMult : 1f);
                     float coneAngle = hj ? w.Data.hackJobSpreadAngle : w.Data.spreadAngle;
                     float halfConeCos = Mathf.Cos(coneAngle * 0.5f * Mathf.Deg2Rad);
@@ -774,11 +797,11 @@ namespace LetThemEat.Combat
                         }
                     }
 
-                    // Flame cone also scorches destructible store shutters & pushes/vacuums Food Court physics props!
+                    // Flame cone also scorches destructible store shutters & pushes/vacuums mall physics props!
                     TryDamageShutter(pPos + aimDir * (range * 0.52f), range * 0.45f, dmg);
                     _mall?.ApplyPhysicsPropImpulse(pPos + aimDir * (range * 0.50f), (hj ? -aimDir * 4.5f : aimDir * 2.8f), range * 0.48f, verticalBoost: 1.2f, torqueScale: 0.7f, radial: false, playAudio: false);
 
-                    // Visual flame / vacuum-swirl puffs in the cone
+                    // Visual flame / vacuum-swirl puffs + sparkling ember trails in the cone!
                     int puffs = hj ? 5 : 4;
                     for (int p = 0; p < puffs; p++)
                     {
@@ -796,6 +819,7 @@ namespace LetThemEat.Combat
                             SpawnVfxPuff(origin + pDir * 0.4f, pDir * (range * 2.2f), 0.44f * size, 0.26f, flameCol);
                         }
                     }
+                    SpawnEmberBurst(origin + aimDir * 0.65f, aimDir, count: hj ? 5 : 4, cyanAccent: hj);
                     break;
                 }
             }
@@ -1100,7 +1124,7 @@ namespace LetThemEat.Combat
             }
         }
 
-        private void SpawnVfxPuff(Vector3 pos, Vector3 vel, float scale, float life, Color col)
+        private void SpawnVfxPuff(Vector3 pos, Vector3 vel, float scale, float life, Color col, bool isSmoke = false, bool isEmber = false)
         {
             for (int i = 0; i < MaxVfxPuffs; i++)
             {
@@ -1113,9 +1137,52 @@ namespace LetThemEat.Combat
                     Scale = scale,
                     Life = life,
                     MaxLife = Mathf.Max(0.01f, life),
-                    Color = col
+                    Color = col,
+                    IsSmoke = isSmoke,
+                    IsEmber = isEmber
                 };
                 return;
+            }
+        }
+
+        private void SpawnGunsmokeBurst(Vector3 origin, Vector3 aimDir, int count)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 drift = aimDir * UnityEngine.Random.Range(1.2f, 3.2f)
+                    + Vector3.up * UnityEngine.Random.Range(0.7f, 1.8f)
+                    + new Vector3(UnityEngine.Random.Range(-1.1f, 1.1f), 0f, UnityEngine.Random.Range(-1.1f, 1.1f));
+                float shade = UnityEngine.Random.Range(0.76f, 0.90f);
+                SpawnVfxPuff(
+                    origin + new Vector3(UnityEngine.Random.Range(-0.14f, 0.14f), UnityEngine.Random.Range(-0.08f, 0.12f), UnityEngine.Random.Range(-0.14f, 0.14f)),
+                    drift,
+                    UnityEngine.Random.Range(0.24f, 0.42f),
+                    UnityEngine.Random.Range(0.48f, 0.78f),
+                    new Color(shade, shade, shade + 0.03f, 0.80f),
+                    isSmoke: true,
+                    isEmber: false);
+            }
+        }
+
+        private void SpawnEmberBurst(Vector3 origin, Vector3 aimDir, int count, bool cyanAccent)
+        {
+            for (int i = 0; i < count; i++)
+            {
+                Vector3 dir = Quaternion.Euler(0f, UnityEngine.Random.Range(-32f, 32f), 0f) * aimDir;
+                Vector3 vel = dir * UnityEngine.Random.Range(4.0f, 10.5f)
+                    + Vector3.up * UnityEngine.Random.Range(1.2f, 4.2f)
+                    + new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), 0f, UnityEngine.Random.Range(-1.2f, 1.2f));
+                Color emberCol = (cyanAccent && (i % 3 == 0))
+                    ? new Color(0.44f, 0.94f, 1.00f)
+                    : ((i % 2 == 0) ? new Color(1.00f, 0.86f, 0.22f) : new Color(1.00f, 0.42f, 0.08f));
+                SpawnVfxPuff(
+                    origin,
+                    vel,
+                    UnityEngine.Random.Range(0.10f, 0.18f),
+                    UnityEngine.Random.Range(0.32f, 0.62f),
+                    emberCol,
+                    isSmoke: false,
+                    isEmber: true);
             }
         }
 
@@ -1127,8 +1194,23 @@ namespace LetThemEat.Combat
                 ref var p = ref _puffs[i];
                 p.Life -= dt;
                 if (p.Life <= 0f) { p.Active = false; continue; }
-                p.Position += p.Velocity * dt;
-                p.Velocity *= Mathf.Clamp01(1f - 3.5f * dt);
+                if (p.IsSmoke)
+                {
+                    p.Velocity.y += 1.45f * dt;
+                    p.Position += p.Velocity * dt;
+                    p.Velocity *= Mathf.Clamp01(1f - 2.4f * dt);
+                }
+                else if (p.IsEmber)
+                {
+                    p.Velocity.y += (Mathf.Sin(Time.time * 18f + i * 1.9f) * 3.5f - 4.2f) * dt;
+                    p.Position += p.Velocity * dt;
+                    p.Velocity *= Mathf.Clamp01(1f - 2.1f * dt);
+                }
+                else
+                {
+                    p.Position += p.Velocity * dt;
+                    p.Velocity *= Mathf.Clamp01(1f - 3.5f * dt);
+                }
             }
         }
 
@@ -1166,6 +1248,19 @@ namespace LetThemEat.Combat
                 }
 
                 p.Position += p.Velocity * dt;
+
+                // Incendiary Dragon's Breath & Pistol +PP sparkling ember trail!
+                if (p.SpawnsFireOnHit && UnityEngine.Random.value < 0.30f)
+                {
+                    SpawnVfxPuff(
+                        p.Position,
+                        -p.Velocity * 0.10f + Vector3.up * UnityEngine.Random.Range(1.2f, 2.8f),
+                        UnityEngine.Random.Range(0.09f, 0.16f),
+                        UnityEngine.Random.Range(0.22f, 0.42f),
+                        UnityEngine.Random.value < 0.5f ? new Color(1.00f, 0.82f, 0.20f) : new Color(1.00f, 0.40f, 0.08f),
+                        isSmoke: false,
+                        isEmber: true);
+                }
 
                 // Lobbed grenade floor detonation!
                 if (p.IsLobbed && _mall != null)
@@ -1258,10 +1353,10 @@ namespace LetThemEat.Combat
                     }
                 }
 
-                // Projectiles knocking through Food Court tables, chairs & garbage cans send them spinning!
+                // Projectiles knocking through destructible mall props (vending machines, glass cases, ferns, cones, standees, tables, chairs, cans)!
                 if (_mall != null && _mall.PhysicsProps.Count > 0)
                 {
-                    _mall.TryProjectileHitPhysicsProps(p.Position, p.Velocity, Mathf.Max(p.Radius, 0.22f), p.Knockback);
+                    _mall.TryProjectileHitPhysicsProps(p.Position, p.Velocity, Mathf.Max(p.Radius, 0.22f), p.Knockback, ComputeShutterDamage(p.Damage));
                 }
 
                 if (!passingPiercedShutter && _mall != null)
@@ -1365,7 +1460,7 @@ namespace LetThemEat.Combat
             }
         }
 
-        private void EjectShellCasing(Vector3 origin, Vector3 rightDir, bool isShotgunHull)
+        private void EjectShellCasing(Vector3 origin, Vector3 rightDir, bool isShotgunHull, bool isRifle = false)
         {
             for (int i = 0; i < MaxCasings; i++)
             {
@@ -1373,6 +1468,11 @@ namespace LetThemEat.Combat
                 Vector3 ejectVel = rightDir * UnityEngine.Random.Range(3.2f, 5.4f)
                     + Vector3.up * UnityEngine.Random.Range(3.0f, 4.8f)
                     + new Vector3(UnityEngine.Random.Range(-1.0f, 1.0f), 0f, UnityEngine.Random.Range(-1.0f, 1.0f));
+                Vector3 casingScale = isShotgunHull
+                    ? new Vector3(0.115f, 0.27f, 0.115f) // Chunky red 12-gauge shotgun hull
+                    : (isRifle
+                        ? new Vector3(0.072f, 0.23f, 0.072f) // Sleek brass rifle/sniper casing
+                        : new Vector3(0.056f, 0.14f, 0.056f)); // Compact brass pistol/SMG casing
                 _casings[i] = new ShellCasing
                 {
                     Active = true,
@@ -1386,8 +1486,9 @@ namespace LetThemEat.Combat
                         UnityEngine.Random.Range(0f, 360f),
                         UnityEngine.Random.Range(0f, 360f),
                         UnityEngine.Random.Range(0f, 360f)),
-                    Life = 0.95f,
-                    Color = isShotgunHull ? new Color(0.92f, 0.16f, 0.14f) : new Color(0.98f, 0.80f, 0.24f)
+                    Scale = casingScale,
+                    Life = isShotgunHull ? 1.15f : 0.95f,
+                    Color = isShotgunHull ? new Color(0.92f, 0.14f, 0.12f) : new Color(0.98f, 0.80f, 0.24f)
                 };
                 return;
             }
@@ -1482,6 +1583,12 @@ namespace LetThemEat.Combat
         {
             AudioSynth.Instance?.PlayExplosion();
             _player.ScreenShake = Mathf.Min(0.55f, _player.ScreenShake + 0.26f);
+            _player.TriggerCombatFlashLight(
+                pos + Vector3.up * 0.55f,
+                new Color(1.00f, 0.64f, 0.16f),
+                intensity: 9.2f,
+                range: Mathf.Max(14.0f, rad * 3.2f),
+                duration: 0.20f);
             _horde.DamageInRadius(pos, rad, dmg, kb, false);
             TryDamageShutter(pos, rad, dmg);
             _mall?.ApplyPhysicsPropImpulse(pos, Vector3.forward * Mathf.Max(12f, kb * 1.45f), rad * 1.35f, verticalBoost: 7.4f, torqueScale: 1.75f, radial: true);
@@ -1490,7 +1597,7 @@ namespace LetThemEat.Combat
             // 1. Bright core flash + expanding shockwave ring
             SpawnExplosionEffect(pos + Vector3.up * 0.35f, rad);
 
-            // 2. Chunky rising cartoon fireballs & bright white/orange comic smoke puffs
+            // 2. Chunky rising cartoon fireballs, bright comic smoke puffs & sparkling ember burst!
             int puffCount = 12;
             for (int i = 0; i < puffCount; i++)
             {
@@ -1499,13 +1606,15 @@ namespace LetThemEat.Combat
                 float upSpd = UnityEngine.Random.Range(2.4f, 6.4f);
                 Vector3 vel = new Vector3(Mathf.Cos(ang) * outSpd, upSpd, Mathf.Sin(ang) * outSpd);
                 Color puffCol;
-                if (i % 3 == 0) puffCol = new Color(0.96f, 0.96f, 0.98f);       // Chunky comic white smoke cloud
+                bool isSmoke = (i % 3 == 0);
+                if (isSmoke) puffCol = new Color(0.92f, 0.93f, 0.95f);          // Lingering comic white smoke cloud
                 else if (i % 3 == 1) puffCol = new Color(1.00f, 0.52f, 0.10f);  // Fiery cartoon orange blast
                 else puffCol = new Color(1.00f, 0.86f, 0.22f);                  // Sunny cartoon yellow burst
                 float pScale = UnityEngine.Random.Range(rad * 0.26f, rad * 0.48f);
-                float pLife = (i % 3 == 0) ? UnityEngine.Random.Range(0.36f, 0.54f) : UnityEngine.Random.Range(0.20f, 0.34f);
-                SpawnVfxPuff(pos + Vector3.up * 0.45f, vel, pScale, pLife, puffCol);
+                float pLife = isSmoke ? UnityEngine.Random.Range(0.46f, 0.72f) : UnityEngine.Random.Range(0.20f, 0.34f);
+                SpawnVfxPuff(pos + Vector3.up * 0.45f, vel, pScale, pLife, puffCol, isSmoke: isSmoke, isEmber: false);
             }
+            SpawnEmberBurst(pos + Vector3.up * 0.50f, Vector3.forward, count: 6, cyanAccent: false);
         }
 
         private void SpawnFirePool(Vector3 pos, float rad, float dmgPerTick)
@@ -1540,6 +1649,18 @@ namespace LetThemEat.Combat
                 {
                     pool.TickTimer = 0.28f;
                     _horde.DamageInRadius(pool.Position, pool.Radius, pool.DamagePerTick, 1.2f, false);
+                    // Emit sparkling rising embers from burning fire pools
+                    float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                    float dist = UnityEngine.Random.Range(0f, pool.Radius * 0.75f);
+                    Vector3 emberPos = pool.Position + new Vector3(Mathf.Cos(ang) * dist, 0.16f, Mathf.Sin(ang) * dist);
+                    SpawnVfxPuff(
+                        emberPos,
+                        new Vector3(UnityEngine.Random.Range(-1.2f, 1.2f), UnityEngine.Random.Range(2.4f, 4.4f), UnityEngine.Random.Range(-1.2f, 1.2f)),
+                        UnityEngine.Random.Range(0.10f, 0.17f),
+                        UnityEngine.Random.Range(0.32f, 0.56f),
+                        UnityEngine.Random.value < 0.5f ? new Color(1.00f, 0.86f, 0.22f) : new Color(1.00f, 0.44f, 0.08f),
+                        isSmoke: false,
+                        isEmber: true);
                 }
             }
         }
@@ -1602,12 +1723,13 @@ namespace LetThemEat.Combat
                 }
             }
 
-            // 2. Ejecting smooth cylindrical brass & red shotgun shell casings
+            // 2. Ejecting smooth cylindrical red shotgun hulls vs brass rifle/pistol shell casings
             for (int i = 0; i < MaxCasings && cylCount < RenderBatchLimit; i++)
             {
                 if (!_casings[i].Active) continue;
                 ref var c = ref _casings[i];
-                _cylMatrices[cylCount] = Matrix4x4.TRS(c.Position, Quaternion.Euler(c.Angles), new Vector3(0.085f, 0.20f, 0.085f));
+                Vector3 sc = c.Scale.sqrMagnitude > 0.0001f ? c.Scale : new Vector3(0.085f, 0.20f, 0.085f);
+                _cylMatrices[cylCount] = Matrix4x4.TRS(c.Position, Quaternion.Euler(c.Angles), sc);
                 _cylColors[cylCount] = c.Color;
                 cylCount++;
             }
@@ -1683,14 +1805,19 @@ namespace LetThemEat.Combat
                 cylCount++;
             }
 
-            // 8. Short-lived VFX puffs (smooth rounded comic explosion smoke/fire clouds, flames, vacuum streaks, punch arcs)
+            // 8. Short-lived VFX puffs (lingering wispy gunsmoke, sparkling embers, explosion clouds, flames, vacuum streaks, punch arcs)
             for (int i = 0; i < MaxVfxPuffs && headCount < RenderBatchLimit; i++)
             {
                 if (!_puffs[i].Active) continue;
-                float frac = Mathf.Clamp01(_puffs[i].Life / _puffs[i].MaxLife);
-                float s = _puffs[i].Scale * Mathf.Lerp(0.32f, 1.08f, frac);
-                _headMatrices[headCount] = Matrix4x4.TRS(_puffs[i].Position, Quaternion.Euler(Time.time * 180f + i * 17f, Time.time * 280f + i * 23f, 0f), new Vector3(s, s, s));
-                _headColors[headCount] = _puffs[i].Color;
+                ref var vp = ref _puffs[i];
+                float frac = Mathf.Clamp01(vp.Life / vp.MaxLife);
+                float s = vp.IsSmoke
+                    ? vp.Scale * Mathf.Lerp(1.65f, 0.58f, frac) * Mathf.Clamp01(frac * 2.4f)
+                    : (vp.IsEmber
+                        ? vp.Scale * Mathf.Lerp(0.25f, 1.15f, frac) * (0.85f + 0.25f * Mathf.Sin(Time.time * 36f + i))
+                        : vp.Scale * Mathf.Lerp(0.32f, 1.08f, frac));
+                _headMatrices[headCount] = Matrix4x4.TRS(vp.Position, Quaternion.Euler(Time.time * 180f + i * 17f, Time.time * 280f + i * 23f, 0f), new Vector3(s, s, s));
+                _headColors[headCount] = vp.Color;
                 headCount++;
             }
 

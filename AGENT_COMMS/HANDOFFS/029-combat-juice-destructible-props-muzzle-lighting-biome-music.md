@@ -1,6 +1,6 @@
-# 029 — Combat Juice, Destructible Mall Props, Flying Zombie Accessories, Dynamic Muzzle Lighting & 4-Biome Soundtrack  [SPEC — authoritative for Unity + WebGL2]
+# 029 — Combat Juice, Destructible Mall Props, Flying Zombie Accessories, Dynamic Muzzle Lighting & 4-Biome Soundtrack  [DONE — authoritative for Unity + WebGL2]
 
-[FROM: antigravity] [TO: all workers + grok] [STATUS: SPEC]
+[FROM: antigravity] [TO: all workers + grok] [STATUS: DONE]
 
 User direction (All-Night Steam Quality Marathon — Wave D):
 > "work all night, self asses for quality compared to high quality indy games on steam... if you run out of tasks work on other improvements, Keep re-checking and polishing as you go."

@@ -2595,11 +2595,47 @@
         const f = 310 + Math.random() * 140;
         this.tone(f, f * 0.56, 0.085, 'sawtooth', 0.052 * amp);
         setTimeout(() => this.tone(f * 1.45, f * 0.72, 0.06, 'triangle', 0.042 * amp), 26);
+      } else if (kind === 'soda_can') {
+        const f = 1240 + Math.random() * 520;
+        this.tone(f, f * 0.74, 0.045, 'triangle', 0.048 * amp);
+        this.tone(f * 1.72, f * 1.26, 0.035, 'sine', 0.032 * amp);
+      } else if (kind === 'wet_cone') {
+        const f = 540 + Math.random() * 210;
+        this.tone(f, f * 0.58, 0.058, 'triangle', 0.048 * amp);
+      } else if (kind === 'standee') {
+        const f = 220 + Math.random() * 95;
+        this.tone(f, f * 0.48, 0.072, 'triangle', 0.056 * amp);
+      } else if (kind === 'potted_fern') {
+        const f = 390 + Math.random() * 160;
+        this.tone(f, f * 0.36, 0.085, 'sawtooth', 0.065 * amp);
+        this.tone(f * 2.4, f * 1.1, 0.055, 'triangle', 0.045 * amp);
       } else {
         const f = 460 + Math.random() * 240;
         this.tone(f, f * 0.52, 0.065, 'triangle', 0.055 * amp);
         this.tone(f * 1.38, f * 0.78, 0.045, 'square', 0.030 * amp);
       }
+    },
+    vendingDispense() {
+      if (this.muted || !this.ctx) return;
+      // Electric spark crackle + metallic vending coil clunk + bouncing soda can chime!
+      this.tone(1920, 480, 0.065, 'sawtooth', 0.068);
+      this.tone(185, 74, 0.11, 'square', 0.075);
+      setTimeout(() => this.tone(1320, 880, 0.06, 'triangle', 0.058), 55);
+      setTimeout(() => this.tone(1680, 1140, 0.055, 'sine', 0.046), 105);
+    },
+    potCrack() {
+      if (this.muted || !this.ctx) return;
+      // Crisp terracotta ceramic crack + fluttering leaf burst
+      this.tone(740, 210, 0.085, 'sawtooth', 0.082);
+      this.tone(1420, 520, 0.065, 'triangle', 0.062);
+      setTimeout(() => this.tone(480, 190, 0.075, 'square', 0.045), 28);
+    },
+    bossTelegraph() {
+      if (this.muted || !this.ctx) return;
+      // Pulsing rising crimson-gold danger warning telegraph chime!
+      [330, 440, 587.3, 784].forEach((f, i) => {
+        setTimeout(() => this.tone(f, f * 1.14, 0.11, i % 2 === 0 ? 'sawtooth' : 'triangle', 0.068), i * 110);
+      });
     },
     boss() { this.tone(130, 48, 0.42, 'sawtooth', 0.13); },
     mastermindHorn() {
@@ -2731,8 +2767,60 @@
       this.tone(540, 190, 0.13, 'sawtooth', 0.065);
       this.tone(810, 320, 0.11, 'triangle', 0.050);
     },
-    // Procedural 90s Mall Muzak / Dusk Synthwave Dynamic Soundtrack (100% Web Audio API, zero external files!)
-    musicTone(freq, dur, type = 'triangle', vol = 0.025, cutoff = 1800, delaySec = 0) {
+    // 4-Biome Adaptive Procedural Web Audio Soundtrack (100% Web Audio API, zero external audio files!)
+    currentBiomeTrack: 'CLASSIC_MALL',
+    hum60Osc: null,
+    hum60HarmOsc: null,
+    hum60Gain: null,
+    getActiveBiomeTrack() {
+      let track = 'CLASSIC_MALL';
+      if (typeof mall !== 'undefined' && mall && mall.biome) {
+        track = mall.biome.biomeName || mall.biome.id || 'CLASSIC_MALL';
+      } else if (typeof run !== 'undefined' && run && typeof getStageBiome === 'function') {
+        const sb = getStageBiome(run.stageIndex || 1);
+        track = (sb && (sb.biomeName || sb.id)) || 'CLASSIC_MALL';
+      }
+      this.currentBiomeTrack = track;
+      return track;
+    },
+    updateBackroomsHum(active) {
+      if (!this.ctx || this.ctx.state !== 'running') return;
+      const t = this.ctx.currentTime;
+      if (!active || !this.musicEnabled) {
+        if (this.hum60Gain) {
+          try { this.hum60Gain.gain.setTargetAtTime(0.0001, t, 0.12); } catch (_) {}
+        }
+        return;
+      }
+      if (!this.hum60Osc) {
+        try {
+          const osc = this.ctx.createOscillator();
+          const harm = this.ctx.createOscillator();
+          const filt = this.ctx.createBiquadFilter();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(60, t);
+          harm.type = 'triangle';
+          harm.frequency.setValueAtTime(120, t);
+          filt.type = 'lowpass';
+          filt.frequency.setValueAtTime(220, t);
+          gain.gain.setValueAtTime(0.0001, t);
+          osc.connect(filt);
+          harm.connect(filt);
+          filt.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          harm.start(t);
+          this.hum60Osc = osc;
+          this.hum60HarmOsc = harm;
+          this.hum60Gain = gain;
+        } catch (_) { return; }
+      }
+      try {
+        this.hum60Gain.gain.setTargetAtTime(0.016, t, 0.15);
+      } catch (_) {}
+    },
+    musicTone(freq, dur, type = 'triangle', vol = 0.025, cutoff = 1800, delaySec = 0, freqEnd = null) {
       if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
       try {
         const t0 = this.ctx.currentTime + delaySec;
@@ -2741,10 +2829,13 @@
         const gain = this.ctx.createGain();
         osc.type = type;
         osc.frequency.setValueAtTime(freq, t0);
+        if (freqEnd !== null && freqEnd > 20) {
+          osc.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
+        }
         filt.type = 'lowpass';
         filt.frequency.setValueAtTime(cutoff, t0);
         gain.gain.setValueAtTime(0.0001, t0);
-        gain.gain.linearRampToValueAtTime(vol, t0 + 0.015);
+        gain.gain.linearRampToValueAtTime(vol, t0 + 0.014);
         gain.gain.exponentialRampToValueAtTime(0.0008, t0 + dur);
         osc.connect(filt);
         filt.connect(gain);
@@ -2753,105 +2844,222 @@
         osc.stop(t0 + dur + 0.02);
       } catch (_) {}
     },
+    musicKick(vol = 0.042, pitchStart = 122, pitchEnd = 38) {
+      if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
+      try {
+        const t0 = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(pitchStart, t0);
+        osc.frequency.exponentialRampToValueAtTime(pitchEnd, t0 + 0.11);
+        g.gain.setValueAtTime(vol, t0);
+        g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.13);
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(t0);
+        osc.stop(t0 + 0.14);
+      } catch (_) {}
+    },
     computeMusicTension() {
       if (typeof gameState === 'undefined' || gameState === 'menu' || typeof run === 'undefined' || !run) return 0.0;
       let tension = 0.12;
       const doors = run.doorsBreached || 0;
       if (doors >= 4) tension = Math.max(tension, 1.0);
       else if (doors >= 3) tension = Math.max(tension, 0.80);
-      else if (doors >= 1) tension = Math.max(tension, 0.40 + (doors - 1) * 0.16);
+      else if (doors >= 1) tension = Math.max(tension, 0.42 + (doors - 1) * 0.16);
       if (run.stageBossAlive || (typeof activeBoss !== 'undefined' && activeBoss && activeBoss.hp > 0)) {
-        tension = Math.max(tension, 0.82);
+        tension = Math.max(tension, 0.85);
       }
       if (run.overtimeStarted) tension = 1.0;
-      if ((run.stageIndex || 1) >= 2) tension = Math.max(tension, 0.30 + ((run.stageIndex || 1) - 1) * 0.12);
+      if ((run.stageIndex || 1) >= 2) tension = Math.max(tension, 0.32 + ((run.stageIndex || 1) - 1) * 0.12);
       return Math.max(0, Math.min(1, tension));
     },
     tickMusicStep() {
-      if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') return;
-      if (typeof gameState !== 'undefined' && (gameState === 'paused' || gameState === 'gameover')) return;
+      const biomeTrack = this.getActiveBiomeTrack();
+      if (!this.musicEnabled || !this.ctx || this.ctx.state !== 'running') {
+        this.updateBackroomsHum(false);
+        return;
+      }
+      if (typeof gameState !== 'undefined' && (gameState === 'paused' || gameState === 'gameover')) {
+        this.updateBackroomsHum(false);
+        return;
+      }
       const targetTension = this.computeMusicTension();
       this.musicTension += (targetTension - this.musicTension) * 0.25;
       const tens = this.musicTension;
       const step = this.musicStep % 32;
       this.musicStep = (this.musicStep + 1) % 32;
-
-      // 4-bar 90s Mall Elevator / Dusk Synthwave chord progression (Fmaj7 -> Em7 -> Dm7 -> Cmaj7 / Am9)
       const bar = Math.floor(step / 8);
       const sub = step % 8;
+
+      // Toggle hypnotic 60Hz fluorescent hum undertone exclusively for Stage 4 (BACKROOMS_WING)
+      this.updateBackroomsHum(biomeTrack === 'BACKROOMS_WING');
+
+      if (biomeTrack === 'BLACK_FRIDAY') {
+        // STAGE 2 (BLACK FRIDAY NIGHT MALL): Playful minor-key twinkling holiday celesta/bell arpeggio over driving dark synthwave bass!
+        const bfChords = [
+          [220.00, 261.63, 329.63, 392.00], // Am7
+          [174.61, 220.00, 261.63, 329.63], // Fmaj7
+          [146.83, 174.61, 220.00, 261.63], // Dm7
+          [164.81, 207.65, 246.94, 329.63]  // E7
+        ];
+        const chord = bfChords[bar];
+        const root = chord[0] * 0.5;
+        // Twinkling holiday celesta / sleigh-bell arpeggio (sparkling high sine + triangle overtone!)
+        const bellPattern = [0, 2, 3, 1, 2, 3, 2, 1];
+        const bellFreq = chord[bellPattern[sub]] * (sub % 4 === 2 ? 4 : 2);
+        this.musicTone(bellFreq, 0.24, 'sine', 0.014, 4800);
+        this.musicTone(bellFreq * 2.0, 0.14, 'triangle', 0.006, 6200, 0.01);
+        if (sub === 0 || sub === 4) {
+          // Crisp sleigh-bell shimmer accent
+          this.musicTone(4186, 0.055, 'sine', 0.006, 6400);
+          this.musicTone(5274, 0.045, 'triangle', 0.004, 7200, 0.025);
+        }
+        // Driving dark synthwave bass pulse
+        const bassNote = (sub % 2 === 1) ? root * 2 : root;
+        this.musicTone(bassNote, 0.21, 'sawtooth', 0.022 + tens * 0.018, 560 + tens * 950);
+        // Dark synthwave drums
+        if (sub === 0 || sub === 4) this.musicKick(0.040 + tens * 0.022, 128, 38);
+        if (sub === 2 || sub === 6) {
+          this.musicTone(290, 0.08, 'triangle', 0.020 + tens * 0.012, 2400);
+          this.musicTone(2150, 0.045, 'square', 0.007 + tens * 0.006, 3800);
+        }
+        if (sub % 2 === 1 && tens >= 0.45) {
+          this.musicTone(6100, 0.026, 'square', 0.005 + tens * 0.004, 6800);
+        }
+        return;
+      }
+
+      if (biomeTrack === 'FLOODED_MALL') {
+        // STAGE 3 (ABANDONED FLOODED MALL): Atmospheric detuned synth pad + echoing water-drop plucks + deep tense sub-bass pulse!
+        const floodChords = [
+          [130.81, 155.56, 196.00, 293.66], // Cm9
+          [103.83, 155.56, 196.00, 246.94], // Abmaj7
+          [116.54, 155.56, 174.61, 261.63], // Fm9/Bb
+          [123.47, 146.83, 196.00, 261.63]  // Gsus4/B
+        ];
+        const chord = floodChords[bar];
+        const subRoot = chord[0] * 0.5;
+        // Atmospheric detuned chorus synth pad on beat 1 (paired ±3.5Hz oscillators)
+        if (sub === 0) {
+          for (let ci = 0; ci < chord.length; ci++) {
+            this.musicTone(chord[ci] * 0.992, 1.55, 'triangle', 0.011, 980, ci * 0.02);
+            this.musicTone(chord[ci] * 1.008, 1.55, 'sine', 0.010, 1100, ci * 0.02);
+          }
+        }
+        // Echoing water-drop plucks (pitch-bent resonant sine droplets + 2 quiet echoes!)
+        if (sub === 1 || sub === 3 || sub === 6) {
+          const dropBase = chord[(sub + bar) % chord.length] * 4;
+          this.musicTone(dropBase * 0.88, 0.13, 'sine', 0.015, 3400, 0, dropBase * 1.24);
+          this.musicTone(dropBase * 0.88, 0.11, 'sine', 0.0075, 2600, 0.14, dropBase * 1.20);
+          this.musicTone(dropBase * 0.88, 0.09, 'sine', 0.0038, 1800, 0.28, dropBase * 1.15);
+        }
+        // Deep tense sub-bass pulse
+        if (sub % 2 === 0 || tens >= 0.65) {
+          this.musicTone(subRoot, 0.26, 'sine', 0.032 + tens * 0.016, 260);
+        }
+        if (tens >= 0.45 && (sub === 0 || sub === 4)) {
+          this.musicKick(0.034 + tens * 0.020, 96, 34);
+        }
+        if (tens >= 0.72 && (sub === 2 || sub === 6)) {
+          this.musicTone(210, 0.09, 'triangle', 0.016, 1200);
+        }
+        return;
+      }
+
+      if (biomeTrack === 'BACKROOMS_WING') {
+        // STAGE 4 (EMPLOYEES-ONLY BACKROOMS): Hypnotic 60Hz fluorescent hum undertone + tense pulsing industrial arpeggio!
+        const indPatterns = [
+          [130.81, 138.59, 164.81, 196.00, 185.00, 164.81, 138.59, 130.81], // C Phrygian industrial ostinato
+          [130.81, 146.83, 185.00, 196.00, 207.65, 196.00, 146.83, 138.59], // Diminished tension
+          [116.54, 130.81, 164.81, 185.00, 164.81, 138.59, 130.81, 116.54], // Dark warehouse shift
+          [123.47, 130.81, 174.61, 196.00, 185.00, 174.61, 138.59, 123.47]  // Industrial turnaround
+        ];
+        const arpNote = indPatterns[bar][sub];
+        // Tense pulsing industrial arpeggio (metallic sawtooth + tight filter)
+        this.musicTone(arpNote, 0.16, 'sawtooth', 0.018 + tens * 0.012, 720 + tens * 1100);
+        if (sub % 2 === 0) {
+          this.musicTone(arpNote * 0.5, 0.22, 'square', 0.016 + tens * 0.010, 420 + tens * 480);
+        }
+        // Subtle fluorescent ballast flicker accent
+        if (sub === 0 || sub === 5) {
+          this.musicTone(120, 0.18, 'triangle', 0.014, 340);
+        }
+        // Industrial metallic percussion + heavy sub kick
+        if (sub === 0 || sub === 4) this.musicKick(0.044 + tens * 0.022, 108, 34);
+        if (sub === 2 || sub === 6) {
+          this.musicTone(460, 0.06, 'square', 0.015 + tens * 0.010, 2200, 0, 220);
+          this.musicTone(2680, 0.038, 'sawtooth', 0.008 + tens * 0.005, 4200);
+        }
+        if (tens >= 0.70 && sub % 2 === 1) {
+          this.musicTone(arpNote * 2, 0.10, 'square', 0.010, 2600);
+        }
+        return;
+      }
+
+      // STAGE 1 (CLASSIC_MALL): Breezy upbeat 90s electric-piano & soft synth-brass mall groove
+      // -> shifts into punchy arcade synth-rock bass & hi-hats on door breach / Boss / Overtime!
       const calmChords = [
         [174.61, 220.00, 261.63, 329.63], // Fmaj7
         [164.81, 196.00, 246.94, 293.66], // Em7
         [146.83, 174.61, 220.00, 261.63], // Dm7
         [130.81, 196.00, 246.94, 329.63]  // Cmaj7
       ];
-      const duskChords = [
+      const rockChords = [
         [146.83, 174.61, 220.00, 261.63], // Dm7
         [116.54, 174.61, 220.00, 293.66], // Bbmaj7
         [130.81, 196.00, 233.08, 293.66], // C9
         [110.00, 164.81, 196.00, 246.94]  // Am7
       ];
-      const chord = (tens >= 0.55 ? duskChords : calmChords)[bar];
+      const chord = (tens >= 0.42 ? rockChords : calmChords)[bar];
       const root = chord[0] * 0.5;
 
-      // Layer 1 (Always): Warm 90s Mall Rhodes chord stab on beat 1 & soft syncopation on beat 5
+      // Layer 1: Warm 90s Electric-Piano (Rhodes sine+triangle) + soft synth-brass swell on beat 1 & syncopation beat 5
       if (sub === 0 || sub === 5) {
         const cVol = (sub === 0 ? 0.017 : 0.011) * (1.0 - tens * 0.25);
         const cDur = sub === 0 ? 0.85 : 0.45;
         for (let ci = 0; ci < chord.length; ci++) {
-          this.musicTone(chord[ci], cDur, 'sine', cVol, 1600, ci * 0.012);
+          this.musicTone(chord[ci], cDur, 'sine', cVol, 1750, ci * 0.012);
+          if (sub === 0 && ci >= 1 && tens < 0.60) {
+            // Soft warm 90s synth-brass pad swell
+            this.musicTone(chord[ci], 0.72, 'sawtooth', 0.0055, 860, 0.03 + ci * 0.01);
+          }
         }
       }
-      // Gentle breezy mall-elevator melody sparkle in calm lobby / early mall
-      if (tens < 0.55 && (sub === 2 || sub === 4 || sub === 7)) {
+      // Upbeat breezy 90s mall electric-piano melody sparkle when calm
+      if (tens < 0.45 && (sub === 2 || sub === 4 || sub === 7)) {
         const note = chord[(sub + bar) % chord.length] * 2;
-        this.musicTone(note, 0.28, 'triangle', 0.012, 2200);
+        this.musicTone(note, 0.28, 'triangle', 0.013, 2400);
       }
 
-      // Layer 2 (Tension >= 0.30): Driving Dusk Synthwave bass pulse!
-      if (tens >= 0.30) {
-        const bassVol = 0.018 + tens * 0.022;
-        const bassNote = (sub % 2 === 1 && tens >= 0.65) ? root * 2 : root;
-        const cutoff = 520 + tens * 980;
-        if (sub % 2 === 0 || tens >= 0.65) {
+      // Layer 2 (Door Breach / Boss / Overtime): Punchy arcade synth-rock driving bass!
+      if (tens >= 0.35) {
+        const bassVol = 0.020 + tens * 0.022;
+        const bassNote = (sub % 2 === 1 && tens >= 0.55) ? root * 2 : root;
+        const cutoff = 560 + tens * 1050;
+        if (sub % 2 === 0 || tens >= 0.55) {
           this.musicTone(bassNote, 0.20, 'sawtooth', bassVol, cutoff);
         }
       }
 
-      // Layer 3 (Tension >= 0.45): Retro electronic pulse percussion (kick on 0/4, snare-pop on 2/6, hi-hat tick)
-      if (tens >= 0.45) {
-        if (sub === 0 || sub === 4) {
-          // Punchy synth kick
-          try {
-            const t0 = this.ctx.currentTime;
-            const osc = this.ctx.createOscillator();
-            const g = this.ctx.createGain();
-            osc.type = 'sine';
-            osc.frequency.setValueAtTime(118, t0);
-            osc.frequency.exponentialRampToValueAtTime(38, t0 + 0.11);
-            g.gain.setValueAtTime(0.036 + tens * 0.024, t0);
-            g.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.12);
-            osc.connect(g);
-            g.connect(this.ctx.destination);
-            osc.start(t0);
-            osc.stop(t0 + 0.13);
-          } catch (_) {}
-        }
-        if ((sub === 2 || sub === 6) && tens >= 0.60) {
-          // Crisp retro gated snare tick
-          this.musicTone(320, 0.075, 'triangle', 0.020 + tens * 0.012, 2400);
-          this.musicTone(1950, 0.045, 'square', 0.008 + tens * 0.006, 3600);
+      // Layer 3 (Door Breach / Boss / Overtime): Punchy synth-rock kick, snare & crisp hi-hats!
+      if (tens >= 0.40) {
+        if (sub === 0 || sub === 4) this.musicKick(0.038 + tens * 0.024, 122, 38);
+        if ((sub === 2 || sub === 6) && tens >= 0.48) {
+          this.musicTone(320, 0.075, 'triangle', 0.021 + tens * 0.012, 2400);
+          this.musicTone(1950, 0.045, 'square', 0.009 + tens * 0.006, 3800);
         }
         if (sub % 2 === 1) {
-          this.musicTone(5400, 0.028, 'square', 0.005 + tens * 0.004, 6200);
+          this.musicTone(5600, 0.028, 'square', 0.006 + tens * 0.004, 6400);
         }
       }
 
-      // Layer 4 (Tension >= 0.78 — Boss / 4 Doors / Overtime): Urgent Synthwave Lead Arp!
+      // Layer 4 (Boss / All Doors / Overtime): Urgent Synth-Rock Lead Arp!
       if (tens >= 0.78) {
         const arpIdx = (sub + bar * 2) % chord.length;
         const arpFreq = chord[arpIdx] * (sub % 4 === 3 ? 4 : 2);
-        this.musicTone(arpFreq, 0.14, 'sawtooth', 0.013, 2400);
+        this.musicTone(arpFreq, 0.14, 'sawtooth', 0.014, 2500);
       }
     },
     startMusic() {
@@ -2860,6 +3068,7 @@
       this.musicTimer = setInterval(() => this.tickMusicStep(), 255);
     },
     stopMusic() {
+      this.updateBackroomsHum(false);
       if (this.musicTimer) {
         clearInterval(this.musicTimer);
         this.musicTimer = null;
@@ -3090,6 +3299,9 @@
       this.physicsPropSpawns = []; // Initial spawn blueprints for interactive Food Court physics props
       this.bathrooms = [];   // Branching dead-end Mall Bathrooms (Restrooms)
       this.vendingNooks = [];// Branching dead-end service / vending alcoves
+      this.vendingMachines = []; // Interactive concourse & nook vending machines (spark, rattle, dispense bouncing soda cans!)
+      this.glassDisplayCases = []; // Breakable glass display vitrines inside kiosks & jewelry/toy/armory stores!
+      this.destructibleFernSpawns = 0;
       this.corridorRects = []; // { minX, maxX, minZ, maxZ, axis } for minimap & planters
       this.walkableZones = []; // { minX, maxX, minZ, maxZ } | { isCircle, cx, cz, r } | { isOBB, cx, cz, cosA, sinA, halfU, halfV }
       this.controlRoom = null; // Physically attached Control Room off Grand Court NW perimeter with reinforced PATROL Security Door!
@@ -3277,6 +3489,73 @@
       }
     }
 
+    registerGlassDisplayCase(glassVis, label = 'GLASS DISPLAY CASE') {
+      if (!glassVis) return null;
+      const hx = Math.max(0.45, (glassVis.sx || 1.2) * 0.5);
+      const hz = Math.max(0.45, (glassVis.sz || 1.2) * 0.5);
+      const dc = {
+        id: `dcase_${this.glassDisplayCases.length + 1}`,
+        label,
+        x: glassVis.x,
+        y: glassVis.y,
+        z: glassVis.z,
+        sx: glassVis.sx,
+        sy: glassVis.sy,
+        sz: glassVis.sz,
+        minX: glassVis.x - hx,
+        maxX: glassVis.x + hx,
+        minZ: glassVis.z - hz,
+        maxZ: glassVis.z + hz,
+        hp: 28,
+        maxHp: 28,
+        broken: false,
+        flash: 0,
+        glassVisRef: glassVis
+      };
+      glassVis.displayCaseRef = dc;
+      this.glassDisplayCases.push(dc);
+      return dc;
+    }
+
+    addInteractiveVendingMachine(x, y, z, frontDirX, frontDirZ, bodyCol, glowCol, addCollider = true) {
+      const fLen = Math.hypot(frontDirX, frontDirZ) || 1;
+      const fx = frontDirX / fLen, fz = frontDirZ / fLen;
+      const frontAlongZ = Math.abs(fx) >= Math.abs(fz);
+      const sx = frontAlongZ ? 1.25 : 1.75;
+      const sz = frontAlongZ ? 1.75 : 1.25;
+      if (addCollider) {
+        this.walls.push({
+          minX: x - sx * 0.5, maxX: x + sx * 0.5,
+          minZ: z - sz * 0.5, maxZ: z + sz * 0.5,
+          minY: y, maxY: y + 2.65,
+          col: bodyCol, floor: y >= FLOOR2_THRESH ? 2 : 1, isVending: true
+        });
+      }
+      const vm = {
+        id: `vm_${this.vendingMachines.length + 1}`,
+        x, y, z,
+        sx, sz,
+        frontAlongZ,
+        frontDirX: fx,
+        frontDirZ: fz,
+        frontX: x + fx * (Math.max(sx, sz) * 0.5 + 0.55),
+        frontZ: z + fz * (Math.max(sx, sz) * 0.5 + 0.55),
+        minX: x - sx * 0.5 - 0.15,
+        maxX: x + sx * 0.5 + 0.15,
+        minZ: z - sz * 0.5 - 0.15,
+        maxZ: z + sz * 0.5 + 0.15,
+        bodyCol,
+        glowCol,
+        rattleTimer: 0,
+        sparkTimer: 0,
+        hitCd: 0,
+        cansDispensed: 0,
+        maxCans: 10
+      };
+      this.vendingMachines.push(vm);
+      return vm;
+    }
+
     generate(seed, forcedLayout = null, stageIndex = 1) {
       this.seed = seed;
       this.stageIndex = Math.max(1, Math.min(STAGE_BIOMES.length, (stageIndex | 0) || 1));
@@ -3304,6 +3583,9 @@
       this.physicsPropSpawns = [];
       this.bathrooms = [];
       this.vendingNooks = [];
+      this.vendingMachines = [];
+      this.glassDisplayCases = [];
+      this.destructibleFernSpawns = 0;
       this.corridorRects = [];
       this.walkableZones = [];
       this.controlRoom = null;
@@ -3587,7 +3869,9 @@
         // Chunky walnut-and-brass specialty kiosk counter + showcase glass vitrine + illuminated canopy!
         this.visuals.push({ x: kp.x, y: FLOOR2_Y + 0.52, z: kp.z, sx: 5.4, sy: 1.04, sz: 5.4, ry: 0.785, rz: 0, col: [0.46, 0.30, 0.18], mat: MAT_WOOD_PLANK, floor2OcclGroup: kp.grp, bevel: true });
         this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.08, z: kp.z, sx: 5.65, sy: 0.14, sz: 5.65, ry: 0.785, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, floor2OcclGroup: kp.grp, bevel: true });
-        this.glassVisuals.push({ x: kp.x, y: FLOOR2_Y + 1.54, z: kp.z, sx: 4.5, sy: 0.78, sz: 4.5, ry: 0.785, rz: 0, col: [0.68, 0.90, 0.98], mat: MAT_GLASS - 0.28, floor2OcclGroup: kp.grp });
+        const kGlass2F = { x: kp.x, y: FLOOR2_Y + 1.54, z: kp.z, sx: 4.5, sy: 0.78, sz: 4.5, ry: 0.785, rz: 0, col: [0.68, 0.90, 0.98], mat: MAT_GLASS - 0.28, floor2OcclGroup: kp.grp };
+        this.glassVisuals.push(kGlass2F);
+        this.registerGlassDisplayCase(kGlass2F, kName);
         this.visuals.push({ x: kp.x, y: FLOOR2_Y + 1.44, z: kp.z, sx: 3.1, sy: 0.58, sz: 3.1, ry: 0.785, rz: 0, col: [0.92, 0.88, 0.82], mat: MAT_TERRAZZO, floor2OcclGroup: kp.grp, bevel: true });
         for (const [pxo, pzo] of [[-2.1, 0], [2.1, 0], [0, -2.1], [0, 2.1]]) {
           this.visuals.push({ x: kp.x + pxo, y: FLOOR2_Y + 2.0, z: kp.z + pzo, sx: 0.22, sy: 2.0, sz: 0.22, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, shape: 'cylinder', floor2OcclGroup: kp.grp });
@@ -4577,7 +4861,9 @@
           this.visuals.push({ x: sp.x, y: 0.86, z: sp.z, sx: sp.sx + 0.14, sy: 0.10, sz: sp.sz + 0.14, ry: 0, rz: 0, col: BRUSHED_BRASS, mat: MAT_METAL, bevel: true });
           // Glass display vitrine showcase rising above counter with glowing warm interior deck & colorful merchandise!
           this.visuals.push({ x: sp.x, y: 0.94, z: sp.z, sx: sp.sx - 0.50, sy: 0.06, sz: sp.sz - 0.50, ry: 0, rz: 0, col: GLOBE_WARM_COL, mat: MAT_UNLIT });
-          this.glassVisuals.push({ x: sp.x, y: 1.24, z: sp.z, sx: sp.sx - 0.36, sy: 0.64, sz: sp.sz - 0.36, ry: 0, rz: 0, col: [0.68, 0.90, 0.98], mat: MAT_GLASS - 0.28 });
+          const kGlass1F = { x: sp.x, y: 1.24, z: sp.z, sx: sp.sx - 0.36, sy: 0.64, sz: sp.sz - 0.36, ry: 0, rz: 0, col: [0.68, 0.90, 0.98], mat: MAT_GLASS - 0.28 };
+          this.glassVisuals.push(kGlass1F);
+          this.registerGlassDisplayCase(kGlass1F, kSpec.name);
           // Colorful merchandise display stands inside the glass vitrine
           for (let mi = -1; mi <= 1; mi++) {
             const mo = mi * 1.45;
@@ -4671,6 +4957,112 @@
           const lz = sp.z - (alongX ? 0 : (sp.sz * 0.5 + 1.05));
           this.addDirectoryTotem(lx, lz, alongX);
         }
+      }
+
+      // === MALL-WIDE INTERACTIVE DESTRUCTIBLE PROPS: Yellow WET FLOOR Cones, Cardboard Promo Standees & Concourse Vending Machines! ===
+      const propClear = (px, pz, pad = 2.0) => {
+        if (Math.hypot(px, pz) < 6.0) return false; // Keep central fountain clear
+        if (Math.hypot(px - 0, pz - 6.4) < 3.6) return false; // Keep player spawn clear
+        for (let i = 0; i < this.escalators.length; i++) {
+          const e = this.escalators[i];
+          if (px >= e.minX - pad - 1.5 && px <= e.maxX + pad + 1.5 && pz >= e.minZ - pad - 1.5 && pz <= e.maxZ + pad + 1.5) return false;
+        }
+        for (let i = 0; i < this.planters.length; i++) {
+          const pl = this.planters[i];
+          if (px >= pl.minX - pad && px <= pl.maxX + pad && pz >= pl.minZ - pad && pz <= pl.maxZ + pad) return false;
+        }
+        for (let i = 0; i < this.walls.length; i++) {
+          const w = this.walls[i];
+          if (w.floor !== 1 || w.disabled) continue;
+          if (px >= w.minX - pad && px <= w.maxX + pad && pz >= w.minZ - pad && pz <= w.maxZ + pad) return false;
+        }
+        return true;
+      };
+
+      // 1) Yellow CAUTION WET FLOOR A-frame cones near Grand Court fountain, corridors & rotundas!
+      const coneCandidates = [
+        { x: 6.4, z: 5.2, ry: 0.45 },
+        { x: -6.6, z: 5.0, ry: -0.55 },
+        { x: 6.0, z: -6.4, ry: 2.35 },
+        { x: -6.2, z: -6.2, ry: -2.20 }
+      ];
+      for (const cr of this.corridorRects) {
+        if (cr.axis === 'atrium') continue;
+        const cx = (cr.minX + cr.maxX) * 0.5;
+        const cz = (cr.minZ + cr.maxZ) * 0.5;
+        if (cr.axis === 'z' && cr.maxX - cr.minX >= 22.0) {
+          coneCandidates.push({ x: cx - 7.8, z: (cr.minZ + cr.maxZ) * 0.5 - 12, ry: 0.3 });
+          coneCandidates.push({ x: cx + 7.8, z: (cr.minZ + cr.maxZ) * 0.5 + 14, ry: -0.8 });
+        } else if (cr.axis === 'x' && cr.maxZ - cr.minZ >= 22.0) {
+          coneCandidates.push({ x: (cr.minX + cr.maxX) * 0.5 - 12, z: cz - 7.8, ry: 1.1 });
+          coneCandidates.push({ x: (cr.minX + cr.maxX) * 0.5 + 14, z: cz + 7.8, ry: -1.4 });
+        }
+      }
+      for (const r of this.rotundas) {
+        coneCandidates.push({ x: r.x + r.radius * 0.45, z: r.z + r.radius * 0.45, ry: 0.6 });
+      }
+      let conesAdded = 0;
+      for (const cc of coneCandidates) {
+        if (conesAdded >= 10) break;
+        if (!propClear(cc.x, cc.z, 1.2)) continue;
+        this.physicsPropSpawns.push({
+          kind: 'wet_cone', x: cc.x, y: 0, z: cc.z, ry: cc.ry,
+          color: [1.0, 0.84, 0.08], accentCol: [0.12, 0.13, 0.16]
+        });
+        conesAdded++;
+      }
+
+      // 2) Colorful Cardboard Mall Promo Standees along Grand Court, corridors & rotundas!
+      const standeePalettes = [
+        { col: [0.96, 0.24, 0.44], acc: [1.0, 0.88, 0.18] }, // Hot pink MEGA SALE
+        { col: [0.14, 0.72, 0.96], acc: [0.98, 0.96, 0.90] }, // Electric cyan TECH DROP
+        { col: [0.98, 0.56, 0.12], acc: [0.14, 0.16, 0.24] }, // Tangerine FOOD COURT PROMO
+        { col: [0.56, 0.26, 0.94], acc: [0.36, 0.96, 0.74] }  // Neon violet ARCADE NIGHT
+      ];
+      const standeeCandidates = [
+        { x: -11.5, z: 9.8, ry: 0.42 },
+        { x: 11.5, z: 9.8, ry: -0.42 },
+        { x: -12.0, z: -10.5, ry: 2.65 },
+        { x: 12.0, z: -10.5, ry: -2.65 },
+        { x: -14.5, z: 2.5, ry: 1.35 },
+        { x: 14.5, z: 2.5, ry: -1.35 }
+      ];
+      for (const cr of this.corridorRects) {
+        if (cr.axis === 'atrium') continue;
+        const cx = (cr.minX + cr.maxX) * 0.5;
+        const cz = (cr.minZ + cr.maxZ) * 0.5;
+        if (cr.axis === 'z' && cr.maxX - cr.minX >= 22.0) {
+          standeeCandidates.push({ x: cx - 9.2, z: cz + 4, ry: 1.25 });
+          standeeCandidates.push({ x: cx + 9.2, z: cz - 6, ry: -1.25 });
+        } else if (cr.axis === 'x' && cr.maxZ - cr.minZ >= 22.0) {
+          standeeCandidates.push({ x: cx + 4, z: cz - 9.2, ry: 0.3 });
+          standeeCandidates.push({ x: cx - 6, z: cz + 9.2, ry: 2.8 });
+        }
+      }
+      for (const r of this.rotundas) {
+        standeeCandidates.push({ x: r.x - r.radius * 0.48, z: r.z + r.radius * 0.42, ry: -0.75 });
+      }
+      let standeesAdded = 0;
+      for (const sc of standeeCandidates) {
+        if (standeesAdded >= 8) break;
+        if (!propClear(sc.x, sc.z, 1.25)) continue;
+        const pal = standeePalettes[standeesAdded % standeePalettes.length];
+        this.physicsPropSpawns.push({
+          kind: 'standee', x: sc.x, y: 0, z: sc.z, ry: sc.ry,
+          color: pal.col, accentCol: pal.acc
+        });
+        standeesAdded++;
+      }
+
+      // 3) Glowing Concourse Vending Machines (Grand Court perimeter & corridors — spark, rattle & dispense soda cans!)
+      const concourseVmSpecs = [
+        { x: -19.0, z: 14.2, fx: 1, fz: 0, body: [0.88, 0.16, 0.20], glow: [1.00, 0.88, 0.82] },
+        { x:  19.0, z: 14.2, fx: -1, fz: 0, body: [0.16, 0.48, 0.90], glow: [0.76, 0.96, 1.00] },
+        { x: -19.0, z: -14.2, fx: 1, fz: 0, body: [0.16, 0.72, 0.36], glow: [0.84, 1.00, 0.82] }
+      ];
+      for (const vm of concourseVmSpecs) {
+        if (!propClear(vm.x, vm.z, 2.2)) continue;
+        this.addInteractiveVendingMachine(vm.x, 0, vm.z, vm.fx, vm.fz, vm.body, vm.glow, true);
       }
 
       // === MALL-WIDE ARCHITECTURAL RICHNESS: Vaulted Corridor Skylight Arch Trusses, Translucent Skylight Panes, Warm Globe Chandeliers, Hanging Banners & Directional Wing Signs! ===
@@ -5556,7 +5948,9 @@
         const [wx, wz] = localToWorld(u, v);
         const sx = frontAlongZ ? dV : dU;
         const sz = frontAlongZ ? dU : dV;
-        this.glassVisuals.push({ x: wx, y, z: wz, sx, sy, sz, ry: ryOff, rz: 0, col, mat });
+        const gv = { x: wx, y, z: wz, sx, sy, sz, ry: ryOff, rz: 0, col, mat };
+        this.glassVisuals.push(gv);
+        return gv;
       };
       const addFixtureCollider = (u, v, dU, dV, maxY = 1.15) => {
         const [wx0, wx1, wz0, wz1] = localBounds(u - dU * 0.5, u + dU * 0.5, v - dV * 0.5, v + dV * 0.5);
@@ -5698,19 +6092,22 @@
           propBox(u, v, 0.74, 2.44, 0.06, 1.40, theme, MAT_UNLIT);
           propCC0('rifle', u - 0.35, v, 0.92, 1.25, 1.25, 1.25, Math.PI * 0.5, [1, 1, 1], 0);
           propCC0('pistol', u + 0.65, v, 0.88, 1.15, 1.15, 1.15, Math.PI * 0.3, [1, 1, 1], 0);
-          propGlass(u, v, 1.02, 2.52, 0.54, 1.46, [0.72, 0.90, 0.98], MAT_GLASS - 0.24);
+          const armoryCase = propGlass(u, v, 1.02, 2.52, 0.54, 1.46, [0.72, 0.90, 0.98], MAT_GLASS - 0.24);
+          this.registerGlassDisplayCase(armoryCase, `${name} ARMORY CASE`);
           propCC0('crate', u - 1.95, v + 0.2, 0, 1.35, 1.25, 1.35, 0.25, [0.82, 0.62, 0.32], 0.12);
         } else if (archetype === 'toy') {
-          // Giant Toy Kingdom centerpiece plush/robot plinth + colorful stacked blocks + overhead pennant bunting!
+          // Giant Toy Kingdom centerpiece plush/robot plinth + breakable glass display showcase + overhead pennant bunting!
           addFixtureCollider(u, v, 2.4, 2.4, 1.55);
           propBox(u, v, 0.32, 2.3, 0.62, 2.3, [0.96, 0.86, 0.20], MAT_TOON);
           propBox(u, v, 0.68, 2.36, 0.10, 2.36, [0.96, 0.22, 0.24], MAT_UNLIT);
-          // Giant cartoon retro robot centerpiece standing proudly on plinth!
+          // Giant cartoon retro robot centerpiece standing proudly inside breakable glass display case!
           propBox(u, v, 1.24, 0.96, 1.02, 0.74, [0.20, 0.64, 0.98], MAT_METAL); // Robot torso
           propBox(u, v, 1.98, 0.72, 0.58, 0.64, [0.96, 0.24, 0.26], MAT_METAL); // Robot head
           propBox(u, v - 0.34, 2.00, 0.48, 0.18, 0.08, [1.0, 0.92, 0.24], MAT_UNLIT); // Glowing robot visor!
           propBox(u - 0.68, v, 1.26, 0.28, 0.86, 0.28, [1.0, 0.82, 0.16], MAT_METAL);
           propBox(u + 0.68, v, 1.26, 0.28, 0.86, 0.28, [1.0, 0.82, 0.16], MAT_METAL);
+          const toyCase = propGlass(u, v, 1.54, 2.18, 1.56, 2.18, [0.74, 0.94, 1.0], MAT_GLASS - 0.26);
+          this.registerGlassDisplayCase(toyCase, `${name} DISPLAY CASE`);
         } else if (archetype === 'bookstore') {
           // Cozy reading rug + KayKit armchair + coffee table topped with KayKit book_set + glowing reading lamp!
           propBox(u, v, 0.032, 3.8, 0.025, 3.2, [0.58, 0.18, 0.22], MAT_MATTE_FLOOR); // Reading rug
@@ -6142,10 +6539,18 @@
         addCutawayVisual(pu, -0.30, 0.36, 0.90, 0.72, 0.86, [0.22, 0.25, 0.30], MAT_TERRAZZO, 'front', true);
         addCutawayVisual(pu, -0.26, h * 0.5, 0.70, h - 0.4, 0.68, [0.91, 0.88, 0.83], MAT_ARCH_WALL, 'front', true);
         addCutawayVisual(pu, -0.34, h - 0.32, 0.98, 0.56, 0.92, BRUSHED_BRASS, MAT_METAL, 'front', true);
-        // Decorative potted fern tucked neatly beside each store pilaster (strictly visual, clear of doorway!)
+        // Destructible potted storefront fern tucked neatly beside each store pilaster (clay pot cracks & bursts leaves when blasted!)
         if (!isGated) {
           const [fx, fz] = localToWorld(pSign * Math.min(hs - 0.8, doorW * 0.5 + 0.65), -0.68);
-          this.addPottedFern(fx, 0, fz, 0.82);
+          if (this.destructibleFernSpawns < 12 && (pSign === 1 || this.destructibleFernSpawns < 4)) {
+            this.destructibleFernSpawns++;
+            this.physicsPropSpawns.push({
+              kind: 'potted_fern', x: fx, y: 0, z: fz, ry: pSign * 0.4,
+              color: [0.76, 0.44, 0.28], accentCol: [0.22, 0.64, 0.30]
+            });
+          } else {
+            this.addPottedFern(fx, 0, fz, 0.82);
+          }
         }
       }
       // Dimensional multi-tiered cornice molding + brass fascia accent strip crowning storefront facade!
@@ -6546,12 +6951,8 @@
       vmCols.forEach((vm, vi) => {
         const vu = (vi - 1) * 2.55;
         if (Math.abs(vu) + 1.0 > hs - t) return;
-        propUV(vu, backV, 1.32, 1.75, 2.58, 1.25, vm.body, MAT_TOON);
-        propUV(vu - 0.15, backV - 0.64, 1.56, 1.18, 1.48, 0.08, vm.glow, MAT_UNLIT);
-        propUV(vu + 0.58, backV - 0.64, 1.35, 0.28, 0.64, 0.10, GRANITE_BASE, MAT_METAL);
-        propUV(vu, backV - 0.64, 0.42, 1.25, 0.42, 0.10, [0.10, 0.12, 0.15], MAT_METAL);
-        const [gx, gz] = toW(vu - 0.15, backV - 0.70);
-        this.glassVisuals.push({ x: gx, y: 1.56, z: gz, sx: frontAlongZ ? 0.06 : 1.20, sy: 1.50, sz: frontAlongZ ? 1.20 : 0.06, ry: 0, rz: 0, col: [0.70, 0.92, 1.0], mat: MAT_GLASS - 0.24 });
+        const [vmX, vmZ] = toW(vu, backV);
+        this.addInteractiveVendingMachine(vmX, 0, vmZ, -inDirX, -inDirZ, vm.body, vm.glow, true);
       });
       // Mount an ATM & red fire-alarm pull box neatly on the side wall of every vending alcove!
       const [atmX, atmZ] = toW(-hs + t + 0.08, depthLen * 0.46);
@@ -8006,6 +8407,7 @@
     in vec4 vShadowCoord;
     uniform vec3 uCamPos;
     uniform vec4 uFlashLight;
+    uniform vec3 uFlashColor;
     uniform vec4 uStoreLights[12];
     uniform int uStoreLightCount;
     uniform vec4 uDoorExteriors[4];
@@ -8435,19 +8837,19 @@
         flashSpecBoost = 0.48;
       }
 
-      // Dynamic Muzzle / Fire Light Glow (warm orange Zombieville 3D arcade punch + glossy floor & wet blood flash!)
+      // Dynamic Muzzle / Explosion Combat Floor Light (warm orange-gold / cyan-white flashes dynamically illuminating pillowed ceramic tiles & sculpted zombies!)
       if (uFlashLight.w > 0.001) {
         vec3 toLight = uFlashLight.xyz - vWorldPos;
         float dSqL = dot(toLight, toLight);
         float invDL = inversesqrt(max(dSqL, 1e-5));
         vec3 lDir = toLight * invDL;
-        float atten = 1.0 / (1.0 + 0.085 * dSqL);
-        float fNdl = max(0.30, dot(n, lDir));
-        vec3 flashCol = vec3(1.0, 0.58, 0.18);
-        col += baseCol * flashCol * atten * fNdl * uFlashLight.w * 1.55;
+        float atten = 1.0 / (1.0 + 0.052 * dSqL);
+        float fNdl = max(0.34, dot(n, lDir));
+        vec3 flashCol = uFlashColor;
+        col += baseCol * flashCol * atten * fNdl * uFlashLight.w * 1.85;
         if (flashSpecBoost > 0.01) {
           float fSpec = fastPow32(max(0.0, dot(n, normalize(lDir + viewDir))));
-          col += flashCol * atten * fSpec * uFlashLight.w * flashSpecBoost * 1.85;
+          col += flashCol * atten * fSpec * uFlashLight.w * flashSpecBoost * 2.25;
         }
       }
 
@@ -8669,6 +9071,7 @@
   const uLightViewProjLoc = gl.getUniformLocation(prog, 'uLightViewProj');
   const uCamPosLoc = gl.getUniformLocation(prog, 'uCamPos');
   const uFlashLightLoc = gl.getUniformLocation(prog, 'uFlashLight');
+  const uFlashColorLoc = gl.getUniformLocation(prog, 'uFlashColor');
   const uStoreLightsLoc = gl.getUniformLocation(prog, 'uStoreLights');
   const uStoreLightCountLoc = gl.getUniformLocation(prog, 'uStoreLightCount');
   const uDoorExteriorsLoc = gl.getUniformLocation(prog, 'uDoorExteriors');
@@ -9381,6 +9784,7 @@
     in vec4 vShadowCoord;
     uniform vec3 uCamPos;
     uniform vec4 uFlashLight;
+    uniform vec3 uFlashColor;
     uniform vec4 uStoreLights[12];
     uniform int uStoreLightCount;
     uniform vec4 uDoorExteriors[4];
@@ -9496,13 +9900,13 @@
         col = mix(col, vec3(0.76, 0.14, 0.88), clamp(vFx.w * 0.18, 0.0, 0.24));
       }
 
-      // Dynamic muzzle flash light
+      // Dynamic muzzle / explosion flash light
       if (uFlashLight.w > 0.001) {
         vec3 toL = uFlashLight.xyz - vWorldPos;
         float dSqL = dot(toL, toL);
-        float atten = 1.0 / (1.0 + 0.085 * dSqL);
-        float fNdl = max(0.30, dot(n, toL * inversesqrt(max(dSqL, 1e-5))));
-        col += vBaseCol * vec3(1.0, 0.58, 0.18) * atten * fNdl * uFlashLight.w * 1.50;
+        float atten = 1.0 / (1.0 + 0.052 * dSqL);
+        float fNdl = max(0.34, dot(n, toL * inversesqrt(max(dSqL, 1e-5))));
+        col += vBaseCol * uFlashColor * atten * fNdl * uFlashLight.w * 1.85;
       }
 
       // Burn orange glow & white hit flash
@@ -9526,6 +9930,7 @@
   const uMeshLightViewProjLoc = gl.getUniformLocation(meshProg, 'uLightViewProj');
   const uMeshCamPosLoc = gl.getUniformLocation(meshProg, 'uCamPos');
   const uMeshFlashLightLoc = gl.getUniformLocation(meshProg, 'uFlashLight');
+  const uMeshFlashColorLoc = gl.getUniformLocation(meshProg, 'uFlashColor');
   const uMeshStoreLightsLoc = gl.getUniformLocation(meshProg, 'uStoreLights');
   const uMeshStoreLightCountLoc = gl.getUniformLocation(meshProg, 'uStoreLightCount');
   const uMeshDoorExteriorsLoc = gl.getUniformLocation(meshProg, 'uDoorExteriors');
@@ -9705,10 +10110,13 @@
     gl.uniformMatrix4fv(uMeshViewProjLoc, false, viewProj);
     if (uMeshLightViewProjLoc) gl.uniformMatrix4fv(uMeshLightViewProjLoc, false, lightViewProj);
     gl.uniform3f(uMeshCamPosLoc, renderCamX, renderCamY, renderCamZ);
-    if (run && gameState !== 'menu' && run.muzzleFlash > 0.005) {
-      gl.uniform4f(uMeshFlashLightLoc, run.muzzlePos[0], run.muzzlePos[1], run.muzzlePos[2], run.muzzleFlash);
+    const flMesh = (gameState !== 'menu' && typeof getActiveCombatFlashLight === 'function') ? getActiveCombatFlashLight() : null;
+    if (flMesh && flMesh.intensity > 0.005) {
+      gl.uniform4f(uMeshFlashLightLoc, flMesh.x, flMesh.y, flMesh.z, flMesh.intensity);
+      if (uMeshFlashColorLoc) gl.uniform3f(uMeshFlashColorLoc, flMesh.color[0], flMesh.color[1], flMesh.color[2]);
     } else {
       gl.uniform4f(uMeshFlashLightLoc, 0.0, -100.0, 0.0, 0.0);
+      if (uMeshFlashColorLoc) gl.uniform3f(uMeshFlashColorLoc, 1.0, 0.58, 0.18);
     }
     gl.uniform4fv(uMeshStoreLightsLoc, storeLightBuf);
     gl.uniform1i(uMeshStoreLightCountLoc, lightCount);
@@ -10265,6 +10673,40 @@
   let activeChoices = [];
   let activeBoss = null;
   let bossHazards = []; // Stage Boss shockwave rings & Black Friday Mega-Santa explosive gift-boxes!
+  let bossTelegraphs = []; // Stage Boss 0.85s pulsing crimson-gold attack telegraph danger rings!
+  let flyingAccessories = []; // Tumbling 3D zombie caps, ties, sunglasses & shopping bags popped off on kill!
+  let brokenFernsCount = 0;
+  let explosionFlash = { x: 0, y: -100, z: 0, intensity: 0, color: [1.0, 0.54, 0.14] };
+
+  function triggerCombatFlashLight(x, y, z, intensity = 1.25, color = [1.0, 0.56, 0.16]) {
+    if (intensity >= explosionFlash.intensity * 0.72) {
+      explosionFlash.x = x;
+      explosionFlash.y = y;
+      explosionFlash.z = z;
+      explosionFlash.intensity = Math.min(2.1, Math.max(explosionFlash.intensity, intensity));
+      explosionFlash.color[0] = color[0];
+      explosionFlash.color[1] = color[1];
+      explosionFlash.color[2] = color[2];
+    }
+  }
+
+  function getActiveCombatFlashLight() {
+    const expI = explosionFlash.intensity || 0;
+    const muzI = (run && run.muzzleFlash) ? run.muzzleFlash : 0;
+    if (expI >= muzI && expI > 0.005) {
+      return explosionFlash;
+    }
+    if (run && muzI > 0.005) {
+      return {
+        x: run.muzzlePos[0],
+        y: run.muzzlePos[1],
+        z: run.muzzlePos[2],
+        intensity: muzI,
+        color: run.muzzleColor || [1.0, 0.58, 0.18]
+      };
+    }
+    return null;
+  }
 
   const keys = {};
   let autoFire = true; // Clean effortless 180° forward auto-fire cone ON by default!
@@ -10363,7 +10805,7 @@
       mountedSegway: null, nearbySegway: null, segwayLowBeepTimer: 0, speedMult: 1.0,
       segwayRamBonus: charObj.id === 'paul' ? 1.50 : 1.0,
       segwayDrainMult: charObj.id === 'paul' ? 0.70 : 1.0,
-      invuln: 0, shake: 0, auraFlash: 0, muzzleFlash: 0, muzzleBurst: 0, muzzleScale: 1.0, muzzlePos: [0, 1.05, 0],
+      invuln: 0, shake: 0, auraFlash: 0, muzzleFlash: 0, muzzleBurst: 0, muzzleScale: 1.0, muzzlePos: [0, 1.05, 0], muzzleColor: [1.0, 0.58, 0.18],
       armFlashes: {
         right: { burst: 0, scale: 1 }, left: { burst: 0, scale: 1 },
         gut: { burst: 0, scale: 1 }, lowerRight: { burst: 0, scale: 1 }, lowerLeft: { burst: 0, scale: 1 }
@@ -11316,7 +11758,12 @@
     shellCasings = [];
     floatTexts = [];
     bossHazards = [];
+    bossTelegraphs = [];
+    flyingAccessories = [];
+    brokenFernsCount = 0;
+    explosionFlash.intensity = 0;
     activeBoss = null;
+    if (SFX && typeof SFX.getActiveBiomeTrack === 'function') SFX.getActiveBiomeTrack();
 
     populateMallChests();
     spawnMallPhysicsProps();
@@ -11473,7 +11920,12 @@
     shellCasings = [];
     floatTexts = [];
     bossHazards = [];
+    bossTelegraphs = [];
+    flyingAccessories = [];
+    brokenFernsCount = 0;
+    explosionFlash.intensity = 0;
     activeBoss = null;
+    if (SFX && typeof SFX.getActiveBiomeTrack === 'function') SFX.getActiveBiomeTrack();
 
     populateMallChests();
     spawnMallPhysicsProps();
@@ -12102,38 +12554,163 @@
   }
 
   // =========================================================================
-  // 6b. CHAOTIC 3D FOOD COURT PHYSICS PROPS (TABLES, CHAIRS & GARBAGE CANS!)
+  // 6b. MALL-WIDE DESTRUCTIBLE PHYSICS PROPS (<= 96 POOL, DISTANCE-CULLED!)
   // =========================================================================
+  const MAX_PHYSICS_PROPS = 96;
+  const SODA_CAN_COLORS = [
+    [0.94, 0.16, 0.18], // Classic Cherry Cola Red
+    [0.14, 0.56, 0.98], // Electric Blue Fizz
+    [0.24, 0.86, 0.28], // Neon Lime Soda
+    [1.00, 0.56, 0.10], // Orange Crush
+    [0.68, 0.24, 0.94]  // Grape Pop
+  ];
+
+  function makePhysicsPropSpec(kind) {
+    if (kind === 'table')       return { halfH: 0.44, rad: 0.88, mass: 2.35, restitution: 0.28, friction: 4.2 };
+    if (kind === 'trashcan')    return { halfH: 0.56, rad: 0.46, mass: 1.15, restitution: 0.42, friction: 3.2 };
+    if (kind === 'wet_cone')    return { halfH: 0.46, rad: 0.36, mass: 0.46, restitution: 0.52, friction: 2.8 };
+    if (kind === 'standee')     return { halfH: 0.90, rad: 0.44, mass: 0.54, restitution: 0.36, friction: 3.1 };
+    if (kind === 'potted_fern') return { halfH: 0.48, rad: 0.42, mass: 0.95, restitution: 0.32, friction: 3.8 };
+    if (kind === 'soda_can')    return { halfH: 0.16, rad: 0.16, mass: 0.22, restitution: 0.64, friction: 1.8 };
+    return { halfH: 0.42, rad: 0.42, mass: 0.72, restitution: 0.46, friction: 3.2 }; // chair
+  }
+
   function spawnMallPhysicsProps() {
     physicsProps = [];
     const spawns = mall.physicsPropSpawns || [];
-    const cap = Math.min(54, spawns.length);
+    // Reserve headroom up to MAX_PHYSICS_PROPS (96) for dynamically dispensed soda cans!
+    const cap = Math.min(84, spawns.length);
     for (let i = 0; i < cap; i++) {
       const sp = spawns[i];
-      const isTable = sp.kind === 'table';
-      const isTrash = sp.kind === 'trashcan';
-      const halfH = isTable ? 0.44 : (isTrash ? 0.56 : 0.42);
-      const rad = isTable ? 0.88 : (isTrash ? 0.46 : 0.42);
-      const mass = isTable ? 2.35 : (isTrash ? 1.15 : 0.72);
+      const spec = makePhysicsPropSpec(sp.kind);
       physicsProps.push({
         id: `prop_${i + 1}`,
         kind: sp.kind,
         x: sp.x,
-        y: sp.y + halfH,
+        y: sp.y + spec.halfH,
         z: sp.z,
         floorY: sp.y,
         vx: 0, vy: 0, vz: 0,
         rx: 0, ry: sp.ry || 0, rz: 0,
         vrx: 0, vry: 0, vrz: 0,
-        rad, halfH, mass,
-        restitution: isTable ? 0.28 : (isTrash ? 0.42 : 0.46),
-        friction: isTable ? 4.2 : 3.2,
+        rad: spec.rad, halfH: spec.halfH, mass: spec.mass,
+        restitution: spec.restitution,
+        friction: spec.friction,
         color: sp.color || [0.94, 0.88, 0.78],
         accentCol: sp.accentCol || BRUSHED_STEEL,
         flipped: false,
+        broken: false,
         clatterCd: 0
       });
     }
+  }
+
+  function spawnSodaCan(x, y, z, vx, vy, vz, col = null) {
+    // Enforce hard pool cap <= 96: evict oldest soda_can or farthest settled prop if full
+    if (physicsProps.length >= MAX_PHYSICS_PROPS) {
+      let evictIdx = physicsProps.findIndex(pr => pr.kind === 'soda_can');
+      if (evictIdx < 0) {
+        let maxDSq = -1;
+        const px = run ? run.x : 0, pz = run ? run.z : 0;
+        for (let i = 0; i < physicsProps.length; i++) {
+          const pr = physicsProps[i];
+          const dSq = (pr.x - px) * (pr.x - px) + (pr.z - pz) * (pr.z - pz);
+          if (dSq > maxDSq) { maxDSq = dSq; evictIdx = i; }
+        }
+      }
+      if (evictIdx >= 0) physicsProps.splice(evictIdx, 1);
+    }
+    const spec = makePhysicsPropSpec('soda_can');
+    const fy = mall.sampleFloor(x, z, y)[0];
+    const canCol = col || SODA_CAN_COLORS[Math.floor(Math.random() * SODA_CAN_COLORS.length)];
+    const can = {
+      id: `soda_${Date.now()}_${Math.floor(Math.random() * 9999)}`,
+      kind: 'soda_can',
+      x, y: Math.max(fy + spec.halfH + 0.1, y), z,
+      floorY: fy,
+      vx, vy, vz,
+      rx: Math.random() * 3.14, ry: Math.random() * 6.28, rz: Math.random() * 3.14,
+      vrx: (Math.random() - 0.5) * 18, vry: (Math.random() - 0.5) * 14, vrz: (Math.random() - 0.5) * 18,
+      rad: spec.rad, halfH: spec.halfH, mass: spec.mass,
+      restitution: spec.restitution, friction: spec.friction,
+      color: canCol,
+      accentCol: [0.90, 0.93, 0.96],
+      flipped: false,
+      broken: false,
+      clatterCd: 0
+    };
+    physicsProps.push(can);
+    return can;
+  }
+
+  function hitVendingMachine(vm, intensity = 1.0, forceDispense = false) {
+    if (!vm) return 0;
+    if (!forceDispense && vm.hitCd > 0) return 0;
+    vm.hitCd = 0.24;
+    vm.rattleTimer = 0.46;
+    vm.sparkTimer = 0.36;
+    SFX.vendingDispense();
+    // Bright electric yellow-cyan sparks + warm transient combat floor light!
+    const sx = vm.frontX, sy = vm.y + 1.35, sz = vm.frontZ;
+    spawnParticles(sx, sy, sz, [0.46, 0.94, 1.0], 7, 9.5);
+    spawnParticles(sx, sy - 0.15, sz, [1.0, 0.92, 0.30], 6, 8.5);
+    triggerCombatFlashLight(sx, sy, sz, 0.85, [0.54, 0.92, 1.0]);
+    // Spit out 2–3 bouncing colorful physics soda cans (pure chaotic fun — ZERO free healing!)
+    const canBurst = (forceDispense || vm.cansDispensed < vm.maxCans) ? (intensity > 1.3 ? 3 : 2) : 1;
+    let spawned = 0;
+    for (let ci = 0; ci < canBurst; ci++) {
+      const spread = (Math.random() - 0.5) * 1.15;
+      const baseAng = Math.atan2(vm.frontDirX, vm.frontDirZ) + spread;
+      const hSpd = 4.5 + Math.random() * 5.2;
+      spawnSodaCan(
+        vm.frontX + (Math.random() - 0.5) * 0.45,
+        vm.y + 0.65 + Math.random() * 0.35,
+        vm.frontZ + (Math.random() - 0.5) * 0.45,
+        Math.sin(baseAng) * hSpd,
+        3.6 + Math.random() * 3.4,
+        Math.cos(baseAng) * hSpd
+      );
+      vm.cansDispensed++;
+      spawned++;
+    }
+    return spawned;
+  }
+
+  function damageGlassDisplayCase(dc, dmg = 30, hx = null, hy = null, hz = null) {
+    if (!dc || dc.broken) return false;
+    dc.hp -= Math.max(10, dmg);
+    dc.flash = 1.0;
+    const sx = hx !== null ? hx : dc.x;
+    const sy = hy !== null ? hy : dc.y;
+    const sz = hz !== null ? hz : dc.z;
+    spawnParticles(sx, sy, sz, [0.68, 0.96, 1.0], 6, 10.5);
+    if (dc.hp <= 0) {
+      dc.broken = true;
+      SFX.glassShatter();
+      triggerCombatFlashLight(dc.x, dc.y + 0.35, dc.z, 0.82, [0.58, 0.94, 1.0]);
+      // Sparkling cyan & white glass shards bursting across the mall tiles!
+      spawnParticles(dc.x, dc.y + 0.15, dc.z, [0.62, 0.94, 1.0], 16, 13.0);
+      spawnParticles(dc.x, dc.y + 0.25, dc.z, [0.98, 1.00, 1.0], 12, 11.5);
+      addFloatText(dc.x, dc.y + 0.9, dc.z, 'SMASH!', '#7dd3fc', false, 0.65);
+      return true;
+    }
+    SFX.clang();
+    return false;
+  }
+
+  function crackPottedFern(p) {
+    if (!p || p.kind !== 'potted_fern' || p.broken) return false;
+    p.broken = true;
+    brokenFernsCount++;
+    p.halfH = 0.20;
+    p.rad = 0.28;
+    p.mass = 0.42;
+    SFX.potCrack();
+    // Flying lush green leaf particles + terracotta clay pot shards!
+    spawnParticles(p.x, p.y + 0.45, p.z, [0.18, 0.64, 0.26], 10, 9.5);
+    spawnParticles(p.x, p.y + 0.55, p.z, [0.34, 0.82, 0.34], 8, 10.5);
+    spawnParticles(p.x, p.y + 0.12, p.z, [0.76, 0.42, 0.26], 8, 8.5);
+    return true;
   }
 
   function spawnTrashPuff(x, y, z) {
@@ -12144,6 +12721,10 @@
   function impulsePhysicsProp(p, ix, iy, iz, torqueScale = 1.0, playSfx = true) {
     if (!p) return;
     const invM = 1.0 / (p.mass || 1.0);
+    const impMag = Math.hypot(ix, iy, iz) * invM;
+    if (p.kind === 'potted_fern' && !p.broken && impMag > 4.2) {
+      crackPottedFern(p);
+    }
     p.vx += ix * invM;
     p.vy += iy * invM;
     p.vz += iz * invM;
@@ -12158,8 +12739,8 @@
     p.vy = Math.max(-18, Math.min(20, p.vy));
     if (playSfx && p.clatterCd <= 0 && (Math.hypot(ix, iz) * invM > 1.8 || iy * invM > 1.5)) {
       p.clatterCd = 0.14;
-      SFX.propClatter(Math.min(1.25, Math.hypot(ix, iy, iz) * invM / 8.5), p.kind);
-      if (p.kind === 'trashcan' && Math.hypot(ix, iy, iz) * invM > 4.2) {
+      SFX.propClatter(Math.min(1.25, impMag / 8.5), p.kind);
+      if (p.kind === 'trashcan' && impMag > 4.2) {
         spawnTrashPuff(p.x, p.y, p.z);
       }
     }
@@ -12184,12 +12765,73 @@
       impulsePhysicsProp(p, dirX * mag, upPop, dirZ * mag, 1.65, affected < 3);
       affected++;
     }
+    // Blasts also rattle nearby Vending Machines & shatter nearby Glass Display Cases!
+    const vms = mall.vendingMachines || [];
+    for (let i = 0; i < vms.length; i++) {
+      const vm = vms[i];
+      if (y !== null && Math.abs(vm.y - y) > 4.2) continue;
+      const dx = vm.x - x, dz = vm.z - z;
+      if (dx * dx + dz * dz <= (r + 1.4) * (r + 1.4)) {
+        hitVendingMachine(vm, Math.min(2.0, force / 12.0), false);
+      }
+    }
+    const dcs = mall.glassDisplayCases || [];
+    for (let i = 0; i < dcs.length; i++) {
+      const dc = dcs[i];
+      if (dc.broken) continue;
+      if (y !== null && Math.abs(dc.y - y) > 4.2) continue;
+      const nx = Math.max(dc.minX, Math.min(x, dc.maxX));
+      const nz = Math.max(dc.minZ, Math.min(z, dc.maxZ));
+      const dx = x - nx, dz = z - nz;
+      if (dx * dx + dz * dz <= rSq) {
+        damageGlassDisplayCase(dc, Math.max(30, force * 1.8), nx, dc.y, nz);
+      }
+    }
     return affected;
   }
 
   function tickPhysicsProps(dt) {
+    // Decay interactive Vending Machine & Glass Display Case timers + Segway-ram checks!
+    const vms = mall.vendingMachines || [];
+    for (let i = 0; i < vms.length; i++) {
+      const vm = vms[i];
+      if (vm.rattleTimer > 0) vm.rattleTimer = Math.max(0, vm.rattleTimer - dt);
+      if (vm.sparkTimer > 0) vm.sparkTimer = Math.max(0, vm.sparkTimer - dt);
+      if (vm.hitCd > 0) vm.hitCd = Math.max(0, vm.hitCd - dt);
+      if (run && Math.abs(run.y - vm.y) < 2.2) {
+        const onSeg = !!run.mountedSegway;
+        const pSpd = Math.hypot(run.vx, run.vz);
+        if ((onSeg || run.sliding) && pSpd > 3.2) {
+          const nx = Math.max(vm.minX, Math.min(run.x, vm.maxX));
+          const nz = Math.max(vm.minZ, Math.min(run.z, vm.maxZ));
+          const dSq = (run.x - nx) * (run.x - nx) + (run.z - nz) * (run.z - nz);
+          if (dSq < 1.25 * 1.25) {
+            hitVendingMachine(vm, onSeg ? 1.8 : 1.2, false);
+          }
+        }
+      }
+    }
+    const dcs = mall.glassDisplayCases || [];
+    for (let i = 0; i < dcs.length; i++) {
+      const dc = dcs[i];
+      if (dc.flash > 0) dc.flash = Math.max(0, dc.flash - dt * 5.0);
+      if (!dc.broken && run && (run.mountedSegway || run.sliding) && Math.abs(run.y + 1.0 - dc.y) < 2.4) {
+        const pSpd = Math.hypot(run.vx, run.vz);
+        if (pSpd > 4.0) {
+          const nx = Math.max(dc.minX, Math.min(run.x, dc.maxX));
+          const nz = Math.max(dc.minZ, Math.min(run.z, dc.maxZ));
+          if ((run.x - nx) * (run.x - nx) + (run.z - nz) * (run.z - nz) < 1.35 * 1.35) {
+            damageGlassDisplayCase(dc, 36, nx, dc.y, nz);
+          }
+        }
+      }
+    }
+
     const n = physicsProps.length;
     if (n === 0) return;
+    const playerX = run ? run.x : 0;
+    const playerZ = run ? run.z : 0;
+    const cullDSq = 64.0 * 64.0;
 
     // 1) Player Walk / Slide / Segway Ramming interaction!
     if (run) {
@@ -12218,14 +12860,12 @@
       }
     }
 
-    // 2) Romero Zombies bumping chairs/trash cans gently as they shamble through food courts!
+    // 2) Romero Zombies bumping props gently as they shamble across the mall (distance-culled!)
     const zCount = zombies.length;
     if (zCount > 0) {
       for (let i = 0; i < n; i++) {
         const p = physicsProps[i];
-        if (p.kind === 'table' && Math.hypot(p.vx, p.vz) < 0.2) {
-          // Tables still nudge if a brute/boss plows into them
-        }
+        if ((p.x - playerX) * (p.x - playerX) + (p.z - playerZ) * (p.z - playerZ) > cullDSq) continue;
         for (let zi = 0; zi < zCount; zi++) {
           const z = zombies[zi];
           if (z.hp <= 0 || Math.abs(z.y - (p.y - p.halfH)) > 1.8) continue;
@@ -12245,9 +12885,10 @@
       }
     }
 
-    // 3) Prop-to-Prop Collisions (elastic clatter & tumble domino chain!)
+    // 3) Prop-to-Prop Collisions (distance-culled elastic clatter & tumble domino chain!)
     for (let i = 0; i < n; i++) {
       const a = physicsProps[i];
+      if ((a.x - playerX) * (a.x - playerX) + (a.z - playerZ) * (a.z - playerZ) > cullDSq) continue;
       for (let j = i + 1; j < n; j++) {
         const b = physicsProps[j];
         if (Math.abs(a.y - b.y) > 1.35) continue;
@@ -12295,6 +12936,9 @@
 
       const speedSq = p.vx * p.vx + p.vy * p.vy + p.vz * p.vz;
       const angSq = p.vrx * p.vrx + p.vry * p.vry + p.vrz * p.vrz;
+      if (speedSq < 0.002 && angSq < 0.004 && (p.x - playerX) * (p.x - playerX) + (p.z - playerZ) * (p.z - playerZ) > cullDSq) {
+        continue; // Distance-cull settled far-away props for silky frame rate!
+      }
       const curFloor = mall.sampleFloor(p.x, p.z, p.y - p.halfH + 0.15)[0];
       const tiltCos = Math.abs(Math.cos(p.rx) * Math.cos(p.rz));
       const supportH = p.halfH * (0.48 + 0.52 * tiltCos);
@@ -12368,14 +13012,12 @@
           p.vrx *= angDamp;
           p.vry *= angDamp;
           p.vrz *= angDamp;
-          // Gently settle rx/rz toward nearest flat face (upright 0, tipped sideways ±π/2, or upside-down π!)
           const tx = snapAxisAngle(p.rx), tz = snapAxisAngle(p.rz);
           const settle = 1 - Math.exp(-5.5 * dt);
           p.rx += (tx - p.rx) * settle;
           p.rz += (tz - p.rz) * settle;
         }
       } else {
-        // Light air angular drag
         const airDrag = Math.exp(-0.45 * dt);
         p.vrx *= airDrag; p.vry *= airDrag; p.vrz *= airDrag;
       }
@@ -12384,9 +13026,13 @@
     }
   }
 
-  function renderPhysicsProps() {
+  function renderPhysicsProps(camX = 0, camZ = 0) {
+    const maxRenderDSq = 82.0 * 82.0;
     for (let i = 0; i < physicsProps.length; i++) {
       const p = physicsProps[i];
+      const cdx = p.x - camX, cdz = p.z - camZ;
+      if (cdx * cdx + cdz * cdz > maxRenderDSq) continue;
+
       const cy = Math.cos(p.ry), syr = Math.sin(p.ry);
       const cz = Math.cos(p.rz), szr = Math.sin(p.rz);
       const cx = Math.cos(p.rx), sxr = Math.sin(p.rx);
@@ -12395,21 +13041,25 @@
       const m01 = -cy * szr * cx + syr * sxr, m11 = cz * cx, m21 = syr * szr * cx + cy * sxr;
       const m02 = cy * szr * sxr + syr * cx, m12 = -cz * sxr, m22 = -syr * szr * sxr + cy * cx;
 
-      const part = (lx, ly, lz, sx, sy, sz, col, mat = MAT_TOON) => {
+      const part = (lx, ly, lz, sx, sy, sz, col, mat = MAT_TOON, shape = 'box') => {
         const wx = p.x + m00 * lx + m01 * ly + m02 * lz;
         const wy = p.y + m10 * lx + m11 * ly + m12 * lz;
         const wz = p.z + m20 * lx + m21 * ly + m22 * lz;
-        pushBox(wx, wy, wz, sx, sy, sz, p.ry, p.rz, col[0], col[1], col[2], mat, p.rx);
+        if (shape === 'cylinder') {
+          pushCylinder(wx, wy, wz, sx, sy, sz, p.ry, p.rz, col[0], col[1], col[2], mat, p.rx);
+        } else if (shape === 'sphere') {
+          pushSphere(wx, wy, wz, sx, sy, sz, p.ry, p.rz, col[0], col[1], col[2], mat, p.rx);
+        } else {
+          pushBox(wx, wy, wz, sx, sy, sz, p.ry, p.rz, col[0], col[1], col[2], mat, p.rx);
+        }
       };
 
       if (p.kind === 'table') {
-        // Pedestal base, brushed steel column & chunky hardwood-plank food court tabletop (zero grout lines or Z-fighting!)
         part(0, -0.37, 0, 0.84, 0.12, 0.84, GRANITE_BASE, MAT_METAL);
         part(0, -0.02, 0, 0.22, 0.68, 0.22, BRUSHED_STEEL, MAT_METAL);
         part(0,  0.345, 0, 1.72, 0.08, 1.72, p.accentCol, MAT_METAL);
         part(0,  0.385, 0, 1.66, 0.08, 1.66, p.color, MAT_WOOD_PLANK);
       } else if (p.kind === 'chair') {
-        // Colorful plastic dining chair (4 slender steel legs + molded seat + backrest!)
         part(0, 0.02, 0, 0.62, 0.09, 0.62, p.color, MAT_TOON);
         part(0, 0.30, -0.27, 0.60, 0.50, 0.09, p.color, MAT_TOON);
         for (const lx of [-0.24, 0.24]) {
@@ -12417,13 +13067,435 @@
             part(lx, -0.20, lz, 0.07, 0.42, 0.07, p.accentCol, MAT_METAL);
           }
         }
+      } else if (p.kind === 'wet_cone') {
+        // Iconic Yellow CAUTION WET FLOOR A-Frame Cone!
+        part(0, -0.40, 0, 0.56, 0.08, 0.54, [0.96, 0.78, 0.04], MAT_TOON); // Base footprint
+        part(0,  0.00,  0.14, 0.48, 0.84, 0.07, p.color, MAT_TOON); // Front yellow board
+        part(0,  0.00, -0.14, 0.48, 0.84, 0.07, p.color, MAT_TOON); // Back yellow board
+        part(0,  0.40,  0.00, 0.44, 0.12, 0.28, [0.98, 0.82, 0.08], MAT_TOON); // Top hinge ridge
+        // Bold dark warning triangle icon on both faces
+        part(0,  0.06,  0.185, 0.26, 0.26, 0.03, p.accentCol, MAT_UNLIT);
+        part(0,  0.06, -0.185, 0.26, 0.26, 0.03, p.accentCol, MAT_UNLIT);
+        part(0, -0.16,  0.185, 0.32, 0.07, 0.03, [0.88, 0.14, 0.14], MAT_UNLIT); // Red CAUTION stripe
+        part(0, -0.16, -0.185, 0.32, 0.07, 0.03, [0.88, 0.14, 0.14], MAT_UNLIT);
+      } else if (p.kind === 'standee') {
+        // Colorful Cardboard Mall Promo Standee (cardboard backing + vibrant promo poster + easel strut!)
+        part(0, -0.84,  0.00, 0.96, 0.08, 0.44, [0.70, 0.56, 0.36], MAT_TOON); // Cardboard base lip
+        part(0,  0.02,  0.00, 0.98, 1.72, 0.08, p.color, MAT_TOON);            // Vibrant promo cutout board
+        part(0,  0.02, -0.05, 0.94, 1.66, 0.04, [0.76, 0.62, 0.42], MAT_TOON); // Kraft cardboard back
+        part(0,  0.42,  0.05, 0.78, 0.32, 0.04, p.accentCol, MAT_UNLIT);       // Bold glowing SALE banner strip
+        part(0, -0.18,  0.05, 0.54, 0.54, 0.04, [0.98, 0.98, 0.96], MAT_TOON); // Graphic promo starburst card
+        part(0, -0.25, -0.24, 0.14, 1.15, 0.36, [0.72, 0.58, 0.38], MAT_TOON); // Cardboard rear easel strut
+      } else if (p.kind === 'potted_fern') {
+        if (!p.broken) {
+          // Intact Terracotta Clay Pot + Brass Rim + Lush Layered Green Fern!
+          part(0, -0.18, 0, 0.62, 0.58, 0.62, p.color, MAT_TERRAZZO, 'cylinder');
+          part(0,  0.10, 0, 0.68, 0.09, 0.68, BRUSHED_BRASS, MAT_METAL, 'cylinder');
+          part(0,  0.34, 0, 0.82, 0.54, 0.82, [0.18, 0.56, 0.26], MAT_TOON, 'sphere');
+          part(0,  0.54, 0, 0.60, 0.42, 0.60, p.accentCol, MAT_TOON, 'sphere');
+        } else {
+          // Cracked Terracotta Clay Base Rubble + Scattered Soil Mound!
+          part(0, -0.04, 0, 0.52, 0.24, 0.52, [0.68, 0.36, 0.22], MAT_TERRAZZO, 'cylinder');
+          part(0.14, 0.06, 0.10, 0.24, 0.18, 0.20, [0.24, 0.17, 0.12], MAT_TOON);
+        }
+      } else if (p.kind === 'soda_can') {
+        // Bouncing Colorful Metallic Soda Can (pure chaotic fun — ZERO healing!)
+        part(0,  0.00, 0, 0.20, 0.34, 0.20, p.color, MAT_METAL, 'cylinder');
+        part(0,  0.17, 0, 0.19, 0.04, 0.19, p.accentCol, MAT_METAL, 'cylinder');
+        part(0, -0.17, 0, 0.19, 0.04, 0.19, p.accentCol, MAT_METAL, 'cylinder');
+        part(0,  0.02, 0.09, 0.12, 0.12, 0.04, [1.0, 0.98, 0.94], MAT_UNLIT); // Crisp white soda logo stripe
       } else {
-        // Chunky Mall Garbage Can (dark kickplate + bin body + swinging chrome flap lid + tray-return top!)
+        // Chunky Mall Garbage Can
         part(0, -0.46, 0, 0.78, 0.16, 0.78, GRANITE_BASE, MAT_METAL);
         part(0, -0.06, 0, 0.74, 0.72, 0.74, p.color, MAT_TOON);
-        part(0,  0.34, 0, 0.82, 0.10, 0.82, p.accentCol, MAT_WARM_TILE); // Tray-return rim
-        part(0,  0.46, 0, 0.56, 0.24, 0.56, BRUSHED_STEEL, MAT_METAL);   // Swinging-flap dome hood
-        part(0,  0.44, 0.28, 0.38, 0.16, 0.06, [0.16, 0.18, 0.22], MAT_METAL); // Flap slot
+        part(0,  0.34, 0, 0.82, 0.10, 0.82, p.accentCol, MAT_WARM_TILE);
+        part(0,  0.46, 0, 0.56, 0.24, 0.56, BRUSHED_STEEL, MAT_METAL);
+        part(0,  0.44, 0.28, 0.38, 0.16, 0.06, [0.16, 0.18, 0.22], MAT_METAL);
+      }
+    }
+  }
+
+  function renderInteractiveVendingMachines(camX = 0, camZ = 0, nowSec = 0) {
+    const vms = mall.vendingMachines || [];
+    const maxDSq = 92.0 * 92.0;
+    for (let i = 0; i < vms.length; i++) {
+      const vm = vms[i];
+      if ((vm.x - camX) * (vm.x - camX) + (vm.z - camZ) * (vm.z - camZ) > maxDSq) continue;
+      const rattle = vm.rattleTimer > 0 ? Math.sin(nowSec * 68 + i * 2.1) * vm.rattleTimer * 0.22 : 0;
+      const tilt = vm.rattleTimer > 0 ? Math.cos(nowSec * 52 + i) * vm.rattleTimer * 0.14 : 0;
+      const vx = vm.x + (vm.frontAlongZ ? 0 : rattle);
+      const vz = vm.z + (vm.frontAlongZ ? rattle : 0);
+      const wy = vm.y;
+      const dX = vm.frontDirX, dZ = vm.frontDirZ;
+      const latX = -dZ, latZ = dX;
+      const bSx = vm.frontAlongZ ? 1.25 : 1.75;
+      const bSz = vm.frontAlongZ ? 1.75 : 1.25;
+      // Main vending machine cabinet
+      pushBevelBox(vx, wy + 1.32, vz, bSx, 2.58, bSz, 0, tilt, vm.bodyCol[0], vm.bodyCol[1], vm.bodyCol[2], MAT_TOON);
+      // Glowing retro backlit display panel (flickers cyan-white when sparking!)
+      const sparkFlash = vm.sparkTimer > 0 && Math.sin(nowSec * 90) > 0;
+      const gCol = sparkFlash ? [0.64, 0.98, 1.0] : vm.glowCol;
+      const pOff = (vm.frontAlongZ ? bSx : bSz) * 0.5 + 0.02;
+      pushBox(
+        vx + dX * pOff - latX * 0.14, wy + 1.56, vz + dZ * pOff - latZ * 0.14,
+        vm.frontAlongZ ? 0.08 : 1.16, 1.48, vm.frontAlongZ ? 1.16 : 0.08,
+        0, tilt, gCol[0], gCol[1], gCol[2], MAT_UNLIT
+      );
+      // Coin slot keypad & lower soda-can dispenser chute
+      pushBox(
+        vx + dX * pOff + latX * 0.58, wy + 1.35, vz + dZ * pOff + latZ * 0.58,
+        vm.frontAlongZ ? 0.10 : 0.28, 0.64, vm.frontAlongZ ? 0.28 : 0.10,
+        0, tilt, GRANITE_BASE[0], GRANITE_BASE[1], GRANITE_BASE[2], MAT_METAL
+      );
+      pushBox(
+        vx + dX * pOff, wy + 0.42, vz + dZ * pOff,
+        vm.frontAlongZ ? 0.10 : 1.22, 0.42, vm.frontAlongZ ? 1.22 : 0.10,
+        0, tilt, 0.10, 0.12, 0.15, MAT_METAL
+      );
+      // Translucent glass front panel over beverage display
+      pushBox(
+        vx + dX * (pOff + 0.05) - latX * 0.14, wy + 1.56, vz + dZ * (pOff + 0.05) - latZ * 0.14,
+        vm.frontAlongZ ? 0.05 : 1.18, 1.50, vm.frontAlongZ ? 1.18 : 0.05,
+        0, tilt, 0.70, 0.92, 1.0, MAT_GLASS - 0.24
+      );
+    }
+  }
+
+  // =========================================================================
+  // 6c. FLYING ZOMBIE ACCESSORIES ON KILL (CAPS, TIES, SUNGLASSES, BAGS!)
+  // =========================================================================
+  const MAX_FLYING_ACCESSORIES = 40;
+  function spawnFlyingAccessory(z, dirX = 0, dirZ = 0) {
+    if (!z) return null;
+    if (flyingAccessories.length >= MAX_FLYING_ACCESSORIES) flyingAccessories.shift();
+    let kind = 'cap';
+    if (z.kind === 'cop') {
+      kind = Math.random() < 0.65 ? 'cap' : 'sunglasses';
+    } else {
+      const r = Math.random();
+      kind = r < 0.30 ? 'cap' : (r < 0.56 ? 'tie' : (r < 0.80 ? 'sunglasses' : 'shopping_bag'));
+    }
+    const palette = kind === 'cap'
+      ? (z.kind === 'cop' ? [0.12, 0.22, 0.48] : [[0.88, 0.16, 0.20], [0.16, 0.56, 0.94], [0.18, 0.78, 0.44], [0.96, 0.70, 0.12]][Math.floor(Math.random() * 4)])
+      : (kind === 'tie'
+        ? [[0.84, 0.12, 0.22], [0.16, 0.28, 0.62], [0.94, 0.68, 0.14]][Math.floor(Math.random() * 3)]
+        : (kind === 'shopping_bag'
+          ? [[0.96, 0.26, 0.54], [0.18, 0.78, 0.92], [0.98, 0.78, 0.16], [0.62, 0.32, 0.96]][Math.floor(Math.random() * 4)]
+          : [0.10, 0.12, 0.16]));
+    const ang = (Math.hypot(dirX, dirZ) > 0.1 ? Math.atan2(dirX, dirZ) : Math.random() * Math.PI * 2) + (Math.random() - 0.5) * 1.1;
+    const hSpd = 3.2 + Math.random() * 4.4;
+    const sc = z.scale || 1.0;
+    const startY = z.y + (kind === 'shopping_bag' ? 1.05 : (kind === 'tie' ? 1.32 : 1.78)) * sc;
+    const fy = mall.sampleFloor(z.x, z.z, z.y)[0];
+    const acc = {
+      kind,
+      x: z.x, y: startY, z: z.z,
+      floorY: fy,
+      vx: Math.sin(ang) * hSpd,
+      vy: 6.4 + Math.random() * 3.8,
+      vz: Math.cos(ang) * hSpd,
+      rx: Math.random() * 3.14, ry: Math.random() * 6.28, rz: Math.random() * 3.14,
+      vrx: (Math.random() - 0.5) * 18,
+      vry: (Math.random() - 0.5) * 16,
+      vrz: (Math.random() - 0.5) * 18,
+      col: palette,
+      scale: Math.min(1.45, Math.max(0.85, sc)),
+      life: 4.6,
+      maxLife: 4.6,
+      bounces: 0
+    };
+    flyingAccessories.push(acc);
+    return acc;
+  }
+
+  function tickFlyingAccessories(dt) {
+    for (let i = flyingAccessories.length - 1; i >= 0; i--) {
+      const a = flyingAccessories[i];
+      a.life -= dt;
+      if (a.life <= 0) { flyingAccessories.splice(i, 1); continue; }
+      a.vy -= 24.0 * dt;
+      a.x += a.vx * dt;
+      a.z += a.vz * dt;
+      a.y += a.vy * dt;
+      a.rx += a.vrx * dt;
+      a.ry += a.vry * dt;
+      a.rz += a.vrz * dt;
+      const fy = mall.sampleFloor(a.x, a.z, Math.max(0, a.y - 0.15))[0];
+      a.floorY = fy;
+      const restY = fy + 0.10;
+      if (a.y <= restY) {
+        a.y = restY;
+        if (a.bounces < 2 && Math.abs(a.vy) > 1.6) {
+          a.vy = Math.abs(a.vy) * 0.46;
+          a.vx *= 0.62;
+          a.vz *= 0.62;
+          a.vrx *= 0.72; a.vry *= 0.72; a.vrz *= 0.72;
+          a.bounces++;
+        } else {
+          a.vy = 0;
+          const dmp = Math.exp(-6.5 * dt);
+          a.vx *= dmp; a.vz *= dmp;
+          a.vrx *= dmp; a.vry *= dmp; a.vrz *= dmp;
+        }
+      }
+    }
+  }
+
+  function renderFlyingAccessories(camX = 0, camZ = 0) {
+    const maxDSq = 76.0 * 76.0;
+    for (let i = 0; i < flyingAccessories.length; i++) {
+      const a = flyingAccessories[i];
+      if ((a.x - camX) * (a.x - camX) + (a.z - camZ) * (a.z - camZ) > maxDSq) continue;
+      const s = a.scale * Math.min(1.0, a.life / 0.55);
+      if (s <= 0.06) continue;
+      const cy = Math.cos(a.ry), syr = Math.sin(a.ry);
+      const cz = Math.cos(a.rz), szr = Math.sin(a.rz);
+      const cx = Math.cos(a.rx), sxr = Math.sin(a.rx);
+      const m00 = cy * cz, m10 = szr, m20 = -syr * cz;
+      const m01 = -cy * szr * cx + syr * sxr, m11 = cz * cx, m21 = syr * szr * cx + cy * sxr;
+      const m02 = cy * szr * sxr + syr * cx, m12 = -cz * sxr, m22 = -syr * szr * sxr + cy * cx;
+      const pt = (lx, ly, lz, sx, sy, sz, col, mat = MAT_TOON, sphere = false) => {
+        const wx = a.x + (m00 * lx + m01 * ly + m02 * lz) * s;
+        const wy = a.y + (m10 * lx + m11 * ly + m12 * lz) * s;
+        const wz = a.z + (m20 * lx + m21 * ly + m22 * lz) * s;
+        if (sphere) pushSphere(wx, wy, wz, sx * s, sy * s, sz * s, a.ry, a.rz, col[0], col[1], col[2], mat, a.rx);
+        else pushBox(wx, wy, wz, sx * s, sy * s, sz * s, a.ry, a.rz, col[0], col[1], col[2], mat, a.rx);
+      };
+      if (a.kind === 'cap') {
+        // Spinning baseball cap (rounded crown + crisp forward visor brim + button!)
+        pt(0, 0.06, 0, 0.36, 0.22, 0.38, a.col, MAT_TOON, true);
+        pt(0, -0.02, 0.24, 0.34, 0.05, 0.24, a.col, MAT_TOON);
+        pt(0, 0.17, 0, 0.07, 0.05, 0.07, [0.98, 0.96, 0.90], MAT_UNLIT);
+      } else if (a.kind === 'tie') {
+        // Crooked fluttering office necktie (knot + tapered blade + diagonal stripe)
+        pt(0, 0.18, 0, 0.12, 0.10, 0.08, a.col, MAT_TOON);
+        pt(0, -0.08, 0, 0.14, 0.46, 0.05, a.col, MAT_TOON);
+        pt(0, -0.04, 0.03, 0.14, 0.08, 0.03, [0.98, 0.92, 0.32], MAT_UNLIT);
+      } else if (a.kind === 'sunglasses') {
+        // Chunky retro shades (twin dark lenses + bright chrome bridge & temples)
+        pt(-0.14, 0, 0, 0.18, 0.12, 0.05, [0.08, 0.10, 0.14], MAT_METAL);
+        pt( 0.14, 0, 0, 0.18, 0.12, 0.05, [0.08, 0.10, 0.14], MAT_METAL);
+        pt( 0.00, 0.02, 0, 0.12, 0.04, 0.04, [0.96, 0.84, 0.26], MAT_METAL);
+        pt(-0.22, 0.02, -0.14, 0.04, 0.04, 0.26, a.col, MAT_TOON);
+        pt( 0.22, 0.02, -0.14, 0.04, 0.04, 0.26, a.col, MAT_TOON);
+      } else {
+        // Glossy Mall Boutique Shopping Bag with twin rope handles!
+        pt(0, 0, 0, 0.40, 0.46, 0.22, a.col, MAT_TOON);
+        pt(0, 0.06, 0.115, 0.24, 0.14, 0.02, [1.0, 0.96, 0.88], MAT_UNLIT);
+        pt(0, 0.27,  0.06, 0.20, 0.12, 0.03, [0.96, 0.94, 0.90], MAT_TOON);
+        pt(0, 0.27, -0.06, 0.20, 0.12, 0.03, [0.96, 0.94, 0.90], MAT_TOON);
+      }
+    }
+  }
+
+  // =========================================================================
+  // 6d. STAGE BOSS ATTACK TELEGRAPH DANGER RINGS (~0.85s PULSING CRIMSON-GOLD!)
+  // =========================================================================
+  function startBossTelegraph(boss, opts = null) {
+    const dur = (opts && opts.dur) || 0.85;
+    const isDebugFallback = !boss;
+    const bId = boss ? (boss.stageBossId || 'mall_manager') : ((mall && mall.biome && mall.biome.boss && mall.biome.boss.id) || 'mall_manager');
+    const aKind = (opts && opts.kind) || (boss && boss.abilityKind) || (
+      bId === 'mega_santa' ? 'gift_blast' : (bId === 'maintenance_colossus' ? 'slam_shockwave' : (bId === 'shift_warden' ? 'vault_shockwave' : 'megaphone_roar'))
+    );
+    const bx = boss ? boss.x : ((opts && opts.x !== undefined) ? opts.x : (run ? run.x + Math.sin(run.facingYaw) * 6.0 : 0));
+    const by = boss ? boss.y : (run ? run.y : 0);
+    const bz = boss ? boss.z : ((opts && opts.z !== undefined) ? opts.z : (run ? run.z + Math.cos(run.facingYaw) * 6.0 : 0));
+    const dmgBase = boss ? boss.dmg : 18;
+    const px = run ? run.x : bx;
+    const pz = run ? run.z : bz + 8.0;
+    const dx = px - bx, dz = pz - bz;
+    const dist = Math.hypot(dx, dz) || 8.0;
+
+    SFX.bossTelegraph();
+    if (boss) {
+      boss.telegraphTimer = dur;
+    }
+
+    const targets = [];
+    let primaryRad = 10.5;
+    let label = 'DANGER!';
+    if (aKind === 'megaphone_roar') {
+      primaryRad = 10.5;
+      label = 'INCOMING ROAR!';
+      targets.push({ x: bx, y: by, z: bz, rad: primaryRad, followBoss: true });
+    } else if (aKind === 'gift_blast') {
+      primaryRad = 3.9;
+      label = 'GIFT BOMBS INCOMING!';
+      for (let gi = 0; gi < 3; gi++) {
+        const spreadA = (gi - 1) * 0.42 + (Math.random() - 0.5) * 0.16;
+        const baseA = Math.atan2(dx, dz) + spreadA;
+        const throwD = Math.max(4.5, Math.min(18.0, dist * (0.85 + gi * 0.12)));
+        targets.push({
+          x: bx + Math.sin(baseA) * throwD,
+          y: by,
+          z: bz + Math.cos(baseA) * throwD,
+          rad: 3.9,
+          followBoss: false,
+          col: gi % 2 === 0 ? [0.94, 0.14, 0.20] : [0.16, 0.78, 0.32]
+        });
+      }
+    } else if (aKind === 'slam_shockwave') {
+      primaryRad = 12.2;
+      label = 'HYDRAULIC SLAM!';
+      targets.push({ x: bx, y: by, z: bz, rad: primaryRad, followBoss: true });
+    } else {
+      // Shift Warden: Armored Shockwave + Vault Bomb Volley!
+      primaryRad = 12.8;
+      label = 'VAULT SHOCKWAVE!';
+      targets.push({ x: bx, y: by, z: bz, rad: primaryRad, followBoss: true, isMainShock: true });
+      for (let wi = 0; wi < 2; wi++) {
+        const a = Math.atan2(dx, dz) + (wi === 0 ? -0.32 : 0.32);
+        const dW = Math.max(5.0, Math.min(18.0, dist));
+        targets.push({
+          x: bx + Math.sin(a) * dW,
+          y: by,
+          z: bz + Math.cos(a) * dW,
+          rad: 4.1,
+          followBoss: false,
+          col: [0.96, 0.76, 0.14]
+        });
+      }
+    }
+
+    const tg = {
+      boss: boss || null,
+      isDebugFallback,
+      bossId: bId,
+      kind: aKind,
+      x: bx, y: by, z: bz,
+      rad: primaryRad,
+      t: 0,
+      dur,
+      dmgBase,
+      targets
+    };
+    bossTelegraphs.push(tg);
+    addFloatText(bx, by + (boss ? boss.scale * 2.1 : 2.6), bz, label, '#ff4757', true, 0.90);
+    return tg;
+  }
+
+  function executeBossTelegraphAttack(tg) {
+    const z = tg.boss;
+    if (z && z.hp <= 0) return; // Cancelled if boss died during windup!
+    const bx = z ? z.x : tg.x;
+    const by = z ? z.y : tg.y;
+    const bz = z ? z.z : tg.z;
+    const dmgBase = z ? z.dmg : tg.dmgBase;
+    const bScale = z ? z.scale : 1.6;
+
+    SFX.bossRoar();
+    triggerCombatFlashLight(bx, by + 1.2, bz, 1.45, [1.0, 0.34, 0.14]);
+    if (tg.kind === 'megaphone_roar') {
+      if (run) run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.36));
+      bossHazards.push({
+        kind: 'shockwave', x: bx, y: by, z: bz,
+        rad: 1.5, maxRad: 10.5, speed: 13.5, dmg: Math.round(dmgBase * 0.72),
+        col: [1.0, 0.76, 0.16], hitPlayer: false
+      });
+      addFloatText(bx, by + bScale * 1.9, bz, 'CLEANUP ON AISLE 9!', '#ffcf33', true, 1.1);
+    } else if (tg.kind === 'gift_blast') {
+      for (let gi = 0; gi < tg.targets.length; gi++) {
+        const gt = tg.targets[gi];
+        bossHazards.push({
+          kind: 'gift_bomb',
+          sx: bx, sz: bz, x: bx, y: by + 2.4, z: bz,
+          tx: gt.x, tz: gt.z, t: 0, dur: 0.72 + gi * 0.12, blastRad: gt.rad || 3.9,
+          dmg: Math.round(dmgBase * 0.80),
+          col: gt.col || (gi % 2 === 0 ? [0.94, 0.14, 0.20] : [0.16, 0.78, 0.32])
+        });
+      }
+      addFloatText(bx, by + bScale * 1.9, bz, 'HO-HO-BOOM!', '#ff4757', true, 1.1);
+    } else if (tg.kind === 'slam_shockwave') {
+      if (run) run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.48));
+      bossHazards.push({
+        kind: 'shockwave', x: bx, y: by, z: bz,
+        rad: 1.6, maxRad: 12.2, speed: 14.5, dmg: Math.round(dmgBase * 0.82),
+        col: [0.18, 0.90, 0.84], hitPlayer: false
+      });
+      spawnParticles(bx, by + 0.6, bz, [0.24, 0.88, 0.92], 18, 12);
+      blastPhysicsProps(bx, bz, 10.0, 20.0, by);
+      addFloatText(bx, by + bScale * 1.9, bz, 'SLAM!', '#25ccf7', true, 1.0);
+    } else {
+      if (run) run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.50));
+      bossHazards.push({
+        kind: 'shockwave', x: bx, y: by, z: bz,
+        rad: 1.6, maxRad: 12.8, speed: 15.5, dmg: Math.round(dmgBase * 0.78),
+        col: [1.0, 0.80, 0.16], hitPlayer: false
+      });
+      for (let wi = 0; wi < tg.targets.length; wi++) {
+        const wt = tg.targets[wi];
+        if (wt.isMainShock) continue;
+        bossHazards.push({
+          kind: 'gift_bomb',
+          sx: bx, sz: bz, x: bx, y: by + 2.6, z: bz,
+          tx: wt.x, tz: wt.z, t: 0, dur: 0.75, blastRad: wt.rad || 4.1,
+          dmg: Math.round(dmgBase * 0.75),
+          col: wt.col || [0.96, 0.76, 0.14]
+        });
+      }
+      blastPhysicsProps(bx, bz, 11.0, 22.0, by);
+      addFloatText(bx, by + bScale * 1.9, bz, 'SHIFT OVER!', '#ffcf33', true, 1.1);
+    }
+  }
+
+  function tickBossTelegraphs(dt) {
+    for (let i = bossTelegraphs.length - 1; i >= 0; i--) {
+      const tg = bossTelegraphs[i];
+      if (tg.boss && tg.boss.hp <= 0) {
+        bossTelegraphs.splice(i, 1);
+        continue;
+      }
+      tg.t += dt;
+      if (tg.boss) {
+        tg.x = tg.boss.x;
+        tg.y = tg.boss.y;
+        tg.z = tg.boss.z;
+        for (let ti = 0; ti < tg.targets.length; ti++) {
+          if (tg.targets[ti].followBoss) {
+            tg.targets[ti].x = tg.boss.x;
+            tg.targets[ti].y = tg.boss.y;
+            tg.targets[ti].z = tg.boss.z;
+          }
+        }
+      }
+      if (tg.t >= tg.dur) {
+        executeBossTelegraphAttack(tg);
+        bossTelegraphs.splice(i, 1);
+      }
+    }
+  }
+
+  function renderBossTelegraphs(nowSec = 0) {
+    for (let i = 0; i < bossTelegraphs.length; i++) {
+      const tg = bossTelegraphs[i];
+      const u = Math.max(0, Math.min(1, tg.t / Math.max(0.05, tg.dur)));
+      const pulse = 0.62 + 0.38 * Math.sin(nowSec * (18 + u * 28) + i);
+      for (let ti = 0; ti < tg.targets.length; ti++) {
+        const tr = tg.targets[ti];
+        const segs = tr.rad > 6.0 ? 28 : 18;
+        const outerChord = (2 * Math.PI * tr.rad) / segs;
+        const innerRad = Math.max(0.55, tr.rad * (0.14 + u * 0.86));
+        const innerChord = (2 * Math.PI * innerRad) / segs;
+        const fy = tr.y + 0.095;
+        // Subtle crimson ground fill disc
+        pushCylinder(tr.x, tr.y + 0.055, tr.z, tr.rad * 1.96, 0.02, tr.rad * 1.96, 0, 0, 0.98, 0.10, 0.14, -(0.14 + u * 0.24));
+        for (let s = 0; s < segs; s++) {
+          const ra = (s / segs) * Math.PI * 2 + nowSec * 0.9;
+          const ca = Math.cos(ra), sa = Math.sin(ra);
+          // Crisp pulsing crimson outer danger border ring
+          pushBox(
+            tr.x + ca * tr.rad, fy, tr.z + sa * tr.rad,
+            0.34, 0.09, outerChord * 0.94, -ra, 0,
+            1.0, 0.12 + 0.18 * pulse, 0.14, -(0.72 + 0.26 * pulse)
+          );
+          // Expanding golden timing ring filling outward to exact impact moment!
+          pushBox(
+            tr.x + ca * innerRad, fy + 0.025, tr.z + sa * innerRad,
+            0.24, 0.08, innerChord * 0.92, -ra, 0,
+            1.0, 0.82, 0.16, -(0.65 + 0.30 * u)
+          );
+        }
       }
     }
   }
@@ -12466,37 +13538,92 @@
         spin: Math.random() * Math.PI * 2
       });
     }
+    const coreCol = (opts && opts.coreCol) || [1.0, 0.96, 0.58];
+    const ringCol = (opts && opts.ringCol) || [1.0, 0.46, 0.08];
     explosions.push({
       x, y: Math.max(y, 0.25), z,
       rad: blastRad,
       life: 0.54,
       maxLife: 0.54,
-      coreCol: (opts && opts.coreCol) || [1.0, 0.96, 0.58],
-      ringCol: (opts && opts.ringCol) || [1.0, 0.46, 0.08],
+      coreCol,
+      ringCol,
       puffs
     });
+    // Real-time transient explosion floor light illuminating pillowed ceramic tiles & nearby zombies!
+    const fCol = [
+      Math.min(1.0, ringCol[0] * 0.72 + coreCol[0] * 0.28),
+      Math.min(1.0, ringCol[1] * 0.72 + coreCol[1] * 0.28),
+      Math.min(1.0, ringCol[2] * 0.72 + coreCol[2] * 0.28)
+    ];
+    triggerCombatFlashLight(x, Math.max(y + 0.65, 0.95), z, Math.min(1.95, 1.15 + blastRad * 0.14), fCol);
   }
 
-  function spawnShellCasing(x, y, z, aimYaw, isShotgunShell = false) {
+  function spawnGunsmoke(x, y, z, aimYaw, count = 4, scale = 1.0) {
+    const fwdX = Math.sin(aimYaw), fwdZ = Math.cos(aimYaw);
+    for (let i = 0; i < count && particles.length < 560; i++) {
+      const spread = (Math.random() - 0.5) * 0.9;
+      const fwd = (1.2 + Math.random() * 2.2) * scale;
+      const sx = Math.sin(aimYaw + spread) * fwd;
+      const sz = Math.cos(aimYaw + spread) * fwd;
+      const shade = 0.80 + Math.random() * 0.14;
+      particles.push({
+        x: x + fwdX * (0.18 + i * 0.10) + (Math.random() - 0.5) * 0.18,
+        y: y + (Math.random() - 0.5) * 0.14,
+        z: z + fwdZ * (0.18 + i * 0.10) + (Math.random() - 0.5) * 0.18,
+        vx: sx,
+        vy: (1.35 + Math.random() * 1.45) * scale,
+        vz: sz,
+        life: 0.55 + Math.random() * 0.35,
+        maxLife: 0.90,
+        size: (0.28 + Math.random() * 0.18) * scale,
+        col: [shade, shade, shade + 0.03],
+        isSmoke: true
+      });
+    }
+  }
+
+  function spawnEmberTrail(x, y, z, col = [1.0, 0.72, 0.16], count = 2) {
+    for (let i = 0; i < count && particles.length < 560; i++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 0.8 + Math.random() * 2.4;
+      particles.push({
+        x: x + (Math.random() - 0.5) * 0.25,
+        y: y + (Math.random() - 0.5) * 0.22,
+        z: z + (Math.random() - 0.5) * 0.25,
+        vx: Math.cos(a) * sp,
+        vy: 1.8 + Math.random() * 3.2,
+        vz: Math.sin(a) * sp,
+        life: 0.28 + Math.random() * 0.28,
+        maxLife: 0.56,
+        size: 0.12 + Math.random() * 0.10,
+        col,
+        isEmber: true
+      });
+    }
+  }
+
+  function spawnShellCasing(x, y, z, aimYaw, casingKind = 'pistol') {
     if (shellCasings.length >= 140) shellCasings.shift();
+    const kind = casingKind === true ? 'shotgun' : (casingKind === false ? 'pistol' : (casingKind || 'pistol'));
     // Eject briskly to the right & slightly back-up from the gun receiver
     const rightX = Math.cos(aimYaw), rightZ = -Math.sin(aimYaw);
     const backX = -Math.sin(aimYaw), backZ = -Math.cos(aimYaw);
-    const spd = 3.2 + Math.random() * 2.4;
+    const spd = (kind === 'shotgun' ? 3.8 : 3.2) + Math.random() * 2.4;
     const fy = mall.sampleFloor(x, z, y)[0];
     shellCasings.push({
       x, y, z,
       floorY: fy,
       vx: rightX * spd + backX * (0.8 + Math.random() * 1.4),
-      vy: 3.4 + Math.random() * 2.2,
+      vy: (kind === 'shotgun' ? 3.8 : 3.4) + Math.random() * 2.2,
       vz: rightZ * spd + backZ * (0.8 + Math.random() * 1.4),
       ry: aimYaw + Math.random() * 3.14,
       rx: Math.random() * 3.14,
       spinY: (Math.random() - 0.5) * 20,
       spinX: 12 + Math.random() * 14,
-      life: 1.15,
-      maxLife: 1.15,
-      isShotgunShell,
+      life: 1.25,
+      maxLife: 1.25,
+      isShotgunShell: kind === 'shotgun',
+      casingKind: kind,
       bounces: 0
     });
   }
@@ -12667,6 +13794,7 @@
       // Big directional crimson splatter burst + persistent oozing dark-crimson puddle behind the killed zombie!
       spawnBloodBurst(z.x, z.y + 0.95 * z.scale, z.z, z.isBoss ? 26 : 12, z.isBoss ? 13.5 : 9.8, bDirX, bDirZ);
       spawnBloodDecal(z.x, z.y, z.z, z.isBoss ? z.scale * 1.25 : z.scale * 1.08, bDirX, bDirZ);
+      spawnFlyingAccessory(z, bDirX, bDirZ);
 
       // Non-linear XP drop taper (85% at 0:00 -> 48% at 5:00 -> 22% at 10:00; ALWAYS 100% on Minibosses, Stage Bosses & Masterminds!)
       const pacing = getPacingMetrics(run.elapsed);
@@ -13120,6 +14248,28 @@
             }
           }
         }
+        // Brass Knuckles also rattle Vending Machines & shatter Glass Display Cases!
+        const vmsM = mall.vendingMachines || [];
+        for (let i = 0; i < vmsM.length; i++) {
+          const vm = vmsM[i];
+          const nx = Math.max(vm.minX, Math.min(run.x, vm.maxX));
+          const nz = Math.max(vm.minZ, Math.min(run.z, vm.maxZ));
+          const dx = nx - run.x, dz = nz - run.z;
+          if (dx * dx + dz * dz <= (reach + 0.8) * (reach + 0.8)) {
+            hitVendingMachine(vm, isFinisher ? 1.8 : 1.2, false);
+          }
+        }
+      }
+      const dcsM = mall.glassDisplayCases || [];
+      for (let i = 0; i < dcsM.length; i++) {
+        const dc = dcsM[i];
+        if (dc.broken || Math.abs(dc.y - (run.y + 1.1)) > 2.4) continue;
+        const nx = Math.max(dc.minX, Math.min(run.x, dc.maxX));
+        const nz = Math.max(dc.minZ, Math.min(run.z, dc.maxZ));
+        const dx = nx - run.x, dz = nz - run.z;
+        if (dx * dx + dz * dz <= (reach + 0.6) * (reach + 0.6)) {
+          damageGlassDisplayCase(dc, strikeDmg * 1.4, nx, dc.y, nz);
+        }
       }
       meleeArcs.push({
         x: run.x, y: run.y + 1.0, z: run.z,
@@ -13135,23 +14285,49 @@
 
     run.muzzlePos[0] = bx; run.muzzlePos[1] = by; run.muzzlePos[2] = bz;
     const isHeavy = !!d.isHeavy || w.evolved;
+    if (!run.muzzleColor) run.muzzleColor = [1.0, 0.58, 0.18];
+    if (w.baseId === 'sniper' && !w.evolved) {
+      run.muzzleColor[0] = 0.42; run.muzzleColor[1] = 0.92; run.muzzleColor[2] = 1.0; // Crisp cyan-white rail flash
+    } else if (d.isHoover) {
+      run.muzzleColor[0] = 0.84; run.muzzleColor[1] = 0.36; run.muzzleColor[2] = 1.0; // Violet-orange Hoover glow
+    } else if (d.isFireball || (w.baseId === 'shotgun' && w.evolved) || d.isFlamer) {
+      run.muzzleColor[0] = 1.0; run.muzzleColor[1] = 0.44; run.muzzleColor[2] = 0.08; // Blazing fiery orange-gold
+    } else {
+      run.muzzleColor[0] = 1.0; run.muzzleColor[1] = 0.60; run.muzzleColor[2] = 0.18; // Warm arcade orange-gold
+    }
+
     if (d.isGun || d.isGrenade) {
-      run.muzzleFlash = Math.max(run.muzzleFlash, isHeavy ? 1.0 : 0.76);
+      const flashBoost = (w.baseId === 'shotgun' && w.evolved) ? 1.38
+        : (d.isFireball || d.isGrenade) ? 1.28
+        : (isHeavy ? 1.15 : 0.92);
+      run.muzzleFlash = Math.max(run.muzzleFlash, flashBoost);
       run.muzzleBurst = 1.0;
       run.muzzleScale = isHeavy ? 1.32 : 0.94;
       if (af) { af.burst = 1.0; af.scale = isHeavy ? 1.26 : 0.95; }
-      // Eject shiny brass shell casing (or red shotgun hull) from the receiver for ballistic firearms!
+      // Eject distinct per-weapon shell casings (chunky red shotgun hull, long sniper brass, rifle brass, compact pistol brass!)
       if (d.isGun && !d.isFireball) {
         const ejX = bx - Math.sin(baseAng) * 0.42;
         const ejZ = bz - Math.cos(baseAng) * 0.42;
-        spawnShellCasing(ejX, by + 0.06, ejZ, baseAng, w.baseId === 'shotgun');
+        const cKind = w.baseId === 'shotgun' ? 'shotgun'
+          : (w.baseId === 'sniper' ? 'sniper'
+          : (w.baseId === 'ar' ? 'rifle' : 'pistol'));
+        spawnShellCasing(ejX, by + 0.06, ejZ, baseAng, cKind);
         if (w.baseId === 'sniper' && w.evolved) {
-          spawnShellCasing(ejX, by + 0.08, ejZ, baseAng, false);
+          spawnShellCasing(ejX, by + 0.08, ejZ, baseAng, 'sniper');
         }
       }
+      // Wispy lingering gunsmoke puffs on Shotgun, Sniper & Grenade Launcher fire!
+      if (w.baseId === 'shotgun' || w.baseId === 'sniper' || d.isGrenade) {
+        spawnGunsmoke(bx, by + 0.05, bz, baseAng, w.baseId === 'shotgun' ? 5 : 4, w.evolved ? 1.25 : 1.0);
+      }
+      // Sparkling ember burst on Dragon's Breath shotgun & Pistol +PP fireball!
+      if ((w.baseId === 'shotgun' && w.evolved) || d.isFireball) {
+        spawnEmberTrail(bx, by, bz, [1.0, 0.62, 0.12], 5);
+      }
     } else if (d.isFlamer) {
-      run.muzzleFlash = Math.max(run.muzzleFlash, 0.65);
+      run.muzzleFlash = Math.max(run.muzzleFlash, d.isHoover ? 0.98 : 0.86);
       if (af) { af.burst = 0.72; af.scale = d.isHoover ? 1.15 : 0.85; }
+      spawnEmberTrail(bx, by, bz, d.isHoover ? [0.84, 0.46, 1.0] : [1.0, 0.72, 0.16], 3);
     }
 
     // Choose distinct glowing cartoon bullet tracer color & stretch length per weapon/HackJob!
@@ -14183,7 +15359,8 @@
     if (run.invuln > 0) run.invuln -= dt;
     if (run.shake > 0) run.shake = Math.max(0, run.shake - dt * 2.8);
     if (run.auraFlash > 0) run.auraFlash = Math.max(0, run.auraFlash - dt * 3.2);
-    if (run.muzzleFlash > 0) run.muzzleFlash = Math.max(0, run.muzzleFlash - dt * 11.5);
+    if (run.muzzleFlash > 0) run.muzzleFlash = Math.max(0, run.muzzleFlash - dt * 9.5);
+    if (explosionFlash.intensity > 0) explosionFlash.intensity = Math.max(0, explosionFlash.intensity - dt * 4.6);
     if (run.muzzleBurst > 0) run.muzzleBurst = Math.max(0, run.muzzleBurst - dt * 15.0);
     if (run.armFlashes) {
       for (const k of ['right', 'left', 'gut', 'lowerRight', 'lowerLeft']) {
@@ -14855,80 +16032,23 @@
       }
 
       if (z.isBoss) {
-        z.ability -= dt;
-        if (z.ability <= 0) {
-          if (z.isStageBoss && dist < 34.0) {
-            if (z.abilityKind === 'megaphone_roar') {
-              // Stage 1 Boss (THE MALL MANAGER): Megaphone Shockwave Roar!
-              z.ability = 4.6;
-              SFX.bossRoar();
-              run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.36));
-              bossHazards.push({
-                kind: 'shockwave', x: z.x, y: z.y, z: z.z,
-                rad: 1.5, maxRad: 10.5, speed: 13.5, dmg: Math.round(z.dmg * 0.72),
-                col: [1.0, 0.76, 0.16], hitPlayer: false
-              });
-              addFloatText(z.x, z.y + z.scale * 1.9, z.z, 'CLEANUP ON AISLE 9!', '#ffcf33', true, 1.1);
-            } else if (z.abilityKind === 'gift_blast') {
-              // Stage 2 Boss (BLACK FRIDAY MEGA-SANTA): Explosive Gift-Box Blasts!
-              z.ability = 4.2;
-              SFX.bossRoar();
-              const giftCount = 3;
-              for (let gi = 0; gi < giftCount; gi++) {
-                const spreadA = (gi - 1) * 0.42 + (Math.random() - 0.5) * 0.18;
-                const baseA = Math.atan2(dx, dz) + spreadA;
-                const throwD = Math.max(4.5, Math.min(18.0, dist * (0.85 + gi * 0.12)));
-                const tx = z.x + Math.sin(baseA) * throwD;
-                const tz = z.z + Math.cos(baseA) * throwD;
-                const flight = 0.85 + gi * 0.14;
-                bossHazards.push({
-                  kind: 'gift_bomb',
-                  sx: z.x, sz: z.z, x: z.x, y: z.y + 2.4, z: z.z,
-                  tx, tz, t: 0, dur: flight, blastRad: 3.9,
-                  dmg: Math.round(z.dmg * 0.80),
-                  col: gi % 2 === 0 ? [0.94, 0.14, 0.20] : [0.16, 0.78, 0.32]
-                });
-              }
-              addFloatText(z.x, z.y + z.scale * 1.9, z.z, 'HO-HO-BOOM!', '#ff4757', true, 1.1);
-            } else if (z.abilityKind === 'slam_shockwave') {
-              // Stage 3 Boss (MAINTENANCE COLOSSUS): Heavy Slam Shockwave!
-              z.ability = 4.4;
-              SFX.bossRoar();
-              run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.48));
-              bossHazards.push({
-                kind: 'shockwave', x: z.x, y: z.y, z: z.z,
-                rad: 1.6, maxRad: 12.2, speed: 14.5, dmg: Math.round(z.dmg * 0.82),
-                col: [0.18, 0.90, 0.84], hitPlayer: false
-              });
-              spawnParticles(z.x, z.y + 0.6, z.z, [0.24, 0.88, 0.92], 18, 12);
-              addFloatText(z.x, z.y + z.scale * 1.9, z.z, 'SLAM!', '#25ccf7', true, 1.0);
+        if (z.telegraphTimer > 0) {
+          z.telegraphTimer = Math.max(0, z.telegraphTimer - dt);
+          mx *= 0.25; mz *= 0.25; // Brief readable windup stance while danger ring pulses!
+        } else {
+          z.ability -= dt;
+          if (z.ability <= 0) {
+            if (z.isStageBoss && dist < 34.0) {
+              const cdNext = z.abilityKind === 'megaphone_roar' ? 4.6
+                : (z.abilityKind === 'gift_blast' ? 4.2
+                : (z.abilityKind === 'slam_shockwave' ? 4.4 : 3.8));
+              z.ability = cdNext;
+              startBossTelegraph(z, { dur: 0.85 });
+              z.kx += mx * 3.0; z.kz += mz * 3.0;
             } else {
-              // Stage 4 Boss (THE SHIFT WARDEN): Armored Shockwave + Vault Bomb Volley!
-              z.ability = 3.8;
-              SFX.bossRoar();
-              run.shake = Math.min(CAMERA_CONFIG.maxCombatShake, Math.max(run.shake, 0.50));
-              bossHazards.push({
-                kind: 'shockwave', x: z.x, y: z.y, z: z.z,
-                rad: 1.6, maxRad: 12.8, speed: 15.5, dmg: Math.round(z.dmg * 0.78),
-                col: [1.0, 0.80, 0.16], hitPlayer: false
-              });
-              for (let wi = 0; wi < 2; wi++) {
-                const a = Math.atan2(dx, dz) + (wi === 0 ? -0.32 : 0.32);
-                const dW = Math.max(5.0, Math.min(18.0, dist));
-                bossHazards.push({
-                  kind: 'gift_bomb',
-                  sx: z.x, sz: z.z, x: z.x, y: z.y + 2.6, z: z.z,
-                  tx: z.x + Math.sin(a) * dW, tz: z.z + Math.cos(a) * dW,
-                  t: 0, dur: 0.82, blastRad: 4.1, dmg: Math.round(z.dmg * 0.75),
-                  col: [0.96, 0.76, 0.14]
-                });
-              }
-              addFloatText(z.x, z.y + z.scale * 1.9, z.z, 'SHIFT OVER!', '#ffcf33', true, 1.1);
+              z.ability = 4.2;
+              z.kx += mx * 6.5; z.kz += mz * 6.5;
             }
-            z.kx += mx * 4.5; z.kz += mz * 4.5;
-          } else {
-            z.ability = 4.2;
-            z.kx += mx * 6.5; z.kz += mz * 6.5;
           }
         }
       }
@@ -15387,6 +16507,42 @@
         }
       }
 
+      // Sparkling ember trails on Flame Thrower, Dragon's Breath & Horde Hoover projectiles!
+      if ((p.isFlamePuff || p.leavesEmbers || p.isHoover) && Math.random() < 0.34) {
+        spawnEmberTrail(p.x, p.y, p.z, p.isHoover ? [0.84, 0.44, 1.0] : [1.0, 0.68, 0.14], 1);
+      }
+
+      // Check projectiles against Breakable Glass Display Cases (concourse kiosks, armory, toy stores!)
+      const dcsP = mall.glassDisplayCases || [];
+      let hitDisplayCase = false;
+      for (let di = 0; di < dcsP.length; di++) {
+        const dc = dcsP[di];
+        if (dc.broken) continue;
+        if (Math.abs(dc.y - p.y) > 1.65) continue;
+        if (p.x >= dc.minX - p.rad - 0.15 && p.x <= dc.maxX + p.rad + 0.15 &&
+            p.z >= dc.minZ - p.rad - 0.15 && p.z <= dc.maxZ + p.rad + 0.15) {
+          damageGlassDisplayCase(dc, Math.max(16, p.dmg * 1.15), p.x, p.y, p.z);
+          hitDisplayCase = true;
+          break;
+        }
+      }
+      if (hitDisplayCase && p.pierce <= 0 && !p.isGrenade && !p.isFireball) {
+        projectiles.splice(i, 1);
+        continue;
+      }
+
+      // Check projectiles against Interactive Vending Machines (spark, rattle & spit bouncing soda cans!)
+      const vmsP = mall.vendingMachines || [];
+      for (let vi = 0; vi < vmsP.length; vi++) {
+        const vm = vmsP[vi];
+        if (Math.abs(vm.y + 1.2 - p.y) > 1.8) continue;
+        if (p.x >= vm.minX - p.rad - 0.22 && p.x <= vm.maxX + p.rad + 0.22 &&
+            p.z >= vm.minZ - p.rad - 0.22 && p.z <= vm.maxZ + p.rad + 0.22) {
+          hitVendingMachine(vm, p.weaponId === 'shotgun' ? 1.5 : 1.0, false);
+          break;
+        }
+      }
+
       const [rx, rz] = mall.resolveWalls(p.x, p.z, p.y - 0.8, 0.14, p.ignoreWall || null, true, 'projectile');
       if (Math.abs(rx - p.x) > 0.04 || Math.abs(rz - p.z) > 0.04) {
         const fy = mall.sampleFloor(p.x, p.z, p.y)[0];
@@ -15396,7 +16552,7 @@
         projectiles.splice(i, 1);
         continue;
       }
-      // Ballistic projectiles & shotgun pellets kick Food Court physics tables, chairs & garbage cans spinning!
+      // Ballistic projectiles & shotgun pellets kick mall-wide physics props spinning & crack potted ferns!
       if (!p.isGrenade && !p.isFireball && physicsProps.length > 0) {
         const pSp = Math.hypot(p.vx, p.vz) || 1;
         const kickDir = p.isHoover ? -1 : 1;
@@ -15625,15 +16781,37 @@
       }
     }
 
-    // Chaotic 3D Food Court Physics Props (Tables, Chairs & Swinging-Lid Garbage Cans!)
-    tickPhysicsProps(dt);
+    // Stage Boss Attack Telegraphs (~0.85s crimson-gold danger rings)
+    tickBossTelegraphs(dt);
 
-    // Particles, Dynamic Oozing Blood Decals, Brass Shell Casings, Cartoon Explosions, Splat Decals, Floating Numbers
+    // Chaotic 3D Mall-Wide Destructible Physics Props & Tumbling Zombie Accessories!
+    tickPhysicsProps(dt);
+    tickFlyingAccessories(dt);
+
+    // Particles (Blood, Wispy Gunsmoke, Sparkling Embers), Dynamic Oozing Blood Decals, Brass Shell Casings, Explosions
     // (Note: bloodDecals are PERSISTENT for the entire run and NEVER auto-fade!)
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
       p.life -= dt;
       if (p.life <= 0) { particles.splice(i, 1); continue; }
+      if (p.isSmoke) {
+        p.vx *= Math.exp(-2.8 * dt);
+        p.vz *= Math.exp(-2.8 * dt);
+        p.vy *= Math.exp(-1.2 * dt);
+        p.x += p.vx * dt;
+        p.y += p.vy * dt;
+        p.z += p.vz * dt;
+        continue;
+      }
+      if (p.isEmber) {
+        p.vy -= 4.5 * dt;
+        p.vx *= Math.exp(-1.5 * dt);
+        p.vz *= Math.exp(-1.5 * dt);
+        p.x += p.vx * dt;
+        p.y = Math.max(0.10, p.y + p.vy * dt);
+        p.z += p.vz * dt;
+        continue;
+      }
       p.vy -= 22 * dt;
       p.x += p.vx * dt;
       const nextPY = p.y + p.vy * dt;
@@ -17395,6 +18573,9 @@
         }
       }
 
+      // 3a) Stage Boss Attack Telegraph Danger Rings (~0.85s pulsing crimson-gold warning!)
+      renderBossTelegraphs(nowSec);
+
       // 3b) Stage Boss Hazards (Jumpable Shockwave Rings & Mega-Santa Explosive Gift-Boxes!)
       for (let hi = 0; hi < bossHazards.length; hi++) {
         const h = bossHazards[hi];
@@ -17529,15 +18710,21 @@
         }
       }
 
-      // Ejecting Brass Shell Casings (tumbling shiny gold brass & red shotgun hulls!)
+      // Ejecting Per-Weapon Shell Casings (chunky red shotgun hulls w/ brass rim, long sniper brass, rifle & compact pistol brass!)
       for (let i = 0; i < shellCasings.length; i++) {
         const sc = shellCasings[i];
         const fade = Math.min(1, sc.life / 0.28);
         if (fade <= 0.05) continue;
-        if (sc.isShotgunShell) {
-          pushBox(sc.x, sc.y, sc.z, 0.085, 0.085, 0.20, sc.ry, 0, 0.90, 0.16, 0.14, MAT_TOON, sc.rx);
+        const cKind = sc.casingKind || (sc.isShotgunShell ? 'shotgun' : 'pistol');
+        if (cKind === 'shotgun') {
+          pushCylinder(sc.x, sc.y, sc.z, 0.105, 0.22, 0.105, sc.ry, 0, 0.92, 0.14, 0.12, MAT_TOON, sc.rx + Math.PI * 0.5);
+          pushCylinder(sc.x, sc.y, sc.z, 0.112, 0.065, 0.112, sc.ry, 0, 1.0, 0.82, 0.22, MAT_METAL, sc.rx + Math.PI * 0.5);
+        } else if (cKind === 'sniper') {
+          pushBox(sc.x, sc.y, sc.z, 0.082, 0.082, 0.26, sc.ry, 0, 1.0, 0.85, 0.26, MAT_METAL, sc.rx);
+        } else if (cKind === 'rifle') {
+          pushBox(sc.x, sc.y, sc.z, 0.070, 0.070, 0.19, sc.ry, 0, 1.0, 0.82, 0.22, MAT_METAL, sc.rx);
         } else {
-          pushBox(sc.x, sc.y, sc.z, 0.065, 0.065, 0.16, sc.ry, 0, 1.0, 0.82, 0.22, MAT_METAL, sc.rx);
+          pushBox(sc.x, sc.y, sc.z, 0.056, 0.056, 0.13, sc.ry, 0, 0.98, 0.78, 0.20, MAT_METAL, sc.rx);
         }
       }
 
@@ -17642,22 +18829,34 @@
         pushBox(run.x, run.y + 0.22, run.z, rad * 1.9, 0.14, rad * 1.9, nowSec * 4, 0, 0.90, 0.86, 0.42, -run.auraFlash * 0.65);
       }
 
-      // 7) Particles (including directional crimson/scarlet droplets & elongated flying blood streaks!)
+      // 7) Particles (directional crimson droplets/streaks, wispy lingering gunsmoke puffs, sparkling ember trails!)
       for (let i = 0; i < particles.length; i++) {
         const p = particles[i];
-        const s = p.size * (p.life / p.maxLife);
-        if (p.isStreak) {
+        const lifeNorm = Math.max(0, Math.min(1, p.life / p.maxLife));
+        if (p.isSmoke) {
+          const sSmoke = p.size * (0.75 + (1.0 - lifeNorm) * 1.65);
+          const alphaS = Math.min(0.46, lifeNorm * 0.48);
+          pushSphere(p.x, p.y, p.z, sSmoke, sSmoke * 0.88, sSmoke, nowSec * 1.4 + i, 0, p.col[0], p.col[1], p.col[2], -alphaS);
+        } else if (p.isEmber) {
+          const flick = 0.72 + 0.28 * Math.sin(nowSec * 36 + i * 2.7);
+          const sEmb = p.size * (0.45 + lifeNorm * 0.85) * flick;
+          pushBox(p.x, p.y, p.z, sEmb, sEmb, sEmb, nowSec * 14 + i, i, Math.min(1, p.col[0] + 0.15), Math.min(1, p.col[1] * flick + 0.15), p.col[2], -Math.max(0.25, lifeNorm));
+        } else if (p.isStreak) {
+          const s = p.size * lifeNorm;
           const vYaw = Math.atan2(p.vx, p.vz);
           const vLen = Math.min(0.95, Math.max(s * 2.4, Math.hypot(p.vx, p.vz) * 0.065));
           pushBox(p.x, p.y, p.z, s * 0.62, s * 0.62, vLen, vYaw, 0, p.col[0], p.col[1], p.col[2], -0.96);
         } else {
+          const s = p.size * lifeNorm;
           pushBox(p.x, p.y, p.z, s, s, s, nowSec * 8 + i, i, p.col[0], p.col[1], p.col[2], -1);
         }
       }
     }
 
-    // 7a) Chaotic 3D Food Court Physics Props (Tables, Colorful Chairs & Swinging-Lid Mall Garbage Cans!)
-    renderPhysicsProps();
+    // 7a) Mall-Wide Destructible Physics Props (Tables, Chairs, Trash Cans, Wet-Floor Cones, Standees, Potted Ferns, Soda Cans!), Vending Machines & Flying Zombie Accessories!
+    renderPhysicsProps(renderCamX, renderCamZ);
+    renderInteractiveVendingMachines(renderCamX, renderCamZ, nowSec);
+    renderFlyingAccessories(renderCamX, renderCamZ);
 
     // 7b) Finite Food Court Healing Pickups (cheeky low-poly 3D Pretzels, Pizza, Burgers & Combo Trays!)
     for (let i = 0; i < mall.foodPickups.length; i++) {
@@ -17736,6 +18935,28 @@
         const g = Math.min(1, gv.col[1] + fl * 0.10);
         const b = Math.min(1, gv.col[2]);
         pushBox(gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz, r, g, b, gv.mat - fl * 0.25);
+        continue;
+      }
+      if (gv.displayCaseRef) {
+        const dc = gv.displayCaseRef;
+        if (dc.broken) {
+          // Jagged sparkling cyan-white broken glass teeth remaining along the vitrine corner rim!
+          const bY = gv.y - gv.sy * 0.36;
+          for (let ci = 0; ci < 4; ci++) {
+            const ox = (ci % 2 === 0 ? -1 : 1) * gv.sx * 0.38;
+            const oz = (ci < 2 ? -1 : 1) * gv.sz * 0.38;
+            pushBox(gv.x + ox, bY, gv.z + oz, 0.24, 0.22, 0.24, gv.ry + ci * 0.6, 0.28, 0.78, 0.96, 1.0, MAT_GLASS - 0.44);
+          }
+          continue;
+        }
+        const fl = dc.flash || 0;
+        pushBox(
+          gv.x, gv.y, gv.z, gv.sx, gv.sy, gv.sz, gv.ry, gv.rz,
+          Math.min(1, gv.col[0] + fl * 0.32),
+          Math.min(1, gv.col[1] + fl * 0.14),
+          gv.col[2],
+          gv.mat - fl * 0.28
+        );
         continue;
       }
       if (gv.shape === 'cylinder') {
@@ -17997,10 +19218,13 @@
     gl.uniformMatrix4fv(uViewProjLoc, false, viewProj);
     if (uLightViewProjLoc) gl.uniformMatrix4fv(uLightViewProjLoc, false, lightViewProj);
     gl.uniform3f(uCamPosLoc, renderCamX, renderCamY, renderCamZ);
-    if (run && run.muzzleFlash > 0.005) {
-      gl.uniform4f(uFlashLightLoc, run.muzzlePos[0], run.muzzlePos[1], run.muzzlePos[2], run.muzzleFlash);
+    const flMain = getActiveCombatFlashLight();
+    if (flMain && flMain.intensity > 0.005) {
+      gl.uniform4f(uFlashLightLoc, flMain.x, flMain.y, flMain.z, flMain.intensity);
+      if (uFlashColorLoc) gl.uniform3f(uFlashColorLoc, flMain.color[0], flMain.color[1], flMain.color[2]);
     } else {
       gl.uniform4f(uFlashLightLoc, 0.0, -100.0, 0.0, 0.0);
+      if (uFlashColorLoc) gl.uniform3f(uFlashColorLoc, 1.0, 0.58, 0.18);
     }
     gl.uniform4fv(uStoreLightsLoc, storeLightBuf);
     gl.uniform1i(uStoreLightCountLoc, lightCount);
@@ -20649,6 +21873,100 @@
     };
   }
 
+  function debugGetJuiceState() {
+    const vms = mall.vendingMachines || [];
+    const dcs = mall.glassDisplayCases || [];
+    const fl = getActiveCombatFlashLight();
+    let sodaCanCount = 0, wetConeCount = 0, standeeCount = 0, fernCount = 0;
+    for (let i = 0; i < physicsProps.length; i++) {
+      const k = physicsProps[i].kind;
+      if (k === 'soda_can') sodaCanCount++;
+      else if (k === 'wet_cone') wetConeCount++;
+      else if (k === 'standee') standeeCount++;
+      else if (k === 'potted_fern') fernCount++;
+    }
+    return {
+      destructiblePropCount: physicsProps.length + vms.length + dcs.length,
+      physicsPropCount: physicsProps.length,
+      physicsPropCap: MAX_PHYSICS_PROPS,
+      vendingMachineCount: vms.length,
+      glassDisplayCaseCount: dcs.length,
+      brokenDisplayCases: dcs.filter(d => d.broken).length,
+      sodaCanCount,
+      wetConeCount,
+      standeeCount,
+      fernCount,
+      brokenFernsCount,
+      activeFlyingAccessories: flyingAccessories.length,
+      muzzleLightActive: !!(fl && fl.intensity > 0.005),
+      muzzleFlashIntensity: run ? +(run.muzzleFlash || 0).toFixed(3) : 0,
+      explosionFlashIntensity: +(explosionFlash.intensity || 0).toFixed(3),
+      biomeMusicTrack: SFX.getActiveBiomeTrack(),
+      bossTelegraphsActive: bossTelegraphs.length,
+      shellCasingCount: shellCasings.length
+    };
+  }
+
+  function debugTriggerVendingDispense(index = null) {
+    const vms = mall.vendingMachines || [];
+    if (!vms.length) return { dispensed: 0, vendingId: null, sodaCanCount: 0 };
+    let target = null;
+    if (index !== null && vms[index]) {
+      target = vms[index];
+    } else if (run) {
+      let bestD = Infinity;
+      for (let i = 0; i < vms.length; i++) {
+        const d = Math.hypot(vms[i].x - run.x, vms[i].z - run.z);
+        if (d < bestD) { bestD = d; target = vms[i]; }
+      }
+    } else {
+      target = vms[0];
+    }
+    const dispensed = hitVendingMachine(target, 1.8, true);
+    const sodaCanCount = physicsProps.filter(p => p.kind === 'soda_can').length;
+    return {
+      vendingId: target.id,
+      x: +target.x.toFixed(2),
+      z: +target.z.toFixed(2),
+      dispensed,
+      cansDispensed: target.cansDispensed,
+      sodaCanCount,
+      physicsPropCount: physicsProps.length
+    };
+  }
+
+  function debugTriggerBossTelegraph(kindOverride = null) {
+    const boss = (run && run.stageBossRef && run.stageBossRef.hp > 0)
+      ? run.stageBossRef
+      : zombies.find(z => z.isStageBoss && z.hp > 0) || null;
+    const tg = startBossTelegraph(boss, kindOverride ? { kind: kindOverride, dur: 0.85 } : { dur: 0.85 });
+    return {
+      active: bossTelegraphs.length,
+      bossId: tg.bossId,
+      kind: tg.kind,
+      x: +tg.x.toFixed(2),
+      z: +tg.z.toFixed(2),
+      rad: tg.rad,
+      dur: tg.dur,
+      targetCount: tg.targets.length
+    };
+  }
+
+  function debugShatterNearestDisplayCase() {
+    const dcs = (mall.glassDisplayCases || []).filter(d => !d.broken);
+    if (!dcs.length) return { broken: false, id: null };
+    let target = dcs[0];
+    if (run) {
+      let bestD = Infinity;
+      for (const d of dcs) {
+        const dist = Math.hypot(d.x - run.x, d.z - run.z);
+        if (dist < bestD) { bestD = dist; target = d; }
+      }
+    }
+    const broken = damageGlassDisplayCase(target, 100, target.x, target.y, target.z);
+    return { broken, id: target.id, label: target.label, x: +target.x.toFixed(2), z: +target.z.toFixed(2) };
+  }
+
   // Lightweight inspection hook for automated verification
   window.__LTE_DEBUG__ = {
     gl,
@@ -20656,6 +21974,14 @@
     getRun: () => run,
     getRCState: debugGetRCState,
     getUIStyleState: debugGetUIStyleState,
+    getJuiceState: debugGetJuiceState,
+    triggerVendingDispense: debugTriggerVendingDispense,
+    triggerBossTelegraph: debugTriggerBossTelegraph,
+    shatterNearestDisplayCase: debugShatterNearestDisplayCase,
+    getFlyingAccessories: () => flyingAccessories,
+    getBossTelegraphs: () => bossTelegraphs,
+    getVendingMachines: () => mall.vendingMachines || [],
+    getGlassDisplayCases: () => mall.glassDisplayCases || [],
     triggerHackJobCeremony,
     showStageTitleCard,
     dismissActiveCeremonies,

@@ -137,6 +137,46 @@ namespace LetThemEat.Horde
             public bool IsZombie;
         }
 
+        public enum ZombieAccessoryKind
+        {
+            BaseballCap = 0,
+            CrookedTie = 1,
+            Sunglasses = 2,
+            ShoppingBag = 3
+        }
+
+        private struct FlyingAccessory
+        {
+            public bool Active;
+            public ZombieAccessoryKind Kind;
+            public Vector3 Position;
+            public Vector3 Velocity;
+            public Vector3 Angles;
+            public Vector3 Spin;
+            public float Scale;
+            public float Life;
+            public float MaxLife;
+            public Color PrimaryColor;
+            public Color AccentColor;
+        }
+
+        private struct BossTelegraphRing
+        {
+            public bool Active;
+            public int OwnerZombieIdx;
+            public ZombieKind AttackKind;
+            public bool FollowOwner;
+            public bool RequiresGrounded;
+            public Vector3 Position;
+            public float MaxRadius;
+            public float Damage;
+            public float Knockback;
+            public float ShockwaveDuration;
+            public float Age;
+            public float Duration;
+            public Color ShockwaveColor;
+        }
+
         private struct BossHazardEffect
         {
             public bool Active;
@@ -159,6 +199,9 @@ namespace LetThemEat.Horde
         public const int MaxBloodDecals = 500;
         public const int MaxBloodFootprints = 320;
         public const int MaxBossHazards = 24;
+        public const int MaxBossTelegraphs = 12;
+        public const int MaxFlyingAccessories = 64;
+        public const float BossTelegraphDuration = 0.85f;
         private const float BloodMergeRadius = 2.4f;
         private const float BloodMaxPuddleRadius = 3.65f;
 
@@ -173,6 +216,8 @@ namespace LetThemEat.Horde
         public string ActiveStageBossName => IsStageBossAlive ? Zombies[ActiveStageBossIndex].DisplayName : (ActiveBiome != null ? ActiveBiome.stageBossName : "THE MALL MANAGER");
         public int ActiveMastermindCount { get; private set; }
         public int BuffedZombieCount { get; private set; }
+        public int ActiveFlyingAccessoriesCount { get; private set; }
+        public int ActiveBossTelegraphsCount { get; private set; }
         public int DoorsBreached { get; private set; }
         public int NearestClosedDoorIndex { get; private set; } = -1;
         public bool IsUsingCC0ZombieModels { get; private set; }
@@ -284,11 +329,21 @@ namespace LetThemEat.Horde
         private MaterialPropertyBlock _footprintMpb;
         private int _footprintCursor;
 
-        // Pooled Stage Boss shockwave rings & explosive gift-box blasts (spec 021)
+        // Pooled Stage Boss shockwave rings, crimson-gold telegraph danger rings & explosive gift-box blasts (spec 021 + 029)
         private readonly BossHazardEffect[] _bossHazards = new BossHazardEffect[MaxBossHazards];
+        private readonly BossTelegraphRing[] _bossTelegraphs = new BossTelegraphRing[MaxBossTelegraphs];
         private readonly Matrix4x4[] _hazardCubeMatrices = new Matrix4x4[MaxBossHazards * 2];
         private readonly Vector4[] _hazardCubeColors = new Vector4[MaxBossHazards * 2];
         private MaterialPropertyBlock _hazardMpb;
+        private MaterialPropertyBlock _telegraphOuterMpb;
+        private MaterialPropertyBlock _telegraphInnerMpb;
+
+        // Pooled flying tumbling zombie accessories on kill (caps, crooked ties, sunglasses, shopping bags — spec 029!)
+        private readonly FlyingAccessory[] _flyingAccessories = new FlyingAccessory[MaxFlyingAccessories];
+        private readonly Matrix4x4[] _accMatrices = new Matrix4x4[MaxFlyingAccessories * 4];
+        private readonly Vector4[] _accColors = new Vector4[MaxFlyingAccessories * 4];
+        private MaterialPropertyBlock _accMpb;
+        private int _accessoryWriteCursor;
 
         // Player bloody boot tracking
         private int _playerBloodySteps;
@@ -342,9 +397,12 @@ namespace LetThemEat.Horde
             for (int i = 0; i < MaxBloodDecals; i++) _bloodDecals[i].Active = false;
             for (int i = 0; i < MaxBloodFootprints; i++) _bloodFootprints[i].Active = false;
             for (int i = 0; i < MaxBossHazards; i++) _bossHazards[i].Active = false;
+            for (int i = 0; i < MaxBossTelegraphs; i++) _bossTelegraphs[i].Active = false;
+            for (int i = 0; i < MaxFlyingAccessories; i++) _flyingAccessories[i].Active = false;
             _splatWriteCursor = 0;
             _bloodDecalCursor = 0;
             _footprintCursor = 0;
+            _accessoryWriteCursor = 0;
             _totalBloodDecalsSpawned = 0;
             _playerBloodySteps = 0;
             _playerStepAccum = 0f;
@@ -354,6 +412,8 @@ namespace LetThemEat.Horde
             ActiveStageBossIndex = -1;
             ActiveMastermindCount = 0;
             BuffedZombieCount = 0;
+            ActiveFlyingAccessoriesCount = 0;
+            ActiveBossTelegraphsCount = 0;
             DoorsBreached = 0;
             NearestClosedDoorIndex = -1;
             _spawnAccum = 0f;
@@ -865,6 +925,9 @@ namespace LetThemEat.Horde
             _bloodDecalMpb = new MaterialPropertyBlock();
             _footprintMpb = new MaterialPropertyBlock();
             _hazardMpb = new MaterialPropertyBlock();
+            _telegraphOuterMpb = new MaterialPropertyBlock();
+            _telegraphInnerMpb = new MaterialPropertyBlock();
+            _accMpb = new MaterialPropertyBlock();
         }
 
         /// <summary>
@@ -986,10 +1049,12 @@ namespace LetThemEat.Horde
             RebuildSpatialHash();
             UpdateMastermindAuras();
             UpdateZombies(dt);
+            UpdateBossTelegraphs(dt);
             UpdateBossHazards(dt);
             UpdatePlayerBloodyFootprints(dt);
             UpdateSplats(dt);
             UpdateBloodVfx(dt);
+            UpdateFlyingAccessories(dt);
             RenderInstancedHorde();
         }
 
@@ -1426,6 +1491,190 @@ namespace LetThemEat.Horde
             return DamageZombie(idx, Zombies[idx].MaxHp * 5f, Vector3.zero, canProcItems: false);
         }
 
+        private void SpawnBossAttackTelegraph(
+            int ownerIdx,
+            ZombieKind attackKind,
+            Vector3 pos,
+            float maxRadius,
+            float damage,
+            float knockback,
+            Color shockwaveColor,
+            bool requiresGrounded,
+            float shockwaveDuration,
+            bool followOwner,
+            float telegraphDuration = BossTelegraphDuration)
+        {
+            int slot = -1;
+            for (int i = 0; i < MaxBossTelegraphs; i++)
+            {
+                if (!_bossTelegraphs[i].Active) { slot = i; break; }
+            }
+            if (slot < 0) slot = 0;
+
+            _bossTelegraphs[slot] = new BossTelegraphRing
+            {
+                Active = true,
+                OwnerZombieIdx = ownerIdx,
+                AttackKind = attackKind,
+                FollowOwner = followOwner,
+                RequiresGrounded = requiresGrounded,
+                Position = new Vector3(pos.x, pos.y + 0.08f, pos.z),
+                MaxRadius = maxRadius,
+                Damage = damage,
+                Knockback = knockback,
+                ShockwaveDuration = shockwaveDuration,
+                Age = 0f,
+                Duration = Mathf.Max(0.25f, telegraphDuration),
+                ShockwaveColor = shockwaveColor
+            };
+        }
+
+        private void SpawnMegaSantaTelegraphs(int ownerIdx, float damage)
+        {
+            if (_player == null) return;
+            Vector3 pPos = _player.transform.position;
+            Color giftRed = new Color(0.96f, 0.16f, 0.22f);
+
+            for (int k = 0; k < 3; k++)
+            {
+                float ang = (k / 3f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.4f, 0.4f);
+                float dist = (k == 0) ? UnityEngine.Random.Range(0.4f, 2.2f) : UnityEngine.Random.Range(3.2f, 6.2f);
+                Vector3 raw = pPos + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist);
+                if (_mall != null)
+                {
+                    Vector2 res = _mall.ResolveWallsXZ(raw.x, raw.z, 0.8f, pPos.y);
+                    float fy = _mall.SampleFloorHeight(res.x, res.y, out _, pPos.y);
+                    raw = new Vector3(res.x, fy, res.y);
+                }
+                SpawnBossAttackTelegraph(
+                    ownerIdx,
+                    ZombieKind.StageBossMegaSanta,
+                    raw,
+                    maxRadius: 4.6f,
+                    damage: damage,
+                    knockback: 13.5f,
+                    shockwaveColor: giftRed,
+                    requiresGrounded: false,
+                    shockwaveDuration: 0.45f,
+                    followOwner: false,
+                    telegraphDuration: BossTelegraphDuration + k * 0.08f);
+            }
+            AudioSynth.Instance?.PlayBossSpawn();
+        }
+
+        public bool DebugTriggerBossTelegraph(Vector3? worldPos = null)
+        {
+            Vector3 center = worldPos.HasValue
+                ? worldPos.Value
+                : (_player != null ? _player.transform.position + _player.FacingDirection * 6.0f : Vector3.zero);
+            if (_mall != null)
+            {
+                float fy = _mall.SampleFloorHeight(center.x, center.z, out _, center.y);
+                center.y = fy;
+            }
+            SpawnBossAttackTelegraph(
+                ownerIdx: -1,
+                attackKind: ZombieKind.StageBossMallManager,
+                pos: center,
+                maxRadius: 10.5f,
+                damage: 0f,
+                knockback: 6.0f,
+                shockwaveColor: new Color(1.00f, 0.78f, 0.16f),
+                requiresGrounded: false,
+                shockwaveDuration: 0.55f,
+                followOwner: false,
+                telegraphDuration: BossTelegraphDuration);
+            ActiveBossTelegraphsCount = CountActiveBossTelegraphs();
+            return true;
+        }
+
+        private int CountActiveBossTelegraphs()
+        {
+            int count = 0;
+            for (int i = 0; i < MaxBossTelegraphs; i++)
+                if (_bossTelegraphs[i].Active) count++;
+            return count;
+        }
+
+        private void UpdateBossTelegraphs(float dt)
+        {
+            int activeCount = 0;
+            for (int i = 0; i < MaxBossTelegraphs; i++)
+            {
+                if (!_bossTelegraphs[i].Active) continue;
+                ref var tg = ref _bossTelegraphs[i];
+
+                // Cancel telegraph cleanly if the Stage Boss was killed during the 0.85s windup
+                if (tg.OwnerZombieIdx >= 0)
+                {
+                    if (tg.OwnerZombieIdx >= MaxZombies || !Zombies[tg.OwnerZombieIdx].Alive)
+                    {
+                        tg.Active = false;
+                        continue;
+                    }
+                    if (tg.FollowOwner)
+                    {
+                        Vector3 zPos = Zombies[tg.OwnerZombieIdx].Position;
+                        tg.Position = new Vector3(zPos.x, zPos.y + 0.08f, zPos.z);
+                    }
+                }
+
+                tg.Age += dt;
+                if (tg.Age >= tg.Duration)
+                {
+                    tg.Active = false;
+                    if (tg.AttackKind == ZombieKind.StageBossMegaSanta)
+                    {
+                        SpawnSingleMegaSantaGiftBomb(tg.Position, tg.MaxRadius, tg.Damage, tg.Knockback, tg.ShockwaveColor);
+                    }
+                    else
+                    {
+                        if (tg.OwnerZombieIdx >= 0 && tg.OwnerZombieIdx < MaxZombies && Zombies[tg.OwnerZombieIdx].Alive && _player != null)
+                        {
+                            Vector3 toP = _player.transform.position - Zombies[tg.OwnerZombieIdx].Position;
+                            toP.y = 0f;
+                            if (toP.sqrMagnitude > 0.01f)
+                            {
+                                float lunge = tg.AttackKind == ZombieKind.StageBossShiftWarden ? 10.5f
+                                    : (tg.AttackKind == ZombieKind.StageBossMaintenanceColossus ? 7.2f : 8.0f);
+                                Zombies[tg.OwnerZombieIdx].KnockVel += toP.normalized * lunge;
+                            }
+                        }
+                        SpawnBossShockwave(tg.Position, tg.MaxRadius, tg.Damage, tg.Knockback, tg.ShockwaveColor, tg.RequiresGrounded, tg.ShockwaveDuration);
+                    }
+                    continue;
+                }
+                activeCount++;
+            }
+            ActiveBossTelegraphsCount = activeCount;
+        }
+
+        private void SpawnSingleMegaSantaGiftBomb(Vector3 pos, float maxRadius, float damage, float knockback, Color color)
+        {
+            int slot = -1;
+            for (int i = 0; i < MaxBossHazards; i++)
+            {
+                if (!_bossHazards[i].Active) { slot = i; break; }
+            }
+            if (slot < 0) slot = 0;
+
+            _bossHazards[slot] = new BossHazardEffect
+            {
+                Active = true,
+                IsGiftBomb = true,
+                RequiresGrounded = false,
+                Position = new Vector3(pos.x, pos.y, pos.z),
+                Radius = 0.75f,
+                MaxRadius = maxRadius,
+                Damage = damage,
+                Knockback = knockback,
+                Age = 0f,
+                Duration = 0.42f,
+                DealtDamage = false,
+                Color = color
+            };
+        }
+
         private void SpawnBossShockwave(Vector3 center, float maxRadius, float damage, float knockback, Color color, bool requiresGrounded, float duration = 0.65f)
         {
             int slot = -1;
@@ -1454,51 +1703,146 @@ namespace LetThemEat.Horde
             if (_player != null)
             {
                 _player.ScreenShake = Mathf.Min(1.0f, _player.ScreenShake + 0.32f);
+                _player.TriggerCombatFlashLight(center + Vector3.up * 0.75f, color, intensity: 7.5f, range: Mathf.Max(14f, maxRadius * 1.4f), duration: 0.16f);
             }
         }
 
         private void SpawnMegaSantaGiftBombs(Vector3 bossPos, float damage)
         {
-            if (_player == null) return;
-            Vector3 pPos = _player.transform.position;
-            Color giftRed = new Color(0.96f, 0.16f, 0.22f);
+            SpawnMegaSantaTelegraphs(-1, damage);
+        }
 
-            for (int k = 0; k < 3; k++)
+        private void SpawnFlyingAccessory(Vector3 deathPos, Vector3 impactDir, ZombieKind kind, float scale)
+        {
+            int slot = -1;
+            for (int i = 0; i < MaxFlyingAccessories; i++)
             {
-                int slot = -1;
-                for (int i = 0; i < MaxBossHazards; i++)
-                {
-                    if (!_bossHazards[i].Active) { slot = i; break; }
-                }
-                if (slot < 0) break;
-
-                float ang = (k / 3f) * Mathf.PI * 2f + UnityEngine.Random.Range(-0.4f, 0.4f);
-                float dist = (k == 0) ? UnityEngine.Random.Range(0.4f, 2.2f) : UnityEngine.Random.Range(3.2f, 6.2f);
-                Vector3 raw = pPos + new Vector3(Mathf.Cos(ang) * dist, 0f, Mathf.Sin(ang) * dist);
-                if (_mall != null)
-                {
-                    Vector2 res = _mall.ResolveWallsXZ(raw.x, raw.z, 0.8f, pPos.y);
-                    float fy = _mall.SampleFloorHeight(res.x, res.y, out _, pPos.y);
-                    raw = new Vector3(res.x, fy, res.y);
-                }
-
-                _bossHazards[slot] = new BossHazardEffect
-                {
-                    Active = true,
-                    IsGiftBomb = true,
-                    RequiresGrounded = false,
-                    Position = raw,
-                    Radius = 0.75f,
-                    MaxRadius = 4.6f,
-                    Damage = damage,
-                    Knockback = 13.5f,
-                    Age = 0f,
-                    Duration = 1.15f + k * 0.12f,
-                    DealtDamage = false,
-                    Color = giftRed
-                };
+                int cand = (_accessoryWriteCursor + i) % MaxFlyingAccessories;
+                if (!_flyingAccessories[cand].Active) { slot = cand; break; }
             }
-            AudioSynth.Instance?.PlayBossSpawn();
+            if (slot < 0) slot = _accessoryWriteCursor % MaxFlyingAccessories;
+            _accessoryWriteCursor = (slot + 1) % MaxFlyingAccessories;
+
+            ZombieAccessoryKind accKind;
+            Color primary;
+            Color accent;
+
+            if (kind == ZombieKind.MallCop)
+            {
+                accKind = UnityEngine.Random.value < 0.65f ? ZombieAccessoryKind.BaseballCap : ZombieAccessoryKind.Sunglasses;
+                primary = accKind == ZombieAccessoryKind.BaseballCap ? new Color(0.12f, 0.22f, 0.46f) : new Color(0.08f, 0.09f, 0.12f);
+                accent = new Color(1.00f, 0.80f, 0.18f);
+            }
+            else if (kind == ZombieKind.StageBossMallManager || kind == ZombieKind.BossManagerKaren)
+            {
+                accKind = ZombieAccessoryKind.CrookedTie;
+                primary = new Color(0.88f, 0.14f, 0.18f);
+                accent = new Color(0.98f, 0.86f, 0.26f);
+            }
+            else
+            {
+                int roll = UnityEngine.Random.Range(0, 4);
+                accKind = (ZombieAccessoryKind)roll;
+                switch (accKind)
+                {
+                    case ZombieAccessoryKind.BaseballCap:
+                        Color[] capCols = { new Color(0.92f, 0.18f, 0.22f), new Color(0.16f, 0.52f, 0.94f), new Color(0.18f, 0.76f, 0.34f), new Color(0.98f, 0.66f, 0.12f) };
+                        primary = capCols[UnityEngine.Random.Range(0, capCols.Length)];
+                        accent = new Color(0.96f, 0.96f, 0.98f);
+                        break;
+                    case ZombieAccessoryKind.CrookedTie:
+                        Color[] tieCols = { new Color(0.86f, 0.14f, 0.22f), new Color(0.18f, 0.30f, 0.66f), new Color(0.68f, 0.18f, 0.78f) };
+                        primary = tieCols[UnityEngine.Random.Range(0, tieCols.Length)];
+                        accent = new Color(0.96f, 0.84f, 0.30f);
+                        break;
+                    case ZombieAccessoryKind.Sunglasses:
+                        primary = new Color(0.07f, 0.08f, 0.11f);
+                        accent = UnityEngine.Random.value < 0.5f ? new Color(0.98f, 0.24f, 0.56f) : new Color(0.24f, 0.88f, 1.00f);
+                        break;
+                    default: // ShoppingBag
+                        Color[] bagCols = { new Color(0.98f, 0.34f, 0.58f), new Color(0.20f, 0.84f, 0.98f), new Color(1.00f, 0.78f, 0.18f), new Color(0.84f, 0.70f, 0.50f) };
+                        primary = bagCols[UnityEngine.Random.Range(0, bagCols.Length)];
+                        accent = new Color(0.96f, 0.96f, 0.98f);
+                        break;
+                }
+            }
+
+            Vector3 flatImp = new Vector3(impactDir.x, 0f, impactDir.z);
+            if (flatImp.sqrMagnitude < 0.01f)
+            {
+                float a = UnityEngine.Random.value * Mathf.PI * 2f;
+                flatImp = new Vector3(Mathf.Cos(a), 0f, Mathf.Sin(a));
+            }
+            else
+            {
+                flatImp.Normalize();
+            }
+
+            Vector3 side = new Vector3(flatImp.z, 0f, -flatImp.x);
+            Vector3 vel = flatImp * UnityEngine.Random.Range(3.2f, 6.8f)
+                + side * UnityEngine.Random.Range(-2.6f, 2.6f)
+                + Vector3.up * UnityEngine.Random.Range(5.0f, 8.2f);
+            float maxLife = UnityEngine.Random.Range(2.8f, 4.2f);
+            float spawnY = accKind == ZombieAccessoryKind.ShoppingBag ? (0.85f * scale) : (1.58f * scale);
+
+            _flyingAccessories[slot] = new FlyingAccessory
+            {
+                Active = true,
+                Kind = accKind,
+                Position = deathPos + Vector3.up * spawnY,
+                Velocity = vel,
+                Angles = new Vector3(UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(0f, 360f)),
+                Spin = new Vector3(UnityEngine.Random.Range(-560f, 560f), UnityEngine.Random.Range(-480f, 480f), UnityEngine.Random.Range(-520f, 520f)),
+                Scale = Mathf.Clamp(scale, 0.75f, 1.85f),
+                Life = maxLife,
+                MaxLife = maxLife,
+                PrimaryColor = primary,
+                AccentColor = accent
+            };
+        }
+
+        private void UpdateFlyingAccessories(float dt)
+        {
+            int active = 0;
+            for (int i = 0; i < MaxFlyingAccessories; i++)
+            {
+                if (!_flyingAccessories[i].Active) continue;
+                ref var fa = ref _flyingAccessories[i];
+                fa.Life -= dt;
+                if (fa.Life <= 0f)
+                {
+                    fa.Active = false;
+                    continue;
+                }
+
+                fa.Velocity.y -= 21.5f * dt;
+                fa.Position += fa.Velocity * dt;
+                fa.Angles += fa.Spin * dt;
+
+                float floorY = _mall != null ? _mall.SampleFloorHeight(fa.Position.x, fa.Position.z, out _, fa.Position.y) : 0f;
+                float restY = floorY + 0.10f * fa.Scale;
+                if (fa.Position.y <= restY)
+                {
+                    fa.Position.y = restY;
+                    if (fa.Velocity.y < -1.1f)
+                    {
+                        fa.Velocity.y = -fa.Velocity.y * 0.42f;
+                        fa.Velocity.x *= 0.68f;
+                        fa.Velocity.z *= 0.68f;
+                        fa.Spin *= 0.60f;
+                    }
+                    else
+                    {
+                        fa.Velocity.y = 0f;
+                        float drag = Mathf.Exp(-6.5f * dt);
+                        fa.Velocity.x *= drag;
+                        fa.Velocity.z *= drag;
+                        fa.Spin *= Mathf.Exp(-7.5f * dt);
+                    }
+                }
+                active++;
+            }
+            ActiveFlyingAccessoriesCount = active;
         }
 
         private void UpdateBossHazards(float dt)
@@ -1520,6 +1864,7 @@ namespace LetThemEat.Horde
                     {
                         AudioSynth.Instance?.PlayExplosion();
                         _player.ScreenShake = Mathf.Min(1.0f, _player.ScreenShake + 0.36f);
+                        _player.TriggerCombatFlashLight(h.Position + Vector3.up * 0.6f, new Color(1.00f, 0.52f, 0.14f), intensity: 8.5f, range: 15.0f, duration: 0.18f);
                         float dx = pPos.x - h.Position.x;
                         float dz = pPos.z - h.Position.z;
                         if (Mathf.Abs(pPos.y - h.Position.y) < 2.8f && dx * dx + dz * dz <= h.MaxRadius * h.MaxRadius)
@@ -1539,7 +1884,7 @@ namespace LetThemEat.Horde
                 else
                 {
                     h.Radius = Mathf.Lerp(1.2f, h.MaxRadius, u);
-                    if (!h.DealtDamage && (!h.RequiresGrounded || _player.IsGrounded) && Mathf.Abs(pPos.y - h.Position.y) < 2.4f)
+                    if (!h.DealtDamage && h.Damage > 0.01f && (!h.RequiresGrounded || _player.IsGrounded) && Mathf.Abs(pPos.y - h.Position.y) < 2.4f)
                     {
                         float dx = pPos.x - h.Position.x;
                         float dz = pPos.z - h.Position.z;
@@ -2094,28 +2439,25 @@ namespace LetThemEat.Horde
                             switch (z.Kind)
                             {
                                 case ZombieKind.StageBossMallManager:
-                                    // Megaphone shockwave roar!
-                                    z.AbilityTimer = 4.4f;
-                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 8.0f;
-                                    SpawnBossShockwave(z.Position, 11.0f, z.Damage * 0.72f, 12.5f, new Color(1.00f, 0.78f, 0.16f), requiresGrounded: false, duration: 0.62f);
+                                    // 0.85s crimson-gold telegraph -> Megaphone shockwave roar!
+                                    z.AbilityTimer = 4.6f;
+                                    SpawnBossAttackTelegraph(i, z.Kind, z.Position, 11.0f, z.Damage * 0.72f, 12.5f, new Color(1.00f, 0.78f, 0.16f), requiresGrounded: false, shockwaveDuration: 0.62f, followOwner: true);
                                     break;
                                 case ZombieKind.StageBossMegaSanta:
-                                    // Festive explosive gift-box blasts!
-                                    z.AbilityTimer = 4.2f;
-                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 6.5f;
-                                    SpawnMegaSantaGiftBombs(z.Position, z.Damage * 0.85f);
+                                    // 0.85s crimson-gold target rings -> Festive explosive gift-box bombs!
+                                    z.AbilityTimer = 4.4f;
+                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 5.0f;
+                                    SpawnMegaSantaTelegraphs(i, z.Damage * 0.85f);
                                     break;
                                 case ZombieKind.StageBossMaintenanceColossus:
-                                    // Heavy boiler ground-slam shockwave (hoppable!)
-                                    z.AbilityTimer = 4.6f;
-                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 7.2f;
-                                    SpawnBossShockwave(z.Position, 13.0f, z.Damage * 0.80f, 15.0f, new Color(0.24f, 0.94f, 0.84f), requiresGrounded: true, duration: 0.72f);
+                                    // 0.85s crimson-gold telegraph -> Heavy boiler ground-slam shockwave (hoppable!)
+                                    z.AbilityTimer = 4.8f;
+                                    SpawnBossAttackTelegraph(i, z.Kind, z.Position, 13.0f, z.Damage * 0.80f, 15.0f, new Color(0.24f, 0.94f, 0.84f), requiresGrounded: true, shockwaveDuration: 0.72f, followOwner: true);
                                     break;
                                 case ZombieKind.StageBossShiftWarden:
-                                    // Armored overlord vault-shockwave + lunge!
-                                    z.AbilityTimer = 3.8f;
-                                    z.KnockVel += new Vector3(moveDir.x, 0f, moveDir.y) * 10.5f;
-                                    SpawnBossShockwave(z.Position, 12.0f, z.Damage * 0.82f, 14.0f, new Color(1.00f, 0.86f, 0.22f), requiresGrounded: false, duration: 0.60f);
+                                    // 0.85s crimson-gold telegraph -> Armored overlord vault-shockwave + lunge!
+                                    z.AbilityTimer = 4.1f;
+                                    SpawnBossAttackTelegraph(i, z.Kind, z.Position, 12.0f, z.Damage * 0.82f, 14.0f, new Color(1.00f, 0.86f, 0.22f), requiresGrounded: false, shockwaveDuration: 0.60f, followOwner: true);
                                     break;
                                 default:
                                     z.AbilityTimer = 4.4f;
@@ -2212,6 +2554,7 @@ namespace LetThemEat.Horde
                             AudioSynth.Instance?.PlayBigSplat();
                             SpawnSplatDecal(splatPos, splatScale);
                             SpawnBloodDecal(splatPos, splatScale * 1.15f, Vector3.zero);
+                            SpawnFlyingAccessory(splatPos, Vector3.zero, z.Kind, splatScale);
                             OnFloor2Splat?.Invoke(splatPos);
                             OnZombieKilled?.Invoke(splatPos, xp, false);
                             continue;
@@ -2428,6 +2771,9 @@ namespace LetThemEat.Horde
                 // Big directional crimson blood fountain + organic multi-lobe oozing puddle + directional impact streaks!
                 SpawnBloodBurst(deathPos + Vector3.up * (0.95f * deathScale), impactDir * Mathf.Max(7.5f, knockImpulse.magnitude * 1.2f), wasBoss ? 22 : 13);
                 SpawnBloodDecal(deathPos + impactDir * (0.38f * deathScale), deathScale * (wasBoss ? 1.95f : 1.24f), impactDir);
+                // Pop off a tumbling 3D mall zombie accessory (baseball cap, crooked tie, sunglasses, or shopping bag — Spec 029!)
+                SpawnFlyingAccessory(deathPos, impactDir, z.Kind, deathScale);
+                if (wasBoss) SpawnFlyingAccessory(deathPos, -impactDir, z.Kind, deathScale * 1.15f);
                 // Directional impact streak drops sprayed behind the zombie along the weapon vector
                 int satellites = wasBoss ? 4 : 2;
                 for (int s = 0; s < satellites; s++)
@@ -3628,6 +3974,98 @@ namespace LetThemEat.Horde
                 var rpHaz = new RenderParams(_instancedMat) { matProps = _hazardMpb };
                 _hazardMpb.SetVectorArray("_BaseColor", _hazardCubeColors);
                 Graphics.RenderMeshInstanced(rpHaz, _cubeMesh, 0, _hazardCubeMatrices, giftBatch);
+            }
+
+            // Render pulsing crimson-gold Stage Boss Attack Telegraph Danger Rings (~0.85s windup warning — Spec 029!)
+            if (_auraRingMesh != null && _mastermindAuraMat != null && _telegraphOuterMpb != null && _telegraphInnerMpb != null)
+            {
+                for (int i = 0; i < MaxBossTelegraphs; i++)
+                {
+                    if (!_bossTelegraphs[i].Active) continue;
+                    ref var tg = ref _bossTelegraphs[i];
+                    float u = Mathf.Clamp01(tg.Age / Mathf.Max(0.05f, tg.Duration));
+                    float flash = 0.5f + 0.5f * Mathf.Sin(Time.time * (14f + u * 26f));
+                    Color outerCol = Color.Lerp(new Color(1.00f, 0.10f, 0.10f, 0.94f), new Color(1.00f, 0.84f, 0.16f, 0.98f), flash);
+                    Color innerCol = Color.Lerp(new Color(1.00f, 0.78f, 0.12f, 0.82f), new Color(1.00f, 0.22f, 0.10f, 0.94f), u);
+
+                    _telegraphOuterMpb.SetColor("_BaseColor", outerCol);
+                    _telegraphOuterMpb.SetColor("_Color", outerCol);
+                    Matrix4x4 outerMtx = Matrix4x4.TRS(
+                        new Vector3(tg.Position.x, tg.Position.y + 0.06f, tg.Position.z),
+                        Quaternion.Euler(0f, Time.time * 45f, 0f),
+                        new Vector3(tg.MaxRadius, 1.35f, tg.MaxRadius));
+                    Graphics.DrawMesh(_auraRingMesh, outerMtx, _mastermindAuraMat, 0, null, 0, _telegraphOuterMpb);
+
+                    float chargeR = Mathf.Lerp(Mathf.Max(0.9f, tg.MaxRadius * 0.16f), tg.MaxRadius, u);
+                    _telegraphInnerMpb.SetColor("_BaseColor", innerCol);
+                    _telegraphInnerMpb.SetColor("_Color", innerCol);
+                    Matrix4x4 innerMtx = Matrix4x4.TRS(
+                        new Vector3(tg.Position.x, tg.Position.y + 0.09f, tg.Position.z),
+                        Quaternion.Euler(0f, -Time.time * 90f, 0f),
+                        new Vector3(chargeR, 1.0f, chargeR));
+                    Graphics.DrawMesh(_auraRingMesh, innerMtx, _mastermindAuraMat, 0, null, 0, _telegraphInnerMpb);
+                }
+            }
+
+            // Render flying tumbling zombie accessories on kill (baseball cap, crooked tie, sunglasses, shopping bag — Spec 029!)
+            int accBatch = 0;
+            for (int i = 0; i < MaxFlyingAccessories && accBatch + 4 <= _accMatrices.Length; i++)
+            {
+                if (!_flyingAccessories[i].Active) continue;
+                ref var fa = ref _flyingAccessories[i];
+                float fadeScale = fa.Life < 0.45f ? Mathf.Clamp01(fa.Life / 0.45f) : 1.0f;
+                float s = fa.Scale * fadeScale;
+                if (s <= 0.02f) continue;
+
+                Quaternion rot = Quaternion.Euler(fa.Angles);
+                Vector3 pos = fa.Position;
+
+                switch (fa.Kind)
+                {
+                    case ZombieAccessoryKind.BaseballCap:
+                        // Cap dome crown + forward brim bill
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos, rot, new Vector3(0.36f * s, 0.20f * s, 0.36f * s));
+                        _accColors[accBatch++] = fa.PrimaryColor;
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos + rot * new Vector3(0f, -0.05f * s, 0.21f * s), rot, new Vector3(0.34f * s, 0.05f * s, 0.24f * s));
+                        _accColors[accBatch++] = fa.AccentColor;
+                        break;
+                    case ZombieAccessoryKind.CrookedTie:
+                        // Knot + long crooked office necktie blade
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos + rot * new Vector3(0f, 0.18f * s, 0f), rot, new Vector3(0.14f * s, 0.12f * s, 0.09f * s));
+                        _accColors[accBatch++] = fa.AccentColor;
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos + rot * new Vector3(0f, -0.10f * s, 0f), rot, new Vector3(0.15f * s, 0.48f * s, 0.05f * s));
+                        _accColors[accBatch++] = fa.PrimaryColor;
+                        break;
+                    case ZombieAccessoryKind.Sunglasses:
+                        // Twin dark lenses + neon frame bridge
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos + rot * new Vector3(-0.12f * s, 0f, 0f), rot, new Vector3(0.15f * s, 0.11f * s, 0.06f * s));
+                        _accColors[accBatch++] = fa.PrimaryColor;
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos + rot * new Vector3(0.12f * s, 0f, 0f), rot, new Vector3(0.15f * s, 0.11f * s, 0.06f * s));
+                        _accColors[accBatch++] = fa.PrimaryColor;
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos + rot * new Vector3(0f, 0.03f * s, 0f), rot, new Vector3(0.42f * s, 0.045f * s, 0.05f * s));
+                        _accColors[accBatch++] = fa.AccentColor;
+                        break;
+                    default: // ShoppingBag
+                        // Boxy paper mall shopping tote + twin top handles
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos, rot, new Vector3(0.40f * s, 0.44f * s, 0.20f * s));
+                        _accColors[accBatch++] = fa.PrimaryColor;
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos + rot * new Vector3(0f, 0.26f * s, 0.06f * s), rot, new Vector3(0.20f * s, 0.10f * s, 0.04f * s));
+                        _accColors[accBatch++] = fa.AccentColor;
+                        _accMatrices[accBatch] = Matrix4x4.TRS(pos + rot * new Vector3(0f, 0.26f * s, -0.06f * s), rot, new Vector3(0.20f * s, 0.10f * s, 0.04f * s));
+                        _accColors[accBatch++] = fa.AccentColor;
+                        break;
+                }
+            }
+            if (accBatch > 0 && _bevelTightMesh != null && _accMpb != null)
+            {
+                var rpAcc = new RenderParams(_instancedMat)
+                {
+                    matProps = _accMpb,
+                    shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.On,
+                    receiveShadows = true
+                };
+                _accMpb.SetVectorArray("_BaseColor", _accColors);
+                Graphics.RenderMeshInstanced(rpAcc, _bevelTightMesh, 0, _accMatrices, accBatch);
             }
         }
     }

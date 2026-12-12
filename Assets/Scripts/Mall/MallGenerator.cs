@@ -197,6 +197,8 @@ namespace LetThemEat.Mall
         public int Id;
         public PhysicsPropKind Kind;
         public Vector3 Position;
+        public Vector3 BasePosition;
+        public Vector3 ForwardDir = Vector3.forward;
         public Vector3 Velocity;
         public Quaternion Orientation;
         public Vector3 AngularVelocity; // degrees/sec
@@ -205,8 +207,17 @@ namespace LetThemEat.Mall
         public float HalfHeight;
         public float FloorY;
         public bool Flipped;
+        public bool IsStaticAnchor;
+        public bool Destroyed;
+        public float Hp;
+        public float MaxHp;
+        public float RattleTimer;
+        public float DispenseCooldown;
+        public int CansRemaining;
+        public Color AccentColor = Color.white;
         public Transform Root;
         public Transform LidPivot;
+        public GameObject BreakableVisualRoot;
         public float TrashPuffCooldown;
     }
 
@@ -265,7 +276,7 @@ namespace LetThemEat.Mall
         public const float SecondFloorY = 14.5f;
         public const float DefaultShutterMaxHp = 360f;
         public const float DefaultStorefrontWindowHp = 30f;
-        public const int MaxPhysicsProps = 54;
+        public const int MaxPhysicsProps = 96;
         public const float DefaultWalkway2FWidth = 13.0f;
         public const float DefaultRotunda2FBalconyWidth = 12.5f;
         public const float DefaultMezOuter = 50.0f;
@@ -281,6 +292,18 @@ namespace LetThemEat.Mall
         public int BathroomCount => Bathrooms.Count;
         public int RotundaCount => Rotundas.Count;
         public int PhysicsPropCount => PhysicsProps.Count;
+        public int DestructiblePropCount
+        {
+            get
+            {
+                int active = 0;
+                for (int i = 0; i < PhysicsProps.Count; i++)
+                {
+                    if (!PhysicsProps[i].Destroyed) active++;
+                }
+                return active;
+            }
+        }
         public int Floor2WalkwayCount { get; private set; }
         public bool TerrazzoMaterialsUsed { get; private set; }
         public bool WoodPlankMaterialsUsed { get; private set; }
@@ -370,6 +393,19 @@ namespace LetThemEat.Mall
             public float MaxLife;
         }
 
+        private struct PropDebris
+        {
+            public bool Active;
+            public Transform Transform;
+            public MeshRenderer Renderer;
+            public Vector3 Velocity;
+            public Vector3 Spin;
+            public float Life;
+            public float MaxLife;
+            public float GravityScale;
+            public Vector3 BaseScale;
+        }
+
         private GameObject _mallRoot;
         private Transform _physicsPropsRoot;
         private Shader _litShader;
@@ -402,6 +438,7 @@ namespace LetThemEat.Mall
         private readonly HashSet<string> _occludedStoreIdSet = new HashSet<string>();
         private readonly TrashPuff[] _trashPuffs = new TrashPuff[28];
         private readonly GlassShard[] _glassShards = new GlassShard[72];
+        private readonly PropDebris[] _propDebris = new PropDebris[48];
 
         // Medium-gloss extruded pillowed white ceramic mall palette (spec 018)
         private static readonly Color BrightWhiteLightColor = new Color(0.955f, 0.978f, 1.000f); // 6000K crisp retail
@@ -617,6 +654,12 @@ namespace LetThemEat.Mall
                 _glassShards[i].Active = false;
                 _glassShards[i].Transform = null;
             }
+            for (int i = 0; i < _propDebris.Length; i++)
+            {
+                _propDebris[i].Active = false;
+                _propDebris[i].Transform = null;
+                _propDebris[i].Renderer = null;
+            }
 
             _litShader = Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
             _toonShader = Shader.Find("LetThemEat/ToonMallURP");
@@ -827,6 +870,10 @@ namespace LetThemEat.Mall
             // 7. Mall-Wide Architectural Richness (Spec 023): Vaulted skylight truss ribs, fluted columns w/ plinths & capitals,
             //    hanging directional mall directories, and potted palms + KayKit seating islands!
             BuildMallArchitecturalDetails(rng);
+
+            // 8. Wave D Destructible Interactive Mall Props (Spec 029): vending machines, glass display cases,
+            //    wet-floor cones, cardboard promo standees, and potted storefront ferns across the entire mall!
+            PopulateMallWideDestructibleProps(rng);
 
             // 2F mezzanine zombie spawn points (all 4 corners + 4 mid-balconies — valid across all 3 layouts!)
             ZombieSpawnPoints.Add(new Vector3(mezMid, Floor2Y, mezMid));
@@ -8783,14 +8830,50 @@ namespace LetThemEat.Mall
         }
 
         // =====================================================================
-        // SPEC 018 PART 3: CHAOTIC 3D PHYSICS TABLES, CHAIRS & GARBAGE CANS
+        // SPEC 018 + SPEC 029: CHAOTIC 3D PHYSICS & DESTRUCTIBLE MALL PROPS (<= 96 POOL)
+        // Tables, Chairs, TrashCans, WetFloorCones, CardboardStandees, SodaCans,
+        // GlassDisplayCases, PottedFerns & Sparking VendingMachines!
         // =====================================================================
 
         public PhysicsProp SpawnPhysicsProp(PhysicsPropKind kind, Vector3 floorPos, float yaw, Color accentColor)
         {
-            if (PhysicsProps.Count >= MaxPhysicsProps || _physicsPropsRoot == null) return null;
+            if (_physicsPropsRoot == null) return null;
+            if (PhysicsProps.Count >= MaxPhysicsProps)
+            {
+                // Recycle the oldest dispensed SodaCan (or destroyed prop slot) so pool strictly stays <= 96!
+                if (kind == PhysicsPropKind.SodaCan)
+                {
+                    int recycleIdx = -1;
+                    for (int i = 0; i < PhysicsProps.Count; i++)
+                    {
+                        if (PhysicsProps[i].Kind == PhysicsPropKind.SodaCan || PhysicsProps[i].Destroyed)
+                        {
+                            recycleIdx = i;
+                            break;
+                        }
+                    }
+                    if (recycleIdx >= 0)
+                    {
+                        var old = PhysicsProps[recycleIdx];
+                        if (old.Root != null) Destroy(old.Root.gameObject);
+                        PhysicsProps.RemoveAt(recycleIdx);
+                    }
+                    else
+                    {
+                        return null;
+                    }
+                }
+                else
+                {
+                    return null;
+                }
+            }
 
             float mass, radius, halfH;
+            bool isStaticAnchor = false;
+            float maxHp = 0f;
+            int cansRemaining = 0;
+
             switch (kind)
             {
                 case PhysicsPropKind.Table:
@@ -8798,6 +8881,30 @@ namespace LetThemEat.Mall
                     break;
                 case PhysicsPropKind.TrashCan:
                     mass = 1.75f; radius = 0.44f; halfH = 0.52f;
+                    break;
+                case PhysicsPropKind.WetFloorCone:
+                    mass = 0.55f; radius = 0.36f; halfH = 0.42f;
+                    break;
+                case PhysicsPropKind.CardboardStandee:
+                    mass = 0.72f; radius = 0.46f; halfH = 0.92f;
+                    break;
+                case PhysicsPropKind.SodaCan:
+                    mass = 0.24f; radius = 0.16f; halfH = 0.16f;
+                    break;
+                case PhysicsPropKind.GlassDisplayCase:
+                    mass = 4.6f; radius = 0.80f; halfH = 0.62f;
+                    isStaticAnchor = true;
+                    maxHp = 26f;
+                    break;
+                case PhysicsPropKind.PottedFern:
+                    mass = 1.45f; radius = 0.50f; halfH = 0.56f;
+                    maxHp = 22f;
+                    break;
+                case PhysicsPropKind.VendingMachine:
+                    mass = 14.0f; radius = 0.90f; halfH = 1.18f;
+                    isStaticAnchor = true;
+                    maxHp = 9999f;
+                    cansRemaining = 8;
                     break;
                 default: // Chair
                     mass = 0.95f; radius = 0.40f; halfH = 0.44f;
@@ -8812,18 +8919,51 @@ namespace LetThemEat.Mall
             root.rotation = initRot;
 
             Transform lidPivot = null;
-            if (kind == PhysicsPropKind.Table)
-                BuildPhysicsTableVisual(root, halfH, accentColor);
-            else if (kind == PhysicsPropKind.TrashCan)
-                lidPivot = BuildPhysicsTrashCanVisual(root, halfH, accentColor);
-            else
-                BuildPhysicsChairVisual(root, halfH, accentColor);
+            GameObject breakableVisual = null;
+
+            switch (kind)
+            {
+                case PhysicsPropKind.Table:
+                    BuildPhysicsTableVisual(root, halfH, accentColor);
+                    break;
+                case PhysicsPropKind.TrashCan:
+                    lidPivot = BuildPhysicsTrashCanVisual(root, halfH, accentColor);
+                    break;
+                case PhysicsPropKind.WetFloorCone:
+                    BuildWetFloorConeVisual(root, halfH, accentColor);
+                    break;
+                case PhysicsPropKind.CardboardStandee:
+                    BuildCardboardStandeeVisual(root, halfH, accentColor);
+                    break;
+                case PhysicsPropKind.SodaCan:
+                    BuildSodaCanVisual(root, halfH, accentColor);
+                    break;
+                case PhysicsPropKind.GlassDisplayCase:
+                    breakableVisual = BuildGlassDisplayCaseVisual(root, halfH, accentColor);
+                    break;
+                case PhysicsPropKind.PottedFern:
+                    breakableVisual = BuildPottedFernVisual(root, halfH, accentColor);
+                    break;
+                case PhysicsPropKind.VendingMachine:
+                    BuildVendingMachineVisual(root, halfH, accentColor);
+                    break;
+                default:
+                    BuildPhysicsChairVisual(root, halfH, accentColor);
+                    break;
+            }
+
+            Vector3 fwd = initRot * Vector3.forward;
+            fwd.y = 0f;
+            if (fwd.sqrMagnitude < 0.001f) fwd = Vector3.forward;
+            else fwd.Normalize();
 
             var prop = new PhysicsProp
             {
                 Id = _nextPhysicsPropId++,
                 Kind = kind,
                 Position = centerPos,
+                BasePosition = centerPos,
+                ForwardDir = fwd,
                 Velocity = Vector3.zero,
                 Orientation = initRot,
                 AngularVelocity = Vector3.zero,
@@ -8832,8 +8972,17 @@ namespace LetThemEat.Mall
                 HalfHeight = halfH,
                 FloorY = floorPos.y,
                 Flipped = false,
+                IsStaticAnchor = isStaticAnchor,
+                Destroyed = false,
+                Hp = maxHp,
+                MaxHp = maxHp,
+                RattleTimer = 0f,
+                DispenseCooldown = 0f,
+                CansRemaining = cansRemaining,
+                AccentColor = accentColor,
                 Root = root,
                 LidPivot = lidPivot,
+                BreakableVisualRoot = breakableVisual,
                 TrashPuffCooldown = 0f
             };
             PhysicsProps.Add(prop);
@@ -8890,18 +9039,369 @@ namespace LetThemEat.Mall
             return lidPivot;
         }
 
+        private void BuildWetFloorConeVisual(Transform parent, float halfH, Color coneYellow)
+        {
+            Color safetyYellow = new Color(1.00f, 0.84f, 0.08f);
+            Color hazardInk = new Color(0.10f, 0.11f, 0.14f);
+            Color warnRed = new Color(0.92f, 0.18f, 0.14f);
+            float baseY = -halfH;
+
+            // Classic bright yellow folding CAUTION WET FLOOR A-frame sign!
+            var frontPanel = CreateLocalBox("WetConeFront", parent, new Vector3(0f, baseY + 0.42f, 0.11f), new Vector3(0.46f, 0.82f, 0.045f), safetyYellow, 0.12f, 0.58f);
+            frontPanel.transform.localRotation = Quaternion.Euler(-14f, 0f, 0f);
+            var backPanel = CreateLocalBox("WetConeBack", parent, new Vector3(0f, baseY + 0.42f, -0.11f), new Vector3(0.46f, 0.82f, 0.045f), safetyYellow, 0.12f, 0.58f);
+            backPanel.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            // Top handle hinge + red warning hazard band + dark slip icon block
+            CreateLocalBox("WetConeHinge", parent, new Vector3(0f, baseY + 0.82f, 0f), new Vector3(0.44f, 0.07f, 0.09f), safetyYellow, 0.10f, 0.55f);
+            CreateLocalBox("WetConeWarnF", parent, new Vector3(0f, baseY + 0.48f, 0.135f), new Vector3(0.24f, 0.22f, 0.02f), warnRed, 0.18f);
+            CreateLocalBox("WetConeGlyphF", parent, new Vector3(0f, baseY + 0.48f, 0.148f), new Vector3(0.10f, 0.14f, 0.015f), hazardInk);
+            CreateLocalBox("WetConeWarnB", parent, new Vector3(0f, baseY + 0.48f, -0.135f), new Vector3(0.24f, 0.22f, 0.02f), warnRed, 0.18f);
+            CreateLocalBox("WetConeBandF", parent, new Vector3(0f, baseY + 0.22f, 0.175f), new Vector3(0.38f, 0.09f, 0.02f), hazardInk);
+        }
+
+        private void BuildCardboardStandeeVisual(Transform parent, float halfH, Color accentColor)
+        {
+            Color cardboardBack = new Color(0.68f, 0.54f, 0.36f);
+            Color skinTone = new Color(1.00f, 0.82f, 0.68f);
+            Color whiteTrim = new Color(0.96f, 0.97f, 0.99f);
+            float baseY = -halfH;
+
+            // Cardboard promo cutout standee w/ folded back easel strut & bright colorful movie/sale graphic!
+            CreateLocalBox("StandeeBaseFoot", parent, new Vector3(0f, baseY + 0.04f, -0.06f), new Vector3(0.76f, 0.06f, 0.46f), cardboardBack, 0f, 0.22f);
+            var strut = CreateLocalBox("StandeeEaselStrut", parent, new Vector3(0f, baseY + 0.62f, -0.22f), new Vector3(0.18f, 1.18f, 0.05f), cardboardBack, 0f, 0.20f);
+            strut.transform.localRotation = Quaternion.Euler(14f, 0f, 0f);
+            // Main cutout silhouette board + comic graphic stripes + top head crest
+            CreateLocalBox("StandeeBoard", parent, new Vector3(0f, baseY + 0.88f, 0.02f), new Vector3(0.94f, 1.62f, 0.06f), whiteTrim, 0.10f, 0.42f);
+            CreateLocalBox("StandeeGraphicBody", parent, new Vector3(0f, baseY + 0.78f, 0.055f), new Vector3(0.80f, 1.12f, 0.025f), accentColor, 0.22f, 0.48f);
+            CreateLocalBox("StandeeGraphicHead", parent, new Vector3(0f, baseY + 1.50f, 0.055f), new Vector3(0.44f, 0.40f, 0.028f), skinTone, 0.05f, 0.35f);
+            CreateLocalBox("StandeeSaleBanner", parent, new Vector3(0f, baseY + 0.30f, 0.068f), new Vector3(0.86f, 0.26f, 0.025f), new Color(1.00f, 0.84f, 0.16f), 0.35f);
+        }
+
+        private void BuildSodaCanVisual(Transform parent, float halfH, Color canColor)
+        {
+            Color aluminum = new Color(0.86f, 0.89f, 0.94f);
+            Color stripeCol = new Color(0.98f, 0.98f, 0.99f);
+            // Colorful aluminum soda can (pure chaotic physics fun — ZERO free heal!)
+            CreateOrganicPart("SodaCanBody", OrganicMeshKind.Cylinder, parent, Vector3.zero, new Vector3(0.24f, 0.32f, 0.24f), canColor, emissiveStrength: 0.18f, smoothness: 0.78f, metallic: 0.65f);
+            CreateOrganicPart("SodaCanStripe", OrganicMeshKind.Cylinder, parent, new Vector3(0f, 0.02f, 0f), new Vector3(0.248f, 0.08f, 0.248f), stripeCol, emissiveStrength: 0.10f, smoothness: 0.72f, metallic: 0.45f);
+            CreateOrganicPart("SodaCanTopRim", OrganicMeshKind.Cylinder, parent, new Vector3(0f, 0.165f, 0f), new Vector3(0.21f, 0.025f, 0.21f), aluminum, smoothness: 0.88f, metallic: 0.90f);
+            CreateOrganicPart("SodaCanBotRim", OrganicMeshKind.Cylinder, parent, new Vector3(0f, -0.165f, 0f), new Vector3(0.21f, 0.025f, 0.21f), aluminum, smoothness: 0.88f, metallic: 0.90f);
+        }
+
+        private GameObject BuildGlassDisplayCaseVisual(Transform parent, float halfH, Color accentColor)
+        {
+            Color walnut = new Color(0.42f, 0.28f, 0.18f);
+            Color brass = new Color(0.88f, 0.72f, 0.30f);
+            Color velvet = new Color(0.14f, 0.16f, 0.26f);
+            float baseY = -halfH;
+
+            // Permanent walnut + brass pedestal plinth (remains after glass vitrine shatters!)
+            CreateLocalBox("DisplayBrassKick", parent, new Vector3(0f, baseY + 0.08f, 0f), new Vector3(1.52f, 0.16f, 1.06f), brass, 0f, 0.84f, 0.86f);
+            CreateLocalBox("DisplayWoodBase", parent, new Vector3(0f, baseY + 0.42f, 0f), new Vector3(1.44f, 0.56f, 0.98f), walnut, 0f, 0.52f);
+            CreateLocalBox("DisplayVelvetPad", parent, new Vector3(0f, baseY + 0.72f, 0f), new Vector3(1.32f, 0.06f, 0.86f), velvet, 0f, 0.25f);
+
+            // Breakable upper glass vitrine hood + shimmering jewelry/watch merch inside!
+            var glassRoot = new GameObject("BreakableGlassVitrine");
+            glassRoot.transform.SetParent(parent, false);
+
+            var glassHood = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            glassHood.name = "GlassVitrineCube";
+            glassHood.transform.SetParent(glassRoot.transform, false);
+            glassHood.transform.localPosition = new Vector3(0f, baseY + 1.08f, 0f);
+            glassHood.transform.localScale = new Vector3(1.38f, 0.68f, 0.92f);
+            var gCol = glassHood.GetComponent<Collider>();
+            if (gCol != null) Destroy(gCol);
+            var gMr = glassHood.GetComponent<MeshRenderer>();
+            gMr.sharedMaterial = _sharedStorefrontGlassMat != null ? _sharedStorefrontGlassMat : CreateGlassMaterial(new Color(0.72f, 0.94f, 1.00f, 0.34f), 0.92f);
+            gMr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+
+            // Slim brass corner mullions & glistening display wares inside
+            for (int sx = -1; sx <= 1; sx += 2)
+            {
+                for (int sz = -1; sz <= 1; sz += 2)
+                {
+                    CreateLocalBox($"CaseMullion_{sx}_{sz}", glassRoot.transform, new Vector3(sx * 0.68f, baseY + 1.08f, sz * 0.45f), new Vector3(0.05f, 0.70f, 0.05f), brass, 0.08f, 0.84f, 0.86f);
+                }
+            }
+            CreateLocalBox("CaseTopTrim", glassRoot.transform, new Vector3(0f, baseY + 1.43f, 0f), new Vector3(1.42f, 0.045f, 0.96f), brass, 0.12f, 0.84f, 0.86f);
+            CreateOrganicPart("DisplayGemL", OrganicMeshKind.Head, glassRoot.transform, new Vector3(-0.36f, baseY + 0.88f, 0f), new Vector3(0.24f, 0.24f, 0.24f), accentColor, emissiveStrength: 0.75f, smoothness: 0.92f);
+            CreateOrganicPart("DisplayGemM", OrganicMeshKind.Head, glassRoot.transform, new Vector3(0f, baseY + 0.94f, 0f), new Vector3(0.28f, 0.30f, 0.28f), new Color(1.00f, 0.88f, 0.26f), emissiveStrength: 0.85f, smoothness: 0.92f);
+            CreateOrganicPart("DisplayGemR", OrganicMeshKind.Head, glassRoot.transform, new Vector3(0.36f, baseY + 0.88f, 0f), new Vector3(0.24f, 0.24f, 0.24f), new Color(0.32f, 0.94f, 1.00f), emissiveStrength: 0.75f, smoothness: 0.92f);
+
+            return glassRoot;
+        }
+
+        private GameObject BuildPottedFernVisual(Transform parent, float halfH, Color leafColor)
+        {
+            Color terracotta = new Color(0.76f, 0.36f, 0.20f);
+            Color terracottaRim = new Color(0.84f, 0.44f, 0.26f);
+            Color soilDark = new Color(0.24f, 0.17f, 0.12f);
+            Color fernLight = Color.Lerp(leafColor, new Color(0.44f, 0.92f, 0.34f), 0.45f);
+            float baseY = -halfH;
+
+            // Entire terracotta pot + lush cascading fern fronds (cracks & bursts into leaves when blasted!)
+            var fernRoot = new GameObject("BreakablePottedFern");
+            fernRoot.transform.SetParent(parent, false);
+
+            CreateOrganicPart("FernPotBody", OrganicMeshKind.Cylinder, fernRoot.transform, new Vector3(0f, baseY + 0.28f, 0f), new Vector3(0.68f, 0.56f, 0.68f), terracotta, smoothness: 0.28f);
+            CreateOrganicPart("FernPotRim", OrganicMeshKind.Cylinder, fernRoot.transform, new Vector3(0f, baseY + 0.55f, 0f), new Vector3(0.78f, 0.11f, 0.78f), terracottaRim, smoothness: 0.30f);
+            CreateOrganicPart("FernSoil", OrganicMeshKind.Cylinder, fernRoot.transform, new Vector3(0f, baseY + 0.57f, 0f), new Vector3(0.62f, 0.06f, 0.62f), soilDark, smoothness: 0.12f);
+            CreateOrganicPart("FernCrownCore", OrganicMeshKind.Sphere, fernRoot.transform, new Vector3(0f, baseY + 0.76f, 0f), new Vector3(0.62f, 0.42f, 0.62f), leafColor, smoothness: 0.22f);
+
+            for (int f = 0; f < 6; f++)
+            {
+                float ang = f * 60f;
+                Quaternion rot = Quaternion.Euler(36f, ang, 0f);
+                Vector3 dir = Quaternion.Euler(0f, ang, 0f) * Vector3.forward;
+                CreateOrganicPart($"FernFrond_{f}", OrganicMeshKind.Capsule, fernRoot.transform,
+                    new Vector3(dir.x * 0.34f, baseY + 0.92f, dir.z * 0.34f),
+                    new Vector3(0.22f, 0.68f, 0.12f),
+                    (f % 2 == 0) ? leafColor : fernLight,
+                    rot,
+                    smoothness: 0.26f);
+            }
+            return fernRoot;
+        }
+
+        private void BuildVendingMachineVisual(Transform parent, float halfH, Color bodyColor)
+        {
+            Color chromeTrim = new Color(0.84f, 0.88f, 0.93f);
+            Color darkChute = new Color(0.11f, 0.13f, 0.17f);
+            Color glowPanel = Color.Lerp(bodyColor, new Color(1.00f, 0.94f, 0.82f), 0.52f);
+            float baseY = -halfH;
+
+            // Tall glowing 90s mall soda vending machine (shooting/ramming sparks & spits colorful bouncing soda cans!)
+            CreateLocalBox("VendingChassis", parent, new Vector3(0f, baseY + 1.18f, 0f), new Vector3(1.48f, 2.36f, 0.96f), bodyColor, 0.06f, 0.62f);
+            CreateLocalBox("VendingTrimTop", parent, new Vector3(0f, baseY + 2.38f, 0.02f), new Vector3(1.54f, 0.10f, 1.02f), chromeTrim, 0.05f, 0.82f, 0.84f);
+            CreateLocalBox("VendingGlowFront", parent, new Vector3(-0.14f, baseY + 1.46f, 0.49f), new Vector3(0.96f, 1.38f, 0.05f), glowPanel, 1.35f, 0.72f);
+            // Illuminated selection buttons + coin bezel + bottom dispense chute
+            CreateLocalBox("VendingButtonStrip", parent, new Vector3(0.50f, baseY + 1.42f, 0.495f), new Vector3(0.24f, 0.92f, 0.06f), darkChute, 0f, 0.65f);
+            for (int b = 0; b < 4; b++)
+            {
+                Color btnCol = b == 0 ? new Color(1f, 0.26f, 0.22f) : (b == 1 ? new Color(0.22f, 0.82f, 1f) : (b == 2 ? new Color(0.32f, 0.96f, 0.36f) : new Color(1f, 0.78f, 0.14f)));
+                CreateLocalBox($"VendBtn_{b}", parent, new Vector3(0.50f, baseY + 1.72f - b * 0.20f, 0.53f), new Vector3(0.14f, 0.11f, 0.03f), btnCol, 1.20f);
+            }
+            CreateLocalBox("VendingChute", parent, new Vector3(-0.08f, baseY + 0.42f, 0.495f), new Vector3(1.06f, 0.34f, 0.08f), darkChute, 0f, 0.55f);
+        }
+
+        private void PopulateMallWideDestructibleProps(System.Random rng)
+        {
+            if (_physicsPropsRoot == null) return;
+
+            Color[] standeeColors =
+            {
+                new Color(0.96f, 0.26f, 0.52f), // Hot pink arcade promo
+                new Color(0.18f, 0.84f, 1.00f), // Cyan summer blockbuster
+                new Color(1.00f, 0.62f, 0.12f), // Orange sports mega-sale
+                new Color(0.58f, 0.32f, 0.98f)  // Electric purple music release
+            };
+            Color[] vendingColors =
+            {
+                new Color(0.92f, 0.16f, 0.20f), // Classic Cola Red
+                new Color(0.14f, 0.52f, 0.96f), // Glacier Soda Blue
+                new Color(0.18f, 0.76f, 0.34f), // Citrus Blast Green
+                new Color(0.96f, 0.52f, 0.12f)  // Orange Fizz
+            };
+            Color[] fernColors =
+            {
+                new Color(0.16f, 0.58f, 0.22f),
+                new Color(0.20f, 0.66f, 0.26f),
+                new Color(0.14f, 0.52f, 0.20f)
+            };
+            Color[] gemColors =
+            {
+                new Color(0.96f, 0.28f, 0.66f),
+                new Color(0.26f, 0.90f, 1.00f),
+                new Color(0.40f, 0.96f, 0.52f)
+            };
+
+            // Keep ~16 slots of headroom below MaxPhysicsProps (96) so VendingMachines can spit fresh SodaCans immediately!
+            int initialPropBudget = MaxPhysicsProps - 14;
+
+            bool TryPlaceMallProp(PhysicsPropKind kind, Vector3 rawPos, float yaw, Color col, float wallMargin = 0.95f)
+            {
+                if (PhysicsProps.Count >= initialPropBudget) return false;
+                Vector2 res = ResolveWallsXZ(rawPos.x, rawPos.z, wallMargin, rawPos.y);
+                if (!IsPointInsideMallInterior(res.x, res.y, -0.5f)) return false;
+                if (IsPointInFoodCourt(new Vector3(res.x, rawPos.y, res.y), 1.0f)) return false;
+                // Don't block Control Room PATROL doorway or Stage Exit Door
+                if ((new Vector2(res.x - ControlRoomDoorCenter.x, res.y - ControlRoomDoorCenter.z)).sqrMagnitude < 5.2f * 5.2f) return false;
+                if ((new Vector2(res.x - StageExitDoorPos.x, res.y - StageExitDoorPos.z)).sqrMagnitude < 5.5f * 5.5f) return false;
+                // Avoid stacking on top of an existing PhysicsProp
+                for (int i = 0; i < PhysicsProps.Count; i++)
+                {
+                    float dx = PhysicsProps[i].Position.x - res.x;
+                    float dz = PhysicsProps[i].Position.z - res.y;
+                    if (dx * dx + dz * dz < 2.2f * 2.2f) return false;
+                }
+                float fy = SampleFloorHeight(res.x, res.y, out _, rawPos.y);
+                if (Mathf.Abs(fy - rawPos.y) > 0.85f) return false;
+                return SpawnPhysicsProp(kind, new Vector3(res.x, fy, res.y), yaw, col) != null;
+            }
+
+            // 1. Interactive Glowing Concourse Vending Machines (Grand Court flanks + main wing corridors!)
+            Vector3[] vendingSpots =
+            {
+                new Vector3(MezOuter - 2.2f, 0f, 11.5f),
+                new Vector3(-MezOuter + 2.2f, 0f, -11.5f),
+                new Vector3(-11.5f, 0f, MezOuter - 2.2f),
+                new Vector3(WingHalfW - 2.1f, 0f, MezOuter + 36f),
+                new Vector3(-WingHalfW + 2.1f, 0f, -(MezOuter + 36f)),
+                new Vector3(MezOuter + 38f, 0f, WingHalfW - 2.1f)
+            };
+            float[] vendingYaws = { -90f, 90f, 180f, -90f, 90f, 180f };
+            for (int v = 0; v < vendingSpots.Length; v++)
+            {
+                TryPlaceMallProp(PhysicsPropKind.VendingMachine, vendingSpots[v], vendingYaws[v], vendingColors[v % vendingColors.Length], 1.05f);
+            }
+
+            // 2. Breakable Glass Display Cases in Grand Court showcase islands & near retail corridors/stores
+            Vector3[] glassCaseSpots =
+            {
+                new Vector3(16.5f, 0f, 16.5f),
+                new Vector3(-16.5f, 0f, 16.5f),
+                new Vector3(-16.5f, 0f, -16.5f),
+                new Vector3(16.5f, 0f, -16.5f),
+                new Vector3(6.5f, 0f, MezOuter + 22f),
+                new Vector3(-6.5f, 0f, -(MezOuter + 22f)),
+                new Vector3(MezOuter + 24f, 0f, 6.5f),
+                new Vector3(-(MezOuter + 24f), 0f, -6.5f)
+            };
+            for (int g = 0; g < glassCaseSpots.Length; g++)
+            {
+                TryPlaceMallProp(PhysicsPropKind.GlassDisplayCase, glassCaseSpots[g], (g % 2 == 0) ? 0f : 90f, gemColors[g % gemColors.Length], 1.0f);
+            }
+
+            // 3. Bright Yellow CAUTION WET FLOOR A-Frame Cones near the fountain, corridors & restroom approaches!
+            Vector3[] coneSpots =
+            {
+                new Vector3(9.5f, 0f, 5.5f),
+                new Vector3(-9.5f, 0f, 6.2f),
+                new Vector3(8.5f, 0f, -8.5f),
+                new Vector3(-8.5f, 0f, -7.8f),
+                new Vector3(4.5f, 0f, MezOuter + 14f),
+                new Vector3(-5.0f, 0f, -(MezOuter + 14f)),
+                new Vector3(MezOuter + 16f, 0f, -4.5f),
+                new Vector3(-(MezOuter + 16f), 0f, 4.5f)
+            };
+            for (int c = 0; c < coneSpots.Length; c++)
+            {
+                TryPlaceMallProp(PhysicsPropKind.WetFloorCone, coneSpots[c], (float)(rng.NextDouble() * 360.0), new Color(1.00f, 0.84f, 0.08f), 0.55f);
+            }
+
+            // 4. Cardboard Promo Standees outside storefronts & Grand Court wings!
+            int standeeIdx = 0;
+            for (int s = 0; s < Stores.Count && standeeIdx < 7; s++)
+            {
+                var st = Stores[s];
+                if (st.FloorLevel != 1 || st.Archetype == StoreArchetype.FoodCourt || st.Archetype == StoreArchetype.Restroom) continue;
+                Vector3 doorPos = st.DoorwayPosition;
+                Vector3 sideOff = new Vector3((standeeIdx % 2 == 0 ? 1f : -1f) * 2.6f, 0f, 1.4f);
+                if (TryPlaceMallProp(PhysicsPropKind.CardboardStandee, doorPos + sideOff, (float)(rng.NextDouble() * 360.0), standeeColors[standeeIdx % standeeColors.Length], 0.65f))
+                {
+                    standeeIdx++;
+                }
+            }
+            // Fallback Grand Court standees if store loop placed fewer than 4
+            Vector3[] fallbackStandees =
+            {
+                new Vector3(21.5f, 0f, 3.5f),
+                new Vector3(-21.5f, 0f, -3.5f),
+                new Vector3(3.5f, 0f, 21.5f),
+                new Vector3(-3.5f, 0f, -21.5f)
+            };
+            for (int k = 0; k < fallbackStandees.Length && standeeIdx < 6; k++)
+            {
+                if (TryPlaceMallProp(PhysicsPropKind.CardboardStandee, fallbackStandees[k], k * 75f, standeeColors[standeeIdx % standeeColors.Length], 0.65f))
+                {
+                    standeeIdx++;
+                }
+            }
+
+            // 5. Potted Storefront Ferns flanking Grand Court columns & store entrances (crack w/ green leaf bursts!)
+            float colOff = WellHalf + 3.4f;
+            Vector3[] fernSpots =
+            {
+                new Vector3(colOff, 0f, colOff - 3.0f),
+                new Vector3(-colOff, 0f, colOff - 3.0f),
+                new Vector3(colOff, 0f, -colOff + 3.0f),
+                new Vector3(-colOff, 0f, -colOff + 3.0f),
+                new Vector3(WingHalfW - 2.6f, 0f, MezOuter + 8f),
+                new Vector3(-WingHalfW + 2.6f, 0f, MezOuter + 8f),
+                new Vector3(MezOuter + 10f, 0f, WingHalfW - 2.6f),
+                new Vector3(-(MezOuter + 10f), 0f, -WingHalfW + 2.6f)
+            };
+            for (int f = 0; f < fernSpots.Length; f++)
+            {
+                TryPlaceMallProp(PhysicsPropKind.PottedFern, fernSpots[f], f * 42f, fernColors[f % fernColors.Length], 0.70f);
+            }
+        }
+
         public void TickPhysicsProps(float dt)
         {
+            TickPhysicsPropsInternal(dt, hasFocus: false, focusPos: Vector3.zero);
+        }
+
+        public void TickPhysicsProps(float dt, Vector3 focusPos)
+        {
+            TickPhysicsPropsInternal(dt, hasFocus: true, focusPos: focusPos);
+        }
+
+        private void TickPhysicsPropsInternal(float dt, bool hasFocus, Vector3 focusPos)
+        {
             UpdateTrashPuffs(dt);
+            UpdatePropDebris(dt);
             if (PhysicsProps.Count == 0) return;
 
             const float gravity = 24.0f;
+            const float cullDistSq = 78f * 78f;
             int count = PhysicsProps.Count;
 
             for (int i = 0; i < count; i++)
             {
                 var p = PhysicsProps[i];
                 if (p.TrashPuffCooldown > 0f) p.TrashPuffCooldown = Mathf.Max(0f, p.TrashPuffCooldown - dt);
+                if (p.DispenseCooldown > 0f) p.DispenseCooldown = Mathf.Max(0f, p.DispenseCooldown - dt);
+
+                if (p.Destroyed)
+                {
+                    continue;
+                }
+
+                // Static anchored props (VendingMachine & intact GlassDisplayCase) rattle on impact without sliding away!
+                if (p.IsStaticAnchor)
+                {
+                    if (p.RattleTimer > 0f)
+                    {
+                        p.RattleTimer = Mathf.Max(0f, p.RattleTimer - dt);
+                        if (p.Root != null)
+                        {
+                            float shake = p.RattleTimer * 0.42f;
+                            float jx = Mathf.Sin(Time.time * 74f + p.Id) * shake;
+                            float jz = Mathf.Cos(Time.time * 68f + p.Id * 1.7f) * shake;
+                            p.Root.position = p.BasePosition + new Vector3(jx, Mathf.Abs(jx) * 0.35f, jz);
+                            p.Root.rotation = p.Orientation * Quaternion.Euler(jz * 28f, 0f, -jx * 32f);
+                        }
+                    }
+                    else if (p.Root != null && (p.Root.position - p.BasePosition).sqrMagnitude > 0.0001f)
+                    {
+                        p.Root.position = p.BasePosition;
+                        p.Root.rotation = p.Orientation;
+                    }
+                    continue;
+                }
+
+                // Distance-cull far-away sleeping mobile props so frame rate stays silky smooth!
+                bool isSleeping = p.Velocity.sqrMagnitude < 0.002f && p.AngularVelocity.sqrMagnitude < 0.5f;
+                if (hasFocus && isSleeping)
+                {
+                    float fdx = p.Position.x - focusPos.x;
+                    float fdz = p.Position.z - focusPos.z;
+                    if (fdx * fdx + fdz * fdz > cullDistSq)
+                    {
+                        continue;
+                    }
+                }
 
                 float floorY = SampleFloorHeight(p.Position.x, p.Position.z, out _, p.Position.y);
                 p.FloorY = floorY;
@@ -8920,7 +9420,7 @@ namespace LetThemEat.Mall
                 }
 
                 // Skip expensive integration if sleeping cleanly on the floor
-                if (!airborne && p.Velocity.sqrMagnitude < 0.002f && p.AngularVelocity.sqrMagnitude < 0.5f)
+                if (!airborne && isSleeping)
                 {
                     p.Velocity = Vector3.zero;
                     p.AngularVelocity = Vector3.zero;
@@ -8948,8 +9448,9 @@ namespace LetThemEat.Mall
                     float vn = p.Velocity.x * n.x + p.Velocity.z * n.y;
                     if (vn < 0f)
                     {
-                        p.Velocity.x -= 1.48f * vn * n.x;
-                        p.Velocity.z -= 1.48f * vn * n.y;
+                        float wallRest = p.Kind == PhysicsPropKind.SodaCan ? 1.65f : 1.48f;
+                        p.Velocity.x -= wallRest * vn * n.x;
+                        p.Velocity.z -= wallRest * vn * n.y;
                         p.AngularVelocity += new Vector3(n.y * 140f, UnityEngine.Random.Range(-120f, 120f), -n.x * 140f);
                         if (-vn > 2.8f) AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(-vn / 11f));
                     }
@@ -8961,16 +9462,28 @@ namespace LetThemEat.Mall
                 if (p.Position.y <= restY)
                 {
                     p.Position.y = restY;
-                    if (p.Velocity.y < -1.4f)
+                    if (p.Velocity.y < -1.2f)
                     {
                         float impact = -p.Velocity.y;
-                        float bounce = p.Kind == PhysicsPropKind.Table ? 0.24f : 0.36f;
-                        p.Velocity.y = impact * bounce;
-                        p.Velocity.x *= 0.84f;
-                        p.Velocity.z *= 0.84f;
-                        if (impact > 2.2f)
+                        float bounce;
+                        switch (p.Kind)
                         {
-                            AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(impact / 10f));
+                            case PhysicsPropKind.Table:            bounce = 0.24f; break;
+                            case PhysicsPropKind.SodaCan:          bounce = 0.54f; break;
+                            case PhysicsPropKind.WetFloorCone:     bounce = 0.42f; break;
+                            case PhysicsPropKind.CardboardStandee: bounce = 0.30f; break;
+                            default:                               bounce = 0.36f; break;
+                        }
+                        p.Velocity.y = impact * bounce;
+                        p.Velocity.x *= (p.Kind == PhysicsPropKind.SodaCan ? 0.90f : 0.84f);
+                        p.Velocity.z *= (p.Kind == PhysicsPropKind.SodaCan ? 0.90f : 0.84f);
+                        if (impact > 2.0f)
+                        {
+                            if (p.Kind == PhysicsPropKind.SodaCan)
+                                AudioSynth.Instance?.PlayClang();
+                            else
+                                AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(impact / 10f));
+
                             if (p.Kind == PhysicsPropKind.TrashCan && p.TrashPuffCooldown <= 0f)
                             {
                                 SpawnTrashPuffBurst(p.Position, p.Velocity, 4);
@@ -8984,14 +9497,16 @@ namespace LetThemEat.Mall
                     }
 
                     // Floor friction & angular drag
-                    float linDrag = Mathf.Exp(-(p.Kind == PhysicsPropKind.Table ? 4.8f : 3.4f) * dt);
+                    float dragRate = p.Kind == PhysicsPropKind.Table ? 4.8f
+                        : (p.Kind == PhysicsPropKind.SodaCan ? 1.85f : (p.Kind == PhysicsPropKind.WetFloorCone ? 2.6f : 3.4f));
+                    float linDrag = Mathf.Exp(-dragRate * dt);
                     p.Velocity.x *= linDrag;
                     p.Velocity.z *= linDrag;
-                    float angDrag = Mathf.Exp(-4.2f * dt);
+                    float angDrag = Mathf.Exp(-(p.Kind == PhysicsPropKind.SodaCan ? 2.2f : 4.2f) * dt);
                     p.AngularVelocity *= angDrag;
 
                     // Gently settle upright ONLY if barely tilted; tipped/flipped props STAY dramatically tumbled!
-                    if (upDot > 0.86f && p.AngularVelocity.sqrMagnitude < 900f)
+                    if (p.Kind != PhysicsPropKind.SodaCan && upDot > 0.86f && p.AngularVelocity.sqrMagnitude < 900f)
                     {
                         Vector3 fwd = p.Orientation * Vector3.forward;
                         fwd.y = 0f;
@@ -9031,13 +9546,17 @@ namespace LetThemEat.Mall
                 }
             }
 
-            // Elastic prop-to-prop domino bowling collisions (fast O(N^2) for N <= 54!)
+            // Elastic prop-to-prop domino bowling collisions (fast O(N^2) for N <= 96, skipping static/destroyed/sleeping pairs!)
             for (int i = 0; i < count; i++)
             {
                 var a = PhysicsProps[i];
+                if (a.Destroyed || a.IsStaticAnchor) continue;
+                bool aSleep = a.Velocity.sqrMagnitude < 0.004f;
                 for (int j = i + 1; j < count; j++)
                 {
                     var b = PhysicsProps[j];
+                    if (b.Destroyed || b.IsStaticAnchor) continue;
+                    if (aSleep && b.Velocity.sqrMagnitude < 0.004f) continue;
                     if (Mathf.Abs(a.Position.y - b.Position.y) > 1.35f) continue;
 
                     float dx = b.Position.x - a.Position.x;
@@ -9051,8 +9570,8 @@ namespace LetThemEat.Mall
                     float nz = dz / d;
                     float overlap = minD - d;
 
-                    float invMa = 1f / Mathf.Max(0.25f, a.Mass);
-                    float invMb = 1f / Mathf.Max(0.25f, b.Mass);
+                    float invMa = 1f / Mathf.Max(0.20f, a.Mass);
+                    float invMb = 1f / Mathf.Max(0.20f, b.Mass);
                     float invSum = invMa + invMb;
 
                     a.Position.x -= nx * overlap * (invMa / invSum);
@@ -9085,6 +9604,151 @@ namespace LetThemEat.Mall
             }
         }
 
+        private bool TriggerSpecialDestructibleProp(PhysicsProp p, Vector3 hitDir, float damage, bool heavyImpact)
+        {
+            if (p == null || p.Destroyed) return false;
+            Vector3 flatDir = new Vector3(hitDir.x, 0f, hitDir.z);
+            if (flatDir.sqrMagnitude < 0.001f) flatDir = p.ForwardDir;
+            else flatDir.Normalize();
+
+            if (p.Kind == PhysicsPropKind.VendingMachine)
+            {
+                p.RattleTimer = 0.30f;
+                SpawnPropDebrisBurst(
+                    p.Position + p.ForwardDir * 0.58f + Vector3.up * 0.20f,
+                    p.ForwardDir * 3.5f,
+                    new[] { new Color(1.00f, 0.96f, 0.55f), new Color(0.45f, 0.92f, 1.00f), new Color(1.00f, 0.70f, 0.16f) },
+                    count: 8,
+                    baseScale: new Vector3(0.09f, 0.09f, 0.24f),
+                    gravityScale: 0.7f,
+                    emissive: true);
+                AudioSynth.Instance?.PlayVendingSpark();
+
+                if (p.DispenseCooldown <= 0f)
+                {
+                    p.DispenseCooldown = 0.32f;
+                    int canCount = heavyImpact ? 2 : 1;
+                    DispenseVendingSodaCans(p, canCount);
+                }
+                return true;
+            }
+
+            if (p.Kind == PhysicsPropKind.GlassDisplayCase)
+            {
+                p.RattleTimer = 0.16f;
+                p.Hp -= heavyImpact ? Mathf.Max(damage, p.MaxHp) : Mathf.Max(8f, damage);
+                if (p.Hp <= 0f)
+                {
+                    p.Destroyed = true;
+                    p.Hp = 0f;
+                    if (p.BreakableVisualRoot != null) p.BreakableVisualRoot.SetActive(false);
+                    SpawnGlassShardBurst(p.Position + Vector3.up * 0.45f, flatDir);
+                    AudioSynth.Instance?.PlayGlassShatter();
+                }
+                else
+                {
+                    AudioSynth.Instance?.PlayClang();
+                }
+                return true;
+            }
+
+            if (p.Kind == PhysicsPropKind.PottedFern)
+            {
+                p.Hp -= heavyImpact ? Mathf.Max(damage, p.MaxHp) : Mathf.Max(9f, damage);
+                if (p.Hp <= 0f)
+                {
+                    p.Destroyed = true;
+                    p.Hp = 0f;
+                    if (p.Root != null) p.Root.gameObject.SetActive(false);
+                    // Lush green fern leaves + cracked terracotta clay pot chunks!
+                    SpawnPropDebrisBurst(
+                        p.Position + Vector3.up * 0.35f,
+                        flatDir * 4.5f,
+                        new[] { new Color(0.18f, 0.72f, 0.24f), new Color(0.36f, 0.88f, 0.32f), new Color(0.14f, 0.52f, 0.18f) },
+                        count: 10,
+                        baseScale: new Vector3(0.24f, 0.06f, 0.34f),
+                        gravityScale: 0.42f,
+                        emissive: false);
+                    SpawnPropDebrisBurst(
+                        p.Position + Vector3.up * 0.12f,
+                        flatDir * 3.8f,
+                        new[] { new Color(0.76f, 0.36f, 0.20f), new Color(0.62f, 0.28f, 0.16f) },
+                        count: 6,
+                        baseScale: new Vector3(0.18f, 0.14f, 0.18f),
+                        gravityScale: 1.0f,
+                        emissive: false);
+                    AudioSynth.Instance?.PlayPropClatter(0.95f);
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        private void DispenseVendingSodaCans(PhysicsProp machine, int count)
+        {
+            if (machine == null) return;
+            // Pure chaotic physics fun — ZERO free heal!
+            Color[] sodaColors =
+            {
+                new Color(0.95f, 0.16f, 0.20f), // Cherry Cola
+                new Color(0.16f, 0.62f, 0.98f), // Blue Raspberry
+                new Color(0.24f, 0.88f, 0.30f), // Lime Fizz
+                new Color(1.00f, 0.56f, 0.12f), // Orange Pop
+                new Color(0.74f, 0.26f, 0.96f)  // Grape Zap
+            };
+
+            Vector3 fwd = machine.ForwardDir;
+            Vector3 right = new Vector3(fwd.z, 0f, -fwd.x);
+            int toSpawn = Mathf.Clamp(count, 1, 3);
+            for (int c = 0; c < toSpawn; c++)
+            {
+                float lat = UnityEngine.Random.Range(-0.42f, 0.42f);
+                Vector3 chutePos = new Vector3(
+                    machine.BasePosition.x + fwd.x * 0.92f + right.x * lat,
+                    machine.FloorY,
+                    machine.BasePosition.z + fwd.z * 0.92f + right.z * lat);
+                Color canCol = sodaColors[UnityEngine.Random.Range(0, sodaColors.Length)];
+                var can = SpawnPhysicsProp(PhysicsPropKind.SodaCan, chutePos, UnityEngine.Random.Range(0f, 360f), canCol);
+                if (can != null)
+                {
+                    can.Position.y = machine.FloorY + 0.48f;
+                    float shootSpd = UnityEngine.Random.Range(4.8f, 8.6f);
+                    float spread = UnityEngine.Random.Range(-28f, 28f);
+                    Vector3 shootDir = Quaternion.Euler(0f, spread, 0f) * fwd;
+                    can.Velocity = shootDir * shootSpd + Vector3.up * UnityEngine.Random.Range(3.2f, 5.8f);
+                    can.AngularVelocity = new Vector3(
+                        UnityEngine.Random.Range(-540f, 540f),
+                        UnityEngine.Random.Range(-420f, 420f),
+                        UnityEngine.Random.Range(-540f, 540f));
+                    if (can.Root != null) can.Root.position = can.Position;
+                }
+                if (machine.CansRemaining > 0) machine.CansRemaining--;
+            }
+        }
+
+        public bool DebugTriggerVendingDispense(Vector3 nearPos)
+        {
+            PhysicsProp best = null;
+            float bestSq = float.MaxValue;
+            for (int i = 0; i < PhysicsProps.Count; i++)
+            {
+                var p = PhysicsProps[i];
+                if (p.Kind != PhysicsPropKind.VendingMachine || p.Destroyed) continue;
+                float dx = p.Position.x - nearPos.x;
+                float dz = p.Position.z - nearPos.z;
+                float dSq = dx * dx + dz * dz;
+                if (dSq < bestSq)
+                {
+                    bestSq = dSq;
+                    best = p;
+                }
+            }
+            if (best == null) return false;
+            best.DispenseCooldown = 0f;
+            return TriggerSpecialDestructibleProp(best, best.ForwardDir, 20f, heavyImpact: true);
+        }
+
         public int ApplyPhysicsPropImpulse(
             Vector3 origin,
             Vector3 velocityImpulse,
@@ -9095,12 +9759,15 @@ namespace LetThemEat.Mall
             bool playAudio = true)
         {
             if (PhysicsProps.Count == 0 || radius <= 0.05f) return 0;
-            float rSq = radius * radius;
             int hits = 0;
+            bool heavy = velocityImpulse.magnitude >= 10f || verticalBoost >= 5.5f;
 
-            for (int i = 0; i < PhysicsProps.Count; i++)
+            // Snapshot count because VendingMachine dispensing can append SodaCans!
+            int snapshotCount = PhysicsProps.Count;
+            for (int i = 0; i < snapshotCount; i++)
             {
                 var p = PhysicsProps[i];
+                if (p.Destroyed) continue;
                 if (Mathf.Abs(p.Position.y - origin.y) > 2.6f) continue;
 
                 float dx = p.Position.x - origin.x;
@@ -9111,18 +9778,24 @@ namespace LetThemEat.Mall
 
                 float dist = Mathf.Sqrt(dSq);
                 float falloff = Mathf.Clamp01(1f - dist / (effR + 0.01f));
-                float scale = (0.35f + 0.65f * falloff) / Mathf.Sqrt(Mathf.Max(0.4f, p.Mass));
-
                 Vector3 dir = dist > 0.02f ? new Vector3(dx / dist, 0f, dz / dist) : Vector3.forward;
+
+                if (TriggerSpecialDestructibleProp(p, dir, Mathf.Max(14f, velocityImpulse.magnitude * 2.2f), heavy))
+                {
+                    hits++;
+                    if (p.IsStaticAnchor || p.Destroyed) continue;
+                }
+
+                float scale = (0.35f + 0.65f * falloff) / Mathf.Sqrt(Mathf.Max(0.25f, p.Mass));
                 Vector3 impulse = radial
                     ? (dir * velocityImpulse.magnitude * scale)
                     : (velocityImpulse * scale);
 
                 p.Velocity.x += impulse.x;
                 p.Velocity.z += impulse.z;
-                p.Velocity.y = Mathf.Max(p.Velocity.y, (verticalBoost * (0.45f + 0.55f * falloff)) / Mathf.Sqrt(Mathf.Max(0.4f, p.Mass)));
+                p.Velocity.y = Mathf.Max(p.Velocity.y, (verticalBoost * (0.45f + 0.55f * falloff)) / Mathf.Sqrt(Mathf.Max(0.25f, p.Mass)));
 
-                // Strong 3D tumble spin so chairs, tables & garbage cans flip dramatically across the white mall tiles!
+                // Strong 3D tumble spin so cones, standees, chairs, tables, cans & garbage cans flip across the mall tiles!
                 float spinMag = (impulse.magnitude * 44f + verticalBoost * 28f) * torqueScale;
                 p.AngularVelocity += new Vector3(
                     dir.z * spinMag + UnityEngine.Random.Range(-110f, 110f),
@@ -9158,9 +9831,13 @@ namespace LetThemEat.Mall
             if (flatSpd < 0.4f) return 0;
 
             int hits = 0;
-            for (int i = 0; i < PhysicsProps.Count; i++)
+            bool isRamOrSlide = pushStrength >= 1.45f && flatSpd >= 4.2f;
+            int snapshotCount = PhysicsProps.Count;
+
+            for (int i = 0; i < snapshotCount; i++)
             {
                 var p = PhysicsProps[i];
+                if (p.Destroyed) continue;
                 if (Mathf.Abs(p.Position.y - (moverPos.y + p.HalfHeight)) > 1.85f) continue;
 
                 float dx = p.Position.x - moverPos.x;
@@ -9174,17 +9851,31 @@ namespace LetThemEat.Mall
                 Vector3 moveDir = new Vector3(moverVel.x, 0f, moverVel.z) / flatSpd;
                 Vector3 pushDir = (away * 0.55f + moveDir * 0.45f).normalized;
 
-                float massScale = 1f / Mathf.Sqrt(Mathf.Max(0.5f, p.Mass));
+                if (p.Kind == PhysicsPropKind.VendingMachine || p.Kind == PhysicsPropKind.GlassDisplayCase || p.Kind == PhysicsPropKind.PottedFern)
+                {
+                    if (isRamOrSlide)
+                    {
+                        TriggerSpecialDestructibleProp(p, pushDir, flatSpd * 3.8f, heavyImpact: true);
+                        hits++;
+                        if (p.IsStaticAnchor || p.Destroyed) continue;
+                    }
+                    else if (p.IsStaticAnchor)
+                    {
+                        continue;
+                    }
+                }
+
+                float massScale = 1f / Mathf.Sqrt(Mathf.Max(0.25f, p.Mass));
                 float imp = Mathf.Max(3.2f, flatSpd * pushStrength) * massScale;
                 p.Velocity.x = Mathf.Lerp(p.Velocity.x, pushDir.x * imp, 0.72f);
                 p.Velocity.z = Mathf.Lerp(p.Velocity.z, pushDir.z * imp, 0.72f);
-                if (tumbleStrength > 0.85f)
+                if (tumbleStrength > 0.85f || p.Kind == PhysicsPropKind.WetFloorCone || p.Kind == PhysicsPropKind.CardboardStandee || p.Kind == PhysicsPropKind.SodaCan)
                 {
-                    p.Velocity.y = Mathf.Max(p.Velocity.y, Mathf.Min(5.8f, flatSpd * 0.28f * tumbleStrength * massScale));
+                    p.Velocity.y = Mathf.Max(p.Velocity.y, Mathf.Min(6.2f, flatSpd * 0.30f * Mathf.Max(0.75f, tumbleStrength) * massScale));
                 }
 
-                float spin = imp * 38f * tumbleStrength;
-                p.AngularVelocity += new Vector3(pushDir.z * spin, UnityEngine.Random.Range(-140f, 140f) * tumbleStrength, -pushDir.x * spin);
+                float spin = imp * 40f * Mathf.Max(0.8f, tumbleStrength);
+                p.AngularVelocity += new Vector3(pushDir.z * spin, UnityEngine.Random.Range(-150f, 150f) * Mathf.Max(0.8f, tumbleStrength), -pushDir.x * spin);
 
                 if (p.Kind == PhysicsPropKind.TrashCan && p.TrashPuffCooldown <= 0f && imp > 4.0f)
                 {
@@ -9207,6 +9898,7 @@ namespace LetThemEat.Mall
             for (int i = 0; i < PhysicsProps.Count; i++)
             {
                 var p = PhysicsProps[i];
+                if (p.Destroyed || p.IsStaticAnchor) continue;
                 if (Mathf.Abs(p.Position.y - (zombiePos.y + p.HalfHeight)) > 1.6f) continue;
 
                 float dx = p.Position.x - zombiePos.x;
@@ -9217,19 +9909,21 @@ namespace LetThemEat.Mall
 
                 float d = Mathf.Sqrt(dSq);
                 Vector3 away = new Vector3(dx / d, 0f, dz / d);
-                float massScale = strength / Mathf.Max(0.8f, p.Mass);
+                float massScale = strength / Mathf.Max(0.5f, p.Mass);
                 p.Velocity.x += (away.x * 2.4f + zombieVel.x * 0.45f) * massScale * 0.35f;
                 p.Velocity.z += (away.z * 2.4f + zombieVel.z * 0.45f) * massScale * 0.35f;
                 p.AngularVelocity += new Vector3(away.z * 48f * massScale, 0f, -away.x * 48f * massScale);
             }
         }
 
-        public bool TryProjectileHitPhysicsProps(Vector3 projPos, Vector3 projVel, float projRadius, float knockback)
+        public bool TryProjectileHitPhysicsProps(Vector3 projPos, Vector3 projVel, float projRadius, float knockback, float damage = 14f)
         {
             if (PhysicsProps.Count == 0) return false;
-            for (int i = 0; i < PhysicsProps.Count; i++)
+            int snapshotCount = PhysicsProps.Count;
+            for (int i = 0; i < snapshotCount; i++)
             {
                 var p = PhysicsProps[i];
+                if (p.Destroyed) continue;
                 if (Mathf.Abs(projPos.y - p.Position.y) > p.HalfHeight + 0.75f) continue;
 
                 float dx = projPos.x - p.Position.x;
@@ -9241,17 +9935,26 @@ namespace LetThemEat.Mall
                 if (dir.sqrMagnitude < 0.01f) dir = Vector3.forward;
                 else dir.Normalize();
 
-                float massScale = 1f / Mathf.Sqrt(Mathf.Max(0.5f, p.Mass));
+                if (TriggerSpecialDestructibleProp(p, dir, Mathf.Max(10f, damage), heavyImpact: false))
+                {
+                    if (p.IsStaticAnchor || p.Destroyed) return true;
+                }
+
+                float massScale = 1f / Mathf.Sqrt(Mathf.Max(0.25f, p.Mass));
                 float imp = Mathf.Clamp(knockback * 0.95f, 3.8f, 14.5f) * massScale;
                 p.Velocity.x += dir.x * imp;
                 p.Velocity.z += dir.z * imp;
-                p.Velocity.y = Mathf.Max(p.Velocity.y, Mathf.Min(4.8f, imp * 0.34f));
+                p.Velocity.y = Mathf.Max(p.Velocity.y, Mathf.Min(5.4f, imp * 0.36f));
                 p.AngularVelocity += new Vector3(
-                    dir.z * imp * 52f + UnityEngine.Random.Range(-130f, 130f),
-                    UnityEngine.Random.Range(-220f, 220f),
-                    -dir.x * imp * 52f + UnityEngine.Random.Range(-130f, 130f));
+                    dir.z * imp * 54f + UnityEngine.Random.Range(-140f, 140f),
+                    UnityEngine.Random.Range(-240f, 240f),
+                    -dir.x * imp * 54f + UnityEngine.Random.Range(-140f, 140f));
 
-                AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(imp / 11f));
+                if (p.Kind == PhysicsPropKind.SodaCan)
+                    AudioSynth.Instance?.PlayClang();
+                else
+                    AudioSynth.Instance?.PlayPropClatter(Mathf.Clamp01(imp / 11f));
+
                 if (p.Kind == PhysicsPropKind.TrashCan && p.TrashPuffCooldown <= 0f)
                 {
                     SpawnTrashPuffBurst(p.Position, p.Velocity, 4);
@@ -9269,6 +9972,7 @@ namespace LetThemEat.Mall
             for (int i = 0; i < PhysicsProps.Count; i++)
             {
                 var p = PhysicsProps[i];
+                if (p.Destroyed) continue;
                 float dx = p.Position.x - x;
                 float dz = p.Position.z - z;
                 if (dx * dx + dz * dz <= radius * radius)
@@ -9285,6 +9989,114 @@ namespace LetThemEat.Mall
                 torqueScale: 1.55f,
                 radial: true,
                 playAudio: true);
+        }
+
+        private void SpawnPropDebrisBurst(
+            Vector3 origin,
+            Vector3 baseVel,
+            Color[] palette,
+            int count,
+            Vector3 baseScale,
+            float gravityScale,
+            bool emissive)
+        {
+            if (_physicsPropsRoot == null || palette == null || palette.Length == 0) return;
+            var shader = _toonShader ?? _litShader ?? Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard");
+            int spawned = 0;
+            for (int i = 0; i < _propDebris.Length && spawned < count; i++)
+            {
+                if (_propDebris[i].Active) continue;
+                Color col = palette[spawned % palette.Length];
+                Transform tr = _propDebris[i].Transform;
+                MeshRenderer mr = _propDebris[i].Renderer;
+                if (tr == null)
+                {
+                    var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                    go.name = $"PropDebris_{i}";
+                    go.transform.SetParent(_physicsPropsRoot, false);
+                    var c = go.GetComponent<Collider>();
+                    if (c != null) Destroy(c);
+                    mr = go.GetComponent<MeshRenderer>();
+                    mr.sharedMaterial = new Material(shader);
+                    mr.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+                    tr = go.transform;
+                }
+                else
+                {
+                    tr.gameObject.SetActive(true);
+                }
+
+                if (mr != null && mr.sharedMaterial != null)
+                {
+                    var mat = mr.sharedMaterial;
+                    mat.color = col;
+                    if (mat.HasProperty("_BaseColor")) mat.SetColor("_BaseColor", col);
+                    if (mat.HasProperty("_EmissiveStrength")) mat.SetFloat("_EmissiveStrength", emissive ? 1.5f : 0f);
+                    if (mat.HasProperty("_EmissionColor"))
+                    {
+                        if (emissive)
+                        {
+                            mat.EnableKeyword("_EMISSION");
+                            mat.SetColor("_EmissionColor", col * 1.65f);
+                        }
+                        else
+                        {
+                            mat.SetColor("_EmissionColor", Color.black);
+                        }
+                    }
+                }
+
+                float ang = UnityEngine.Random.value * Mathf.PI * 2f;
+                float spd = UnityEngine.Random.Range(2.4f, 6.4f);
+                float maxLife = emissive ? UnityEngine.Random.Range(0.24f, 0.45f) : UnityEngine.Random.Range(0.75f, 1.45f);
+                tr.position = origin + new Vector3(UnityEngine.Random.Range(-0.22f, 0.22f), UnityEngine.Random.Range(-0.15f, 0.25f), UnityEngine.Random.Range(-0.22f, 0.22f));
+                tr.localScale = baseScale * UnityEngine.Random.Range(0.78f, 1.25f);
+                tr.rotation = Quaternion.Euler(UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(0f, 360f), UnityEngine.Random.Range(0f, 360f));
+
+                _propDebris[i] = new PropDebris
+                {
+                    Active = true,
+                    Transform = tr,
+                    Renderer = mr,
+                    Velocity = baseVel * 0.42f + new Vector3(Mathf.Cos(ang) * spd, UnityEngine.Random.Range(2.6f, 6.0f), Mathf.Sin(ang) * spd),
+                    Spin = new Vector3(UnityEngine.Random.Range(-520f, 520f), UnityEngine.Random.Range(-520f, 520f), UnityEngine.Random.Range(-520f, 520f)),
+                    Life = maxLife,
+                    MaxLife = maxLife,
+                    GravityScale = gravityScale,
+                    BaseScale = tr.localScale
+                };
+                spawned++;
+            }
+        }
+
+        private void UpdatePropDebris(float dt)
+        {
+            for (int i = 0; i < _propDebris.Length; i++)
+            {
+                if (!_propDebris[i].Active) continue;
+                ref var d = ref _propDebris[i];
+                d.Life -= dt;
+                if (d.Life <= 0f || d.Transform == null)
+                {
+                    d.Active = false;
+                    if (d.Transform != null) d.Transform.gameObject.SetActive(false);
+                    continue;
+                }
+                d.Velocity.y -= 20f * d.GravityScale * dt;
+                Vector3 pos = d.Transform.position + d.Velocity * dt;
+                float fy = SampleFloorHeight(pos.x, pos.z, out _, pos.y);
+                if (pos.y <= fy + 0.06f)
+                {
+                    pos.y = fy + 0.06f;
+                    d.Velocity.y = Mathf.Abs(d.Velocity.y) * 0.24f;
+                    d.Velocity.x *= 0.62f;
+                    d.Velocity.z *= 0.62f;
+                }
+                d.Transform.position = pos;
+                d.Transform.Rotate(d.Spin * dt);
+                float frac = Mathf.Clamp01(d.Life / Mathf.Max(0.01f, d.MaxLife));
+                d.Transform.localScale = d.BaseScale * Mathf.Lerp(0.18f, 1.0f, frac);
+            }
         }
 
         private void SpawnTrashPuffBurst(Vector3 origin, Vector3 baseVel, int count)
